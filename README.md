@@ -1,0 +1,28 @@
+# Rogues
+
+A digital version of Rogues, a cooperative heist card game.
+
+Live: https://rogues.shipwright-studios.workers.dev
+
+- [docs/rules.md](docs/rules.md): the rules the engine implements
+- [docs/content.md](docs/content.md): every card, deck and location
+- [docs/tech-stack.md](docs/tech-stack.md): how it is built
+- `material/`: the designer's source files
+
+## Layout
+
+- `packages/engine`: rules engine and game content, pure TypeScript
+- `apps/web`: React + Vite client, deployed to Cloudflare Workers
+
+## Commands
+
+Requires Node 24 and pnpm.
+
+| Command | Does |
+|---|---|
+| `pnpm install` | Install dependencies |
+| `pnpm dev` | Run the web app at http://localhost:5173 |
+| `pnpm check` | Lint, typecheck and test everything |
+| `pnpm format` | Format and fix lint issues |
+| `pnpm build` | Build the web app |
+| `pnpm run deploy` | Build and deploy the web app (needs `wrangler login`) |

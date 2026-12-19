@@ -1,0 +1,206 @@
+# Rogues — Prototype Content
+
+Every card in the first playable, transcribed from the print files in `material/`.
+Rules are in [rules.md](rules.md).
+
+Notation: **Cost** is the gear cost (top right). **Uses** is the number in an
+item's bottom-right corner; "—" means none. **×N** is the number of copies.
+
+## Rogues
+
+| Rogue | Classes | Might | Dex | Agi | Will | Health | Ability |
+|---|---|---|---|---|---|---|---|
+| **Spider, The Boss** | Mastermind / Brute | 3 | 2 | 1 | 3 | 8 | The first event you play each round costs 1 less. |
+| **Lydia, The Master Thief** | Burglar / Grifter | 1 | 3 | 2 | 2 | 6 | When you remove the last lock from a location, you can move there without spending an action. |
+
+Not in the first playable, but designed:
+
+| Rogue | Classes | Might | Dex | Agi | Will | Health | Ability |
+|---|---|---|---|---|---|---|---|
+| **Zara, The Assassin** | Brute / Burglar | 2 | 2 | 3 | 1 | 7 | When you attack while hidden, you deal +1 damage. |
+| **Arlan, The Charlatan** | Grifter / Mastermind | 1 | 2 | 2 | 3 | 6 | Before rolling a skill test, you can discard a card from your hand to get +2 to the test. |
+
+## Decks
+
+A deck is 10 cards of each of its rogue's classes plus 10 neutral cards.
+
+- **Spider:** Mastermind ×10, Brute ×10, neutral ×10.
+- **Lydia:** Burglar ×10, Grifter ×10, neutral ×10.
+
+Each deck's 10 neutral cards are Shiv ×2, Lockpicks ×2, Hidden Cache ×2,
+Skillful ×2, Good Luck Charm ×1 and First Aid ×1 (the print run holds both sets).
+
+### Mastermind (blue)
+
+| Card | Type | Cost | Uses | ×N | Text |
+|---|---|---|---|---|---|
+| Not Today | Event — Trick | 2 | — | 2 | **Fast.** Play when a Rogue draws an encounter card. Cancel it and they draw a new encounter card. |
+| Masterstroke | Event — Scheme | 4 | — | 2 | **Fast.** Play at the start of the round. Rogues get +2 to all of their skill tests this round. |
+| Cool Head | Event — Talent | 1 | — | 2 | **Action.** Shuffle up to three cards from a Rogue's discard pile into their deck. Remove Cool Head from the game. |
+| Plans within Plans | Event — Scheme | 2 | — | 2 | **Action.** Choose a Rogue at your location to draw three cards. Can't be played if there is an enemy at your location. |
+| All According to Plan | Event — Trick | 1 | — | 2 | **Fast.** Play when a Rogue would fail a skill test at your location. They get +2 to that test. |
+
+### Brute (red)
+
+| Card | Type | Cost | Uses | ×N | Text |
+|---|---|---|---|---|---|
+| Smash in the Door | Event — Scheme | 4 | — | 2 | **Action.** Remove two locks from an adjacent location. |
+| Chokehold | Event — Talent | 2 | — | 2 | **Action.** Attack an enemy with +2 Might and deal +1 damage if you succeed. If this attack defeats the enemy, you can choose not to count as killing them for purposes of scenario objectives. |
+| Brute Force | Event — Talent | 1 | — | 2 | **Fast.** Play when you attack an enemy. You get +2 Might to this attack and deal +1 damage if it succeeds. |
+| Crowbar | Item — Tool | 3 | 4 | 2 | As an action spend a charge: Pick a lock, adding your Might value to the attempt. |
+| Rusty Sword | Item — Weapon | 3 | 3 | 2 | As an action, spend a charge: Attack an enemy with +1 Might and deal +1 damage. |
+
+### Burglar (green)
+
+| Card | Type | Cost | Uses | ×N | Text |
+|---|---|---|---|---|---|
+| Finesse | Event — Talent | 1 | — | 2 | **Fast.** Play when you attempt to pick a lock. You get +2 Dexterity for this test and remove an additional lock if you succeed. |
+| Dodge | Event — Trick | 0 | — | 2 | **Fast.** Play when you would take damage from an enemy or danger. Prevent that damage. |
+| Hand Crossbow | Item — Weapon | 2 | 4 | 2 | As an action spend a charge: Attack an enemy at your location or an adjacent location. If you are hidden, add your Dexterity to the attack. *(Printed text drops the verb: "If you are hidden, your Dexterity to the attack.")* |
+| Silent Boots | Item — Clothing | 3 | — | 2 | After you move, exhaust Silent Boots to attempt to Hide without spending an action. |
+| Sonoscope | Item — Tool | 3 | 3 | 2 | As an action spend a charge: Attempt to pick a lock. If you succeed, remove an additional lock. Use this ability only if you are hidden or if there are no enemies at your location or any connected locations. |
+
+### Grifter (gold)
+
+| Card | Type | Cost | Uses | ×N | Text |
+|---|---|---|---|---|---|
+| Quick | Event — Talent | 1 | — | 2 | **Fast.** Move to an adjacent location. |
+| Sleight of Hand | Event — Trick | 1 | — | 2 | **Fast.** Play when you roll a 1 on a die. Change that die to a 6 instead. |
+| Spycraft | Event — Scheme | 1 | — | 2 | **Action.** Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, hide from them and remove two locks. |
+| They Went That Way | Event — Trick | 2 | — | 2 | **Action.** Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, discard them, or hide from them instead if they are **Unique**. |
+| Stolen Uniform | Item — Clothing | 3 | 3 | 2 | Spend a use and exhaust: Attempt to Hide without spending an action. Add your Will to the test. |
+
+### Neutral (grey)
+
+| Card | Type | Cost | Uses | ×N printed | Text |
+|---|---|---|---|---|---|
+| Shiv | Item — Weapon | 1 | 4 | 4 | As an action spend a use: Attack with +2 Might. |
+| Lockpicks | Item — Tool | 2 | 4 | 4 | As an action spend a charge: Pick locks with +2 Dexterity. |
+| Good Luck Charm | Item — Charm | 1 | 3 | 2 | Spend a use and exhaust: You get +2 to a Will test or +1 to another test. |
+| Hidden Cache | Event — Scheme | 1 | — | 4 | **Action.** Gain 4 gear. |
+| Skillful | Event — Talent | 1 | — | 4 | **Fast.** Play before rolling for any test. You get +3 to that test. |
+| First Aid | Event — Talent | 2 | — | 2 | **Action.** Heal 2 damage or discard an injury from a Rogue at your location. |
+
+## Encounter deck
+
+23 cards: 7 enemies and 16 dangers.
+
+### Enemies
+
+| Enemy | Traits | Defense | Awareness | Damage | Health | ×N | Text |
+|---|---|---|---|---|---|---|---|
+| Imperial Guard | Human | 8 | 8 | 1 | 2 | 3 | — |
+| Imperial Official | Human | 6 | 6 | 0 | 1 | 2 | When Imperial Official attacks, raise the Alarm level. |
+| Shadow Servitor | Shadow | 12 | 8 | 2 | 4 | 2 | Does not move unless Alarm is at least 5. Gains **Hunter** if Alarm is 10 or higher. |
+
+### Dangers
+
+| Danger | Type | ×N | Text |
+|---|---|---|---|
+| Heightened Security | Security | 2 | Put two locks on the nearest locked location. *(Printed as "Hightened".)* |
+| Raise the Alarm | Security | 3 | Test 12 Agility. If you fail, increase the Alarm level. |
+| Hail of Arrows | Attack | 3 | Test Agility with a DC equal to your room's Defense. If you fail, take 1 damage. If you fail by 3 or more, take 2 damage instead. |
+| Grasping Shadows | Shadow | 2 | Attach to your location. At the end of the round, if there are any Rogues at that location, deal 2 damage to each of them and discard Grasping Shadows. |
+| Crack Under Pressure | Stress | 2 | Test 10 Will. If you fail, discard the top 3 cards of your deck. |
+| Encumbered | Stress | 2 | Test 12 Might. If you fail, discard an item from play. If you can't, you lose 3 gear. |
+| Sprained Ankle | Injury | 2 | **Injury** — Put Sprained Ankle into play. When you move, you can't take any further actions this turn. At the end of your turn, if you haven't moved, test 10 Might. If you succeed, discard Sprained Ankle. |
+
+## Scenario 1: Jailbreak
+
+### Objectives
+
+| Objective | Reward |
+|---|---|
+| **Escape** (key objective) — get to the exit and escape. | 2 XP if at least one Rogue escapes; +2 XP if all Rogues escape. |
+| **Rescue Barlo** | 1 XP + the Barlo card if a Rogue escapes with him. |
+| **Value of Life** | 2 XP if you kill no human enemies. |
+| **Value of Justice** | 1 XP + Varick's Silver Sword if you defeat the prison warden. |
+
+Alarm thresholds: 10 (Codex A) and 20 (Codex B). Their content isn't written yet.
+
+### Set-aside enemy
+
+Varick starts out of play, not in the encounter deck. Revealing the Front Office
+brings him in.
+
+| Enemy | Traits | Defense | Awareness | Damage | Health | Text |
+|---|---|---|---|---|---|---|
+| Varick, the Prison Warden | Unique Human | 8 | 10 | 2 | 4 + 2 × rogues (8 with two) | **Hunter, Retaliate.** While at Varick's location, you can't pick locks or move unless you are hidden. |
+
+### Reward cards
+
+| Card | Type | Cost | Uses | Text |
+|---|---|---|---|---|
+| Barlo, Old Thief | Ally | 2 | — | Exhaust and spend 1 gear: Pick locks without spending an action. Your base Dexterity is +2 for this attempt. |
+| Varick's Silver Sword | Item — Silver Weapon (rare) | 1 | — | **Action:** Attack with +2 Might. Against a **Shadow**, this attack gets an additional +2 Might and deals +1 damage. *(Printed as "Shade".)* |
+
+### Map
+
+A 4 × 5 grid; locations connect orthogonally. Blank cells are not part of the map.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| **A** | Cell | Hallway | | Exit |
+| **B** | Starting Cell | Hallway | | Front Office |
+| **C** | Cell | Hallway | | Hallway |
+| **D** | | Guard Room | Hallway | Hallway |
+| **E** | | | | Barracks |
+
+The route runs from the Starting Cell up column 2, through the Guard Room, along
+row D and up column 4 to the Front Office and Exit, with the Barracks off the end.
+
+What goes in each cell:
+
+| Grid cell | Card placed | Starts |
+|---|---|---|
+| Starting Cell | Cell Block A | Face up |
+| Cell ×2 | Barlo's Cell and Holding Cells, shuffled between the two cells. Both have the same Prison Cell back, so players can't tell which is which. | Face down |
+| Guard Room | Cell Block Gate | Face up |
+| Front Office | Front Office | Face down |
+| Barracks | Barracks | Face down |
+| Exit | Escape | Face up |
+| Hallway ×6 | Six passages drawn at random from the eight | Face down |
+
+### Locations
+
+Defense is the number in the bottom-right scroll; "—" means none is printed. A
+face-down location shows only its face-down side until a rogue enters it, and
+keeps that side's Defense afterwards unless its face-up side prints its own.
+
+Face-down sides:
+
+| Card | Back of | Defense | Locks |
+|---|---|---|---|
+| Prison Cell | Barlo's Cell, Holding Cells | 10 | 1P |
+| Front Office | Front Office | 10 | 1P |
+| Barracks | Barracks | 12 | 0 |
+| Passage back | Every passage | 8 | 0 |
+
+Face-up sides:
+
+| Location | Type | Defense | Locks | Text |
+|---|---|---|---|---|
+| Cell Block Gate | Prison | 8 | 2P | — |
+| Cell Block A | Prison | 8 | 2P | Rogues start here. As an action, draw a card and gain 1 gear. *(Limit once each per round.)* |
+| Barlo's Cell | Prison | — | — | As an action, test 9 Will or Might to convince Barlo to come with you. |
+| Holding Cells | Prison | — | — | As an action, test 7 Will to make a deal. If you succeed, gain 5 gear or search your deck for an item card and draw it. *(Limit once each per game.)* |
+| Front Office | Prison | 10 | — | **On Reveal:** If Alarm is 9 or lower, put Varick into play here. If he is already in play at another location, move him here. |
+| Barracks | Prison | — | — | **On Reveal:** Move all Imperial Guards to this location. If there are none, search the encounter deck and discard pile for two to play here. **As an action:** While you are Hidden or there are no guards here, gain 3 gear and 1 XP. *(Group limit once per game.)* |
+| Escape | Exit | 10 | 2P | When you move here, you escape from the scenario. |
+
+### Passages
+
+Two copies of each; six are drawn and placed face down in the six Hallway cells.
+
+| Passage | Defense | Text |
+|---|---|---|
+| Empty Hall | 8 | You can't take the **Hide** action at this location. |
+| Patrol Route | 8 | **On Reveal:** Search the encounter deck for an **Imperial Guard** and put them at this location. |
+| Trapped Hallway | 8 | When a player enters this location, test 8 **Agility**. If you fail, raise the Alarm level and this location loses this ability. |
+| Sudden Portcullis | 8 | **On Reveal:** Place 1P locks on this location. |
+
+### Not used in Jailbreak
+
+The location print file also holds **Confiscated Goods Lockers** (Defense 8: "As an
+action, draw two cards. *(Limit once per turn each.)*"). It isn't part of this
+scenario.
