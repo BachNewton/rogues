@@ -1,0 +1,211 @@
+/** The active rogue's turn: what they can do, and doing it. */
+import { getLocationDef } from "../content/registry.ts";
+import type { LocationAction } from "../defs.ts";
+import type { GameState, Option, RogueState } from "../types.ts";
+import {
+  canMove,
+  discardFromHand,
+  drawCards,
+  gainGear,
+  lockTargets,
+  moveRogue,
+} from "./effects.ts";
+import { canAfford, canUseAbility, playEvent, playItem, useAbility } from "./play.ts";
+import type { Gen } from "./prompt.ts";
+import { attackTargets, attemptAttack, attemptHide, attemptPickLock, hideTarget } from "./rules.ts";
+import {
+  cardName,
+  defOf,
+  enemyDef,
+  getEnemy,
+  getLocation,
+  neighbours,
+  playerDefOf,
+  visibleSide,
+} from "./state.ts";
+
+function locationName(state: GameState, cell: string): string {
+  return visibleSide(getLocation(state, cell)).name;
+}
+
+function limitKey(cell: string, action: LocationAction): string {
+  return `${cell}:${action.id}`;
+}
+
+function locationActionAvailable(
+  state: GameState,
+  rogue: RogueState,
+  action: LocationAction,
+): boolean {
+  const cell = rogue.location as string;
+  const key = limitKey(cell, action);
+  if (action.limit === "rogueRound" && rogue.usedThisRound.includes(key)) return false;
+  if (action.limit === "rogueGame" && rogue.usedThisGame.includes(key)) return false;
+  if (action.limit === "groupGame" && state.usedByGroup.includes(key)) return false;
+  return action.canUse ? action.canUse({ state, rogue, cell }) : true;
+}
+
+/** Every option the active rogue has right now. Always includes ending the turn. */
+export function turnOptions(state: GameState, rogue: RogueState): Option[] {
+  const player = rogue.id;
+  const endTurn: Option = { id: "endTurn", player, kind: "endTurn", label: "End turn" };
+  if (rogue.turnLocked || !rogue.location) return [endTurn];
+  const here = rogue.location;
+  const options: Option[] = [];
+  const action = (option: Omit<Option, "player" | "costsAction">) =>
+    options.push({ ...option, player, costsAction: true });
+  const free = (option: Omit<Option, "player" | "costsAction">) =>
+    options.push({ ...option, player, costsAction: false });
+
+  if (rogue.actionsLeft > 0) {
+    for (const cell of neighbours(state, here)) {
+      if (canMove(state, rogue, cell)) {
+        action({
+          id: `move:${cell}`,
+          kind: "move",
+          label: `Move to ${locationName(state, cell)}`,
+          cell,
+        });
+      }
+    }
+    for (const cell of lockTargets(state, rogue)) {
+      action({
+        id: `pickLock:${cell}`,
+        kind: "pickLock",
+        label: `Pick a lock at ${locationName(state, cell)}`,
+        cell,
+      });
+    }
+    for (const enemy of attackTargets(state, rogue)) {
+      action({
+        id: `attack:${enemy}`,
+        kind: "attack",
+        label: `Attack ${enemyDef(getEnemy(state, enemy)).name}`,
+        enemy,
+      });
+    }
+    if (hideTarget(state, rogue) !== null && !visibleSide(getLocation(state, here)).noHideAction) {
+      action({ id: "hide", kind: "hide", label: "Hide" });
+    }
+    action({ id: "draw", kind: "draw", label: "Draw a card" });
+    for (const uid of rogue.hand) {
+      action({
+        id: `scrap:${uid}`,
+        kind: "scrap",
+        label: `Scrap ${cardName(state, uid)} for 2 gear`,
+        card: uid,
+      });
+    }
+    for (const uid of rogue.hand) {
+      const def = playerDefOf(state, uid);
+      if (!canAfford(state, rogue, uid)) continue;
+      if (def.type === "item" || def.type === "ally") {
+        action({ id: `play:${uid}`, kind: "play", label: `Play ${def.name}`, card: uid });
+      } else if (def.action && (!def.action.canPlay || def.action.canPlay({ state, rogue, uid }))) {
+        action({ id: `play:${uid}`, kind: "play", label: `Play ${def.name}`, card: uid });
+      }
+    }
+    for (const item of rogue.inPlay) {
+      const def = defOf(state, item.uid);
+      if (def.category !== "player") continue;
+      for (const ability of def.abilities ?? []) {
+        if (ability.timing !== "action") continue;
+        if (!canUseAbility(state, rogue, item, ability, null)) continue;
+        action({
+          id: `ability:${item.uid}:${ability.id}`,
+          kind: "ability",
+          label: `${def.name}: ${ability.label}`,
+          card: item.uid,
+          ability: ability.id,
+        });
+      }
+    }
+    const location = getLocation(state, here);
+    for (const locationAction of getLocationDef(location.front).actions ?? []) {
+      if (!locationActionAvailable(state, rogue, locationAction)) continue;
+      action({
+        id: `location:${locationAction.id}`,
+        kind: "locationAction",
+        label: locationAction.label,
+        cell: here,
+        ability: locationAction.id,
+      });
+    }
+  }
+
+  for (const uid of rogue.hand) {
+    const def = playerDefOf(state, uid);
+    const fast = def.fast;
+    if (fast?.trigger !== "ownTurn" || !canAfford(state, rogue, uid)) continue;
+    if (fast.canPlay && !fast.canPlay({ state, rogue, uid }, null)) continue;
+    free({ id: `play:${uid}`, kind: "play", label: `Play ${def.name}`, card: uid });
+  }
+  for (const item of rogue.inPlay) {
+    const def = defOf(state, item.uid);
+    if (def.category !== "player") continue;
+    for (const ability of def.abilities ?? []) {
+      if (ability.timing !== "free") continue;
+      if (!canUseAbility(state, rogue, item, ability, null)) continue;
+      free({
+        id: `ability:${item.uid}:${ability.id}`,
+        kind: "ability",
+        label: `${def.name}: ${ability.label}`,
+        card: item.uid,
+        ability: ability.id,
+      });
+    }
+  }
+
+  options.push(endTurn);
+  return options;
+}
+
+/** Carries out one of the options from turnOptions. The caller has already spent the action. */
+export function* performTurnOption(state: GameState, rogue: RogueState, option: Option): Gen {
+  switch (option.kind) {
+    case "move":
+      yield* moveRogue(state, rogue, option.cell as string);
+      return;
+    case "pickLock":
+      yield* attemptPickLock(state, rogue, option.cell as string);
+      return;
+    case "attack":
+      yield* attemptAttack(state, rogue, option.enemy as number);
+      return;
+    case "hide":
+      yield* attemptHide(state, rogue);
+      return;
+    case "draw":
+      yield* drawCards(state, rogue, 1);
+      return;
+    case "scrap":
+      discardFromHand(state, rogue, option.card as number);
+      gainGear(state, rogue, 2);
+      return;
+    case "play": {
+      const uid = option.card as number;
+      const def = playerDefOf(state, uid);
+      if (def.type === "event") yield* playEvent(state, rogue, uid, null);
+      else playItem(state, rogue, uid);
+      return;
+    }
+    case "ability":
+      yield* useAbility(state, rogue, option.card as number, option.ability as string, null);
+      return;
+    case "locationAction": {
+      const cell = option.cell as string;
+      const locationAction = getLocationDef(getLocation(state, cell).front).actions?.find(
+        (a) => a.id === option.ability,
+      );
+      if (!locationAction) throw new Error(`No location action ${option.ability}`);
+      const key = limitKey(cell, locationAction);
+      if (locationAction.limit === "rogueRound") rogue.usedThisRound.push(key);
+      if (locationAction.limit === "rogueGame") rogue.usedThisGame.push(key);
+      if (locationAction.limit === "groupGame") state.usedByGroup.push(key);
+      yield* locationAction.resolve({ state, rogue, cell });
+      return;
+    }
+    default:
+      throw new Error(`Not a turn option: ${option.kind}`);
+  }
+}

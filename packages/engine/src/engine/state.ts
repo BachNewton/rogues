@@ -1,0 +1,236 @@
+/** Lookups and small helpers over the game state. */
+import { getCardDef, getLocationDef, getRogueDef } from "../content/registry.ts";
+import type {
+  CardDef,
+  DangerDef,
+  EnemyDef,
+  LocationDef,
+  PlayerCardDef,
+  RogueDef,
+} from "../defs.ts";
+import { nextInt } from "../random.ts";
+import type {
+  CellId,
+  EnemyState,
+  GameEvent,
+  GameState,
+  LocationState,
+  RogueId,
+  RogueState,
+  Uid,
+} from "../types.ts";
+
+export function log(state: GameState, event: GameEvent): void {
+  state.log.push(event);
+}
+
+// ── Randomness ────────────────────────────────────────────────────────────────
+
+export function randomInt(state: GameState, max: number): number {
+  const [value, next] = nextInt(state.rng, max);
+  state.rng = next;
+  return value;
+}
+
+export function rollDie(state: GameState): number {
+  const forced = state.forcedDice.shift();
+  if (forced !== undefined) return forced;
+  return randomInt(state, 6) + 1;
+}
+
+export function shuffle<T>(state: GameState, items: T[]): void {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = randomInt(state, i + 1);
+    const a = items[i] as T;
+    items[i] = items[j] as T;
+    items[j] = a;
+  }
+}
+
+export function pickRandom<T>(state: GameState, items: readonly T[]): T {
+  if (items.length === 0) throw new Error("pickRandom: no items");
+  return items[randomInt(state, items.length)] as T;
+}
+
+// ── Cards ─────────────────────────────────────────────────────────────────────
+
+export function defOf(state: GameState, uid: Uid): CardDef {
+  const card = state.cards[uid];
+  if (!card) throw new Error(`No card with uid ${uid}`);
+  return getCardDef(card.defId);
+}
+
+export function playerDefOf(state: GameState, uid: Uid): PlayerCardDef {
+  const def = defOf(state, uid);
+  if (def.category !== "player") throw new Error(`${def.id} is not a player card`);
+  return def;
+}
+
+export function enemyDefOf(state: GameState, uid: Uid): EnemyDef {
+  const def = defOf(state, uid);
+  if (def.category !== "enemy") throw new Error(`${def.id} is not an enemy`);
+  return def;
+}
+
+export function dangerDefOf(state: GameState, uid: Uid): DangerDef {
+  const def = defOf(state, uid);
+  if (def.category !== "danger") throw new Error(`${def.id} is not a danger`);
+  return def;
+}
+
+export function cardName(state: GameState, uid: Uid): string {
+  return defOf(state, uid).name;
+}
+
+// ── Rogues ────────────────────────────────────────────────────────────────────
+
+export function getRogue(state: GameState, id: RogueId): RogueState {
+  const rogue = state.rogues.find((r) => r.id === id);
+  if (!rogue) throw new Error(`No rogue ${id}`);
+  return rogue;
+}
+
+export function rogueDef(rogue: RogueState): RogueDef {
+  return getRogueDef(rogue.defId);
+}
+
+export function activeRogues(state: GameState): RogueState[] {
+  return state.rogues.filter((r) => r.status === "active");
+}
+
+export function roguesAt(state: GameState, cell: CellId): RogueState[] {
+  return activeRogues(state).filter((r) => r.location === cell);
+}
+
+export function isOver(state: GameState): boolean {
+  return activeRogues(state).length === 0;
+}
+
+/** Whether an enemy ignores this rogue. */
+export function isHiddenFrom(rogue: RogueState, enemy: EnemyState): boolean {
+  return rogue.hidden || rogue.hiddenFrom.includes(enemy.uid);
+}
+
+/** Hidden in general, or from every enemy at the rogue's location (for "unless you are hidden"). */
+export function isHiddenHere(state: GameState, rogue: RogueState): boolean {
+  if (rogue.hidden) return true;
+  const here = rogue.location ? enemiesAt(state, rogue.location) : [];
+  return here.length > 0 && here.every((e) => rogue.hiddenFrom.includes(e.uid));
+}
+
+// ── Enemies ───────────────────────────────────────────────────────────────────
+
+export function enemiesAt(state: GameState, cell: CellId): EnemyState[] {
+  return state.enemies.filter((e) => e.location === cell);
+}
+
+export function getEnemy(state: GameState, uid: Uid): EnemyState {
+  const enemy = state.enemies.find((e) => e.uid === uid);
+  if (!enemy) throw new Error(`No enemy ${uid} in play`);
+  return enemy;
+}
+
+export function enemyDef(enemy: EnemyState): EnemyDef {
+  const def = getCardDef(enemy.defId);
+  if (def.category !== "enemy") throw new Error(`${enemy.defId} is not an enemy`);
+  return def;
+}
+
+// ── Locations and the map ─────────────────────────────────────────────────────
+
+export function getLocation(state: GameState, cell: CellId): LocationState {
+  const location = state.locations.find((l) => l.cell === cell);
+  if (!location) throw new Error(`No location at ${cell}`);
+  return location;
+}
+
+/** The side currently showing. */
+export function visibleSide(location: LocationState): LocationDef {
+  if (location.revealed || location.back === null) return getLocationDef(location.front);
+  return getLocationDef(location.back);
+}
+
+export function locationDefense(location: LocationState): number {
+  const front = getLocationDef(location.front);
+  const back = location.back === null ? null : getLocationDef(location.back);
+  const defense = location.revealed ? (front.defense ?? back?.defense) : (back ?? front).defense;
+  if (defense === null || defense === undefined) {
+    throw new Error(`Location at ${location.cell} has no Defense`);
+  }
+  return defense;
+}
+
+/** A printed lock count, scaled by the number of rogues the game started with. */
+export function scaledLocks(state: GameState, locks: LocationDef["locks"]): number {
+  if (!locks) return 0;
+  return locks.perRogue ? locks.count * state.startingRogues : locks.count;
+}
+
+function parseCell(cell: CellId): [row: number, col: number] {
+  return [cell.charCodeAt(0) - 65, Number(cell.slice(1))];
+}
+
+function cellAt(row: number, col: number): CellId {
+  return `${String.fromCharCode(65 + row)}${col}`;
+}
+
+/** Locations orthogonally next to a cell. */
+export function neighbours(state: GameState, cell: CellId): CellId[] {
+  const [row, col] = parseCell(cell);
+  const candidates = [
+    cellAt(row - 1, col),
+    cellAt(row + 1, col),
+    cellAt(row, col - 1),
+    cellAt(row, col + 1),
+  ];
+  return candidates.filter((c) => state.locations.some((l) => l.cell === c));
+}
+
+export function isAdjacent(state: GameState, a: CellId, b: CellId): boolean {
+  return neighbours(state, a).includes(b);
+}
+
+/** Steps from a cell to every reachable cell, ignoring locks. */
+export function distancesFrom(state: GameState, from: CellId): Map<CellId, number> {
+  const distances = new Map<CellId, number>([[from, 0]]);
+  const queue = [from];
+  while (queue.length > 0) {
+    const cell = queue.shift() as CellId;
+    const d = distances.get(cell) as number;
+    for (const next of neighbours(state, cell)) {
+      if (!distances.has(next)) {
+        distances.set(next, d + 1);
+        queue.push(next);
+      }
+    }
+  }
+  return distances;
+}
+
+/** The nearest of several cells; ties broken at random. Null if none is reachable. */
+export function nearest(state: GameState, from: CellId, cells: CellId[]): CellId | null {
+  const distances = distancesFrom(state, from);
+  let best: CellId[] = [];
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const cell of cells) {
+    const d = distances.get(cell);
+    if (d === undefined) continue;
+    if (d < bestDistance) {
+      best = [cell];
+      bestDistance = d;
+    } else if (d === bestDistance) {
+      best.push(cell);
+    }
+  }
+  return best.length === 0 ? null : pickRandom(state, best);
+}
+
+/** The first step on a random shortest path from one cell to another. */
+export function stepToward(state: GameState, from: CellId, to: CellId): CellId | null {
+  if (from === to) return null;
+  const toTarget = distancesFrom(state, to);
+  const here = toTarget.get(from);
+  if (here === undefined) return null;
+  const steps = neighbours(state, from).filter((n) => toTarget.get(n) === here - 1);
+  return steps.length === 0 ? null : pickRandom(state, steps);
+}

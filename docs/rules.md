@@ -139,3 +139,48 @@ Scenarios set thresholds that trigger events.
 - Alarm threshold events (Jailbreak's Codex A at 10 and Codex B at 20).
 - Campaign progression: spending XP and gold on upgrades between scenarios.
 
+
+## Open questions
+
+How the engine currently reads rules the cards leave open. Each needs the
+designer's confirmation.
+
+**Timing**
+
+- **Turn order** is fixed seat order: Spider, then Lydia.
+- **Masterstroke** is played at the start of the round, before the Refresh draws.
+- **Quick** ("Fast. Move to an adjacent location") can be played any time during
+  your own turn.
+- **Stolen Uniform** and **Barlo** can be used any time during your own turn.
+- **Skillful, Finesse and Brute Force** are played before the roll, on your own
+  test. **Good Luck Charm** is used after the roll, on your own test.
+- **Reaction windows:** both rogues may respond, in any order, and the window
+  stays open until both have passed since the last card was played.
+
+**Cards**
+
+- **Hand Crossbow:** when hidden, Dexterity is added on top of Might.
+- **Spycraft** removes its two locks from your location or an adjacent one.
+- **Sprained Ankle:** after you move, your turn ends. That includes free uses
+  like Stolen Uniform.
+- **Empty Hall** blocks only the Hide action. Silent Boots and Stolen Uniform can
+  still hide you there.
+
+**Enemies**
+
+- In the threat phase, **all enemies move first, then all attack**.
+- **Imperial Official** raises the Alarm once for each rogue it attacks.
+- A rogue hidden from one enemy (Spycraft, They Went That Way) counts as
+  **hidden** for Varick's pin and the Sonoscope when that enemy is the only one there.
+
+**Locations and the encounter deck**
+
+- When the **encounter deck** runs out, its discard pile is shuffled into a new deck.
+- **Holding Cells**' once-per-game limit counts attempts, not successes.
+- **Barlo's Cell** can be attempted until it succeeds. During Jailbreak, Barlo
+  just follows the rogue; his card's ability is only a reward for later.
+- **Front Office:** the Alarm 9-or-lower condition also applies to moving Varick
+  there if he's already in play.
+- **Barracks:** "no guards here" means no Imperial Guards.
+- **Lydia's ability** only applies when the unlocked location is adjacent and she
+  could legally move there.

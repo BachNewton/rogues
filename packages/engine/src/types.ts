@@ -1,0 +1,246 @@
+/**
+ * The game state. Everything here is plain, JSON-serializable data: the UI renders
+ * it and per-player views are cut from it. Rules live in the engine modules and
+ * card behaviour in the content modules, never in the state.
+ */
+
+export type Stat = "might" | "dexterity" | "agility" | "will";
+export const STATS: readonly Stat[] = ["might", "dexterity", "agility", "will"];
+
+export type CardClass = "mastermind" | "brute" | "burglar" | "grifter" | "neutral";
+
+/** A map cell, row letter plus column number: "A1" to "E4". */
+export type CellId = string;
+
+/** A card instance's unique id within one game. */
+export type Uid = number;
+
+export type RogueId = string;
+
+export interface CardInstance {
+  uid: Uid;
+  defId: string;
+  /** The rogue whose deck it belongs to; null for encounter and scenario cards. */
+  owner: RogueId | null;
+}
+
+export interface InPlayCard {
+  uid: Uid;
+  exhausted: boolean;
+  /** Uses left; null for cards without uses. */
+  usesLeft: number | null;
+}
+
+export interface RogueState {
+  id: RogueId;
+  defId: string;
+  status: "active" | "dead" | "escaped";
+  health: number;
+  maxHealth: number;
+  gear: number;
+  location: CellId | null;
+  /** Top of the deck is the end of the array. */
+  deck: Uid[];
+  hand: Uid[];
+  discard: Uid[];
+  /** Cards removed from the game (Cool Head). */
+  removed: Uid[];
+  /** Items and injuries in front of this rogue. */
+  inPlay: InPlayCard[];
+  hidden: boolean;
+  /** Enemies this rogue is hidden from individually (Spycraft, They Went That Way). */
+  hiddenFrom: Uid[];
+  actionsLeft: number;
+  movedThisTurn: boolean;
+  /** Set by Sprained Ankle: no further actions this turn. */
+  turnLocked: boolean;
+  eventsPlayedThisRound: number;
+  /** Location action limits, as "cell:actionId". */
+  usedThisRound: string[];
+  usedThisGame: string[];
+  withBarlo: boolean;
+}
+
+export interface EnemyState {
+  /** The encounter card's uid. */
+  uid: Uid;
+  defId: string;
+  location: CellId;
+  damage: number;
+}
+
+export interface LocationState {
+  cell: CellId;
+  /** The face-up side's location def. */
+  front: string;
+  /** The face-down side's location def; null for locations that start face up. */
+  back: string | null;
+  revealed: boolean;
+  locks: number;
+  /** Encounter cards attached here (Grasping Shadows). */
+  attachments: Uid[];
+  /** Abilities this location has lost (Trapped Hallway). */
+  disabled: string[];
+}
+
+export interface SkillTest {
+  id: number;
+  rogue: RogueId;
+  /** Main stat, plus any further stats a card adds to the attempt. */
+  stats: Stat[];
+  target: number;
+  /** Bonuses from cards, items and abilities; the round bonus is added separately. */
+  bonus: number;
+  dice: [number, number] | null;
+  kind: "pickLock" | "attack" | "hide" | "other";
+  label: string;
+  /** Extra damage on a successful attack. */
+  bonusDamage: number;
+  /** Extra locks removed on a successful lock pick. */
+  extraLocks: number;
+}
+
+export interface TestResult {
+  success: boolean;
+  total: number;
+  /** total - target. Negative on a failure. */
+  margin: number;
+  dice: [number, number];
+}
+
+export type Trigger =
+  | { kind: "startOfRound" }
+  | { kind: "beforeTest"; test: SkillTest }
+  | { kind: "afterRoll"; test: SkillTest }
+  | {
+      kind: "wouldTakeDamage";
+      rogue: RogueId;
+      amount: number;
+      source: "enemy" | "danger" | "fatigue" | "other";
+      prevented: boolean;
+    }
+  | { kind: "encounterDrawn"; rogue: RogueId; card: Uid; cancelled: boolean }
+  | { kind: "afterMove"; rogue: RogueId };
+
+export type TriggerKind = Trigger["kind"];
+
+export type OptionKind =
+  | "move"
+  | "pickLock"
+  | "attack"
+  | "hide"
+  | "draw"
+  | "scrap"
+  | "play"
+  | "ability"
+  | "locationAction"
+  | "endTurn"
+  | "pass"
+  | "choice"
+  /** Not offered to players: the driver sends it after a debug change so the prompt is rebuilt. */
+  | "refresh";
+
+/** One answer the pending prompt accepts. */
+export interface Option {
+  id: string;
+  player: RogueId;
+  kind: OptionKind;
+  label: string;
+  /** Whether choosing it spends one of the turn's actions. */
+  costsAction?: boolean;
+  card?: Uid;
+  cell?: CellId;
+  enemy?: Uid;
+  ability?: string;
+  rogue?: RogueId;
+  value?: string;
+}
+
+export interface Prompt {
+  /** "action": the active rogue's turn. "window": a chance to react. "choice": a card or rule needs an answer. */
+  kind: "action" | "window" | "choice";
+  /** The rogues who may answer. */
+  players: RogueId[];
+  message: string;
+  options: Option[];
+  trigger?: Trigger;
+}
+
+export type GameEvent =
+  | { type: "roundStarted"; round: number }
+  | { type: "turnStarted"; rogue: RogueId }
+  | { type: "phase"; phase: GameState["phase"] }
+  | { type: "drew"; rogue: RogueId; count: number }
+  | { type: "fatigue"; rogue: RogueId }
+  | { type: "gear"; rogue: RogueId; amount: number }
+  | { type: "moved"; rogue: RogueId; from: CellId; to: CellId }
+  | { type: "revealed"; cell: CellId; location: string }
+  | { type: "locks"; cell: CellId; change: number }
+  | { type: "hidden"; rogue: RogueId; enemy?: Uid }
+  | { type: "unhidden"; rogue: RogueId }
+  | { type: "testStarted"; test: SkillTest }
+  | { type: "rolled"; test: SkillTest }
+  | { type: "testResolved"; test: SkillTest; result: TestResult }
+  | { type: "played"; rogue: RogueId; card: Uid }
+  | { type: "ability"; rogue: RogueId; card: Uid; ability: string }
+  | { type: "discarded"; rogue: RogueId; card: Uid }
+  | { type: "damage"; rogue: RogueId; amount: number; source: string }
+  | { type: "damagePrevented"; rogue: RogueId }
+  | { type: "healed"; rogue: RogueId; amount: number }
+  | { type: "died"; rogue: RogueId }
+  | { type: "escaped"; rogue: RogueId }
+  | { type: "alarm"; level: number }
+  | { type: "encounterDrawn"; rogue: RogueId; card: Uid }
+  | { type: "encounterCancelled"; rogue: RogueId; card: Uid }
+  | { type: "enemySpawned"; enemy: Uid; cell: CellId }
+  | { type: "enemyMoved"; enemy: Uid; from: CellId; to: CellId }
+  | { type: "enemyAttacked"; enemy: Uid; rogue: RogueId }
+  | { type: "enemyDamaged"; enemy: Uid; amount: number }
+  | { type: "enemyDefeated"; enemy: Uid; killed: boolean }
+  | { type: "enemyDiscarded"; enemy: Uid }
+  | { type: "barloJoined"; rogue: RogueId }
+  | { type: "xp"; amount: number; reason: string }
+  | { type: "gameOver"; result: GameResult };
+
+export interface GameResult {
+  escaped: RogueId[];
+  dead: RogueId[];
+  objectives: { id: string; label: string; xp: number; achieved: boolean }[];
+  xp: number;
+}
+
+export interface GameState {
+  scenario: string;
+  /** Dice and shuffles. Hidden from player views. */
+  rng: number;
+  /** Dice values to use before the RNG, for tests and the debug panel. */
+  forcedDice: number[];
+  round: number;
+  phase: "setup" | "refresh" | "turns" | "threat" | "endOfRound" | "over";
+  activeRogue: RogueId | null;
+  /** Seat order. */
+  rogues: RogueState[];
+  startingRogues: number;
+  cards: CardInstance[];
+  encounterDeck: Uid[];
+  encounterDiscard: Uid[];
+  /** The encounter card being resolved, from the moment it is drawn until it lands somewhere. */
+  resolving: Uid[];
+  /** Scenario cards out of play until something brings them in (Varick). */
+  setAside: Uid[];
+  enemies: EnemyState[];
+  locations: LocationState[];
+  alarm: number;
+  /** Bonus to every skill test this round (Masterstroke). */
+  roundTestBonus: number;
+  humansKilled: number;
+  varickDefeated: boolean;
+  /** XP earned during play (Barracks), added to the objectives at the end. */
+  bonusXp: number;
+  /** Group-wide location action limits, as "cell:actionId". */
+  usedByGroup: string[];
+  nextTestId: number;
+  pending: Prompt | null;
+  result: GameResult | null;
+  log: GameEvent[];
+}

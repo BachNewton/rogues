@@ -1,0 +1,156 @@
+/** Building a game's starting state from a scenario and the chosen rogues. */
+import { getCardDef, getLocationDef, getRogueDef, getScenario } from "../content/registry.ts";
+import type { CardInstance, GameState, LocationState, RogueState, Uid } from "../types.ts";
+import { scaledLocks, shuffle } from "./state.ts";
+
+export interface GameSetup {
+  seed: number;
+  /** Scenario id; Jailbreak by default. */
+  scenario?: string;
+  /** Rogue def ids in seat order. */
+  rogues: string[];
+  /** Fixes what setup would otherwise shuffle, for tests and debugging. */
+  arrange?: {
+    /** Per rogue: card def ids to put on top of their deck, in draw order (the first five are the opening hand). */
+    decks?: Record<string, string[]>;
+    /** Encounter card def ids to put on top of the encounter deck, in draw order. */
+    encounters?: string[];
+    /** Per pool: location def ids in the order they fill the pool's cells. */
+    pools?: Record<string, string[]>;
+  };
+  /** Dice values to use before the RNG. */
+  dice?: number[];
+}
+
+/** Moves the named cards to the top of a pile (end of the array), first name on top. */
+function stackOnTop(state: GameState, pile: Uid[], defIds: string[]): void {
+  const picked: Uid[] = [];
+  for (const defId of defIds) {
+    const index = pile.findIndex(
+      (uid) => state.cards[uid]?.defId === defId && !picked.includes(uid),
+    );
+    if (index === -1) throw new Error(`arrange: no ${defId} left to stack`);
+    picked.push(pile[index] as Uid);
+  }
+  const rest = pile.filter((uid) => !picked.includes(uid));
+  pile.splice(0, pile.length, ...rest, ...picked.reverse());
+}
+
+export function createState(setup: GameSetup): GameState {
+  const scenario = getScenario(setup.scenario ?? "jailbreak");
+  const state: GameState = {
+    scenario: scenario.id,
+    rng: setup.seed >>> 0,
+    forcedDice: [...(setup.dice ?? [])],
+    round: 0,
+    phase: "setup",
+    activeRogue: null,
+    rogues: [],
+    startingRogues: setup.rogues.length,
+    cards: [],
+    encounterDeck: [],
+    encounterDiscard: [],
+    resolving: [],
+    setAside: [],
+    enemies: [],
+    locations: [],
+    alarm: 0,
+    roundTestBonus: 0,
+    humansKilled: 0,
+    varickDefeated: false,
+    bonusXp: 0,
+    usedByGroup: [],
+    nextTestId: 1,
+    pending: null,
+    result: null,
+    log: [],
+  };
+
+  const newCard = (defId: string, owner: string | null): Uid => {
+    getCardDef(defId); // fail fast on unknown ids
+    const card: CardInstance = { uid: state.cards.length, defId, owner };
+    state.cards.push(card);
+    return card.uid;
+  };
+
+  // Locations
+  const pools: Record<string, string[]> = {};
+  for (const [pool, ids] of Object.entries(scenario.pools)) {
+    const arranged = setup.arrange?.pools?.[pool];
+    const order = arranged ? [...arranged] : [...ids];
+    if (!arranged) shuffle(state, order);
+    pools[pool] = order;
+  }
+  for (const spec of scenario.cells) {
+    let front: string;
+    if ("pool" in spec) {
+      const next = pools[spec.pool]?.shift();
+      if (!next) throw new Error(`Pool ${spec.pool} ran out for ${spec.cell}`);
+      front = next;
+    } else {
+      front = spec.front;
+    }
+    const back = spec.back;
+    const shown = getLocationDef(back ?? front);
+    const location: LocationState = {
+      cell: spec.cell,
+      front,
+      back,
+      revealed: back === null,
+      locks: scaledLocks(state, shown.locks),
+      attachments: [],
+      disabled: [],
+    };
+    state.locations.push(location);
+  }
+
+  // Rogues
+  for (const rogueId of setup.rogues) {
+    const def = getRogueDef(rogueId);
+    const deck: Uid[] = [];
+    for (const [cardId, count] of def.deck) {
+      for (let i = 0; i < count; i++) deck.push(newCard(cardId, def.id));
+    }
+    shuffle(state, deck);
+    const arranged = setup.arrange?.decks?.[def.id];
+    if (arranged) stackOnTop(state, deck, arranged);
+    const rogue: RogueState = {
+      id: def.id,
+      defId: def.id,
+      status: "active",
+      health: def.health,
+      maxHealth: def.health,
+      gear: 5,
+      location: scenario.startCell,
+      deck,
+      hand: [],
+      discard: [],
+      removed: [],
+      inPlay: [],
+      hidden: false,
+      hiddenFrom: [],
+      actionsLeft: 0,
+      movedThisTurn: false,
+      turnLocked: false,
+      eventsPlayedThisRound: 0,
+      usedThisRound: [],
+      usedThisGame: [],
+      withBarlo: false,
+    };
+    for (let i = 0; i < 5; i++) {
+      const uid = rogue.deck.pop();
+      if (uid !== undefined) rogue.hand.push(uid);
+    }
+    state.rogues.push(rogue);
+  }
+
+  // Encounter deck and set-aside cards
+  for (const [cardId, count] of scenario.encounterDeck) {
+    for (let i = 0; i < count; i++) state.encounterDeck.push(newCard(cardId, null));
+  }
+  shuffle(state, state.encounterDeck);
+  if (setup.arrange?.encounters) stackOnTop(state, state.encounterDeck, setup.arrange.encounters);
+  for (const cardId of scenario.setAside) state.setAside.push(newCard(cardId, null));
+
+  return state;
+}

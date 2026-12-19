@@ -101,35 +101,44 @@ cards to run against.
 
 ## Engine design
 
-The engine is the project's main risk, so its shape is fixed up front.
+The engine (`packages/engine`) is the project's main risk, so its shape is fixed up
+front.
 
 - **State is plain data.** The whole game is one JSON-serializable object: decks,
-  hands, the map, enemies, the Alarm, the dice RNG seed, and any pending decision.
-  Saving, replaying, undo for playtesting, and sending state over the network all
-  come from that.
-- **Commands in, events out.** Every input is a command (`move`, `pickLock`,
-  `playCard`, `chooseTarget`, `pass`, …). `apply(state, command)` returns the new
-  state plus a list of events (`diceRolled`, `lockRemoved`, `enemySpawned`, …) that
-  the UI animates. No randomness or I/O happens outside it.
-- **Deterministic dice.** A seeded PRNG lives in the state, so the same seed and
-  commands always produce the same game. A bug report is a seed plus a command log.
-- **Resolution stack with decisions.** Effects resolve as steps on a stack. When a
-  step needs input (a target, a card to discard, or a reaction window for Fast
-  cards), the engine stops and records a pending decision: who must answer and
-  which answers are legal. Reaction windows nobody can respond to are skipped
-  automatically, so play doesn't stall on empty prompts.
-- **Legal actions come from the engine.** `legalCommands(state, player)` drives the
-  UI. The dropdown on a map location shows Move, Pick Lock, Hide, enabled or
-  disabled, straight from it, so the client never re-implements a rule.
+  hands, the map, enemies, the Alarm, the dice RNG seed, the question currently
+  waiting for an answer, and a log of events (`rolled`, `locks`, `enemySpawned`, …)
+  that the UI animates.
+- **Rules are generator functions.** Each rule reads like the rulebook:
+  `const result = yield* skillTest(...)`, `if (!result.success) raiseAlarm(...)`.
+  When a rule needs a player's input (a target, a card to discard, a chance to play
+  a Fast card) it yields a prompt and resumes with the answer. This keeps the 40-odd
+  card effects short, where an explicit step-by-step stack would need a small state
+  machine per card.
+- **A game is its setup plus its commands.** The `Game` driver runs the rules, stores
+  the current prompt in the state, and accepts a command only if it is one of that
+  prompt's options. Because dice come from a seeded PRNG in the state, replaying the
+  same setup and commands rebuilds the same game exactly. That gives saving,
+  restoring a server after a restart, undo for playtesting, and bug reports that are
+  just a seed and a command log.
+- **Prompts are the legal moves.** Every prompt lists exactly the options its
+  players may choose, with who may choose each. The UI's action menu on a map
+  location is built from the current prompt's options, so the client never
+  re-implements a rule.
+- **Reaction windows.** At each timing point (start of round, before and after a
+  roll, damage incoming, encounter drawn, after moving) every rogue with something
+  playable may respond. The window closes once each of them has passed since the
+  last response, and a window nobody can respond to is skipped without asking.
 - **Cards are data plus hooks.** Each card is a record with name, class, type,
-  cost, uses and display text, plus optional behaviour written in TypeScript
-  against a small effect API (`gainGear`, `removeLocks`, `skillTest`, …). Most of
-  the numbers the designer tweaks live in the data, so balancing changes rarely
-  touch behaviour code.
+  cost, uses and display text, plus behaviour written in TypeScript against a small
+  effect API (`gainGear`, `removeLocks`, `attemptPickLock`, …). Most of the numbers
+  the designer tweaks live in the data.
+- **Debug changes are commands too.** Forcing dice, setting the Alarm, placing a
+  rogue, giving a card or spawning an enemy are recorded in the command log like
+  any other command, so a debugged game still replays. Tests and the playtest debug
+  panel use the same commands.
 - **Per-player views.** `viewFor(state, player)` hides what that player shouldn't
-  see: deck order, the encounter deck, and which Prison Cell is Barlo's. Hotseat
-  play doesn't need it, but online play does, and it is far easier to build in
-  from the start.
+  see: the dice seed, every deck's contents and order, set-aside cards, and which
+  Prison Cell is Barlo's. Hotseat play doesn't need it, but online play does.
 
 ## Milestones
 

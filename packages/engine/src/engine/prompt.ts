@@ -1,0 +1,48 @@
+/**
+ * Rules are written as generator functions. Whenever they need a player's input
+ * they yield a Prompt and receive the chosen Option back. The Game driver stores
+ * the prompt as `state.pending` and resumes the generator when a player answers.
+ */
+import type { Option, Prompt, RogueId } from "../types.ts";
+
+/** A rule that may ask players questions and eventually returns T. */
+export type Gen<T = void> = Generator<Prompt, T, Option>;
+
+/** Asks one rogue to pick one of several answers. */
+export function* choose(
+  player: RogueId,
+  message: string,
+  options: { value: string; label: string }[],
+): Gen<string> {
+  const prompt: Prompt = {
+    kind: "choice",
+    players: [player],
+    message,
+    options: options.map((o) => ({
+      id: `choice:${o.value}`,
+      player,
+      kind: "choice",
+      label: o.label,
+      value: o.value,
+    })),
+  };
+  let answer = yield prompt;
+  while (answer.kind === "refresh") answer = yield prompt;
+  return answer.value ?? "";
+}
+
+/** Asks a yes/no question. */
+export function* confirm(player: RogueId, message: string): Gen<boolean> {
+  const answer = yield* choose(player, message, [
+    { value: "yes", label: "Yes" },
+    { value: "no", label: "No" },
+  ]);
+  return answer === "yes";
+}
+
+/** Runs a rule that asks nothing and returns its result. Throws if it asks. */
+export function runSync<T>(gen: Gen<T>): T {
+  const step = gen.next();
+  if (!step.done) throw new Error("runSync: the rule asked for input");
+  return step.value;
+}

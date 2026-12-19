@@ -1,0 +1,124 @@
+/** The standard attempts that actions, cards and items build on. */
+import type { CellId, GameState, RogueState, Stat, Uid } from "../types.ts";
+import { hide, removeLocks, unhide } from "./effects.ts";
+import { damageEnemy, enemyAttack } from "./enemies.ts";
+import type { Gen } from "./prompt.ts";
+import { newTest, runTest } from "./skillTest.ts";
+import {
+  enemiesAt,
+  enemyDef,
+  getEnemy,
+  getLocation,
+  isHiddenFrom,
+  locationDefense,
+  neighbours,
+} from "./state.ts";
+
+export interface AttemptOptions {
+  bonus?: number;
+  extraStats?: Stat[];
+  label?: string;
+}
+
+/** Dexterity test against a location's Defense; success removes a lock (plus any extra). */
+export function* attemptPickLock(
+  state: GameState,
+  rogue: RogueState,
+  cell: CellId,
+  options: AttemptOptions & { extraLocks?: number } = {},
+): Gen<boolean> {
+  const test = newTest(state, rogue, {
+    stat: "dexterity",
+    target: locationDefense(getLocation(state, cell)),
+    kind: "pickLock",
+    label: options.label ?? "Pick a lock",
+    extraStats: options.extraStats ?? [],
+    bonus: options.bonus ?? 0,
+    extraLocks: options.extraLocks ?? 0,
+  });
+  const result = yield* runTest(state, rogue, test);
+  if (result.success) yield* removeLocks(state, rogue, cell, 1 + test.extraLocks);
+  return result.success;
+}
+
+/** Enemies a rogue can attack: those at its location, plus adjacent ones for ranged attacks. */
+export function attackTargets(state: GameState, rogue: RogueState, ranged = false): Uid[] {
+  if (!rogue.location) return [];
+  const cells = ranged ? [rogue.location, ...neighbours(state, rogue.location)] : [rogue.location];
+  return state.enemies.filter((e) => cells.includes(e.location)).map((e) => e.uid);
+}
+
+/**
+ * Might test against an enemy's Defense; success deals 1 damage plus any bonus.
+ * A failed attack on a Retaliate enemy draws an attack back unless the attacker
+ * is hidden from it. Attacking ends hiding.
+ */
+export function* attemptAttack(
+  state: GameState,
+  rogue: RogueState,
+  enemyUid: Uid,
+  options: AttemptOptions & { bonusDamage?: number; mayChooseNotToKill?: boolean } = {},
+): Gen<boolean> {
+  const enemy = getEnemy(state, enemyUid);
+  const def = enemyDef(enemy);
+  const wasHidden = isHiddenFrom(rogue, enemy);
+  const test = newTest(state, rogue, {
+    stat: "might",
+    target: def.defense,
+    kind: "attack",
+    label: options.label ?? `Attack ${def.name}`,
+    extraStats: options.extraStats ?? [],
+    bonus: options.bonus ?? 0,
+    bonusDamage: options.bonusDamage ?? 0,
+  });
+  const result = yield* runTest(state, rogue, test);
+  const stillThere = state.enemies.includes(enemy);
+  if (result.success && stillThere) {
+    yield* damageEnemy(state, rogue, enemy, 1 + test.bonusDamage, options.mayChooseNotToKill);
+  } else if (
+    !result.success &&
+    stillThere &&
+    def.retaliate &&
+    !wasHidden &&
+    rogue.status === "active"
+  ) {
+    yield* enemyAttack(state, enemy, rogue);
+  }
+  unhide(state, rogue);
+  return result.success;
+}
+
+/** The highest Awareness among enemies at and next to the rogue; null if there are none. */
+export function hideTarget(state: GameState, rogue: RogueState): number | null {
+  if (!rogue.location) return null;
+  const cells = [rogue.location, ...neighbours(state, rogue.location)];
+  const nearby = cells.flatMap((cell) => enemiesAt(state, cell));
+  if (nearby.length === 0) return null;
+  return Math.max(...nearby.map((e) => enemyDef(e).awareness));
+}
+
+/** Agility test against the highest nearby Awareness; success hides the rogue. */
+export function* attemptHide(
+  state: GameState,
+  rogue: RogueState,
+  options: AttemptOptions = {},
+): Gen<boolean> {
+  const target = hideTarget(state, rogue);
+  if (target === null) return false;
+  const test = newTest(state, rogue, {
+    stat: "agility",
+    target,
+    kind: "hide",
+    label: options.label ?? "Hide",
+    extraStats: options.extraStats ?? [],
+    bonus: options.bonus ?? 0,
+  });
+  const result = yield* runTest(state, rogue, test);
+  if (result.success) hide(state, rogue);
+  return result.success;
+}
+
+/** Enemies at or next to the rogue (targets for Will tests against Awareness). */
+export function nearbyEnemies(state: GameState, rogue: RogueState): Uid[] {
+  return attackTargets(state, rogue, true);
+}

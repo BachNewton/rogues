@@ -1,0 +1,127 @@
+/** The shape of a game: rounds of refresh, player turns and the threat phase, until it ends. */
+import { getScenario } from "../content/registry.ts";
+import type { GameState, RogueState } from "../types.ts";
+import { performTurnOption, turnOptions } from "./actions.ts";
+import { drawCards, gainGear, raiseAlarm, unhide } from "./effects.ts";
+import { drawEncounter } from "./encounters.ts";
+import { enemiesMoveAndAttack } from "./enemies.ts";
+import type { Gen } from "./prompt.ts";
+import { activeRogues, dangerDefOf, defOf, isOver, log, rogueDef } from "./state.ts";
+import { openWindow } from "./windows.ts";
+
+export function* runGame(state: GameState): Gen {
+  while (!isOver(state)) yield* playRound(state);
+  finish(state);
+}
+
+function* playRound(state: GameState): Gen {
+  state.round++;
+  log(state, { type: "roundStarted", round: state.round });
+
+  // Refresh
+  setPhase(state, "refresh");
+  state.roundTestBonus = 0;
+  for (const rogue of activeRogues(state)) {
+    unhide(state, rogue);
+    rogue.eventsPlayedThisRound = 0;
+    rogue.usedThisRound = [];
+  }
+  yield* openWindow(state, { kind: "startOfRound" });
+  for (const rogue of activeRogues(state)) {
+    yield* drawCards(state, rogue, 1);
+    if (rogue.status !== "active") continue;
+    gainGear(state, rogue, 1);
+    for (const item of rogue.inPlay) item.exhausted = false;
+  }
+  if (isOver(state)) return;
+
+  // Player turns, in seat order
+  setPhase(state, "turns");
+  for (const rogue of state.rogues) {
+    if (rogue.status === "active") yield* playTurn(state, rogue);
+    if (isOver(state)) return;
+  }
+  state.activeRogue = null;
+
+  // Threat phase
+  setPhase(state, "threat");
+  yield* enemiesMoveAndAttack(state);
+  if (isOver(state)) return;
+  raiseAlarm(state, 1);
+  for (const rogue of state.rogues) {
+    if (rogue.status === "active") yield* drawEncounter(state, rogue);
+    if (isOver(state)) return;
+  }
+
+  // End of the round: attachments resolve
+  setPhase(state, "endOfRound");
+  for (const location of state.locations) {
+    for (const uid of [...location.attachments]) {
+      const attachment = dangerDefOf(state, uid).attachment;
+      if (!attachment) continue;
+      const outcome = yield* attachment.endOfRound(state, uid, location.cell);
+      if (outcome === "discard") {
+        location.attachments = location.attachments.filter((a) => a !== uid);
+        state.encounterDiscard.push(uid);
+      }
+    }
+  }
+}
+
+function* playTurn(state: GameState, rogue: RogueState): Gen {
+  state.activeRogue = rogue.id;
+  log(state, { type: "turnStarted", rogue: rogue.id });
+  rogue.actionsLeft = 4;
+  rogue.movedThisTurn = false;
+  rogue.turnLocked = false;
+
+  while (rogue.status === "active") {
+    const options = turnOptions(state, rogue);
+    if (options.length === 1) break; // nothing left but ending the turn
+    const answer = yield {
+      kind: "action",
+      players: [rogue.id],
+      message: `${rogueDef(rogue).name}: ${rogue.actionsLeft} action${rogue.actionsLeft === 1 ? "" : "s"} left`,
+      options,
+    };
+    if (answer.kind === "refresh") continue;
+    if (answer.kind === "endTurn") break;
+    if (answer.costsAction) rogue.actionsLeft--;
+    yield* performTurnOption(state, rogue, answer);
+    if (isOver(state)) return;
+  }
+
+  if (rogue.status !== "active") return;
+  for (const card of [...rogue.inPlay]) {
+    const def = defOf(state, card.uid);
+    if (def.category === "danger" && def.injury?.endOfTurn) {
+      yield* def.injury.endOfTurn({ state, rogue, uid: card.uid });
+    }
+  }
+}
+
+function setPhase(state: GameState, phase: GameState["phase"]): void {
+  state.phase = phase;
+  log(state, { type: "phase", phase });
+}
+
+function finish(state: GameState): void {
+  state.activeRogue = null;
+  const objectives = getScenario(state.scenario).objectives(state);
+  if (state.bonusXp > 0) {
+    objectives.push({
+      id: "bonus",
+      label: "XP found during the mission",
+      xp: state.bonusXp,
+      achieved: true,
+    });
+  }
+  state.result = {
+    escaped: state.rogues.filter((r) => r.status === "escaped").map((r) => r.id),
+    dead: state.rogues.filter((r) => r.status === "dead").map((r) => r.id),
+    objectives,
+    xp: objectives.filter((o) => o.achieved).reduce((sum, o) => sum + o.xp, 0),
+  };
+  setPhase(state, "over");
+  log(state, { type: "gameOver", result: state.result });
+}
