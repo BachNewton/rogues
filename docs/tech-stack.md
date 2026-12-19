@@ -26,9 +26,8 @@ How the digital prototype is built. The rules it implements are in
 | Language | **TypeScript** everywhere, strict mode |
 | Runtime / packages | **Node 24**, **pnpm** workspaces |
 | Rules engine | Our own pure-TypeScript package, with no UI or network code |
-| Client | **React** + **Vite**, styled with CSS Modules |
-| Drag and drop | **dnd-kit** |
-| Client state | **Zustand**, holding the engine state and the player's in-progress selections |
+| Client | **React** + **Vite**, styled by swappable skins over one base stylesheet (see [ui.md](ui.md#skins)) |
+| Client state | **Zustand**: one store for the game (the engine Game, saved to localStorage as setup plus commands), one for UI state (camera, menus, cursor) |
 | Tests | **Vitest** for the engine; **Playwright** for a few end-to-end smoke tests once the UI exists |
 | Lint / format | **Biome** |
 | Hosting | **Cloudflare Workers** static assets on the Free plan, at a `workers.dev` address, with a preview URL per branch |

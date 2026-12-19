@@ -1,0 +1,42 @@
+/*
+ * Null skin: layout only. Plain system type, 1px borders, white panels, and the
+ * class colours (a hard requirement for every skin) as flat fills.
+ */
+[data-skin="null"] {
+  --r-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --r-font-heading: var(--r-font);
+  --r-bg: #ececec;
+  --r-fg: #111111;
+  --r-muted: #555555;
+  --r-panel-bg: #ffffff;
+  --r-panel-border: 1px solid #111111;
+  --r-panel-radius: 0;
+  --r-panel-shadow: none;
+  --r-focus: #0057d9;
+  --r-hover: #f0f0f0;
+  --r-selected: #e3e3e3;
+  --r-room-bg: #ffffff;
+  --r-room-border: 1px solid #111111;
+  --r-room-down-bg: #f7f7f7;
+  --r-room-down-border: 1px dashed #777777;
+  --r-room-active-border: 2px solid #111111;
+  --r-room-here-bg: #fffbe0;
+  --r-link: #9a9a9a;
+  --r-lock: #111111;
+  --r-enemy-bg: #111111;
+  --r-enemy-fg: #ffffff;
+  --r-danger: #c8352b;
+  --r-meter-off: #ffffff;
+  --r-meter-on: #111111;
+
+  --r-class-mastermind: #2f62c8;
+  --r-class-brute: #c8352b;
+  --r-class-burglar: #24894a;
+  --r-class-grifter: #d9a21b;
+  --r-class-neutral: #8a8a8a;
+  --r-on-mastermind: #ffffff;
+  --r-on-brute: #ffffff;
+  --r-on-burglar: #ffffff;
+  --r-on-grifter: #111111;
+  --r-on-neutral: #ffffff;
+}

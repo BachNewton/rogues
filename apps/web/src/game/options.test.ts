@@ -1,0 +1,49 @@
+import { Game } from "@rogues/engine";
+import { describe, expect, it } from "vitest";
+import { activeCells, cardOptions, cellOptions, generalOptions } from "./options.ts";
+
+function start() {
+  return new Game({
+    seed: 3,
+    rogues: ["spider", "lydia"],
+    arrange: {
+      decks: {
+        spider: [
+          "crowbar",
+          "rusty-sword",
+          "shiv",
+          "lockpicks",
+          "hidden-cache",
+          "smash-in-the-door",
+        ],
+      },
+      pools: { cells: ["barlos-cell", "holding-cells"] },
+    },
+  });
+}
+
+describe("option grouping", () => {
+  it("puts lock picks under their cell and draw/end turn under general", () => {
+    const game = start();
+    const prompt = game.state.pending;
+    expect(cellOptions(game.state, prompt, "B1").map((o) => o.id)).toContain("pickLock:B1");
+    expect(cellOptions(game.state, prompt, "A1").map((o) => o.id)).toEqual(["pickLock:A1"]);
+    expect(generalOptions(prompt).map((o) => o.id)).toEqual(["draw", "endTurn"]);
+    expect(activeCells(game.state, prompt)).toEqual(new Set(["A1", "B1", "C1"]));
+  });
+
+  it("puts play and scrap under their card", () => {
+    const game = start();
+    const uid = game.state.rogues[0]?.hand[0] as number;
+    const ids = cardOptions(game.state.pending, uid).map((o) => o.kind);
+    expect(ids).toContain("scrap");
+  });
+
+  it("puts attacks under the enemy's cell", () => {
+    const game = start();
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    const ids = cellOptions(game.state, game.state.pending, "B1").map((o) => o.kind);
+    expect(ids).toContain("attack");
+    expect(ids).toContain("hide");
+  });
+});

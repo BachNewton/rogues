@@ -1,32 +1,29 @@
-import { type RandomState, rollD6 } from "@rogues/engine";
-import { useState } from "react";
-import styles from "./App.module.css";
-
-function roll2d6(state: RandomState): [dice: [number, number], next: RandomState] {
-  const [first, afterFirst] = rollD6(state);
-  const [second, next] = rollD6(afterFirst);
-  return [[first, second], next];
-}
+import { useGamepad } from "./input/useGamepad.ts";
+import { useKeyboard } from "./input/useKeyboard.ts";
+import { skinExists } from "./skins/index.ts";
+import { useUi } from "./ui/store.ts";
+import { DebugPanel } from "./view/DebugPanel.tsx";
+import { Feed, LogPanel } from "./view/Feed.tsx";
+import { GameOver } from "./view/GameOver.tsx";
+import { Hud } from "./view/Hud.tsx";
+import { MapView } from "./view/MapView.tsx";
+import { ContextMenu } from "./view/Menus.tsx";
+import { PromptLayer } from "./view/PromptLayer.tsx";
 
 export function App() {
-  const [random, setRandom] = useState<RandomState>(() => Date.now() >>> 0);
-  const [dice, setDice] = useState<[number, number] | null>(null);
-
-  function onRoll() {
-    const [rolled, next] = roll2d6(random);
-    setDice(rolled);
-    setRandom(next);
-  }
-
+  const skin = useUi((s) => s.skin);
+  useKeyboard();
+  useGamepad();
   return (
-    <main className={styles.page}>
-      <h1 className={styles.title}>Rogues</h1>
-      <p className={styles.dice}>
-        {dice ? `${dice[0]} + ${dice[1]} = ${dice[0] + dice[1]}` : "2d6"}
-      </p>
-      <button type="button" className={styles.roll} onClick={onRoll}>
-        Roll
-      </button>
-    </main>
+    <div className="r-app" data-skin={skinExists(skin) ? skin : "null"}>
+      <MapView />
+      <Hud />
+      <Feed />
+      <ContextMenu />
+      <PromptLayer />
+      <GameOver />
+      <LogPanel />
+      <DebugPanel />
+    </div>
   );
 }
