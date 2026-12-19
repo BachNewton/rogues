@@ -7,6 +7,3 @@ dist/
 coverage/
 test-results/
 playwright-report/
-
-# The designer's original export; its contents are unpacked in material/.
-Rogues-*.zip
