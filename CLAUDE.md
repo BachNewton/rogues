@@ -1,8 +1,8 @@
 # Rogues
 
-A digital version of Rogues, a cooperative heist card game. Kyle owns engineering;
-a friend owns game design, rules and product. The friend's original files are in
-`material/`.
+A digital version of Rogues, a cooperative heist card game. The project has two
+roles: the engineer owns engineering, and the designer owns game design, rules
+and product. The designer's original files are in `material/`.
 
 ## Where the truth lives
 
