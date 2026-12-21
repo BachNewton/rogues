@@ -6,20 +6,15 @@
 import type { ReactNode } from "react";
 import { rogueById, viewedRogue } from "../game/describe.ts";
 import { generalOptions } from "../game/options.ts";
-import { CornerView, sheetData, tableData } from "../view/Corner.tsx";
+import { CornerView, tableData } from "../view/Corner.tsx";
 import { CELL_H, CELL_W } from "../view/geometry.ts";
 import { HandView, handData } from "../view/Hand.tsx";
+import { PartyView, partyData } from "../view/Party.tsx";
 import { RecentView, recentData } from "../view/RecentList.tsx";
 import { ResolutionView, resolutionData } from "../view/Resolution.tsx";
+import { RogueMenuView, rogueMenuData } from "../view/RogueMenu.tsx";
 import { Room, roomData } from "../view/Room.tsx";
-import {
-  AlarmView,
-  alarmData,
-  OthersView,
-  othersData,
-  StatusView,
-  statusData,
-} from "../view/Status.tsx";
+import { AlarmView, alarmData, StatusView, statusData } from "../view/Status.tsx";
 import type { Scene } from "../view/scene.ts";
 import type { ComponentName, Example } from "./examples.ts";
 
@@ -77,19 +72,17 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     peek: ({ ui }) => (ui.cursorVisible && ui.cursor.zone === "hand" ? "above" : null),
   },
   Corner: {
-    about: "The left column: the rogue's cards in play on their character sheet",
+    about: "The foot of the left column: the rogue's cards in play, and Falo's ability",
     viewport: { width: 800, height: 560 },
     problem: (scene, example) => (subject(scene, example) ? null : "No rogue to show"),
     render: (scene, example) => {
       const rogue = subject(scene, example);
-      return (
-        rogue && <CornerView table={tableData(scene, rogue)} sheet={sheetData(scene, rogue)} />
-      );
+      return rogue && <CornerView table={tableData(scene, rogue)} />;
     },
     peek: ({ ui }) => (ui.cursorVisible && ui.cursor.zone === "table" ? "right" : null),
   },
   Status: {
-    about: "The round, the phase and whose turn it is",
+    about: "The round and the phase",
     viewport: { width: 720, height: 520 },
     problem: () => null,
     render: (scene) => (
@@ -117,14 +110,25 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     problem: () => null,
     render: (scene) => <RecentView recent={recentData(scene)} />,
   },
-  Others: {
-    about: "The other rogues, beside the turn controls",
+  Party: {
+    about: "A frame per rogue, in seat order: health, gear, status, whose turn",
     viewport: { width: 720, height: 520 },
     problem: () => null,
     render: (scene, example) => (
-      <div className="r-isolate-stack">
-        <OthersView others={othersData(scene, subject(scene, example)?.id ?? null)} />
-      </div>
+      <PartyView party={partyData(scene, subject(scene, example)?.id ?? null)} />
     ),
+  },
+  RogueMenu: {
+    about: "A rogue's menu, from their party frame: stats, ability, injuries, switching",
+    viewport: { width: 720, height: 600 },
+    problem: ({ ui }) => (ui.menu?.kind === "rogue" ? null : "No rogue's menu open"),
+    render: (scene, example) => {
+      const menu = scene.ui.menu;
+      const data =
+        menu?.kind === "rogue"
+          ? rogueMenuData(scene, menu.rogue, subject(scene, example)?.id ?? null)
+          : null;
+      return data && <RogueMenuView menu={data} />;
+    },
   },
 };

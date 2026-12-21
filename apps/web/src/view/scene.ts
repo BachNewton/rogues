@@ -22,12 +22,22 @@ export type SceneUi = Pick<
   | "dragging"
 >;
 
+/** Someone in an online game's room who has chosen a seat or to spectate. */
+export interface ScenePlayer {
+  /** The name they gave; "" until they give one. */
+  name: string;
+  /** The rogue they play; null while spectating. */
+  seat: string | null;
+}
+
 export interface Scene {
   state: GameState;
   lastResult: LastResult | null;
   ui: SceneUi;
   /** The rogue this player sits as in an online game; null in hotseat or while watching. */
   seat: string | null;
+  /** The online game's room, with who is in it; null for a local hotseat game. */
+  online: { players: ScenePlayer[] } | null;
 }
 
 /** The UI as a page load starts it: nothing open, mouse, no cursor ring. */

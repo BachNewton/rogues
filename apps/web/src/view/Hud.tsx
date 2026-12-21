@@ -1,10 +1,11 @@
 /**
- * The HUD over the map in the live game: status and Recent, alarm, the rogue on
- * screen (table, sheet, hand), other rogues and turn controls. Each part is a
- * pure view (`Status.tsx`, `Corner.tsx`, `Hand.tsx`, `RecentList.tsx`) drawn
- * from the stores here, with what pressing, dragging and dropping does.
+ * The HUD over the map in the live game: status, the Alarm and Recent, the
+ * party, the rogue on screen (table, hand) and turn controls. Each part
+ * is a pure view (`Status.tsx`, `Party.tsx`, `Corner.tsx`, `Hand.tsx`,
+ * `RecentList.tsx`) drawn from the stores here, with what pressing, dragging
+ * and dropping does.
  */
-import type { Option, RogueState, Uid } from "@rogues/engine";
+import type { Option, RogueId, RogueState, Uid } from "@rogues/engine";
 import { useEffect, useRef, useState } from "react";
 import { viewedRogue } from "../game/describe.ts";
 import { generalOptions } from "../game/options.ts";
@@ -12,13 +13,15 @@ import { useGame } from "../game/store.ts";
 import { dispatch } from "../input/intents.ts";
 import { sheetOption } from "../ui/menuModel.ts";
 import { type Device, useUi } from "../ui/store.ts";
-import { CornerView, sheetData, tableData } from "./Corner.tsx";
+import { CornerView, tableData } from "./Corner.tsx";
 import { activateCard, dropZoneFor, openCardMenu } from "./cardActions.ts";
 import { cellCenter, focusOn } from "./geometry.ts";
 import { type CardEvents, HandView, handData } from "./Hand.tsx";
 import { snapBack } from "./motion.ts";
+import { PartyView, partyData } from "./Party.tsx";
 import { Recent } from "./Recent.tsx";
-import { AlarmView, alarmData, OthersView, othersData, StatusView, statusData } from "./Status.tsx";
+import { RogueMenuView, rogueMenuData } from "./RogueMenu.tsx";
+import { AlarmView, alarmData, StatusView, statusData } from "./Status.tsx";
 import type { Scene } from "./scene.ts";
 import { useScene } from "./useScene.ts";
 
@@ -80,18 +83,47 @@ const tileEvents: CardEvents = (uid) => ({
   onContextMenu: onCardMenu(uid),
 });
 
-/** Bottom left: the rogue on screen's table and character sheet; where a dragged item is dropped. */
+/** Bottom left: the rogue on screen's table; where a dragged item is dropped. */
 function Corner({ scene, rogue }: { scene: Scene; rogue: RogueState }) {
   const dragging = scene.ui.dragging;
   return (
     <CornerView
       table={tableData(scene, rogue)}
-      sheet={sheetData(scene, rogue)}
       drop={dragging?.zone !== "table" ? "none" : dragging.over ? "over" : "drop"}
       cardEvents={tileEvents}
-      onUseSheet={() => {
+      onUseAbility={() => {
         const option = sheetOption(useGame.getState().state, rogue.id);
         if (option) useGame.getState().choose(option);
+      }}
+    />
+  );
+}
+
+/** A rogue's menu, beside their party frame: switching to them (hotseat) and finding them on the map. */
+function RogueMenu({
+  scene,
+  rogue,
+  viewed,
+}: {
+  scene: Scene;
+  rogue: RogueId;
+  viewed: RogueId | null;
+}) {
+  const menu = rogueMenuData(scene, rogue, viewed);
+  if (!menu) return null;
+  return (
+    <RogueMenuView
+      menu={menu}
+      onSwitch={() => {
+        const ui = useUi.getState();
+        ui.closeMenu();
+        ui.setViewRogue(rogue);
+      }}
+      onShowOnMap={() => {
+        const ui = useUi.getState();
+        const cell = useGame.getState().state.rogues.find((r) => r.id === rogue)?.location;
+        ui.closeMenu();
+        if (ui.camera && cell) ui.setCamera(focusOn(cellCenter(cell), ui.camera.zoom));
       }}
     />
   );
@@ -291,8 +323,9 @@ function Hand({ scene, rogue }: { scene: Scene; rogue: RogueState }) {
 
 /**
  * Every part of the HUD has a fixed place and size, set in the skin layer
- * (`skins/base.css`): the hand along the bottom, the rogue on screen's table and
- * sheet in the left column, the other rogues and the turn controls in the right
+ * (`skins/base.css`): the hand along the bottom, the party at the top of the
+ * left column and the rogue on screen's table at its foot, the turn controls in
+ * the right
  * column. The columns sit beside the hand, and rise above it only when the hand
  * has too many cards to fit between them, which the skin works out from the card
  * count (`--n`). Nothing is measured.
@@ -314,20 +347,22 @@ export function Hud() {
     >
       <div className="r-topleft">
         <Status scene={scene} />
-        <Recent />
       </div>
       <AlarmView alarm={alarmData(scene)} />
-      {focus && <Corner scene={scene} rogue={focus} />}
-      {focus && focus.status === "active" && <Hand scene={scene} rogue={focus} />}
-      <OthersView
-        others={othersData(scene, focus?.id ?? null)}
+      <Recent />
+      <PartyView
+        party={partyData(scene, focus?.id ?? null)}
         onSelect={(id) => {
           const ui = useUi.getState();
-          const r = useGame.getState().state.rogues.find((x) => x.id === id);
-          if (ui.camera && r?.location)
-            ui.setCamera(focusOn(cellCenter(r.location), ui.camera.zoom));
+          if (ui.menu?.kind === "rogue" && ui.menu.rogue === id) ui.closeMenu();
+          else ui.openMenu({ kind: "rogue", rogue: id });
         }}
       />
+      {scene.ui.menu?.kind === "rogue" && (
+        <RogueMenu scene={scene} rogue={scene.ui.menu.rogue} viewed={focus?.id ?? null} />
+      )}
+      {focus && <Corner scene={scene} rogue={focus} />}
+      {focus && focus.status === "active" && <Hand scene={scene} rogue={focus} />}
       <Controls touch={touch} />
     </div>
   );

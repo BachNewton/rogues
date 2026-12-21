@@ -6,10 +6,15 @@ import { DEFAULT_SKIN } from "../skins/index.ts";
 import type { Bounds, Camera } from "../view/geometry.ts";
 
 export type Device = "mouse" | "touch" | "keyboard" | "gamepad";
-export type Menu = { kind: "cell"; cell: CellId } | { kind: "card"; uid: Uid } | null;
+export type Menu =
+  | { kind: "cell"; cell: CellId }
+  | { kind: "card"; uid: Uid }
+  | { kind: "rogue"; rogue: RogueId }
+  | null;
 /**
  * Where the keyboard and gamepad cursor is: a map cell, a card in hand, a card
- * on the table, or the character sheet (when the rogue's own ability can be used).
+ * on the table, or the rogue's own ability on the table (`sheet`, when it can
+ * be used).
  */
 export type Cursor =
   | { zone: "map"; cell: CellId }

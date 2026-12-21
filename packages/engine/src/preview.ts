@@ -4,8 +4,24 @@
  */
 import { attackTargets, hideTarget } from "./engine/rules.ts";
 import { evaluate, testTotal } from "./engine/skillTest.ts";
-import { enemyDef, getLocation, getRogue, locationDefense, rogueDef } from "./engine/state.ts";
-import type { GameState, Option, SkillTest, Stat, TestResult, Uid } from "./types.ts";
+import {
+  defOf,
+  enemyDef,
+  getLocation,
+  getRogue,
+  locationDefense,
+  rogueDef,
+} from "./engine/state.ts";
+import type {
+  GameState,
+  InPlayCard,
+  Option,
+  RogueId,
+  SkillTest,
+  Stat,
+  TestResult,
+  Uid,
+} from "./types.ts";
 
 export interface TestPreview {
   stat: Stat;
@@ -64,6 +80,32 @@ export function previewOption(state: GameState, option: Option): TestPreview | n
 /** A location's Defense as the rules use it. */
 export function defenseAt(state: GameState, cell: string): number {
   return locationDefense(getLocation(state, cell));
+}
+
+/**
+ * Where a rogue stands in the round's turns, which are taken in seat order:
+ * acting now, still to act, done this round, or out of the game (dead or
+ * escaped). Before the turns start everyone is waiting; once the player phase
+ * is over, everyone is done.
+ */
+export type TurnState = "acting" | "waiting" | "done" | "out";
+
+export function turnState(state: GameState, rogue: RogueId): TurnState {
+  const seat = state.rogues.findIndex((r) => r.id === rogue);
+  if (state.rogues[seat]?.status !== "active") return "out";
+  if (state.phase === "setup" || state.phase === "refresh") return "waiting";
+  if (state.phase !== "turns") return "done";
+  if (state.activeRogue === rogue) return "acting";
+  const active = state.rogues.findIndex((r) => r.id === state.activeRogue);
+  return active >= 0 && seat < active ? "done" : "waiting";
+}
+
+/** The injuries in front of a rogue (Sprained Ankle), in the order they came into play. */
+export function injuriesOf(state: GameState, rogue: RogueId): InPlayCard[] {
+  return getRogue(state, rogue).inPlay.filter((card) => {
+    const def = defOf(state, card.uid);
+    return def.category === "danger" && def.injury !== undefined;
+  });
 }
 
 /** One number a test adds to its dice. */

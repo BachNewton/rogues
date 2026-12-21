@@ -1,6 +1,6 @@
 /**
  * Keyboard input: Esc opens and closes the game menu, Backspace goes back, plus
- * arrows, Enter, Space, WASD, Q/E, F, R, L, +/- and ~.
+ * arrows, Enter, Space, WASD, Q/E, [ and ], F, R, L, +/- and ~.
  */
 import { useEffect } from "react";
 import { useUi } from "../ui/store.ts";
@@ -45,6 +45,10 @@ function intentFor(e: KeyboardEvent): Intent | null {
       return { type: "hand", delta: 1 };
     case "KeyR":
       return { type: "draw" };
+    case "BracketLeft":
+      return { type: "rogue", delta: -1 };
+    case "BracketRight":
+      return { type: "rogue", delta: 1 };
     case "KeyL":
       return { type: "log" };
     case "KeyF":

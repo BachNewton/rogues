@@ -4,7 +4,7 @@
  */
 import type { CellId, InPlayCard, Uid } from "@rogues/engine";
 import { stateOfCard } from "../game/cardStatus.ts";
-import { viewedRogue } from "../game/describe.ts";
+import { canView, viewedRogue } from "../game/describe.ts";
 import { generalOptions } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
 import { useOnline } from "../net/online.ts";
@@ -30,6 +30,8 @@ export type Intent =
   | { type: "pan"; dx: number; dy: number }
   | { type: "zoom"; factor: number }
   | { type: "hand"; delta: number }
+  /** Brings the next or previous rogue on screen, in seat order (hotseat only). */
+  | { type: "rogue"; delta: number }
   | { type: "endTurn" }
   | { type: "draw" }
   | { type: "debug" }
@@ -114,6 +116,23 @@ export function dispatch(intent: Intent): void {
   const sheet = viewed ? sheetOption(state, viewed.id) : null;
   const ring = { hand: hand.length, table: table.length, sheet: sheet !== null };
   const onRing = cardAt !== null || (cursor.zone === "sheet" && sheet !== null);
+
+  // A rogue's menu can be open whatever is waiting; back closes it first.
+  if (intent.type === "back" && ui.menu?.kind === "rogue") {
+    ui.closeMenu();
+    return;
+  }
+
+  // [ and ] step through the rogues a hotseat player can bring on screen now. Online, a player is their seat.
+  if (intent.type === "rogue") {
+    if (useOnline.getState().room || !viewed) return;
+    const ids = state.rogues
+      .filter((r) => r.id === viewed.id || canView(state, r.id))
+      .map((r) => r.id);
+    const next = ids[(ids.indexOf(viewed.id) + intent.delta + ids.length) % ids.length];
+    if (next && next !== viewed.id) ui.setViewRogue(next);
+    return;
+  }
 
   // Q/E (LB/RB) step through the hand, then the table, then the sheet when it can be used, in one ring.
   if (intent.type === "hand") {

@@ -1,9 +1,9 @@
 /**
- * The left column's views: the rogue on screen's cards in play (the table)
- * on their character sheet. Pure views: they draw only their props, which
- * `tableData` and `sheetData` derive from a scene.
+ * The foot of the left column: the rogue on screen's cards in play (the
+ * table). A pure view: it draws only its props, which `tableData` derives from
+ * a scene.
  */
-import { getRogueDef, type RogueState, type Stat } from "@rogues/engine";
+import { getRogueDef, type RogueState } from "@rogues/engine";
 import { statesByCard } from "../game/cardStatus.ts";
 import { rogueName } from "../game/describe.ts";
 import { sheetOption } from "../ui/menuModel.ts";
@@ -20,15 +20,38 @@ export interface TableTile extends CardLook {
   exhausted: boolean;
 }
 
+/** A rogue's own ability that can be used in play (Falo's), as a tile in the table's first slot. */
+export interface AbilityTile {
+  badge: RogueBadge;
+  /** What it does, in the rogue's words. */
+  text: string;
+  /** Its option's label when it can be used now; null otherwise. */
+  ready: string | null;
+  /** The keyboard or gamepad cursor is on it. */
+  cursor: boolean;
+}
+
 export interface TableData {
   owner: string;
+  /** The rogue's own ability, for a rogue whose ability is used in play; it keeps the first slot. */
+  ability: AbilityTile | null;
   tiles: TableTile[];
 }
 
 export function tableData(scene: Scene, rogue: RogueState): TableData {
-  const states = statesByCard(scene.state, rogue.id);
+  const { state, ui } = scene;
+  const states = statesByCard(state, rogue.id);
+  const def = getRogueDef(rogue.defId);
   return {
     owner: rogueName(rogue),
+    ability: def.beforeOwnTest
+      ? {
+          badge: rogueBadge(rogue),
+          text: def.ability,
+          ready: sheetOption(state, rogue.id)?.label ?? null,
+          cursor: ui.cursorVisible && ui.cursor.zone === "sheet",
+        }
+      : null,
     tiles: rogue.inPlay.map((item, i) => ({
       ...cardLook(scene, states, item.uid, "table", i),
       usesLeft: item.usesLeft,
@@ -38,28 +61,67 @@ export function tableData(scene: Scene, rogue: RogueState): TableData {
 }
 
 /**
- * The rogue's cards in play, as tiles on the table above the character sheet.
- * The table has a fixed size: each tile has a slot from its place in the row,
- * filled from the bottom left, so a card arriving or leaving moves no other.
- * With more cards than fit as full tiles, they show as their art alone, five
- * to a row; rows past what fits overlap upwards.
+ * The rogue's cards in play, as tiles on the table at the foot of the left
+ * column. The table has a fixed size: each tile has a slot from its place in
+ * the row, filled from the bottom left, so a card arriving or leaving moves no
+ * other. A rogue whose own ability is used in play (Falo) has it as a tile in
+ * the first slot, lit like a ready item when it can be used. With more tiles
+ * than fit full size, they show as their art alone, five to a row; rows past
+ * what fits overlap upwards.
  */
-export function TableView({ table, cardEvents }: { table: TableData; cardEvents?: CardEvents }) {
-  const dense = table.tiles.length > FULL_TILES;
+export function TableView({
+  table,
+  cardEvents,
+  onUseAbility,
+}: {
+  table: TableData;
+  cardEvents?: CardEvents;
+  onUseAbility?: () => void;
+}) {
+  const first = table.ability ? 1 : 0;
+  const count = first + table.tiles.length;
+  const dense = count > FULL_TILES;
   const cols = dense ? 5 : 2;
+  const slot = (i: number) =>
+    ({ "--col": i % cols, "--row": Math.floor(i / cols) }) as React.CSSProperties;
+  const ability = table.ability;
   return (
     <section
       className="r-table"
       data-dense={dense}
       aria-label={`${table.owner}'s cards in play`}
-      style={{ "--rows": Math.ceil(table.tiles.length / cols) } as React.CSSProperties}
+      style={{ "--rows": Math.ceil(count / cols) } as React.CSSProperties}
     >
+      {ability && (
+        <button
+          type="button"
+          className="r-card r-ability-tile"
+          style={slot(0)}
+          data-size="tile"
+          data-state={ability.ready ? "ready" : "blocked"}
+          data-cursor={ability.cursor}
+          aria-disabled={!ability.ready}
+          aria-label={`${ability.badge.name}'s ability`}
+          aria-description={ability.ready ?? ability.text}
+          title={ability.text}
+          onClick={() => ability.ready && onUseAbility?.()}
+        >
+          <span className="r-face" data-size="tile" data-class={ability.badge.classes[0]}>
+            <span className="r-face-art r-face-art-rogue">
+              <RogueToken who={ability.badge} size="thumb" />
+            </span>
+            <span className="r-face-body">
+              <span className="r-face-name">Ability</span>
+            </span>
+          </span>
+        </button>
+      )}
       {table.tiles.map((tile, i) => (
         <button
           type="button"
           key={tile.uid}
           className="r-card"
-          style={{ "--col": i % cols, "--row": Math.floor(i / cols) } as React.CSSProperties}
+          style={slot(first + i)}
           data-uid={tile.uid}
           data-size="tile"
           data-state={tile.state}
@@ -79,99 +141,25 @@ export function TableView({ table, cardEvents }: { table: TableData; cardEvents?
   );
 }
 
-/** A class's name for people: "mastermind" → "Mastermind". */
-function className(c: string): string {
-  return c[0]?.toUpperCase() + c.slice(1);
-}
-
-export interface SheetData {
-  /** The rogue as the HUD names them: token, then name. */
-  badge: RogueBadge;
-  name: string;
-  title: string;
-  classes: ReturnType<typeof getRogueDef>["classes"];
-  health: number;
-  maxHealth: number;
-  gear: number;
-  hidden: boolean;
-  stats: Record<Stat, number>;
-  ability: string;
-  /** The rogue's own ability, when it can be used now: the label of its option. */
-  ready: string | null;
-  /** The keyboard or gamepad cursor is on it. */
-  cursor: boolean;
-}
-
-export function sheetData({ state, ui }: Scene, rogue: RogueState): SheetData {
-  const def = getRogueDef(rogue.defId);
-  return {
-    badge: rogueBadge(rogue),
-    name: def.name,
-    title: def.title,
-    classes: def.classes,
-    health: rogue.health,
-    maxHealth: rogue.maxHealth,
-    gear: rogue.gear,
-    hidden: rogue.hidden,
-    stats: def.stats,
-    ability: def.ability,
-    ready: sheetOption(state, rogue.id)?.label ?? null,
-    cursor: ui.cursorVisible && ui.cursor.zone === "sheet",
-  };
-}
-
-/**
- * The character sheet. When the rogue's own ability can be used now (Falo's,
- * before a test), the sheet lights up like a ready card, and clicking it uses it.
- */
-export function SheetView({ sheet, onUse }: { sheet: SheetData; onUse?: () => void }) {
-  return (
-    <button
-      type="button"
-      className="r-sheet r-panel"
-      data-state={sheet.ready ? "ready" : undefined}
-      data-cursor={sheet.cursor}
-      aria-disabled={!sheet.ready}
-      aria-description={sheet.ready ?? undefined}
-      title={sheet.ready ?? undefined}
-      onClick={() => sheet.ready && onUse?.()}
-    >
-      <span className="r-sheet-name" title={sheet.classes.map(className).join(" / ")}>
-        <span className="r-rogue-name">
-          <RogueToken who={sheet.badge} />
-          {`${sheet.name}, ${sheet.title}`}
-        </span>
-      </span>
-      <span>
-        Health {sheet.health}/{sheet.maxHealth} · Gear {sheet.gear}
-        {sheet.hidden ? " · hidden" : ""}
-      </span>
-      <span className="r-muted r-stats">
-        {`Might ${sheet.stats.might} · Dex ${sheet.stats.dexterity} · Agility ${sheet.stats.agility} · Will ${sheet.stats.will}`}
-      </span>
-      <span className="r-muted r-ability">{sheet.ability}</span>
-    </button>
-  );
-}
-
-/** Bottom left: the rogue on screen's table and character sheet; where a dragged item is dropped. */
+/** Bottom left: the rogue on screen's table; where a dragged item is dropped. */
 export function CornerView({
   table,
-  sheet,
   drop = "none",
   cardEvents,
-  onUseSheet,
+  onUseAbility,
 }: {
   table: TableData;
-  sheet: SheetData;
   drop?: "none" | "drop" | "over";
   cardEvents?: CardEvents;
-  onUseSheet?: () => void;
+  onUseAbility?: () => void;
 }) {
   return (
     <div className="r-corner" data-drop={drop !== "none"} data-over={drop === "over"}>
-      <TableView table={table} {...(cardEvents ? { cardEvents } : {})} />
-      <SheetView sheet={sheet} {...(onUseSheet ? { onUse: onUseSheet } : {})} />
+      <TableView
+        table={table}
+        {...(cardEvents ? { cardEvents } : {})}
+        {...(onUseAbility ? { onUseAbility } : {})}
+      />
     </div>
   );
 }
