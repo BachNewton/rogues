@@ -584,6 +584,10 @@ each file and how the PNGs are rendered):
 - **Link previews** (`apps/web/public/og.png`, rendered from
   `link-preview.svg`): the mark beside the wordmark and "A cooperative heist
   card game". `apps/web/index.html` names it by the live site's address.
+- **The title screen:** the mark beside the wordmark, with the game's line
+  under it. The wordmark is drawn in the skin's text colour
+  (`apps/web/src/view/Brand.tsx`), so it reads on a light skin as on a dark
+  one; the mark keeps its gold.
 - **The back of every card in a rogue's deck** (`card-back.svg`): one upright
   mark in a frame of its own shape, on a gold lattice. *Planned:* the deck pile
   shows it.
@@ -690,6 +694,10 @@ opened by a click, it starts with none focused. Its actions:
 
 With no room in its address, the page opens on the title screen: the game's
 name over two choices. Up and down move between them and confirm picks one.
+Under the panel is who made the game: its designer, its engineer and the
+studio, each role in small capitals over the name, with the game's pip between
+them. The names are the people in `apps/web/src/credits.ts`, which the game
+menu's Credits lists in full.
 
 - **New game** makes a game and goes to it, with its maker holding every rogue.
   A game is always in a room: one player holding every rogue is how it's played
