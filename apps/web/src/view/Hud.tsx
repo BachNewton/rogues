@@ -122,25 +122,45 @@ function ControlButton({
   );
 }
 
-/** Menu, Draw and End turn, in a column of their own. */
-function Controls() {
+/** Plays a general option (Draw, End turn), or null while the engine doesn't offer it. */
+function chooser(o: Option | undefined): (() => void) | null {
+  return o ? () => useGame.getState().choose(o) : null;
+}
+
+/**
+ * Draw, in the right column. Esc (Select on a gamepad) opens the game menu, as
+ * in most games, so it has no button, except on a touch screen, which has no
+ * key for it.
+ */
+function Controls({ touch }: { touch: boolean }) {
   const prompt = useGame((s) => s.state.pending);
   const device = useUi((s) => s.device);
-  const options = generalOptions(prompt);
-  const draw = options.find((o) => o.kind === "draw");
-  const endTurn = options.find((o) => o.kind === "endTurn");
+  const draw = generalOptions(prompt).find((o) => o.kind === "draw");
   const hints = HINTS[device];
-  const choose = (o: Option | undefined) => (o ? () => useGame.getState().choose(o) : null);
   return (
     <div className="r-controls">
-      <ControlButton
-        label="Menu"
-        hint={hints.menu}
-        onPress={() => dispatch({ type: "systemMenu" })}
-      />
-      <ControlButton label="Draw" hint={hints.draw} onPress={choose(draw)} />
-      <ControlButton label="End turn" hint={hints.endTurn} onPress={choose(endTurn)} />
+      {touch && (
+        <ControlButton
+          label="Menu"
+          hint={hints.menu}
+          onPress={() => dispatch({ type: "systemMenu" })}
+        />
+      )}
+      <ControlButton label="Draw" hint={hints.draw} onPress={chooser(draw)} />
     </div>
+  );
+}
+
+/** The round status, with End turn on it. */
+function Status({ scene }: { scene: Scene }) {
+  const device = useUi((s) => s.device);
+  const endTurn = generalOptions(scene.state.pending).find((o) => o.kind === "endTurn");
+  return (
+    <StatusView
+      status={statusData(scene)}
+      endTurn={{ hint: HINTS[device].endTurn, onPress: chooser(endTurn) }}
+      onLongPress={() => useUi.getState().toggleDebug()}
+    />
   );
 }
 
@@ -280,6 +300,7 @@ function Hand({ scene, rogue }: { scene: Scene; rogue: RogueState }) {
 export function Hud() {
   const scene = useScene();
   const focus = viewedRogue(scene.state, scene.ui.viewRogue, scene.seat);
+  const touch = useUi((s) => s.device) === "touch";
   useRefusal();
   return (
     <div
@@ -287,11 +308,12 @@ export function Hud() {
       style={
         {
           "--n": focus?.status === "active" ? Math.max(1, focus.hand.length) : 1,
+          "--r-controls-n": touch ? 2 : 1,
         } as React.CSSProperties
       }
     >
       <div className="r-topleft">
-        <StatusView status={statusData(scene)} onLongPress={() => useUi.getState().toggleDebug()} />
+        <Status scene={scene} />
         <Recent />
       </div>
       <AlarmView alarm={alarmData(scene)} />
@@ -306,7 +328,7 @@ export function Hud() {
             ui.setCamera(focusOn(cellCenter(r.location), ui.camera.zoom));
         }}
       />
-      <Controls />
+      <Controls touch={touch} />
     </div>
   );
 }

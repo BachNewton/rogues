@@ -50,6 +50,11 @@ decides a rule itself.
   a line of text, use the icon: text on screen is read as noise. Colour never
   carries meaning alone (it reinforces an icon or shape), and every icon's name is
   one step away, in a tooltip, on focus and to screen readers.
+  - **Say it once.** What the UI already shows visually isn't said again in
+    text. A room shows its locks, Defense and whether it's explored, so its menu
+    doesn't list them; a card's state is in how it sits, so it carries no label.
+    Words are for what the picture can't carry, and for the step-away
+    explanation on hover, focus and screen readers.
   - **Text in the HUD is never truncated.** Cut-off text is useless, so no HUD
     text ends in an ellipsis or runs under something else. It fits in full
     (wrapping between words, or breaking a long word with a hyphen), or it's
@@ -82,14 +87,14 @@ side columns' height, which follows the number of cards in hand (below).
 
 | Element | Landscape | Portrait |
 |---|---|---|
-| Round, phase, active rogue, actions left | Top left (250 × 60px) | Top, full width |
+| Round, phase, active rogue, actions left, End turn | Top left, on one line (420 × 46px) | Top, full width |
 | Recent (the last few events) | Top left, under the round status (300px wide) | Hidden |
 | Alarm meter with its thresholds | Top right | Under the round line |
 | Hand | The band along the bottom (236px tall), the full width of the window less 16px margins; cards rest 26px above the bottom edge | Bottom, full width, above the turn controls |
 | Active rogue's cards in play (the table) | Left column, at the bottom beside the hand, or above the band: 250 × 118px | Above the character sheet |
 | Active rogue: health, gear, stats, ability | Left column, under the table: 250 × 172px | A row above the hand |
 | Other rogues | Right column, above the turn controls: 212 × 36px each | Top right, under the Alarm |
-| Menu, Draw and End turn | Right column, at the bottom beside the hand, or above the band: three 44px buttons stacked in a column 212px wide | Bottom, a row |
+| Draw (and Menu, on a touch screen) | Right column, at the bottom beside the hand, or above the band: 44px buttons in a column 212px wide | Bottom, a row |
 | Resolution panel | Above the band, centred between the columns: 560 × 292px | Above the hand |
 | Location or card menu | Next to the location, or above the band | A sheet from the bottom |
 | Game menu | Centre, over everything | Centre, over everything |
@@ -190,7 +195,7 @@ the device that was used last.
 | Move through a menu | Arrow keys | Tap | D-pad or left stick |
 | Confirm | Click, Enter | Tap | A |
 | Back, close a menu or panel | Backspace, click any empty part of the map, or click the room again | Tap the map, or the room again | B |
-| Game menu (open or close) | Esc, or the Menu button | Menu button | Select (Back, View), on release |
+| Game menu (open or close) | Esc | Menu button | Select (Back, View), on release |
 | Pan | Drag, or WASD | One-finger drag | Right stick |
 | Zoom | Wheel, + and − | Pinch | Triggers |
 | Play a card, use an item, add a boost | Click it, or drag it where it goes; Enter on it | Tap it, or drag it | A on it |
@@ -198,14 +203,20 @@ the device that was used last.
 | Roll a test | Enter, whatever is focused, or the Roll button | Roll button | A, or the Roll button |
 | Pass a window | The Pass button (Enter while it's focused) | Pass button | A on the Pass button |
 | Draw | R, or the Draw button | Draw button | X |
-| End turn | Space, or the End turn button | End turn button | Start |
+| End turn | Space, or End turn on the round status | End turn on the round status | Start |
 | Log | L | — | Y |
 | Debug menu | `~` | Long press on the round panel | Select + Start |
 
-Menu, Draw and End turn are always on screen, in their places in the right
-column. When Draw or End turn can't be used now (during a test, a window or a
-choice), its button is shown disabled: dimmed, with its key hint kept, marked
+Draw and End turn are always on screen, in their places: Draw in the right
+column, End turn on the round status at the top left, at the end of the line
+that shows the actions left, since ending the turn is what that line counts
+down to. When either can't be used now (during a test, a window or a choice),
+its button is shown disabled: dimmed, with its key hint kept, marked
 `aria-disabled` and out of the tab order. Its key does nothing then.
+
+The game menu has no button with a keyboard, mouse or gamepad: Esc (Select on a
+gamepad) opens it, as in most games. A touch screen has no such key, so there
+the right column keeps a Menu button above Draw.
 
 Esc always means the game menu, whatever else is open: it never closes a card
 or location menu, a panel or a prompt. Typing in a text field never triggers a
@@ -477,7 +488,7 @@ thumbnail's size (`RogueToken`).
 
 ## Game menu
 
-Esc (or the Menu button, or Select on a gamepad) opens the game menu over
+Esc (Select on a gamepad, or the Menu button on a touch screen) opens the game menu over
 everything, and the same key closes it. It opens even while a prompt is waiting
 for an answer: the prompt stays pending underneath, unchanged. While the menu
 is open, nothing else reaches the game: no map, hand, Draw or End turn. Up and

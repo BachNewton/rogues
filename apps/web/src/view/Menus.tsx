@@ -1,5 +1,5 @@
 /** The menu for a selected location or card: what it is, and what can be done with it now. */
-import { defenseAt, getCardDef, type Option, previewOption } from "@rogues/engine";
+import { getCardDef, type Option, previewOption } from "@rogues/engine";
 import { reasonLine, stateOfCard } from "../game/cardStatus.ts";
 import { cardDef, location, percent, shownSide } from "../game/describe.ts";
 import { useGame } from "../game/store.ts";
@@ -65,20 +65,16 @@ export function ContextMenu() {
     const at = toScreen(camera, viewport, { x: p.x + CELL_W + 12, y: p.y - 10 });
     const enemies = state.enemies.filter((e) => e.location === menu.cell);
     const faceDown = !(l.revealed || l.back === null);
+    // The room itself shows its locks, Defense and whether it's explored, so
+    // the menu doesn't repeat them: it adds the rules at a readable size, the
+    // enemies' numbers and what can be done. With none of those, it doesn't open.
+    const text = faceDown ? null : side.text;
+    if (!text && enemies.length === 0 && options.length === 0) return null;
     return (
       <div className="r-menu r-panel" style={place(at.x, at.y, viewport)} role="menu">
         <div className="r-menu-head">
           <span className="r-menu-title">{side.name}</span>
-          <span className="r-muted">
-            {side.type}
-            {` · Defense ${defenseAt(state, menu.cell)}`}
-            {l.locks > 0 ? ` · ${l.locks} lock${l.locks === 1 ? "" : "s"}` : ""}
-          </span>
-          {faceDown ? (
-            <span className="r-menu-text r-muted">Not yet explored.</span>
-          ) : (
-            side.text && <span className="r-menu-text">{side.text}</span>
-          )}
+          {text && <span className="r-menu-text">{text}</span>}
           {enemies.map((e) => {
             const def = getCardDef(e.defId);
             return def.category === "enemy" ? (
@@ -97,12 +93,8 @@ export function ContextMenu() {
     );
   }
 
-  const inPlay = state.rogues.flatMap((r) => r.inPlay).find((c) => c.uid === menu.uid);
+  // Its uses and whether it's exhausted show on its tile, so they aren't repeated here.
   const card = stateOfCard(state, menu.uid);
-  const facts = [
-    inPlay?.usesLeft != null ? `${inPlay.usesLeft} uses left` : null,
-    inPlay?.exhausted ? "Exhausted" : null,
-  ].filter(Boolean);
   // Why it can't be played or used now; in detail mode, also why it can.
   const reason =
     card && (card.status !== "ready" || detailMode) ? reasonLine(card, detailMode) : null;
@@ -110,23 +102,16 @@ export function ContextMenu() {
     <div
       className="r-menu r-panel"
       data-kind="card"
-      style={{ left: Math.max(8, viewport.width / 2 - 140) }}
+      style={{ left: Math.max(8, viewport.width / 2 - MENU_W / 2) }}
       role="menu"
     >
       <div className="r-menu-head">
         <CardFace defId={cardDef(state, menu.uid).id} size="large" />
-        {facts.length > 0 && <span className="r-muted">{facts.join(" · ")}</span>}
         {reason && <span className="r-menu-text">{reason}</span>}
       </div>
-      {options.length === 0
-        ? !reason && (
-            <span className="r-menu-empty">
-              {card?.status === "ready"
-                ? "Nothing else to do with it now."
-                : "Can't be used right now."}
-            </span>
-          )
-        : options.map((o, i) => <OptionRow key={o.id} option={o} index={i} />)}
+      {options.map((o, i) => (
+        <OptionRow key={o.id} option={o} index={i} />
+      ))}
     </div>
   );
 }

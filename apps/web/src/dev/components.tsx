@@ -2,8 +2,10 @@
  * Dev only: how the isolation route draws each pure view from an example's
  * scene. Each entry renders the view alone, with no store and no callbacks.
  */
+
 import type { ReactNode } from "react";
 import { rogueById, viewedRogue } from "../game/describe.ts";
+import { generalOptions } from "../game/options.ts";
 import { CornerView, sheetData, tableData } from "../view/Corner.tsx";
 import { CELL_H, CELL_W } from "../view/geometry.ts";
 import { HandView, handData } from "../view/Hand.tsx";
@@ -90,7 +92,18 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     about: "The round, the phase and whose turn it is",
     viewport: { width: 720, height: 520 },
     problem: () => null,
-    render: (scene) => <StatusView status={statusData(scene)} />,
+    render: (scene) => (
+      <StatusView
+        status={statusData(scene)}
+        endTurn={{
+          hint: "Space",
+          // Lit when the engine offers it; pressing it does nothing here.
+          onPress: generalOptions(scene.state.pending).some((o) => o.kind === "endTurn")
+            ? () => {}
+            : null,
+        }}
+      />
+    ),
   },
   Alarm: {
     about: "The Alarm meter with its thresholds",

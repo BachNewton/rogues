@@ -46,10 +46,10 @@ body,
   /* The right column: the other rogues on the turn controls. */
   --r-right-w: 212px;
   --r-button-h: 44px;
-  --r-controls-h: calc(3 * var(--r-button-h) + 2 * 8px);
   --r-other-h: 36px;
   /* Top left: the round status, and Recent under it. */
-  --r-status-h: 60px;
+  --r-status-w: 420px;
+  --r-status-h: 46px;
   --r-recent-w: 300px;
   --r-recent-h: 168px;
   /*
@@ -562,16 +562,25 @@ body,
 .r-topleft > * {
   pointer-events: auto;
 }
+/* One line: the round and phase, whose turn it is with the actions left, and End turn at the end. */
 .r-status {
   box-sizing: border-box;
-  width: var(--r-left-w);
+  width: var(--r-status-w);
   height: var(--r-status-h);
-  padding: 8px 12px;
+  padding: 0 8px 0 12px;
   font-size: 14px;
+  white-space: nowrap;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
+  align-items: center;
+  gap: 12px;
+}
+.r-status .r-end-turn {
+  flex: none;
+  margin-left: auto;
+  min-height: 0;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
 }
 .r-alarm {
   right: var(--r-edge);
@@ -785,6 +794,13 @@ body,
  * column's inner edge, scaled up and clamped, gives all or nothing.
  */
 .r-hud {
+  /* The right column's buttons: Draw, and Menu on a touch screen (`--r-controls-n`, from the HUD). */
+  --r-controls-h: calc(
+    var(--r-controls-n, 1) *
+    var(--r-button-h) +
+    (var(--r-controls-n, 1) - 1) *
+    8px
+  );
   --r-left-b: calc(
     var(--r-edge) +
     clamp(
@@ -1329,6 +1345,11 @@ body,
   font-size: 12px;
   color: var(--r-muted);
   white-space: nowrap;
+}
+/* A notice in a menu's list, such as the online menu's "Loading games…". */
+.r-menu-empty {
+  padding: 10px 12px;
+  color: var(--r-muted);
 }
 /* A menu with nothing to do shows only what's there, with no rule under it. */
 .r-menu-head:last-child {

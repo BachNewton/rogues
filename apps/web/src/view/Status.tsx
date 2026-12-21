@@ -35,12 +35,24 @@ export function statusData({ state }: Scene): StatusData {
   };
 }
 
-/** The round, the phase and whose turn it is. A long press (touch) opens the debug menu. */
+/** End turn's state: its key, and what pressing it does (null while it can't be used). */
+export interface EndTurnControl {
+  hint: string | null;
+  onPress: (() => void) | null;
+}
+
+/**
+ * The round, the phase and whose turn it is, with End turn beside the actions
+ * left: always in its place, dimmed while it can't be used. A long press (touch)
+ * opens the debug menu.
+ */
 export function StatusView({
   status,
+  endTurn,
   onLongPress,
 }: {
   status: StatusData;
+  endTurn: EndTurnControl;
   onLongPress?: () => void;
 }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -57,7 +69,7 @@ export function StatusView({
         Round {status.round} · {status.phase}
       </span>
       {status.turn && (
-        <span>
+        <span className="r-status-turn">
           {status.turn.name}'s turn{" "}
           <span className="r-pips" title={`${status.turn.actionsLeft} of 4 actions left`}>
             {[0, 1, 2, 3].map((i) => (
@@ -66,6 +78,16 @@ export function StatusView({
           </span>
         </span>
       )}
+      <button
+        type="button"
+        className="r-button r-end-turn"
+        aria-disabled={endTurn.onPress === null}
+        tabIndex={endTurn.onPress === null ? -1 : undefined}
+        onClick={() => endTurn.onPress?.()}
+      >
+        End turn
+        {endTurn.hint && <span className="r-key">{endTurn.hint}</span>}
+      </button>
     </div>
   );
 }
