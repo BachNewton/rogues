@@ -128,9 +128,15 @@ the middle of the screen. Whatever opens over the map keeps inside it where it
 can: a room's menu sits beside its room on whichever side has room there, a
 card's menu is centred in it, and a token's hover card stays within it. The
 camera asks the page where the strip, the column and the band are
-(`ui/freeArea.ts`), so their sizes are set in one place. The strip, the
-column's two boxes and the band are opaque, with no blur behind them, so the
-browser has nothing to blend while the map moves under them.
+(`ui/freeArea.ts`), so their sizes are set in one place.
+
+**The map is the whole screen, and the HUD lies over it.** The strip and the
+band are glass: the map goes on under them, edge to edge, and shows through
+clearly. The frost is very slight, a light blur and a faint darkening, there
+only to give the text over it a little contrast. A room dragged under the
+band is still there, plain to see behind the cards. The "now" box and the log are solid panels on the map, since they are
+read closely. Nothing in the HUD is drawn again while the map moves: the
+browser only composites the map under the glass.
 
 **The round strip** (`view/Round.tsx`) lays the round out left to right in the
 order it happens, so what comes next is always to the right:

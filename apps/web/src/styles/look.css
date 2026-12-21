@@ -84,6 +84,10 @@
   --r-card-radius: 10px;
   --r-card-radius-lg: 14px;
   --r-card-radius-sm: 9px;
+  /* The strip and the band: glass over the map, frosted only a little, to give their text some contrast. */
+  --r-glass: rgba(13, 17, 22, 0.24);
+  --r-glass-blur: blur(4px);
+  --r-glass-edge: 1px solid rgba(180, 190, 205, 0.14);
   --r-card-ready-glow: 0 0 16px rgba(47, 111, 228, 0.55);
   --r-card-cast: 10px 4px 18px rgba(0, 0, 0, 0.85), 3px 1px 4px rgba(0, 0, 0, 0.7);
   --r-card-badge-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);

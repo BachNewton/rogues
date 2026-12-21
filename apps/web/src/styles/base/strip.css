@@ -1,9 +1,10 @@
 /* The round, across the top: its number, then its steps, with a frame per rogue and the Alarm on the threat phase. */
 
 /*
- * A bar the full width of the screen. Its steps run left to right in the order
- * they happen, so what comes next is always to the right. It has one size
- * whatever the round holds.
+ * A bar the full width of the screen, of glass: the map fills the screen and
+ * shows through it, frosted only a little, so the strip reads as laid over
+ * the map. Its steps run left to right in the order they happen, so what comes
+ * next is always to the right. It has one size whatever the round holds.
  */
 .r-strip {
   z-index: 18;
@@ -16,8 +17,10 @@
   display: flex;
   align-items: stretch;
   gap: 6px;
-  background: color-mix(in srgb, var(--r-panel-bg) 72%, var(--r-bg));
-  border-bottom: var(--r-panel-border);
+  background: var(--r-glass);
+  -webkit-backdrop-filter: var(--r-glass-blur);
+  backdrop-filter: var(--r-glass-blur);
+  border-bottom: var(--r-glass-edge);
   font-size: 12px;
 }
 .r-round {
