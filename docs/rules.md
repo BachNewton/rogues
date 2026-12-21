@@ -97,6 +97,20 @@ Location cards can also grant actions ("As an action, …").
 - The testing rogue rolls when they're ready: before the roll they may add any
   boosts they have (Skillful, Finesse, Brute Force, Good Luck Charm, Falo's
   ability), one after another, then roll.
+- **Rolling is the commitment.** Until the roll, a rogue who chose to start a
+  test on their turn may back out of it: the game returns to the moment before
+  they chose it, and everything spent on it comes back (the action, an item's
+  use or exhaust, the card played and its gear, and any boosts added). This
+  covers any test the rogue started by their own choice: Attack, Pick a lock,
+  Hide, an item's ability (Shiv, Crowbar, Lockpicks, Stolen Uniform), an Action
+  card's test (Chokehold, Spycraft, They Went That Way) and a location's action
+  (Barlo's Cell, Holding Cells). It doesn't cover a test the rogue didn't choose
+  (an encounter card, Trapped Hallway on entering, Sprained Ankle at the end of
+  the turn), nor one where anything random or hidden came out after the choice
+  (a die rolled, a card drawn, a deck shuffled, a location revealed).
+- Silent Boots' test is chosen after a move, so backing out of it returns to
+  the moment after the move: the move stands, and the rogue can carry on
+  without hiding.
 - Double 1s is an automatic failure; double 6s is an automatic success.
 - Some effects care about the margin ("if you fail by 3 or more").
 
@@ -185,6 +199,11 @@ designer's confirmation.
   test.
 - **Reaction windows:** every rogue may respond, in any order, and the window
   stays open until each has passed since the last card was played.
+- **Backing out of a test** (see Skill tests) refunds the boosts added before
+  the roll too, and covers card tests and location actions, not only the basic
+  actions. Tests the rogue didn't choose to start are excluded. Is that the rule
+  you want?
+- **Silent Boots:** backing out of its test leaves the move it followed in place.
 - **Before the roll**, the moment belongs to the testing rogue: once they roll,
   other rogues can no longer respond to that test before the roll, even if they
   hadn't passed. (No card in Jailbreak lets another rogue respond before someone

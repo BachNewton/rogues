@@ -8,6 +8,8 @@
  */
 import {
   allRogueDefs,
+  type BackOut,
+  backOut,
   type Command,
   type DebugChange,
   Game,
@@ -32,6 +34,8 @@ export interface GameStore {
   state: GameState;
   /** The rogues this player acts for: the seats they hold in the room; every rogue of a detached game. */
   seats: readonly RogueId[];
+  /** Whether this player can back out of the test waiting for its roll (`backOut`). */
+  canBackOut: boolean;
   /** Where the game on screen came from: a room, a replay loaded with no room, or none yet (the title screen). */
   source: "none" | "room" | "replay";
   /** Set when a command was refused; cleared by the next change. */
@@ -47,6 +51,12 @@ export interface GameStore {
   choose(option: Option): void;
   debug(change: DebugChange): void;
   undo(): void;
+  /**
+   * Backs out of the test waiting for its roll, when the engine allows it and
+   * the test is this player's: drops the choice that started it and everything
+   * since, as an undo drops one command.
+   */
+  backOut(): void;
   /** Starts over in the same room with the same rogues, in the same seats. */
   newGame(seed?: number): void;
   /**
@@ -66,7 +76,7 @@ export interface GameLink {
   ready(): boolean;
   /** `command` was just applied to `game`. */
   sent(game: Game, command: Command): void;
-  /** The last command of a log of `n` was just undone, leaving `game`. */
+  /** A log of `n` was just cut back to `game`'s commands: by an undo, or backing out of a test. */
   undone(game: Game, n: number): void;
   /** A log of `n` was just replaced by the new `game`. */
   replaced(game: Game, n: number): void;
@@ -88,14 +98,20 @@ const DETACHED: GameLink = {
 
 let link: GameLink = DETACHED;
 
+/** How this player can back out of the pending test: only one whose rogue they hold; null when they can't. */
+export function backOutFor(game: Game, seats: readonly RogueId[]): BackOut | null {
+  const out = backOut(game);
+  return out && seats.includes(out.rogue) ? out : null;
+}
+
 /** The state the UI shows, and the seats it is narrowed to: a player is offered only their own rogues' options. */
-function snapshot(game: Game): Pick<GameStore, "state" | "seats"> {
+function snapshot(game: Game): Pick<GameStore, "state" | "seats" | "canBackOut"> {
   const state = game.snapshot();
   const seats = link.seats(state);
   if (state.pending) {
     state.pending.options = state.pending.options.filter((o) => seats.includes(o.player));
   }
-  return { state, seats };
+  return { state, seats, canBackOut: backOutFor(game, seats) !== null };
 }
 
 /** Recomputes the state the UI shows, after the seats this player holds changed. */
@@ -121,6 +137,14 @@ export function freshSetup(rogues: readonly RogueId[], seed = randomSeed()): Gam
 export const useGame = create<GameStore>((set, get) => {
   const commit = (game: Game, lastResult: LastResult | null = null) => {
     set({ game, ...snapshot(game), error: null, lastResult });
+  };
+  /** Drops the game's last `count` commands, by replaying the rest, here and in the room. */
+  const cut = (count: number) => {
+    const { game } = get();
+    if (count <= 0 || count > game.commands.length) return;
+    const kept = Game.replay(game.setup, game.commands.slice(0, -count));
+    link.undone(kept, game.commands.length);
+    commit(kept);
   };
   // Stands in until a room's game arrives; the title screen shows none of it.
   const initial = new Game(freshSetup(allRogueDefs().map((r) => r.id)));
@@ -157,12 +181,12 @@ export const useGame = create<GameStore>((set, get) => {
       if (get().lastResult) set({ lastResult: null });
     },
     undo() {
+      if (link.ready()) cut(1);
+    },
+    backOut() {
       if (!link.ready()) return;
-      const { game } = get();
-      if (game.commands.length === 0) return;
-      const undone = Game.replay(game.setup, game.commands.slice(0, -1));
-      link.undone(undone, game.commands.length);
-      commit(undone);
+      const out = backOutFor(get().game, get().seats);
+      if (out) cut(out.commands);
     },
     newGame(seed) {
       if (!link.ready()) return;

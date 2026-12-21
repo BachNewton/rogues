@@ -8,8 +8,8 @@
  * Responses are played from the cards themselves, which light up where they
  * are; the panel offers only the decisions with no object: Roll, Pass, a
  * choice's answers that aren't cards (a card answer is chosen on the card),
- * and Done, which puts a result away, always at its bottom right with the
- * default rightmost.
+ * Back, which backs out of a test the player chose to start, and Done, which
+ * puts a result away, always at its bottom right with the default rightmost.
  *
  * Like the game menu, its header (what's resolving) and its footer (the
  * actions) never scroll: only what's between them does, and never sideways.
@@ -57,6 +57,13 @@ const CONFIRM_HINT: Record<Device, string | null> = {
   mouse: "Enter",
   touch: null,
   gamepad: "A",
+};
+
+const BACK_HINT: Record<Device, string | null> = {
+  keyboard: "Backspace",
+  mouse: "Backspace",
+  touch: null,
+  gamepad: "B",
 };
 
 // ── Data ─────────────────────────────────────────────────────────────────────
@@ -151,6 +158,8 @@ export type ResolutionData =
       boosts: BoostRow[];
       hint: string | null;
       buttons: PanelButton[];
+      /** Back, beside Roll: backs out of a test the player chose to start, when the engine allows it. Its hint is the back key. */
+      back: { hint: string | null } | null;
     }
   | {
       showing: "result";
@@ -348,7 +357,7 @@ function entryRogue(state: GameState, entry: PanelEntry): RogueBadge | null {
 
 /** What the panel shows for a scene; null when nothing is resolving and it isn't there. */
 export function resolutionData(scene: Scene): ResolutionData | null {
-  const { state, lastResult, ui, seats } = scene;
+  const { state, lastResult, ui, seats, canBackOut } = scene;
   const prompt = state.pending;
   if (prompt && prompt.kind !== "action") {
     const viewed = viewedRogue(state, viewerOf(scene));
@@ -390,6 +399,7 @@ export function resolutionData(scene: Scene): ResolutionData | null {
               },
             ],
       ),
+      back: canBackOut && prompt.kind === "test" ? { hint: BACK_HINT[ui.device] } : null,
     };
   }
   // A result stays until it's put away or the next answer, unless a menu is open over its place.
@@ -656,19 +666,35 @@ function Head({ head: stage }: { head: HeadData }) {
 
 function Buttons({
   buttons,
+  back,
   onHover,
   onPress,
+  onBack,
 }: {
   buttons: PanelButton[];
+  back: { hint: string | null } | null;
   onHover: ((index: number) => void) | undefined;
   onPress: ((entry: PanelEntry) => void) | undefined;
+  onBack: (() => void) | undefined;
 }) {
-  if (buttons.length === 0) return null;
+  if (buttons.length === 0 && !back) return null;
   // The first entry is the default (what Enter picks before anything is
   // highlighted): drawn last, so it sits rightmost, at the panel's corner.
+  // Back is never the default: it comes first, leftmost.
   const drawn = [...buttons].reverse();
   return (
     <div className="r-res-buttons">
+      {back && (
+        <button
+          type="button"
+          className="r-button r-res-button"
+          data-kind="back"
+          onClick={() => onBack?.()}
+        >
+          Back
+          {back.hint && <span className="r-key">{back.hint}</span>}
+        </button>
+      )}
       {drawn.map((b) => (
         <button
           key={b.key}
@@ -703,6 +729,7 @@ export function ResolutionView({
   drop = "none",
   onHover,
   onPress,
+  onBack,
   onDone,
 }: {
   /** What it shows; null: nothing is resolving, and there is no panel. */
@@ -711,6 +738,8 @@ export function ResolutionView({
   /** The pointer is over a button: it becomes the highlighted one. */
   onHover?: (index: number) => void;
   onPress?: (entry: PanelEntry) => void;
+  /** Back was pressed: the test is backed out of. */
+  onBack?: () => void;
   /** Done was pressed: the result is put away. */
   onDone?: () => void;
 }) {
@@ -739,9 +768,15 @@ export function ResolutionView({
               {data.test && <Boosts boosts={data.boosts} />}
               {data.hint && <div className="r-res-hint">{data.hint}</div>}
             </div>
-            {data.buttons.length > 0 && (
+            {(data.buttons.length > 0 || data.back) && (
               <div className="r-res-foot">
-                <Buttons buttons={data.buttons} onHover={onHover} onPress={onPress} />
+                <Buttons
+                  buttons={data.buttons}
+                  back={data.back}
+                  onHover={onHover}
+                  onPress={onPress}
+                  onBack={onBack}
+                />
               </div>
             )}
           </div>

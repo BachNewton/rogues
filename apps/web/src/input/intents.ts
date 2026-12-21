@@ -182,7 +182,7 @@ export function dispatch(intent: Intent): void {
       ui.closeMenu();
       return;
     }
-    const scene = { state, lastResult: null, ui, seats, online: null };
+    const scene = { state, lastResult: null, ui, seats, online: null, canBackOut: false };
     const menu = rogueMenuData(scene, rogue, viewed?.id ?? null);
     const actions = menu ? rogueMenuActions(menu) : [];
     if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {
@@ -257,9 +257,12 @@ export function dispatch(intent: Intent): void {
       else if (focused) useGame.getState().choose(focused.option);
       return;
     }
-    // Back leaves the cards, and never passes: Pass is a button of its own.
+    // Back leaves the cards, and never passes: Pass is a button of its own. Off
+    // the cards, it backs out of a test the player chose to start, when the
+    // engine allows it (the panel's Back), before it closes the log.
     if (intent.type === "back") {
       if (onRing) leaveCards(viewed?.location);
+      else if (useGame.getState().canBackOut) useGame.getState().backOut();
       else closeLog();
     }
     return;

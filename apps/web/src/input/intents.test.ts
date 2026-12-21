@@ -94,7 +94,7 @@ describe("the log, open while the game is played", () => {
   });
 
   it("is closed by back while a test waits, once the cursor is off the cards", () => {
-    show("test");
+    show("encounter-test");
     useUi.setState({ logOpen: true, cursor: { zone: "hand", index: 0 } });
     dispatch({ type: "back" });
     expect(useUi.getState().cursor.zone).toBe("map");
@@ -102,6 +102,38 @@ describe("the log, open while the game is played", () => {
     dispatch({ type: "back" });
     expect(useUi.getState().logOpen).toBe(false);
     expect(useGame.getState().state.pending?.kind).toBe("test");
+  });
+});
+
+describe("backing out of a test", () => {
+  beforeEach(() => {
+    useUi.setState({ menu: null, logOpen: true, cursor: { zone: "hand", index: 0 } });
+  });
+
+  it("is what back does on a test the rogue chose, once the cursor is off the cards, before the log closes", () => {
+    show("test-boosted");
+    const { game } = useGame.getState();
+    const commands = game.commands.length;
+    expect(useGame.getState().canBackOut).toBe(true);
+    dispatch({ type: "back" });
+    expect(useUi.getState().cursor.zone).toBe("map");
+    expect(useGame.getState().state.pending?.kind).toBe("test");
+    dispatch({ type: "back" });
+    // The lock pick and the Skillful added to it are both taken back.
+    expect(useGame.getState().state.pending?.kind).toBe("action");
+    expect(useGame.getState().game.commands).toHaveLength(commands - 2);
+    expect(useGame.getState().canBackOut).toBe(false);
+    expect(useUi.getState().logOpen).toBe(true);
+  });
+
+  it("isn't offered on a test the rogue didn't choose: back never skips it", () => {
+    show("encounter-test");
+    useUi.setState({ cursor: { zone: "map", cell: "B1" } });
+    expect(useGame.getState().canBackOut).toBe(false);
+    const commands = useGame.getState().game.commands.length;
+    dispatch({ type: "back" });
+    expect(useGame.getState().state.pending?.kind).toBe("test");
+    expect(useGame.getState().game.commands).toHaveLength(commands);
   });
 });
 

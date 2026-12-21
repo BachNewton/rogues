@@ -27,6 +27,7 @@ export function useScene(): Scene {
     ),
   );
   const seats = useGame((s) => s.seats);
+  const canBackOut = useGame((s) => s.canBackOut);
   const reached = useOnline((s) => s.room !== null && s.connection === "online");
   const players = useOnline((s) => s.players);
   const me = useOnline((s) => s.me);
@@ -42,7 +43,7 @@ export function useScene(): Scene {
     [reached, players, me],
   );
   return useMemo(
-    () => ({ state, lastResult, ui, seats, online }),
-    [state, lastResult, ui, seats, online],
+    () => ({ state, lastResult, ui, seats, online, canBackOut }),
+    [state, lastResult, ui, seats, online, canBackOut],
   );
 }

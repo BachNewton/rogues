@@ -8,7 +8,7 @@
  * they're made and other players' commands show as they arrive.
  *
  * Each command carries `n`, its place in the log, and `epoch`, which counts the
- * times the log has been rewritten (an undo or a new game). The room accepts a
+ * times the log has been rewritten (an undo or a back-out, a new game). The room accepts a
  * command only when both still match: the first command to arrive wins, and a
  * client whose command lost corrects itself from the commands it receives.
  *
@@ -104,14 +104,14 @@ export type ClientMessage =
   | { type: "name"; name: string }
   /** A command made against a log of `n` commands: it becomes command `n`. */
   | { type: "command"; epoch: number; n: number; command: Command; status: GameStatus }
-  /** Undo the last command of a log of `n` commands. */
-  | { type: "undo"; epoch: number; n: number; status: GameStatus }
+  /** Cut a log of `n` commands back to its first `keep`: an undo drops one, backing out of a test a few. */
+  | { type: "undo"; epoch: number; n: number; keep: number; status: GameStatus }
   /** Replace the room's game with a new one, made against a log of `n` commands. */
   | { type: "newGame"; epoch: number; n: number; setup: GameSetup; status: GameStatus };
 
 /** Messages the room sends. */
 export type ServerMessage =
-  /** The whole game: after a hello that can't be answered with a tail, an undo or a new game. */
+  /** The whole game: after a hello that can't be answered with a tail, an undo or a back-out, or a new game. */
   | { type: "game"; epoch: number; setup: GameSetup; commands: Command[] }
   /** The answer to a hello: the commands from `from` on, all the client is missing. */
   | { type: "synced"; epoch: number; from: number; commands: Command[] }

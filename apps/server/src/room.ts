@@ -36,7 +36,7 @@ function strings(value: unknown): string[] {
 interface RoomMeta {
   code: RoomCode;
   setup: GameSetup;
-  /** How many times the log has been rewritten (undo, new game). */
+  /** How many times the log has been rewritten (undo or back-out, new game). */
   epoch: number;
   status: GameStatus;
   created: number;
@@ -174,9 +174,11 @@ export class Room extends DurableObject<Env> {
         return;
       }
       case "undo": {
-        if (message.epoch !== meta.epoch || message.n !== this.length || this.length === 0) return;
-        this.sql.exec("DELETE FROM commands WHERE n = ?", this.length - 1);
-        this.length -= 1;
+        const { keep } = message;
+        if (message.epoch !== meta.epoch || message.n !== this.length) return;
+        if (!Number.isInteger(keep) || keep < 0 || keep >= this.length) return;
+        this.sql.exec("DELETE FROM commands WHERE n >= ?", keep);
+        this.length = keep;
         meta.epoch += 1;
         this.saveMeta();
         this.broadcast(this.wholeGame(meta));

@@ -45,6 +45,8 @@ export interface Scene {
    * can't be reached).
    */
   online: { players: ScenePlayer[] } | null;
+  /** Whether this player can back out of the test waiting for its roll: the engine's `backOut`, for a rogue they hold. */
+  canBackOut: boolean;
 }
 
 /** Who a scene's player is, for `viewedRogue`: what they hold, picked and saw last. */

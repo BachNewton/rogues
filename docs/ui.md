@@ -253,6 +253,7 @@ the device that was used last.
 | Play a card, use an item, add a boost | Click it, or drag it where it goes; Enter on it | Tap it, or drag it | A on it |
 | A card's menu (scrap it, or choose between its uses) | Right-click it; F on it | Long press | R3 on it |
 | Roll a test | Enter, whatever is focused, or the Roll button | Roll button | A, or the Roll button |
+| Back out of a test you chose | Backspace, or the Back button | Back button | B, or the Back button |
 | Pass a window | The Pass button (Enter while it's focused) | Pass button | A on the Pass button |
 | Put a result away | The Done button, Enter or Backspace | Done button | A or B, or the Done button |
 | Draw | R, or the Draw button | Draw button | X |
@@ -284,7 +285,10 @@ chance of success before you commit.
 
 Back never passes a window or skips a choice: passing is a button of its own, so
 it never happens by accident. While a window, test or choice waits, back only
-takes the cursor off the cards, and rooms and cards open no menus. Up and down
+takes the cursor off the cards, and rooms and cards open no menus. The one
+exception is a test the player chose to start on their turn, which they can back
+out of until they roll (see [rules.md](rules.md#skill-tests)): off the cards,
+back backs out of it, as the panel's Back does. Up and down
 (the d-pad) step through what can answer it, the panel's buttons and the things
 a choice rings on the map alike, and confirm picks the one highlighted; a card
 answer is reached through the hand (Q and E, LB and RB).
@@ -413,7 +417,7 @@ test's `source`):
 
 A test's result keeps its test's stage, so nothing on stage moves between the
 roll and the result. Everything else is in the column beside the stage.
-Its actions (Roll, Pass, a choice's answers, a result's Done) are always at its bottom right,
+Its actions (Roll, Back, Pass, a choice's answers, a result's Done) are always at its bottom right,
 the default one (what Enter picks) rightmost. Like the game menu, its header
 (what's resolving) and its footer (the actions) never scroll: only what's
 between them does (the test, its boosts), and never sideways. A choice with more
@@ -432,7 +436,12 @@ engine (`testStatus`, the log); the client adds nothing up.
   ability tile. The panel says "Boost before rolling: click a card that's lit up"; it
   has no boost buttons. A boost added shows as a small row: the card's art (or
   the rogue's token, for their own ability), its name and what it adds ("+1",
-  "+1 damage", "+1 lock"), and the sum and odds update.
+  "+1 damage", "+1 lock"), and the sum and odds update. When the engine lets
+  the player back out of the test (one they chose to start, with nothing random
+  or hidden come out since), **Back** sits to the left of Roll: a plain button
+  with its key, quieter than Roll. It returns the game to the moment before the
+  test was chosen, with everything spent on it back. A teammate watching the
+  test sees no Back: it's the testing rogue's.
 - **A window** shows its trigger on stage: the encounter card drawn; the dice of
   a roll, with the outcome as it stands; the damage about to land; the move just
   made. Its responses light up where they
@@ -821,7 +830,7 @@ game. How rooms work is in [tech-stack.md](tech-stack.md#online-play).
 `~` toggles a panel over everything. It sends the engine's debug commands (force
 the next dice, set the Alarm, set locks, place a rogue, give a card, give an
 injury, spawn an enemy, reveal a location) and adds undo (replay all but the last
-command), a restart with a chosen seed, and a copy of the command log.
+command, through the same path as backing out of a test), a restart with a chosen seed, and a copy of the command log.
 
 Its first line shows which build is running: "Build 143 · ec24ccc · 2026-12-21".
 The build number counts the commits leading up to the build, so a later build

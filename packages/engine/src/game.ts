@@ -10,7 +10,7 @@ import { applyDebug, type DebugChange } from "./engine/debug.ts";
 import { runGame } from "./engine/flow.ts";
 import type { Gen } from "./engine/prompt.ts";
 import { createState, type GameSetup } from "./engine/setup.ts";
-import type { GameState, Option, RogueId } from "./types.ts";
+import type { GameState, Option, Prompt, RogueId } from "./types.ts";
 
 export type Command =
   /** Answer the pending prompt. */
@@ -18,9 +18,23 @@ export type Command =
   /** Edit the state directly, for tests and playtesting. */
   | { type: "debug"; change: DebugChange };
 
+/** Where the game stood just before a command, for reading back what led to the pending prompt (`backOut.ts`). */
+export interface CommandMark {
+  /** How many events the log had. */
+  log: number;
+  /** The RNG's state. */
+  rng: number;
+  /** The kind of prompt the command answered; null for a debug change. */
+  prompt: Prompt["kind"] | null;
+  /** The option it chose; null for a debug change. */
+  option: Option | null;
+}
+
 export class Game {
   readonly setup: GameSetup;
   readonly commands: Command[] = [];
+  /** One per command, in step with `commands`. */
+  readonly marks: CommandMark[] = [];
   readonly state: GameState;
   private readonly rules: Gen;
 
@@ -44,10 +58,12 @@ export class Game {
 
   /** Applies a command. Throws, changing nothing, if it isn't allowed right now. */
   submit(command: Command): void {
+    const mark = { log: this.state.log.length, rng: this.state.rng };
     if (command.type === "debug") {
       if (!this.state.pending) throw new Error("The game is over");
       applyDebug(this.state, command.change);
       this.commands.push(command);
+      this.marks.push({ ...mark, prompt: null, option: null });
       this.resume({ id: "refresh", player: "", kind: "refresh", label: "" });
       return;
     }
@@ -60,6 +76,7 @@ export class Game {
       throw new Error(`${command.player} can't choose "${command.option}" now`);
     }
     this.commands.push(command);
+    this.marks.push({ ...mark, prompt: pending.kind, option });
     this.resume(option);
   }
 

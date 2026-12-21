@@ -3,8 +3,11 @@
  * heads for the exit. This drives every card, location and enemy through the
  * real rules, and checks that games always finish, that every card is always in
  * exactly one zone, and that the logged moves account for where every card is.
+ * It also backs out of tests along the way, to check each lands on a moment of
+ * the game that really was.
  */
 import { describe, expect, it } from "vitest";
+import { backOut } from "./backOut.ts";
 import { cardStates } from "./cardStates.ts";
 import { Game } from "./game.ts";
 import { checkMoves, exitBotChoice, misplacedCard, randomOption, randomSource } from "./testing.ts";
@@ -82,6 +85,30 @@ describe.each(TEAMS.map((team) => [team.join(" + "), team] as const))(
       const game = playRandomGame(4242, rogues);
       const replayed = Game.replay(game.setup, game.commands);
       expect(replayed.snapshot()).toEqual(game.snapshot());
+    });
+
+    it("backing out of a test returns to the prompt the rogue chose it at", () => {
+      const game = new Game({ seed: 4242, rogues });
+      const random = randomSource(4242);
+      let backedOut = 0;
+      for (let step = 0; step < MAX_STEPS && !game.over; step++) {
+        const prompt = game.state.pending;
+        if (!prompt) break;
+        const out = backOut(game);
+        if (out) {
+          backedOut++;
+          const back = Game.replay(game.setup, game.commands.slice(0, -out.commands));
+          const kind = back.state.pending?.kind;
+          expect(kind === "action" || kind === "window").toBe(true);
+          expect(back.state.pending?.players).toContain(out.rogue);
+          expect(back.state.activeRogue).toBe(out.rogue);
+          // The game backed out to is the one before the choice: its log is where this one's began.
+          expect(game.state.log.slice(0, back.state.log.length)).toEqual(back.state.log);
+        }
+        const option = randomOption(prompt, random);
+        game.choose(option.player, option.id);
+      }
+      expect(backedOut).toBeGreaterThan(0);
     });
 
     it("a bot heading for the exit can escape", () => {

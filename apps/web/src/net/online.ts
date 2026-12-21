@@ -264,7 +264,8 @@ const link: GameLink = {
     send({ type: "command", epoch: log.epoch, n, command, status: statusOf(game) });
   },
   undone(game, n) {
-    if (log) send({ type: "undo", epoch: log.epoch, n, status: statusOf(game) });
+    if (!log) return;
+    send({ type: "undo", epoch: log.epoch, n, keep: game.commands.length, status: statusOf(game) });
   },
   replaced(game, n) {
     if (!log) return;
