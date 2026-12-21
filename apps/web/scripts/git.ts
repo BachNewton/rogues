@@ -43,9 +43,26 @@ export function uncommittedChanges(): string[] | null {
   return status === "" ? [] : status.split("\n");
 }
 
-/** The commit the code comes from, and whether it has uncommitted changes. */
-export function buildInfo(): { commit: string; dirty: boolean } {
+/** What a build carries about the code it came from. */
+export interface BuildInfo {
+  /** The full commit hash. */
+  commit: string;
+  /** Whether there were uncommitted changes that reach the build. */
+  dirty: boolean;
+  /** The build number: how many commits lead up to this one, so later builds are higher. */
+  number: number;
+  /** The commit's date, as YYYY-MM-DD. */
+  date: string;
+}
+
+/** The commit the code comes from, its build number and date, and whether it has uncommitted changes. */
+export function buildInfo(): BuildInfo {
   const commit = git("rev-parse", "HEAD") ?? "unknown";
   const changes = uncommittedChanges();
-  return { commit, dirty: changes === null || changes.length > 0 };
+  return {
+    commit,
+    dirty: changes === null || changes.length > 0,
+    number: Number(git("rev-list", "--count", "HEAD") ?? 0),
+    date: git("show", "-s", "--format=%cs", "HEAD") ?? "",
+  };
 }

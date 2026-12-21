@@ -390,6 +390,11 @@ decisions, not a stack: back (Esc, Backspace, B), the header's **Close** and
 clicking outside all close the whole menu from any screen, and the player
 reopens it to choose differently.
 
+The foot of the main list shows which build is running: "Build 143 · ec24ccc ·
+2026-12-21". The build number counts the commits leading up to the build, so a
+later build always has a higher number; the short commit and its date identify
+it exactly. A build made with uncommitted changes says so.
+
 - **Multiplayer.** The game loads as a local hotseat game. From a local game:
   - **Host online game** puts the game on screen online, as it stands, and
     opens **Choose seat**. The local game stays saved on the device, untouched,

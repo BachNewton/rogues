@@ -1576,6 +1576,12 @@ body,
   padding: 8px 12px 0;
   border-top: var(--r-panel-border);
 }
+/* Which build is running, at the foot of the main menu list. */
+.r-build {
+  padding-bottom: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
 .r-system-form {
   padding: 10px 12px 4px;
   display: flex;
