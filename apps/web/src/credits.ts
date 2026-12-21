@@ -26,6 +26,13 @@ export interface ArtCredit {
 
 export const ART: ArtCredit[] = [
   {
+    name: "Bebas Neue",
+    what: "The wordmark's font",
+    author: "The Bebas Neue Project Authors (Dharma Type)",
+    licence: "SIL Open Font License 1.1",
+    url: "https://github.com/dharmatype/Bebas-Neue",
+  },
+  {
     name: "game-icons.net",
     what: "Card icons and interface glyphs",
     author: "Lorc, Delapouite and Carl Olsen",

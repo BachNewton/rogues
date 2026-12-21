@@ -5,6 +5,7 @@
  * imports in cascade order; it never changes per skin. Every skin must keep the
  * class colours (`--r-class-*`).
  */
+import "@fontsource/bebas-neue/400.css";
 import "./base.css";
 import "./null.css";
 import "./clean.css";

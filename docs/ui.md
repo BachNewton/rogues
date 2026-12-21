@@ -580,15 +580,26 @@ each file and how the PNGs are rendered):
   that take no SVG icon): the pip and its keyhole alone, with no tile behind
   them, so it reads on dark and light tabs.
 - **Link previews** (`apps/web/public/og.png`, rendered from
-  `link-preview.svg`): the mark beside the wordmark and "A cooperative heist
-  card game". `apps/web/index.html` names it by the live site's address.
-- **The title screen:** the mark beside the wordmark, with the game's line
-  under it. The wordmark is drawn in the skin's text colour
-  (`apps/web/src/view/Brand.tsx`), so it reads on a light skin as on a dark
-  one; the mark keeps its gold.
+  `link-preview.svg`): the mark beside the wordmark and "A Cooperative Heist
+  Card Game". `apps/web/index.html` names it by the live site's address.
+- **The title screen:** the mark over the wordmark, with the game's line
+  under them (see [Title screen](#title-screen)). The wordmark is drawn in the
+  skin's text colour (`apps/web/src/view/Brand.tsx`), so it reads on a light
+  skin as on a dark one; the mark keeps its gold.
 - **The back of every card in a rogue's deck** (`card-back.svg`): one upright
   mark in a frame of its own shape, on a gold lattice. *Planned:* the deck pile
   shows it.
+
+The wordmark is ROGUES in Bebas Neue, tall condensed capitals, tracked a
+little apart. It is the one place that font is used: each skin names it as
+`--r-font-brand`, and the font ships with the game under the SIL Open Font
+License (it's in the Credits).
+
+Beside the mark's gold the brand has a small palette, which each skin sets as
+tokens: the gold for rules (`--r-brand`), a faint gold for the lattice
+(`--r-brand-line`), a stronger one for frames and dividers (`--r-brand-rule`),
+the glow behind the mark (`--r-brand-glow`), and a steel for small capitals
+(`--r-brand-steel`).
 
 ## Icons
 
@@ -690,11 +701,16 @@ opened by a click, it starts with none focused. Its actions:
 
 ## Title screen
 
-With no room in its address, the page opens on the title screen: the game's
-name over two choices. Up and down move between them and confirm picks one.
-Under the panel is who made the game: its designer, its engineer and the
-studio, each role in small capitals over the name, with the game's pip between
-them. The names are the people in
+With no room in its address, the page opens on the title screen. It is the
+brand's own screen, not a menu: the mark, large and lit from behind, over the
+wordmark, a short gold rule and the game's line, on the card back's lattice
+fading into the dark, inside a fine gold frame. Under the brand are its two
+choices; up and down move between them and confirm picks one. The mark appears
+once.
+
+At the foot is who made the game, set as a colophon: the designer, the engineer
+and the studio, each role in small capitals over the name, with a thin rule
+between them. The names are the people in
 `apps/web/src/credits.ts`.
 
 - **New game** makes a game and goes to it, with its maker holding every rogue.

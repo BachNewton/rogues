@@ -2,7 +2,6 @@
  * The title screen: what the page opens on when its address names no room.
  * New game makes a room; Join a game lists the rooms there are.
  */
-import { Fragment } from "react";
 import { PEOPLE } from "../credits.ts";
 import { newGame } from "../ui/rooms.ts";
 import { useUi } from "../ui/store.ts";
@@ -27,27 +26,23 @@ export function Title() {
   const notice = useUi((s) => s.titleNotice);
   const cursorVisible = useUi((s) => s.cursorVisible);
   return (
-    <main className="r-title">
-      {/* The list of games takes its keys natively (Tab, Enter); only Esc reaches the game, to go back. */}
-      <div className="r-title-panel r-panel" data-native-keys={view === "join" ? "" : undefined}>
+    <main className="r-title" data-view={view}>
+      <div className="r-title-centre">
         <div className="r-title-brand">
           <Mark className="r-title-mark" />
-          <div className="r-title-words">
-            <h1 className="r-title-name">
-              <Wordmark className="r-title-wordmark" />
-            </h1>
-            {view === "menu" && (
-              <p className="r-title-line r-muted">A cooperative heist card game</p>
-            )}
-          </div>
+          <h1 className="r-title-name">
+            <Wordmark className="r-title-wordmark" />
+          </h1>
+          <span className="r-title-rule" aria-hidden="true" />
+          <p className="r-title-line">A Cooperative Heist Card Game</p>
         </div>
         {view === "menu" ? (
-          <>
+          <div className="r-title-menu">
             {TITLE_ITEMS.map((item, i) => (
               <button
                 key={item.id}
                 type="button"
-                className="r-option"
+                className="r-option r-title-option"
                 data-focused={cursorVisible && index === i}
                 onClick={() => runTitleItem(item.id)}
                 onPointerEnter={() => useUi.getState().setTitleIndex(i)}
@@ -61,9 +56,10 @@ export function Title() {
                 {notice}
               </span>
             )}
-          </>
+          </div>
         ) : (
-          <>
+          // The list of games takes its keys natively (Tab, Enter); only Esc reaches the game, to go back.
+          <div className="r-title-panel r-panel" data-native-keys="">
             <div className="r-menu-head r-system-head">
               <span className="r-menu-title">Join a game</span>
               <button
@@ -77,19 +73,16 @@ export function Title() {
             <div className="r-system-body">
               <JoinList />
             </div>
-          </>
+          </div>
         )}
       </div>
-      {/* Who made the game, under the panel, each credit set off by the game's pip. */}
+      {/* Who made the game, as a colophon at the foot of the screen. */}
       <footer className="r-title-credits">
-        {PEOPLE.map((person, i) => (
-          <Fragment key={person.role}>
-            {i > 0 && <Mark className="r-title-pip" />}
-            <span className="r-title-credit">
-              <span className="r-title-role r-muted">{person.role}</span>
-              <span className="r-title-who">{person.name}</span>
-            </span>
-          </Fragment>
+        {PEOPLE.map((person) => (
+          <span key={person.role} className="r-title-credit">
+            <span className="r-title-role">{person.role}</span>
+            <span className="r-title-who">{person.name}</span>
+          </span>
         ))}
       </footer>
     </main>

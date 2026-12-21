@@ -1,83 +1,146 @@
-/* The title screen: the game's name over its two choices, or the list of games to join. */
+/*
+ * The title screen: the brand as a centrepiece on the card back's lattice, inside
+ * a fine frame, with the two choices under it and who made the game at the foot.
+ */
 
 .r-title {
   position: absolute;
   inset: 0;
+  box-sizing: border-box;
+  padding: 48px 32px 44px;
+  overflow: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 22px;
+  background-color: var(--r-bg);
+  /* The lattice fades out from behind the mark, so the centre is lit and the edges are dark. */
+  background-image:
+    radial-gradient(ellipse at 50% 40%, transparent 0 26%, var(--r-bg) 80%),
+    repeating-linear-gradient(54.5deg, var(--r-brand-line) 0 1.5px, transparent 1.5px 24.4px),
+    repeating-linear-gradient(-54.5deg, var(--r-brand-line) 0 1.5px, transparent 1.5px 24.4px);
 }
-/* Who made the game: a row of credits under the panel, a pip between each. */
-.r-title-credits {
-  max-width: calc(100vw - 32px);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 10px 18px;
+.r-title::before {
+  content: "";
+  position: absolute;
+  inset: 18px;
+  border: 1px solid var(--r-brand-rule);
+  border-radius: 10px;
+  pointer-events: none;
 }
-.r-title-credit {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  text-align: center;
-}
-.r-title-role {
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.r-title-who {
-  font-size: 14px;
-}
-.r-title-pip {
-  flex: none;
-  width: 14px;
-  height: 14px;
-}
-/* Sized as the game menu is, so the list of games reads the same here as any menu's list. */
-.r-title-panel {
-  width: min(460px, calc(100vw - 32px));
-  max-height: max(240px, calc(100vh - 160px));
-  overflow: hidden;
-  padding: 20px 0 8px;
+/* The brand and the choices, in the middle of what the credits leave. */
+.r-title-centre {
+  position: relative;
+  margin: auto 0;
   display: flex;
   flex-direction: column;
-  font-size: 14px;
+  align-items: center;
+  gap: 30px;
 }
-/* The mark beside the wordmark, with the game's line under the wordmark. */
 .r-title-brand {
   display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 14px;
-  padding: 0 14px 14px;
+  text-align: center;
 }
 .r-title-mark {
   flex: none;
-  width: 76px;
-  height: 76px;
-}
-.r-title-words {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
+  width: 128px;
+  height: 128px;
+  filter: drop-shadow(0 0 26px var(--r-brand-glow));
 }
 .r-title-name {
-  margin: 0;
-  line-height: 0;
+  margin: 4px 0 0;
+  font-weight: normal;
 }
+/* The wordmark: the game's name in the brand's face, in capitals. */
 .r-title-wordmark {
   display: block;
-  height: 36px;
-  max-width: 100%;
+  font-family: var(--r-font-brand);
+  font-size: 104px;
+  line-height: 0.82;
+  letter-spacing: 0.06em;
+  /* Tracking leaves a gap after the last letter: take it back, so the word sits centred. */
+  margin-right: -0.06em;
+  text-transform: uppercase;
+}
+.r-title-rule {
+  width: 144px;
+  height: 3px;
+  background: var(--r-brand);
 }
 .r-title-line {
   margin: 0;
+  font-size: 16px;
+  color: var(--r-muted);
 }
-.r-title-panel > .r-menu-head {
-  margin-top: 10px;
+.r-title-menu {
+  width: min(300px, calc(100vw - 64px));
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.r-title-option {
+  justify-content: center;
+  min-height: 48px;
+  font-size: 16px;
+  background: var(--r-panel-bg);
+  border: var(--r-panel-border);
+  border-radius: var(--r-panel-radius);
+}
+/* The list of games, sized as the game menu is, so it reads the same here as any menu's list. */
+.r-title-panel {
+  width: min(460px, calc(100vw - 64px));
+  max-height: max(240px, calc(100vh - 360px));
+  overflow: hidden;
+  padding: 4px 0 8px;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+}
+/* Beside the list of games the brand steps back: smaller, and its line goes. */
+.r-title[data-view="join"] .r-title-centre {
+  gap: 18px;
+}
+.r-title[data-view="join"] .r-title-mark {
+  width: 64px;
+  height: 64px;
+}
+.r-title[data-view="join"] .r-title-wordmark {
+  font-size: 52px;
+}
+.r-title[data-view="join"] .r-title-rule,
+.r-title[data-view="join"] .r-title-line {
+  display: none;
+}
+/* Who made the game, as a colophon: each role in small capitals over the name, a rule between. */
+.r-title-credits {
+  position: relative;
+  flex: none;
+  padding-top: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 10px;
+}
+.r-title-credit {
+  padding: 0 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+.r-title-credit + .r-title-credit {
+  border-left: 1px solid var(--r-brand-rule);
+}
+.r-title-role {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--r-brand-steel);
+}
+.r-title-who {
+  font-size: 14px;
 }
