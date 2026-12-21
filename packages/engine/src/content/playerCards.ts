@@ -39,9 +39,9 @@ import {
   neighbours,
   rogueDef,
   roguesAt,
-  shuffle,
   visibleSide,
 } from "../engine/state.ts";
+import { deckOf, discardOf, moveCard, shufflePile } from "../engine/zones.ts";
 import type { CellId, RogueState, Trigger, Uid } from "../types.ts";
 import {
   aroundRogue,
@@ -255,8 +255,7 @@ const MASTERMIND: PlayerCardDef[] = [
       }),
       *resolve(ctx) {
         const owner = getRogue(ctx.state, ctx.state.cards[ctx.uid]?.owner as string);
-        owner.discard = owner.discard.filter((uid) => uid !== ctx.uid);
-        owner.removed.push(ctx.uid);
+        moveCard(ctx.state, ctx.uid, { kind: "removed", rogue: owner.id }, discardOf(owner.id));
         const candidates = activeRogues(ctx.state).filter((r) => r.discard.length > 0);
         if (candidates.length === 0) return;
         const target = yield* chooseRogue(ctx, candidates, "Whose discard pile?");
@@ -270,10 +269,9 @@ const MASTERMIND: PlayerCardDef[] = [
           ]);
           if (answer === "done") break;
           const uid = Number(answer);
-          target.discard = target.discard.filter((c) => c !== uid);
-          target.deck.push(uid);
+          moveCard(ctx.state, uid, deckOf(target.id), discardOf(target.id));
         }
-        shuffle(ctx.state, target.deck);
+        shufflePile(ctx.state, deckOf(target.id));
       },
     },
   },

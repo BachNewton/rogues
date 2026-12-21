@@ -84,6 +84,9 @@ dependency build scripts it has been told to allow (`allowBuilds` in
   the state (`randomInt`, `rollDie`, `shuffle` in `engine/state.ts`), never
   `Math.random`, so replaying the commands rebuilds the game exactly.
 - Card, location and rogue behaviour lives in `content/` as data plus hooks.
+- A card changes zone only through `moveCard` (`engine/zones.ts`), which logs one
+  `cardMoved`. Never push to or splice a zone's array (`deck`, `hand`,
+  `encounterDiscard`, …) anywhere else.
 - Debug changes are commands too (`engine/debug.ts`), so they replay.
 - The client never re-implements a rule: anything it needs to know (legal options,
   test odds, a test's running total) comes from the engine. Add an engine helper
@@ -96,7 +99,12 @@ URL; see "Bug reports" in [docs/tech-stack.md](docs/tech-stack.md).
 Tests: targeted tests in `engine.test.ts` use the helpers in `testing.ts` (fixed
 opening hands, a fixed map, debug commands for setup). `fullGames.test.ts` plays
 dozens of whole games with random choices and with an exit-seeking bot, and checks
-that no card is ever lost or duplicated. Any new card or rule should survive it.
+that every card is always in exactly one zone and that the logged moves account
+for where it is. Any new card or rule should survive it. `replayBaseline.test.ts`
+fingerprints a spread of bot games against a stored snapshot, which fails when a
+change alters how the RNG is used, an option id or a prompt: recorded command
+logs would no longer rebuild the same game. Update the snapshot (`vitest run -u`
+in `packages/engine`) only for a deliberate rule or content change.
 
 ## Client
 

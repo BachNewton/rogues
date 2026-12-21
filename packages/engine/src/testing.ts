@@ -1,9 +1,10 @@
 /** Helpers for engine tests. Not part of the package's public API. */
 import type { GameSetup } from "./engine/setup.ts";
 import { distancesFrom, getLocation } from "./engine/state.ts";
+import { allZones, cardsIn, deckOf, ENCOUNTER_DECK, SET_ASIDE, zoneOf } from "./engine/zones.ts";
 import { Game } from "./game.ts";
 import { nextRandom } from "./random.ts";
-import type { GameState, Option, Prompt, RogueId, Uid } from "./types.ts";
+import type { GameState, Option, Prompt, RogueId, Uid, Zone } from "./types.ts";
 
 /** Opening hands (plus the first refresh draws) with no Fast cards, so no reaction windows open unasked. */
 export const QUIET_DECKS: Record<string, string[]> = {
@@ -143,25 +144,68 @@ export function locks(game: Game, cell: string): number {
   return game.state.locations.find((l) => l.cell === cell)?.locks ?? -1;
 }
 
-/** Every card uid's zone, to check none is lost or duplicated. */
-export function cardZones(state: GameState): Map<Uid, string[]> {
-  const zones = new Map<Uid, string[]>();
-  const add = (uid: Uid, zone: string) => zones.set(uid, [...(zones.get(uid) ?? []), zone]);
-  for (const r of state.rogues) {
-    for (const uid of r.deck) add(uid, `${r.id}.deck`);
-    for (const uid of r.hand) add(uid, `${r.id}.hand`);
-    for (const uid of r.discard) add(uid, `${r.id}.discard`);
-    for (const uid of r.removed) add(uid, `${r.id}.removed`);
-    for (const c of r.inPlay) add(c.uid, `${r.id}.inPlay`);
+/**
+ * The zones each card is in, read from every zone of the game. A sound game
+ * has every card in exactly one.
+ */
+export function cardZones(state: GameState): Map<Uid, Zone[]> {
+  const zones = new Map<Uid, Zone[]>(state.cards.map((card) => [card.uid, []]));
+  for (const zone of allZones(state)) {
+    for (const uid of cardsIn(state, zone)) zones.set(uid, [...(zones.get(uid) ?? []), zone]);
   }
-  for (const uid of state.encounterDeck) add(uid, "encounterDeck");
-  for (const uid of state.encounterDiscard) add(uid, "encounterDiscard");
-  for (const uid of state.setAside) add(uid, "setAside");
-  for (const uid of state.removed) add(uid, "removed");
-  for (const uid of state.resolving) add(uid, "resolving");
-  for (const e of state.enemies) add(e.uid, "enemies");
-  for (const l of state.locations) for (const uid of l.attachments) add(uid, `${l.cell}.attached`);
   return zones;
+}
+
+/** The first card that is in no zone or in several, as a message; null when every card is in exactly one. */
+export function misplacedCard(state: GameState): string | null {
+  for (const [uid, zones] of cardZones(state)) {
+    if (zones.length === 1) continue;
+    const where = zones.map((zone) => JSON.stringify(zone)).join(", ") || "no zone";
+    return `card ${uid} (${state.cards[uid]?.defId}) is in ${where}`;
+  }
+  return null;
+}
+
+/**
+ * Checks a game's logged moves against its cards. From the opening (every card
+ * in its owner's deck, the encounter deck or set aside), each `cardMoved` must
+ * take its card from where the moves before it left it, and after the last one
+ * every card must be where the state has it. So no card changes zone without
+ * a move, and no move misstates where a card was. Returns the first problem as
+ * a message, or null.
+ */
+export function checkMoves(state: GameState): string | null {
+  const same = (a: Zone, b: Zone) => JSON.stringify(a) === JSON.stringify(b);
+  const where = new Map<Uid, Zone>(
+    state.cards.map((card) => [
+      card.uid,
+      card.owner !== null ? deckOf(card.owner) : card.scenario ? SET_ASIDE : ENCOUNTER_DECK,
+    ]),
+  );
+  for (const [index, event] of state.log.entries()) {
+    if (event.type === "cardCreated") where.set(event.card, event.zone);
+    if (event.type === "enemyMoved") {
+      const zone: Zone = { kind: "enemies", cell: event.from };
+      if (!same(where.get(event.enemy) as Zone, zone)) {
+        return `event ${index}: enemy ${event.enemy} moved from ${event.from}, but was in ${JSON.stringify(where.get(event.enemy))}`;
+      }
+      where.set(event.enemy, { kind: "enemies", cell: event.to });
+    }
+    if (event.type === "cardMoved") {
+      const was = where.get(event.card) as Zone;
+      if (!same(was, event.from)) {
+        return `event ${index}: card ${event.card} moved from ${JSON.stringify(event.from)}, but was in ${JSON.stringify(was)}`;
+      }
+      where.set(event.card, event.to);
+    }
+  }
+  for (const [uid, zone] of where) {
+    const actual = zoneOf(state, uid);
+    if (!same(zone, actual)) {
+      return `card ${uid} is in ${JSON.stringify(actual)}, but its moves end in ${JSON.stringify(zone)}`;
+    }
+  }
+  return null;
 }
 
 /** Picks a random option, avoiding ending the turn early most of the time. */

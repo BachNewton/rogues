@@ -1,13 +1,13 @@
 /**
  * Plays whole games across many seeds, with random choices and with a bot that
  * heads for the exit. This drives every card, location and enemy through the
- * real rules, and checks that games always finish and never lose or duplicate a
- * card.
+ * real rules, and checks that games always finish, that every card is always in
+ * exactly one zone, and that the logged moves account for where every card is.
  */
 import { describe, expect, it } from "vitest";
 import { cardStates } from "./cardStates.ts";
 import { Game } from "./game.ts";
-import { cardZones, exitBotChoice, randomOption, randomSource } from "./testing.ts";
+import { checkMoves, exitBotChoice, misplacedCard, randomOption, randomSource } from "./testing.ts";
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => i + 1);
 /** The rogues each batch of games is played with, in seat order. */
@@ -16,6 +16,12 @@ const TEAMS: [string, string][] = [
   ["zara", "falo"],
 ];
 const MAX_STEPS = 20_000;
+
+/** Every card is in exactly one zone, and the moves logged so far lead there. */
+function checkCards(game: Game, seed: number): void {
+  const problem = misplacedCard(game.state) ?? checkMoves(game.state);
+  if (problem) throw new Error(`seed ${seed}: ${problem}`);
+}
 
 function playRandomGame(seed: number, rogues: string[]): Game {
   const game = new Game({ seed, rogues });
@@ -27,15 +33,7 @@ function playRandomGame(seed: number, rogues: string[]): Game {
     game.choose(option.player, option.id);
 
     if (step % 25 === 0) {
-      const zones = cardZones(game.state);
-      for (const card of game.state.cards) {
-        const where = zones.get(card.uid) ?? [];
-        if (where.length !== 1) {
-          throw new Error(
-            `seed ${seed}: card ${card.uid} (${card.defId}) is in ${where.join(", ") || "no zone"}`,
-          );
-        }
-      }
+      checkCards(game, seed);
       for (const rogue of game.state.rogues) {
         expect(rogue.health).toBeLessThanOrEqual(rogue.maxHealth);
         expect(rogue.gear).toBeGreaterThanOrEqual(0);
@@ -60,6 +58,7 @@ function playRandomGame(seed: number, rogues: string[]): Game {
       }
     }
   }
+  checkCards(game, seed);
   return game;
 }
 
@@ -95,5 +94,6 @@ function playToExit(seed: number, rogues: string[]): Game {
     const option = exitBotChoice(game, prompt);
     game.choose(option.player, option.id);
   }
+  checkCards(game, seed);
   return game;
 }

@@ -1,69 +1,51 @@
 /** The basic changes rules and cards make to the game. */
 import { getLocationDef, getScenario } from "../content/registry.ts";
-import type { CellId, GameState, RogueState, Uid } from "../types.ts";
+import type { CellId, GameState, RogueState, Uid, Zone } from "../types.ts";
 import type { Gen } from "./prompt.ts";
 import {
   defOf,
   enemiesAt,
   enemyDef,
   getLocation,
-  getRogue,
   isAdjacent,
   isHiddenFrom,
   log,
   rogueDef,
 } from "./state.ts";
 import { openWindow } from "./windows.ts";
+import { deckOf, discardZoneOf, handOf, inPlayOf, moveCard, topOf } from "./zones.ts";
 
 // ── Cards ─────────────────────────────────────────────────────────────────────
 
 /** Draws cards; each draw from an empty deck deals 1 damage instead. */
 export function* drawCards(state: GameState, rogue: RogueState, count: number): Gen {
-  let drawn = 0;
   for (let i = 0; i < count && rogue.status === "active"; i++) {
-    const uid = rogue.deck.pop();
+    const uid = topOf(state, deckOf(rogue.id));
     if (uid === undefined) {
       log(state, { type: "fatigue", rogue: rogue.id });
       yield* dealDamage(state, rogue, 1, "fatigue");
     } else {
-      rogue.hand.push(uid);
-      drawn++;
+      moveCard(state, uid, handOf(rogue.id));
     }
   }
-  if (drawn > 0) log(state, { type: "drew", rogue: rogue.id, count: drawn });
 }
 
 /**
  * Puts a card where it goes when it leaves play: its owner's discard pile, the
- * encounter discard, or, for a scenario card, out of the game.
+ * encounter discard, or, for a scenario card, out of the game. `from` is where
+ * the caller expects the card to be.
  */
-export function toDiscard(state: GameState, uid: Uid): void {
-  const card = state.cards[uid];
-  if (!card) throw new Error(`No card ${uid}`);
-  if (card.owner !== null) getRogue(state, card.owner).discard.push(uid);
-  else if (card.scenario) state.removed.push(uid);
-  else state.encounterDiscard.push(uid);
+export function toDiscard(state: GameState, uid: Uid, from?: Zone): void {
+  moveCard(state, uid, discardZoneOf(state, uid), from);
 }
 
 export function discardFromHand(state: GameState, rogue: RogueState, uid: Uid): void {
-  removeFrom(rogue.hand, uid);
-  toDiscard(state, uid);
-  log(state, { type: "discarded", rogue: rogue.id, card: uid });
+  toDiscard(state, uid, handOf(rogue.id));
 }
 
 /** Takes a card out of a rogue's play area into the right discard pile. */
 export function discardFromPlay(state: GameState, rogue: RogueState, uid: Uid): void {
-  const index = rogue.inPlay.findIndex((c) => c.uid === uid);
-  if (index === -1) throw new Error(`Card ${uid} is not in play for ${rogue.id}`);
-  rogue.inPlay.splice(index, 1);
-  toDiscard(state, uid);
-  log(state, { type: "discarded", rogue: rogue.id, card: uid });
-}
-
-export function removeFrom<T>(items: T[], item: T): void {
-  const index = items.indexOf(item);
-  if (index === -1) throw new Error("removeFrom: item not found");
-  items.splice(index, 1);
+  toDiscard(state, uid, inPlayOf(rogue.id));
 }
 
 /** What an event costs this rogue right now. */

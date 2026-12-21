@@ -11,6 +11,7 @@ import {
   nearest,
   roguesAt,
 } from "../engine/state.ts";
+import { deckOf, discardOf, inPlayOf, moveCard, topOf } from "../engine/zones.ts";
 
 const ENEMIES: EnemyDef[] = [
   {
@@ -128,7 +129,7 @@ const DANGERS: DangerDef[] = [
     text: "Attach to your location. At the end of each player phase, if there are any Rogues at that location, deal 2 damage to each of them and discard Grasping Shadows.",
     *resolve({ state, rogue, uid }) {
       if (!rogue.location) return "discard";
-      getLocation(state, rogue.location).attachments.push(uid);
+      moveCard(state, uid, { kind: "attached", cell: rogue.location });
       return "keep";
     },
     attachment: {
@@ -154,10 +155,9 @@ const DANGERS: DangerDef[] = [
       });
       if (!result.success) {
         for (let i = 0; i < 3; i++) {
-          const uid = rogue.deck.pop();
+          const uid = topOf(state, deckOf(rogue.id));
           if (uid === undefined) break;
-          rogue.discard.push(uid);
-          state.log.push({ type: "discarded", rogue: rogue.id, card: uid });
+          moveCard(state, uid, discardOf(rogue.id));
         }
       }
       return "discard";
@@ -204,8 +204,8 @@ const DANGERS: DangerDef[] = [
     name: "Sprained Ankle",
     subtype: "Injury",
     text: "Injury — Put Sprained Ankle into play. Moving costs you 2 actions. At the end of your turn, if you haven't moved, test 10 Might. If you succeed, discard Sprained Ankle.",
-    *resolve({ rogue, uid }) {
-      rogue.inPlay.push({ uid, exhausted: false, usesLeft: null });
+    *resolve({ state, rogue, uid }) {
+      moveCard(state, uid, inPlayOf(rogue.id));
       return "keep";
     },
     injury: {

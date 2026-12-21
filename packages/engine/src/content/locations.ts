@@ -4,7 +4,8 @@ import { addLocks, drawCards, escapeScenario, gainGear, raiseAlarm } from "../en
 import { spawnEnemy, spawnFromSetAside } from "../engine/enemies.ts";
 import { choose } from "../engine/prompt.ts";
 import { skillTest } from "../engine/skillTest.ts";
-import { cardName, defOf, enemiesAt, getLocation, log, shuffle } from "../engine/state.ts";
+import { cardName, defOf, enemiesAt, getLocation, log } from "../engine/state.ts";
+import { deckOf, ENCOUNTER_DECK, findIn, handOf, moveCard, shufflePile } from "../engine/zones.ts";
 import type { Uid } from "../types.ts";
 
 const BACKS: LocationDef[] = [
@@ -142,10 +143,8 @@ const ROOMS: LocationDef[] = [
             return;
           }
           const uid: Uid = Number(answer);
-          rogue.deck = rogue.deck.filter((c) => c !== uid);
-          rogue.hand.push(uid);
-          shuffle(state, rogue.deck);
-          log(state, { type: "drew", rogue: rogue.id, count: 1 });
+          moveCard(state, uid, handOf(rogue.id), deckOf(rogue.id));
+          shufflePile(state, deckOf(rogue.id));
         },
       },
     ],
@@ -198,10 +197,8 @@ const ROOMS: LocationDef[] = [
         ...state.encounterDeck.filter(isGuard),
         ...state.encounterDiscard.filter(isGuard),
       ].slice(0, 2);
-      state.encounterDeck = state.encounterDeck.filter((u) => !found.includes(u));
-      state.encounterDiscard = state.encounterDiscard.filter((u) => !found.includes(u));
-      shuffle(state, state.encounterDeck);
       for (const uid of found) spawnEnemy(state, uid, cell);
+      shufflePile(state, ENCOUNTER_DECK);
     },
     actions: [
       {
@@ -253,11 +250,10 @@ const PASSAGES: LocationDef[] = [
     revealText: "Search the encounter deck for an Imperial Guard and put them at this location.",
     text: "",
     *onReveal({ state, cell }) {
-      const uid = state.encounterDeck.find((u) => state.cards[u]?.defId === "imperial-guard");
-      if (uid === undefined) return;
-      state.encounterDeck = state.encounterDeck.filter((u) => u !== uid);
-      shuffle(state, state.encounterDeck);
+      const uid = findIn(state, ENCOUNTER_DECK, "imperial-guard");
+      if (uid === null) return;
       spawnEnemy(state, uid, cell);
+      shufflePile(state, ENCOUNTER_DECK);
     },
   },
   {

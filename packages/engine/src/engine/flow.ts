@@ -8,6 +8,7 @@ import { enemiesMoveAndAttack } from "./enemies.ts";
 import type { Gen } from "./prompt.ts";
 import { activeRogues, dangerDefOf, defOf, isOver, log, rogueDef } from "./state.ts";
 import { openWindow } from "./windows.ts";
+import { ENCOUNTER_DISCARD, moveCard } from "./zones.ts";
 
 export function* runGame(state: GameState): Gen {
   while (!isOver(state)) yield* playRound(state);
@@ -51,8 +52,7 @@ function* playRound(state: GameState): Gen {
       if (!attachment) continue;
       const outcome = yield* attachment.endOfPlayerPhase(state, uid, location.cell);
       if (outcome === "discard") {
-        location.attachments = location.attachments.filter((a) => a !== uid);
-        state.encounterDiscard.push(uid);
+        moveCard(state, uid, ENCOUNTER_DISCARD, { kind: "attached", cell: location.cell });
       }
       if (isOver(state)) return;
     }

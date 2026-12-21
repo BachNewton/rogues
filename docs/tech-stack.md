@@ -111,8 +111,36 @@ front.
 
 - **State is plain data.** The whole game is one JSON-serializable object: decks,
   hands, the map, enemies, the Alarm, the dice RNG seed, the question currently
-  waiting for an answer, and a log of events (`rolled`, `locks`, `enemySpawned`, …)
+  waiting for an answer, and a log of events (`rolled`, `locks`, `cardMoved`, …)
   that the UI animates.
+- **Every card is in one zone, and one function moves it.** A `Zone` (`types.ts`)
+  names each place a card can be: a rogue's `deck`, `hand`, `discard` or `inPlay`,
+  the `encounterDeck`, the `encounterDiscard`, `resolving` (the encounter card
+  drawn and not landed yet), `setAside`, `enemies` (on the map, with the cell),
+  `attached` (to a location) and `removed` (out of the game). The state keeps
+  each zone as an array in the order cards arrived, and `engine/zones.ts` is
+  the only code that changes those arrays: `createCard` brings a card into the
+  game, `moveCard(state, uid, to, from?)` takes it from the zone it is in to
+  another, and `shufflePile` shuffles a deck. Rules and card hooks call those
+  (or the helpers over them: `drawCards`, `toDiscard`, `spawnEnemy`) and never
+  push to or splice a zone themselves.
+- **A move is one event.** `moveCard` logs `cardMoved` with the card, the zone it
+  left and the zone it reached, so the moves of a game, applied in order to its
+  opening (every card in its owner's deck, the encounter deck or set aside),
+  give where every card is. The opening hands are the first moves of every
+  game. A move says where, not why: the events that say why (`played`,
+  `encounterDrawn`, `encounterCancelled`, `enemyDefeated`, `enemyDiscarded`)
+  are logged just before the move they explain, and what is only a change of
+  zone has no event of its own. Deck to hand is a draw, a card reaching a
+  discard pile with no such event before it is a discard, and a card reaching
+  `enemies` is an enemy appearing at that cell. `shuffled` marks a deck being
+  shuffled and `cardCreated` a debug copy coming into the game. An enemy
+  walking between cells stays in its zone and logs `enemyMoved`.
+- **Piles for the UI.** `piles.ts` gives what a UI shows of a pile: the cards left
+  in a rogue's deck in deck-list order (`deckContents`), which is the same all
+  game and says nothing about the draw order, a discard pile in the order its
+  cards arrived (`discardPile`, `encounterDiscardPile`), and the counts. A UI
+  reads piles through these, never from the state's arrays.
 - **Rules are generator functions.** Each rule reads like the rulebook:
   `const result = yield* skillTest(...)`, `if (!result.success) yield* raiseAlarm(...)`.
   When a rule needs a player's input (a target, a card to discard, a chance to play
@@ -174,9 +202,17 @@ front.
   any other command, so a debugged game still replays. Tests and the playtest debug
   panel use the same commands.
 - **Per-player views.** `viewFor(state, player)` says what one seat may see: it
-  hides the dice seed, every deck's contents and order, the other rogues' hands
-  (and their card options in a pending prompt), set-aside cards, and which Prison
-  Cell is Barlo's. Online clients still hold the whole game (see [Good
+  hides the dice seed, every deck's order, the contents of every deck but the
+  seat's own, the other rogues' hands (and their card options in a pending
+  prompt), set-aside cards, and which Prison Cell is Barlo's. `seesZone(zone,
+  player)` says whether a seat sees the faces of the cards in a zone: hands are
+  their owner's, decks and set-aside cards are face down for everyone, and the
+  rest is face up on the table. A `cardMoved` names its card whoever is looking,
+  so `seesMove(move, player)` says whether a seat saw that card (its face shows
+  at one end of the move) and `viewFor` hides the card in the moves it did not.
+  The moves a UI shows face down are another rogue's cards going between their
+  deck and their hand: their draws, their opening hand, and a card they search
+  their deck for. Online clients still hold the whole game (see [Good
   faith](#online-play)): keeping hidden things off the screen is the UI's job.
 
 ## Bug reports
