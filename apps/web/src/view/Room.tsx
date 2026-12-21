@@ -113,13 +113,12 @@ export function choiceTargets(state: GameState) {
   const options = prompt?.kind === "choice" ? prompt.options : [];
   const cells = new Map<CellId, Option>();
   const enemies = new Map<number, Option>();
-  const rogues = new Map<string, Option>();
+  // A rogue is picked with the Resolution panel's button, not on the map: one control per answer.
   for (const o of options) {
     if (o.cell !== undefined) cells.set(o.cell, o);
     if (o.enemy !== undefined) enemies.set(o.enemy, o);
-    if (o.rogue !== undefined) rogues.set(o.rogue, o);
   }
-  return { cells, enemies, rogues, options };
+  return { cells, enemies, options };
 }
 
 /** The room where what's being resolved happens: the test's room, or the rogue the window is about. */
@@ -151,7 +150,6 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
   const pieces: RoomPiece[] = [
     ...rogues.map((r): RoomPiece => {
       const def = getRogueDef(r.defId);
-      const answer = targets.rogues.get(r.id) ?? null;
       return {
         key: `rogue:${r.id}`,
         kind: "rogue",
@@ -161,8 +159,8 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         count: 1,
         unique: false,
         hidden: r.hidden,
-        answer,
-        focused: answer !== null && answer === focusedTarget,
+        answer: null,
+        focused: false,
         enemy: null,
       };
     }),
@@ -245,7 +243,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
   };
 }
 
-/** How many full-size tokens fit in a room's row (the room's width in `skins/base.css`). */
+/** How many full-size tokens fit in a room's row (the room's width in `skins/base/room.css`). */
 const FULL_ROW = 7;
 
 /**

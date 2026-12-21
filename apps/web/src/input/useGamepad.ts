@@ -2,9 +2,10 @@
  * Gamepad input (standard mapping): D-pad or left stick moves the cursor, A
  * confirms, B goes back, X draws, Y opens the log, LB/RB step through the hand
  * and the table, R3 opens the card's menu, triggers zoom, right stick pans,
- * Start ends the turn. Select (Back, View)
- * opens the game menu when released, unless Start was pressed while it was held:
- * Select + Start opens the debug menu.
+ * Start ends the turn. Select (Back, View) opens the game menu when released,
+ * unless another button was pressed while it was held: Select + LB/RB brings
+ * the previous or next rogue on screen (as [ and ]), and Select + Start opens
+ * the debug menu.
  */
 import { useEffect } from "react";
 import { useUi } from "../ui/store.ts";
@@ -39,6 +40,13 @@ export function useGamepad(): void {
         chord = true;
         dispatch({ type: "debug" });
       } else if (down(9)) dispatch({ type: "endTurn" });
+      if (pressed[8] && (down(4) || down(5))) {
+        chord = true;
+        dispatch({ type: "rogue", delta: down(4) ? -1 : 1 });
+      } else {
+        if (down(4)) dispatch({ type: "hand", delta: -1 });
+        if (down(5)) dispatch({ type: "hand", delta: 1 });
+      }
       if (released(8)) {
         if (!chord) dispatch({ type: "systemMenu" });
         chord = false;
@@ -47,8 +55,6 @@ export function useGamepad(): void {
       if (down(1)) dispatch({ type: "back" });
       if (down(2)) dispatch({ type: "draw" });
       if (down(3)) dispatch({ type: "log" });
-      if (down(4)) dispatch({ type: "hand", delta: -1 });
-      if (down(5)) dispatch({ type: "hand", delta: 1 });
       if (down(11)) dispatch({ type: "cardMenu" });
       if (down(12)) dispatch({ type: "move", dir: "up" });
       if (down(13)) dispatch({ type: "move", dir: "down" });

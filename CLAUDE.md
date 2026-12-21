@@ -109,10 +109,11 @@ that no card is ever lost or duplicated. Any new card or rule should survive it.
   way.
 - Every input device (keyboard, mouse, touch, gamepad) dispatches the same intents
   (`input/intents.ts`). A new control gets an intent, not a device-specific path.
-- The look is a swappable skin. `skins/base.css` holds all layout and uses only
-  `--r-*` tokens and `data-*` state attributes; a skin sets the tokens under
-  `[data-skin="<id>"]` and may restyle `r-*` parts. Don't put colours, fonts or
-  borders anywhere else.
+- The look is a swappable skin. `skins/base/` holds all layout, one stylesheet
+  per part of the UI (`map.css`, `hand.css`, …), imported in cascade order by
+  `skins/base.css`. Layout uses only `--r-*` tokens and `data-*` state
+  attributes; a skin sets the tokens under `[data-skin="<id>"]` and may restyle
+  `r-*` parts. Don't put colours, fonts or borders anywhere else.
 - **Views render from props.** Each HUD part in `view/` is a pure view drawn
   from a `Scene` (`view/scene.ts`), with a thin wrapper that reads the stores, so
   it can be shown alone in any example state: the `component-screenshot` skill

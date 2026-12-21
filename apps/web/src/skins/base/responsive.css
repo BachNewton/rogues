@@ -1,0 +1,163 @@
+/* Phones and tablets: the portrait and short-landscape layouts, which adjust many parts at once. */
+
+/*
+ * ── Portrait phones and tablets: HUD stacks top and bottom, menus become
+ * bottom sheets. Touch only: a desktop window narrower than it is tall keeps
+ * the desktop layout. ─────────────────────────────────────────────────────
+ */
+
+@media (orientation: portrait) and (pointer: coarse) {
+  .r-app {
+    --r-band: 214px;
+    --r-card-max: 84px;
+    --r-card-min: 64px;
+    --r-status-h: 44px;
+    --r-frame-h: 40px;
+  }
+  .r-topleft {
+    right: var(--r-edge);
+    align-items: stretch;
+  }
+  .r-status {
+    width: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+  }
+  .r-recent {
+    display: none;
+  }
+  .r-alarm {
+    top: 64px;
+    left: var(--r-edge);
+    right: auto;
+  }
+  .r-party {
+    top: 130px;
+    bottom: auto;
+    left: auto;
+    right: var(--r-edge);
+    width: var(--r-right-w);
+  }
+  .r-corner {
+    width: auto;
+    right: var(--r-edge);
+  }
+  .r-hand {
+    bottom: 64px;
+    height: calc(var(--r-band) - 68px);
+  }
+  .r-resolution {
+    z-index: 21;
+    width: min(var(--r-res-w), 100vw - 2 * var(--r-edge));
+    height: auto;
+  }
+  .r-hand .r-face-type {
+    display: none;
+  }
+  .r-controls {
+    left: var(--r-edge);
+    bottom: 12px;
+    width: auto;
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+  .r-report-banner {
+    top: 118px;
+    width: min(340px, 55vw);
+    max-height: calc(100vh - 420px);
+  }
+  .r-menu {
+    /* biome-ignore lint/complexity/noImportantStyles: overrides the menu's inline placement */
+    left: 0 !important;
+    right: 0;
+    /* biome-ignore lint/complexity/noImportantStyles: overrides the menu's inline placement */
+    top: auto !important;
+    bottom: 0;
+    width: auto;
+    /* biome-ignore lint/complexity/noImportantStyles: overrides the menu's inline placement */
+    max-height: 60vh !important;
+  }
+  .r-menu[data-kind="card"] {
+    bottom: 0;
+  }
+}
+
+/*
+ * Short landscape screens (phones): a compact HUD. The hand sits between the
+ * left column (beside it, not above) and the control column; the other rogues
+ * move to the top right.
+ */
+@media (orientation: landscape) and (max-height: 500px) {
+  .r-app {
+    --r-band: 144px;
+    --r-hand-l: calc(var(--r-edge) + 208px);
+    --r-hand-r: calc(var(--r-edge) + 124px);
+    --r-card-max: 72px;
+    --r-card-min: 60px;
+    --r-left-w: 200px;
+    --r-right-w: 116px;
+    --r-frame-h: 40px;
+    --r-status-h: 42px;
+  }
+  .r-topleft,
+  .r-alarm {
+    top: 8px;
+  }
+  .r-status,
+  .r-alarm {
+    padding: 4px 8px;
+    font-size: 12px;
+    gap: 2px;
+  }
+  .r-recent {
+    display: none;
+  }
+  .r-seg {
+    width: 5px;
+    height: 9px;
+  }
+  .r-party {
+    top: 58px;
+    bottom: auto;
+    left: auto;
+    right: var(--r-edge);
+    width: 200px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .r-frame {
+    padding: 0 8px;
+    gap: 3px;
+  }
+  .r-corner {
+    bottom: 8px;
+  }
+  .r-rogue-menu {
+    left: auto;
+    right: calc(var(--r-edge) + 208px);
+  }
+  .r-controls {
+    bottom: 8px;
+    gap: 6px;
+  }
+  .r-resolution {
+    width: min(var(--r-res-w), 100vw - 2 * var(--r-edge));
+    height: auto;
+  }
+  .r-key {
+    display: none;
+  }
+  .r-hand .r-face-type {
+    display: none;
+  }
+  .r-menu[data-kind="card"] {
+    bottom: 8px;
+    max-height: calc(100vh - 16px);
+  }
+  .r-report-banner {
+    top: 58px;
+    max-height: calc(100vh - 140px);
+  }
+}

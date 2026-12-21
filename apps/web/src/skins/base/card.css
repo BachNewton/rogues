@@ -1,0 +1,212 @@
+/* A card the player can act on, in hand or on the table: its states, peek and refusal, and a card dragged or flying. */
+
+/* ── Cards in hand and on the table ───────────────────────────────────── */
+
+/* A card the player can act on: the face plus its state, rules peek and reason. */
+.r-card {
+  position: relative;
+  flex: none;
+  display: block;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: var(--r-card-radius);
+  text-align: left;
+  cursor: pointer;
+  touch-action: none;
+}
+.r-card[data-size="tile"] {
+  border-radius: var(--r-card-radius-sm);
+}
+/* A tile's slot on the table (see .r-table). */
+.r-table > .r-card {
+  position: absolute;
+  left: calc(var(--col) * (var(--tile-w) + var(--tile-gap)));
+  bottom: calc(var(--row) * var(--pitch));
+  z-index: calc(10 - var(--row));
+}
+.r-card:hover {
+  transform: translateY(-6px);
+}
+.r-card[data-selected="true"] {
+  outline: 3px solid var(--r-fg);
+  outline-offset: 4px;
+}
+.r-hand > .r-card[data-selected="true"] {
+  transform: translateY(-16px);
+}
+.r-card[data-cursor="true"],
+.r-card:focus-visible {
+  outline: 3px solid var(--r-focus);
+  outline-offset: 4px;
+}
+
+/*
+ * States, from the engine. In hand there are two looks, as the player sees it:
+ * a card that can be played now rises (its class edge is ring enough); one that
+ * can't, waiting or blocked, rests dimmed, and hovering it says why. A tile on
+ * the table doesn't move, so a ready one gets a ring and glow, and a blocked one
+ * is dimmed.
+ */
+.r-hand > .r-card[data-state="ready"] {
+  translate: 0 -10px;
+}
+.r-card[data-state="blocked"] > .r-face,
+.r-card[data-exhausted="true"] > .r-face {
+  filter: var(--r-card-dim);
+}
+.r-hand > .r-card[data-state="waiting"] > .r-face {
+  filter: var(--r-card-dim);
+}
+.r-table > .r-card[data-state="ready"] > .r-face {
+  box-shadow:
+    0 0 0 2px var(--r-focus),
+    var(--r-card-ready-glow);
+}
+
+/* The card shown large, with its rules and its state's reason, while the card is hovered or focused. */
+.r-card-peek {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: calc(100% + 30px);
+  transform: translateX(-50%);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+/* A hand card's peek is centred over it, but kept on screen. */
+.r-hand > .r-card {
+  --x: calc(var(--hand-x) + var(--i) * var(--step));
+}
+.r-hand > .r-card > .r-card-peek {
+  left: clamp(
+    var(--r-edge) +
+    120px -
+    var(--x),
+    var(--c) /
+    2,
+    100vw -
+    var(--r-edge) -
+    120px -
+    var(--x)
+  );
+}
+/* A tile's peek sits beside the left column, level with its foot, whichever tile it is. */
+.r-card[data-size="tile"] > .r-card-peek {
+  left: calc(var(--r-left-w) - var(--col) * (var(--tile-w) + var(--tile-gap)) + 12px);
+  bottom: calc(-1 * var(--row) * var(--pitch));
+  transform: none;
+  align-items: flex-start;
+}
+.r-card:hover > .r-card-peek,
+.r-card:focus-visible > .r-card-peek,
+.r-card[data-cursor="true"] > .r-card-peek {
+  display: flex;
+}
+.r-card[data-selected="true"] > .r-card-peek,
+.r-hand[data-dragging="true"] .r-card-peek {
+  display: none;
+}
+.r-card-note {
+  width: max-content;
+  max-width: 240px;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  background: var(--r-panel-bg);
+  border: var(--r-panel-border);
+  border-radius: var(--r-panel-radius);
+  box-shadow: var(--r-panel-shadow);
+  color: var(--r-fg);
+  font-size: 12.5px;
+  line-height: 16px;
+  text-align: center;
+}
+.r-card[data-size="tile"] .r-card-note {
+  text-align: left;
+}
+
+/* A card that refused to be played says why, beside it, for a moment. */
+.r-card-refusal {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: calc(100% + 34px);
+  translate: -50% 0;
+  width: max-content;
+  max-width: 220px;
+  padding: 6px 10px;
+  background: var(--r-panel-bg);
+  border: var(--r-panel-border);
+  border-radius: var(--r-panel-radius);
+  box-shadow: var(--r-panel-shadow);
+  color: var(--r-fg);
+  font-size: 12.5px;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+  animation: r-refusal 1800ms ease-out forwards;
+}
+.r-hand > .r-card > .r-card-refusal {
+  left: clamp(
+    var(--r-edge) +
+    110px -
+    var(--x),
+    var(--c) /
+    2,
+    100vw -
+    var(--r-edge) -
+    110px -
+    var(--x)
+  );
+}
+.r-card[data-size="tile"] > .r-card-refusal {
+  left: calc(var(--r-left-w) - var(--col) * (var(--tile-w) + var(--tile-gap)) + 12px);
+  bottom: 4px;
+  translate: none;
+}
+/* The reason replaces the peek while it shows. */
+.r-card:has(> .r-card-refusal) > .r-card-peek {
+  display: none;
+}
+
+/*
+ * Each card starts --step after the one before: a gap, or an overlap when the
+ * hand is wider than its area, so every card stays on screen. An overlapped
+ * card's text wraps within the part that shows, so it's never covered.
+ */
+.r-hand > .r-card + .r-card {
+  margin-left: calc(var(--step) - var(--c));
+}
+.r-hand > .r-card:not(:last-child) > .r-face > :is(.r-face-head, .r-face-foot) {
+  right: max(0px, var(--c) - var(--step));
+}
+/* The card being dragged leaves a faint gap where it came from. */
+.r-hand > .r-card[data-lifted="true"] {
+  opacity: 0.3;
+}
+.r-hand > .r-card:hover,
+.r-hand > .r-card[data-cursor="true"],
+.r-hand > .r-card[data-selected="true"] {
+  z-index: 1;
+}
+.r-table > .r-card:hover,
+.r-table > .r-card[data-cursor="true"],
+.r-table > .r-card[data-selected="true"] {
+  z-index: 20;
+}
+
+.r-ghost {
+  position: fixed;
+  pointer-events: none;
+  z-index: 50;
+  opacity: 0.95;
+  transform: translate(-50%, -60%) rotate(-3deg);
+}
+/* A copy of something on screen, flying to where it went (view/motion.ts). */
+.r-flying {
+  z-index: 55;
+  pointer-events: none;
+}

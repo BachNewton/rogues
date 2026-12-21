@@ -1,0 +1,43 @@
+/* A rogue's menu, beside their frame in the party. */
+
+/*
+ * A rogue's menu, beside their frame in the party: who they are, their stats
+ * and ability, what afflicts them, and switching to them (hotseat).
+ */
+/*
+ * Beside the rogue's frame. Below the Resolution panel in the stack, so what's
+ * being decided is never covered: the menu's head (stats, ability) sits above
+ * the panel, and the panel goes over the rest while it's up.
+ */
+.r-rogue-menu {
+  z-index: 17;
+  --top: calc(12px + var(--r-status-h) + 8px + var(--slot, 0) * (var(--r-frame-h) + 6px));
+  left: calc(var(--r-edge) + var(--r-left-w) + 8px);
+  top: var(--top);
+  max-height: calc(100vh - var(--top) - 16px);
+}
+.r-rogue-menu .r-menu-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.r-rogue-menu-title {
+  font-size: 12.5px;
+  font-weight: normal;
+  color: var(--r-muted);
+}
+.r-rogue-menu .r-stats {
+  margin: 4px 0;
+}
+.r-rogue-menu-mark {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.r-rogue-menu-icon {
+  display: grid;
+  margin-top: 2px;
+}
+.r-rogue-menu-mark[data-kind="injury"] > .r-rogue-menu-icon {
+  color: var(--r-danger);
+}

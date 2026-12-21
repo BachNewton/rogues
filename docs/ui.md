@@ -80,7 +80,7 @@ All HUD elements anchor to the window's edges and safe areas. They don't grow
 with the window, so wide screens give the map more room, not the HUD.
 
 Every part of the HUD has a fixed place and size, set by layout tokens in the
-skin layer (`--r-band`, `--r-left-w` and the rest in `skins/base.css`). Nothing
+skin layer (`--r-band`, `--r-left-w` and the rest in `skins/base/app.css`). Nothing
 is measured on screen: no part's size depends on what another part holds, so
 nothing moves when something appears, goes or changes. The one exception is the
 side columns' height, which follows the number of cards in hand (below).
@@ -206,11 +206,11 @@ the device that was used last.
 | Select a location or enemy | Click; arrow keys move a cursor | Tap | D-pad or left stick moves a cursor |
 | Select a card | Hover; Q and E step through the hand and the table (with the rogue's ability when it's lit) | — | LB and RB step through them |
 | A rogue's menu (open or close) | Click or right-click their party frame | Tap their party frame | — |
-| Bring another rogue on screen (hotseat) | `[` and `]` step through the rogues; Switch in their menu | Switch in their menu | — |
+| Bring another rogue on screen (hotseat) | `[` and `]` step through the rogues; Switch in their menu | Switch in their menu | Select + LB and Select + RB |
 | Move through a menu | Arrow keys | Tap | D-pad or left stick |
 | Confirm | Click, Enter | Tap | A |
 | Back, close a menu or panel | Backspace, click any empty part of the map, or click the room again | Tap the map, or the room again | B |
-| Game menu (open or close) | Esc | Menu button | Select (Back, View), on release |
+| Game menu (open or close) | Esc | Menu button | Select (Back, View), on release, unless LB, RB or Start was pressed while it was held |
 | Pan | Drag, or WASD | One-finger drag | Right stick |
 | Zoom | Wheel, + and − | Pinch | Triggers |
 | Play a card, use an item, add a boost | Click it, or drag it where it goes; Enter on it | Tap it, or drag it | A on it |
@@ -409,7 +409,8 @@ engine (`testStatus`, the log); the client adds nothing up.
   button: a room or an enemy is ringed on the map and clicking it answers; a
   card lights up where it is (see [Playing cards](#playing-cards)). The panel
   says which ("To choose, click a room that's ringed"). A rogue is picked with a
-  button, their token and name ("Treat whom?"). Answers with nothing to click
+  button, their token and name ("Treat whom?"); their token on the map doesn't
+  answer. Answers with nothing to click
   ("Yes", "Gain 5 gear", "Will") are buttons too. That includes a
   card that isn't on screen to click, wherever it lies: an injury First Aid can
   treat (on any rogue's table, not only the one shown) and a card in a discard
@@ -545,7 +546,11 @@ alone. Each stat is its icon (a dumbbell for Might, a key for Dexterity,
 chevrons for Agility, a flame for Will) over a pip per point, so a rogue's
 strengths read at a glance without reading numbers; the number is in its
 tooltip and its name for screen readers. It opens whatever is waiting, since
-it only shows things. Its actions:
+it only shows things, but it sits below the Resolution panel: what's being
+decided is never covered, and the menu's head (stats, ability) shows above the
+panel. A dead or escaped rogue's token in it is greyed, as on their frame. The
+arrow keys and the d-pad step through its actions, and Enter or A takes one;
+opened by a click, it starts with none focused. Its actions:
 
 - **Switch to Lydia** (hotseat): brings that rogue's table and hand on screen,
   to look at during another rogue's turn or to answer a window. The button
@@ -630,7 +635,11 @@ build made with uncommitted changes says so.
 The look is a swappable skin, so the visual direction can be decided later without
 touching layout or logic.
 
-- `apps/web/src/skins/base.css` holds all layout and structure. It styles a fixed
+- `apps/web/src/skins/base/` holds all layout and structure, one stylesheet per
+  part of the UI (`map.css`, `room.css`, `hand.css`, `card.css` and the rest; a
+  part's file opens with what it styles). `skins/base.css` imports them in
+  cascade order, so where two rules tie, the later file's wins: a new part's
+  file goes where its rules should fall in that order. Layout styles a fixed
   set of parts (`r-panel`, `r-room`, `r-token`, `r-card`, `r-face`, `r-menu`,
   `r-option`, `r-seg` and the rest) and uses only `--r-*` tokens for colour, type,
   borders and shadows. State is carried by `data-*` attributes (`data-shown`,

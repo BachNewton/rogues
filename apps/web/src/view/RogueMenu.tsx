@@ -57,6 +57,8 @@ export function StatsView({ stats }: { stats: Record<Stat, number> }) {
 
 export interface RogueMenuData {
   badge: RogueBadge;
+  /** Dead or escaped rogues are greyed, as on their frame. */
+  status: "active" | "dead" | "escaped";
   title: string;
   /** "Mastermind / Brute". */
   classes: string;
@@ -70,6 +72,16 @@ export interface RogueMenuData {
   switchTo: { key: string | null } | null;
   /** Centring the map on the rogue: they're on it. */
   showOnMap: boolean;
+}
+
+/** What a rogue's menu can do, in its order: the arrow keys and the d-pad step through these. */
+export type RogueMenuAction = "switch" | "showOnMap";
+
+export function rogueMenuActions(menu: RogueMenuData): RogueMenuAction[] {
+  return [
+    ...(menu.switchTo ? (["switch"] as const) : []),
+    ...(menu.showOnMap ? (["showOnMap"] as const) : []),
+  ];
 }
 
 export function rogueMenuData(
@@ -95,6 +107,7 @@ export function rogueMenuData(
   }
   return {
     badge: rogueBadge(r),
+    status: r.status,
     title: def.title,
     classes: def.classes.map(className).join(" / "),
     slot,
@@ -118,10 +131,13 @@ export function rogueMenuData(
 /** Beside the rogue's frame, in the party. */
 export function RogueMenuView({
   menu,
+  focused = null,
   onSwitch,
   onShowOnMap,
 }: {
   menu: RogueMenuData;
+  /** The action the keyboard or gamepad cursor is on, when it's on one. */
+  focused?: RogueMenuAction | null;
   onSwitch?: () => void;
   onShowOnMap?: () => void;
 }) {
@@ -129,6 +145,7 @@ export function RogueMenuView({
     <div
       className="r-menu r-panel r-rogue-menu"
       data-kind="rogue"
+      data-status={menu.status}
       role="menu"
       aria-label={menu.badge.name}
       style={{ "--slot": menu.slot } as React.CSSProperties}
@@ -154,13 +171,23 @@ export function RogueMenuView({
         ))}
       </div>
       {menu.switchTo && (
-        <button type="button" className="r-option" onClick={() => onSwitch?.()}>
+        <button
+          type="button"
+          className="r-option"
+          data-focused={focused === "switch"}
+          onClick={() => onSwitch?.()}
+        >
           <span>Switch to {menu.badge.name}</span>
           {menu.switchTo.key && <span className="r-key">{menu.switchTo.key}</span>}
         </button>
       )}
       {menu.showOnMap && (
-        <button type="button" className="r-option" onClick={() => onShowOnMap?.()}>
+        <button
+          type="button"
+          className="r-option"
+          data-focused={focused === "showOnMap"}
+          onClick={() => onShowOnMap?.()}
+        >
           <span>Show on map</span>
         </button>
       )}

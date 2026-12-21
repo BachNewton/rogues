@@ -545,7 +545,7 @@ const ROOM: Example[] = [
   },
   {
     name: "choice-target-focused",
-    about: "The same, with this room's answer highlighted in the panel",
+    about: "The same, with the keyboard cursor on this room's answer",
     setup: quiet(),
     steps: [debug({ op: "setLocks", cell: "B2", locks: 2 }), play("spider", "smash-in-the-door")],
     ui: (state) => ({

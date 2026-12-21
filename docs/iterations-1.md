@@ -302,6 +302,12 @@ Where the first round of feedback stands, and what's left of it.
 
 **Our own follow-ups**
 
+- **Copies of a card look the same in hand and on the table.** Two Crowbars
+  (a deck has two) look identical, but clicking the one in hand plays it (1
+  action, 3 gear) and clicking the one in play uses it (1 action, a charge, to
+  pick a lock). Seen in a playtest report. Proposed: hovering a card says what
+  clicking does ("Click to play: 1 action, 3 gear"), from the engine's option.
+
 - **Hotseat hand-over:** how the last turn ended is easy to miss in hotseat; an
   idea in `ui.md`.
 

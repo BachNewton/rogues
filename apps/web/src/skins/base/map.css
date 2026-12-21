@@ -1,0 +1,26 @@
+/* The map: the surface that pans and zooms, and the links between rooms. */
+
+/* ── Map ──────────────────────────────────────────────────────────────── */
+
+.r-map {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+.r-map[data-dragging="true"] {
+  cursor: grabbing;
+}
+
+.r-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.r-link {
+  position: absolute;
+  background: var(--r-link);
+}

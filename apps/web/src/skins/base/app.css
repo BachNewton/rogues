@@ -1,0 +1,67 @@
+/* The page and the app's root, where the HUD's fixed sizes are set. */
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.r-app {
+  position: fixed;
+  inset: 0;
+  font-family: var(--r-font);
+  color: var(--r-fg);
+  background: var(--r-bg);
+  -webkit-user-select: none;
+  user-select: none;
+  --r-edge: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+
+  /*
+   * The HUD's fixed regions. Every part has a set place and size, so nothing
+   * moves when something else appears or goes, and nothing is measured.
+   */
+  /*
+   * The hand's band along the bottom, measured up from the window's bottom
+   * edge: room for a card raised as ready and selected. The side columns rise
+   * above it only when the hand reaches under them (below).
+   */
+  --r-band: 236px;
+  /* The hand's side margins, and its cards' widths: full size, and the least they shrink to before they overlap. */
+  --r-hand-l: var(--r-edge);
+  --r-hand-r: var(--r-edge);
+  --r-card-max: 126px;
+  --r-card-min: 96px;
+  /*
+   * The left column: the party (a frame per rogue) at its top, under the round
+   * status; the rogue on screen's table (cards in play) at its foot.
+   */
+  --r-left-w: 250px;
+  --r-frame-h: 48px;
+  --r-tile-h: 56px;
+  --r-table-h: calc(2 * var(--r-tile-h) + 6px);
+  --r-left-h: var(--r-table-h);
+  /* The right column: the turn controls alone (`--r-controls-h`, on the HUD). */
+  --r-right-w: 212px;
+  --r-button-h: 44px;
+  /* Top left, the round status; top right, the Alarm, and Recent under it. */
+  --r-status-w: 420px;
+  --r-status-h: 46px;
+  --r-alarm-h: 60px;
+  --r-recent-w: 300px;
+  --r-recent-h: 168px;
+  /*
+   * The Resolution panel, bottom centre above the band: one size whatever it
+   * shows, tall enough for an encounter card at full size beside its test.
+   */
+  --r-res-w: 560px;
+  --r-res-h: 292px;
+  /* Its stage, the left column: a card at full size, whatever it holds. */
+  --r-res-stage-w: 190px;
+}
+
+.r-app button {
+  font: inherit;
+  color: inherit;
+}

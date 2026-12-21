@@ -1,0 +1,95 @@
+/* What every part shares: class colours, a rogue's name and token, panels, buttons, key hints and glyphs. */
+
+/* Class colours, shared by every part that shows a class. */
+[data-class="mastermind"] {
+  --r-k: var(--r-class-mastermind);
+  --r-on: var(--r-on-mastermind);
+}
+[data-class="brute"] {
+  --r-k: var(--r-class-brute);
+  --r-on: var(--r-on-brute);
+}
+[data-class="burglar"] {
+  --r-k: var(--r-class-burglar);
+  --r-on: var(--r-on-burglar);
+}
+[data-class="grifter"] {
+  --r-k: var(--r-class-grifter);
+  --r-on: var(--r-on-grifter);
+}
+[data-class="neutral"] {
+  --r-k: var(--r-class-neutral);
+  --r-on: var(--r-on-neutral);
+}
+
+/* A rogue wherever the HUD names them: their map token, then their name. */
+.r-rogue-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.r-rogue-token[data-size="inline"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+}
+.r-rogue-token[data-size="stage"] {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  font-size: 40px;
+}
+.r-rogue-token[data-size="thumb"] {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  font-size: 13px;
+}
+
+/* ── Panels and buttons ───────────────────────────────────────────────── */
+
+.r-panel {
+  background: var(--r-panel-bg);
+  border: var(--r-panel-border);
+  border-radius: var(--r-panel-radius);
+  box-shadow: var(--r-panel-shadow);
+}
+
+.r-button {
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--r-panel-bg);
+  border: var(--r-panel-border);
+  border-radius: var(--r-panel-radius);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.r-button:hover {
+  background: var(--r-hover);
+}
+.r-button[data-focused="true"],
+.r-button:focus-visible {
+  outline: 3px solid var(--r-focus);
+  outline-offset: 2px;
+}
+
+.r-key {
+  font-size: 0.75em;
+  color: var(--r-muted);
+  border: 1px solid currentColor;
+  padding: 0 4px;
+  border-radius: 3px;
+}
+
+.r-muted {
+  color: var(--r-muted);
+}
+
+.r-glyph {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}

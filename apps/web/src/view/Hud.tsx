@@ -12,15 +12,15 @@ import { generalOptions } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
 import { dispatch } from "../input/intents.ts";
 import { sheetOption } from "../ui/menuModel.ts";
+import { runRogueAction } from "../ui/rogueActions.ts";
 import { type Device, useUi } from "../ui/store.ts";
 import { CornerView, tableData } from "./Corner.tsx";
 import { activateCard, dropZoneFor, openCardMenu } from "./cardActions.ts";
-import { cellCenter, focusOn } from "./geometry.ts";
 import { type CardEvents, HandView, handData } from "./Hand.tsx";
 import { snapBack } from "./motion.ts";
 import { PartyView, partyData } from "./Party.tsx";
 import { Recent } from "./Recent.tsx";
-import { RogueMenuView, rogueMenuData } from "./RogueMenu.tsx";
+import { RogueMenuView, rogueMenuActions, rogueMenuData } from "./RogueMenu.tsx";
 import { AlarmView, alarmData, StatusView, statusData } from "./Status.tsx";
 import type { Scene } from "./scene.ts";
 import { useScene } from "./useScene.ts";
@@ -111,20 +111,13 @@ function RogueMenu({
 }) {
   const menu = rogueMenuData(scene, rogue, viewed);
   if (!menu) return null;
+  const { cursorVisible, menuIndex } = scene.ui;
   return (
     <RogueMenuView
       menu={menu}
-      onSwitch={() => {
-        const ui = useUi.getState();
-        ui.closeMenu();
-        ui.setViewRogue(rogue);
-      }}
-      onShowOnMap={() => {
-        const ui = useUi.getState();
-        const cell = useGame.getState().state.rogues.find((r) => r.id === rogue)?.location;
-        ui.closeMenu();
-        if (ui.camera && cell) ui.setCamera(focusOn(cellCenter(cell), ui.camera.zoom));
-      }}
+      focused={cursorVisible ? (rogueMenuActions(menu)[menuIndex] ?? null) : null}
+      onSwitch={() => runRogueAction(rogue, "switch")}
+      onShowOnMap={() => runRogueAction(rogue, "showOnMap")}
     />
   );
 }
@@ -323,7 +316,7 @@ function Hand({ scene, rogue }: { scene: Scene; rogue: RogueState }) {
 
 /**
  * Every part of the HUD has a fixed place and size, set in the skin layer
- * (`skins/base.css`): the hand along the bottom, the party at the top of the
+ * (`skins/base/`): the hand along the bottom, the party at the top of the
  * left column and the rogue on screen's table at its foot, the turn controls in
  * the right
  * column. The columns sit beside the hand, and rise above it only when the hand
@@ -355,7 +348,11 @@ export function Hud() {
         onSelect={(id) => {
           const ui = useUi.getState();
           if (ui.menu?.kind === "rogue" && ui.menu.rogue === id) ui.closeMenu();
-          else ui.openMenu({ kind: "rogue", rogue: id });
+          else {
+            // Opened by pointer: no button is focused until an arrow key or the d-pad moves in.
+            ui.openMenu({ kind: "rogue", rogue: id });
+            useUi.setState({ cursorVisible: false });
+          }
         }}
       />
       {scene.ui.menu?.kind === "rogue" && (

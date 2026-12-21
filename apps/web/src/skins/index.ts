@@ -1,7 +1,8 @@
 /**
  * Skins. A skin is a stylesheet that sets the `--r-*` tokens under
  * `[data-skin="<id>"]`, and may restyle any `r-*` part under the same selector.
- * Layout lives in base.css and never changes per skin. Every skin must keep the
+ * Layout lives in `base/`, a stylesheet per part of the UI, which base.css
+ * imports in cascade order; it never changes per skin. Every skin must keep the
  * class colours (`--r-class-*`).
  */
 import "./base.css";

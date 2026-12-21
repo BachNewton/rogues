@@ -9,6 +9,7 @@ import { generalOptions } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
 import { useOnline } from "../net/online.ts";
 import { isModal, openOptions, panelEntries, sheetOption } from "../ui/menuModel.ts";
+import { runRogueAction } from "../ui/rogueActions.ts";
 import { type Cursor, useUi } from "../ui/store.ts";
 import { openSystemMenu, runSystemItem, SYSTEM_ITEMS } from "../ui/systemMenu.ts";
 import { activateCard, openCardMenu } from "../view/cardActions.ts";
@@ -20,6 +21,7 @@ import {
   worldBounds,
   zoomAt,
 } from "../view/geometry.ts";
+import { rogueMenuActions, rogueMenuData } from "../view/RogueMenu.tsx";
 
 export type Direction = "up" | "down" | "left" | "right";
 
@@ -117,10 +119,32 @@ export function dispatch(intent: Intent): void {
   const ring = { hand: hand.length, table: table.length, sheet: sheet !== null };
   const onRing = cardAt !== null || (cursor.zone === "sheet" && sheet !== null);
 
-  // A rogue's menu can be open whatever is waiting; back closes it first.
-  if (intent.type === "back" && ui.menu?.kind === "rogue") {
-    ui.closeMenu();
-    return;
+  // A rogue's menu can be open whatever is waiting: back closes it, and the
+  // arrows and Enter (d-pad and A) work its buttons, as in a room's menu.
+  if (ui.menu?.kind === "rogue") {
+    const rogue = ui.menu.rogue;
+    if (intent.type === "back") {
+      ui.closeMenu();
+      return;
+    }
+    const online = useOnline.getState().room ? { players: [] } : null;
+    const scene = { state, lastResult: null, ui, seat: useOnline.getState().seat, online };
+    const menu = rogueMenuData(scene, rogue, viewed?.id ?? null);
+    const actions = menu ? rogueMenuActions(menu) : [];
+    if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {
+      if (actions.length > 0) {
+        const step = intent.dir === "up" ? -1 : 1;
+        const from = ui.cursorVisible ? ui.menuIndex : intent.dir === "up" ? 0 : -1;
+        ui.setMenuIndex((from + step + actions.length) % actions.length);
+      }
+      useUi.setState({ cursorVisible: true });
+      return;
+    }
+    if (intent.type === "confirm" && ui.cursorVisible) {
+      const action = actions[ui.menuIndex];
+      if (action) runRogueAction(rogue, action);
+      return;
+    }
   }
 
   // [ and ] step through the rogues a hotseat player can bring on screen now. Online, a player is their seat.
