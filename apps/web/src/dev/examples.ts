@@ -612,6 +612,21 @@ const RESOLUTION: Example[] = [
     steps: [debug({ op: "forceDice", values: [1, 2] }), choose("spider", "pickLock:B1"), roll],
   },
   {
+    name: "result-keyboard",
+    about: "A result with the keyboard: Done highlighted, the default action, with its key",
+    setup: quiet(),
+    steps: [debug({ op: "forceDice", values: [6, 5] }), choose("spider", "pickLock:B1"), roll],
+    ui: { cursorVisible: true, device: "keyboard" },
+  },
+  {
+    name: "result-cursor-on-card",
+    about:
+      "A result while the cursor is on a card in hand: Enter acts on the card, so Done has no key",
+    setup: quiet(),
+    steps: [debug({ op: "forceDice", values: [6, 5] }), choose("spider", "pickLock:B1"), roll],
+    ui: (state) => ({ ...cursorOnHand("spider", "crowbar")(state), device: "keyboard" }),
+  },
+  {
     name: "choice",
     about: 'First Aid: "Treat whom?" with two wounded rogues',
     setup: quiet(),

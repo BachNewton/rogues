@@ -217,11 +217,8 @@ export function MapView() {
       onWheel={onWheel}
       onClick={(e) => {
         // Anywhere on the map that isn't a room or a control closes the menu, gaps
-        // between rooms included, and puts away a finished test's result.
-        if (!(e.target as Element).closest(".r-room, button")) {
-          useUi.getState().closeMenu();
-          useGame.getState().dismissResult();
-        }
+        // between rooms included.
+        if (!(e.target as Element).closest(".r-room, button")) useUi.getState().closeMenu();
       }}
     >
       <div className="r-world" style={{ width: world.width, height: world.height, transform }}>

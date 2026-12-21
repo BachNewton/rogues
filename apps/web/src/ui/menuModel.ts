@@ -1,8 +1,15 @@
 /** The rows of whatever menu or panel is open, in the order they're shown, for clicks, keys and buttons alike. */
-import type { GameState, Option, RogueId, Uid } from "@rogues/engine";
+import type { GameState, Option, RogueId, RogueState, Uid } from "@rogues/engine";
 import { stateOfCard } from "../game/cardStatus.ts";
 import { cardOptions, cellOptions } from "../game/options.ts";
-import type { Menu } from "./store.ts";
+import type { Cursor, Menu } from "./store.ts";
+
+/** The card of the rogue on screen under the keyboard and gamepad cursor, if it's on one: confirm acts on it. */
+export function cardUnder(cursor: Cursor, rogue: RogueState | null): Uid | null {
+  if (cursor.zone === "hand") return rogue?.hand[cursor.index] ?? null;
+  if (cursor.zone === "table") return rogue?.inPlay[cursor.index]?.uid ?? null;
+  return null;
+}
 
 /** A row of the Resolution panel: an answer to the prompt, or another asked rogue's hand to look at. */
 export type PanelEntry = { kind: "option"; option: Option } | { kind: "view"; rogue: RogueId };

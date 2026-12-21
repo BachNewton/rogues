@@ -8,7 +8,8 @@
  * Responses are played from the cards themselves, which light up where they
  * are; the panel offers only the decisions with no object: Roll, Pass, a
  * choice's answers that aren't cards (a card answer is chosen on the card),
- * always at its bottom right with the default rightmost.
+ * and Done, which puts a result away, always at its bottom right with the
+ * default rightmost.
  *
  * Like the game menu, its header (what's resolving) and its footer (the
  * actions) never scroll: only what's between them does, and never sideways.
@@ -30,7 +31,13 @@ import {
 } from "@rogues/engine";
 import { location, percent, rogueById, shownSide, viewedRogue } from "../game/describe.ts";
 import { effectLines } from "../game/events.ts";
-import { answersOnMap, type PanelEntry, panelEntries, sheetOption } from "../ui/menuModel.ts";
+import {
+  answersOnMap,
+  cardUnder,
+  type PanelEntry,
+  panelEntries,
+  sheetOption,
+} from "../ui/menuModel.ts";
 import type { Device } from "../ui/store.ts";
 import { CardFace, CardThumb } from "./Card.tsx";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
@@ -145,6 +152,13 @@ export type ResolutionData =
       title: TestTitleData;
       test: TestNumbersData;
       effects: string[];
+      /** Done, which puts the result away: the panel's default action. */
+      done: {
+        /** The confirm key, while it picks Done: with the cursor on a card, it acts on the card. */
+        hint: string | null;
+        /** Highlighted for the keyboard and gamepad, with the cursor ring shown. */
+        focused: boolean;
+      };
     };
 
 /** Where a dragged card is: not over the panel, able to drop on it, or over it. */
@@ -378,8 +392,9 @@ export function resolutionData({ state, lastResult, ui, seat }: Scene): Resoluti
       ),
     };
   }
-  // A result stays until the next answer, unless a menu is open over its place.
+  // A result stays until it's put away or the next answer, unless a menu is open over its place.
   if (lastResult && !ui.menu && !state.result) {
+    const onCard = cardUnder(ui.cursor, viewedRogue(state, ui.viewRogue, seat)) !== null;
     return {
       showing: "result",
       label: "Result",
@@ -387,6 +402,10 @@ export function resolutionData({ state, lastResult, ui, seat }: Scene): Resoluti
       title: testTitle(state, lastResult.test),
       test: testNumbers(state, lastResult.test, lastResult.result),
       effects: effectLines(state, lastResult.effects).slice(0, 3),
+      done: {
+        hint: onCard ? null : CONFIRM_HINT[ui.device],
+        focused: ui.cursorVisible && !onCard,
+      },
     };
   }
   return null;
@@ -687,6 +706,7 @@ export function ResolutionView({
   panelRef,
   onHover,
   onPress,
+  onDone,
 }: {
   /** What it shows; null: nothing is resolving, and there is no panel. */
   data: ResolutionData | null;
@@ -695,6 +715,8 @@ export function ResolutionView({
   /** The pointer is over a button: it becomes the highlighted one. */
   onHover?: (index: number) => void;
   onPress?: (entry: PanelEntry) => void;
+  /** Done was pressed: the result is put away. */
+  onDone?: () => void;
 }) {
   if (!data) return null;
   return (
@@ -747,6 +769,20 @@ export function ResolutionView({
                   ))}
                 </div>
               )}
+            </div>
+            <div className="r-res-foot">
+              <div className="r-res-buttons">
+                <button
+                  type="button"
+                  className="r-button r-res-button"
+                  data-kind="done"
+                  data-focused={data.done.focused}
+                  onClick={() => onDone?.()}
+                >
+                  Done
+                  {data.done.hint && <span className="r-key">{data.done.hint}</span>}
+                </button>
+              </div>
             </div>
           </div>
         </div>

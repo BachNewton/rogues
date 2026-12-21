@@ -1,10 +1,10 @@
 /**
  * The Resolution panel in the live game: the pure `ResolutionView` drawn from
- * the stores, answering through them. The next answer settles a result into
- * Recent.
+ * the stores, answering through them. A result settles into Recent when it's
+ * put away, or on the next answer.
  */
 import { useEffect, useRef } from "react";
-import { onBeforeChoose, useGame } from "../game/store.ts";
+import { onBeforeChoose, onBeforeDismiss, useGame } from "../game/store.ts";
 import { useUi } from "../ui/store.ts";
 import { flyFrom } from "./motion.ts";
 import { ResolutionView, resolutionData } from "./Resolution.tsx";
@@ -18,16 +18,16 @@ export function ResolutionPanel() {
   const showingResult = useRef(false);
   showingResult.current = data?.showing === "result";
 
-  // The next answer settles a result into Recent.
-  useEffect(
-    () =>
-      onBeforeChoose(() => {
-        if (showingResult.current) {
-          flyFrom(ref.current, [{ selector: ".r-recent-line", fade: true }]);
-        }
-      }),
-    [],
-  );
+  // Done, or the next answer, settles a result into Recent.
+  useEffect(() => {
+    const settle = () => {
+      if (showingResult.current) flyFrom(ref.current, [{ selector: ".r-recent-line", fade: true }]);
+    };
+    const stops = [onBeforeChoose(settle), onBeforeDismiss(settle)];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, []);
 
   return (
     <ResolutionView
@@ -39,6 +39,7 @@ export function ResolutionPanel() {
         if (entry.kind === "view") useUi.getState().setViewRogue(entry.rogue);
         else useGame.getState().choose(entry.option);
       }}
+      onDone={() => useGame.getState().dismissResult()}
     />
   );
 }

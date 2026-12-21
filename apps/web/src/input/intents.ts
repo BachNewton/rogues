@@ -2,15 +2,15 @@
  * Every input device turns its presses into these intents, so keyboard, gamepad
  * and the on-screen controls all drive the game the same way.
  */
-import type { CellId, InPlayCard, Uid } from "@rogues/engine";
+import type { CellId, Uid } from "@rogues/engine";
 import { stateOfCard } from "../game/cardStatus.ts";
 import { canView, viewedRogue } from "../game/describe.ts";
 import { generalOptions } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
 import { useOnline } from "../net/online.ts";
-import { isModal, openOptions, panelEntries, sheetOption } from "../ui/menuModel.ts";
+import { cardUnder, isModal, openOptions, panelEntries, sheetOption } from "../ui/menuModel.ts";
 import { runRogueAction } from "../ui/rogueActions.ts";
-import { type Cursor, useUi } from "../ui/store.ts";
+import { useUi } from "../ui/store.ts";
 import { openSystemMenu, runSystemItem, SYSTEM_ITEMS } from "../ui/systemMenu.ts";
 import { activateCard, openCardMenu } from "../view/cardActions.ts";
 import {
@@ -114,7 +114,7 @@ export function dispatch(intent: Intent): void {
   const hand = viewed?.hand ?? [];
   const table = viewed?.inPlay ?? [];
   const cursor = ui.cursor;
-  const cardAt = cardUnder(cursor, hand, table);
+  const cardAt = cardUnder(cursor, viewed);
   const sheet = viewed ? sheetOption(state, viewed.id) : null;
   const ring = { hand: hand.length, table: table.length, sheet: sheet !== null };
   const onRing = cardAt !== null || (cursor.zone === "sheet" && sheet !== null);
@@ -271,7 +271,8 @@ export function dispatch(intent: Intent): void {
     if (ui.camera) ui.setCamera(focusOn(cellCenter(next), ui.camera.zoom));
     return;
   }
-  // A finished test's result in the Resolution panel: Enter or back puts it away.
+  // A finished test's result in the Resolution panel: confirm picks its Done, the
+  // panel's default action, unless the cursor is on a card; back reaches Done too.
   const result = useGame.getState().lastResult;
   if (intent.type === "confirm") {
     if (cardAt !== null) {
@@ -286,13 +287,6 @@ export function dispatch(intent: Intent): void {
     return;
   }
   if (intent.type === "back" && result) useGame.getState().dismissResult();
-}
-
-/** The card under the keyboard and gamepad cursor, if it's on one. */
-function cardUnder(cursor: Cursor, hand: Uid[], table: InPlayCard[]): Uid | null {
-  if (cursor.zone === "hand") return hand[cursor.index] ?? null;
-  if (cursor.zone === "table") return table[cursor.index]?.uid ?? null;
-  return null;
 }
 
 function cardElement(uid: Uid): Element | null {

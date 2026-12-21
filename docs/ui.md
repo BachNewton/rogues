@@ -217,6 +217,7 @@ the device that was used last.
 | A card's menu (scrap it, or choose between its uses) | Right-click it; F on it | Long press | R3 on it |
 | Roll a test | Enter, whatever is focused, or the Roll button | Roll button | A, or the Roll button |
 | Pass a window | The Pass button (Enter while it's focused) | Pass button | A on the Pass button |
+| Put a result away | The Done button, Enter or Backspace | Done button | A or B, or the Done button |
 | Draw | R, or the Draw button | Draw button | X |
 | End turn | Space, or End turn on the round status | End turn on the round status | Start |
 | Log | L | — | Y |
@@ -375,7 +376,7 @@ test's `source`):
 
 A test's result keeps its test's stage, so nothing on stage moves between the
 roll and the result. Everything else is in the column beside the stage.
-Its actions (Roll, Pass, a choice's answers) are always at its bottom right,
+Its actions (Roll, Pass, a choice's answers, a result's Done) are always at its bottom right,
 the default one (what Enter picks) rightmost. Like the game menu, its header
 (what's resolving) and its footer (the actions) never scroll: only what's
 between them does (the test, its boosts), and never sideways. A choice with more
@@ -421,16 +422,19 @@ engine (`testStatus`, the log); the client adds nothing up.
   In the odds bar's place, a bar fills to the total, from the least the test
   could have come to up to the most, with a mark where the need is, so whether
   the roll made it shows at a glance; a roll still open to responses shows the
-  same bar. The map shows the effect where it happens: the room's lock count changes. The
-  result stays until the player puts it away (a click on empty map, Enter, or
-  back), answers anything else, or a new prompt takes the panel, and it's never
-  lost: it settles into Recent.
+  same bar. The map shows the effect where it happens: the room's lock count changes. Its
+  one action is **Done**, a plain button with its key, quieter than Roll: it
+  puts the result away. It's the panel's default action, so Enter (A on a
+  gamepad) picks it, unless the cursor is on a card, which Enter acts on; Done
+  then shows no key. Back reaches Done too. The result stays until the player
+  puts it away, answers anything else, or a new prompt takes the panel, and
+  it's never lost: it settles into Recent.
 
 The room where a test or window happens has a dashed ring on the map.
 
 Motion, all short: the panel rises in, a boost's row slides in, the dice tumble
-and land, the roll bar fills to the total, the outcome settles, and on the next
-answer the result flies up into Recent.
+and land, the roll bar fills to the total, the outcome settles, and a result
+put away, or left for the next answer, flies up into Recent.
 
 ## Recent
 
