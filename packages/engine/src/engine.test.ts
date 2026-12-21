@@ -437,6 +437,65 @@ describe("Smash in the Door", () => {
   });
 });
 
+describe("Masterstroke", () => {
+  it("is an Action costing 3 gear, 2 for Spider's first event of the round", () => {
+    const game = newGame();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "masterstroke" });
+    const spiders = inHand(game, "spider", "masterstroke");
+    game.debug({ op: "setGear", rogue: "spider", value: 1 });
+    expect(optionIds(game, "spider")).not.toContain(`play:${spiders}`);
+    game.debug({ op: "setGear", rogue: "spider", value: 2 });
+    expect(optionIds(game, "spider")).toContain(`play:${spiders}`);
+    game.choose("spider", `play:${spiders}`);
+    expect(rogue(game, "spider").gear).toBe(0);
+    expect(rogue(game, "spider").actionsLeft).toBe(3);
+
+    endTurn(game);
+    game.debug({ op: "giveCard", rogue: "lydia", defId: "masterstroke" });
+    const lydias = inHand(game, "lydia", "masterstroke");
+    game.debug({ op: "setGear", rogue: "lydia", value: 2 });
+    expect(optionIds(game, "lydia")).not.toContain(`play:${lydias}`);
+    game.debug({ op: "setGear", rogue: "lydia", value: 3 });
+    game.choose("lydia", `play:${lydias}`);
+    expect(rogue(game, "lydia").gear).toBe(0);
+    expect(rogue(game, "lydia").actionsLeft).toBe(3);
+  });
+
+  it("gives every rogue +2 to their tests for the rest of the round, threat phase included", () => {
+    const game = newGame({ encounters: ["raise-the-alarm", "heightened-security"] });
+    game.debug({ op: "giveCard", rogue: "spider", defId: "masterstroke" });
+    game.choose("spider", `play:${inHand(game, "spider", "masterstroke")}`);
+
+    game.debug({ op: "forceDice", values: [2, 2] }); // 4 + Dex 2 + 2 = 8 vs Defense 8
+    game.choose("spider", "pickLock:B1");
+    roll(game);
+    expect(locks(game, "B1")).toBe(3);
+    endTurn(game);
+
+    game.debug({ op: "forceDice", values: [1, 2] }); // 3 + Dex 3 + 2 = 8 vs Defense 8
+    game.choose("lydia", "pickLock:B1");
+    roll(game);
+    expect(locks(game, "B1")).toBe(2);
+    game.choose("lydia", "endTurn");
+
+    // The threat phase: Spider's Raise the Alarm.
+    expect(pending(game).trigger).toMatchObject({ test: { label: "Raise the Alarm" } });
+    game.debug({ op: "forceDice", values: [4, 5] }); // 9 + Agi 1 + 2 = 12
+    roll(game);
+    expect(game.state.alarm).toBe(1); // the threat phase's 1 only
+
+    // The next Refresh ends it.
+    passWindows(game);
+    expect(game.state.round).toBe(2);
+    expect(game.state.roundTestBonus).toBe(0);
+    game.debug({ op: "forceDice", values: [2, 2] }); // 4 + Dex 2 = 6 < 8
+    const before = locks(game, "B1");
+    game.choose("spider", "pickLock:B1");
+    roll(game);
+    expect(locks(game, "B1")).toBe(before);
+  });
+});
+
 describe("the roll", () => {
   it("every test waits for the testing rogue to roll", () => {
     const game = newGame();

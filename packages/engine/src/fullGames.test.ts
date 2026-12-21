@@ -19,6 +19,8 @@ const TEAMS: string[][] = [
   ["zara", "spider", "falo", "lydia"],
 ];
 const MAX_STEPS = 20_000;
+/** The last seed the exit bot plays to find a game where a rogue escapes. */
+const MAX_EXIT_SEED = 300;
 
 /** Every card is in exactly one zone, and the moves logged so far lead there. */
 function checkCards(game: Game, seed: number): void {
@@ -87,7 +89,14 @@ describe.each(TEAMS.map((team) => [team.join(" + "), team] as const))(
       for (const game of results) expect(game.over).toBe(true);
       // Not a balance measure: this bot walks into Varick at the Front Office and
       // usually dies there. It only shows the exit is reachable through real play.
-      expect(results.some((g) => (g.state.result?.escaped.length ?? 0) > 0)).toBe(true);
+      // Alone, a rogue escapes in only a few games in a hundred, so past SEEDS
+      // the bot plays on until one escapes.
+      const escaped = (game: Game) => (game.state.result?.escaped.length ?? 0) > 0;
+      let any = results.some(escaped);
+      for (let seed = SEEDS.length + 1; !any && seed <= MAX_EXIT_SEED; seed++) {
+        any = escaped(playToExit(seed, rogues));
+      }
+      expect(any).toBe(true);
     });
   },
 );

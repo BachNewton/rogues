@@ -827,16 +827,9 @@ const HAND: Example[] = [
   },
   {
     name: "waiting",
-    about: "Fast cards waiting: start of round, encounter, attack, any test, a roll",
+    about: "Fast cards waiting: encounter, attack, any test, a roll",
     setup: quiet(),
-    steps: give(
-      "spider",
-      "masterstroke",
-      "not-today",
-      "brute-force",
-      "skillful",
-      "all-according-to-plan",
-    ),
+    steps: give("spider", "not-today", "brute-force", "skillful", "all-according-to-plan"),
     ui: cursorOnHand("spider", "brute-force"),
   },
   {

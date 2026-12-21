@@ -175,10 +175,10 @@ front.
   its roll) and `choice` (a card or rule needs an answer). A choice's answers
   name the map cell, enemy, rogue or card each one picks, when it picks one, so
   the UI can offer the answer on that thing.
-- **Reaction windows.** At each timing point (start of round, after a roll,
-  damage incoming, encounter drawn, after moving) every rogue with something
-  playable may respond. The window closes once each of them has passed since the
-  last response, and a window nobody can respond to is skipped without asking.
+- **Reaction windows.** At each timing point (after a roll, damage incoming,
+  encounter drawn, after moving) every rogue with something playable may
+  respond. The window closes once each of them has passed since the last
+  response, and a window nobody can respond to is skipped without asking.
 - **No die rolls without the player.** Every skill test, from an action, a card,
   an item or an encounter card, first stops on a `test` prompt for the testing
   rogue (`awaitRoll` in `engine/skillTest.ts`). It carries the test in its

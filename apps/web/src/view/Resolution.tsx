@@ -104,7 +104,6 @@ export type HeadData =
   | { kind: "encounterDrawn"; who: RogueBadge; card: string }
   | { kind: "wouldTakeDamage"; who: RogueBadge; amount: number; from: string }
   | { kind: "afterMove"; who: RogueBadge; place: string | null }
-  | { kind: "startOfRound"; round: number }
   | { kind: "none" };
 
 export interface PanelButton {
@@ -263,8 +262,6 @@ function triggerHead(state: GameState, trigger: Trigger | undefined): HeadData {
         place: rogue.location ? shownSide(location(state, rogue.location)).name : null,
       };
     }
-    case "startOfRound":
-      return { kind: "startOfRound", round: state.round };
   }
 }
 
@@ -323,8 +320,6 @@ function promptStage(state: GameState, prompt: Prompt, test: SkillTest | null): 
       return { kind: "glyph", glyph: "damage", big: `−${trigger.amount}`, danger: true };
     case "afterMove":
       return { kind: "glyph", glyph: "move", big: null, danger: false };
-    case "startOfRound":
-      return { kind: "glyph", glyph: "round", big: String(state.round), danger: false };
   }
   return roguePiece(state, prompt.players[0] ?? state.activeRogue ?? "", false);
 }
@@ -656,8 +651,6 @@ function Head({ head: stage }: { head: HeadData }) {
           </span>
         </div>
       );
-    case "startOfRound":
-      return <div className="r-res-title">Round {stage.round} is starting</div>;
   }
 }
 

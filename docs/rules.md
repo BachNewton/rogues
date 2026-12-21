@@ -84,7 +84,7 @@ Location cards can also grant actions ("As an action, …").
 
 - **Action** events are played as one of your four actions.
 - **Fast** events cost no action. Each says when it can be played ("Play when you
-  attempt to pick a lock", "Play at the start of the round", …).
+  attempt to pick a lock", "Play when a Rogue draws an encounter card", …).
 - **Items** stay in play. A number in an item's bottom-right corner is its
   **uses** (also called charges); spending the last one uses it up. An item that
   **exhausts** can't be used again until the next Refresh.
@@ -178,7 +178,6 @@ designer's confirmation.
 **Timing**
 
 - **Turn order** is fixed seat order: the order the rogues were picked in.
-- **Masterstroke** is played at the start of the round, before the Refresh draws.
 - **Quick** ("Fast. Move to an adjacent location") can be played any time during
   your own turn.
 - **Stolen Uniform** and **Barlo** can be used any time during your own turn.
@@ -193,6 +192,17 @@ designer's confirmation.
 
 **Cards**
 
+- **Masterstroke's text** is ours: "Action. Rogues get +2 to all of their skill
+  tests this round."
+- **Masterstroke's +2** lasts until the next Refresh, so it also covers the
+  threat phase's tests (encounter cards), not only the player turns.
+- **Masterstroke** helps from when it's played, so it's weaker in the hands of
+  the rogue who acts last in the round: it covers the rest of their turn and the
+  threat phase, but no other rogue's turn.
+- **"The new round structure"** (issue #2, on Masterstroke): the engine plays the
+  round as above (Refresh, player turns in seat order, end of the player phase,
+  threat phase). Which change does it mean, and is there one the engine is
+  missing?
 - **Hand Crossbow:** when hidden, Dexterity is added on top of Might.
 - **Spycraft** removes its two locks from your location or an adjacent one.
 - **Sprained Ankle** raises the cost of the Move action only. Moves that use no

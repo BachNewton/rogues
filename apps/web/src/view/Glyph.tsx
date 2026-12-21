@@ -94,13 +94,6 @@ const PATHS = {
       <path d="M12 8.5 14.5 12 12 15.5 9.5 12Z" />
     </>
   ),
-  /** The start of a round: the sun rising. */
-  round: (
-    <>
-      <path d="M6.5 17a5.5 5.5 0 0 1 11 0Z" />
-      <path d="M3 20h18M12 4.5v3M4.9 8.9l2.1 2.1M19.1 8.9 17 11M2.5 16h1.5M20 16h1.5" {...STROKE} />
-    </>
-  ),
   /** Might: a dumbbell. */
   might: <path d="M6.5 6v12M17.5 6v12M3 9v6M21 9v6M6.5 12h11" {...STROKE} />,
   /** Dexterity: a key. */

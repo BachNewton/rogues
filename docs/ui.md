@@ -302,7 +302,7 @@ alike, since to a player a card either can be played now or can't:
 - **Waiting** (a Fast card whose moment hasn't come) and **blocked** (it can't be
   played): it rests, dimmed, with no marker. A player who wonders why hovers or
   focuses it, and the reason shows under the card shown large, in one plain line:
-  "Waits for the start of the round", "Needs 2 gear", "No wounded rogue here",
+  "Waits for an attack", "Needs 2 gear", "No wounded rogue here",
   "Not your turn". The same words are the card's description for screen readers.
   A waiting card becomes ready when its moment comes.
 
@@ -408,8 +408,8 @@ test's `source`):
 - a basic action's test (Pick a lock, Attack, Hide): its two dice, large,
   blank until rolled, then landing with their faces; the sum then names their
   values ("6 + 5 + 2 Dexterity = 13 vs 8");
-- a window with no card: the damage about to land, the move just made, the
-  round starting, as a large icon.
+- a window with no card: the damage about to land or the move just made, as a
+  large icon.
 
 A test's result keeps its test's stage, so nothing on stage moves between the
 roll and the result. Everything else is in the column beside the stage.
@@ -435,7 +435,7 @@ engine (`testStatus`, the log); the client adds nothing up.
   "+1 damage", "+1 lock"), and the sum and odds update.
 - **A window** shows its trigger on stage: the encounter card drawn; the dice of
   a roll, with the outcome as it stands; the damage about to land; the move just
-  made; the round starting. Its responses light up where they
+  made. Its responses light up where they
   are, and the panel offers only **Pass**. When another rogue can respond too,
   the panel names them ("Lydia can respond"), and choosing that shows their hand.
   The rogue asked first is on screen (the tester, or the active rogue), and once
