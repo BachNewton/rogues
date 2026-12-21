@@ -72,14 +72,16 @@ export const FIXED_POOLS: Record<string, string[]> = {
 export interface TestSetup extends Partial<Omit<GameSetup, "arrange">> {
   decks?: Record<string, string[]>;
   encounters?: string[];
+  /** Pools to arrange in place of the fixed map's. */
+  pools?: Record<string, string[]>;
   /** Leave the opening hands to be settled: the game starts at that prompt, not at the first turn. */
   opening?: boolean;
 }
 
 /**
  * A game with quiet opening hands and a fixed map: Spider + Lydia unless
- * `rogues` says otherwise. Every rogue keeps their hand, so it starts at the
- * first turn, unless `opening` is set.
+ * `rogues` says otherwise, the fixed pools unless `pools` does. Every rogue
+ * keeps their hand, so it starts at the first turn, unless `opening` is set.
  */
 export function newGame(setup: TestSetup = {}): Game {
   const game = startGame(setup);
@@ -94,7 +96,7 @@ function startGame(setup: TestSetup): Game {
     dice: setup.dice ?? [],
     arrange: {
       decks: { ...QUIET_DECKS, ...setup.decks },
-      pools: FIXED_POOLS,
+      pools: { ...FIXED_POOLS, ...setup.pools },
       ...(setup.encounters ? { encounters: setup.encounters } : {}),
     },
   });

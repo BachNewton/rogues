@@ -40,7 +40,7 @@ export type BlockedReason =
 /** The moment a Fast card or item ability waits for. */
 export interface WaitingFor {
   trigger: TriggerKind;
-  /** A few plain words: "an attack", "the start of the round". */
+  /** A few plain words: "an attack", "a roll". */
   label: string;
 }
 
@@ -64,7 +64,6 @@ export type CardState = CardStatus & {
 
 /** What a Fast card or item ability waits for, unless the card says otherwise (`waitsFor`). */
 const WAITS_FOR: Record<TriggerKind, string> = {
-  startOfRound: "the start of the round",
   beforeTest: "any test before the roll",
   afterRoll: "a roll",
   wouldTakeDamage: "incoming damage",

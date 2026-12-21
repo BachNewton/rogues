@@ -2,15 +2,11 @@ import { Game } from "@rogues/engine";
 import { describe, expect, it } from "vitest";
 import { canView, type Viewer, viewedRogue } from "./describe.ts";
 
-/** A game on Spider's turn, past the start-of-round window. */
+/** A game on Spider's turn. */
 function spidersTurn(): Game {
   const game = new Game({ seed: 3, rogues: ["spider", "lydia"] });
   game.keepHands();
-  while (game.state.pending?.kind !== "action") {
-    const pass = game.state.pending?.options.find((o) => o.kind === "pass");
-    if (!pass) throw new Error("expected a window to pass");
-    game.choose(pass.player, pass.id);
-  }
+  if (game.state.pending?.kind !== "action") throw new Error("expected Spider's turn");
   return game;
 }
 

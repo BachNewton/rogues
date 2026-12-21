@@ -1,12 +1,14 @@
 /**
  * The title screen: what the page opens on when its address names no room.
- * New game makes a room; Join a game lists the rooms there are.
+ * New game chooses the rogues, then makes a room; Join a game lists the rooms
+ * there are.
  */
 import { PEOPLE } from "../credits.ts";
-import { newGame } from "../ui/rooms.ts";
 import { useUi } from "../ui/store.ts";
+import { openTeam } from "../ui/team.ts";
 import { Mark, Wordmark } from "./Brand.tsx";
 import { JoinList } from "./OnlineMenu.tsx";
+import { TeamPicker } from "./TeamPicker.tsx";
 
 export const TITLE_ITEMS = [
   { id: "new", label: "New game" },
@@ -16,7 +18,7 @@ export const TITLE_ITEMS = [
 export type TitleItemId = (typeof TITLE_ITEMS)[number]["id"];
 
 export function runTitleItem(id: TitleItemId): void {
-  if (id === "new") void newGame();
+  if (id === "new") openTeam();
   else useUi.getState().setTitle("join");
 }
 
@@ -57,6 +59,8 @@ export function Title() {
               </span>
             )}
           </div>
+        ) : view === "team" ? (
+          <TeamPicker />
         ) : (
           // The list of games takes its keys natively (Tab, Enter); only Esc reaches the game, to go back.
           <div className="r-title-panel r-panel" data-native-keys="">

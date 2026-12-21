@@ -180,7 +180,6 @@ export interface TestResult {
 }
 
 export type Trigger =
-  | { kind: "startOfRound" }
   | { kind: "beforeTest"; test: SkillTest }
   | { kind: "afterRoll"; test: SkillTest }
   | {

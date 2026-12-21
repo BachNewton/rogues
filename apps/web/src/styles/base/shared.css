@@ -40,6 +40,12 @@
   height: 52px;
   font-size: 22px;
 }
+.r-rogue-token[data-size="pick"] {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  font-size: 23px;
+}
 .r-rogue-token[data-size="thumb"] {
   flex: none;
   width: 30px;

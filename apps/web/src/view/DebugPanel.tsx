@@ -19,7 +19,7 @@ export function DebugPanel() {
   const commands = useGame((s) => s.game.commands.length);
   const [dice, setDice] = useState("6 6");
   const [alarm, setAlarm] = useState(String(state.alarm));
-  const [rogue, setRogue] = useState(state.rogues[0]?.id ?? "");
+  const [picked, setRogue] = useState(state.rogues[0]?.id ?? "");
   const [cardId, setCardId] = useState("skillful");
   const [enemyId, setEnemyId] = useState("imperial-guard");
   const [injuryId, setInjuryId] = useState("sprained-ankle");
@@ -27,6 +27,8 @@ export function DebugPanel() {
   const [amount, setAmount] = useState("0");
   const [newSeed, setNewSeed] = useState(String(seed));
   const [copied, setCopied] = useState(false);
+  // The rogue chosen, while they're in the game on screen; else its first.
+  const rogue = state.rogues.some((r) => r.id === picked) ? picked : (state.rogues[0]?.id ?? "");
   if (!open) return null;
 
   const cards = allCardDefs().filter((d) => d.category === "player");

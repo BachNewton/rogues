@@ -19,7 +19,7 @@ export interface GameSetup {
   seed: number;
   /** Scenario id; Jailbreak by default. */
   scenario?: string;
-  /** Rogue def ids in seat order. */
+  /** Rogue def ids in seat order: one or more of the rogues, each at most once. */
   rogues: string[];
   /** Fixes what setup would otherwise shuffle, for tests and debugging. */
   arrange?: {
@@ -51,7 +51,19 @@ function checkedConnections(scenario: ScenarioDef): [CellId, CellId][] {
   return scenario.connections.map(([a, b]) => [a, b]);
 }
 
+/** A game's rogues, checked: at least one, each a rogue there is, none twice. */
+function checkedRogues(rogues: readonly string[]): void {
+  if (rogues.length === 0) throw new Error("A game needs at least one rogue");
+  const seen = new Set<string>();
+  for (const id of rogues) {
+    getRogueDef(id);
+    if (seen.has(id)) throw new Error(`${id} is in the game twice: each rogue plays at most once`);
+    seen.add(id);
+  }
+}
+
 export function createState(setup: GameSetup): GameState {
+  checkedRogues(setup.rogues);
   const scenario = getScenario(setup.scenario ?? "jailbreak");
   const state: GameState = {
     scenario: scenario.id,

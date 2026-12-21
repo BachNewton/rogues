@@ -265,7 +265,8 @@ const link: GameLink = {
     send({ type: "command", epoch: log.epoch, n, command, status: statusOf(game) });
   },
   undone(game, n) {
-    if (log) send({ type: "undo", epoch: log.epoch, n, status: statusOf(game) });
+    if (!log) return;
+    send({ type: "undo", epoch: log.epoch, n, keep: game.commands.length, status: statusOf(game) });
   },
   replaced(game, n) {
     if (!log) return;
@@ -302,9 +303,9 @@ export function joinOnline(room: RoomCode, held: Held | null = savedHeld(room)):
   connect();
 }
 
-/** Makes a room for a new game and joins it, holding every rogue. */
-export async function hostOnline(): Promise<RoomCode> {
-  const game = new Game(freshSetup());
+/** Makes a room for a new game with these rogues, in seat order, and joins it, holding every one. */
+export async function hostOnline(rogues: readonly RogueId[]): Promise<RoomCode> {
+  const game = new Game(freshSetup(rogues));
   const room = await hostRoom({ ...toReplay(game), status: statusOf(game) });
   joinOnline(room, { seats: game.state.rogues.map((r) => r.id), chosen: true });
   return room;

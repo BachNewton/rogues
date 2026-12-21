@@ -6,15 +6,22 @@ The rules the digital prototype implements. Card text lives in
 Source material is in `design/material/`. Where sources disagree, this precedence
 holds:
 
-- Round structure: *Rogues Game Documentation* is the source of truth.
-- Character stats: *Rogues PCs Print* wins over the *Rogues PCs* spreadsheet.
-- Card text: the newer print file wins (*Prototype Locations Print* > *Prototype
-  Print Test* > *Prototype Print*).
+- Round structure:
+  [*Rogues Game Documentation*](../design/material/rules/rogues-game-documentation.md)
+  is the source of truth.
+- Character stats: [*Rogues PCs Print*](../design/material/rogues/rogues-pcs-print.md)
+  wins over the [*Rogues PCs*](../design/material/rogues/rogues-pcs.md) spreadsheet.
+- Card text: the newer print file wins
+  ([*Prototype Locations Print*](../design/material/cards/prototype-locations-print.md) >
+  [*Prototype Print Test*](../design/material/cards/prototype-print-test.md) >
+  [*Prototype Print*](../design/material/cards/prototype-print.md)).
 
 ## Overview
 
-Two-player cooperative. Each player controls one rogue with a 30-card deck. The
-first scenario, **Jailbreak**, is a linear escape that doubles as a tutorial.
+Cooperative. A game has one to four rogues, any of the four, each at most once,
+and each with a 30-card deck. Players hold the rogues in any split: one player
+can play them all, or several players can share them. The first scenario,
+**Jailbreak**, is a linear escape that doubles as a tutorial.
 
 ## Rogues
 
@@ -29,25 +36,27 @@ Each rogue has:
 
 ## Setup
 
-- Each player shuffles their deck and draws 5 cards.
-- **Opening hands:** before the first turn, each player may replace any number
+- The players choose the rogues: one to four of them, each at most once. The
+  order they're chosen in is their seat order.
+- Each rogue's deck is shuffled, and they draw 5 cards.
+- **Opening hands:** before the first turn, each rogue may replace any number
   of the cards in their hand, once. They choose the cards, draw that many from
   their deck, and only then shuffle the cards they gave up into it, so a card
-  given up can't be its own replacement. A player who likes their hand keeps
+  given up can't be its own replacement. A rogue whose hand suits them keeps
   it.
-- **Hands are hidden:** a player's hand isn't visible to the other players. Cards
-  in play are face up for everyone.
-- Each player starts with 5 **gear**, the resource spent to play cards (a card's
+- **Hands are hidden:** a rogue's hand is seen only by the players who hold that
+  rogue. Cards in play are face up for everyone.
+- Each rogue starts with 5 **gear**, the resource spent to play cards (a card's
   cost is the number in its top-right corner).
 - The scenario provides objectives, a map, alarm thresholds and an encounter deck.
 
 ## Round structure
 
-1. **Refresh** — each player draws a card, gains 1 gear, and readies exhausted items.
+1. **Refresh** — each rogue draws a card, gains 1 gear, and readies exhausted items.
    Round 1 has no Refresh: it begins with the opening hands (see Setup), and
    nobody draws or gains gear before the first turn.
-2. **Player turns** — each player takes a turn of four actions.
-3. **End of the player phase** — once every player has taken their turn, effects
+2. **Player turns** — each rogue takes a turn of four actions.
+3. **End of the player phase** — once every rogue has taken their turn, effects
    that say "at the end of the player phase" resolve, such as Grasping Shadows
    attached to a location.
 4. **Threat phase** — enemies move and attack, the Alarm rises by 1, and each rogue
@@ -81,7 +90,7 @@ Location cards can also grant actions ("As an action, …").
 
 - **Action** events are played as one of your four actions.
 - **Fast** events cost no action. Each says when it can be played ("Play when you
-  attempt to pick a lock", "Play at the start of the round", …).
+  attempt to pick a lock", "Play when a Rogue draws an encounter card", …).
 - **Items** stay in play. A number in an item's bottom-right corner is its
   **uses** (also called charges); spending the last one uses it up. An item that
   **exhausts** can't be used again until the next Refresh.
@@ -94,6 +103,20 @@ Location cards can also grant actions ("As an action, …").
 - The testing rogue rolls when they're ready: before the roll they may add any
   boosts they have (Skillful, Finesse, Brute Force, Good Luck Charm, Falo's
   ability), one after another, then roll.
+- **Rolling is the commitment.** Until the roll, a rogue who chose to start a
+  test on their turn may back out of it: the game returns to the moment before
+  they chose it, and everything spent on it comes back (the action, an item's
+  use or exhaust, the card played and its gear, and any boosts added). This
+  covers any test the rogue started by their own choice: Attack, Pick a lock,
+  Hide, an item's ability (Shiv, Crowbar, Lockpicks, Stolen Uniform), an Action
+  card's test (Chokehold, Spycraft, They Went That Way) and a location's action
+  (Barlo's Cell, Holding Cells). It doesn't cover a test the rogue didn't choose
+  (an encounter card, Trapped Hallway on entering, Sprained Ankle at the end of
+  the turn), nor one where anything random or hidden came out after the choice
+  (a die rolled, a card drawn, a deck shuffled, a location revealed).
+- Silent Boots' test is chosen after a move, so backing out of it returns to
+  the moment after the move: the move stands, and the rogue can carry on
+  without hiding.
 - Double 1s is an automatic failure; double 6s is an automatic success.
 - Some effects care about the margin ("if you fail by 3 or more").
 
@@ -138,7 +161,7 @@ Keywords:
   **Adjacent** means connected: locations that sit side by side on the grid but
   don't connect are not adjacent.
 - A location's **Defense** (bottom-right scroll) is the target for picking its locks.
-- Lock counts written **NP** mean N locks per player.
+- Lock counts written **NP** mean N locks per rogue.
 - Locks stop rogues, not enemies.
 - Some locations start **unrevealed** (face down). An unrevealed location turns
   face up when a rogue enters it, and its **On Reveal** text then resolves.
@@ -178,14 +201,18 @@ designer's confirmation.
   order, each without waiting for the others. Should they go one after
   another in seat order instead?
 - **Turn order** is fixed seat order: the order the rogues were picked in.
-- **Masterstroke** is played at the start of the round, before the Refresh draws.
 - **Quick** ("Fast. Move to an adjacent location") can be played any time during
   your own turn.
 - **Stolen Uniform** and **Barlo** can be used any time during your own turn.
 - **Skillful, Finesse and Brute Force** are played before the roll, on your own
   test.
-- **Reaction windows:** both rogues may respond, in any order, and the window
-  stays open until both have passed since the last card was played.
+- **Reaction windows:** every rogue may respond, in any order, and the window
+  stays open until each has passed since the last card was played.
+- **Backing out of a test** (see Skill tests) refunds the boosts added before
+  the roll too, and covers card tests and location actions, not only the basic
+  actions. Tests the rogue didn't choose to start are excluded. Is that the rule
+  you want?
+- **Silent Boots:** backing out of its test leaves the move it followed in place.
 - **Before the roll**, the moment belongs to the testing rogue: once they roll,
   other rogues can no longer respond to that test before the roll, even if they
   hadn't passed. (No card in Jailbreak lets another rogue respond before someone
@@ -193,6 +220,17 @@ designer's confirmation.
 
 **Cards**
 
+- **Masterstroke's text** is ours: "Action. Rogues get +2 to all of their skill
+  tests this round."
+- **Masterstroke's +2** lasts until the next Refresh, so it also covers the
+  threat phase's tests (encounter cards), not only the player turns.
+- **Masterstroke** helps from when it's played, so it's weaker in the hands of
+  the rogue who acts last in the round: it covers the rest of their turn and the
+  threat phase, but no other rogue's turn.
+- **"The new round structure"** (issue #2, on Masterstroke): the engine plays the
+  round as above (Refresh, player turns in seat order, end of the player phase,
+  threat phase). Which change does it mean, and is there one the engine is
+  missing?
 - **Hand Crossbow:** when hidden, Dexterity is added on top of Might.
 - **Spycraft** removes its two locks from your location or an adjacent one.
 - **Sprained Ankle** raises the cost of the Move action only. Moves that use no
@@ -219,7 +257,8 @@ designer's confirmation.
 - A rogue hidden from one enemy (Spycraft, They Went That Way) counts as
   **hidden** for Varick's pin and the Sonoscope when that enemy is the only one there.
 - A **set-aside enemy** that leaves play is removed from the game rather than
-  discarded (see Enemies), so a defeated Varick can't come back as an encounter.
+  discarded (see Enemies), so a defeated Varick can't come back as an encounter,
+  and a Patrol Route's guard never joins the encounter deck.
 - **Varick's pin** stops picking locks, not other ways of removing them. Smash in
   the Door and Spycraft can remove locks at Varick's location, including from his
   location itself.
@@ -233,6 +272,16 @@ designer's confirmation.
 - **Front Office:** the Alarm 9-or-lower condition also applies to moving Varick
   there if he's already in play.
 - **Barracks:** "no guards here" means no Imperial Guards.
+- **Patrol Route's text** is ours: "On Reveal: Put an Imperial Guard into play at
+  this location." Jailbreak sets aside an Imperial Guard for each Patrol Route, so
+  a reveal always brings one, and never searches or shuffles the encounter deck.
+- **A Patrol Route's guard** is removed from the game when it is defeated or
+  discarded, like any set-aside enemy, rather than going to the encounter discard
+  pile and from there into the encounter deck.
+- **Barracks' search** ("search the encounter deck and discard pile for two")
+  still takes two of the encounter deck's three guards and shuffles the deck
+  after, and never takes a Patrol Route's set-aside guard. Should it bring its two
+  in from outside the deck instead, as Patrol Route does?
 
 **Decks and discard piles**
 

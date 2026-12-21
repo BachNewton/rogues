@@ -11,7 +11,7 @@ import { runGame } from "./engine/flow.ts";
 import type { Gen } from "./engine/prompt.ts";
 import { createState, type GameSetup } from "./engine/setup.ts";
 import { recordingBeats } from "./engine/state.ts";
-import type { GameState, Option, RogueId, Uid } from "./types.ts";
+import type { GameState, Option, Prompt, RogueId, Uid } from "./types.ts";
 
 export type Command =
   /**
@@ -30,9 +30,23 @@ export interface Beat {
   from: number;
 }
 
+/** Where the game stood just before a command, for reading back what led to the pending prompt (`backOut.ts`). */
+export interface CommandMark {
+  /** How many events the log had. */
+  log: number;
+  /** The RNG's state. */
+  rng: number;
+  /** The kind of prompt the command answered; null for a debug change. */
+  prompt: Prompt["kind"] | null;
+  /** The option it chose; null for a debug change. */
+  option: Option | null;
+}
+
 export class Game {
   readonly setup: GameSetup;
   readonly commands: Command[] = [];
+  /** One per command, in step with `commands`. */
+  readonly marks: CommandMark[] = [];
   readonly state: GameState;
   /**
    * Whether to keep the state at each beat of a command (`beats`). Off unless a
@@ -67,10 +81,12 @@ export class Game {
 
   /** Applies a command. Throws, changing nothing, if it isn't allowed right now. */
   submit(command: Command): void {
+    const mark = { log: this.state.log.length, rng: this.state.rng };
     if (command.type === "debug") {
       if (!this.state.pending) throw new Error("The game is over");
       applyDebug(this.state, command.change);
       this.commands.push(command);
+      this.marks.push({ ...mark, prompt: null, option: null });
       this.resume({ id: "refresh", player: "", kind: "refresh", label: "" });
       return;
     }
@@ -84,6 +100,7 @@ export class Game {
     }
     const picked = pickedCards(option, command.cards);
     this.commands.push(command);
+    this.marks.push({ ...mark, prompt: pending.kind, option });
     this.resume(picked ? { ...option, picked } : option);
   }
 

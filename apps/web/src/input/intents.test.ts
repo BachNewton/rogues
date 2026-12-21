@@ -95,7 +95,7 @@ describe("the log, open while the game is played", () => {
   });
 
   it("is closed by back while a test waits, once the cursor is off the cards", () => {
-    show("test");
+    show("encounter-test");
     useUi.setState({ logOpen: true, cursor: { zone: "hand", index: 0 } });
     dispatch({ type: "back" });
     expect(useUi.getState().cursor.zone).toBe("map");
@@ -284,5 +284,76 @@ describe("an opening hand", () => {
     ]);
     expect(useGame.getState().step).toBeNull();
     expect(useGame.getState().state.pending?.players).toEqual(["lydia"]);
+  });
+});
+
+describe("backing out of a test", () => {
+  beforeEach(() => {
+    useUi.setState({ menu: null, logOpen: true, cursor: { zone: "hand", index: 0 } });
+  });
+
+  it("is what back does on a test the rogue chose, once the cursor is off the cards, before the log closes", () => {
+    show("test-boosted");
+    const { game } = useGame.getState();
+    const commands = game.commands.length;
+    expect(useGame.getState().canBackOut).toBe(true);
+    dispatch({ type: "back" });
+    expect(useUi.getState().cursor.zone).toBe("map");
+    expect(useGame.getState().state.pending?.kind).toBe("test");
+    dispatch({ type: "back" });
+    // The lock pick and the Skillful added to it are both taken back.
+    expect(useGame.getState().state.pending?.kind).toBe("action");
+    expect(useGame.getState().game.commands).toHaveLength(commands - 2);
+    expect(useGame.getState().canBackOut).toBe(false);
+    expect(useUi.getState().logOpen).toBe(true);
+  });
+
+  it("isn't offered on a test the rogue didn't choose: back never skips it", () => {
+    show("encounter-test");
+    useUi.setState({ cursor: { zone: "map", cell: "B1" } });
+    expect(useGame.getState().canBackOut).toBe(false);
+    const commands = useGame.getState().game.commands.length;
+    dispatch({ type: "back" });
+    expect(useGame.getState().state.pending?.kind).toBe("test");
+    expect(useGame.getState().game.commands).toHaveLength(commands);
+  });
+});
+
+describe("choosing the team", () => {
+  beforeEach(() => {
+    useGame.setState({ source: "none" });
+    useUi.setState({ title: "team", team: [], titleIndex: 0, teamTile: 0, cursorVisible: true });
+  });
+
+  it("adds the rogue under the cursor, in the order chosen, and takes them out again", () => {
+    dispatch({ type: "confirm" });
+    dispatch({ type: "move", dir: "right" });
+    dispatch({ type: "move", dir: "right" });
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().team).toEqual(["spider", "zara"]);
+    dispatch({ type: "move", dir: "left" });
+    dispatch({ type: "move", dir: "left" });
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().team).toEqual(["zara"]);
+  });
+
+  it("goes down to Start and back up to the rogue it left", () => {
+    dispatch({ type: "move", dir: "left" });
+    expect(useUi.getState().titleIndex).toBe(3);
+    dispatch({ type: "move", dir: "down" });
+    expect(useUi.getState().titleIndex).toBe(4);
+    dispatch({ type: "move", dir: "right" });
+    expect(useUi.getState().titleIndex).toBe(4);
+    dispatch({ type: "move", dir: "up" });
+    expect(useUi.getState().titleIndex).toBe(3);
+  });
+
+  it("doesn't start with no rogue chosen, and back returns to the title's choices", () => {
+    useUi.setState({ titleIndex: 4 });
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().title).toBe("team");
+    expect(useUi.getState().titleNotice).toBeNull();
+    dispatch({ type: "back" });
+    expect(useUi.getState().title).toBe("menu");
   });
 });

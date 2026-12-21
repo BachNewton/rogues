@@ -21,6 +21,7 @@ import {
 } from "@rogues/engine";
 import { type LastResult, resultIn } from "../game/lastResult.ts";
 import { type StepKind, stepHolds, stepKind, stepTime } from "../game/steps.ts";
+import { backOutFor } from "../game/store.ts";
 import { RESTING_UI, type Scene, type ScenePlayer, type SceneUi } from "../view/scene.ts";
 
 /** One step of an example: the command it sends, worked out from the game as it stands. */
@@ -94,6 +95,7 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
   const state = shown?.state ?? game.snapshot();
   const ui = typeof example.ui === "function" ? example.ui(state) : example.ui;
   const online = example.online;
+  const seats = online?.seats ?? state.rogues.map((r) => r.id);
   return {
     game,
     scene: {
@@ -103,8 +105,9 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
         : null,
       lastResult: shown ? null : lastResult,
       ui: { ...RESTING_UI, ...ui },
-      seats: online?.seats ?? state.rogues.map((r) => r.id),
+      seats,
       online: online ? { players: online.players } : null,
+      canBackOut: backOutFor(game, seats) !== null,
     },
   };
 }
@@ -795,7 +798,7 @@ const NOW: Example[] = [
   },
   {
     name: "test",
-    about: "A lock pick waiting for its roll, nothing to boost it",
+    about: "A lock pick waiting for its roll, nothing to boost it: Roll, and Back beside it",
     setup: quiet(),
     steps: [choose("spider", "pickLock:B1")],
   },
@@ -1059,16 +1062,9 @@ const BAND: Example[] = [
   },
   {
     name: "waiting",
-    about: "Fast cards waiting: start of round, encounter, attack, any test, a roll",
+    about: "Fast cards waiting: encounter, attack, any test, a roll",
     setup: quiet(),
-    steps: give(
-      "spider",
-      "masterstroke",
-      "not-today",
-      "brute-force",
-      "skillful",
-      "all-according-to-plan",
-    ),
+    steps: give("spider", "not-today", "brute-force", "skillful", "all-according-to-plan"),
     ui: cursorOnHand("spider", "brute-force"),
   },
   {

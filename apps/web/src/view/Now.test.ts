@@ -119,3 +119,18 @@ describe("the opening hands", () => {
     expect(data.buttons.map((b) => b.label)).toEqual(["Continue"]);
   });
 });
+
+describe("backing out of a test", () => {
+  it("is Back beside Roll, to its left and never the main button, on a test the rogue chose to start", () => {
+    const { data, html } = box("test-boosted");
+    expect(data.buttons.map((b) => b.kind)).toEqual(["roll", "back"]);
+    expect(data.buttons[1]).toMatchObject({ label: "Back", primary: false, hint: "Backspace" });
+    // Drawn left to right: Back, then Roll at the box's corner.
+    expect(buttons(html)[0]).toContain("Back");
+    expect(buttons(html)[1]).toContain("Roll");
+  });
+
+  it("isn't offered on a test the rogue didn't choose", () => {
+    expect(box("encounter-test").data.buttons.map((b) => b.kind)).toEqual(["roll"]);
+  });
+});

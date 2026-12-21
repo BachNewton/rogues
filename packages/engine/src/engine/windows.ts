@@ -64,7 +64,6 @@ export function reactionOptions(state: GameState, trigger: Trigger): Option[] {
 }
 
 const WINDOW_MESSAGES: Record<Exclude<Trigger["kind"], "beforeTest">, string> = {
-  startOfRound: "Start of the round",
   afterRoll: "After the roll",
   wouldTakeDamage: "Damage incoming",
   encounterDrawn: "Encounter drawn",

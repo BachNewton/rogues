@@ -5,7 +5,7 @@ import { spawnEnemy, spawnFromSetAside } from "../engine/enemies.ts";
 import { choose } from "../engine/prompt.ts";
 import { skillTest } from "../engine/skillTest.ts";
 import { cardName, defOf, enemiesAt, getLocation, log } from "../engine/state.ts";
-import { deckOf, ENCOUNTER_DECK, findIn, handOf, moveCard, shufflePile } from "../engine/zones.ts";
+import { deckOf, ENCOUNTER_DECK, handOf, moveCard, shufflePile } from "../engine/zones.ts";
 import type { Uid } from "../types.ts";
 
 const BACKS: LocationDef[] = [
@@ -247,13 +247,11 @@ const PASSAGES: LocationDef[] = [
     side: "front",
     defense: 8,
     locks: null,
-    revealText: "Search the encounter deck for an Imperial Guard and put them at this location.",
+    revealText: "Put an Imperial Guard into play at this location.",
     text: "",
+    // The scenario sets aside a guard for each Patrol Route, outside the encounter deck.
     *onReveal({ state, cell }) {
-      const uid = findIn(state, ENCOUNTER_DECK, "imperial-guard");
-      if (uid === null) return;
-      spawnEnemy(state, uid, cell);
-      shufflePile(state, ENCOUNTER_DECK);
+      spawnFromSetAside(state, "imperial-guard", cell);
     },
   },
   {

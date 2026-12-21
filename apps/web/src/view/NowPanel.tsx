@@ -26,6 +26,7 @@ export function NowPanel({ scene }: { scene: Scene }) {
         // A press meant for the last step of a run of them answers nothing that took its place.
         if (sincePlayback() < PLAYBACK_GUARD_MS) return;
         if (action.kind === "done") game.dismissResult();
+        else if (action.kind === "back") game.backOut();
         else if (action.kind === "endTurn") {
           const option = generalOptions(game.state.pending).find((o) => o.kind === "endTurn");
           if (option) game.choose(option);

@@ -73,6 +73,14 @@ const CONFIRM_HINT: Record<Device, string | null> = {
   gamepad: "A",
 };
 
+/** The key or button that goes back. */
+const BACK_HINT: Record<Device, string | null> = {
+  keyboard: "Backspace",
+  mouse: "Backspace",
+  touch: null,
+  gamepad: "B",
+};
+
 /** The key or button that ends the turn. */
 const END_TURN_HINT: Record<Device, string | null> = {
   keyboard: "Space",
@@ -116,6 +124,8 @@ export interface BoostRow {
 export type NowAction =
   | { kind: "entry"; entry: PanelEntry }
   | { kind: "done" }
+  /** Backs out of a test the player chose to start, before its roll. */
+  | { kind: "back" }
   /** Moves on from a step the rules played on their own: the player has taken it in. */
   | { kind: "continue" }
   | { kind: "endTurn" };
@@ -410,6 +420,26 @@ function optionLabel(option: Option, marked: readonly Uid[]): string {
   return n === 0 ? "Keep hand" : `${option.label}: ${n}`;
 }
 
+/**
+ * Back, beside Roll: backs out of a test the player chose to start, when the
+ * engine allows it. It is never the default, so it is drawn to the left of
+ * the rest, and its key is the back key.
+ */
+function backButton({ ui }: Scene): NowButton {
+  return {
+    key: "back",
+    index: -1,
+    kind: "back",
+    primary: false,
+    focused: false,
+    hint: BACK_HINT[ui.device],
+    label: "Back",
+    who: null,
+    view: false,
+    action: { kind: "back" },
+  };
+}
+
 /** The buttons for what the keyboard steps through while a prompt waits; answers on the map are clicked there, so they get none. */
 function entryButtons(scene: Scene, viewed: string | null): NowButton[] {
   const { state, ui, seats } = scene;
@@ -510,7 +540,11 @@ function promptNow(scene: Scene, prompt: Prompt): NowData {
     stage: promptStage(state, prompt, test),
     why: promptNote(state),
     hint: hintFor(prompt, ready, sheet),
-    buttons: entryButtons(scene, viewed?.id ?? null),
+    // The default comes first and is drawn rightmost: Back, last, is at the left.
+    buttons: [
+      ...entryButtons(scene, viewed?.id ?? null),
+      ...(scene.canBackOut && prompt.kind === "test" ? [backButton(scene)] : []),
+    ],
   };
   if (prompt.kind === "choice") {
     return {

@@ -15,10 +15,18 @@ changed, but any format works.
 
 ### material/
 
-- `rules/`: the rules and the game's overview (*Rogues Rules*, *Rogues Game
-  Documentation*).
-- `cards/`: card and location text and the print files.
-- `rogues/`: the rogues' stats and abilities.
+- `rules/`: the rules and the game's overview
+  ([*Rogues Rules*](material/rules/rogues-rules.md),
+  [*Rogues Game Documentation*](material/rules/rogues-game-documentation.md)).
+- `cards/`: card and location text
+  ([*Rogues Prototype Cards*](material/cards/rogues-prototype-cards.md)) and the
+  print files ([*Prototype Print*](material/cards/prototype-print.md),
+  [*Prototype Print Test*](material/cards/prototype-print-test.md),
+  [*Prototype Locations Print*](material/cards/prototype-locations-print.md)),
+  whose card images are in `cards/images/`.
+- `rogues/`: the rogues' stats and abilities
+  ([*Rogues PCs Print*](material/rogues/rogues-pcs-print.md) and the
+  [*Rogues PCs*](material/rogues/rogues-pcs.md) spreadsheet).
 
 Where two files disagree, [docs/rules.md](../docs/rules.md) says which one wins.
 If you change which file is current, say so in your feedback file.

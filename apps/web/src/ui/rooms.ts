@@ -3,6 +3,7 @@
  * the `room` parameter of the address, so a reload returns to the room and the
  * address is the invite. Nothing else remembers which game a browser was in.
  */
+import type { RogueId } from "@rogues/engine";
 import { isRoomCode, type RoomCode } from "@rogues/server/protocol";
 import { hostOnline, joinOnline, leaveOnline, useOnline } from "../net/online.ts";
 import { useUi } from "./store.ts";
@@ -48,13 +49,13 @@ function entered(): void {
 
 let making = false;
 
-/** Makes a room for a new game and goes to it, holding every rogue. */
-export async function newGame(): Promise<void> {
+/** Makes a room for a new game with these rogues, in seat order, and goes to it, holding every one. */
+export async function newGame(rogues: readonly RogueId[]): Promise<void> {
   if (making) return;
   making = true;
   useUi.getState().setTitleNotice("Making a game…");
   try {
-    const room = await hostOnline();
+    const room = await hostOnline(rogues);
     clearScreen();
     address(room);
     entered();

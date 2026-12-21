@@ -36,7 +36,8 @@ likes (Markdown is easiest for agents and diffs). To change a rule or a card, ed
 `design/material/` when it's ready to build. A change outside `design/` is a pull
 request for the engineer to review.
 
-**Working with the engineer:** read `design/`, never edit it. Work through a
+**Working with the engineer:** read `design/`. Change it only when the engineer
+has explicitly approved that change: without that, never edit it. Work through a
 feedback file in its paired `docs/iterations-N.md`. When `design/material/`
 changes, bring `docs/` and the code in line. Don't build from `design/ideas/`, but
 tell the designer early when an idea would be hard to build.

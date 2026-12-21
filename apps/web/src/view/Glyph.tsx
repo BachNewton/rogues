@@ -94,7 +94,7 @@ const PATHS = {
       <path d="M12 8.5 14.5 12 12 15.5 9.5 12Z" />
     </>
   ),
-  /** The start of a round: the sun rising. */
+  /** A round beginning: the sun rising. */
   round: (
     <>
       <path d="M6.5 17a5.5 5.5 0 0 1 11 0Z" />

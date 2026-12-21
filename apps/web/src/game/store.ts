@@ -16,6 +16,9 @@
  * steps this player hasn't seen yet.
  */
 import {
+  allRogueDefs,
+  type BackOut,
+  backOut,
   type Command,
   type DebugChange,
   Game,
@@ -46,6 +49,8 @@ export interface GameStore {
   step: StepShown | null;
   /** The rogues this player acts for: the seats they hold in the room; every rogue of a detached game. */
   seats: readonly RogueId[];
+  /** Whether this player can back out of the test waiting for its roll (`backOut`). */
+  canBackOut: boolean;
   /** Where the game on screen came from: a room, a replay loaded with no room, or none yet (the title screen). */
   source: "none" | "room" | "replay";
   /** Set when a command was refused; cleared by the next change. */
@@ -64,6 +69,13 @@ export interface GameStore {
   choose(option: Option, cards?: readonly Uid[]): void;
   debug(change: DebugChange): void;
   undo(): void;
+  /**
+   * Backs out of the test waiting for its roll, when the engine allows it and
+   * the test is this player's: drops the choice that started it and everything
+   * since, as an undo drops one command.
+   */
+  backOut(): void;
+  /** Starts over in the same room with the same rogues, in the same seats. */
   newGame(seed?: number): void;
   /**
    * Leaves any room and shows a game rebuilt from a replay, as far as this
@@ -82,7 +94,7 @@ export interface GameLink {
   ready(): boolean;
   /** `command` was just applied to `game`. */
   sent(game: Game, command: Command): void;
-  /** The last command of a log of `n` was just undone, leaving `game`. */
+  /** A log of `n` was just cut back to `game`'s commands: by an undo, or backing out of a test. */
   undone(game: Game, n: number): void;
   /** A log of `n` was just replaced by the new `game`. */
   replaced(game: Game, n: number): void;
@@ -103,6 +115,12 @@ const DETACHED: GameLink = {
 };
 
 let link: GameLink = DETACHED;
+
+/** How this player can back out of the pending test: only one whose rogue they hold; null when they can't. */
+export function backOutFor(game: Game, seats: readonly RogueId[]): BackOut | null {
+  const out = backOut(game);
+  return out && seats.includes(out.rogue) ? out : null;
+}
 
 /** What the screen shows of a state: only the options of the rogues this player holds. */
 function narrowed(state: GameState): Pick<GameStore, "state" | "seats"> {
@@ -133,6 +151,13 @@ export function sincePlayback(): number {
   return Date.now() - playbackEnded;
 }
 
+/** What the screen offers of something shown. A test can be backed out of only once the screen has caught up with the game. */
+function shownOf(shown: Shown): Pick<GameStore, "state" | "seats" | "canBackOut"> {
+  const view = narrowed(shown.state);
+  const { game } = useGame.getState();
+  return { ...view, canBackOut: shown.step === null && backOutFor(game, view.seats) !== null };
+}
+
 /** Puts the head of the queue on screen, and starts its timer if it's a step that passes by itself. */
 function present(): void {
   if (timer) clearTimeout(timer);
@@ -140,7 +165,7 @@ function present(): void {
   const head = queue[0];
   if (!head) return;
   useGame.setState({
-    ...narrowed(head.state),
+    ...shownOf(head),
     step: head.step,
     lastResult: head.lastResult,
     error: null,
@@ -187,7 +212,7 @@ function showPlayed(game: Game, from: number): void {
 /** Recomputes what the screen offers, after the seats this player holds changed. */
 export function refreshView(): void {
   const head = queue[0];
-  if (head) useGame.setState(narrowed(head.state));
+  if (head) useGame.setState(shownOf(head));
 }
 
 /** Plays in a room from now on, through its link; null leaves it, for the title screen. */
@@ -201,17 +226,27 @@ function randomSeed(): number {
   return Math.floor(Math.random() * 2 ** 31);
 }
 
-export function freshSetup(seed = randomSeed()): GameSetup {
-  return { seed, rogues: ["spider", "lydia"] };
+/** A new game's setup: these rogues, in seat order, on a random seed unless one is given. */
+export function freshSetup(rogues: readonly RogueId[], seed = randomSeed()): GameSetup {
+  return { seed, rogues: [...rogues] };
 }
 
 export const useGame = create<GameStore>((set, get) => {
+  /** Drops the game's last `count` commands, by replaying the rest, here and in the room. */
+  const cut = (count: number) => {
+    const { game } = get();
+    if (count <= 0 || count > game.commands.length) return;
+    const kept = Game.replay(game.setup, game.commands.slice(0, -count));
+    link.undone(kept, game.commands.length);
+    showNow(kept, null);
+  };
   // Stands in until a room's game arrives; the title screen shows none of it.
-  const initial = new Game(freshSetup());
+  const initial = new Game(freshSetup(allRogueDefs().map((r) => r.id)));
   queue = [{ state: initial.snapshot(), step: null, lastResult: null }];
   return {
     game: initial,
     ...narrowed(initial.snapshot()),
+    canBackOut: false,
     step: null,
     source: "none",
     error: null,
@@ -254,16 +289,16 @@ export const useGame = create<GameStore>((set, get) => {
       present();
     },
     undo() {
+      if (link.ready()) cut(1);
+    },
+    backOut() {
       if (!link.ready()) return;
-      const { game } = get();
-      if (game.commands.length === 0) return;
-      const undone = Game.replay(game.setup, game.commands.slice(0, -1));
-      link.undone(undone, game.commands.length);
-      showNow(undone, null);
+      const out = backOutFor(get().game, get().seats);
+      if (out) cut(out.commands);
     },
     newGame(seed) {
       if (!link.ready()) return;
-      const fresh = new Game(freshSetup(seed));
+      const fresh = new Game(freshSetup(get().game.setup.rogues, seed));
       link.replaced(fresh, get().game.commands.length);
       showNow(fresh, null);
     },
