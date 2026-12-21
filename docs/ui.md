@@ -1185,7 +1185,12 @@ requirement of the design: cards and the two-colour rogue tokens all use them.
   to show it can be used (hover, focus, a tooltip), and keyboard and gamepad keep a
   direct key for each.
 
-- **A gold accent, and class colours that stay clear of it.** The accent (focus
+- **A palette in line with the brand's colours.** The game's palette could be
+  brought in line with the brand's, gold above all. What stops it is colours
+  clashing: the accent and the class colours have to stay clear of each other,
+  and the brand's gold is one of the class colours. It's a design challenge of
+  its own, for another time, and not a priority. What's below is where the
+  thinking stands, not a decision. The accent (focus
   rings, the main button, a ticked box, the glow on a ready card) is a blue,
   `#2f6fe4`, that is nearly the Mastermind's `#2f62c8`. The brand's gold,
   `#d49b17`, would tie the game to its title screen, but it is exactly the
@@ -1195,7 +1200,7 @@ requirement of the design: cards and the two-colour rogue tokens all use them.
   from Grifter. The options are drawn on the
   [Rogues palette and accent options](https://claude.ai/artifact/NKXE2VMEHaFgH2FKpWV8T9)
   canvas.
-  - **The proposal:** the accent becomes the brand's gold, and the classes
+  - **One proposal:** the accent becomes the brand's gold, and the classes
     become four jewels: Mastermind sapphire `#1e55a4`, Brute ruby `#c52d1f`,
     Burglar jade `#46cdb7`, Grifter amethyst `#ac77fa`, with neutral steel
     `#80878f`. They came from searching for the set whose closest pair is
