@@ -50,7 +50,11 @@ export interface Camera {
 }
 
 export const MIN_ZOOM = 0.35;
-export const MAX_ZOOM = 2;
+/**
+ * Close enough that, on a 1920×1080 screen, one room fills the map's clear
+ * area (between the side panels and above the hand) with no HUD over it.
+ */
+export const MAX_ZOOM = 4;
 
 export function clampCamera(camera: Camera, world: Bounds): Camera {
   const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, camera.zoom));

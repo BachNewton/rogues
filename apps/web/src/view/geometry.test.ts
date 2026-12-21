@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { type Camera, cellInDirection, clampCamera, panBy, toScreen, zoomAt } from "./geometry.ts";
+import {
+  type Camera,
+  cellInDirection,
+  clampCamera,
+  MAX_ZOOM,
+  panBy,
+  toScreen,
+  zoomAt,
+} from "./geometry.ts";
 
 const world = { width: 1000, height: 800 };
 const viewport = { width: 500, height: 400 };
@@ -21,7 +29,11 @@ describe("camera", () => {
   });
 
   it("clamps zoom and position", () => {
-    expect(clampCamera({ x: -50, y: 9999, zoom: 10 }, world)).toEqual({ x: 0, y: 800, zoom: 2 });
+    expect(clampCamera({ x: -50, y: 9999, zoom: 10 }, world)).toEqual({
+      x: 0,
+      y: 800,
+      zoom: MAX_ZOOM,
+    });
   });
 });
 
