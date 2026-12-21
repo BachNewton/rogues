@@ -8,7 +8,8 @@
  * Responses are played from the cards themselves, which light up where they
  * are; the panel offers only the decisions with no object: Roll, Pass, a
  * choice's answers that aren't cards (a card answer is chosen on the card),
- * always at its bottom right with the default rightmost.
+ * and Done, which puts a result away, always at its bottom right with the
+ * default rightmost.
  *
  * Like the game menu, its header (what's resolving) and its footer (the
  * actions) never scroll: only what's between them does, and never sideways.
@@ -28,9 +29,23 @@ import {
   testStatus,
   type Uid,
 } from "@rogues/engine";
-import { location, percent, rogueById, shownSide, viewedRogue } from "../game/describe.ts";
+import {
+  location,
+  percent,
+  rogueById,
+  shownSide,
+  signed,
+  termsText,
+  viewedRogue,
+} from "../game/describe.ts";
 import { effectLines } from "../game/events.ts";
-import { answersOnMap, type PanelEntry, panelEntries, sheetOption } from "../ui/menuModel.ts";
+import {
+  answersOnMap,
+  cardUnder,
+  type PanelEntry,
+  panelEntries,
+  sheetOption,
+} from "../ui/menuModel.ts";
 import type { Device } from "../ui/store.ts";
 import { CardFace, CardThumb } from "./Card.tsx";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
@@ -145,16 +160,19 @@ export type ResolutionData =
       title: TestTitleData;
       test: TestNumbersData;
       effects: string[];
+      /** Done, which puts the result away: the panel's default action. */
+      done: {
+        /** The confirm key, while it picks Done: with the cursor on a card, it acts on the card. */
+        hint: string | null;
+        /** Highlighted for the keyboard and gamepad, with the cursor ring shown. */
+        focused: boolean;
+      };
     };
 
 /** Where a dragged card is: not over the panel, able to drop on it, or over it. */
 export type DropState = "none" | "drop" | "over";
 
 // ── Deriving it ──────────────────────────────────────────────────────────────
-
-function signed(n: number): string {
-  return n < 0 ? `− ${-n}` : `+ ${n}`;
-}
 
 function testTitle(state: GameState, test: SkillTest): TestTitleData {
   return {
@@ -177,7 +195,7 @@ function testNumbers(state: GameState, test: SkillTest, final?: TestResult): Tes
   return {
     rollKey: dice ? `${test.id}:${dice[0]}:${dice[1]}` : `${test.id}`,
     target: status.target,
-    sum: status.terms.map((t) => `${signed(t.value)} ${t.label}`).join(" "),
+    sum: termsText(status.terms),
     dice,
     total: result?.total ?? status.total,
     lowest: status.lowest,
@@ -379,8 +397,9 @@ export function resolutionData(scene: Scene): ResolutionData | null {
       ),
     };
   }
-  // A result stays until the next answer, unless a menu is open over its place.
+  // A result stays until it's put away or the next answer, unless a menu is open over its place.
   if (lastResult && !ui.menu && !state.result) {
+    const onCard = cardUnder(ui.cursor, viewedRogue(state, viewerOf(scene))) !== null;
     return {
       showing: "result",
       label: "Result",
@@ -388,6 +407,10 @@ export function resolutionData(scene: Scene): ResolutionData | null {
       title: testTitle(state, lastResult.test),
       test: testNumbers(state, lastResult.test, lastResult.result),
       effects: effectLines(state, lastResult.effects).slice(0, 3),
+      done: {
+        hint: onCard ? null : CONFIRM_HINT[ui.device],
+        focused: ui.cursorVisible && !onCard,
+      },
     };
   }
   return null;
@@ -685,22 +708,22 @@ function Buttons({
 export function ResolutionView({
   data,
   drop = "none",
-  panelRef,
   onHover,
   onPress,
+  onDone,
 }: {
   /** What it shows; null: nothing is resolving, and there is no panel. */
   data: ResolutionData | null;
   drop?: DropState;
-  panelRef?: React.RefObject<HTMLElement | null>;
   /** The pointer is over a button: it becomes the highlighted one. */
   onHover?: (index: number) => void;
   onPress?: (entry: PanelEntry) => void;
+  /** Done was pressed: the result is put away. */
+  onDone?: () => void;
 }) {
   if (!data) return null;
   return (
     <section
-      ref={panelRef}
       className="r-resolution r-panel"
       data-showing={data.showing}
       data-drop={drop !== "none"}
@@ -748,6 +771,20 @@ export function ResolutionView({
                   ))}
                 </div>
               )}
+            </div>
+            <div className="r-res-foot">
+              <div className="r-res-buttons">
+                <button
+                  type="button"
+                  className="r-button r-res-button"
+                  data-kind="done"
+                  data-focused={data.done.focused}
+                  onClick={() => onDone?.()}
+                >
+                  Done
+                  {data.done.hint && <span className="r-key">{data.done.hint}</span>}
+                </button>
+              </div>
             </div>
           </div>
         </div>

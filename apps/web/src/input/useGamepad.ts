@@ -14,7 +14,10 @@ import { type Direction, dispatch } from "./intents.ts";
 const DEAD = 0.25;
 const STICK_STEP = 0.6;
 const REPEAT_MS = 220;
-const PAN_SPEED = 14;
+/** How fast the right stick pans at full tilt, in screen pixels a millisecond. */
+const PAN_SPEED = 0.84;
+/** How fast a trigger zooms when fully pressed: the zoom doubles in about 0.4 seconds. */
+const ZOOM_SPEED = 0.0018;
 
 export function useGamepad(): void {
   useEffect(() => {
@@ -24,9 +27,13 @@ export function useGamepad(): void {
     let chord = false;
     let stickDir: Direction | null = null;
     let stickAt = 0;
+    let last = 0;
 
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
+      // Panning and zooming go by time, so they're as fast at any frame rate.
+      const dt = last === 0 ? 1000 / 60 : Math.min(50, now - last);
+      last = now;
       const pad = navigator.getGamepads?.().find((p) => p?.connected);
       if (!pad) return;
       const pressed = pad.buttons.map((b) => b.pressed);
@@ -73,11 +80,13 @@ export function useGamepad(): void {
       stickDir = dir;
 
       if (Math.abs(rx) > DEAD || Math.abs(ry) > DEAD) {
-        dispatch({ type: "pan", dx: -rx * PAN_SPEED, dy: -ry * PAN_SPEED });
+        dispatch({ type: "pan", dx: -rx * PAN_SPEED * dt, dy: -ry * PAN_SPEED * dt });
       }
       const lt = pad.buttons[6]?.value ?? 0;
       const rt = pad.buttons[7]?.value ?? 0;
-      if (rt > 0.1 || lt > 0.1) dispatch({ type: "zoom", factor: 1 + (rt - lt) * 0.03 });
+      if (rt > 0.1 || lt > 0.1) {
+        dispatch({ type: "zoom", factor: Math.exp((rt - lt) * ZOOM_SPEED * dt) });
+      }
       previous = pressed;
     };
     frame = requestAnimationFrame(tick);

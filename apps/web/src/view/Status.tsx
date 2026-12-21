@@ -5,16 +5,8 @@
  */
 import { getScenario } from "@rogues/engine";
 import { useRef } from "react";
+import { PHASE_NAMES } from "../game/describe.ts";
 import type { Scene } from "./scene.ts";
-
-const PHASES: Record<string, string> = {
-  setup: "Setup",
-  refresh: "Refresh",
-  turns: "Turns",
-  endOfPlayerPhase: "End of player phase",
-  threat: "Threat phase",
-  over: "Game over",
-};
 
 export interface StatusData {
   round: number;
@@ -23,7 +15,7 @@ export interface StatusData {
 
 /** The round and its phase. Whose turn it is, and their actions, are on the party frames. */
 export function statusData({ state }: Scene): StatusData {
-  return { round: state.round, phase: PHASES[state.phase] ?? state.phase };
+  return { round: state.round, phase: PHASE_NAMES[state.phase] ?? state.phase };
 }
 
 /** End turn's state: its key, and what pressing it does (null while it can't be used). */

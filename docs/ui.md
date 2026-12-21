@@ -11,7 +11,7 @@ decides a rule itself.
   a HUD layer on top of it.
 - **Show only what matters now.** The HUD carries the active rogue, the Alarm, the
   hand and whatever the engine is asking. Anything else (the other rogue's hand,
-  card rules text, discard piles, the event log) is one press away, not on screen.
+  card rules text, discard piles, the log) is one press away, not on screen.
   What the engine handles and the player never needs for a decision isn't shown at
   all: setup text such as "Rogues start here", or a line saying there's nothing to
   do (no options already says it). The full card text stays in the card's
@@ -29,9 +29,9 @@ decides a rule itself.
   the one event in focus; it doesn't replace the map.
 - **Space is earned.** A panel appears when there is something to show, and goes
   when there isn't. When nothing is resolving, the map has the room.
-- **Nothing is missed for good.** A player watching closely can follow everything
-  as it happens. Anyone who misses something finds it in Recent, and the full log
-  is one press away.
+- **Nothing is missed for good.** A player watching can follow everything from
+  the screen itself changing: no running text tells the game. Anyone who misses
+  something, or wants the detail, finds it in the log, one press away.
 - **Never move things out from under the player.** Anything a player may be
   reading or about to click keeps its place when something else appears or goes.
   Controls that are unavailable are shown disabled, not removed, and each part of
@@ -89,7 +89,8 @@ side columns' height, which follows the number of cards in hand (below).
 |---|---|---|
 | Round, phase and End turn | Top left, on one line (420 × 46px) | Top, full width |
 | Alarm meter with its thresholds | Top right (60px tall) | Under the round line |
-| Recent (the last few events) | Top right, under the Alarm, right-aligned (300px wide) | Hidden |
+| Log button | Top right, under the Alarm (36px tall) | Beside the Alarm |
+| Log panel (only while it's open) | Slides in at the right edge, between its button and the turn controls: 340px wide | Slides in over the party |
 | Hand | The band along the bottom (236px tall), the full width of the window less 16px margins; cards rest 16px above the bottom edge, as the side columns do | Bottom, full width, above the turn controls |
 | The party: a frame per rogue, with health, gear, status and whose turn it is | Top left, under the round status: 250 × 48px each, in seat order | Top right, under the Alarm |
 | A rogue's menu: their stats, ability and injuries | Beside their party frame | A sheet from the bottom |
@@ -132,9 +133,40 @@ alone, five to a row, and a row past what fits overlaps
 the one below it; the column never grows into the map. Tiles fill from the
 bottom left, so a card arriving or leaving moves no other.
 
-**Recent's height** is what's left between the Alarm and the turn controls, up
-to 168px, so a short window shows fewer lines rather than running Recent into
-the controls.
+**Moving the map.** The map pans and zooms smoothly under every input, each in
+its own way:
+
+- **A drag** (mouse or one finger) keeps the map under the pointer. Let go while
+  it's still moving, the map glides on and slows to a stop; a press catches it.
+  A pointer that has stopped before letting go leaves the map where it is.
+- **The wheel and a pinch** zoom about the pointer, or the point between the
+  fingers, and ease to the new zoom over a few frames: no steps. Notches that
+  arrive while it eases add up.
+- **WASD** pan for as long as they're held, and **+ and −** zoom about the
+  middle of the screen. A gamepad's **right stick** pans and its **triggers**
+  zoom. All of them go by time, so they're as fast at any frame rate.
+- **Centring** is a jump, at once: the map cursor moving to a room, Show on
+  map, and the start of a rogue's turn.
+
+The camera's centre stays within the map, and the zoom within its limits: a
+glide stops at the map's edge.
+
+What's placed from where the map is can't follow it frame by frame, so it goes
+when the map starts to move: a room's menu closes, and a token's hover card is
+put away. A room's menu opened while the map is still easing brings the map to
+rest first, so the menu opens beside its room.
+
+How it's built: the camera lives in a small controller outside React
+(`ui/camera.ts`), and every input reaches the map through it. While the map
+moves, the controller writes the map layer's `transform` itself, once an
+animation frame, and nothing renders in React; when the map comes to rest, the
+UI store's `camera` is set to match, which is what the rest of the app reads (a
+room's menu, a bug report). How a move plays out between frames (the easing,
+the glide) is pure and tested (`view/cameraMotion.ts`). Rooms, links and pieces
+sit in the map layer in world coordinates, and a room is drawn again only when
+its own data changes (`MapRoom` in `view/MapView.tsx`). While the map moves,
+the browser slides and scales the layer as it was last drawn, so text is a
+little soft mid-zoom, and draws it sharp again at rest.
 
 **Rooms.** A room is its location card on the map: 280 × 210, the 4:3 shape of
 the engravings it shows. Its name, locks, rules and actions sit along the top,
@@ -173,12 +205,17 @@ nothing appears or disappears with zoom.
   border.
 - **Pieces** are tokens of one size: a rogue's initial on its two class colours
   (dashed and faded when hidden), an enemy's card icon on the enemy colour, a
-  unique enemy (Varick) ringed in its own colour. Hovering a rogue's token names
-  it. Hovering an enemy's token shows its card large beside it, on screen rather
-  than on the map so it reads the same at any zoom: its Defense, Awareness,
-  Damage, its health now (red when it's hurt) and its rules, with "N of these
-  here" under a stacked token. The room's menu lists the same numbers, for
-  keyboard, gamepad and touch, which have no hover. When they don't all fit in the room's row at full size (seven), the
+  unique enemy (Varick) ringed in its own colour. Hovering a token shows its
+  card beside it, on screen rather than on the map so it reads the same at any
+  zoom. An enemy's is its card, large: its Defense, Awareness, Damage, its
+  health now (red when it's hurt) and its rules, with "N of these here" under a
+  stacked token. A rogue's (`view/RoguePeek.tsx`) is what their menu shows
+  (their token, name and title, classes, stats, ability and what each injury
+  does), with their health and gear as on their party frame and, in words,
+  whether they're hidden or with Barlo. It shows nothing from their hand and
+  has no actions. Hover is the mouse's alone: keyboard, gamepad and touch read
+  an enemy's numbers in the room's menu, and a rogue's details on their party
+  frame and in its menu. When they don't all fit in the room's row at full size (seven), the
   room makes room in this order, as the hand does: identical enemies (same card,
   same damage) share one token with a count; then every token shrinks together
   (eight to a row); then they overlap. In Jailbreak the first two always
@@ -191,7 +228,7 @@ nothing appears or disappears with zoom.
 **Phones in landscape** (under 500px tall). The HUD shrinks: cards show only their
 art, cost and name, the left column sits beside the hand rather than above it,
 the party moves to the top right, the turn controls stack in a column
-beside the hand, and Recent is hidden.
+beside the hand, and the Log button sits left of the Alarm.
 
 **Ultra-wide (21:9 and wider).** The map is centred, with its pan limits set so it
 can't drift off-screen. Edge HUD stays at the edges, and the hand stays within a
@@ -213,15 +250,16 @@ the device that was used last.
 | Confirm | Click, Enter | Tap | A |
 | Back, close a menu or panel | Backspace, click any empty part of the map, or click the room again | Tap the map, or the room again | B |
 | Game menu (open or close) | Esc | Menu button | Select (Back, View), on release, unless LB, RB or Start was pressed while it was held |
-| Pan | Drag, or WASD | One-finger drag | Right stick |
+| Pan | Drag, or hold WASD | One-finger drag | Right stick |
 | Zoom | Wheel, + and − | Pinch | Triggers |
 | Play a card, use an item, add a boost | Click it, or drag it where it goes; Enter on it | Tap it, or drag it | A on it |
 | A card's menu (scrap it, or choose between its uses) | Right-click it; F on it | Long press | R3 on it |
 | Roll a test | Enter, whatever is focused, or the Roll button | Roll button | A, or the Roll button |
 | Pass a window | The Pass button (Enter while it's focused) | Pass button | A on the Pass button |
+| Put a result away | The Done button, Enter or Backspace | Done button | A or B, or the Done button |
 | Draw | R, or the Draw button | Draw button | X |
 | End turn | Space, or End turn on the round status | End turn on the round status | Start |
-| Log | L | — | Y |
+| Log (open or close) | L, or the Log button | Log button | Y, or the Log button |
 | Debug menu | `~` | Long press on the round panel | Select + Start |
 
 Draw and End turn are always on screen, in their places: Draw in the right
@@ -377,7 +415,7 @@ test's `source`):
 
 A test's result keeps its test's stage, so nothing on stage moves between the
 roll and the result. Everything else is in the column beside the stage.
-Its actions (Roll, Pass, a choice's answers) are always at its bottom right,
+Its actions (Roll, Pass, a choice's answers, a result's Done) are always at its bottom right,
 the default one (what Enter picks) rightmost. Like the game menu, its header
 (what's resolving) and its footer (the actions) never scroll: only what's
 between them does (the test, its boosts), and never sideways. A choice with more
@@ -423,28 +461,71 @@ engine (`testStatus`, the log); the client adds nothing up.
   In the odds bar's place, a bar fills to the total, from the least the test
   could have come to up to the most, with a mark where the need is, so whether
   the roll made it shows at a glance; a roll still open to responses shows the
-  same bar. The map shows the effect where it happens: the room's lock count changes. The
-  result stays until the player puts it away (a click on empty map, Enter, or
-  back), answers anything else, or a new prompt takes the panel, and it's never
-  lost: it settles into Recent.
+  same bar. The map shows the effect where it happens: the room's lock count changes. Its
+  one action is **Done**, a plain button with its key, quieter than Roll: it
+  puts the result away. It's the panel's default action, so Enter (A on a
+  gamepad) picks it, unless the cursor is on a card, which Enter acts on; Done
+  then shows no key. Back reaches Done too. The result stays until the player
+  puts it away, answers anything else, or a new prompt takes the panel. Put
+  away, it simply closes; the log keeps it.
 
 The room where a test or window happens has a dashed ring on the map.
 
 Motion, all short: the panel rises in, a boost's row slides in, the dice tumble
-and land, the roll bar fills to the total, the outcome settles, and on the next
-answer the result flies up into Recent.
+and land, the roll bar fills to the total, and the outcome settles.
 
-## Recent
+## The log
 
-A quiet list at the top right, under the Alarm, its lines right-aligned to the
-screen's edge: the last five events, newest first. A new line is highlighted briefly as it arrives. Its header, **Full
-log · L**, opens the whole log.
+Nothing on screen narrates the game: a player who is watching follows it from
+the map, the party, the hand and the Resolution panel changing. The log is for
+a player who missed something, or wants more than the screen showed.
 
-Recent has a fixed size, and its lines wrap rather than being cut off. It shows
-only whole lines: when the newest five don't all fit, the oldest that don't are
-left out. While the pointer is over it, or focus is in it, it holds still, so the
-line being read doesn't move; lines that arrive meanwhile join it when the
-pointer or focus leaves.
+**The Log button** sits at the top right, under the Alarm, with its key (L; Y
+on a gamepad). It opens the log and closes it again, and it's the one control
+for that on screen: the panel has no Close of its own. Back closes the log
+too, but last: only once it has nothing else to close or put away (a menu, a
+result, the cursor on the cards).
+
+**The panel** slides in from the right edge in about 250ms, and out the same
+way. It sits between its button and the turn controls, 340px wide, and covers
+the right strip of the map and nothing of the HUD: the Alarm, the Log button,
+Draw and the hand all stay in reach, and nothing in the HUD moves to make room
+for it. Like a rogue's menu, it's below the Resolution panel in the stack, so
+in a window too narrow for both (under about 1290px wide) what's being decided
+is the one on top. On a phone it comes in over the party.
+
+**It doesn't stop the game.** While it's open the map, the hand, Draw, End
+turn and the Resolution panel all work as ever, so a player can leave it open
+and play. A line that arrives while it's open is highlighted briefly, and the
+newest line stays in view, unless the player has scrolled back to read: then
+it holds still.
+
+**What it shows.** Everything the engine logged, oldest first, opening with
+the newest in view (`game/log.ts`, `view/Log.tsx`):
+
+- A heading for each round, which stays at the top of the panel while that
+  round's lines scroll under it.
+- Under it, a subheading for each phase (Refresh, Threat phase) and for each
+  rogue's turn, their token and name. A turn always shows, even with nothing in
+  it yet, so the last heading says whose turn it is; a phase shows once
+  something happened in it.
+- Under those, indented, a line for each thing that happened, wrapped, never
+  cut off, saying who and where: "Spider moved from Cell Block A to Passage",
+  "Lydia took 2 damage from an enemy", "Spider: +1 gear", "Shadow Servitor
+  appeared at Cell Block A".
+- Cards moving are told too: "Spider drew a card" (which card is the drawing
+  rogue's to know, so it isn't named) and "Spider discarded Crowbar", unless
+  the line before already says why the card left (it was played).
+- The same line several times in a row is shown once, with a count: "Spider
+  drew a card ×5". What came before the first round, the opening hands, is
+  under a **Setup** heading.
+- A test takes two lines: who, what and where ("Spider · Pick a lock · Cell
+  Block A"), then its sum against what it needed, worded as the Resolution
+  panel words it ("5 + 4 + 2 Dexterity + 1 Good Luck Charm = 12 vs 8"), and
+  **Success** or **Failure** with its mark, in the outcome's colour.
+
+Every number is the engine's: the events themselves, and `resolvedTestTerms`
+for what a test added to its dice when it resolved. The client adds nothing up.
 
 ## Card art
 
@@ -588,7 +669,8 @@ it looks can change without touching the rest: a panel the player dismisses
 rogue's menu beside it (`view/RogueMenu.tsx`); pressing it again, or back,
 closes it. It shows what the frame doesn't (say it once): their token, name
 and title, their classes, their four stats, their ability, and what each injury
-in play does. Health, gear, status marks and whose turn it is stay on the frame
+in play does (`RogueDetailsView`, which their token's hover card on the map
+shows too). Health, gear, status marks and whose turn it is stay on the frame
 alone. Each stat is its icon (a dumbbell for Might, a key for Dexterity,
 chevrons for Agility, a flame for Will) over a pip per point, so a rogue's
 strengths read at a glance without reading numbers; the number is in its
@@ -791,18 +873,3 @@ canvas, at desktop, phone and ultra-wide sizes:
   The Menu stays a button: it's about the program, not the game. Each object needs
   to show it can be used (hover, focus, a tooltip), and keyboard and gamepad keep a
   direct key for each.
-- **Butter-smooth map panning and zooming.** Today every pointer move during a
-  drag sets the camera in the UI store, which re-renders the whole map (every
-  room and connection line, and the menus that follow the camera) just to change
-  the map layer's `transform`, sometimes several times a frame. To make it smooth:
-  - while dragging, keep the camera in a variable and set the map layer's
-    `transform` directly once per frame (`requestAnimationFrame`), writing the
-    camera back to the store when the drag ends;
-  - `will-change: transform` and a 3D translate on the map layer while dragging,
-    so the GPU slides an already-drawn layer;
-  - `React.memo` on `Room`, so only rooms whose data changed re-render;
-  - ease the wheel and pinch toward their target zoom over a few frames;
-  - maybe momentum: a fast drag glides to a stop when released.
-
-  A room's menu open during a drag would close when the drag starts, rather than
-  follow its room frame by frame.

@@ -2,24 +2,18 @@
  * Every input device turns its presses into these intents, so keyboard, gamepad
  * and the on-screen controls all drive the game the same way.
  */
-import type { CellId, InPlayCard, Uid } from "@rogues/engine";
+import type { CellId, Uid } from "@rogues/engine";
 import { stateOfCard } from "../game/cardStatus.ts";
 import { canView, viewedRogue } from "../game/describe.ts";
 import { generalOptions } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
-import { isModal, openOptions, panelEntries, sheetOption } from "../ui/menuModel.ts";
+import { focusCamera, panCamera, zoomCamera } from "../ui/camera.ts";
+import { cardUnder, isModal, openOptions, panelEntries, sheetOption } from "../ui/menuModel.ts";
 import { runRogueAction } from "../ui/rogueActions.ts";
-import { type Cursor, useUi } from "../ui/store.ts";
+import { useUi } from "../ui/store.ts";
 import { openSystemMenu, runSystemItem, systemItems } from "../ui/systemMenu.ts";
 import { activateCard, openCardMenu } from "../view/cardActions.ts";
-import {
-  cellCenter,
-  cellInDirection,
-  focusOn,
-  panBy,
-  worldBounds,
-  zoomAt,
-} from "../view/geometry.ts";
+import { cellCenter, cellInDirection } from "../view/geometry.ts";
 import { rogueMenuActions, rogueMenuData } from "../view/RogueMenu.tsx";
 import { viewerOf } from "../view/scene.ts";
 import { runTitleItem, TITLE_ITEMS } from "../view/Title.tsx";
@@ -30,7 +24,9 @@ export type Intent =
   | { type: "move"; dir: Direction }
   | { type: "confirm" }
   | { type: "back" }
+  /** Pans the map by a distance in screen pixels; a held key or stick sends one a frame. */
   | { type: "pan"; dx: number; dy: number }
+  /** Zooms the map by a factor, about the middle of the screen. */
   | { type: "zoom"; factor: number }
   | { type: "hand"; delta: number }
   /** Brings the next or previous rogue the player holds on screen, in seat order. */
@@ -43,10 +39,6 @@ export type Intent =
   | { type: "cardMenu" }
   /** Opens the game menu, or closes it if it's open, whatever else is on screen. */
   | { type: "systemMenu" };
-
-function world() {
-  return worldBounds(useGame.getState().state.locations.map((l) => l.cell));
-}
 
 /**
  * The game menu sits over everything: while it's open, no intent reaches the game.
@@ -115,22 +107,26 @@ export function dispatch(intent: Intent): void {
     ui.toggleLog();
     return;
   }
-  if (ui.debugOpen || ui.logOpen) {
-    if (intent.type === "back") {
-      if (ui.debugOpen) ui.toggleDebug();
-      else ui.toggleLog();
-    }
+  if (ui.debugOpen) {
+    if (intent.type === "back") ui.toggleDebug();
     return;
   }
-  if (state.result) return;
+  // The log stays open while the game is played: back closes it only once it
+  // has nothing else to close or put away.
+  const closeLog = () => {
+    if (ui.logOpen) ui.toggleLog();
+  };
+  if (state.result) {
+    if (intent.type === "back") closeLog();
+    return;
+  }
 
-  if (intent.type === "pan" && ui.camera) {
-    ui.setCamera(panBy(ui.camera, intent.dx, intent.dy, world()));
+  if (intent.type === "pan") {
+    panCamera(intent.dx, intent.dy);
     return;
   }
-  if (intent.type === "zoom" && ui.camera) {
-    const centre = { x: ui.viewport.width / 2, y: ui.viewport.height / 2 };
-    ui.setCamera(zoomAt(ui.camera, intent.factor, centre, ui.viewport, world()));
+  if (intent.type === "zoom") {
+    zoomCamera(intent.factor, { x: ui.viewport.width / 2, y: ui.viewport.height / 2 });
     return;
   }
 
@@ -138,7 +134,7 @@ export function dispatch(intent: Intent): void {
   const hand = viewed?.hand ?? [];
   const table = viewed?.inPlay ?? [];
   const cursor = ui.cursor;
-  const cardAt = cardUnder(cursor, hand, table);
+  const cardAt = cardUnder(cursor, viewed);
   const sheet = viewed ? sheetOption(state, viewed.id) : null;
   const ring = { hand: hand.length, table: table.length, sheet: sheet !== null };
   const onRing = cardAt !== null || (cursor.zone === "sheet" && sheet !== null);
@@ -227,7 +223,10 @@ export function dispatch(intent: Intent): void {
       return;
     }
     // Back leaves the cards, and never passes: Pass is a button of its own.
-    if (intent.type === "back" && onRing) leaveCards(viewed?.location);
+    if (intent.type === "back") {
+      if (onRing) leaveCards(viewed?.location);
+      else closeLog();
+    }
     return;
   }
 
@@ -291,10 +290,11 @@ export function dispatch(intent: Intent): void {
       return;
     }
     ui.setCursor({ zone: "map", cell: next });
-    if (ui.camera) ui.setCamera(focusOn(cellCenter(next), ui.camera.zoom));
+    focusCamera(cellCenter(next));
     return;
   }
-  // A finished test's result in the Resolution panel: Enter or back puts it away.
+  // A finished test's result in the Resolution panel: confirm picks its Done, the
+  // panel's default action, unless the cursor is on a card; back reaches Done too.
   const result = useGame.getState().lastResult;
   if (intent.type === "confirm") {
     if (cardAt !== null) {
@@ -308,14 +308,10 @@ export function dispatch(intent: Intent): void {
     if (cursor.zone === "map") ui.openMenu({ kind: "cell", cell: cursor.cell });
     return;
   }
-  if (intent.type === "back" && result) useGame.getState().dismissResult();
-}
-
-/** The card under the keyboard and gamepad cursor, if it's on one. */
-function cardUnder(cursor: Cursor, hand: Uid[], table: InPlayCard[]): Uid | null {
-  if (cursor.zone === "hand") return hand[cursor.index] ?? null;
-  if (cursor.zone === "table") return table[cursor.index]?.uid ?? null;
-  return null;
+  if (intent.type === "back") {
+    if (result) useGame.getState().dismissResult();
+    else closeLog();
+  }
 }
 
 function cardElement(uid: Uid): Element | null {

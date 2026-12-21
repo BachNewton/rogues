@@ -10,6 +10,7 @@ import {
   type LocationDef,
   type LocationState,
   type RogueState,
+  type TestTerm,
   type Uid,
 } from "@rogues/engine";
 
@@ -47,6 +48,26 @@ export const CLASS_NAMES: Record<CardClass, string> = {
   grifter: "Grifter",
   neutral: "Neutral",
 };
+
+/** A phase's name for people. */
+export const PHASE_NAMES: Record<string, string> = {
+  setup: "Setup",
+  refresh: "Refresh",
+  turns: "Turns",
+  endOfPlayerPhase: "End of player phase",
+  threat: "Threat phase",
+  over: "Game over",
+};
+
+/** A number with its sign, spaced as a sum reads: "+ 3", "− 1". */
+export function signed(n: number): string {
+  return n < 0 ? `− ${-n}` : `+ ${n}`;
+}
+
+/** What a test adds to its dice, as a sum reads: "+ 3 Dexterity + 1 Good Luck Charm". */
+export function termsText(terms: TestTerm[]): string {
+  return terms.map((t) => `${signed(t.value)} ${t.label}`).join(" ");
+}
 
 export function percent(chance: number): string {
   return `${Math.round(chance * 100)}%`;

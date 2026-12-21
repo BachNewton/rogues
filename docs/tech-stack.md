@@ -27,7 +27,7 @@ How the digital prototype is built. The rules it implements are in
 | Runtime / packages | **Node 24**, **pnpm** workspaces |
 | Rules engine | Our own pure-TypeScript package, with no UI or network code |
 | Client | **React** + **Vite**, styled by swappable skins over one base stylesheet (see [ui.md](ui.md#skins)) |
-| Client state | **Zustand**: one store for the game (the engine Game, which lives in its room and is never saved on the device), one for UI state (camera, menus, cursor, the rogue on screen), one for the room (its code, the seats this tab holds, who's connected) |
+| Client state | **Zustand**: one store for the game (the engine Game, which lives in its room and is never saved on the device), one for UI state (menus, cursor, the rogue on screen, the map's camera at rest; while the map moves its camera lives in a controller outside React, `ui/camera.ts`, see [ui.md](ui.md#screen-layout)), one for the room (its code, the seats this tab holds, who's connected) |
 | Tests | **Vitest** for the engine; **Playwright** for a few end-to-end smoke tests once the UI exists |
 | Lint / format | **Biome** |
 | Hosting | **Cloudflare Workers** static assets on the Free plan, at a `workers.dev` address, with a preview URL per branch |
@@ -315,7 +315,7 @@ other opens the URL and takes a screenshot.
 ## Views in isolation
 
 Each part of the HUD (a room, the Resolution panel, the hand, the left column,
-status, the Alarm, Recent, the other rogues) is a pure view in `apps/web/src/view/`:
+status, the Alarm, the log, the other rogues) is a pure view in `apps/web/src/view/`:
 it draws only its props, which a function beside it derives from a *scene* (the
 game state, the last result, and UI state such as the cursor or an open menu).
 The live game builds the scene from its stores; a thin wrapper passes the

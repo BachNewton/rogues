@@ -45,12 +45,12 @@ body,
   /* The right column: the turn controls alone (`--r-controls-h`, on the HUD). */
   --r-right-w: 212px;
   --r-button-h: 44px;
-  /* Top left, the round status; top right, the Alarm, and Recent under it. */
+  /* Top left, the round status; top right, the Alarm, the log's button under it and the log's panel under that. */
   --r-status-w: 420px;
   --r-status-h: 46px;
   --r-alarm-h: 60px;
-  --r-recent-w: 300px;
-  --r-recent-h: 168px;
+  --r-log-button-h: 36px;
+  --r-log-w: 340px;
   /*
    * The Resolution panel, bottom centre above the band: one size whatever it
    * shows, tall enough for an encounter card at full size beside its test.

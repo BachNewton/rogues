@@ -1,0 +1,131 @@
+/* The log: its button under the Alarm, and the panel that slides in from the right edge. */
+
+/* The button that opens and closes the log, at the top right under the Alarm. */
+.r-log-button {
+  right: var(--r-edge);
+  top: calc(12px + var(--r-alarm-h) + 8px);
+  height: var(--r-log-button-h);
+  min-height: 0;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.r-log-button[data-open="true"] {
+  background: var(--r-selected);
+}
+
+/*
+ * The panel, at the right edge between its button and the turn controls: it
+ * covers the map's right strip and nothing of the HUD, so the Alarm, its own
+ * button, Draw and the hand stay in reach while it's open. Like a rogue's
+ * menu, it sits below the Resolution panel in the stack: in a window too
+ * narrow for both, what's being decided is the one on top. It slides in from
+ * the right edge, and out again.
+ */
+.r-log {
+  z-index: 17;
+  right: var(--r-edge);
+  top: calc(12px + var(--r-alarm-h) + 8px + var(--r-log-button-h) + 8px);
+  /* Above the hand's band, and above the turn controls when they've risen over it. */
+  bottom: calc(max(var(--r-band), var(--r-right-b) + var(--r-controls-h)) + 12px);
+  box-sizing: border-box;
+  width: min(var(--r-log-w), 100vw - 2 * var(--r-edge));
+  padding: 10px 0 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  line-height: 18px;
+  transition:
+    transform 250ms cubic-bezier(0.2, 0.8, 0.3, 1),
+    visibility 0s,
+    bottom 200ms ease;
+}
+.r-log[data-open="false"] {
+  transform: translateX(calc(100% + var(--r-edge) + 16px));
+  visibility: hidden;
+  transition:
+    transform 250ms ease-in,
+    visibility 0s 250ms,
+    bottom 200ms ease;
+}
+/* As in the game menu, the title never scrolls: only the rounds do, and never sideways. */
+.r-log-title {
+  flex: none;
+  margin: 0;
+  padding: 0 14px 8px;
+  border-bottom: var(--r-panel-border);
+  font-family: var(--r-font-heading);
+  font-size: 16px;
+  line-height: 20px;
+}
+.r-log-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--r-link) transparent;
+  padding-bottom: 10px;
+}
+/* A round's heading stays in view while its lines pass under it. */
+.r-log-round-title {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 8px 14px 4px;
+  background: var(--r-panel-bg);
+  font-family: var(--r-font-heading);
+  font-size: 14px;
+  line-height: 18px;
+}
+.r-log-section-title {
+  margin: 0;
+  padding: 6px 14px 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--r-muted);
+}
+.r-log-section-title .r-rogue-name {
+  color: var(--r-fg);
+}
+/* Lines sit in from their heading, wrapped, never cut off. */
+.r-log-lines {
+  margin: 0;
+  padding: 0 14px 0 26px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.r-log-line {
+  margin: 0 -6px;
+  padding: 1px 6px;
+  border-radius: var(--r-panel-radius);
+  display: flex;
+  flex-direction: column;
+}
+.r-log-line[data-fresh="true"] {
+  animation: r-fresh 1600ms ease-out;
+}
+.r-log-times {
+  color: var(--r-muted);
+}
+/* A test: who, what and where, then its sum against what it needed and how it came out. */
+.r-log-test {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  color: var(--r-muted);
+}
+.r-log-outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 600;
+  color: var(--r-failure);
+}
+.r-log-outcome[data-success="true"] {
+  color: var(--r-success);
+}

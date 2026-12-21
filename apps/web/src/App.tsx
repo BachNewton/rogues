@@ -9,7 +9,6 @@ import { Hud } from "./view/Hud.tsx";
 import { MapView } from "./view/MapView.tsx";
 import { ContextMenu } from "./view/Menus.tsx";
 import { OnlineBanner } from "./view/OnlineBanner.tsx";
-import { LogPanel } from "./view/Recent.tsx";
 import { ReportBanner } from "./view/ReportBanner.tsx";
 import { ResolutionPanel } from "./view/ResolutionPanel.tsx";
 import { SystemMenu } from "./view/SystemMenu.tsx";
@@ -32,7 +31,6 @@ export function App() {
           <ResolutionPanel />
           <ContextMenu />
           <GameOver />
-          <LogPanel />
           <DebugPanel />
           <OnlineBanner />
           <SystemMenu />

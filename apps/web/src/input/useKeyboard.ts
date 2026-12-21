@@ -1,12 +1,23 @@
 /**
  * Keyboard input: Esc opens and closes the game menu, Backspace goes back, plus
- * arrows, Enter, Space, WASD, Q/E, [ and ], F, R, L, +/- and ~.
+ * arrows, Enter, Space, WASD, Q/E, [ and ], F, R, L, +/- and ~. WASD pan the
+ * map for as long as they're held, a little every frame.
  */
 import { useEffect } from "react";
 import { useUi } from "../ui/store.ts";
 import { dispatch, type Intent } from "./intents.ts";
 
-const PAN = 60;
+/** How fast a held pan key moves the map, in screen pixels a millisecond. */
+const PAN_SPEED = 0.9;
+/** How much of that a key press pans at once, before the first frame: a frame's worth. */
+const TAP_MS = 1000 / 60;
+/** The pan keys, and which way each moves the map on screen. */
+const PAN_KEYS: Record<string, readonly [x: number, y: number]> = {
+  KeyW: [0, 1],
+  KeyS: [0, -1],
+  KeyA: [1, 0],
+  KeyD: [-1, 0],
+};
 
 function intentFor(e: KeyboardEvent): Intent | null {
   // ~ and ` by character too, for layouts where the key isn't on Backquote.
@@ -31,14 +42,6 @@ function intentFor(e: KeyboardEvent): Intent | null {
       return { type: "move", dir: "left" };
     case "ArrowRight":
       return { type: "move", dir: "right" };
-    case "KeyW":
-      return { type: "pan", dx: 0, dy: PAN };
-    case "KeyS":
-      return { type: "pan", dx: 0, dy: -PAN };
-    case "KeyA":
-      return { type: "pan", dx: PAN, dy: 0 };
-    case "KeyD":
-      return { type: "pan", dx: -PAN, dy: 0 };
     case "KeyQ":
       return { type: "hand", delta: -1 };
     case "KeyE":
@@ -66,6 +69,26 @@ function intentFor(e: KeyboardEvent): Intent | null {
 
 export function useKeyboard(): void {
   useEffect(() => {
+    // The pan keys held down, and the frame that pans for them.
+    const held = new Set<string>();
+    let frame = 0;
+    let last = 0;
+    const pan = (now: number) => {
+      const dt = Math.min(50, now - last);
+      last = now;
+      let x = 0;
+      let y = 0;
+      for (const code of held) {
+        x += PAN_KEYS[code]?.[0] ?? 0;
+        y += PAN_KEYS[code]?.[1] ?? 0;
+      }
+      if (x !== 0 || y !== 0)
+        dispatch({ type: "pan", dx: x * PAN_SPEED * dt, dy: y * PAN_SPEED * dt });
+      frame = held.size > 0 ? requestAnimationFrame(pan) : 0;
+    };
+    const release = (e: KeyboardEvent) => held.delete(e.code);
+    const releaseAll = () => held.clear();
+
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       // Typing never triggers game keys. Esc (the game menu) always works, and ~
@@ -77,6 +100,20 @@ export function useKeyboard(): void {
         if (target?.closest("textarea, [data-native-keys]")) return;
         if (target?.closest("input, select") && !debugKey) return;
       }
+      if (e.code in PAN_KEYS) {
+        e.preventDefault();
+        useUi.getState().setDevice("keyboard");
+        if (e.repeat || held.has(e.code)) return;
+        held.add(e.code);
+        // The first frame's worth goes at once, so the briefest tap still moves the map.
+        const [x, y] = PAN_KEYS[e.code] ?? [0, 0];
+        dispatch({ type: "pan", dx: x * PAN_SPEED * TAP_MS, dy: y * PAN_SPEED * TAP_MS });
+        if (frame === 0) {
+          last = performance.now();
+          frame = requestAnimationFrame(pan);
+        }
+        return;
+      }
       const intent = intentFor(e);
       if (!intent) return;
       e.preventDefault();
@@ -84,6 +121,14 @@ export function useKeyboard(): void {
       dispatch(intent);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keyup", release);
+    // A key let go while the window is elsewhere never says so.
+    window.addEventListener("blur", releaseAll);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", release);
+      window.removeEventListener("blur", releaseAll);
+      cancelAnimationFrame(frame);
+    };
   }, []);
 }

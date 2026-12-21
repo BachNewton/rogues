@@ -1,4 +1,4 @@
-/** UI-only state: camera, menus, cursor, panels and the input device in use. Never part of the game. */
+/** UI-only state: the camera at rest, menus, cursor, panels and the input device in use. Never part of the game. */
 import type { CellId, RogueId, Uid } from "@rogues/engine";
 import { create } from "zustand";
 import type { BuildComparison } from "../report/format.ts";
@@ -61,6 +61,11 @@ export interface LoadedReport {
 }
 
 export interface UiStore {
+  /**
+   * The map's camera as it last came to rest; null until the map is first
+   * shown. Only the camera controller (`ui/camera.ts`) sets it: everything
+   * that moves the map goes through there.
+   */
   camera: Camera | null;
   viewport: Bounds;
   menu: Menu;
@@ -100,7 +105,6 @@ export interface UiStore {
   /** The report being written; kept when the menu closes so nothing typed is lost. */
   reportDraft: { kind: ReportKind; text: string };
   loadedReport: LoadedReport | null;
-  setCamera(camera: Camera): void;
   setViewport(viewport: Bounds): void;
   openMenu(menu: Menu): void;
   closeMenu(): void;
@@ -151,7 +155,6 @@ export const useUi = create<UiStore>((set) => ({
   titleNotice: null,
   reportDraft: { kind: "bug", text: "" },
   loadedReport: null,
-  setCamera: (camera) => set({ camera }),
   setViewport: (viewport) => set({ viewport }),
   openMenu: (menu) => set({ menu, menuIndex: 0 }),
   closeMenu: () => set({ menu: null, menuIndex: 0 }),

@@ -615,6 +615,21 @@ const RESOLUTION: Example[] = [
     steps: [debug({ op: "forceDice", values: [1, 2] }), choose("spider", "pickLock:B1"), roll],
   },
   {
+    name: "result-keyboard",
+    about: "A result with the keyboard: Done highlighted, the default action, with its key",
+    setup: quiet(),
+    steps: [debug({ op: "forceDice", values: [6, 5] }), choose("spider", "pickLock:B1"), roll],
+    ui: { cursorVisible: true, device: "keyboard" },
+  },
+  {
+    name: "result-cursor-on-card",
+    about:
+      "A result while the cursor is on a card in hand: Enter acts on the card, so Done has no key",
+    setup: quiet(),
+    steps: [debug({ op: "forceDice", values: [6, 5] }), choose("spider", "pickLock:B1"), roll],
+    ui: (state) => ({ ...cursorOnHand("spider", "crowbar")(state), device: "keyboard" }),
+  },
+  {
     name: "choice",
     about: 'First Aid: "Treat whom?" with two wounded rogues',
     setup: quiet(),
@@ -960,7 +975,7 @@ const CORNER: Example[] = [
   },
 ];
 
-// ── Status, Alarm, Recent, the party ──────────────────────────────────────
+// ── Status, Alarm, the log, the party ─────────────────────────────────────
 
 const STATUS: Example[] = [
   { name: "turn", about: "Round 1, the rogues' turns", setup: quiet(), steps: [] },
@@ -982,18 +997,44 @@ const ALARM: Example[] = [
   },
 ];
 
-const RECENT: Example[] = [
-  { name: "start", about: "The game just started", setup: quiet(), steps: [] },
+const LOG: Example[] = [
   {
-    name: "busy",
-    about: "After a lock pick and a move",
+    name: "start",
+    about: "The game just started: round 1, Spider's turn",
+    setup: quiet(),
+    steps: [],
+  },
+  {
+    name: "turn",
+    about: "A boosted lock pick, a failed one and a move in Spider's turn",
     setup: quiet(),
     steps: [
+      ...give("spider", "good-luck-charm"),
+      debug({ op: "setGear", rogue: "spider", value: 10 }),
       debug({ op: "setLocks", cell: "B1", locks: 1 }),
-      debug({ op: "forceDice", values: [6, 6] }),
+      play("spider", "good-luck-charm"),
+      debug({ op: "forceDice", values: [1, 2] }),
       choose("spider", "pickLock:B1"),
       roll,
+      debug({ op: "forceDice", values: [5, 4] }),
+      choose("spider", "pickLock:B1"),
+      use("spider", "good-luck-charm"),
+      roll,
       choose("spider", "move:B2"),
+    ],
+  },
+  {
+    name: "rounds",
+    about:
+      "Into round 2: both turns, the threat phase with an encounter's test, and the next refresh",
+    setup: quiet(),
+    steps: [
+      debug({ op: "forceDice", values: [6, 5] }),
+      choose("spider", "pickLock:B1"),
+      roll,
+      ...endRound(["spider", "lydia"]),
+      debug({ op: "forceDice", values: [2, 3] }),
+      roll,
     ],
   },
   {
@@ -1104,6 +1145,44 @@ const ROGUE_MENU: Example[] = [
   },
 ];
 
+const ROGUE_PEEK: Example[] = [
+  {
+    name: "healthy",
+    about: "Spider at the start: full health, no status",
+    setup: quiet(),
+    steps: [],
+    rogue: "spider",
+  },
+  {
+    name: "hurt-hidden",
+    about: "Spider hidden from a guard, at 2 health, with Sprained Ankle in play",
+    setup: quiet(),
+    steps: [
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      debug({ op: "forceDice", values: [6, 6] }),
+      choose("spider", "hide"),
+      roll,
+      debug({ op: "setHealth", rogue: "spider", value: 2 }),
+      debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" }),
+    ],
+    rogue: "spider",
+  },
+  {
+    name: "with-barlo",
+    about: "Spider travelling with Barlo",
+    setup: quiet(),
+    steps: [
+      debug({ op: "placeRogue", rogue: "spider", cell: "A1" }),
+      debug({ op: "reveal", cell: "A1" }),
+      debug({ op: "forceDice", values: [6, 6] }),
+      choose("spider", "location:convince"),
+      (game) => pendingOption(game, "spider", "pick Will", (o) => /will/i.test(o.label)),
+      roll,
+    ],
+    rogue: "spider",
+  },
+];
+
 export const EXAMPLES = {
   Room: ROOM,
   ResolutionPanel: RESOLUTION,
@@ -1111,9 +1190,10 @@ export const EXAMPLES = {
   Corner: CORNER,
   Status: STATUS,
   Alarm: ALARM,
-  Recent: RECENT,
+  Log: LOG,
   Party: PARTY,
   RogueMenu: ROGUE_MENU,
+  RoguePeek: ROGUE_PEEK,
 } satisfies Record<string, Example[]>;
 
 export type ComponentName = keyof typeof EXAMPLES;

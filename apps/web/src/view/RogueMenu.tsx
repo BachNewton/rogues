@@ -2,16 +2,21 @@
  * A rogue's menu, opened from their party frame: what the frame doesn't show
  * (their classes, stats and ability, and what each injury does), and what can
  * be done from it. Health, gear, status and turn stay on the frame alone. A pure view: it
- * draws only its props, which `rogueMenuData` derives from a scene.
+ * draws only its props, which `rogueMenuData` derives from a scene. Its head,
+ * who the rogue is (`RogueDetailsView`), is also what their token's hover card
+ * shows (`RoguePeek.tsx`).
  */
 import {
+  type GameState,
   getCardDef,
   getRogueDef,
   injuriesOf,
   type RogueId,
+  type RogueState,
   STATS,
   type Stat,
 } from "@rogues/engine";
+import type { ReactNode } from "react";
 import { canView } from "../game/describe.ts";
 import { Glyph } from "./Glyph.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
@@ -55,19 +60,45 @@ export function StatsView({ stats }: { stats: Record<Stat, number> }) {
   );
 }
 
-export interface RogueMenuData {
+/** Who a rogue is: what their menu's head and their token's hover card both show. */
+export interface RogueDetails {
   badge: RogueBadge;
   /** Dead or escaped rogues are greyed, as on their frame. */
   status: "active" | "dead" | "escaped";
   title: string;
   /** "Mastermind / Brute". */
   classes: string;
-  /** Its frame's place in the party, so the menu sits beside it. */
-  slot: number;
   stats: Record<Stat, number>;
   ability: string;
   /** Each injury in play, with what it does now that it's in play. */
   injuries: { name: string; text: string }[];
+}
+
+export function rogueDetails(state: GameState, r: RogueState): RogueDetails {
+  const def = getRogueDef(r.defId);
+  return {
+    badge: rogueBadge(r),
+    status: r.status,
+    title: def.title,
+    classes: def.classes.map(className).join(" / "),
+    stats: def.stats,
+    ability: def.ability,
+    injuries:
+      r.status === "active"
+        ? injuriesOf(state, r.id).map((c) => {
+            const card = state.cards[c.uid];
+            const cardDef = card ? getCardDef(card.defId) : null;
+            // The engine already put it into play: say only what it does now.
+            const text = (cardDef?.text ?? "").replace(/^Injury — Put [^.]+ into play\. /, "");
+            return { name: cardDef?.name ?? "Injury", text };
+          })
+        : [],
+  };
+}
+
+export interface RogueMenuData extends RogueDetails {
+  /** Its frame's place in the party, so the menu sits beside it. */
+  slot: number;
   /** Bringing this rogue on screen, for one the player holds: with the key that does it in one press ([ or ]), if one does. */
   switchTo: { key: string | null } | null;
   /** Centring the map on the rogue: they're on it. */
@@ -92,7 +123,6 @@ export function rogueMenuData(
   const slot = state.rogues.findIndex((r) => r.id === rogue);
   const r = state.rogues[slot];
   if (!r) return null;
-  const def = getRogueDef(r.defId);
   let switchTo: RogueMenuData["switchTo"] = null;
   if (r.id !== viewed && canView(state, seats, r.id)) {
     // As [ and ] step: through the rogues that can come on screen, in seat order.
@@ -105,27 +135,44 @@ export function rogueMenuData(
     const key = !keyboard || from < 0 ? null : at(1) === r.id ? "]" : at(-1) === r.id ? "[" : null;
     switchTo = { key };
   }
-  return {
-    badge: rogueBadge(r),
-    status: r.status,
-    title: def.title,
-    classes: def.classes.map(className).join(" / "),
-    slot,
-    stats: def.stats,
-    ability: def.ability,
-    injuries:
-      r.status === "active"
-        ? injuriesOf(state, r.id).map((c) => {
-            const card = state.cards[c.uid];
-            const cardDef = card ? getCardDef(card.defId) : null;
-            // The engine already put it into play: say only what it does now.
-            const text = (cardDef?.text ?? "").replace(/^Injury — Put [^.]+ into play\. /, "");
-            return { name: cardDef?.name ?? "Injury", text };
-          })
-        : [],
-    switchTo,
-    showOnMap: r.location !== null,
-  };
+  return { ...rogueDetails(state, r), slot, switchTo, showOnMap: r.location !== null };
+}
+
+/**
+ * Who a rogue is: their token, name and title, their classes, their four
+ * stats, their ability and what each injury in play does. `children` sit under
+ * the classes, for what the hover card adds.
+ */
+export function RogueDetailsView({
+  rogue,
+  children,
+}: {
+  rogue: RogueDetails;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="r-menu-head">
+      <span className="r-menu-title">
+        <RogueName who={rogue.badge} />
+        <span className="r-rogue-menu-title">{rogue.title}</span>
+      </span>
+      <span className="r-muted">{rogue.classes}</span>
+      {children}
+      <StatsView stats={rogue.stats} />
+      <span className="r-menu-text">{rogue.ability}</span>
+      {rogue.injuries.map((injury, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: two copies of one injury share a name
+        <span key={i} className="r-menu-text r-rogue-menu-mark" data-kind="injury">
+          <span className="r-rogue-menu-icon">
+            <Glyph name="injury" />
+          </span>
+          <span>
+            <strong>{injury.name}.</strong> {injury.text}
+          </span>
+        </span>
+      ))}
+    </div>
+  );
 }
 
 /** Beside the rogue's frame, in the party. */
@@ -150,26 +197,7 @@ export function RogueMenuView({
       aria-label={menu.badge.name}
       style={{ "--slot": menu.slot } as React.CSSProperties}
     >
-      <div className="r-menu-head">
-        <span className="r-menu-title">
-          <RogueName who={menu.badge} />
-          <span className="r-rogue-menu-title">{menu.title}</span>
-        </span>
-        <span className="r-muted">{menu.classes}</span>
-        <StatsView stats={menu.stats} />
-        <span className="r-menu-text">{menu.ability}</span>
-        {menu.injuries.map((injury, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: two copies of one injury share a name
-          <span key={i} className="r-menu-text r-rogue-menu-mark" data-kind="injury">
-            <span className="r-rogue-menu-icon">
-              <Glyph name="injury" />
-            </span>
-            <span>
-              <strong>{injury.name}.</strong> {injury.text}
-            </span>
-          </span>
-        ))}
-      </div>
+      <RogueDetailsView rogue={menu} />
       {menu.switchTo && (
         <button
           type="button"

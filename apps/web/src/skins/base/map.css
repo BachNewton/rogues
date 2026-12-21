@@ -13,11 +13,20 @@
   cursor: grabbing;
 }
 
+/*
+ * The map layer: rooms, links and pieces sit in it in world coordinates, and
+ * the camera controller (ui/camera.ts) writes its transform. While the map
+ * moves, the browser keeps the layer as drawn and slides and scales that, and
+ * draws it sharp again when it comes to rest.
+ */
 .r-world {
   position: absolute;
   left: 0;
   top: 0;
   transform-origin: 0 0;
+}
+.r-map[data-moving="true"] > .r-world {
+  will-change: transform;
 }
 
 .r-link {

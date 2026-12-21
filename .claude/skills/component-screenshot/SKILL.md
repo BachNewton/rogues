@@ -1,6 +1,6 @@
 ---
 name: component-screenshot
-description: Render one Rogues UI component (a Room, the Resolution panel, the hand, the left column, status, Alarm, Recent, the party, a rogue's menu) alone, in a named example state run through the real engine, and screenshot it to show in the chat. Use when asked to show, review or screenshot a component or a state of one, to compare skins, or to add an example state for a component.
+description: Render one Rogues UI component (a Room, the Resolution panel, the hand, the left column, status, Alarm, the log, the party, a rogue's menu, a rogue's hover card) alone, in a named example state run through the real engine, and screenshot it to show in the chat. Use when asked to show, review or screenshot a component or a state of one, to compare skins, or to add an example state for a component.
 ---
 
 # Screenshot a component in isolation
@@ -40,8 +40,8 @@ skill first), never the user's own Chrome.
    says what the image shows. Then, in each tab:
    - `resize_window` to the size the index lists for that component. Keep it
      landscape and over 500px tall, or the HUD switches to its phone layout. The
-     hand and the Resolution panel need about 1280px of width and Recent about
-     800px of height, because their sizes come from the window, as in the game.
+     hand and the Resolution panel need about 1280px of width, because their
+     sizes come from the window, as in the game.
    - Check it rendered: `get_page_text`. A refused example or a wrong name shows
      an error instead of the view.
 4. **Capture them all in one `browser_batch`** that holds nothing but one

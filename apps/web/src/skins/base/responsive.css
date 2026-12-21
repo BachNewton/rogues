@@ -25,13 +25,19 @@
     align-items: center;
     gap: 4px 12px;
   }
-  .r-recent {
-    display: none;
-  }
   .r-alarm {
     top: 64px;
     left: var(--r-edge);
     right: auto;
+  }
+  /* The log's button sits beside the Alarm, and its panel comes in over the party. */
+  .r-log-button {
+    top: calc(64px + (var(--r-alarm-h) - var(--r-log-button-h)) / 2);
+  }
+  .r-log {
+    z-index: 19;
+    top: 130px;
+    bottom: calc(var(--r-band) + 12px);
   }
   .r-party {
     top: 130px;
@@ -111,8 +117,15 @@
     font-size: 12px;
     gap: 2px;
   }
-  .r-recent {
-    display: none;
+  /* The log's button sits left of the Alarm, and its panel comes in over the party. */
+  .r-log-button {
+    top: 8px;
+    right: calc(var(--r-edge) + 200px);
+  }
+  .r-log {
+    z-index: 19;
+    top: 58px;
+    bottom: calc(var(--r-band) + 8px);
   }
   .r-seg {
     width: 5px;

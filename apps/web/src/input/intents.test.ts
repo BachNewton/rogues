@@ -1,0 +1,106 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { findExample, runExample } from "../dev/examples.ts";
+import { showGame, useGame } from "../game/store.ts";
+import { useUi } from "../ui/store.ts";
+import { dispatch } from "./intents.ts";
+
+// The online link, which the game menu's items reach, listens for the browser's network events as it loads.
+vi.hoisted(() => {
+  const listens = { addEventListener() {} };
+  vi.stubGlobal("window", listens);
+  vi.stubGlobal("document", listens);
+});
+
+/** Puts an example's game on screen, as one in play: the player holds every rogue. */
+function show(name: string): void {
+  const example = findExample("ResolutionPanel", name);
+  if (!example) throw new Error("No example");
+  const { game, scene } = runExample(example);
+  showGame(game, scene.lastResult);
+  useGame.setState({ source: "replay" });
+}
+
+/** A game whose last answer resolved a test: its result is in the Resolution panel. */
+function withResult(): void {
+  show("success");
+}
+
+describe("a finished test's result", () => {
+  beforeEach(() => {
+    withResult();
+    useUi.setState({ menu: null, cursor: { zone: "map", cell: "B1" }, cursorVisible: true });
+  });
+
+  it("is put away by confirm, its Done, before the room under the cursor opens its menu", () => {
+    expect(useGame.getState().lastResult).not.toBeNull();
+    dispatch({ type: "confirm" });
+    expect(useGame.getState().lastResult).toBeNull();
+    expect(useUi.getState().menu).toBeNull();
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().menu).toEqual({ kind: "cell", cell: "B1" });
+  });
+
+  it("is put away by back", () => {
+    dispatch({ type: "back" });
+    expect(useGame.getState().lastResult).toBeNull();
+  });
+
+  it("stays while the cursor moves over the map", () => {
+    dispatch({ type: "move", dir: "right" });
+    expect(useGame.getState().lastResult).not.toBeNull();
+  });
+});
+
+describe("the log, open while the game is played", () => {
+  beforeEach(() => {
+    withResult();
+    useUi.setState({
+      menu: null,
+      logOpen: true,
+      cursor: { zone: "map", cell: "B1" },
+      cursorVisible: true,
+    });
+  });
+
+  it("lets every other intent through", () => {
+    dispatch({ type: "move", dir: "right" });
+    expect(useUi.getState().cursor).not.toEqual({ zone: "map", cell: "B1" });
+    dispatch({ type: "confirm" });
+    expect(useGame.getState().lastResult).toBeNull();
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().menu?.kind).toBe("cell");
+    expect(useUi.getState().logOpen).toBe(true);
+  });
+
+  it("is closed by back only once back has nothing else to close or put away", () => {
+    useUi.getState().openMenu({ kind: "cell", cell: "B1" });
+    dispatch({ type: "back" });
+    expect(useUi.getState().menu).toBeNull();
+    expect(useUi.getState().logOpen).toBe(true);
+    dispatch({ type: "back" });
+    expect(useGame.getState().lastResult).toBeNull();
+    expect(useUi.getState().logOpen).toBe(true);
+    dispatch({ type: "back" });
+    expect(useUi.getState().logOpen).toBe(false);
+  });
+
+  it("is opened and closed by its own key, whatever else is open", () => {
+    dispatch({ type: "log" });
+    expect(useUi.getState().logOpen).toBe(false);
+    useUi.getState().openMenu({ kind: "cell", cell: "B1" });
+    dispatch({ type: "log" });
+    expect(useUi.getState().logOpen).toBe(true);
+    expect(useUi.getState().menu?.kind).toBe("cell");
+  });
+
+  it("is closed by back while a test waits, once the cursor is off the cards", () => {
+    show("test");
+    useUi.setState({ logOpen: true, cursor: { zone: "hand", index: 0 } });
+    dispatch({ type: "back" });
+    expect(useUi.getState().cursor.zone).toBe("map");
+    expect(useUi.getState().logOpen).toBe(true);
+    dispatch({ type: "back" });
+    expect(useUi.getState().logOpen).toBe(false);
+    expect(useGame.getState().state.pending?.kind).toBe("test");
+  });
+});
