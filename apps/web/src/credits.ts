@@ -33,6 +33,13 @@ export const ART: ArtCredit[] = [
     url: "https://github.com/dharmatype/Bebas-Neue",
   },
   {
+    name: "Lucide",
+    what: "The report button's bug icon",
+    author: "Lucide Icons and Contributors",
+    licence: "ISC",
+    url: "https://lucide.dev/icons/bug",
+  },
+  {
     name: "game-icons.net",
     what: "Card icons and interface glyphs",
     author: "Lorc, Delapouite and Carl Olsen",

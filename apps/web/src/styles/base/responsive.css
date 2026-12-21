@@ -39,6 +39,12 @@
     flex: none;
     width: 190px;
   }
+  /* The strip scrolls sideways here, so nothing in it gives way. */
+  .r-strip-steps,
+  .r-strip-end,
+  .r-round {
+    flex: none;
+  }
   /* The log has no room closed; opened, it takes what's left of the column. */
   .r-log[data-open="false"] {
     flex: none;
@@ -101,6 +107,11 @@
     padding-bottom: 5px;
     overflow-x: auto;
     scrollbar-width: none;
+  }
+  .r-strip-steps,
+  .r-strip-end,
+  .r-round {
+    flex: none;
   }
   .r-round-n {
     font-size: 18px;

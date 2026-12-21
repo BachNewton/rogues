@@ -184,15 +184,13 @@ const PATHS = {
       {...STROKE}
     />
   ),
-  /** A bug to report: a beetle, seen from above. */
+  /** A bug to report: Lucide's bug icon (ISC), drawn as Lucide draws it. */
   bug: (
-    <>
-      <path d="M12 7.500a4.500 4.500 0 0 1 4.500 4.500v3a4.500 4.500 0 0 1-9 0v-3A4.500 4.500 0 0 1 12 7.500Z" />
-      <path
-        d="M9.500 6.500 8 4M14.500 6.500 16 4M7.500 11H4M7.500 15H4M16.500 11H20M16.500 15H20M9 19.500 7.500 21.500M15 19.500l1.500 2"
-        {...STROKE}
-      />
-    </>
+    <path
+      d="M12 20v-9M14 7a4 4 0 0 1 4 4v3a6 6 0 0 1-12 0v-3a4 4 0 0 1 4-4zM14.12 3.88 16 2M21 21a4 4 0 0 0-3.81-4M21 5a4 4 0 0 1-3.55 3.97M22 13h-4M3 21a4 4 0 0 1 3.81-4M3 5a4 4 0 0 0 3.55 3.97M6 13H2M8 2l1.88 1.88M9 7.13V6a3 3 0 1 1 6 0v1.13"
+      {...STROKE}
+      strokeWidth={2}
+    />
   ),
   /** The game menu, on a touch screen. */
   menu: <path d="M4 6.5h16M4 12h16M4 17.5h16" {...STROKE} />,

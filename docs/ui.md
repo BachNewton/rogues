@@ -131,15 +131,18 @@ camera asks the page where the strip, the column and the band are
 (`ui/freeArea.ts`), so their sizes are set in one place.
 
 **The map is the whole screen, and the HUD lies over it.** The strip and the
-band are glass: the map goes on under them, edge to edge, and shows through
-clearly. The frost is very slight, a light blur and a faint darkening, there
+band are glass, the strip's steps included: the map goes on under them, edge
+to edge, and shows through clearly. The frost is very slight, a light blur and a faint darkening, there
 only to give the text over it a little contrast. A room dragged under the
 band is still there, plain to see behind the cards. The "now" box and the log are solid panels on the map, since they are
 read closely. Nothing in the HUD is drawn again while the map moves: the
 browser only composites the map under the glass.
 
 **The round strip** (`view/Round.tsx`) lays the round out left to right in the
-order it happens, so what comes next is always to the right:
+order it happens, so what comes next is always to the right. The round's
+number is at the strip's left edge and the threat phase at its right edge;
+the steps between them are centred on the screen, and narrow only when the
+strip is full:
 
 - the round's number;
 - **Refresh**; in round 1 **Opening hands**, which takes its place (see
@@ -158,8 +161,9 @@ what it did where that fits ("Drew a card, +1 gear", "2 cards replaced",
 "Nothing to resolve"). A step still to come is plain. The order of play and where it stands come from
 the engine (`roundProgress`, `turnState`, `threatSummary`); what a finished
 step did is read back from the log (`game/round.ts`). Steps keep their widths:
-on a wide screen the strip has room to spare at its right, and with four
-rogues their steps narrow, the health bar giving way first.
+on a wide screen the strip has room to spare either side of the centred
+steps, and with four rogues their steps narrow, the health bar giving way
+first.
 
 **The band** (`view/Band.tsx`) holds one rogue's things, the rogue on screen's,
 left to right: their discard pile; their cards in play, under **In play**; a
@@ -846,7 +850,8 @@ the glow behind the mark (`--r-brand-glow`), and a steel for small capitals
 Icons come from [game-icons.net](https://game-icons.net) (CC BY 3.0: free, with
 credit to each icon's author in the credits). Code names an icon by what it
 means (`defense`, `recharge`, `attack`, `lock`). The few interface glyphs are
-drawn in `apps/web/src/view/Glyph.tsx` in the text colour.
+drawn in `apps/web/src/view/Glyph.tsx` in the text colour. The report button's
+bug is [Lucide](https://lucide.dev/icons/bug)'s (ISC), credited with the rest.
 
 ## Rogues on screen
 

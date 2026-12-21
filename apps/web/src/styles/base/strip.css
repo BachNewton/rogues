@@ -4,7 +4,11 @@
  * A bar the full width of the screen, of glass: the map fills the screen and
  * shows through it, frosted only a little, so the strip reads as laid over
  * the map. Its steps run left to right in the order they happen, so what comes
- * next is always to the right. It has one size whatever the round holds.
+ * next is always to the right: the round's number at the left edge, the
+ * threat phase at the right edge, and the steps between them centred on the
+ * screen. The two ends take equal shares of what the middle leaves, which is
+ * what centres it; with no room to spare they shrink to their least, and the
+ * middle's steps narrow. It has one size whatever the round holds.
  */
 .r-strip {
   z-index: 18;
@@ -23,9 +27,22 @@
   border-bottom: var(--r-glass-edge);
   font-size: 12px;
 }
+.r-strip-steps {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+.r-strip-end {
+  flex: 1 1 0;
+  min-width: 236px;
+  display: flex;
+  justify-content: flex-end;
+}
 .r-round {
-  flex: none;
-  width: 58px;
+  flex: 1 1 0;
+  min-width: 58px;
   margin: 0;
   padding: 0;
   display: flex;
@@ -59,7 +76,11 @@ button.r-round {
   color: var(--r-muted);
 }
 
-/* A step: plain while it's to come, lit while it's happening, quieter once it's done. */
+/*
+ * A step: plain while it's to come, lit while it's happening, quieter once
+ * it's done. Steps are glass too, a shade more than the bar they sit on, so
+ * the map shows through the whole strip and each step still reads as a box.
+ */
 .r-step {
   box-sizing: border-box;
   min-width: 0;
@@ -71,7 +92,7 @@ button.r-round {
   gap: 3px;
   border: var(--r-panel-border);
   border-radius: var(--r-panel-radius);
-  background: var(--r-panel-bg);
+  background: color-mix(in srgb, var(--r-panel-bg) 42%, transparent);
   color: var(--r-muted);
   text-align: left;
   transition:
@@ -79,13 +100,13 @@ button.r-round {
     border-color calc(200 * var(--r-ms)) ease;
 }
 .r-step[data-step="now"] {
-  background: var(--r-hover);
+  background: color-mix(in srgb, var(--r-hover) 62%, transparent);
   border-color: var(--r-fg);
   box-shadow: 0 0 0 1px var(--r-fg);
   color: var(--r-fg);
 }
 .r-step[data-step="done"] {
-  background: color-mix(in srgb, var(--r-panel-bg) 45%, var(--r-bg));
+  background: color-mix(in srgb, var(--r-bg) 28%, transparent);
 }
 .r-step-name {
   font-weight: 600;
@@ -98,12 +119,15 @@ button.r-round {
   font-size: 11px;
   line-height: 1.25;
 }
+/* The middle's steps have their widths as widths, so the middle is as wide as they are; they narrow only when the strip is full. */
 .r-step[data-kind="refresh"] {
-  flex: 0 1 176px;
+  flex: 0 1 auto;
+  width: 176px;
   min-width: 92px;
 }
 .r-step[data-kind="phaseEnd"] {
-  flex: 0 1 150px;
+  flex: 0 1 auto;
+  width: 150px;
   min-width: 88px;
 }
 
@@ -114,9 +138,9 @@ button.r-round {
  */
 .r-step-slot {
   position: relative;
-  flex: 1 1 250px;
+  flex: 0 1 auto;
+  width: 250px;
   min-width: 150px;
-  max-width: 250px;
   display: flex;
 }
 .r-frame {
@@ -304,7 +328,7 @@ button.r-round {
  */
 .r-step[data-kind="threat"] {
   flex: 1 1 300px;
-  min-width: 236px;
+  min-width: 0;
   max-width: 440px;
   gap: 5px;
 }

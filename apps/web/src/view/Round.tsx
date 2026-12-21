@@ -1,6 +1,7 @@
 /**
- * The round, across the top of the screen: the round's number, then its steps
- * left to right in the order they happen. Refresh (in round 1, the opening
+ * The round, across the top of the screen: the round's number at the left
+ * edge, the threat phase at the right, and between them, centred on the
+ * screen, the round's other steps, all left to right in the order they happen. Refresh (in round 1, the opening
  * hands in its place); a step per rogue in seat
  * order, which is that rogue's frame (`Party.tsx`); the end of the player
  * phase; and the threat phase, which carries the Alarm, a count of the
@@ -165,37 +166,41 @@ export function RoundView({
       ) : (
         <div className="r-round">{number}</div>
       )}
-      <PlainStep kind="refresh" name={round.refresh.name} step={round.refresh} />
-      {round.rogues.map((m) => (
-        <div key={m.id} className="r-step-slot">
-          <FrameView m={m} {...(onSelect ? { onSelect } : {})} />
-          {menu?.rogue === m.id && menu.view}
+      <div className="r-strip-steps">
+        <PlainStep kind="refresh" name={round.refresh.name} step={round.refresh} />
+        {round.rogues.map((m) => (
+          <div key={m.id} className="r-step-slot">
+            <FrameView m={m} {...(onSelect ? { onSelect } : {})} />
+            {menu?.rogue === m.id && menu.view}
+          </div>
+        ))}
+        <PlainStep kind="phaseEnd" name="Phase end" step={round.phaseEnd} />
+      </div>
+      <div className="r-strip-end">
+        <div
+          className="r-step"
+          data-kind="threat"
+          data-step={threat.status}
+          aria-current={threat.status === "now" ? "step" : undefined}
+        >
+          <span className="r-threat-head">
+            <span className="r-step-name">Alarm {threat.alarm.level}</span>
+            <span className="r-step-note">{threat.enemies}</span>
+          </span>
+          <AlarmMeter alarm={threat.alarm} />
+          <span className="r-threat-steps">
+            {threat.steps.map((s) => (
+              <span
+                key={s.id}
+                className="r-threat-step"
+                data-step={s.status}
+                aria-current={s.status === "now" ? "step" : undefined}
+              >
+                {s.label}
+              </span>
+            ))}
+          </span>
         </div>
-      ))}
-      <PlainStep kind="phaseEnd" name="Phase end" step={round.phaseEnd} />
-      <div
-        className="r-step"
-        data-kind="threat"
-        data-step={threat.status}
-        aria-current={threat.status === "now" ? "step" : undefined}
-      >
-        <span className="r-threat-head">
-          <span className="r-step-name">Alarm {threat.alarm.level}</span>
-          <span className="r-step-note">{threat.enemies}</span>
-        </span>
-        <AlarmMeter alarm={threat.alarm} />
-        <span className="r-threat-steps">
-          {threat.steps.map((s) => (
-            <span
-              key={s.id}
-              className="r-threat-step"
-              data-step={s.status}
-              aria-current={s.status === "now" ? "step" : undefined}
-            >
-              {s.label}
-            </span>
-          ))}
-        </span>
       </div>
     </section>
   );
