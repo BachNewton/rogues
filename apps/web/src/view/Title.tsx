@@ -2,6 +2,8 @@
  * The title screen: what the page opens on when its address names no room.
  * New game makes a room; Join a game lists the rooms there are.
  */
+import { Fragment } from "react";
+import { PEOPLE } from "../credits.ts";
 import { newGame } from "../ui/rooms.ts";
 import { useUi } from "../ui/store.ts";
 import { Mark, Wordmark } from "./Brand.tsx";
@@ -78,6 +80,18 @@ export function Title() {
           </>
         )}
       </div>
+      {/* Who made the game, under the panel, each credit set off by the game's pip. */}
+      <footer className="r-title-credits">
+        {PEOPLE.map((person, i) => (
+          <Fragment key={person.role}>
+            {i > 0 && <Mark className="r-title-pip" />}
+            <span className="r-title-credit">
+              <span className="r-title-role r-muted">{person.role}</span>
+              <span className="r-title-who">{person.name}</span>
+            </span>
+          </Fragment>
+        ))}
+      </footer>
     </main>
   );
 }

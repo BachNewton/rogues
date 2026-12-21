@@ -612,6 +612,10 @@ opened by a click, it starts with none focused. Its actions:
 
 With no room in its address, the page opens on the title screen: the game's
 name over two choices. Up and down move between them and confirm picks one.
+Under the panel is who made the game: its designer, its engineer and the
+studio, each role in small capitals over the name, with the game's pip between
+them. The names are the people in `apps/web/src/credits.ts`, which the game
+menu's Credits lists in full.
 
 - **New game** makes a game and goes to it, with its maker holding every rogue.
   A game is always in a room: one player holding every rogue is how it's played

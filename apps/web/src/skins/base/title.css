@@ -4,8 +4,39 @@
   position: absolute;
   inset: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 22px;
+}
+/* Who made the game: a row of credits under the panel, a pip between each. */
+.r-title-credits {
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 18px;
+}
+.r-title-credit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  text-align: center;
+}
+.r-title-role {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.r-title-who {
+  font-size: 14px;
+}
+.r-title-pip {
+  flex: none;
+  width: 14px;
+  height: 14px;
 }
 /* Sized as the game menu is, so the list of games reads the same here as any menu's list. */
 .r-title-panel {
