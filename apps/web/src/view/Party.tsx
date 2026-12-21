@@ -19,8 +19,11 @@ import type { Scene } from "./scene.ts";
 const LOW_HEALTH = 2;
 /** Actions in a turn: one pip each on the acting rogue's frame. */
 const ACTIONS = 4;
-/** Players' names show beside the rogue's while they fit in this many characters; past it, a count. */
-const NAMES_FIT = 10;
+/** A player's name shows beside the rogue's while it fits in this many characters; past it, an icon. */
+const NAME_FITS = 10;
+
+/** Who plays a rogue: this player, another by name, or nobody yet. */
+export type Holder = { kind: "you" } | { kind: "player"; name: string } | { kind: "open" };
 
 export interface PartyMember extends RogueBadge {
   status: RogueState["status"];
@@ -35,17 +38,25 @@ export interface PartyMember extends RogueBadge {
   actionsLeft: number;
   /** This rogue's hand, sheet and table are on screen. */
   viewing: boolean;
-  /** Online: the rogue this player sits as. */
-  you: boolean;
-  /** Online: who else plays this rogue, by name. */
-  players: string[];
+  /**
+   * Who holds this rogue's seat, where it says something: null when the
+   * player holds every rogue, or when who is in the room isn't known.
+   */
+  holder: Holder | null;
   /** Their menu is open. */
   open: boolean;
 }
 
+function holderOf({ state, seats, online }: Scene, rogue: RogueId): Holder | null {
+  if (!online || seats.length === state.rogues.length) return null;
+  if (seats.includes(rogue)) return { kind: "you" };
+  const player = online.players.find((p) => p.seats.includes(rogue));
+  return player ? { kind: "player", name: player.name.trim() || "Someone" } : { kind: "open" };
+}
+
 /** Every rogue, in seat order. */
 export function partyData(scene: Scene, viewed: RogueId | null): PartyMember[] {
-  const { state, seat, online } = scene;
+  const { state } = scene;
   return state.rogues.map((r) => ({
     ...rogueBadge(r),
     status: r.status,
@@ -61,11 +72,7 @@ export function partyData(scene: Scene, viewed: RogueId | null): PartyMember[] {
     turn: turnState(state, r.id),
     actionsLeft: r.actionsLeft,
     viewing: r.id === viewed,
-    you: online !== null && r.id === seat,
-    players:
-      online === null || r.id === seat
-        ? []
-        : online.players.filter((p) => p.seat === r.id && p.name !== "").map((p) => p.name),
+    holder: holderOf(scene, r.id),
     open: scene.ui.menu?.kind === "rogue" && scene.ui.menu.rogue === r.id,
   }));
 }
@@ -83,10 +90,14 @@ function describe(m: PartyMember): string {
     bits.push(...m.injuries);
     if (m.withBarlo) bits.push("with Barlo");
   }
-  if (m.you) bits.push("your seat");
-  if (m.players.length > 0) bits.push(`played by ${m.players.join(", ")}`);
+  if (m.holder?.kind === "you") bits.push("your seat");
+  if (m.holder?.kind === "player") bits.push(`played by ${m.holder.name}`);
+  if (m.holder?.kind === "open") bits.push(OPEN_SEAT);
   return `${m.name}: ${bits.join(", ")}`;
 }
+
+/** What an open seat's frame says in full. */
+const OPEN_SEAT = "no player: the game waits for someone to take this seat";
 
 /** A status mark: its icon, with its name as the tooltip. */
 function Mark({ glyph, label, kind }: { glyph: GlyphName; label: string; kind: string }) {
@@ -100,21 +111,20 @@ function Mark({ glyph, label, kind }: { glyph: GlyphName; label: string; kind: s
 function Frame({ m, onSelect }: { m: PartyMember; onSelect?: (rogue: RogueId) => void }) {
   const label = describe(m);
   const out = m.status !== "active";
-  const names = m.players.join(", ");
   const body = (
     <>
       <span className="r-frame-head">
         <RogueName who={m} />
-        {m.you && <span className="r-frame-you">You</span>}
-        {m.players.length > 0 &&
-          (m.players.length === 1 && names.length <= NAMES_FIT ? (
-            <span className="r-frame-players">{names}</span>
+        {m.holder?.kind === "you" && <span className="r-frame-you">You</span>}
+        {m.holder?.kind === "player" &&
+          (m.holder.name.length <= NAME_FITS ? (
+            <span className="r-frame-players">{m.holder.name}</span>
           ) : (
-            <span className="r-frame-players" title={names}>
+            <span className="r-frame-players" title={m.holder.name}>
               <Glyph name="player" />
-              {m.players.length}
             </span>
           ))}
+        {m.holder?.kind === "open" && <span className="r-frame-open">No player</span>}
         <span className="r-frame-marks">
           {!out && m.hidden && <Mark glyph="hidden" kind="hidden" label="Hidden" />}
           {!out &&
@@ -181,6 +191,7 @@ function Frame({ m, onSelect }: { m: PartyMember; onSelect?: (rogue: RogueId) =>
       data-viewing={m.viewing}
       data-low={m.status === "active" && m.health <= LOW_HEALTH}
       data-open={m.open}
+      data-seat={m.holder?.kind}
       aria-haspopup="menu"
       aria-expanded={m.open}
       aria-label={label}

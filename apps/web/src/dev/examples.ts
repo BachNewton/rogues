@@ -37,8 +37,11 @@ export interface Example {
   cell?: CellId;
   /** For the hand and the left column: whose. Unset, the rogue on screen. */
   rogue?: RogueId;
-  /** An online game: the seat this player sits as (null: watching) and who is in the room. Unset, hotseat. */
-  online?: { seat: RogueId | null; players: ScenePlayer[] };
+  /**
+   * The game's room: the rogues this player holds (none: watching) and who
+   * else is in it. Unset, a game with no room, whose viewer holds every rogue.
+   */
+  online?: { seats: RogueId[]; players: ScenePlayer[] };
 }
 
 // ── Running an example ───────────────────────────────────────────────────────
@@ -69,7 +72,7 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
       state,
       lastResult,
       ui: { ...RESTING_UI, ...ui },
-      seat: online?.seat ?? null,
+      seats: online?.seats ?? state.rogues.map((r) => r.id),
       online: online ? { players: online.players } : null,
     },
   };
@@ -1048,17 +1051,18 @@ const PARTY: Example[] = [
     ],
   },
   {
-    name: "online-seat",
-    about: "Online, seated as Lydia while Spider acts; Alex plays Spider",
+    name: "seats",
+    about: "Holding Lydia while Spider acts; Alex plays Spider",
     setup: quiet(),
     steps: [],
-    online: {
-      seat: "lydia",
-      players: [
-        { name: "Alex", seat: "spider" },
-        { name: "Sarah", seat: "lydia" },
-      ],
-    },
+    online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
+  },
+  {
+    name: "open-seat",
+    about: "Holding Spider; nobody plays Lydia, so her frame says the seat is open",
+    setup: quiet(),
+    steps: [],
+    online: { seats: ["spider"], players: [{ name: "Sarah", seats: [] }] },
   },
 ];
 
@@ -1078,18 +1082,12 @@ const ROGUE_MENU: Example[] = [
     ui: { menu: { kind: "rogue", rogue: "falo" } },
   },
   {
-    name: "online",
-    about: "Online, seated as Lydia: Spider's menu has nothing to switch",
+    name: "not-held",
+    about: "Holding Lydia: the menu of Spider, whom Alex plays, has nothing to switch",
     setup: quiet(),
     steps: [],
     ui: { menu: { kind: "rogue", rogue: "spider" } },
-    online: {
-      seat: "lydia",
-      players: [
-        { name: "Alex", seat: "spider" },
-        { name: "Sarah", seat: "lydia" },
-      ],
-    },
+    online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
   },
 ];
 

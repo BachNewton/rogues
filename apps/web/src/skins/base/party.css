@@ -49,7 +49,7 @@
     0 0 0 1px var(--r-fg),
     var(--r-panel-shadow);
 }
-/* The rogue on screen (hotseat: the one picked; online: the seat): a ring in the focus colour. */
+/* The rogue on screen, one the player holds: a ring in the focus colour. */
 .r-frame[data-viewing="true"] {
   background: var(--r-selected);
   outline: 2px solid var(--r-focus);
@@ -102,6 +102,16 @@
   gap: 2px;
   font-size: 11.5px;
   color: var(--r-muted);
+}
+/* A seat nobody holds: the game waits there, so it reads as a warning. */
+.r-frame-open {
+  padding: 0 5px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--r-danger);
+  color: var(--r-danger);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 16px;
 }
 .r-frame-marks {
   margin-left: auto;

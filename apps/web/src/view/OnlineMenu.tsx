@@ -1,12 +1,13 @@
-/** The game menu's online screens: Multiplayer, the list of games to join, and choosing a seat. */
+/** The screens about a game's room: the list of games to join, and who plays which rogue in this one. */
 import { getRogueDef, type RogueId } from "@rogues/engine";
 import type { Player, RoomSummary } from "@rogues/server/protocol";
 import { useCallback, useEffect, useState } from "react";
 import { useGame } from "../game/store.ts";
 import { listRooms } from "../net/api.ts";
-import { joinOnline, leaveOnline, setName, setSeat, useOnline } from "../net/online.ts";
-import { useUi } from "../ui/store.ts";
-import { host } from "../ui/systemMenu.ts";
+import { announceName, holdSeats, setName, useOnline } from "../net/online.ts";
+import { joinGame } from "../ui/rooms.ts";
+import { Glyph } from "./Glyph.tsx";
+import { RogueName, rogueBadge } from "./RogueBadge.tsx";
 
 function rogueName(defId: string): string {
   try {
@@ -21,18 +22,26 @@ function playerName(player: Player): string {
   return player.name.trim() || "Someone";
 }
 
-/** "Alex as Spider", "Sarah spectating", "Tom choosing a seat". */
+/** "Spider & Lydia", "Spider, Lydia, Zara & Falo". */
+function team(rogues: readonly string[]): string {
+  const names = rogues.map(rogueName);
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} & ${names.at(-1)}`;
+}
+
+/** "Alex as Spider & Lydia", "Sarah spectating", "Tom choosing a seat". */
 function seatedAs(player: Player): string {
   if (!player.chosen) return `${playerName(player)} choosing a seat`;
-  return player.seat
-    ? `${playerName(player)} as ${rogueName(player.seat)}`
+  return player.seats.length > 0
+    ? `${playerName(player)} as ${team(player.seats)}`
     : `${playerName(player)} spectating`;
 }
 
-/** "Spider & Lydia", "Spider, Lydia, Zara & Falo". */
-function team(rogues: string[]): string {
-  const names = rogues.map(rogueName);
-  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} & ${names.at(-1)}`;
+/** Who is in a room, then the rogues nobody there plays: "Alex as Spider · Lydia open". */
+function whoIsIn(room: RoomSummary): string {
+  if (room.players.length === 0) return "Nobody in it";
+  const open = room.rogues.filter((r) => !room.players.some((p) => p.seats.includes(r)));
+  const players = room.players.map(seatedAs).join(", ");
+  return open.length > 0 ? `${players} · ${team(open)} open` : players;
 }
 
 /** "just now", "5 min ago", "3 h ago", "2 days ago". */
@@ -46,58 +55,7 @@ export function ago(then: number, now: number): string {
   return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
-/** Hosting or joining from a local game; the room, who's in it and the seat while online. */
-export function MultiplayerMenu() {
-  const room = useOnline((s) => s.room);
-  const players = useOnline((s) => s.players);
-  const notice = useUi((s) => s.systemNotice);
-  if (!room) {
-    return (
-      <>
-        {notice && <span className="r-menu-empty">{notice}</span>}
-        <button type="button" className="r-option" onClick={() => void host()}>
-          <span>Host online game</span>
-        </button>
-        <button
-          type="button"
-          className="r-option"
-          onClick={() => useUi.getState().setSystem("join")}
-        >
-          <span>Join online game</span>
-        </button>
-      </>
-    );
-  }
-  return (
-    <>
-      <div className="r-system-form">
-        <span>
-          Room <span className="r-online-code">{room}</span>
-        </span>
-        {players.map((p) => (
-          <span key={p.id} className="r-muted">
-            {seatedAs(p)}
-          </span>
-        ))}
-      </div>
-      <button type="button" className="r-option" onClick={() => useUi.getState().setSystem("seat")}>
-        <span>Choose seat</span>
-      </button>
-      <button
-        type="button"
-        className="r-option"
-        onClick={() => {
-          leaveOnline();
-          useUi.getState().setSystem(null);
-        }}
-      >
-        <span>Leave online game</span>
-      </button>
-    </>
-  );
-}
-
-/** The games anyone can join: unfinished ones that someone is in or played recently. */
+/** The games anyone can join: unfinished ones, those someone is in first, then those played recently. */
 export function JoinList() {
   const [rooms, setRooms] = useState<RoomSummary[] | null>(null);
   const [updated, setUpdated] = useState<number | null>(null);
@@ -127,17 +85,13 @@ export function JoinList() {
             key={room.code}
             type="button"
             className="r-option r-online-room"
-            onClick={() => {
-              joinOnline(room.code);
-              useUi.getState().setSystem("seat");
-            }}
+            onClick={() => joinGame(room.code)}
           >
             <span>
               <span className="r-online-code">{room.code}</span> {team(room.rogues)}
             </span>
             <span className="r-online-detail">
-              Round {room.round} · {ago(room.lastPlayed, now)} ·{" "}
-              {room.players.length > 0 ? room.players.map(seatedAs).join(", ") : "Nobody in it"}
+              Round {room.round} · {ago(room.lastPlayed, now)} · {whoIsIn(room)}
             </span>
           </button>
         ))}
@@ -154,31 +108,46 @@ export function JoinList() {
   );
 }
 
-/** Which rogue this player plays, picked with one click. Seats are never taken: anyone can share one. */
-export function SeatPicker() {
+/**
+ * Who plays which rogue in this room. Each rogue is a toggle: pressing it takes
+ * the seat, from whoever holds it, or lets it go. A player may hold several, or
+ * none and watch. The room decides who holds what, so a seat two players take
+ * at once goes to the first.
+ */
+export function Players() {
   const rogues = useGame((s) => s.state.rogues);
+  const room = useOnline((s) => s.room);
   const connection = useOnline((s) => s.connection);
   const name = useOnline((s) => s.name);
-  const seat = useOnline((s) => s.seat);
+  const seats = useOnline((s) => s.seats);
   const chosen = useOnline((s) => s.chosen);
   const players = useOnline((s) => s.players);
-  const named = name.trim() !== "";
-  const choices: { id: RogueId | null; label: string }[] = [
-    ...rogues.map((r) => ({ id: r.id, label: rogueName(r.defId) })),
-    { id: null, label: "Spectate" },
-  ];
-  const sitting = (id: RogueId | null) =>
-    players
-      .filter((p) => p.chosen && p.seat === id)
-      .map(playerName)
-      .join(", ");
-  const take = (id: RogueId | null) => {
-    setSeat(id);
-    useUi.getState().setSystem(null);
-  };
+  const me = useOnline((s) => s.me);
+  const [copied, setCopied] = useState(false);
+  // The room hears a new name when the field is left, or the screen is.
+  useEffect(() => announceName, []);
+  const others = players.filter((p) => p.id !== me);
+  const watching = others.filter((p) => p.seats.length === 0);
+  const all = rogues.map((r) => r.id);
+  const toggle = (id: RogueId) =>
+    holdSeats(seats.includes(id) ? seats.filter((s) => s !== id) : [...seats, id]);
   return (
     <div className="r-system-split" data-native-keys>
       <div className="r-system-form">
+        <span className="r-field r-seat-room">
+          <span>
+            Room <span className="r-online-code">{room}</span>
+          </span>
+          <button
+            type="button"
+            className="r-button"
+            onClick={() => {
+              void navigator.clipboard?.writeText(location.href).then(() => setCopied(true));
+            }}
+          >
+            {copied ? "Link copied" : "Copy invite link"}
+          </button>
+        </span>
         <label className="r-system-label" htmlFor="player-name">
           Your name
         </label>
@@ -189,30 +158,71 @@ export function SeatPicker() {
           maxLength={24}
           autoComplete="nickname"
           onChange={(e) => setName(e.target.value)}
+          onBlur={announceName}
         />
       </div>
       {connection === "offline" ? (
-        <span className="r-menu-empty r-report-warning">The online game can't be reached.</span>
+        <span className="r-menu-empty r-report-warning">The game can't be reached.</span>
       ) : connection === "connecting" ? (
         <span className="r-menu-empty">Joining…</span>
       ) : (
-        <div className="r-system-scroll r-online-list">
-          {!named && <span className="r-menu-empty">Enter your name to take a seat.</span>}
-          {choices.map((c) => (
+        <>
+          <div className="r-system-scroll r-online-list">
+            {rogues.map((r) => {
+              const mine = seats.includes(r.id);
+              const holder = others.find((p) => p.seats.includes(r.id));
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  role="switch"
+                  className="r-option r-seat"
+                  aria-checked={mine}
+                  aria-label={`${rogueName(r.defId)}: ${
+                    mine
+                      ? "you hold this seat"
+                      : holder
+                        ? `held by ${playerName(holder)}`
+                        : "no player"
+                  }`}
+                  data-selected={mine}
+                  onClick={() => toggle(r.id)}
+                >
+                  <span className="r-seat-who">
+                    <span className="r-seat-check" data-on={mine}>
+                      {mine && <Glyph name="success" />}
+                    </span>
+                    <RogueName who={rogueBadge(r)} />
+                  </span>
+                  <span className="r-option-side">
+                    {mine ? "You" : holder ? playerName(holder) : "No player"}
+                  </span>
+                </button>
+              );
+            })}
+            {watching.length > 0 && (
+              <span className="r-menu-empty">{watching.map(seatedAs).join(", ")}</span>
+            )}
+          </div>
+          <div className="r-system-foot r-field r-seat-foot">
             <button
-              key={c.id ?? "spectate"}
               type="button"
-              className="r-option"
-              aria-pressed={chosen && seat === c.id}
-              data-selected={chosen && seat === c.id}
-              disabled={!named}
-              onClick={() => take(c.id)}
+              className="r-button"
+              aria-pressed={chosen && seats.length === 0}
+              onClick={() => holdSeats([])}
             >
-              <span>{c.label}</span>
-              <span className="r-option-side">{sitting(c.id)}</span>
+              Spectate
             </button>
-          ))}
-        </div>
+            <button
+              type="button"
+              className="r-button"
+              aria-disabled={seats.length === all.length}
+              onClick={() => holdSeats(all)}
+            >
+              Hold all
+            </button>
+          </div>
+        </>
       )}
     </div>
   );

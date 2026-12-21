@@ -17,12 +17,13 @@ import { type Device, useUi } from "../ui/store.ts";
 import { CornerView, tableData } from "./Corner.tsx";
 import { activateCard, dropZoneFor, openCardMenu } from "./cardActions.ts";
 import { type CardEvents, HandView, handData } from "./Hand.tsx";
+import { HandOverView, handOverData, slideOf } from "./HandOver.tsx";
 import { snapBack } from "./motion.ts";
 import { PartyView, partyData } from "./Party.tsx";
 import { Recent } from "./Recent.tsx";
 import { RogueMenuView, rogueMenuActions, rogueMenuData } from "./RogueMenu.tsx";
 import { AlarmView, alarmData, StatusView, statusData } from "./Status.tsx";
-import type { Scene } from "./scene.ts";
+import { type Scene, viewerOf } from "./scene.ts";
 import { useScene } from "./useScene.ts";
 
 /** Button hints for the device used last: the key or button for each control. */
@@ -99,7 +100,7 @@ function Corner({ scene, rogue }: { scene: Scene; rogue: RogueState }) {
   );
 }
 
-/** A rogue's menu, beside their party frame: switching to them (hotseat) and finding them on the map. */
+/** A rogue's menu, beside their party frame: switching to them (one the player holds) and finding them on the map. */
 function RogueMenu({
   scene,
   rogue,
@@ -311,7 +312,20 @@ function Hand({ scene, rogue }: { scene: Scene; rogue: RogueState }) {
     },
   });
 
-  return <HandView hand={handData(scene, rogue, ghost)} cardEvents={events} />;
+  return (
+    <HandView
+      hand={handData(scene, rogue, ghost)}
+      cardEvents={events}
+      slide={slideOf(scene, rogue.id)}
+    />
+  );
+}
+
+/** A hand-over, as `HandOver.tsx` presents it, ended once it has been shown. */
+function HandOver({ scene }: { scene: Scene }) {
+  const data = handOverData(scene);
+  if (!data) return null;
+  return <HandOverView data={data} onDone={() => useUi.getState().endHandOver(data.n)} />;
 }
 
 /**
@@ -325,7 +339,7 @@ function Hand({ scene, rogue }: { scene: Scene; rogue: RogueState }) {
  */
 export function Hud() {
   const scene = useScene();
-  const focus = viewedRogue(scene.state, scene.ui.viewRogue, scene.seat);
+  const focus = viewedRogue(scene.state, viewerOf(scene));
   const touch = useUi((s) => s.device) === "touch";
   useRefusal();
   return (
@@ -359,7 +373,8 @@ export function Hud() {
         <RogueMenu scene={scene} rogue={scene.ui.menu.rogue} viewed={focus?.id ?? null} />
       )}
       {focus && <Corner scene={scene} rogue={focus} />}
-      {focus && focus.status === "active" && <Hand scene={scene} rogue={focus} />}
+      {focus && focus.status === "active" && <Hand key={focus.id} scene={scene} rogue={focus} />}
+      <HandOver scene={scene} />
       <Controls touch={touch} />
     </div>
   );

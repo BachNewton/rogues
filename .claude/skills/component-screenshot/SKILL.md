@@ -20,8 +20,8 @@ dev chrome, a sticky note, so it can't be taken for part of the game),
 `&width=` and `&height=` (a fixed frame, in pixels). `/?render` alone lists every
 component and its examples as links, with the window size each reads well at.
 
-The route never loads the game or its stores, so the player's saved game is left
-alone, and nothing in `apps/web/src/dev/` reaches a production build. It shows
+The route never loads the game or its stores, so no room is made or joined, and
+nothing in `apps/web/src/dev/` reaches a production build. It shows
 every motion at its end (entrances, dice, outcomes), so a still is never caught
 half way.
 

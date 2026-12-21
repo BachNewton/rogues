@@ -10,8 +10,8 @@ How the digital prototype is built. The rules it implements are in
 - **The designer's first milestone:** a first digital playable of Jailbreak. That
   means the rules engine, Spider and Lydia with their decks, the encounter deck, the map, and the
   objectives.
-- **Hotseat first, online soon after:** one person controlling every rogue comes
-  first, then up to four people playing online.
+- **One game, alone or together:** every game is an online room. One person can
+  play every rogue, or up to four people can share them out, in the same game.
 - **Fast iteration:** the designer is still changing numbers and card text, so a
   change has to be cheap and quick to playtest.
 - **A long-term option on itch.io or Steam**, without building for it now.
@@ -27,11 +27,11 @@ How the digital prototype is built. The rules it implements are in
 | Runtime / packages | **Node 24**, **pnpm** workspaces |
 | Rules engine | Our own pure-TypeScript package, with no UI or network code |
 | Client | **React** + **Vite**, styled by swappable skins over one base stylesheet (see [ui.md](ui.md#skins)) |
-| Client state | **Zustand**: one store for the game (the engine Game; a local game is saved to localStorage as setup plus commands, an online game lives in its room), one for UI state (camera, menus, cursor), one for the online connection (room, seat, who's connected) |
+| Client state | **Zustand**: one store for the game (the engine Game, which lives in its room and is never saved on the device), one for UI state (camera, menus, cursor, the rogue on screen), one for the room (its code, the seats this tab holds, who's connected) |
 | Tests | **Vitest** for the engine; **Playwright** for a few end-to-end smoke tests once the UI exists |
 | Lint / format | **Biome** |
 | Hosting | **Cloudflare Workers** static assets on the Free plan, at a `workers.dev` address, with a preview URL per branch |
-| Online play | **Cloudflare Durable Objects** (SQLite-backed, the kind the Free plan allows): one object per game room and one for the list of games, WebSockets with hibernation. The room orders and stores commands; every client runs the engine (see [Online play](#online-play)) |
+| Rooms | **Cloudflare Durable Objects** (SQLite-backed, the kind the Free plan allows): one object per game and one for the list of games, WebSockets with hibernation. The room orders and stores commands; every client runs the engine (see [Online play](#online-play)) |
 | Source and CI | **GitHub** public repo; **GitHub Actions** for tests and deploys |
 | Desktop (much later) | **Electron** wrapping the same web build |
 
@@ -69,10 +69,24 @@ How the digital prototype is built. The rules it implements are in
   day; each incoming WebSocket message counts as 1/20 of one, outgoing messages are
   free), Durable Object compute (13,000 GB-s a day), and SQLite rows written
   (100,000 a day) and read (5 million a day), with 5 GB of storage in all. Static
-  files never reach the Worker, so serving the client costs almost nothing. A room
-  writes one row per command, and an idle room is hibernated and costs no compute:
-  a 500-command game is about 500 rows and 25 requests, so hundreds of games a day
-  fit. The two projects can only starve each other at real public-launch traffic.
+  files never reach the Worker, so serving the client costs almost nothing, and
+  the title screen costs nothing at all.
+- **Every game is a room, so every game spends from those limits,** a game one
+  person plays alone included. Rows written run out first:
+  - *Making a game* is one Worker request, three Durable Object requests (a code
+    from the list, the room, its listing) and three rows.
+  - *Being in it* is two requests to connect, and one request and one row each
+    time the list's entry changes: someone joins, leaves or changes seats, a
+    round starts, the game ends.
+  - *Playing* is one row and 1/20 of a request per command. An idle room is
+    hibernated and costs no compute.
+
+  A whole game of 500 commands comes to about 530 rows and 50 requests, so about
+  190 whole games a day fit, however many people play each. A visitor who makes a
+  game and leaves at once costs about 5 rows. A day that runs out stops new
+  commands until 00:00 UTC; games already played stay in their rooms. Rooms are
+  never deleted: a game is about 50 KB, so 5 GB holds some 100,000 of them. The
+  two projects can only starve each other at real public-launch traffic.
 - **No custom domain.** The game lives at a free `workers.dev` address; a domain
   costs a yearly fee.
 - **CI is free.** GitHub Actions on a public repo has no minute limit on
@@ -208,7 +222,7 @@ report is one JSON file:
 ```
 
 - `replay` is the engine's own record of the game (`toReplay`), the same data
-  the client saves to localStorage, so the game rebuilds exactly.
+  its room stores, so the game rebuilds exactly.
 - `build` is stamped into every build by `apps/web/vite.config.ts`: the git
   commit, and whether the working tree had uncommitted changes that could reach
   the build (docs, `design/`, `reports/` and Markdown don't count).
@@ -256,8 +270,8 @@ reports stay on the engineer's machine.
   `reports/<file>` into the game: the rebuilt game, the card or location menu the
   player had open, and a banner with the report's text, the build label, and any
   divergence. The dev server serves `reports/` itself, and nothing from it
-  reaches a production build. Loading a report replaces the dev game saved in
-  that browser.
+  reaches a production build. The game it loads is in no room: it's *detached*,
+  so its changes go nowhere and whoever opens it plays every rogue.
 
 Both are made for an agent as much as a person: one reads the text summary, the
 other opens the URL and takes a screenshot.
@@ -276,17 +290,23 @@ draws one view alone in a named example state, centred on the map's background,
 with optional `&skin=`, `&caption=`, `&width=` and `&height=`; `/?render` lists
 them all. Each example (`apps/web/src/dev/examples.ts`) is a setup plus commands
 run through the engine, never a hand-written state, and a test runs every one of
-them. The route never loads the game, so the saved game is untouched, and nothing
+them. The route never loads the game, so no room is made or joined, and nothing
 from it reaches a production build. The `component-screenshot` skill
 (`.claude/skills/component-screenshot/SKILL.md`) says how an agent screenshots one.
 
 ## Online play
 
-The game menu hosts the game on screen as an online game, or joins one from a
-list of games; nobody types a room code. A game stays in its room, never only on
-a device, so players can leave and come back, or move from one device to another,
-and find it exactly as it was.
+Every game is played in a room, a game one person plays alone included: there is
+no game that lives only in a browser. The title screen makes a game or lists the
+games to join; nobody types a room code. A game stays in its room, so players
+can leave and come back, or move from one device to another, and find it exactly
+as it was.
 
+- **The room's code is in the address,** as its `room` parameter
+  (`/?room=K7QM`), so a reload returns to the room and the address is the invite
+  (`ui/rooms.ts`). The address is all that says which game a browser is in:
+  with no room in it, the page opens on the title screen. An address naming a
+  room that doesn't exist returns there too, and says so.
 - **The room orders, the clients run the game.** A room (`apps/server/src/room.ts`)
   is a Durable Object named by a four-character code. It stores the game's setup
   and its command log in SQLite and relays each new command to every connection.
@@ -320,33 +340,58 @@ and find it exactly as it was.
   is back, when the tab is shown again, or when the player presses Reconnect. A
   connection that dies without the browser noticing goes unnoticed until the
   browser closes it or a send fails.
-- **Seats and names.** A seat is the rogue a tab plays, or none to spectate.
-  Nothing is picked on joining until the player picks, and others see them as
-  choosing a seat until they do (`chosen` in the protocol). Players name themselves
-  (kept in localStorage for every game), and the room passes names and seats on,
-  so everyone sees "Alex as Spider". Seats are never taken: any number of
-  players can sit in one, and change seat at any time. A
-  player acts only as their seat's rogue: the game state the UI gets online
-  offers only that rogue's options (the link's `view` in `net/online.ts`), so the
-  map, the cards, the turn controls, the Resolution panel and the keyboard all
-  follow it, and a spectator can't act. The screen always shows the seat's hand,
-  table and sheet, whoever's turn it is (`viewedRogue` in `game/describe.ts`). The
-  room only reports who sits where and accepts any rogue's command (good faith).
-  A tab remembers its room and seat for its own session, so reloading returns to
-  the game; a new tab starts on the local game.
+- **Seats.** A seat is a rogue. A player holds any number of them: all of them
+  to play alone, some to share the game, none to watch. A seat has one holder at
+  most, and the room says who: taking a seat takes it from whoever held it, so a
+  friend who joins and takes Lydia leaves the host with Spider. A claim names who
+  the player saw holding the seat, and the room hands it over only if that is
+  still so: two players taking one seat at once is a race like any other, the
+  first to arrive wins, and the other is dropped. A seat whose holder's
+  connection closes is nobody's, and the game waits there until someone takes
+  it. Making a game seats its maker as every rogue. Anyone else starts with
+  none, and others see them as choosing a seat until they take one or choose to
+  watch (`chosen` in the protocol).
+- **A tab keeps its seats.** A tab remembers what it held in each room for its
+  own session (sessionStorage, by room code), and asks for it again on
+  connecting: after a reload or a dropped connection it gets back the seats
+  nobody has taken since. The same address opened anywhere else starts with
+  none. A tab also names itself to the room, so its new connection takes the
+  place of an older one from the same tab that died without the room noticing,
+  which would otherwise keep the tab's seats from it.
+- **Names.** Players name themselves (the one thing kept in localStorage, for
+  every game), and the room passes names and seats on, so everyone sees who
+  plays whom. A name is optional: a player without one is "Someone".
+- **A player acts for the rogues they hold.** The game state the UI gets offers
+  only those rogues' options (`snapshot` in `game/store.ts`, from the link's
+  `seats` in `net/online.ts`), so the map, the cards, the turn controls, the
+  Resolution panel and the keyboard all follow them, and a player who holds none
+  can't act. The room only reports who holds what and accepts any rogue's
+  command (good faith).
+- **The rogue on screen** is always one the player holds: the one a window, test
+  or choice asks, else the one acting, else the one shown last (`viewedRogue` in
+  `game/describe.ts`). A player who holds none watches whoever is asked or
+  acting. One place decides it and notices when it changes from one rogue to
+  another (`ui/handOver.ts`); a view presents that hand-over
+  (`view/HandOver.tsx`, see [ui.md](ui.md#the-hand-over)).
 - **The list of games.** One Durable Object (`apps/server/src/lobby.ts`) hands out
   room codes from a counter, scrambled so they don't look sequential, and keeps a
   summary of each room: its rogues, round, who's in it (names and seats) and when
-  it was last played. Rooms update it only when that summary would change. It lists unfinished
-  games that someone is in or that were played in the last 14 days.
+  it was last played. Rooms update it only when that summary would change. It
+  lists unfinished games: those someone is in first, then those played in the
+  last 14 days. Since every game is a room, two rules keep the games people play
+  alone from burying the ones to join: games someone is in come first, and a
+  game nobody is in is listed only once a command has been played in it, so a
+  game made and left at once never shows.
 - **Good faith.** Players only look at what the UI shows them: they don't open the
   console or read network traffic. So clients hold the whole game, seed and decks
   included, which is what lets them apply their own commands at once. The UI is
   responsible for showing each seat only what it should see.
 - **Versions.** Each connection reports its build's commit, and a notice warns
   when players are on different builds. A room's log that this build's engine
-  refuses stops where it diverged, and the notice says so.
-- **Undo and debug commands** work online for everyone: they're playtesting
+  refuses stops where it diverged, and the notice says so. A room and its
+  listing keep working across builds: a connection or a listing in a shape the
+  room doesn't know reads as a player holding no seats.
+- **Undo and debug commands** work for everyone in the room: they're playtesting
   tools. Undo and a new game rewrite the room's log, and every client takes the
   new one.
 
@@ -362,12 +407,12 @@ deploys it with the Worker in one step (`apps/web/wrangler.jsonc`).
 2. **Headless engine.** All of Jailbreak's rules and content, covered by tests that
    play scripted games from a seed. Done when a full game can be played through
    commands alone.
-3. **Hotseat client.** The UI from the game documentation's wireframe. One person
-   controls both rogues. A debug panel (set the Alarm, draw a specific card,
-   reveal the map) speeds up playtesting. Done when the designer can play Jailbreak
-   from a URL.
-4. **Online play.** Host or join from the game menu, no accounts and no codes to
-   type. Up to four players, each in any seat, with the game kept in its room.
+3. **The client.** The UI from the game documentation's wireframe. A debug panel
+   (set the Alarm, draw a specific card, reveal the map) speeds up playtesting.
+   Done when the designer can play Jailbreak from a URL.
+4. **Rooms.** Every game in a room, made or joined from the title screen, with no
+   accounts and no codes to type. One player holding every rogue, or up to four
+   sharing them.
 5. **Later:** campaign progression and XP spending, more scenarios, desktop builds.
 
 ## Questions for the designer before online play

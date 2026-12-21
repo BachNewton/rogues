@@ -66,7 +66,7 @@
   color: var(--r-muted);
   white-space: nowrap;
 }
-/* A notice in a menu's list, such as the online menu's "Loading games…". */
+/* A notice in a menu's list, such as the list of games' "Loading games…". */
 .r-menu-empty {
   padding: 10px 12px;
   color: var(--r-muted);

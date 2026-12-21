@@ -1,0 +1,64 @@
+/* A hand-over: the hand that was on screen slides away, and the next rogue's slides in under their name. */
+
+/*
+ * Each part rests where its motion ends (the old hand gone, the label gone),
+ * so a screen that shows no motion shows the new hand alone.
+ */
+.r-hand[data-slide="out"] {
+  opacity: 0;
+  transform: translateY(100%);
+  pointer-events: none;
+  animation: r-hand-out 200ms ease-in;
+}
+/* The new hand waits below the edge until the old one has gone. */
+.r-hand[data-slide="in"] {
+  animation: r-hand-in 260ms ease-out 180ms backwards;
+}
+/* Whose hand it is now, across the top of the band as the hand arrives. It can't be pressed, and covers nothing for long. */
+.r-hud > .r-handover {
+  left: 50%;
+  translate: -50% 0;
+  bottom: calc(var(--r-band) - 34px);
+  z-index: 21;
+  padding: 6px 14px 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  animation: r-handover-label 1700ms ease-out 180ms;
+}
+.r-handover > .r-rogue-token[data-size="inline"] {
+  width: 24px;
+  height: 24px;
+  font-size: 13px;
+}
+@keyframes r-hand-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes r-hand-in {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+@keyframes r-handover-label {
+  0% {
+    opacity: 0;
+    transform: translateY(60px);
+  }
+  15%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
