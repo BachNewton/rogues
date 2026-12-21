@@ -21,6 +21,33 @@ body,
   -webkit-user-select: none;
   user-select: none;
   --r-edge: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+
+  /*
+   * The HUD's fixed regions. Every part has a set place and size, so nothing
+   * moves when something else appears or goes, and nothing is measured.
+   */
+  /* The hand's band along the bottom, measured up from the window's bottom edge. */
+  --r-band: 204px;
+  /* The hand's side margins, and its cards' widths: full size, and the least they shrink to before they overlap. */
+  --r-hand-l: var(--r-edge);
+  --r-hand-r: var(--r-edge);
+  --r-card-max: 112px;
+  --r-card-min: 96px;
+  /* The left column, above the band: the table (cards in play) on the character sheet. */
+  --r-left-w: 250px;
+  --r-tile-h: 56px;
+  --r-table-h: calc(2 * var(--r-tile-h) + 6px);
+  --r-sheet-h: 172px;
+  --r-left-h: calc(var(--r-table-h) + 8px + var(--r-sheet-h));
+  /* The right column, above the band: the other rogues on the turn controls. */
+  --r-right-w: 212px;
+  --r-button-h: 44px;
+  --r-controls-h: calc(3 * var(--r-button-h) + 2 * 8px);
+  --r-other-h: 36px;
+  /* Top left: the round status, and Recent under it. */
+  --r-status-h: 60px;
+  --r-recent-w: 300px;
+  --r-recent-h: 168px;
 }
 
 .r-app button {
@@ -100,6 +127,12 @@ body,
   color: var(--r-muted);
 }
 
+.r-glyph {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+
 /* ── Map ──────────────────────────────────────────────────────────────── */
 
 .r-map {
@@ -156,6 +189,36 @@ body,
   outline: 3px solid var(--r-fg);
   outline-offset: 3px;
 }
+/* Where what's being resolved happens: the test's room, or the rogue a window is about. */
+.r-room[data-spot="true"] {
+  outline: 2px dashed var(--r-focus);
+  outline-offset: 4px;
+}
+/* A choice's answers on the map: the room, enemy or rogue it picks. */
+.r-room[data-target="true"] {
+  outline: 3px solid var(--r-focus);
+  outline-offset: 3px;
+}
+.r-room[data-target-focused="true"] {
+  outline-width: 5px;
+}
+.r-token[data-target="true"] {
+  cursor: pointer;
+  outline: 3px solid var(--r-focus);
+  outline-offset: 1px;
+}
+.r-token[data-target-focused="true"] {
+  outline-width: 5px;
+}
+/* While a card is dragged, the map is a place it can be played. */
+.r-map[data-drop="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 3px dashed var(--r-focus);
+  border-radius: var(--r-panel-radius);
+  pointer-events: none;
+}
 
 .r-room-name {
   font-family: var(--r-font-heading);
@@ -168,10 +231,28 @@ body,
 }
 .r-room-pieces {
   margin-top: auto;
+  padding-right: 34px;
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   align-items: center;
+}
+
+/* Defense, on every room whether or not it's revealed: quieter than the locks. */
+.r-defense {
+  position: absolute;
+  right: 9px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--r-muted);
+}
+.r-defense .r-glyph {
+  width: 11px;
+  height: 11px;
 }
 
 .r-locks {
@@ -180,6 +261,8 @@ body,
   right: 8px;
   display: flex;
   gap: 3px;
+  /* Remounted when the count changes, so a lock removed or added shows in place. */
+  animation: r-pop 240ms ease-out;
 }
 .r-lock {
   width: 8px;
@@ -228,13 +311,27 @@ body,
   position: absolute;
 }
 
-.r-status {
+.r-topleft {
   left: var(--r-edge);
   top: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+.r-topleft > * {
+  pointer-events: auto;
+}
+.r-status {
+  box-sizing: border-box;
+  width: var(--r-left-w);
+  height: var(--r-status-h);
   padding: 8px 12px;
   font-size: 14px;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 2px;
 }
 .r-alarm {
@@ -279,16 +376,47 @@ body,
   background: var(--r-fg);
 }
 
-.r-sheet {
+/*
+ * The left column, in the gutter above the hand's band: the table (cards in
+ * play) on the character sheet. Both have fixed sizes, so the table gaining or
+ * losing a card, or the sheet changing rogue, moves nothing.
+ */
+.r-corner {
   left: var(--r-edge);
-  bottom: 12px;
-  width: 250px;
+  bottom: var(--r-band);
+  width: var(--r-left-w);
+  height: var(--r-left-h);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.r-sheet {
+  flex: none;
+  height: var(--r-sheet-h);
   padding: 8px 12px;
   font-size: 14px;
   display: flex;
   flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
   gap: 4px;
   box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  text-align: left;
+  cursor: default;
+}
+/* The rogue's own ability can be used now (Falo's, before a test): the sheet is lit like a ready card. */
+.r-sheet[data-state="ready"] {
+  cursor: pointer;
+  box-shadow:
+    0 0 0 2px var(--r-focus),
+    var(--r-card-ready-glow);
+}
+.r-sheet[data-cursor="true"],
+.r-sheet:focus-visible {
+  outline: 3px solid var(--r-focus);
+  outline-offset: 4px;
 }
 .r-sheet-name {
   font-family: var(--r-font-heading);
@@ -298,122 +426,573 @@ body,
   gap: 6px;
   flex-wrap: wrap;
 }
-.r-items {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.r-item {
-  min-height: 32px;
-  padding: 2px 8px;
+.r-sheet .r-stats,
+.r-sheet .r-ability {
   font-size: 13px;
-  text-align: left;
+  line-height: 17px;
 }
-.r-item[data-exhausted="true"] {
-  opacity: 0.55;
+/*
+ * The table: each tile has a slot from its place (`--col`, `--row`, set from its
+ * index), filled from the bottom left, so a card arriving or leaving moves no
+ * other. Two full tiles to a row; past four cards, each shows its art alone,
+ * five to a row. Rows past what fits overlap upwards, the lower row in front.
+ */
+.r-table {
+  --tile-gap: 6px;
+  --tile-w: calc((var(--r-left-w) - var(--tile-gap)) / 2);
+  --pitch: min(
+    var(--r-tile-h) +
+    6px,
+    (var(--r-table-h) - var(--r-tile-h)) /
+    max(1, var(--rows) - 1)
+  );
+  position: relative;
+  flex: none;
+  height: var(--r-table-h);
+}
+.r-table[data-dense="true"] {
+  --tile-gap: 5px;
+  --tile-w: calc((var(--r-left-w) - 4 * var(--tile-gap)) / 5);
+}
+/* While an item is dragged, the table and sheet are where it goes. */
+.r-corner[data-drop="true"] {
+  outline: 3px dashed var(--r-focus);
+  outline-offset: 6px;
+  border-radius: var(--r-panel-radius);
+}
+.r-corner[data-over="true"],
+.r-resolution[data-over="true"] {
+  outline-style: solid;
 }
 
+/* The right column, in the gutter above the hand's band: the other rogues on the turn controls. */
 .r-other {
   right: var(--r-edge);
-  bottom: calc(72px + var(--i, 0) * 48px);
-  padding: 6px 10px;
+  bottom: calc(var(--r-band) + var(--r-controls-h) + 8px + var(--i, 0) * (var(--r-other-h) + 8px));
+  box-sizing: border-box;
+  width: var(--r-right-w);
+  height: var(--r-other-h);
+  padding: 0 10px;
   font-size: 13px;
   display: flex;
   align-items: center;
   gap: 6px;
   cursor: pointer;
 }
+/* Menu, Draw and End turn, always all three, in a column of fixed width. */
 .r-controls {
   right: var(--r-edge);
-  bottom: 12px;
-  display: flex;
-  gap: 8px;
-}
-
-/* The hand stays within a centred 16:9 area, so on ultra-wide screens it doesn't drift to the edges. */
-.r-hand {
-  --hand-w: min(calc(100vw - 2 * 280px), calc(100vh * 16 / 9 - 2 * 280px));
-  --card-w: 128px;
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  max-width: var(--hand-w);
-  display: flex;
-  align-items: flex-end;
-  padding-top: 20px;
-}
-
-.r-card {
-  flex: none;
-  width: 128px;
-  height: 168px;
-  box-sizing: border-box;
-  padding: 0;
-  background: var(--r-panel-bg);
-  border: var(--r-panel-border);
-  border-radius: var(--r-panel-radius);
+  bottom: var(--r-band);
+  width: var(--r-right-w);
   display: flex;
   flex-direction: column;
+  gap: 8px;
+  white-space: nowrap;
+}
+.r-controls .r-button {
+  height: var(--r-button-h);
+  min-height: 0;
+  justify-content: space-between;
+}
+/* A control that can't be used now stays in its place, dimmed, with its key. */
+.r-button:disabled,
+.r-button[aria-disabled="true"] {
+  cursor: default;
+  color: var(--r-muted);
+}
+.r-button:disabled:hover,
+.r-button[aria-disabled="true"]:hover {
+  background: var(--r-panel-bg);
+}
+
+/*
+ * The hand has the band along the bottom, between fixed margins, so nothing
+ * beside it can push it. Its cards are full size when they fit; when they
+ * don't, they shrink to --r-card-min, and only then overlap, each covering the
+ * right of the one before so every card's cost and name show. It's centred,
+ * and stays within a centred 16:9 area, so on ultra-wide screens it doesn't
+ * drift to the edges. Every number here comes from the window's size and the
+ * number of cards (`--n`), never from measuring anything on screen.
+ */
+.r-hand {
+  --gap: 8px;
+  --avail: min(100vw - var(--r-hand-l) - var(--r-hand-r), 100vh * 16 / 9 - 2 * var(--r-edge));
+  /* The cards' width: full size if they fit, else shrunk to fit, but no smaller than the minimum. */
+  --c: clamp(
+    var(--r-card-min),
+    (var(--avail) - (var(--n) - 1) * var(--gap)) /
+    var(--n),
+    var(--r-card-max)
+  );
+  /* From one card's left edge to the next: a gap, or less than a card's width when they overlap. */
+  --step: min(var(--c) + var(--gap), (var(--avail) - var(--c)) / max(1, var(--n) - 1));
+  --w: calc(var(--c) + (var(--n) - 1) * var(--step));
+  --hand-x: clamp(var(--r-hand-l), 50vw - var(--w) / 2, 100vw - var(--r-hand-r) - var(--w));
+  --card-w: var(--c);
+  left: var(--hand-x);
+  width: var(--w);
+  bottom: 12px;
+  height: calc(var(--r-band) - 16px);
+  z-index: 19;
+  display: flex;
+  align-items: flex-end;
+}
+
+/* ── Card faces ───────────────────────────────────────────────────────── */
+
+/*
+ * Full-art: the art fills the face, the cost and name sit on a darkened top
+ * edge, the type and rules on a darkened bottom edge, and the class colour is
+ * the card's edge. The cost comes first, so it shows on every card when the hand
+ * overlaps. Sizes: hand and large are portrait (5:7), tile is landscape.
+ */
+.r-face {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--card-w, 112px);
+  aspect-ratio: 5 / 7;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: var(--r-card-radius);
+  background: var(--r-card-art-base);
+  color: var(--r-card-ink);
+  font-family: var(--r-font);
+  text-align: left;
+}
+/* The class edge sits over everything on the face. */
+.r-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 var(--r-card-edge) var(--r-k);
+  pointer-events: none;
+}
+.r-face-art {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 42%,
+    color-mix(in srgb, var(--r-k) 95%, transparent),
+    color-mix(in srgb, var(--r-k) 40%, transparent) 45%,
+    var(--r-card-art-base) 85%
+  );
+}
+.r-face-icon {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 56%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: var(--r-card-icon);
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+.r-face-head {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  padding: 8px 8px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 2px 5px;
+  background: linear-gradient(var(--r-card-scrim), transparent);
+  font-family: var(--r-font-heading);
+  font-size: 12.5px;
+  line-height: 14px;
+}
+/*
+ * The name wraps between words, and breaks a long word only where it has a
+ * hyphen (`breakableName`), never mid-word and never cut off. When its longest
+ * piece doesn't fit beside the cost (a small or overlapped card), the name
+ * drops under the cost, where it has the head's full width.
+ */
+.r-face-head > .r-face-name {
+  flex: 1 1 0;
+  hyphens: manual;
+}
+.r-face-cost {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: -3px 0 0 -2px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--r-k);
+  color: var(--r-on);
+  box-shadow: 0 0 0 1.5px var(--r-card-ink);
+  font-size: 12px;
+}
+.r-face-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 22px 8px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: linear-gradient(transparent, var(--r-card-scrim-foot) 55%);
+}
+.r-face-type {
+  font-size: 10.5px;
+  line-height: 13px;
+  color: var(--r-card-ink-soft);
+}
+.r-face-rules {
+  font-size: 11.5px;
+  line-height: 15px;
+}
+
+.r-face[data-size="large"] {
+  --card-w: 190px;
+  border-radius: var(--r-card-radius-lg);
+}
+.r-face[data-size="large"] .r-face-icon {
+  top: 32%;
+  width: 46%;
+}
+.r-face[data-size="large"] .r-face-head {
+  padding: 10px 10px 24px;
+  font-size: 14px;
+  line-height: 17px;
+}
+.r-face[data-size="large"] .r-face-cost {
+  width: 26px;
+  height: 26px;
+  font-size: 14px;
+}
+.r-face[data-size="large"] .r-face-foot {
+  padding: 28px 10px 10px;
+  background: linear-gradient(transparent, var(--r-card-scrim-foot) 40px);
+}
+
+/* Landscape: the art on the left, the name and uses on the right. */
+.r-face[data-size="tile"] {
+  width: var(--tile-w, 122px);
+  height: var(--r-tile-h, 56px);
+  aspect-ratio: auto;
+  display: flex;
+  border-radius: var(--r-card-radius-sm);
+}
+.r-face[data-size="tile"] .r-face-art {
+  position: relative;
+  inset: auto;
+  flex: none;
+  width: 42px;
+  background: radial-gradient(
+    circle at 50% 50%,
+    color-mix(in srgb, var(--r-k) 95%, transparent),
+    color-mix(in srgb, var(--r-k) 40%, transparent) 60%,
+    var(--r-card-art-base) 100%
+  );
+}
+.r-face[data-size="tile"] .r-face-icon {
+  top: 50%;
+  width: 66%;
+}
+/* Art only, small: a boost in the Resolution panel. */
+.r-face[data-size="thumb"] {
+  width: 30px;
+  aspect-ratio: 1;
+  border-radius: var(--r-card-radius-sm);
+}
+.r-face[data-size="thumb"] .r-face-icon {
+  top: 50%;
+  width: 70%;
+}
+.r-face-body {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px 4px 7px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11px;
+  line-height: 12px;
+}
+/* A tile's name wraps between words, or where a long word has a hyphen (up to three lines fit), never cut off. */
+.r-face-body .r-face-name {
+  font-family: var(--r-font-heading);
+  hyphens: manual;
+}
+/* A tile's uses and recharge mark, in a row under the name. */
+.r-face-marks {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+/* Past four cards in play, a tile is its art alone, with its uses under it: the name is in its peek. */
+.r-table[data-dense="true"] .r-face[data-size="tile"] {
+  flex-direction: column;
+}
+.r-table[data-dense="true"] .r-face[data-size="tile"] .r-face-art {
+  flex: 1;
+  width: auto;
+}
+.r-table[data-dense="true"] .r-face-body {
+  flex: none;
+  padding: 0 0 4px;
+  align-items: center;
+}
+.r-table[data-dense="true"] .r-face-body .r-face-name {
+  display: none;
+}
+.r-face-uses {
+  display: flex;
+  gap: 3px;
+}
+.r-face-pip {
+  width: 7px;
+  height: 7px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px solid var(--r-card-ink-soft);
+}
+.r-face-pip[data-on="true"] {
+  background: var(--r-card-ink);
+  border-color: var(--r-card-ink);
+}
+.r-face-recharge {
+  display: inline-flex;
+  font-size: 11px;
+  color: var(--r-card-ink);
+}
+
+/* ── Cards in hand and on the table ───────────────────────────────────── */
+
+/* A card the player can act on: the face plus its state, rules peek and reason. */
+.r-card {
+  position: relative;
+  flex: none;
+  display: block;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: var(--r-card-radius);
   text-align: left;
   cursor: pointer;
-  overflow: hidden;
   touch-action: none;
+}
+.r-card[data-size="tile"] {
+  border-radius: var(--r-card-radius-sm);
+}
+/* A tile's slot on the table (see .r-table). */
+.r-table > .r-card {
+  position: absolute;
+  left: calc(var(--col) * (var(--tile-w) + var(--tile-gap)));
+  bottom: calc(var(--row) * var(--pitch));
+  z-index: calc(10 - var(--row));
 }
 .r-card:hover {
   transform: translateY(-6px);
 }
 .r-card[data-selected="true"] {
-  transform: translateY(-16px);
   outline: 3px solid var(--r-fg);
-  outline-offset: 2px;
+  outline-offset: 4px;
 }
-.r-card[data-cursor="true"] {
+.r-hand > .r-card[data-selected="true"] {
+  transform: translateY(-16px);
+}
+.r-card[data-cursor="true"],
+.r-card:focus-visible {
   outline: 3px solid var(--r-focus);
-  outline-offset: 2px;
+  outline-offset: 4px;
 }
-.r-card-head {
+
+/* States, from the engine: ready rises with a ring, waiting rests with a marker, blocked sinks and darkens. */
+.r-card[data-state="ready"] > .r-face {
+  box-shadow:
+    0 0 0 2px var(--r-focus),
+    var(--r-card-ready-glow);
+}
+.r-hand > .r-card[data-state="ready"] {
+  translate: 0 -10px;
+}
+.r-hand > .r-card[data-state="blocked"] {
+  translate: 0 10px;
+}
+.r-card[data-state="blocked"] > .r-face,
+.r-card[data-exhausted="true"] > .r-face {
+  filter: var(--r-card-dim);
+}
+/*
+ * A waiting card's marker: an icon for what it waits for (the words are in its
+ * peek and its description). Centred over the part of the card that shows, so
+ * markers never overlap when the cards do.
+ */
+.r-card-wait {
+  position: absolute;
+  left: calc(min(var(--c), var(--step) - 4px) / 2);
+  bottom: calc(100% + 5px);
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  padding: 3px 7px;
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  background: var(--r-panel-bg);
+  border: var(--r-panel-border);
+  border-radius: var(--r-panel-radius);
+  color: var(--r-fg);
+  font-size: 13px;
+  line-height: 1;
+}
+
+/* The card shown large, with its rules and its state's reason, while the card is hovered or focused. */
+.r-card-peek {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  /* Clear of a waiting card's marker. */
+  bottom: calc(100% + 30px);
+  transform: translateX(-50%);
+  display: none;
+  flex-direction: column;
+  align-items: center;
   gap: 6px;
-  padding: 6px 8px;
-  background: var(--r-k);
-  color: var(--r-on);
-  font-family: var(--r-font-heading);
-  font-size: 13px;
-  line-height: 15px;
+  pointer-events: none;
 }
-.r-card-head > :last-child {
-  flex: none;
+/* A hand card's peek is centred over it, but kept on screen. */
+.r-hand > .r-card {
+  --x: calc(var(--hand-x) + var(--i) * var(--step));
 }
-.r-card-type {
-  padding: 6px 8px 0;
-  font-size: 12px;
-  color: var(--r-muted);
+.r-hand > .r-card > .r-card-peek {
+  left: clamp(
+    var(--r-edge) +
+    120px -
+    var(--x),
+    var(--c) /
+    2,
+    100vw -
+    var(--r-edge) -
+    120px -
+    var(--x)
+  );
 }
-.r-card-body {
-  padding: 4px 8px 8px;
-  font-size: 13px;
+/* A tile's peek sits beside the left column, level with the foot of the sheet, whichever tile it is. */
+.r-card[data-size="tile"] > .r-card-peek {
+  left: calc(var(--r-left-w) - var(--col) * (var(--tile-w) + var(--tile-gap)) + 12px);
+  bottom: calc(-1 * var(--row) * var(--pitch) - 8px - var(--r-sheet-h));
+  transform: none;
+  align-items: flex-start;
+}
+.r-card:hover > .r-card-peek,
+.r-card:focus-visible > .r-card-peek,
+.r-card[data-cursor="true"] > .r-card-peek {
+  display: flex;
+}
+.r-card[data-selected="true"] > .r-card-peek,
+.r-hand[data-dragging="true"] .r-card-peek {
+  display: none;
+}
+.r-card-note {
+  width: max-content;
+  max-width: 240px;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  background: var(--r-panel-bg);
+  border: var(--r-panel-border);
+  border-radius: var(--r-panel-radius);
+  box-shadow: var(--r-panel-shadow);
+  color: var(--r-fg);
+  font-size: 12.5px;
   line-height: 16px;
+  text-align: center;
 }
-.r-card[data-playable="false"] .r-card-body {
-  color: var(--r-muted);
+.r-card[data-size="tile"] .r-card-note {
+  text-align: left;
 }
-/* Cards overlap when the hand is wider than its area, so every card stays on screen. */
+
+/* A card that refused to be played says why, beside it, for a moment. */
+.r-card-refusal {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: calc(100% + 34px);
+  translate: -50% 0;
+  width: max-content;
+  max-width: 220px;
+  padding: 6px 10px;
+  background: var(--r-panel-bg);
+  border: var(--r-panel-border);
+  border-radius: var(--r-panel-radius);
+  box-shadow: var(--r-panel-shadow);
+  color: var(--r-fg);
+  font-size: 12.5px;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+  animation: r-refusal 1800ms ease-out forwards;
+}
+.r-hand > .r-card > .r-card-refusal {
+  left: clamp(
+    var(--r-edge) +
+    110px -
+    var(--x),
+    var(--c) /
+    2,
+    100vw -
+    var(--r-edge) -
+    110px -
+    var(--x)
+  );
+}
+.r-card[data-size="tile"] > .r-card-refusal {
+  left: calc(var(--r-left-w) - var(--col) * (var(--tile-w) + var(--tile-gap)) + 12px);
+  bottom: 4px;
+  translate: none;
+}
+/* The reason replaces the peek while it shows. */
+.r-card:has(> .r-card-refusal) > .r-card-peek {
+  display: none;
+}
+
+/*
+ * Each card starts --step after the one before: a gap, or an overlap when the
+ * hand is wider than its area, so every card stays on screen. An overlapped
+ * card's text wraps within the part that shows, so it's never covered.
+ */
 .r-hand > .r-card + .r-card {
-  margin-left: min(8px, calc((var(--hand-w) - var(--n) * var(--card-w)) / (var(--n) - 1)));
+  margin-left: calc(var(--step) - var(--c));
+}
+.r-hand > .r-card:not(:last-child) > .r-face > :is(.r-face-head, .r-face-foot) {
+  right: max(0px, var(--c) - var(--step));
+}
+/* The card being dragged leaves a faint gap where it came from. */
+.r-hand > .r-card[data-lifted="true"] {
+  opacity: 0.3;
 }
 .r-hand > .r-card:hover,
 .r-hand > .r-card[data-cursor="true"],
 .r-hand > .r-card[data-selected="true"] {
   z-index: 1;
 }
+.r-table > .r-card:hover,
+.r-table > .r-card[data-cursor="true"],
+.r-table > .r-card[data-selected="true"] {
+  z-index: 20;
+}
 
 .r-ghost {
   position: fixed;
   pointer-events: none;
   z-index: 50;
-  opacity: 0.85;
+  opacity: 0.95;
   transform: translate(-50%, -60%) rotate(-3deg);
+}
+/* A copy of something on screen, flying to where it went (view/motion.ts). */
+.r-flying {
+  z-index: 55;
+  pointer-events: none;
 }
 
 /* ── Menus and prompts ────────────────────────────────────────────────── */
@@ -447,6 +1026,15 @@ body,
   font-size: 13px;
   line-height: 17px;
 }
+/* A card's menu sits above the hand, with the card large in its head. */
+.r-menu[data-kind="card"] {
+  bottom: calc(var(--r-band) + 4px);
+  max-height: calc(100vh - var(--r-band) - 16px);
+}
+.r-menu-head > .r-face[data-size="large"] {
+  align-self: center;
+  margin-bottom: 4px;
+}
 .r-option {
   min-height: 44px;
   padding: 4px 12px;
@@ -477,51 +1065,393 @@ body,
   color: var(--r-muted);
 }
 
-.r-prompt-layer {
+/* ── The Resolution panel ─────────────────────────────────────────────── */
+
+/*
+ * Whatever is being resolved, bottom centre above the hand's band, sized to its
+ * content: a test, a window with its trigger on stage, a choice, or a result.
+ * It never covers the hand, nor the columns either side (their cards and sheet
+ * can be what answers it), and appears only while something is resolving.
+ */
+.r-resolution {
   position: absolute;
-  inset: 0;
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.15);
+  z-index: 18;
+  left: 50%;
+  translate: -50% 0;
+  /* Clear of the band even as it rises in (r-panel-in starts it 10px lower). */
+  bottom: calc(var(--r-band) + 12px);
+  width: max-content;
+  min-width: 300px;
+  max-width: min(
+    600px,
+    100vw -
+    2 *
+    (var(--r-edge) + max(var(--r-left-w), var(--r-right-w)) + 12px)
+  );
+  max-height: calc(100vh - var(--r-band) - 24px);
+  overflow: hidden auto;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  font-size: 14px;
+  animation: r-panel-in 180ms ease-out;
 }
-.r-prompt {
-  width: min(440px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
-  overflow-y: auto;
-  padding: 12px 0 8px;
+.r-resolution[data-drop="true"] {
+  outline: 3px dashed var(--r-focus);
+  outline-offset: 4px;
+}
+.r-res-body {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.r-res-stage {
+  flex: none;
+}
+.r-res-main {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
+  gap: 10px;
 }
-.r-prompt-group {
-  padding: 6px 0;
-  border-top: var(--r-panel-border);
+.r-res-title {
+  font-family: var(--r-font-heading);
+  font-size: 16px;
+  line-height: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
 }
-.r-prompt-who {
-  padding: 4px 12px;
-  font-size: 13px;
+.r-res-sep::before {
+  content: "·";
+  margin-right: 8px;
   color: var(--r-muted);
+}
+.r-res-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.r-res-stage-line {
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  line-height: 20px;
+}
+.r-res-big {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--r-font-heading);
+  font-size: 24px;
+  line-height: 1;
+}
+.r-res-big[data-tone="danger"] {
+  color: var(--r-danger);
 }
 
-.r-feed {
-  position: absolute;
-  z-index: 15;
-  left: 50%;
-  top: 12px;
-  transform: translateX(-50%);
-  width: max(240px, min(460px, calc(100vw - 2 * 300px)));
+/* A test: what it needs, the sum, and the odds or the outcome. */
+.r-res-test {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    "need sum"
+    "need odds";
+  gap: 6px 12px;
+  align-items: center;
+}
+.r-need {
+  grid-area: need;
+  min-width: 58px;
+  padding: 6px 8px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: var(--r-panel-border);
+  border-radius: var(--r-panel-radius);
+}
+.r-need-label {
+  font-size: 11px;
+  color: var(--r-muted);
+}
+.r-need-value {
+  font-family: var(--r-font-heading);
+  font-size: 26px;
+  line-height: 1.05;
+}
+.r-res-sum {
+  grid-area: sum;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.r-odds,
+.r-outcome {
+  grid-area: odds;
+}
+.r-odds {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.r-odds-bar {
+  flex: none;
+  width: 120px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--r-meter-off);
+  box-shadow: inset 0 0 0 1px var(--r-muted);
+}
+.r-odds-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--r-focus);
+  transition: width 200ms ease-out;
+}
+.r-outcome {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 8px;
+  border-radius: 999px;
+  font-family: var(--r-font-heading);
+  font-size: 15px;
+  color: var(--r-on-outcome);
+  background: var(--r-failure);
+}
+.r-outcome[data-success="true"] {
+  background: var(--r-success);
+}
+/* Until the window after the roll closes, the outcome can still change: quieter. */
+.r-outcome[data-final="false"] {
+  color: var(--r-fg);
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--r-failure);
+}
+.r-outcome[data-final="false"][data-success="true"] {
+  box-shadow: inset 0 0 0 2px var(--r-success);
+}
+.r-outcome[data-final="true"] {
+  animation: r-settle 260ms 120ms ease-out backwards;
+}
+
+.r-dice {
+  display: inline-flex;
+  gap: 6px;
+}
+.r-die {
+  width: 28px;
+  height: 28px;
+  box-sizing: border-box;
+  padding: 4px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  place-items: center;
+  border-radius: 6px;
+  background: var(--r-die-bg);
+  box-shadow: inset 0 0 0 1px var(--r-muted);
+  animation: r-die-land 240ms calc(var(--i, 0) * 50ms) cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+.r-die-pip {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+.r-die-pip[data-on="true"] {
+  background: var(--r-die-pip);
+}
+
+/* Boosts added to the test, one small row each. */
+.r-boosts {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  pointer-events: none;
 }
-.r-feed-line {
-  padding: 4px 10px;
+.r-boost {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 13px;
+  animation: r-row-in 180ms ease-out;
+}
+/* A rogue's own ability in a boost row: the rogue's token colours, thumbnail-sized. */
+.r-rogue-mark {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-card-radius-sm);
+  background: linear-gradient(90deg, var(--r-k1) 50%, var(--r-k2) 50%);
+  color: #fff;
+  font-size: 13px;
+  text-shadow:
+    0 0 2px #000,
+    0 0 2px #000;
+}
+.r-boost-name {
+  flex: 1;
+}
+.r-boost-value {
+  font-family: var(--r-font-heading);
+  white-space: nowrap;
+}
+.r-res-hint {
+  font-size: 13px;
+  color: var(--r-muted);
+}
+.r-res-effects {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: r-row-in 200ms 120ms ease-out backwards;
+}
+.r-res-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.r-res-button {
+  white-space: nowrap;
+}
+.r-res-button[data-primary="true"] {
+  min-width: 120px;
+  justify-content: center;
+  background: var(--r-focus);
+  color: var(--r-on-focus);
+  border-color: transparent;
+}
+.r-res-button[data-primary="true"]:hover {
+  background: var(--r-focus);
+  filter: brightness(1.1);
+}
+.r-res-button[data-primary="true"] .r-key {
+  color: inherit;
+  background: none;
+  border: 1px solid currentColor;
+}
+
+/* ── Recent ───────────────────────────────────────────────────────────── */
+
+/*
+ * The last few things that happened, quiet, under the round status. A fixed
+ * size: its height is what's left between the status and the left column, up
+ * to --r-recent-h. Lines wrap, never cut off: a line that doesn't fit whole
+ * wraps into a second column, outside the box, and isn't shown (nor any older).
+ */
+.r-recent {
+  box-sizing: border-box;
+  width: var(--r-recent-w);
+  height: clamp(
+    0px,
+    100vh -
+    var(--r-band) -
+    var(--r-left-h) -
+    var(--r-status-h) -
+    28px,
+    var(--r-recent-h)
+  );
+  overflow: hidden;
+  padding: 4px 0;
+  background: var(--r-recent-bg);
+  border-radius: var(--r-panel-radius);
+  display: flex;
+  flex-direction: column;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 2px;
+  font-size: 12.5px;
+  line-height: 17px;
+}
+.r-recent > * {
+  box-sizing: border-box;
+  width: 100%;
+}
+.r-recent-head {
+  padding: 0 8px;
+  text-align: left;
+  margin-bottom: 2px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 11.5px;
+  color: var(--r-muted);
+}
+.r-recent-head:hover {
+  text-decoration: underline;
+}
+.r-recent-line {
+  padding: 1px 8px;
+  border-radius: var(--r-panel-radius);
+  color: var(--r-muted);
+}
+.r-recent-line:first-of-type {
+  color: var(--r-fg);
+}
+.r-recent-line[data-fresh="true"] {
+  animation: r-fresh 1600ms ease-out;
+}
+
+/* ── Motion ───────────────────────────────────────────────────────────── */
+
+/* Short, so play never waits on it; part of the game, so reduce-motion doesn't turn it off. */
+@keyframes r-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+@keyframes r-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes r-die-land {
+  from {
+    opacity: 0;
+    transform: translateY(-18px) rotate(-160deg) scale(1.3);
+  }
+}
+@keyframes r-settle {
+  from {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+@keyframes r-fresh {
+  from {
+    background: var(--r-selected);
+  }
+}
+@keyframes r-pop {
+  from {
+    transform: scale(1.5);
+  }
+}
+@keyframes r-refusal {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  10%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 
 .r-sidepanel {
@@ -561,6 +1491,10 @@ body,
 .r-field input {
   width: 64px;
 }
+.r-check input {
+  width: auto;
+  min-height: 0;
+}
 
 .r-over {
   position: absolute;
@@ -579,14 +1513,148 @@ body,
   gap: 10px;
 }
 
+/* ── Game menu and bug reports ────────────────────────────────────────── */
+
+/* Over everything, including a pending prompt, which waits underneath. */
+.r-system-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.3);
+}
+.r-system {
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 12px 0 8px;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+}
+.r-system-head {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+.r-system-form {
+  padding: 10px 12px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.r-system-kinds {
+  margin: 0;
+  padding: 0;
+  border: none;
+  gap: 16px;
+}
+.r-system-kinds input {
+  width: auto;
+  min-height: 0;
+}
+.r-credits p,
+.r-credits-title {
+  margin: 0;
+}
+.r-credits-title {
+  font-size: inherit;
+  margin-top: 4px;
+}
+.r-credits-people {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.r-credits-people dd {
+  margin: 0;
+}
+.r-credits-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.r-textarea {
+  font: inherit;
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: 6px 8px;
+  border: var(--r-panel-border);
+  border-radius: var(--r-panel-radius);
+  background: var(--r-panel-bg);
+  color: var(--r-fg);
+}
+.r-textarea:focus-visible {
+  outline: 3px solid var(--r-focus);
+  outline-offset: 2px;
+}
+
+/* Dev only: the report a game was loaded from. Top centre, between the round panel and the Alarm. */
+.r-report-banner {
+  position: absolute;
+  z-index: 16;
+  left: 50%;
+  translate: -50% 0;
+  top: 12px;
+  width: min(340px, calc(100vw - 32px));
+  max-height: calc(100vh - 360px);
+  min-height: 0;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.r-report-build {
+  font-weight: bold;
+}
+.r-report-build[data-label="same build"] {
+  font-weight: normal;
+}
+.r-report-warning {
+  color: var(--r-danger);
+}
+.r-report-text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
 /* ── Portrait: HUD stacks top and bottom, menus become bottom sheets ─── */
 
 @media (orientation: portrait) {
-  .r-status {
+  .r-app {
+    --r-band: 214px;
+    --r-card-max: 84px;
+    --r-card-min: 64px;
+    --r-sheet-h: 84px;
+    --r-status-h: 44px;
+  }
+  .r-topleft {
     right: var(--r-edge);
+    align-items: stretch;
+  }
+  .r-status {
+    width: auto;
     flex-direction: row;
     flex-wrap: wrap;
+    align-items: center;
     gap: 4px 12px;
+  }
+  .r-recent {
+    display: none;
   }
   .r-alarm {
     top: 64px;
@@ -594,48 +1662,44 @@ body,
     right: auto;
   }
   .r-other {
-    top: calc(118px + var(--i, 0) * 44px);
+    top: calc(130px + var(--i, 0) * (var(--r-other-h) + 8px));
     bottom: auto;
   }
   .r-ability {
     display: none;
   }
-  .r-sheet {
-    bottom: 196px;
+  .r-corner {
     width: auto;
     right: var(--r-edge);
+  }
+  .r-sheet {
     flex-direction: row;
     flex-wrap: wrap;
+    align-content: flex-start;
     gap: 4px 12px;
   }
   .r-hand {
-    --hand-w: calc(100vw - 2 * var(--r-edge));
-    --card-w: 84px;
-    left: var(--r-edge);
-    transform: none;
     bottom: 64px;
+    height: calc(var(--r-band) - 68px);
   }
-  .r-card {
-    width: 84px;
-    height: 92px;
+  .r-resolution {
+    z-index: 21;
+    max-width: min(600px, 100vw - 2 * var(--r-edge));
   }
-  .r-card-head {
-    font-size: 12px;
-    padding: 5px 6px;
-  }
-  .r-card-type {
-    display: none;
-  }
-  .r-card-body {
+  .r-hand .r-face-foot {
     display: none;
   }
   .r-controls {
     left: var(--r-edge);
+    bottom: 12px;
+    width: auto;
+    flex-direction: row;
     justify-content: flex-end;
   }
-  .r-feed {
-    width: calc(100vw - 32px);
-    top: 112px;
+  .r-report-banner {
+    top: 118px;
+    width: min(340px, 55vw);
+    max-height: calc(100vh - 420px);
   }
   .r-menu {
     /* biome-ignore lint/complexity/noImportantStyles: overrides the menu's inline placement */
@@ -645,32 +1709,60 @@ body,
     top: auto !important;
     bottom: 0;
     width: auto;
-    max-height: 60vh;
+    /* biome-ignore lint/complexity/noImportantStyles: overrides the menu's inline placement */
+    max-height: 60vh !important;
+  }
+  .r-menu[data-kind="card"] {
+    bottom: 0;
   }
 }
 
-/* Short landscape screens (phones): compact HUD, hand between the sheet and a stacked control column. */
+/*
+ * Short landscape screens (phones): a compact HUD. The hand sits between the
+ * left column (beside it, not above) and the control column; the other rogues
+ * move to the top right.
+ */
 @media (orientation: landscape) and (max-height: 500px) {
-  .r-status,
+  .r-app {
+    --r-band: 144px;
+    --r-hand-l: calc(var(--r-edge) + 208px);
+    --r-hand-r: calc(var(--r-edge) + 124px);
+    --r-card-max: 72px;
+    --r-card-min: 60px;
+    --r-left-w: 200px;
+    --r-sheet-h: 72px;
+    --r-right-w: 116px;
+    --r-other-h: 28px;
+    --r-status-h: 42px;
+  }
+  .r-topleft,
   .r-alarm {
     top: 8px;
+  }
+  .r-status,
+  .r-alarm {
     padding: 4px 8px;
     font-size: 12px;
     gap: 2px;
+  }
+  .r-recent {
+    display: none;
   }
   .r-seg {
     width: 5px;
     height: 9px;
   }
   .r-other {
-    top: calc(58px + var(--i, 0) * 34px);
+    top: calc(58px + var(--i, 0) * (var(--r-other-h) + 6px));
     bottom: auto;
-    padding: 4px 8px;
+    width: auto;
+    padding: 0 8px;
     font-size: 12px;
   }
-  .r-sheet {
+  .r-corner {
     bottom: 8px;
-    width: 160px;
+  }
+  .r-sheet {
     padding: 4px 8px;
     font-size: 12px;
   }
@@ -680,33 +1772,23 @@ body,
   }
   .r-controls {
     bottom: 8px;
-    flex-direction: column;
     gap: 6px;
   }
-  .r-controls .r-button {
-    min-height: 44px;
-    width: 116px;
-    justify-content: space-between;
-  }
-  .r-hand {
-    --card-w: 72px;
-    --hand-w: calc(100vw - 2 * var(--r-edge) - 160px - 116px - 24px);
-    left: calc(var(--r-edge) + 168px);
-    transform: none;
-    bottom: 8px;
-  }
-  .r-card {
-    width: 72px;
-    height: 62px;
+  .r-resolution {
+    max-width: min(600px, 100vw - 2 * var(--r-edge));
   }
   .r-key {
     display: none;
   }
-  .r-card-body,
-  .r-card-type {
+  .r-hand .r-face-foot {
     display: none;
   }
-  .r-feed {
-    display: none;
+  .r-menu[data-kind="card"] {
+    bottom: 8px;
+    max-height: calc(100vh - 16px);
+  }
+  .r-report-banner {
+    top: 58px;
+    max-height: calc(100vh - 140px);
   }
 }

@@ -1,5 +1,5 @@
 /** The basic changes rules and cards make to the game. */
-import { getLocationDef } from "../content/registry.ts";
+import { getLocationDef, getScenario } from "../content/registry.ts";
 import type { CellId, GameState, RogueState, Uid } from "../types.ts";
 import type { Gen } from "./prompt.ts";
 import {
@@ -33,12 +33,16 @@ export function* drawCards(state: GameState, rogue: RogueState, count: number): 
   if (drawn > 0) log(state, { type: "drew", rogue: rogue.id, count: drawn });
 }
 
-/** Puts a card in its owner's discard pile, or the encounter discard. */
+/**
+ * Puts a card where it goes when it leaves play: its owner's discard pile, the
+ * encounter discard, or, for a scenario card, out of the game.
+ */
 export function toDiscard(state: GameState, uid: Uid): void {
   const card = state.cards[uid];
   if (!card) throw new Error(`No card ${uid}`);
-  if (card.owner === null) state.encounterDiscard.push(uid);
-  else getRogue(state, card.owner).discard.push(uid);
+  if (card.owner !== null) getRogue(state, card.owner).discard.push(uid);
+  else if (card.scenario) state.removed.push(uid);
+  else state.encounterDiscard.push(uid);
 }
 
 export function discardFromHand(state: GameState, rogue: RogueState, uid: Uid): void {
@@ -118,9 +122,17 @@ export function heal(state: GameState, rogue: RogueState, amount: number): void 
   if (healed > 0) log(state, { type: "healed", rogue: rogue.id, amount: healed });
 }
 
-export function raiseAlarm(state: GameState, amount = 1): void {
+/** Raises the Alarm, then sets off each scenario threshold it has reached for the first time. */
+export function* raiseAlarm(state: GameState, amount = 1): Gen {
   state.alarm += amount;
   log(state, { type: "alarm", level: state.alarm });
+  for (const threshold of getScenario(state.scenario).alarmThresholds) {
+    if (threshold.level > state.alarm) break;
+    if (state.alarmThresholdsReached.includes(threshold.level)) continue;
+    state.alarmThresholdsReached.push(threshold.level);
+    log(state, { type: "alarmThreshold", level: threshold.level });
+    if (threshold.effect) yield* threshold.effect(state);
+  }
 }
 
 // ── Hiding ────────────────────────────────────────────────────────────────────
@@ -221,10 +233,6 @@ export function* moveRogue(state: GameState, rogue: RogueState, to: CellId): Gen
   }
   if (rogue.status !== "active") return;
 
-  for (const card of [...rogue.inPlay]) {
-    const def = defOf(state, card.uid);
-    if (def.category === "danger") def.injury?.afterMove?.({ state, rogue, uid: card.uid });
-  }
   yield* openWindow(state, { kind: "afterMove", rogue: rogue.id });
 }
 

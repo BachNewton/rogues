@@ -1,0 +1,34 @@
+/**
+ * Who made the game, how AI was used, and the artists whose work ships with it.
+ * Any third-party art added to the game (icons, illustrations, fonts, sounds,
+ * music) gets an entry in ART.
+ */
+
+export const PEOPLE = [
+  { role: "Game design", name: "Dice Rule" },
+  { role: "Engineering", name: "Kyle Hutchinson" },
+  { role: "Studio", name: "Shipwright Studios" },
+] as const;
+
+export const AI_USE =
+  "The game's code was written with AI, under Kyle's direction. The game design, rules and cards are by Dice.";
+
+export interface ArtCredit {
+  /** The work, or the collection it comes from. */
+  name: string;
+  /** What it is in the game: "Icons", "Font", "Music"… */
+  what: string;
+  author: string;
+  licence: string;
+  url: string;
+}
+
+export const ART: ArtCredit[] = [
+  {
+    name: "game-icons.net",
+    what: "Card icons",
+    author: "Lorc, Delapouite and Carl Olsen",
+    licence: "CC BY 3.0",
+    url: "https://game-icons.net",
+  },
+];

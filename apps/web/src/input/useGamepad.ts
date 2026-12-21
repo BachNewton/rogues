@@ -1,7 +1,10 @@
 /**
  * Gamepad input (standard mapping): D-pad or left stick moves the cursor, A
- * confirms, B goes back, X draws, LB/RB step through the hand, triggers zoom,
- * right stick pans, Start ends the turn, Back + Start opens the debug menu.
+ * confirms, B goes back, X draws, Y opens the log, LB/RB step through the hand
+ * and the table, R3 opens the card's menu, triggers zoom, right stick pans,
+ * Start ends the turn. Select (Back, View)
+ * opens the game menu when released, unless Start was pressed while it was held:
+ * Select + Start opens the debug menu.
  */
 import { useEffect } from "react";
 import { useUi } from "../ui/store.ts";
@@ -16,6 +19,8 @@ export function useGamepad(): void {
   useEffect(() => {
     let frame = 0;
     let previous: boolean[] = [];
+    /** Whether Start was pressed while Select was held, making it the debug chord. */
+    let chord = false;
     let stickDir: Direction | null = null;
     let stickAt = 0;
 
@@ -28,14 +33,23 @@ export function useGamepad(): void {
       const any = pressed.some(Boolean) || pad.axes.some((a) => Math.abs(a) > DEAD);
       if (any) useUi.getState().setDevice("gamepad");
 
-      if (pressed[8] && down(9)) dispatch({ type: "debug" });
-      else if (down(9)) dispatch({ type: "endTurn" });
+      const released = (i: number) => pressed[i] !== true && previous[i] === true;
+
+      if (pressed[8] && down(9)) {
+        chord = true;
+        dispatch({ type: "debug" });
+      } else if (down(9)) dispatch({ type: "endTurn" });
+      if (released(8)) {
+        if (!chord) dispatch({ type: "systemMenu" });
+        chord = false;
+      }
       if (down(0)) dispatch({ type: "confirm" });
       if (down(1)) dispatch({ type: "back" });
       if (down(2)) dispatch({ type: "draw" });
       if (down(3)) dispatch({ type: "log" });
       if (down(4)) dispatch({ type: "hand", delta: -1 });
       if (down(5)) dispatch({ type: "hand", delta: 1 });
+      if (down(11)) dispatch({ type: "cardMenu" });
       if (down(12)) dispatch({ type: "move", dir: "up" });
       if (down(13)) dispatch({ type: "move", dir: "down" });
       if (down(14)) dispatch({ type: "move", dir: "left" });

@@ -1,5 +1,5 @@
 /** Plain-language lines for the engine's event log. Null for events not worth a line. */
-import type { GameEvent, GameState } from "@rogues/engine";
+import { type GameEvent, type GameState, getScenario } from "@rogues/engine";
 import { cardDef, location, rogueById, rogueName, shownSide } from "./describe.ts";
 
 export function describeEvent(state: GameState, e: GameEvent): string | null {
@@ -47,6 +47,12 @@ export function describeEvent(state: GameState, e: GameEvent): string | null {
       return `${who(e.rogue)} escaped`;
     case "alarm":
       return `Alarm is now ${e.level}`;
+    case "alarmThreshold": {
+      const text = getScenario(state.scenario).alarmThresholds.find(
+        (t) => t.level === e.level,
+      )?.text;
+      return `Alarm ${e.level} reached${text ? `: ${text}` : ""}`;
+    }
     case "encounterDrawn":
       return `${who(e.rogue)} drew ${card(e.card)}`;
     case "encounterCancelled":
@@ -70,4 +76,23 @@ export function describeEvent(state: GameState, e: GameEvent): string | null {
     default:
       return null;
   }
+}
+
+/**
+ * What a resolved test did, from the events logged after it, for the Resolution
+ * panel: "A lock is removed. Front Office: 1 lock left."
+ */
+export function effectLines(state: GameState, events: GameEvent[]): string[] {
+  return events.flatMap((e) => {
+    if (e.type === "locks" && e.change < 0) {
+      const removed = -e.change;
+      const left = location(state, e.cell).locks;
+      const place = shownSide(location(state, e.cell)).name;
+      const what = removed === 1 ? "A lock is removed" : `${removed} locks are removed`;
+      const rest = left === 0 ? "no locks left" : `${left} lock${left === 1 ? "" : "s"} left`;
+      return [`${what}. ${place}: ${rest}.`];
+    }
+    const line = describeEvent(state, e);
+    return line ? [line] : [];
+  });
 }

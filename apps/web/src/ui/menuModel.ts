@@ -1,24 +1,72 @@
-/** The options in whatever menu or prompt is open, in the order they're shown. */
-import type { GameState, Option, Prompt } from "@rogues/engine";
+/** The rows of whatever menu or panel is open, in the order they're shown, for clicks, keys and buttons alike. */
+import type { GameState, Option, RogueId, Uid } from "@rogues/engine";
+import { stateOfCard } from "../game/cardStatus.ts";
 import { cardOptions, cellOptions } from "../game/options.ts";
 import type { Menu } from "./store.ts";
 
-/** A window or choice prompt's options grouped by player, each player's Pass last. */
-export function promptOptions(prompt: Prompt): Option[] {
-  return prompt.players.flatMap((player) => {
-    const mine = prompt.options.filter((o) => o.player === player);
-    return [...mine.filter((o) => o.kind !== "pass"), ...mine.filter((o) => o.kind === "pass")];
-  });
+/** A row of the Resolution panel: an answer to the prompt, or another asked rogue's hand to look at. */
+export type PanelEntry = { kind: "option"; option: Option } | { kind: "view"; rogue: RogueId };
+
+/**
+ * The Resolution panel's buttons while a window, test or choice is pending. A
+ * choice offers its answers. A test offers Roll, a window the viewed rogue's
+ * Pass: their responses are played from the cards themselves. Any other rogue
+ * asked follows, to switch the hand on screen to theirs.
+ */
+export function panelEntries(state: GameState, viewed: RogueId | null): PanelEntry[] {
+  const prompt = state.pending;
+  if (!prompt || prompt.kind === "action") return [];
+  const option = (o: Option): PanelEntry => ({ kind: "option", option: o });
+  if (prompt.kind === "choice") return prompt.options.map(option);
+  const others = prompt.players
+    .filter((id) => id !== viewed)
+    .map((rogue): PanelEntry => ({ kind: "view", rogue }));
+  const main =
+    prompt.kind === "test"
+      ? prompt.options.find((o) => o.kind === "roll")
+      : prompt.options.find((o) => o.kind === "pass" && o.player === viewed);
+  return [...(main ? [option(main)] : []), ...others];
 }
 
+/** The answer to the pending choice that picks this card (a card to discard, an item to lose), if one does. */
+export function choiceFor(state: GameState, uid: Uid): Option | null {
+  const prompt = state.pending;
+  if (prompt?.kind !== "choice") return null;
+  return prompt.options.find((o) => o.card === uid) ?? null;
+}
+
+/** The rogue's own ability, when the pending prompt offers it (Falo's, before a test): chosen on their sheet. */
+export function sheetOption(state: GameState, rogue: RogueId): Option | null {
+  return (
+    state.pending?.options.find((o) => o.kind === "rogueAbility" && o.player === rogue) ?? null
+  );
+}
+
+/**
+ * What clicking a card does now: the choice's answer that picks it, or its one
+ * ready option; null if it has none or several.
+ */
+export function directOption(state: GameState, uid: Uid): Option | null {
+  const answer = choiceFor(state, uid);
+  if (answer) return answer;
+  const card = stateOfCard(state, uid);
+  if (card?.status !== "ready" || card.options.length !== 1) return null;
+  return state.pending?.options.find((o) => o.id === card.options[0]) ?? null;
+}
+
+/** A card's menu: everything it can do now, less what a click on it already does. */
+export function cardMenuOptions(state: GameState, uid: Uid): Option[] {
+  const direct = directOption(state, uid);
+  return cardOptions(state.pending, uid).filter((o) => o.id !== direct?.id);
+}
+
+/** Whether a window, test or choice is waiting: the Resolution panel takes the input. */
 export function isModal(state: GameState): boolean {
   return state.pending !== null && state.pending.kind !== "action";
 }
 
 export function openOptions(state: GameState, menu: Menu): Option[] {
-  const prompt = state.pending;
-  if (prompt && prompt.kind !== "action") return promptOptions(prompt);
-  if (menu?.kind === "cell") return cellOptions(state, prompt, menu.cell);
-  if (menu?.kind === "card") return cardOptions(prompt, menu.uid);
+  if (menu?.kind === "cell") return cellOptions(state, state.pending, menu.cell);
+  if (menu?.kind === "card") return cardMenuOptions(state, menu.uid);
   return [];
 }

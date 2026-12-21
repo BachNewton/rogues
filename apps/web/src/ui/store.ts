@@ -1,11 +1,43 @@
 /** UI-only state: camera, menus, cursor, panels and the input device in use. Never part of the game. */
-import type { CellId, Uid } from "@rogues/engine";
+import type { CellId, RogueId, Uid } from "@rogues/engine";
 import { create } from "zustand";
+import type { BuildComparison } from "../report/format.ts";
+import { DEFAULT_SKIN } from "../skins/index.ts";
 import type { Bounds, Camera } from "../view/geometry.ts";
 
 export type Device = "mouse" | "touch" | "keyboard" | "gamepad";
 export type Menu = { kind: "cell"; cell: CellId } | { kind: "card"; uid: Uid } | null;
-export type Cursor = { zone: "map"; cell: CellId } | { zone: "hand"; index: number };
+/**
+ * Where the keyboard and gamepad cursor is: a map cell, a card in hand, a card
+ * on the table, or the character sheet (when the rogue's own ability can be used).
+ */
+export type Cursor =
+  | { zone: "map"; cell: CellId }
+  | { zone: "hand"; index: number }
+  | { zone: "table"; index: number }
+  | { zone: "sheet" };
+/** Where a dragged card can be dropped: on the table (an item), or on the map or panel (anything else). */
+export type DropZone = "table" | "play";
+/** The game menu (Esc): its list of items, or the bug report form inside it. */
+export type SystemView = "menu" | "report" | "credits" | null;
+export type ReportKind = "bug" | "feedback";
+
+/** A bug report loaded for replay (dev only), shown in a banner beside the rebuilt game. */
+export interface LoadedReport {
+  /** The file name in `reports/`. */
+  file: string;
+  kind: ReportKind;
+  text: string;
+  filedAt: string;
+  /** The report's build against this one; null if the report didn't load. */
+  build: BuildComparison | null;
+  /** Set when a command in the report was refused, so the game stopped short. */
+  divergence: string | null;
+  /** How the player was playing: seed, device, screen size and skin. */
+  context: string;
+  /** Set when the report couldn't be loaded at all. */
+  failed?: string;
+}
 
 export interface UiStore {
   camera: Camera | null;
@@ -19,7 +51,26 @@ export interface UiStore {
   device: Device;
   debugOpen: boolean;
   logOpen: boolean;
+  /**
+   * The rogue whose hand and table are on screen while a prompt asks several:
+   * picked in the panel. Cleared by every answer.
+   */
+  viewRogue: RogueId | null;
+  /** A card that just refused to be played, with the reason it showed. */
+  refusal: { uid: Uid; text: string; at: number } | null;
+  /** The card being dragged, and where it can go; `over` while it's over a place it can go. */
+  dragging: { uid: Uid; zone: DropZone; over: boolean } | null;
   skin: string;
+  /** Show each card state's detail line instead of its plain one (debug menu; not saved). */
+  detailMode: boolean;
+  system: SystemView;
+  /** Highlighted item in the game menu, for keyboard and gamepad. */
+  systemIndex: number;
+  /** A line shown in the game menu, such as why a report didn't load. */
+  systemNotice: string | null;
+  /** The report being written; kept when the menu closes so nothing typed is lost. */
+  reportDraft: { kind: ReportKind; text: string };
+  loadedReport: LoadedReport | null;
   setCamera(camera: Camera): void;
   setViewport(viewport: Bounds): void;
   openMenu(menu: Menu): void;
@@ -29,10 +80,17 @@ export interface UiStore {
   setDevice(device: Device): void;
   toggleDebug(): void;
   toggleLog(): void;
+  setViewRogue(rogue: RogueId | null): void;
+  refuse(uid: Uid, text: string): void;
+  setDragging(dragging: UiStore["dragging"]): void;
   setSkin(skin: string): void;
+  toggleDetailMode(): void;
+  setSystem(view: SystemView): void;
+  setSystemIndex(index: number): void;
+  setSystemNotice(notice: string | null): void;
+  setReportDraft(draft: Partial<{ kind: ReportKind; text: string }>): void;
+  setLoadedReport(report: LoadedReport | null): void;
 }
-
-const SKIN_KEY = "rogues.skin";
 
 export const useUi = create<UiStore>((set) => ({
   camera: null,
@@ -44,7 +102,16 @@ export const useUi = create<UiStore>((set) => ({
   device: "mouse",
   debugOpen: false,
   logOpen: false,
-  skin: localStorage.getItem(SKIN_KEY) ?? "null",
+  viewRogue: null,
+  refusal: null,
+  dragging: null,
+  skin: DEFAULT_SKIN,
+  detailMode: false,
+  system: null,
+  systemIndex: 0,
+  systemNotice: null,
+  reportDraft: { kind: "bug", text: "" },
+  loadedReport: null,
   setCamera: (camera) => set({ camera }),
   setViewport: (viewport) => set({ viewport }),
   openMenu: (menu) => set({ menu, menuIndex: 0 }),
@@ -59,8 +126,15 @@ export const useUi = create<UiStore>((set) => ({
     ),
   toggleDebug: () => set((s) => ({ debugOpen: !s.debugOpen })),
   toggleLog: () => set((s) => ({ logOpen: !s.logOpen })),
-  setSkin: (skin) => {
-    localStorage.setItem(SKIN_KEY, skin);
-    set({ skin });
-  },
+  setViewRogue: (viewRogue) => set({ viewRogue, menuIndex: 0 }),
+  refuse: (uid, text) => set({ refusal: { uid, text, at: Date.now() } }),
+  setDragging: (dragging) => set({ dragging }),
+  // Not saved: every page load starts in the default skin.
+  setSkin: (skin) => set({ skin }),
+  toggleDetailMode: () => set((s) => ({ detailMode: !s.detailMode })),
+  setSystem: (system) => set({ system, systemIndex: 0, systemNotice: null }),
+  setSystemIndex: (systemIndex) => set({ systemIndex }),
+  setSystemNotice: (systemNotice) => set({ systemNotice }),
+  setReportDraft: (draft) => set((s) => ({ reportDraft: { ...s.reportDraft, ...draft } })),
+  setLoadedReport: (loadedReport) => set({ loadedReport }),
 }));

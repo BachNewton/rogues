@@ -14,7 +14,8 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
-    "deploy": "pnpm --filter @rogues/web run deploy"
+    "deploy": "pnpm --filter @rogues/web run deploy",
+    "report": "node apps/web/scripts/report.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11"

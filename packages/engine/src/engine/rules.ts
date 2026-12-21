@@ -12,12 +12,15 @@ import {
   isHiddenFrom,
   locationDefense,
   neighbours,
+  rogueDef,
 } from "./state.ts";
 
 export interface AttemptOptions {
   bonus?: number;
   extraStats?: Stat[];
   label?: string;
+  /** The card making the attempt, whose bonuses these are. */
+  source?: Uid;
 }
 
 /** Dexterity test against a location's Defense; success removes a lock (plus any extra). */
@@ -35,6 +38,8 @@ export function* attemptPickLock(
     extraStats: options.extraStats ?? [],
     bonus: options.bonus ?? 0,
     extraLocks: options.extraLocks ?? 0,
+    cell,
+    ...(options.source !== undefined ? { source: options.source } : {}),
   });
   const result = yield* runTest(state, rogue, test);
   if (result.success) yield* removeLocks(state, rogue, cell, 1 + test.extraLocks);
@@ -49,9 +54,10 @@ export function attackTargets(state: GameState, rogue: RogueState, ranged = fals
 }
 
 /**
- * Might test against an enemy's Defense; success deals 1 damage plus any bonus.
- * A failed attack on a Retaliate enemy draws an attack back unless the attacker
- * is hidden from it. Attacking ends hiding.
+ * Might test against an enemy's Defense; success deals 1 damage plus any bonus,
+ * the attacker's own ability included (Zara's). A failed attack on a Retaliate
+ * enemy draws an attack back unless the attacker is hidden from it. Attacking
+ * ends hiding.
  */
 export function* attemptAttack(
   state: GameState,
@@ -70,7 +76,27 @@ export function* attemptAttack(
     extraStats: options.extraStats ?? [],
     bonus: options.bonus ?? 0,
     bonusDamage: options.bonusDamage ?? 0,
+    cell: enemy.location,
+    enemy: enemy.uid,
+    ...(options.source !== undefined ? { source: options.source } : {}),
   });
+  const rogueBonus = rogueDef(rogue).attackBonusDamage?.({
+    state,
+    rogue,
+    enemy,
+    hidden: wasHidden,
+  });
+  if (rogueBonus) {
+    test.bonusDamage += rogueBonus;
+    test.boosts.push({
+      card: null,
+      rogueAbility: rogue.id,
+      label: `${rogueDef(rogue).name}'s ability`,
+      amount: 0,
+      bonusDamage: rogueBonus,
+      extraLocks: 0,
+    });
+  }
   const result = yield* runTest(state, rogue, test);
   const stillThere = state.enemies.includes(enemy);
   if (result.success && stillThere) {
@@ -112,6 +138,7 @@ export function* attemptHide(
     label: options.label ?? "Hide",
     extraStats: options.extraStats ?? [],
     bonus: options.bonus ?? 0,
+    ...(options.source !== undefined ? { source: options.source } : {}),
   });
   const result = yield* runTest(state, rogue, test);
   if (result.success) hide(state, rogue);

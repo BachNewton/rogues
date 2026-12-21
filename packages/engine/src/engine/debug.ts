@@ -3,12 +3,17 @@
  * panel. They are plain data so they can be recorded in the command log and
  * replayed like any other command.
  */
+import { getCardDef } from "../content/registry.ts";
 import type { CardInstance, CellId, GameState, RogueId, Uid } from "../types.ts";
 import { spawnEnemy } from "./enemies.ts";
 import { getRogue, log } from "./state.ts";
 
 export type DebugChange =
   | { op: "forceDice"; values: number[] }
+  /**
+   * Sets the Alarm without setting off its thresholds. A threshold it skips goes
+   * off the next time the Alarm rises in play, as any threshold already passed does.
+   */
   | { op: "setAlarm"; value: number }
   | { op: "setLocks"; cell: CellId; locks: number }
   | { op: "setGear"; rogue: RogueId; value: number }
@@ -17,6 +22,8 @@ export type DebugChange =
   | { op: "placeRogue"; rogue: RogueId; cell: CellId }
   /** Puts a card in a rogue's hand: from their deck or discard pile if they have one, otherwise a new copy. */
   | { op: "giveCard"; rogue: RogueId; defId: string }
+  /** Puts an injury into play on a rogue: from the encounter deck or discard pile, otherwise a new copy. */
+  | { op: "giveInjury"; rogue: RogueId; defId: string }
   /** Puts an enemy into play: from the encounter deck, discard pile or set-aside cards, otherwise a new copy. */
   | { op: "spawnEnemy"; defId: string; cell: CellId }
   /** Turns a location face up without resolving its On Reveal. */
@@ -65,6 +72,17 @@ export function applyDebug(state: GameState, change: DebugChange): void {
         takeFrom(state, rogue.discard, change.defId) ??
         newCard(state, change.defId, rogue.id);
       rogue.hand.push(uid);
+      return;
+    }
+    case "giveInjury": {
+      const def = getCardDef(change.defId);
+      if (def.category !== "danger" || !def.injury)
+        throw new Error(`${change.defId} isn't an injury`);
+      const uid =
+        takeFrom(state, state.encounterDeck, change.defId) ??
+        takeFrom(state, state.encounterDiscard, change.defId) ??
+        newCard(state, change.defId, null);
+      getRogue(state, change.rogue).inPlay.push({ uid, exhausted: false, usesLeft: null });
       return;
     }
     case "spawnEnemy": {

@@ -29,6 +29,8 @@ Each rogue has:
 ## Setup
 
 - Each player shuffles their deck and draws 5 cards.
+- **Hands are hidden:** a player's hand isn't visible to the other players. Cards
+  in play are face up for everyone.
 - Each player starts with 5 **gear**, the resource spent to play cards (a card's
   cost is the number in its top-right corner).
 - The scenario provides objectives, a map, alarm thresholds and an encounter deck.
@@ -38,7 +40,10 @@ Each rogue has:
 1. **Refresh** — each player draws a card, gains 1 gear, and readies exhausted items.
    This happens in the first round too.
 2. **Player turns** — each player takes a turn of four actions.
-3. **Threat phase** — enemies move and attack, the Alarm rises by 1, and each rogue
+3. **End of the player phase** — once every player has taken their turn, effects
+   that say "at the end of the player phase" resolve, such as Grasping Shadows
+   attached to a location.
+4. **Threat phase** — enemies move and attack, the Alarm rises by 1, and each rogue
    still in the scenario (not dead or escaped) draws an encounter card.
 
 Anything that scales with the number of rogues ("+2 health per player", locks
@@ -47,7 +52,9 @@ still in it.
 
 ## Actions
 
-Each costs one of the turn's four actions.
+Each costs one of the turn's four actions, unless a card says otherwise (Sprained
+Ankle makes Move cost 2). You can't take an action you don't have enough actions
+left to pay for.
 
 | Action | Effect |
 |---|---|
@@ -71,11 +78,15 @@ Location cards can also grant actions ("As an action, …").
 - **Items** stay in play. A number in an item's bottom-right corner is its
   **uses** (also called charges); spending the last one uses it up. An item that
   **exhausts** can't be used again until the next Refresh.
+- **Good Luck Charm** is used before the roll, on your own test, like Skillful.
 
 ## Skill tests
 
 - Roll 2d6 and add the relevant stat and any bonuses. The test succeeds if the total
   meets or exceeds the target value.
+- The testing rogue rolls when they're ready: before the roll they may add any
+  boosts they have (Skillful, Finesse, Brute Force, Good Luck Charm, Falo's
+  ability), one after another, then roll.
 - Double 1s is an automatic failure; double 6s is an automatic success.
 - Some effects care about the margin ("if you fail by 3 or more").
 
@@ -92,10 +103,15 @@ Enemy cards show **Defense** (attack target), **Awareness** (hide target),
 - An enemy drawn from the encounter deck spawns at the drawing rogue's location.
 - Enemies see rogues at their own location and adjacent locations. By default they
   move from an adjacent location into a visible rogue's location, but no further.
-- Enemies move one location at a time, orthogonally, and ignore locks.
+- Enemies move one location at a time, to a connected location, and ignore locks.
 - In the threat phase, enemies attack every non-hidden rogue at their location.
 - No engagement and no attacks of opportunity.
 - An enemy is defeated when it has taken damage equal to its health.
+- A scenario can **set enemies aside**: they start out of play, outside the
+  encounter deck, until one of the scenario's locations or Alarm thresholds brings
+  them in. When a set-aside enemy leaves play, defeated or discarded, it is removed
+  from the game. It never goes to the encounter discard pile, so it can't return
+  through the encounter deck.
 
 Keywords:
 
@@ -110,7 +126,10 @@ Keywords:
 
 ## Locations
 
-- The map is a grid; locations are connected orthogonally to their neighbours.
+- Each scenario defines its map: where each location sits on a grid, and which
+  locations connect. Locations themselves have no rules about connections.
+  **Adjacent** means connected: locations that sit side by side on the grid but
+  don't connect are not adjacent.
 - A location's **Defense** (bottom-right scroll) is the target for picking its locks.
 - Lock counts written **NP** mean N locks per player.
 - Locks stop rogues, not enemies.
@@ -132,11 +151,12 @@ Keywords:
 ## Alarm
 
 The Alarm starts at 0 and rises by 1 each threat phase, plus whatever cards add.
-Scenarios set thresholds that trigger events.
+Scenarios set thresholds, each with an event. A threshold's event happens once,
+the first time the Alarm reaches or passes it, even when one rise jumps over it.
 
 ## Out of scope for the first playable
 
-- Alarm threshold events (Jailbreak's Codex A at 10 and Codex B at 20).
+- Jailbreak's Alarm 20 event (Codex B): its content isn't written yet.
 - Campaign progression: spending XP and gold on upgrades between scenarios.
 
 
@@ -147,24 +167,40 @@ designer's confirmation.
 
 **Timing**
 
-- **Turn order** is fixed seat order: Spider, then Lydia.
+- **Turn order** is fixed seat order: the order the rogues were picked in.
 - **Masterstroke** is played at the start of the round, before the Refresh draws.
 - **Quick** ("Fast. Move to an adjacent location") can be played any time during
   your own turn.
 - **Stolen Uniform** and **Barlo** can be used any time during your own turn.
 - **Skillful, Finesse and Brute Force** are played before the roll, on your own
-  test. **Good Luck Charm** is used after the roll, on your own test.
+  test.
 - **Reaction windows:** both rogues may respond, in any order, and the window
   stays open until both have passed since the last card was played.
+- **Before the roll**, the moment belongs to the testing rogue: once they roll,
+  other rogues can no longer respond to that test before the roll, even if they
+  hadn't passed. (No card in Jailbreak lets another rogue respond before someone
+  else's roll yet.)
 
 **Cards**
 
 - **Hand Crossbow:** when hidden, Dexterity is added on top of Might.
 - **Spycraft** removes its two locks from your location or an adjacent one.
-- **Sprained Ankle:** after you move, your turn ends. That includes free uses
-  like Stolen Uniform.
+- **Sprained Ankle** raises the cost of the Move action only. Moves that use no
+  action stay free: Quick, and Lydia's move after she removes a location's last
+  lock.
 - **Empty Hall** blocks only the Hide action. Silent Boots and Stolen Uniform can
   still hide you there.
+
+**Rogue abilities**
+
+- **Lydia's ability** only applies when the unlocked location is adjacent and she
+  could legally move there.
+- **Zara's ability** counts her as hidden when she is hidden from the enemy she
+  attacks, as the attack starts, so being hidden from that one enemy (Spycraft,
+  They Went That Way) is enough. It applies to every attack she makes: the Attack
+  action, weapons and attack cards.
+- **Falo's ability** applies to his own skill tests only, not other rogues', and
+  can be used once per test.
 
 **Enemies**
 
@@ -172,6 +208,11 @@ designer's confirmation.
 - **Imperial Official** raises the Alarm once for each rogue it attacks.
 - A rogue hidden from one enemy (Spycraft, They Went That Way) counts as
   **hidden** for Varick's pin and the Sonoscope when that enemy is the only one there.
+- A **set-aside enemy** that leaves play is removed from the game rather than
+  discarded (see Enemies), so a defeated Varick can't come back as an encounter.
+- **Varick's pin** stops picking locks, not other ways of removing them. Smash in
+  the Door and Spycraft can remove locks at Varick's location, including from his
+  location itself.
 
 **Locations and the encounter deck**
 
@@ -182,5 +223,13 @@ designer's confirmation.
 - **Front Office:** the Alarm 9-or-lower condition also applies to moving Varick
   there if he's already in play.
 - **Barracks:** "no guards here" means no Imperial Guards.
-- **Lydia's ability** only applies when the unlocked location is adjacent and she
-  could legally move there.
+
+**Alarm thresholds**
+
+- **Alarm 10** does nothing if Varick is already in play: he isn't moved back to
+  the Front Office.
+- **Alarm 10** doesn't bring Varick back once he has been defeated.
+- **Alarm 10** puts Varick in the Front Office even while it's still face down,
+  and doesn't reveal it: only a rogue entering reveals a location.
+- **Alarm 10**'s whole effect is putting Varick into play. Alarm 20 has no effect
+  yet.

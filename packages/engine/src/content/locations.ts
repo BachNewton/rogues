@@ -1,7 +1,7 @@
 /** Location cards: face-down backs, Jailbreak's rooms, and the passages. */
 import type { LocationDef } from "../defs.ts";
 import { addLocks, drawCards, escapeScenario, gainGear, raiseAlarm } from "../engine/effects.ts";
-import { spawnEnemy } from "../engine/enemies.ts";
+import { spawnEnemy, spawnFromSetAside } from "../engine/enemies.ts";
 import { choose } from "../engine/prompt.ts";
 import { skillTest } from "../engine/skillTest.ts";
 import { cardName, defOf, enemiesAt, getLocation, log, shuffle } from "../engine/state.ts";
@@ -167,10 +167,7 @@ const ROOMS: LocationDef[] = [
         }
         return;
       }
-      const uid = state.setAside.find((u) => state.cards[u]?.defId === "varick");
-      if (uid === undefined) return;
-      state.setAside = state.setAside.filter((u) => u !== uid);
-      spawnEnemy(state, uid, cell);
+      spawnFromSetAside(state, "varick", cell);
     },
   },
   {
@@ -272,7 +269,7 @@ const PASSAGES: LocationDef[] = [
         label: "Trapped Hallway",
       });
       if (result.success) return;
-      raiseAlarm(state, 1);
+      yield* raiseAlarm(state, 1);
       getLocation(state, cell).disabled.push("onEnter");
     },
   },

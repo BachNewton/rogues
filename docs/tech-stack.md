@@ -108,7 +108,7 @@ front.
   waiting for an answer, and a log of events (`rolled`, `locks`, `enemySpawned`, …)
   that the UI animates.
 - **Rules are generator functions.** Each rule reads like the rulebook:
-  `const result = yield* skillTest(...)`, `if (!result.success) raiseAlarm(...)`.
+  `const result = yield* skillTest(...)`, `if (!result.success) yield* raiseAlarm(...)`.
   When a rule needs a player's input (a target, a card to discard, a chance to play
   a Fast card) it yields a prompt and resumes with the answer. This keeps the 40-odd
   card effects short, where an explicit step-by-step stack would need a small state
@@ -117,16 +117,48 @@ front.
   the current prompt in the state, and accepts a command only if it is one of that
   prompt's options. Because dice come from a seeded PRNG in the state, replaying the
   same setup and commands rebuilds the same game exactly. That gives saving,
-  restoring a server after a restart, undo for playtesting, and bug reports that are
-  just a seed and a command log.
+  restoring a server after a restart, undo for playtesting, and bug reports that
+  carry the setup and command log (see [Bug reports](#bug-reports)).
 - **Prompts are the legal moves.** Every prompt lists exactly the options its
   players may choose, with who may choose each. The UI's action menu on a map
   location is built from the current prompt's options, so the client never
-  re-implements a rule.
-- **Reaction windows.** At each timing point (start of round, before and after a
-  roll, damage incoming, encounter drawn, after moving) every rogue with something
+  re-implements a rule. A prompt is one of four kinds: `action` (the active
+  rogue's turn), `window` (a chance to react), `test` (a skill test waiting for
+  its roll) and `choice` (a card or rule needs an answer). A choice's answers
+  name the map cell, enemy, rogue or card each one picks, when it picks one, so
+  the UI can offer the answer on that thing.
+- **Reaction windows.** At each timing point (start of round, after a roll,
+  damage incoming, encounter drawn, after moving) every rogue with something
   playable may respond. The window closes once each of them has passed since the
   last response, and a window nobody can respond to is skipped without asking.
+- **No die rolls without the player.** Every skill test, from an action, a card,
+  an item or an encounter card, first stops on a `test` prompt for the testing
+  rogue (`awaitRoll` in `engine/skillTest.ts`). It carries the test in its
+  `beforeTest` trigger and offers that rogue's boosts (Fast cards and item
+  abilities that apply before the roll, and their own rogue ability as a
+  `rogueAbility` option, such as Falo's) and **Roll**. Playing a boost keeps the
+  prompt open with the test updated; Roll rolls. Any other rogue with a
+  before-the-roll response is offered it with Pass, and their chance ends when the
+  tester rolls. The window after the roll is an ordinary reaction window.
+- **Tests explain themselves.** A test records where it happens (`cell`, and
+  `enemy` for an attack) and where its bonuses came from (`boosts`: the card that
+  started it, each boost added before or after the roll, a rogue's own ability).
+  `testStatus(state, test)` (`preview.ts`) turns that into what a UI shows: the
+  terms added to the dice (each stat, each boost, the round bonus), their sum,
+  the total, the odds before the roll and the outcome after it. The client
+  shows these numbers; it never adds them up itself.
+- **Card states.** `cardStates(state, rogue)` (`cardStates.ts`) gives the state
+  of every card in a rogue's hand and of every ability of their cards in play:
+  `ready` (an option for it is in the pending prompt), `waiting` (a Fast card or
+  item ability whose moment hasn't come, with the trigger and a plain label such
+  as "an attack"), or `blocked` with a structured reason (`notYourTurn`,
+  `noActionsLeft`, `notEnoughGear {need, have}`, `exhausted`, `noUsesLeft`,
+  `turnPhase`, `conditionNotMet`). Each state also carries a `plain` line for
+  players and a `detail` line naming the rule and the facts, for the designer and
+  the engineer; the engine words both, so the client only shows them. A card with
+  a condition explains it with a `whyNot` hook beside its `canPlay` or `canUse`,
+  and a Fast card or ability whose trigger alone would mislabel its moment sets
+  `waitsFor` (Brute Force waits for "an attack").
 - **Cards are data plus hooks.** Each card is a record with name, class, type,
   cost, uses and display text, plus behaviour written in TypeScript against a small
   effect API (`gainGear`, `removeLocks`, `attemptPickLock`, …). Most of the numbers
@@ -136,8 +168,92 @@ front.
   any other command, so a debugged game still replays. Tests and the playtest debug
   panel use the same commands.
 - **Per-player views.** `viewFor(state, player)` hides what that player shouldn't
-  see: the dice seed, every deck's contents and order, set-aside cards, and which
-  Prison Cell is Barlo's. Hotseat play doesn't need it, but online play does.
+  see: the dice seed, every deck's contents and order, the other rogues' hands
+  (and their card options in a pending prompt), set-aside cards, and which Prison
+  Cell is Barlo's. Hotseat play doesn't need it, but online play does.
+
+## Bug reports
+
+Playtesters file reports from the game menu (see [ui.md](ui.md#game-menu)). A
+report is one JSON file:
+
+```json
+{
+  "format": "rogues-report",
+  "version": 1,
+  "kind": "bug",
+  "text": "Lydia's gear went to 0 after Hidden Cache.",
+  "filedAt": "2026-12-20T15:42:53.001Z",
+  "build": { "commit": "9891463bdaedf2d1f563ab876e7627225b4fa3f8", "dirty": false },
+  "replay": {
+    "setup": { "seed": 12345, "rogues": ["spider", "lydia"] },
+    "commands": [{ "type": "choose", "player": "spider", "option": "pickLock:B1" }]
+  },
+  "client": {
+    "skin": "clean-dark", "device": "mouse", "viewport": { "width": 1440, "height": 900 },
+    "userAgent": "…", "camera": { "x": 552, "y": 631, "zoom": 0.7 },
+    "cursor": { "zone": "map", "cell": "B1" }, "cursorVisible": false,
+    "open": { "menu": null, "prompt": null, "debug": false, "log": false, "gameOver": false },
+    "error": null,
+    "recent": ["Round 2", "Spider's turn"]
+  }
+}
+```
+
+- `replay` is the engine's own record of the game (`toReplay`), the same data
+  the client saves to localStorage, so the game rebuilds exactly.
+- `build` is stamped into every build by `apps/web/vite.config.ts`: the git
+  commit, and whether the working tree had uncommitted changes that could reach
+  the build (docs, `material/`, `reports/` and Markdown don't count).
+- `client` is what the screen showed when the game menu was opened: the open
+  card or location menu, the pending prompt, the panels, the last refused
+  command and the last lines of the log.
+- `version` changes whenever the file's shape does. The format is in
+  `apps/web/src/report/format.ts`.
+
+### Versions
+
+The build's git commit is its version. `pnpm run deploy` refuses to run with
+uncommitted changes that would reach the build, and warns when the commit isn't
+pushed to its upstream yet, so every live build maps to a commit anyone can
+check out. Reports from a local dev build can still be dirty, and say so.
+
+A replay is only exact on the code that recorded it. Rebuilding a report
+(`rebuildGame` in the engine) applies the commands in order and stops at the
+first one the engine refuses, such as an option that is no longer offered,
+keeping the game as it was up to there. Rather than throwing, it reports
+**"Replay diverged at command N of M"** with that command and the prompt the
+engine offered instead.
+
+Both ways of reading a report label its build against the code reading it:
+
+- **same build**: the same commit, both clean. The replay is exact.
+- **different build**: another commit. The replay may play out differently.
+- **dirty build**: the same commit, but one side had uncommitted changes.
+
+### Reading a report
+
+Put report files in `reports/` at the repository root. It is gitignored:
+reports stay on the engineer's machine.
+
+- **`pnpm report <file>`** (a path, or a file name in `reports/`) replays the
+  report through the engine and prints it as text: the report's text and kind,
+  the report's commit next to the current HEAD with the build label, where the
+  replay diverged if it did, the round, phase and Alarm, each rogue (location,
+  health, gear, hand, items in play, hidden), enemies, locations with their
+  locks, the pending prompt with its options, what the player's screen showed,
+  and the last 30 lines of the log. On a different build it prints the steps to
+  replay the report on its own code: `git worktree add` to a sibling folder at
+  the report's commit, `pnpm install` there, then `pnpm report` there.
+- **`http://localhost:5173/?report=<file>`**, in `pnpm dev` only, loads
+  `reports/<file>` into the game: the rebuilt game, the card or location menu the
+  player had open, and a banner with the report's text, the build label, and any
+  divergence. The dev server serves `reports/` itself, and nothing from it
+  reaches a production build. Loading a report replaces the dev game saved in
+  that browser.
+
+Both are made for an agent as much as a person: one reads the text summary, the
+other opens the URL and takes a screenshot.
 
 ## Milestones
 

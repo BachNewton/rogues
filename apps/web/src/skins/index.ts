@@ -6,8 +6,17 @@
  */
 import "./base.css";
 import "./null.css";
+import "./clean.css";
+import "./clean-dark.css";
 
-export const SKINS = [{ id: "null", name: "Null" }] as const;
+export const SKINS = [
+  { id: "clean-dark", name: "Clean Dark" },
+  { id: "clean", name: "Clean" },
+  { id: "null", name: "Null" },
+] as const;
+
+/** The skin a new player gets, and the fallback for an unknown one. */
+export const DEFAULT_SKIN = "clean-dark";
 
 export function skinExists(id: string): boolean {
   return SKINS.some((s) => s.id === id);

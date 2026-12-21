@@ -61,3 +61,27 @@ export function focusRogue(state: GameState): RogueState | null {
 export function enemyName(state: GameState, uid: Uid): string {
   return cardDef(state, uid).name;
 }
+
+/**
+ * The rogue whose hand and table are on screen. While a window, test or choice
+ * waits on several rogues: the one picked in the panel (`picked`), else the
+ * tester, else the active rogue if it's asked, else the first asked. Otherwise
+ * the active rogue.
+ */
+export function viewedRogue(state: GameState, picked: string | null): RogueState | null {
+  const prompt = state.pending;
+  const byId = (id: string | null | undefined) =>
+    id ? (state.rogues.find((r) => r.id === id) ?? null) : null;
+  if (prompt && prompt.kind !== "action") {
+    if (picked && prompt.players.includes(picked)) return byId(picked);
+    if (prompt.kind !== "test" && state.activeRogue && prompt.players.includes(state.activeRogue))
+      return byId(state.activeRogue);
+    return byId(prompt.players[0]);
+  }
+  return (
+    byId(state.activeRogue) ??
+    focusRogue(state) ??
+    state.rogues.find((r) => r.status === "active") ??
+    null
+  );
+}

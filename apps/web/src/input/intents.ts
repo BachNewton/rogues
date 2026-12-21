@@ -2,10 +2,15 @@
  * Every input device turns its presses into these intents, so keyboard, gamepad
  * and the on-screen controls all drive the game the same way.
  */
+import type { CellId, InPlayCard, Uid } from "@rogues/engine";
+import { stateOfCard } from "../game/cardStatus.ts";
+import { viewedRogue } from "../game/describe.ts";
 import { generalOptions } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
-import { openOptions } from "../ui/menuModel.ts";
-import { useUi } from "../ui/store.ts";
+import { isModal, openOptions, panelEntries, sheetOption } from "../ui/menuModel.ts";
+import { type Cursor, useUi } from "../ui/store.ts";
+import { openSystemMenu, runSystemItem, SYSTEM_ITEMS } from "../ui/systemMenu.ts";
+import { activateCard, openCardMenu } from "../view/cardActions.ts";
 import {
   cellCenter,
   cellInDirection,
@@ -27,16 +32,51 @@ export type Intent =
   | { type: "endTurn" }
   | { type: "draw" }
   | { type: "debug" }
-  | { type: "log" };
+  | { type: "log" }
+  /** Opens the menu of the card under the cursor: what it is, and what else it can do (such as scrapping it). */
+  | { type: "cardMenu" }
+  /** Opens the game menu, or closes it if it's open, whatever else is on screen. */
+  | { type: "systemMenu" };
 
 function world() {
   return worldBounds(useGame.getState().state.locations.map((l) => l.cell));
+}
+
+/** The game menu sits over everything: while it's open, no intent reaches the game. */
+function dispatchSystem(intent: Intent): void {
+  const ui = useUi.getState();
+  if (ui.system !== "menu") {
+    if (intent.type === "back") ui.setSystem("menu");
+    return;
+  }
+  if (intent.type === "back") {
+    ui.setSystem(null);
+    return;
+  }
+  if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {
+    const step = intent.dir === "up" ? -1 : 1;
+    ui.setSystemIndex((ui.systemIndex + step + SYSTEM_ITEMS.length) % SYSTEM_ITEMS.length);
+    return;
+  }
+  if (intent.type === "confirm") {
+    const item = SYSTEM_ITEMS[ui.systemIndex];
+    if (item) runSystemItem(item.id);
+  }
 }
 
 export function dispatch(intent: Intent): void {
   const ui = useUi.getState();
   const { state } = useGame.getState();
 
+  if (intent.type === "systemMenu") {
+    if (ui.system) ui.setSystem(null);
+    else openSystemMenu();
+    return;
+  }
+  if (ui.system) {
+    dispatchSystem(intent);
+    return;
+  }
   if (intent.type === "debug") {
     ui.toggleDebug();
     return;
@@ -64,10 +104,68 @@ export function dispatch(intent: Intent): void {
     return;
   }
 
-  // A reaction window or choice, or an open menu, takes the input first.
+  const viewed = viewedRogue(state, ui.viewRogue);
+  const hand = viewed?.hand ?? [];
+  const table = viewed?.inPlay ?? [];
+  const cursor = ui.cursor;
+  const cardAt = cardUnder(cursor, hand, table);
+  const sheet = viewed ? sheetOption(state, viewed.id) : null;
+  const ring = { hand: hand.length, table: table.length, sheet: sheet !== null };
+  const onRing = cardAt !== null || (cursor.zone === "sheet" && sheet !== null);
+
+  // Q/E (LB/RB) step through the hand, then the table, then the sheet when it can be used, in one ring.
+  if (intent.type === "hand") {
+    stepRing(intent.delta, ring);
+    return;
+  }
+  if (intent.type === "cardMenu") {
+    if (cardAt !== null) openCardMenu(cardAt);
+    return;
+  }
+
+  // A window, test or choice is answered in the Resolution panel, or by playing a lit card.
+  if (isModal(state)) {
+    const entries = panelEntries(state, viewed?.id ?? null);
+    if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {
+      if (onRing) leaveCards(viewed?.location);
+      if (entries.length > 0) {
+        const step = intent.dir === "up" ? -1 : 1;
+        ui.setMenuIndex((ui.menuIndex + step + entries.length) % entries.length);
+      }
+      useUi.setState({ cursorVisible: true });
+      return;
+    }
+    if (intent.type === "move" && onRing) {
+      stepRing(intent.dir === "left" ? -1 : 1, ring);
+      return;
+    }
+    if (intent.type === "confirm") {
+      if (cursor.zone === "sheet" && sheet) {
+        useGame.getState().choose(sheet);
+        return;
+      }
+      // A card under the cursor acts as a click on it does: a lit one is played, any
+      // other refuses. While a test waits, though, Enter rolls whatever is focused,
+      // unless it's a lit card or another rogue's hand chosen in the panel.
+      const roll = state.pending?.options.find((o) => o.kind === "roll");
+      if (cardAt !== null && (!roll || stateOfCard(state, cardAt)?.status === "ready")) {
+        activateCard(cardAt, cardElement(cardAt));
+        return;
+      }
+      const focused = entries[ui.menuIndex];
+      if (focused?.kind === "view") ui.setViewRogue(focused.rogue);
+      else if (roll) useGame.getState().choose(roll);
+      else if (focused) useGame.getState().choose(focused.option);
+      return;
+    }
+    // Back leaves the cards, and never passes: Pass is a button of its own.
+    if (intent.type === "back" && onRing) leaveCards(viewed?.location);
+    return;
+  }
+
+  // An open location or card menu takes the input first.
   const options = openOptions(state, ui.menu);
-  const modal = state.pending !== null && state.pending.kind !== "action";
-  if (modal || ui.menu) {
+  if (ui.menu) {
     if (
       intent.type === "move" &&
       (intent.dir === "up" || intent.dir === "down") &&
@@ -86,11 +184,10 @@ export function dispatch(intent: Intent): void {
       }
       return;
     }
-    if (intent.type === "back" && !modal) {
+    if (intent.type === "back") {
       ui.closeMenu();
       return;
     }
-    if (modal) return;
   }
 
   const general = generalOptions(state.pending);
@@ -105,31 +202,17 @@ export function dispatch(intent: Intent): void {
     return;
   }
 
-  const hand = state.rogues.find((r) => r.id === state.activeRogue)?.hand ?? [];
-  const cursor = ui.cursor;
-  if (intent.type === "hand") {
-    if (hand.length === 0) return;
-    const index =
-      cursor.zone === "hand" ? (cursor.index + intent.delta + hand.length) % hand.length : 0;
-    ui.setCursor({ zone: "hand", index });
-    return;
-  }
   if (intent.type === "move") {
-    if (cursor.zone === "hand") {
+    if (cardAt !== null || cursor.zone === "sheet") {
       if (intent.dir === "up") {
-        const here = state.rogues.find((r) => r.id === state.activeRogue)?.location;
-        ui.setCursor({ zone: "map", cell: here ?? state.locations[0]?.cell ?? "B1" });
+        leaveCards(viewed?.location);
         return;
       }
       if (intent.dir === "down") return;
-      const delta = intent.dir === "left" ? -1 : 1;
-      ui.setCursor({
-        zone: "hand",
-        index: (cursor.index + delta + hand.length) % Math.max(1, hand.length),
-      });
+      stepRing(intent.dir === "left" ? -1 : 1, ring);
       return;
     }
-    if (!ui.cursorVisible) {
+    if (!ui.cursorVisible || cursor.zone !== "map") {
       ui.setCursor(cursor);
       return;
     }
@@ -144,11 +227,55 @@ export function dispatch(intent: Intent): void {
     return;
   }
   if (intent.type === "confirm") {
-    if (cursor.zone === "map") {
-      ui.openMenu({ kind: "cell", cell: cursor.cell });
+    if (cardAt !== null) {
+      activateCard(cardAt, cardElement(cardAt));
       return;
     }
-    const uid = hand[cursor.index];
-    if (uid !== undefined) ui.openMenu({ kind: "card", uid });
+    if (cursor.zone === "map") ui.openMenu({ kind: "cell", cell: cursor.cell });
   }
+}
+
+/** The card under the keyboard and gamepad cursor, if it's on one. */
+function cardUnder(cursor: Cursor, hand: Uid[], table: InPlayCard[]): Uid | null {
+  if (cursor.zone === "hand") return hand[cursor.index] ?? null;
+  if (cursor.zone === "table") return table[cursor.index]?.uid ?? null;
+  return null;
+}
+
+function cardElement(uid: Uid): Element | null {
+  return document.querySelector(`.r-card[data-uid="${uid}"]`);
+}
+
+/**
+ * Moves the cursor along the ring of the rogue's things: the hand, then the
+ * table, then the sheet when its ability can be used. From off the ring, it
+ * enters at the start (or the end, going back).
+ */
+function stepRing(delta: number, ring: { hand: number; table: number; sheet: boolean }): void {
+  const ui = useUi.getState();
+  const count = ring.hand + ring.table + (ring.sheet ? 1 : 0);
+  if (count === 0) return;
+  const cursor = ui.cursor;
+  const at =
+    cursor.zone === "hand"
+      ? cursor.index
+      : cursor.zone === "table"
+        ? ring.hand + cursor.index
+        : cursor.zone === "sheet" && ring.sheet
+          ? ring.hand + ring.table
+          : -1;
+  const next = at < 0 ? (delta > 0 ? 0 : count - 1) : (at + delta + count) % count;
+  ui.setCursor(
+    next < ring.hand
+      ? { zone: "hand", index: next }
+      : next < ring.hand + ring.table
+        ? { zone: "table", index: next - ring.hand }
+        : { zone: "sheet" },
+  );
+}
+
+/** Takes the cursor off the cards, back to the map at the rogue's room. */
+function leaveCards(cell: CellId | null | undefined): void {
+  const state = useGame.getState().state;
+  useUi.getState().setCursor({ zone: "map", cell: cell ?? state.locations[0]?.cell ?? "B1" });
 }

@@ -4,11 +4,22 @@
  * Every active rogue with something playable may respond. The window stays open
  * until each of them has passed since the last response; a window nobody can
  * respond to is skipped without asking.
+ *
+ * The moment before a roll is not a window but the test prompt (skillTest.ts):
+ * it always asks the testing rogue, who closes it by rolling.
  */
-import type { GameState, Option, Trigger } from "../types.ts";
+import type {
+  GameState,
+  Option,
+  RogueState,
+  SkillTest,
+  TestBoost,
+  Trigger,
+  Uid,
+} from "../types.ts";
 import { canAfford, canUseAbility, playEvent, useAbility } from "./play.ts";
 import type { Gen } from "./prompt.ts";
-import { activeRogues, cardName, defOf, getRogue, playerDefOf } from "./state.ts";
+import { activeRogues, cardName, defOf, getRogue, playerDefOf, rogueDef } from "./state.ts";
 
 /** Everything any rogue could do in response to a trigger. */
 export function reactionOptions(state: GameState, trigger: Trigger): Option[] {
@@ -44,20 +55,26 @@ export function reactionOptions(state: GameState, trigger: Trigger): Option[] {
         });
       }
     }
+    if (trigger.kind === "beforeTest" && trigger.test.rogue === rogue.id) {
+      const own = ownTestAbilityOption(state, rogue, trigger.test);
+      if (own) options.push(own);
+    }
   }
   return options;
 }
 
-const WINDOW_MESSAGES: Record<Trigger["kind"], string> = {
+const WINDOW_MESSAGES: Record<Exclude<Trigger["kind"], "beforeTest">, string> = {
   startOfRound: "Start of the round",
-  beforeTest: "Before the roll",
   afterRoll: "After the roll",
   wouldTakeDamage: "Damage incoming",
   encounterDrawn: "Encounter drawn",
   afterMove: "After moving",
 };
 
-export function* openWindow(state: GameState, trigger: Trigger): Gen {
+export function* openWindow(
+  state: GameState,
+  trigger: Exclude<Trigger, { kind: "beforeTest" }>,
+): Gen {
   const passed = new Set<string>();
   while (true) {
     const options = reactionOptions(state, trigger).filter((o) => !passed.has(o.player));
@@ -78,12 +95,69 @@ export function* openWindow(state: GameState, trigger: Trigger): Gen {
       passed.add(answer.player);
       continue;
     }
-    const rogue = getRogue(state, answer.player);
-    if (answer.kind === "play" && answer.card !== undefined) {
-      yield* playEvent(state, rogue, answer.card, trigger);
-    } else if (answer.kind === "ability" && answer.card !== undefined && answer.ability) {
-      yield* useAbility(state, rogue, answer.card, answer.ability, trigger);
-    }
+    yield* respond(state, answer, trigger);
     passed.clear();
+  }
+}
+
+/** Carries out a reaction chosen from reactionOptions. */
+export function* respond(state: GameState, answer: Option, trigger: Trigger): Gen {
+  const rogue = getRogue(state, answer.player);
+  const test = trigger.kind === "beforeTest" || trigger.kind === "afterRoll" ? trigger.test : null;
+  const before = test && { ...test };
+  if (answer.kind === "play" && answer.card !== undefined) {
+    yield* playEvent(state, rogue, answer.card, trigger);
+  } else if (answer.kind === "ability" && answer.card !== undefined && answer.ability) {
+    yield* useAbility(state, rogue, answer.card, answer.ability, trigger);
+  } else if (answer.kind === "rogueAbility" && trigger.kind === "beforeTest" && before) {
+    const ability = rogueDef(rogue).beforeOwnTest;
+    if (!ability) throw new Error(`${rogue.id} has no ability to use before a test`);
+    yield* ability.resolve(state, rogue, trigger.test);
+    // Recorded even if it added nothing: the record is what makes it once per test.
+    trigger.test.boosts.push({
+      ...boostBetween(before, trigger.test),
+      card: null,
+      rogueAbility: rogue.id,
+      label: `${rogueDef(rogue).name}'s ability`,
+    });
+    return;
+  }
+  if (test && before && answer.card !== undefined) recordBoost(state, test, before, answer.card);
+}
+
+/** The testing rogue's own ability as an option at their test prompt, if they can use it now. */
+function ownTestAbilityOption(state: GameState, rogue: RogueState, test: SkillTest): Option | null {
+  const def = rogueDef(rogue);
+  const ability = def.beforeOwnTest;
+  if (!ability) return null;
+  // A rogue has one ability, so a boost from it means it has been used on this test.
+  if (test.boosts.some((b) => b.rogueAbility === rogue.id)) return null;
+  if (ability.canUse && !ability.canUse(state, rogue, test)) return null;
+  return {
+    id: `rogueAbility:${rogue.id}`,
+    player: rogue.id,
+    kind: "rogueAbility",
+    label: `${def.name}: ${ability.label}`,
+    rogue: rogue.id,
+  };
+}
+
+/** What a test gained between two moments. */
+function boostBetween(
+  before: SkillTest,
+  after: SkillTest,
+): Pick<TestBoost, "amount" | "bonusDamage" | "extraLocks"> {
+  return {
+    amount: after.bonus - before.bonus,
+    bonusDamage: after.bonusDamage - before.bonusDamage,
+    extraLocks: after.extraLocks - before.extraLocks,
+  };
+}
+
+/** Notes what a response added to a test, so the test can say where its bonuses came from. */
+function recordBoost(state: GameState, test: SkillTest, before: SkillTest, card: Uid): void {
+  const boost: TestBoost = { card, label: cardName(state, card), ...boostBetween(before, test) };
+  if (boost.amount !== 0 || boost.bonusDamage !== 0 || boost.extraLocks !== 0) {
+    test.boosts.push(boost);
   }
 }

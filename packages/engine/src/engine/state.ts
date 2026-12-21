@@ -166,24 +166,19 @@ export function scaledLocks(state: GameState, locks: LocationDef["locks"]): numb
   return locks.perRogue ? locks.count * state.startingRogues : locks.count;
 }
 
-function parseCell(cell: CellId): [row: number, col: number] {
-  return [cell.charCodeAt(0) - 65, Number(cell.slice(1))];
+/** The map's connections, each pair once. */
+export function connections(state: GameState): readonly [CellId, CellId][] {
+  return state.connections;
 }
 
-function cellAt(row: number, col: number): CellId {
-  return `${String.fromCharCode(65 + row)}${col}`;
-}
-
-/** Locations orthogonally next to a cell. */
+/** Locations connected to a cell. */
 export function neighbours(state: GameState, cell: CellId): CellId[] {
-  const [row, col] = parseCell(cell);
-  const candidates = [
-    cellAt(row - 1, col),
-    cellAt(row + 1, col),
-    cellAt(row, col - 1),
-    cellAt(row, col + 1),
-  ];
-  return candidates.filter((c) => state.locations.some((l) => l.cell === c));
+  const out: CellId[] = [];
+  for (const [a, b] of state.connections) {
+    if (a === cell) out.push(b);
+    else if (b === cell) out.push(a);
+  }
+  return out;
 }
 
 export function isAdjacent(state: GameState, a: CellId, b: CellId): boolean {

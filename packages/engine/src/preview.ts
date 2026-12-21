@@ -5,7 +5,7 @@
 import { attackTargets, hideTarget } from "./engine/rules.ts";
 import { evaluate, testTotal } from "./engine/skillTest.ts";
 import { enemyDef, getLocation, getRogue, locationDefense, rogueDef } from "./engine/state.ts";
-import type { GameState, Option, SkillTest, Stat, TestResult } from "./types.ts";
+import type { GameState, Option, SkillTest, Stat, TestResult, Uid } from "./types.ts";
 
 export interface TestPreview {
   stat: Stat;
@@ -66,14 +66,75 @@ export function defenseAt(state: GameState, cell: string): number {
   return locationDefense(getLocation(state, cell));
 }
 
-/** Where a test in progress stands: its current total, and its outcome once rolled. */
-export function testStatus(
-  state: GameState,
-  test: SkillTest,
-): { total: number; result: TestResult | null } {
+/** One number a test adds to its dice. */
+export interface TestTerm {
+  kind: "stat" | "boost" | "round";
+  /** "Dexterity", a boost's card name, or "Round bonus". */
+  label: string;
+  value: number;
+  /** For a stat. */
+  stat?: Stat;
+  /** For a boost from a card. */
+  card?: Uid;
+}
+
+/** Where a test in progress stands, as the rules count it. */
+export interface TestStatus {
+  target: number;
+  /** Everything added to the dice, in order: stats, then boosts, then the round bonus. */
+  terms: TestTerm[];
+  /** The sum of the terms. */
+  modifier: number;
+  /** Dice plus modifier; the modifier alone before the roll. */
+  total: number;
+  /** Chance of success before the roll; 1 or 0 once rolled, as the result stands. */
+  chance: number;
+  /** The outcome as it stands, once rolled. */
+  result: TestResult | null;
+}
+
+/** Where a test in progress stands: what it adds up to, its odds, and its outcome once rolled. */
+export function testStatus(state: GameState, test: SkillTest): TestStatus {
   const rogue = getRogue(state, test.rogue);
+  const stats = rogueDef(rogue).stats;
+  const terms: TestTerm[] = test.stats.map((stat) => ({
+    kind: "stat",
+    label: STAT_NAMES[stat],
+    value: stats[stat],
+    stat,
+  }));
+  // Boosts that add to the total; any bonus no boost accounts for is shown as one more term.
+  let counted = 0;
+  for (const boost of test.boosts) {
+    if (boost.amount === 0) continue;
+    counted += boost.amount;
+    terms.push({
+      kind: "boost",
+      label: boost.label,
+      value: boost.amount,
+      ...(boost.card !== null ? { card: boost.card } : {}),
+    });
+  }
+  if (test.bonus !== counted)
+    terms.push({ kind: "boost", label: "Bonus", value: test.bonus - counted });
+  if (state.roundTestBonus !== 0) {
+    terms.push({ kind: "round", label: "Round bonus", value: state.roundTestBonus });
+  }
+  const modifier = terms.reduce((sum, t) => sum + t.value, 0);
+  const result = test.dice ? evaluate(state, rogue, test) : null;
   return {
+    target: test.target,
+    terms,
+    modifier,
     total: testTotal(state, rogue, test),
-    result: test.dice ? evaluate(state, rogue, test) : null,
+    chance: result ? (result.success ? 1 : 0) : successChance(modifier, test.target),
+    result,
   };
 }
+
+const STAT_NAMES: Record<Stat, string> = {
+  might: "Might",
+  dexterity: "Dexterity",
+  agility: "Agility",
+  will: "Will",
+};

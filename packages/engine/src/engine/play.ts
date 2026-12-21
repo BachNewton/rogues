@@ -58,7 +58,8 @@ export function canUseAbility(
   trigger: Trigger | null,
 ): boolean {
   if (ability.exhaust && item.exhausted) return false;
-  if (ability.spendUse && (item.usesLeft ?? 0) <= 0) return false;
+  // A card without uses (usesLeft null) never runs out: Varick's Silver Sword.
+  if (ability.spendUse && item.usesLeft !== null && item.usesLeft <= 0) return false;
   const ctx: ItemContext = { state, rogue, uid: item.uid, item };
   return ability.canUse ? ability.canUse(ctx, trigger) : true;
 }

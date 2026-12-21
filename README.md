@@ -25,4 +25,5 @@ Requires Node 24 and pnpm.
 | `pnpm check` | Lint, typecheck and test everything |
 | `pnpm format` | Format and fix lint issues |
 | `pnpm build` | Build the web app |
-| `pnpm run deploy` | Build and deploy the web app (needs `wrangler login`) |
+| `pnpm run deploy` | Build and deploy the web app (needs `wrangler login` and a clean working tree) |
+| `pnpm report <file>` | Replay a bug report and print the game as text |

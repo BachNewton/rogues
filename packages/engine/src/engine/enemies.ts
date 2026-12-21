@@ -1,6 +1,6 @@
 /** Enemies: spawning, damage, defeat, and the threat phase's movement and attacks. */
 import type { CellId, EnemyState, GameState, RogueState, Uid } from "../types.ts";
-import { dealDamage, removeFrom } from "./effects.ts";
+import { dealDamage, removeFrom, toDiscard } from "./effects.ts";
 import { confirm, type Gen } from "./prompt.ts";
 import {
   activeRogues,
@@ -22,13 +22,25 @@ export function spawnEnemy(state: GameState, uid: Uid, cell: CellId): EnemyState
   return enemy;
 }
 
+/** Puts a set-aside enemy into play. Null if it isn't set aside: already in play, or gone for good. */
+export function spawnFromSetAside(
+  state: GameState,
+  defId: string,
+  cell: CellId,
+): EnemyState | null {
+  const uid = state.setAside.find((u) => state.cards[u]?.defId === defId);
+  if (uid === undefined) return null;
+  state.setAside = state.setAside.filter((u) => u !== uid);
+  return spawnEnemy(state, uid, cell);
+}
+
 export function enemyHealth(state: GameState, enemy: EnemyState): number {
   return enemyDef(enemy).health(state);
 }
 
 function leavePlay(state: GameState, enemy: EnemyState): void {
   removeFrom(state.enemies, enemy);
-  state.encounterDiscard.push(enemy.uid);
+  toDiscard(state, enemy.uid);
   for (const rogue of state.rogues) {
     rogue.hiddenFrom = rogue.hiddenFrom.filter((uid) => uid !== enemy.uid);
   }
@@ -59,7 +71,7 @@ export function* damageEnemy(
     ? !(yield* confirm(attacker.id, `Spare ${def.name}? (Doesn't count as a kill.)`))
     : true;
   if (killed && def.traits.includes("Human")) state.humansKilled++;
-  if (def.id === "varick") state.varickDefeated = true;
+  state.defeated.push(enemy.uid);
   leavePlay(state, enemy);
   log(state, { type: "enemyDefeated", enemy: enemy.uid, killed });
   return true;
@@ -68,7 +80,7 @@ export function* damageEnemy(
 export function* enemyAttack(state: GameState, enemy: EnemyState, rogue: RogueState): Gen {
   const def = enemyDef(enemy);
   log(state, { type: "enemyAttacked", enemy: enemy.uid, rogue: rogue.id });
-  def.onAttack?.(state, enemy);
+  if (def.onAttack) yield* def.onAttack(state, enemy);
   yield* dealDamage(state, rogue, def.damage, "enemy");
 }
 

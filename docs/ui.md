@@ -7,39 +7,116 @@ decides a rule itself.
 ## Principles
 
 - **The map is the screen.** The grid fills the whole window and can be panned
-  and zoomed. Everything else is a HUD layer on top of it.
+  and zoomed, with a line between each pair of connected rooms. Everything else is
+  a HUD layer on top of it.
 - **Show only what matters now.** The HUD carries the active rogue, the Alarm, the
   hand and whatever the engine is asking. Anything else (the other rogue's hand,
   card rules text, discard piles, the event log) is one press away, not on screen.
+  What the engine handles and the player never needs for a decision isn't shown at
+  all: setup text such as "Rogues start here", or a line saying there's nothing to
+  do (no options already says it). The full card text stays in the card's
+  inspect view, for reference.
+- **Weight follows attention.** What is happening now is the loudest thing on
+  screen, what you can do next comes second, status (health, gear, Alarm, actions)
+  is a glance, and reference is on demand. Nothing gets equal weight just because
+  it has a box.
+- **Show things where they happen.** A guard moving is shown on the map, damage
+  lands on the rogue, a played card leaves the hand. The Resolution panel explains
+  the one event in focus; it doesn't replace the map.
+- **Space is earned.** A panel appears, sized to its content, when there is
+  something to show, and goes when there isn't. When nothing is resolving, the map
+  has the room.
+- **Nothing is missed for good.** A player watching closely can follow everything
+  as it happens. Anyone who misses something finds it in Recent, and the full log
+  is one press away.
+- **Never move things out from under the player.** Anything a player may be
+  reading or about to click keeps its place when something else appears or goes.
+  Controls that are unavailable are shown disabled, not removed, and each part of
+  the HUD has a fixed place and size that its contents don't change.
+- **Act on the thing itself.** Cards are played by clicking or dragging the card,
+  rooms by clicking the room, enemies by clicking the enemy. Buttons are only for
+  decisions with no object: Roll, Pass, End turn, the menu.
 - **Every input is first-class.** Keyboard and mouse, touch and gamepad each get
   a complete way to play, not a translation of another one.
 - **Retro by feel, never by ASCII.** The game should feel like 1980s computer
   dungeon games through its palette, type, sound, framing and motion, never through
   text-character art.
+- **Icons and colour before text.** Where an icon or colour says the same thing as
+  a line of text, use the icon: text on screen is read as noise. Colour never
+  carries meaning alone (it reinforces an icon or shape), and every icon's name is
+  one step away, in a tooltip, on focus and to screen readers.
+  - **Text in the HUD is never truncated.** Cut-off text is useless, so no HUD
+    text ends in an ellipsis or runs under something else. It fits in full
+    (wrapping between words, or breaking a long word with a hyphen), or it's
+    replaced by an icon with the full words one step away.
+- **Animation communicates.** It's never required to understand something, and
+  never there only for style. It reinforces and adds to what is happening on
+  screen. It's tuned to be satisfying, and balanced so that a new player can
+  follow what happened and an experienced player isn't slowed down by it. It's
+  part of the game, so it doesn't turn off with the system's reduce-motion
+  setting.
 
 ## Screen layout
+
+The layout is designed for a desktop landscape screen first. The phone layouts
+below are kept working but aren't being developed for now. If the game supports
+phones, it will support them held upright too.
 
 All HUD elements anchor to the window's edges and safe areas. They don't grow
 with the window, so wide screens give the map more room, not the HUD.
 
+Every part of the HUD has a fixed place and size, set by layout tokens in the
+skin layer (`--r-band`, `--r-left-w` and the rest in `skins/base.css`). Nothing
+is measured on screen: no part's size depends on what another part holds, so
+nothing moves when something appears, goes or changes.
+
 | Element | Landscape | Portrait |
 |---|---|---|
-| Round, phase, active rogue, actions left | Top left | Top, full width |
+| Round, phase, active rogue, actions left | Top left (250 × 60px) | Top, full width |
+| Recent (the last few events) | Top left, under the round status (300px wide) | Hidden |
 | Alarm meter with its thresholds | Top right | Under the round line |
-| Active rogue: health, gear, stats, items in play | Bottom left | A row above the hand |
-| Hand | Bottom centre | Bottom, full width |
-| Other rogues | Bottom right, above the turn controls | Top right, under the Alarm |
-| Draw and End turn | Bottom right | Bottom right |
-| Location or card menu | Next to the location, or above the hand | A sheet from the bottom |
-| Prompt (reaction or choice) | Centre, over the map | Centre, over the map |
-| What just happened | Top centre, fading lines | Under the top panels |
+| Hand | The band along the bottom (204px tall), the full width of the window less 16px margins | Bottom, full width, above the turn controls |
+| Active rogue's cards in play (the table) | Left column, above the band: 250 × 118px | Above the character sheet |
+| Active rogue: health, gear, stats, ability | Left column, under the table: 250 × 172px | A row above the hand |
+| Other rogues | Right column, above the turn controls: 212 × 36px each | Top right, under the Alarm |
+| Menu, Draw and End turn | Right column, above the band: three 44px buttons stacked in a column 212px wide | Bottom, a row |
+| Resolution panel | Above the band, centred between the columns | Above the hand |
+| Location or card menu | Next to the location, or above the band | A sheet from the bottom |
+| Game menu | Centre, over everything | Centre, over everything |
 
-The hand never scrolls: when the cards are wider than their area, they overlap
-so every card stays on screen.
+**The hand** has the bottom band to itself, so its cards have nearly the whole
+width of the window. It never scrolls, and its layout comes from the window's
+width and the number of cards alone:
+
+- Cards are full size (112px wide) when they fit, with 8px between them.
+- When they don't fit, they shrink, down to 96px wide.
+- Only when 96px cards don't fit do they overlap, each covering the right edge
+  of the card before it. An overlapped card's cost, name and type wrap within the
+  part that shows, so they're never covered; a name too narrow to sit beside
+  the cost drops under it. A hovered or focused card rises to full view.
+- The hand is centred on the screen.
+
+At 1024px wide, up to nine cards fit without overlapping, and eleven overlap by
+6px each; from 1280px wide, eleven fit without overlapping.
+
+**The left column** holds the table above the character sheet. The table has
+room for two rows of two tiles. With more than four cards in play, each tile
+shows its art and uses alone, five to a row, and a row past what fits overlaps
+the one below it; the column never grows into the map. Tiles fill from the
+bottom left, so a card arriving or leaving moves no other.
+
+**Recent's height** is what's left between the round status and the left column,
+up to 168px, so a short window shows fewer lines rather than running Recent into
+the table.
+
+**Rooms.** Every room shows its Defense at its bottom right, a small shield and
+the number, whether or not it's revealed or locked. It's quieter than the locks
+at the top right. The number comes from the engine (`defenseAt`).
 
 **Phones in landscape** (under 500px tall). The HUD shrinks: cards show only their
-class band, cost and name, the other rogues move to the top right, the turn
-controls stack in a column, and the fading lines are hidden.
+art, cost and name, the left column sits beside the hand rather than above it,
+the other rogues move to the top right, the turn controls stack in a column
+beside the hand, and Recent is hidden.
 
 **Ultra-wide (21:9 and wider).** The map is centred, with its pan limits set so it
 can't drift off-screen. Edge HUD stays at the edges, and the hand stays within a
@@ -48,34 +125,282 @@ centred 16:9 area so the eye doesn't travel too far.
 ## Input
 
 The three input methods share one set of intents: point at or select something,
-confirm, back, open the menu, pan, zoom, end turn. Button hints always show the
-device that was used last.
+confirm, back, open the game menu, pan, zoom, end turn. Button hints always show
+the device that was used last.
 
 | Intent | Keyboard and mouse | Touch | Gamepad |
 |---|---|---|---|
 | Select a location or enemy | Click; arrow keys move a cursor | Tap | D-pad or left stick moves a cursor |
-| Select a card in hand | Click; Q and E step through the hand | Tap | LB and RB step through the hand |
+| Select a card | Hover; Q and E step through the hand, the table and (when it's lit) the character sheet | — | LB and RB step through them |
 | Move through a menu | Arrow keys | Tap | D-pad or left stick |
 | Confirm | Click, Enter | Tap | A |
-| Back, close | Esc, or click the map | Tap the map | B |
+| Back, close a menu or panel | Backspace, click any empty part of the map, or click the room again | Tap the map, or the room again | B |
+| Game menu (open or close) | Esc, or the Menu button | Menu button | Select (Back, View), on release |
 | Pan | Drag, or WASD | One-finger drag | Right stick |
 | Zoom | Wheel, + and − | Pinch | Triggers |
-| Play a card | Drag it onto the map, or select it and choose Play | Drag, or tap then Play | Select it, then A |
+| Play a card, use an item, add a boost | Click it, or drag it where it goes; Enter on it | Tap it, or drag it | A on it |
+| A card's menu (scrap it, or choose between its uses) | Right-click it; F on it | Long press | R3 on it |
+| Roll a test | Enter, whatever is focused, or the Roll button | Roll button | A, or the Roll button |
+| Pass a window | The Pass button (Enter while it's focused) | Pass button | A on the Pass button |
 | Draw | R, or the Draw button | Draw button | X |
 | End turn | Space, or the End turn button | End turn button | Start |
 | Log | L | — | Y |
-| Debug menu | `~` | Long press on the round panel | Back + Start |
+| Debug menu | `~` | Long press on the round panel | Select + Start |
 
-Selecting a location or card opens its menu: what it is, its full rules text, and
-what can be done with it now. Options that roll show the target, the bonus and the
+Menu, Draw and End turn are always on screen, in their places in the right
+column. When Draw or End turn can't be used now (during a test, a window or a
+choice), its button is shown disabled: dimmed, with its key hint kept, marked
+`aria-disabled` and out of the tab order. Its key does nothing then.
+
+Esc always means the game menu, whatever else is open: it never closes a card
+or location menu, a panel or a prompt. Typing in a text field never triggers a
+game key, except Esc (and `~` in the debug panel's fields).
+
+The arrow keys and the d-pad move the map cursor to the nearest room in that
+direction, whether or not it connects to the room the cursor is on: the cursor
+navigates the screen, it doesn't follow the map's connections.
+
+Selecting a location opens its menu: what it is, its full rules text, and what
+can be done there now. Options that roll show the target, the bonus and the
 chance of success before you commit.
+
+Back never passes a window or skips a choice: passing is a button of its own, so
+it never happens by accident. While a window, test or choice waits, back only
+takes the cursor off the cards, and rooms and cards open no menus.
+
+## Cards in hand
+
+The engine knows at every moment which cards can be played; the hand shows it,
+so a player never has to guess.
+
+Each card in hand is in one of three states:
+
+- **Ready:** it can be played now. It sits a little higher than the rest, with a
+  ring in the focus colour.
+- **Waiting:** a Fast card whose moment hasn't come. It sits at rest with a small
+  marker above it: an icon for what it waits for (a die for a test, a sword for
+  an attack, a padlock for a lock pick, a card for an encounter being drawn, a
+  heart for incoming damage, footsteps for a move, the sun rising for the start
+  of the round). The full words ("Waits for an attack") are one step away: on
+  hover or focus, under the card shown large, and in the card's description for
+  screen readers. It becomes ready when that moment comes.
+- **Blocked:** it can't be played. It sits lower and darker. Hovering or focusing
+  it shows the reason in one plain line: "Needs 2 gear", "No wounded rogue
+  here", "Not your turn".
+
+Hovering or focusing a card (the mouse, Tab, or the Q/E and LB/RB cursor) shows
+it large above the hand, with its rules, and under it the reason it's waiting or
+blocked.
+
+The states come from the engine (`cardStates`, see
+[tech-stack.md](tech-stack.md#engine-design)) as structured data (for example
+`notEnoughGear {need 2, have 1}`, `conditionNotMet`, `notYourTurn`,
+`noActionsLeft`, waiting for `{beforeTest, "an attack"}`), each with its two
+lines already worded; the client only shows them. They're also the card's
+description for screen readers. **Detail mode**, a toggle in the debug menu
+(off at every page load), shows the detail line instead of the plain one
+wherever a reason appears. It's worded the way the rules and the engine see it,
+for the designer and the engineer: "First Aid targets a Rogue at your location
+(B1) who is damaged or injured. Spider: 8/8 health, no injuries. Lydia is at
+C2."
+
+**Cards in play** sit on "the table": compact landscape tiles in the left column,
+just above the character sheet, with the card's art on the left and its name
+(wrapped onto up to three lines) and uses (as pips) on the right. Past four
+cards in play, a tile shows its art and pips alone, and its name is in its large
+view. They take the same states, from the engine's states for their abilities:
+a ready item gets the same ring as a ready card in hand, and a blocked one is
+darker. An exhausted card stays upright, dimmed, with a small recharge mark
+beside its pips. Hovering or focusing a tile shows the card large beside the
+column, level with the foot of the character sheet.
+
+## Playing cards
+
+You act on the card itself. Buttons are only for decisions that have no object
+(Roll, Pass, End turn, a choice's answers).
+
+- **Clicking a ready card** (or tapping it, or confirming on it with the
+  cursor) does its one thing: plays it, uses the item's ability, or adds it to
+  the test as a boost. A card that can do several things now opens its menu
+  instead.
+- **Dragging** works too, for a ready card in hand: an item or ally onto the
+  table or the character sheet, which puts it into play; anything else onto the
+  map or the Resolution panel. While a card is dragged, the places it can go
+  are outlined, and the one under it is outlined solid. Dropped anywhere else,
+  it snaps back to the hand.
+- **A blocked or waiting card refuses**: clicked or dragged, it gives a small
+  shake and shows its reason line beside it for a moment ("Needs 2 gear", "Waits
+  for an attack"), and nothing else happens.
+- **A card's menu** (right-click, long press, F or R3) shows the card large with
+  its reason when there is one, and whatever else it can do now that a click
+  doesn't: scrapping it for gear, or each of its uses when it has several.
+- **A choice that picks a card** (which card to discard, which item to lose)
+  lights those cards up where they are, and clicking one answers it.
+- **A rogue's own ability** belongs to the rogue, so it lives on the character
+  sheet: when it can be used now (Falo's, before his own test), the sheet lights
+  up like a ready card, and clicking it, or confirming on it, uses it.
+
+A card played from hand flies to where it went: to its tile on the table, to its
+row in the Resolution panel, or into the panel.
+
+**Card feel.** Cards feel like physical things in the hand: they lift under the
+pointer or focus, tilt as they're dragged, fly to where they're played, and snap
+back from a place they can't go. Keyboard and gamepad get the same through focus
+and confirm. *Planned:* cards that grow as they lift, wobble, and land with
+weight, and picking up and placing a card with presses where a mouse drags,
+following the controller conventions of the games below.
+
+References, and what each is a reference for:
+
+| Game | For |
+|---|---|
+| Slay the Spire | Reading a hand at a glance; card states |
+| Balatro | Cards that wobble, tilt and land with weight |
+| Hearthstone | Hover, drag, drop and snap-back; the feel of playing a card |
+| Card Thief | A stealth heist told in cards, built for touch |
+| Hand of Fate | A dungeon of face-down cards flipped as you reach them |
+| Inscryption | Cards as objects on a table; mood from the setting |
+| Cultist Simulator | Dragging cards into labelled slots |
+| Dicey Dungeons | Dice you throw and place yourself |
+| Griftlands | Icons doing the work of text on cards |
+
+## The Resolution panel
+
+Whatever is being resolved shows in one panel at the bottom centre, just above
+the hand's band, sized to its content. It never covers the hand, nor the columns
+either side of it, whose cards and sheet can be what answers it: it's centred,
+and no wider than the space between them. When nothing is resolving there is no
+panel, and the map has the room. Every number in it comes
+from the engine (`testStatus`, the log); the client adds nothing up.
+
+- **A test** (before the roll): the action, where and who ("Pick a lock · Front
+  Office · Lydia"), **Need 10** in a box, the sum ("2d6 + 3 Dexterity + 1 Good
+  Luck Charm"), an odds bar with "58% chance to succeed", and **Roll**, with its
+  key. The cards that can boost the test light up where they are: Fast cards rise
+  in hand, ready items on the table get a ring, the sheet lights for a rogue's own
+  ability. The panel says "Boost before rolling: click a card that's lit up"; it
+  has no boost buttons. A boost added shows as a small row: the card's art (or
+  the rogue's colours, for their own ability), its name and what it adds ("+1",
+  "+1 damage", "+1 lock"), and the sum and odds update.
+- **A window** shows its trigger on stage: the encounter card drawn, at full
+  size; the dice of a roll, with the outcome as it stands; the damage about to
+  land; the move just made; the round starting. Its responses light up where they
+  are, and the panel offers only **Pass**. When another rogue can respond too,
+  the panel names them ("Lydia can respond"), and choosing that shows their hand.
+  The rogue asked first is on screen (the tester, or the active rogue), and once
+  they pass the next one is.
+- **An encounter** stays on stage while it's resolved: its test shows beside the
+  card, with the rogue's odds.
+- **A choice** ("Treat whom?", "Pick a lock where?") shows its question and its
+  answers as buttons. When an answer is a room, an enemy or a rogue, that thing
+  is ringed on the map and clicking it answers; when it's a card, the card lights
+  up where it is. The buttons are the fallback.
+- **The result** of a test just resolved: the two dice, the sum against the
+  target ("+ 3 Dexterity + 1 Good Luck Charm = 10 vs 10"), **Success** or
+  **Failure**, and its effect ("A lock is removed. Front Office: 1 lock left.").
+  The map shows the effect where it happens: the room's lock count changes. The
+  result stays until the player's next answer, or until a new prompt takes the
+  panel, and it's never lost: it settles into Recent.
+
+The room where a test or window happens has a dashed ring on the map.
+
+Motion, all short: the panel rises in and grows or shrinks to its content, a
+boost's row slides in, the dice tumble and land, the outcome settles, and on the
+next answer the result flies up into Recent.
+
+## Recent
+
+A quiet list at the top left, under the round status: the last five events,
+newest first. A new line is highlighted briefly as it arrives. Its header, **Full
+log · L**, opens the whole log.
+
+Recent has a fixed size, and its lines wrap rather than being cut off. It shows
+only whole lines: when the newest five don't all fit, the oldest that don't are
+left out. While the pointer is over it, or focus is in it, it holds still, so the
+line being read doesn't move; lines that arrive meanwhile join it when the
+pointer or focus leaves.
+
+## Card art
+
+Cards are **full-art**: the art fills the whole card face, and the text sits on
+it. The designer is still to confirm this for the printed cards too.
+
+- **One card face, several sizes.** A card changes size but is never replaced by
+  a chip or a button: portrait in hand (112px wide, down to 96px when the hand
+  is crowded) and large (190px wide, in its menu and when hovered or focused), a
+  landscape tile when it's in play (its art and uses alone when the table is
+  crowded), and its art alone, small, in a boost's row in the Resolution panel. Its
+  state shows in how it sits and in its edge (rising with a ring, lowered and
+  darkened, dimmed when exhausted), never in something drawn over the art. Small
+  markers (what a card waits for, an exhausted card's recharge mark) sit beside
+  the art, not on it.
+- **Text sits on darkened edges.** The cost and name sit on a gradient at the
+  top, the type and rules on a gradient at the bottom, in white. Contrast is
+  measured against those gradients, so every card passes 4.5:1 whatever its art.
+- **The class colour is the card's edge**, and the cost sits in a circle of that
+  colour, ringed in white. The cost comes first, at the top left, then the name,
+  so both show on every card when the hand overlaps.
+- **Names wrap, never cut off.** A name wraps between words, and a long word
+  breaks only where a hyphen is given for it (`breakableName` in
+  `view/Card.tsx`; a test checks every long word in a card name has one).
+- **Less text at small sizes.** In hand a card shows its cost, name and type; the
+  rules appear when it's hovered, focused, or in its menu. A tile shows the name
+  and the uses left.
+- **The art for now** is an icon from [game-icons.net](https://game-icons.net)
+  for each card, centred on a glow of its class colour. Which icon each card has
+  is presentation, so it lives in the client: the file named after the card's id
+  in `apps/web/src/assets/card-icons/`, looked up by `view/cardArt.ts` (a test
+  checks every card has one). `sources.txt` there names each icon and its author.
+- **Art is painted for the template.** Every card shares one template with a safe
+  area for the subject and calm, darker zones where the text goes. The safe area
+  also sets the crops for smaller sizes. Art with a light background behind the
+  text fails, so the brief has to say so.
+- **Proportions match the print cards** (5:7, as the designer's 375 × 523 print
+  files), so print and screen share the same art.
+
+The framed and full-art versions are compared on the
+[Resolution panel UX mock](https://claude.ai/artifact/4xUEM1RpuAPqCFPqdcamFU)
+canvas.
+
+## Icons
+
+Icons come from [game-icons.net](https://game-icons.net) (CC BY 3.0: free, with
+credit to each icon's author in the credits). Code names an icon by what it
+means (`defense`, `recharge`, `attack`, `lock`). The few interface glyphs are
+drawn in `apps/web/src/view/Glyph.tsx` in the text colour, so every skin colours
+them; a skin that replaces the whole set is planned. The icon for what a waiting
+card waits for comes from the moment it waits for, and, where that moment is any
+test, from the words that say which kind (`waitingGlyph`).
+
+## Game menu
+
+Esc (or the Menu button, or Select on a gamepad) opens the game menu over
+everything, and the same key closes it. It opens even while a prompt is waiting
+for an answer: the prompt stays pending underneath, unchanged. While the menu
+is open, nothing else reaches the game: no map, hand, Draw or End turn. Up and
+down move through its items, confirm picks one, and back (Backspace, B) closes
+it or steps out of the form inside it. Clicking outside it closes it.
+
+- **Report a bug or give feedback.** A form with a choice of Bug or Feedback
+  and a text area for what happened. **Save report** downloads
+  `rogues-report-<YYYY-MM-DD-HHmm>.json` to the player's computer, which they
+  send to the engineer. There is no server: the file is made in the browser.
+  The text stays as a draft if the menu is closed before saving.
+- **Credits.** Who made the game, how AI was used, and every artist whose work
+  ships with it (icons, illustrations, fonts, sounds), with the licence. Entries
+  live in `apps/web/src/credits.ts`.
+- **Close.**
+
+A report carries the player's text, the build it came from, the game's replay
+and what the screen was showing when the game menu was opened. How the engineer
+reads one is in [tech-stack.md](tech-stack.md#bug-reports).
 
 ## Debug menu
 
 `~` toggles a panel over everything. It sends the engine's debug commands (force
-the next dice, set the Alarm, set locks, place a rogue, give a card, spawn an
-enemy, reveal a location) and adds undo (replay all but the last command), a
-restart with a chosen seed, and an export of the command log for bug reports.
+the next dice, set the Alarm, set locks, place a rogue, give a card, give an
+injury, spawn an enemy, reveal a location) and adds undo (replay all but the last
+command), a restart with a chosen seed, and a copy of the command log.
 
 ## Skins
 
@@ -83,21 +408,43 @@ The look is a swappable skin, so the visual direction can be decided later witho
 touching layout or logic.
 
 - `apps/web/src/skins/base.css` holds all layout and structure. It styles a fixed
-  set of parts (`r-panel`, `r-room`, `r-token`, `r-card`, `r-menu`, `r-option`,
-  `r-seg` and the rest) and uses only `--r-*` tokens for colour, type, borders and
-  shadows. State is carried by `data-*` attributes (`data-shown`, `data-active`,
-  `data-selected`, `data-class`, …), so a skin can style it without new class names.
+  set of parts (`r-panel`, `r-room`, `r-token`, `r-card`, `r-face`, `r-menu`,
+  `r-option`, `r-seg` and the rest) and uses only `--r-*` tokens for colour, type,
+  borders and shadows. State is carried by `data-*` attributes (`data-shown`,
+  `data-active`, `data-selected`, `data-class`, `data-state`, `data-size`, …), so a
+  skin can style it without new class names. A card's state is `data-state`
+  (`ready`, `waiting`, `blocked`) on the `r-card` that holds its face.
 - A skin is one stylesheet that sets the tokens under `[data-skin="<id>"]` and may
   restyle any part under the same selector. It's registered in
-  `apps/web/src/skins/index.ts` and chosen from the debug menu.
+  `apps/web/src/skins/index.ts` and chosen from the debug menu. The choice isn't
+  saved: every page load starts in the default skin.
 - **Every skin keeps the class colours** (`--r-class-mastermind`, `-brute`,
   `-burglar`, `-grifter`, `-neutral`, plus a readable text colour on each). Cards,
   class swatches and the two-colour rogue tokens all use them.
+- **Every skin sets every token**, including the card face's (`--r-card-*`: the
+  art's base, the text gradients, the ink, the edge, the radii, the ready glow and
+  the blocked dimming), so nothing falls back to another skin's values. Muted text
+  keeps 4.5:1 contrast on panels.
 
-The current skin is **Null**: layout only, with system type, plain borders, white
-panels and the class colours as flat fills.
+Three skins ship:
 
-The candidate directions are on the
+- **Clean Dark** (the default): Clean on dark slate surfaces, with a faint light
+  dot grid on the map, the same blue accent for focus and the same class colours,
+  and deeper shadows.
+- **Clean**: a simplified look that is polished enough to ship but commits to no
+  visual direction. Readability, clarity and intuitiveness come first: calm
+  neutral surfaces on a faint dot grid, one blue accent for focus, soft shadows
+  that lift whatever can be acted on (rooms with something to do, cards in hand,
+  menus and prompts), rounded parts, and weight rather than size for hierarchy.
+  System type, so it needs no third-party font.
+- **Null**: layout only, with system type, plain borders, white panels and the
+  class colours as flat fills, on the cards too. It shows the bare structure
+  every skin builds on.
+
+Cards look the same in every Clean skin: full-art and dark, whatever surrounds
+them.
+
+A visual direction, when chosen, becomes a skin of its own. The candidates are on the
 [Rogues visual directions](https://claude.ai/artifact/PeWG8AXjHX6WL1gzu7KBGV)
 canvas, at desktop, phone and ultra-wide sizes:
 
@@ -111,3 +458,18 @@ canvas, at desktop, phone and ultra-wide sizes:
 - **F · Candlelight:** a dark map revealed by the rogues' lights, with class colours
   carried by light.
 - **Null:** the layout alone, as built.
+- **Clean** and **Clean Dark:** polished but neutral, as built.
+
+## Ideas to explore later
+
+- **Diegetic controls.** Pass, End turn and Roll are buttons. Each could become
+  an object in the game's world instead:
+  - End turn: hand the lantern the active rogue holds to the next rogue, or to the
+    guards in the threat phase; the lantern also shows whose turn it is.
+  - Pass: click the encounter card to let it happen.
+  - Roll: click or flick the dice.
+  - Draw: click your deck. Scrap: drag a card onto your gear.
+
+  The Menu stays a button: it's about the program, not the game. Each object needs
+  to show it can be used (hover, focus, a tooltip), and keyboard and gamepad keep a
+  direct key for each.

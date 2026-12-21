@@ -1,8 +1,24 @@
-/** Skill tests: 2d6 + stat against a target, with reaction windows before and after the roll. */
-import type { GameState, RogueState, SkillTest, Stat, TestResult } from "../types.ts";
+/**
+ * Skill tests: 2d6 + stat against a target. No die is rolled without the testing
+ * rogue's say-so: each test first waits on a test prompt, where boosts are added,
+ * then rolls and opens a reaction window after the roll.
+ */
+import type {
+  CellId,
+  GameState,
+  Option,
+  RogueId,
+  RogueState,
+  SkillTest,
+  Stat,
+  TestBoost,
+  TestResult,
+  Trigger,
+  Uid,
+} from "../types.ts";
 import type { Gen } from "./prompt.ts";
 import { log, rogueDef, rollDie } from "./state.ts";
-import { openWindow } from "./windows.ts";
+import { openWindow, reactionOptions, respond } from "./windows.ts";
 
 export interface TestSpec {
   stat: Stat;
@@ -14,20 +30,35 @@ export interface TestSpec {
   bonus?: number;
   bonusDamage?: number;
   extraLocks?: number;
+  /** Where the test happens; the rogue's room if unset. */
+  cell?: CellId;
+  enemy?: Uid;
+  /** The card whose bonuses the spec carries (an item's own attack or lock pick). */
+  source?: Uid;
 }
 
 export function newTest(state: GameState, rogue: RogueState, spec: TestSpec): SkillTest {
+  const bonus = spec.bonus ?? 0;
+  const bonusDamage = spec.bonusDamage ?? 0;
+  const extraLocks = spec.extraLocks ?? 0;
+  const boosts: TestBoost[] =
+    bonus !== 0 || bonusDamage !== 0 || extraLocks !== 0
+      ? [{ card: spec.source ?? null, label: spec.label, amount: bonus, bonusDamage, extraLocks }]
+      : [];
   return {
     id: state.nextTestId++,
     rogue: rogue.id,
     stats: [spec.stat, ...(spec.extraStats ?? [])],
     target: spec.target,
-    bonus: spec.bonus ?? 0,
+    bonus,
     dice: null,
     kind: spec.kind ?? "other",
     label: spec.label,
-    bonusDamage: spec.bonusDamage ?? 0,
-    extraLocks: spec.extraLocks ?? 0,
+    bonusDamage,
+    extraLocks,
+    cell: spec.cell ?? rogue.location,
+    enemy: spec.enemy ?? null,
+    boosts,
   };
 }
 
@@ -52,13 +83,55 @@ export function evaluate(state: GameState, rogue: RogueState, test: SkillTest): 
 /** Runs a test from start to finish. */
 export function* runTest(state: GameState, rogue: RogueState, test: SkillTest): Gen<TestResult> {
   log(state, { type: "testStarted", test: structuredClone(test) });
-  yield* openWindow(state, { kind: "beforeTest", test });
+  yield* awaitRoll(state, rogue, test);
   test.dice = [rollDie(state), rollDie(state)];
   log(state, { type: "rolled", test: structuredClone(test) });
   yield* openWindow(state, { kind: "afterRoll", test });
   const result = evaluate(state, rogue, test);
   log(state, { type: "testResolved", test: structuredClone(test), result });
   return result;
+}
+
+/**
+ * The test prompt: the moment before the roll. The testing rogue is always asked,
+ * with every boost they could add (Fast cards, item abilities, their own rogue
+ * ability) and Roll. Any other rogue with a "beforeTest" response is asked too,
+ * with Pass. A response keeps the prompt open, with the test updated; a rogue
+ * who passed is asked again after the next response. Rolling closes it, whoever
+ * has yet to answer.
+ */
+function* awaitRoll(state: GameState, rogue: RogueState, test: SkillTest): Gen {
+  const trigger: Trigger = { kind: "beforeTest", test };
+  const passed = new Set<RogueId>();
+  while (true) {
+    const responses = reactionOptions(state, trigger).filter((o) => !passed.has(o.player));
+    const mine = responses.filter((o) => o.player === rogue.id);
+    const others = responses.filter((o) => o.player !== rogue.id);
+    const otherPlayers = [...new Set(others.map((o) => o.player))];
+    const options: Option[] = [
+      ...mine,
+      { id: "roll", player: rogue.id, kind: "roll", label: "Roll" },
+      ...others,
+      ...otherPlayers.map(
+        (player): Option => ({ id: `pass:${player}`, player, kind: "pass", label: "Pass" }),
+      ),
+    ];
+    const answer = yield {
+      kind: "test",
+      players: [rogue.id, ...otherPlayers],
+      message: `${test.label}: before the roll`,
+      options,
+      trigger,
+    };
+    if (answer.kind === "roll") return;
+    if (answer.kind === "refresh") continue;
+    if (answer.kind === "pass") {
+      passed.add(answer.player);
+      continue;
+    }
+    yield* respond(state, answer, trigger);
+    passed.clear();
+  }
 }
 
 /** Shorthand: build and run a test. */

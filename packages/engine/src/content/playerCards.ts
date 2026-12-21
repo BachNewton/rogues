@@ -1,5 +1,5 @@
 /** Player cards: the four classes, the neutral cards, and Jailbreak's rewards. */
-import type { CardContext, PlayerCardDef } from "../defs.ts";
+import type { CardContext, Explanation, PlayerCardDef } from "../defs.ts";
 import {
   canMove,
   discardFromPlay,
@@ -7,6 +7,7 @@ import {
   gainGear,
   heal,
   hideFromEnemy,
+  isPinned,
   lockTargets,
   loseGear,
   moveRogue,
@@ -42,6 +43,19 @@ import {
   visibleSide,
 } from "../engine/state.ts";
 import type { CellId, RogueState, Trigger, Uid } from "../types.ts";
+import {
+  aroundRogue,
+  condition,
+  describeTest,
+  enemiesIn,
+  nameOf,
+  noEnemyNearby,
+  noEnemyToAttack,
+  noLockToPick,
+  place,
+  places,
+  triggerTest,
+} from "./explain.ts";
 
 // ── Shared pieces ─────────────────────────────────────────────────────────────
 
@@ -50,7 +64,11 @@ function* chooseCell(ctx: CardContext, cells: CellId[], message: string): Gen<Ce
   return yield* choose(
     ctx.rogue.id,
     message,
-    cells.map((cell) => ({ value: cell, label: visibleSide(getLocation(ctx.state, cell)).name })),
+    cells.map((cell) => ({
+      value: cell,
+      label: visibleSide(getLocation(ctx.state, cell)).name,
+      cell,
+    })),
   );
 }
 
@@ -62,6 +80,7 @@ function* chooseEnemy(ctx: CardContext, enemies: Uid[], message: string): Gen<Ui
     enemies.map((uid) => ({
       value: String(uid),
       label: `${enemyDef(getEnemy(ctx.state, uid)).name} (${getEnemy(ctx.state, uid).location})`,
+      enemy: uid,
     })),
   );
   return Number(answer);
@@ -72,7 +91,7 @@ function* chooseRogue(ctx: CardContext, rogues: RogueState[], message: string): 
   const answer = yield* choose(
     ctx.rogue.id,
     message,
-    rogues.map((r) => ({ value: r.id, label: rogueDef(r).name })),
+    rogues.map((r) => ({ value: r.id, label: rogueDef(r).name, rogue: r.id })),
   );
   return getRogue(ctx.state, answer);
 }
@@ -81,6 +100,28 @@ function* chooseRogue(ctx: CardContext, rogues: RogueState[], message: string): 
 function ownTest(ctx: CardContext, trigger: Trigger | null) {
   if (!trigger || (trigger.kind !== "beforeTest" && trigger.kind !== "afterRoll")) return null;
   return trigger.test.rogue === ctx.rogue.id ? trigger.test : null;
+}
+
+/**
+ * Why a card played on a test of your own can't be played on this one: there is
+ * no test, it's another rogue's, or (`wrongKind`) it's the wrong kind of test.
+ */
+function notOwnTest(
+  ctx: CardContext,
+  trigger: Trigger | null,
+  name: string,
+  rule = "on your own test, before the roll",
+  wrongKind = "Not your test",
+): Explanation {
+  const test = triggerTest(trigger);
+  if (!test) {
+    return {
+      plain: "No test right now",
+      detail: `${name} is played ${rule}. No test is being made.`,
+    };
+  }
+  const detail = `${name} is played ${rule}. This test is ${describeTest(ctx.state, test)}.`;
+  return { plain: test.rogue === ctx.rogue.id ? wrongKind : "Not your test", detail };
 }
 
 /** An item that attacks an enemy at the rogue's location as an action, spending a use. */
@@ -95,22 +136,26 @@ function weaponAttack(
       timing: "action",
       spendUse: true,
       canUse: (ctx) => attackTargets(ctx.state, ctx.rogue).length > 0,
+      whyNot: (ctx) => noEnemyToAttack(ctx.state, ctx.rogue, cardName(ctx.state, ctx.uid)),
       *resolve(ctx) {
         const enemy = yield* chooseEnemy(
           ctx,
           attackTargets(ctx.state, ctx.rogue),
           "Attack which enemy?",
         );
-        yield* attemptAttack(ctx.state, ctx.rogue, enemy, options(ctx, enemy));
+        yield* attemptAttack(ctx.state, ctx.rogue, enemy, {
+          ...options(ctx, enemy),
+          source: ctx.uid,
+        });
       },
     },
   ];
 }
 
-/** An item that picks a lock as an action, spending a use. */
+/** An item that picks a lock as an action, spending a use; `extra` adds a condition of its own. */
 function lockTool(
   options: AttemptOptions & { extraLocks?: number },
-  canUse?: (ctx: CardContext) => boolean,
+  extra?: { canUse(ctx: CardContext): boolean; whyNot(ctx: CardContext): Explanation },
 ): NonNullable<PlayerCardDef["abilities"]> {
   return [
     {
@@ -119,14 +164,18 @@ function lockTool(
       timing: "action",
       spendUse: true,
       canUse: (ctx) =>
-        lockTargets(ctx.state, ctx.rogue).length > 0 && (canUse ? canUse(ctx) : true),
+        lockTargets(ctx.state, ctx.rogue).length > 0 && (extra ? extra.canUse(ctx) : true),
+      whyNot: (ctx) =>
+        lockTargets(ctx.state, ctx.rogue).length === 0 || !extra
+          ? noLockToPick(ctx.state, ctx.rogue, cardName(ctx.state, ctx.uid))
+          : extra.whyNot(ctx),
       *resolve(ctx) {
         const cell = yield* chooseCell(
           ctx,
           lockTargets(ctx.state, ctx.rogue),
           "Pick a lock where?",
         );
-        yield* attemptPickLock(ctx.state, ctx.rogue, cell, options);
+        yield* attemptPickLock(ctx.state, ctx.rogue, cell, { ...options, source: ctx.uid });
       },
     },
   ];
@@ -196,6 +245,14 @@ const MASTERMIND: PlayerCardDef[] = [
     text: "Action. Shuffle up to three cards from a Rogue's discard pile into their deck. Remove Cool Head from the game.",
     action: {
       canPlay: (ctx) => activeRogues(ctx.state).some((r) => r.discard.length > 0),
+      whyNot: (ctx) => ({
+        plain: "Every discard pile is empty",
+        detail: `Cool Head shuffles up to three cards from a Rogue's discard pile into their deck. Every Rogue still in the game has an empty discard pile (${activeRogues(
+          ctx.state,
+        )
+          .map((r) => `${nameOf(r)}: ${r.discard.length}`)
+          .join(", ")}).`,
+      }),
       *resolve(ctx) {
         const owner = getRogue(ctx.state, ctx.state.cards[ctx.uid]?.owner as string);
         owner.discard = owner.discard.filter((uid) => uid !== ctx.uid);
@@ -234,6 +291,13 @@ const MASTERMIND: PlayerCardDef[] = [
       canPlay: (ctx) =>
         ctx.rogue.location !== null &&
         !ctx.state.enemies.some((e) => e.location === ctx.rogue.location),
+      whyNot: (ctx) =>
+        ctx.rogue.location === null
+          ? { plain: "Not on the map", detail: `${nameOf(ctx.rogue)} isn't on the map.` }
+          : {
+              plain: "An enemy is here",
+              detail: `Plans within Plans can't be played with an enemy at your location, ${place(ctx.state, ctx.rogue.location)}. Enemies there: ${enemiesIn(ctx.state, [ctx.rogue.location])}.`,
+            },
       *resolve(ctx) {
         const here = roguesAt(ctx.state, ctx.rogue.location as CellId);
         const target = yield* chooseRogue(ctx, here, "Who draws three cards?");
@@ -253,6 +317,35 @@ const MASTERMIND: PlayerCardDef[] = [
     text: "Fast. Play when a Rogue would fail a skill test at your location. They get +2 to that test.",
     fast: {
       trigger: "afterRoll",
+      waitsFor: "a failing test at your location",
+      whyNot(ctx, trigger) {
+        const rule = "when a Rogue at your location would fail a skill test, after the roll";
+        const test = triggerTest(trigger);
+        if (!test?.dice) {
+          return {
+            plain: "No roll to save",
+            detail: `All According to Plan is played ${rule}. No test has just been rolled.`,
+          };
+        }
+        const tested = getRogue(ctx.state, test.rogue);
+        const what = `${describeTest(ctx.state, test)} rolled ${test.dice[0]} and ${test.dice[1]}`;
+        if (tested.location !== ctx.rogue.location) {
+          return {
+            plain: "The test isn't at your location",
+            detail: `All According to Plan is played ${rule}. ${what} at ${tested.location ?? "nowhere"}, and ${nameOf(ctx.rogue)} is at ${ctx.rogue.location ?? "nowhere"}.`,
+          };
+        }
+        if (test.dice[0] === 1 && test.dice[1] === 1) {
+          return {
+            plain: "Double 1s always fail",
+            detail: `All According to Plan is played ${rule}. ${what}: double 1s fail whatever the total, so +2 can't save it.`,
+          };
+        }
+        return {
+          plain: "The test is succeeding",
+          detail: `All According to Plan is played ${rule}. ${what} and is succeeding (total ${evaluate(ctx.state, tested, test).total}).`,
+        };
+      },
       canPlay(ctx, trigger) {
         if (trigger?.kind !== "afterRoll" || !trigger.test.dice) return false;
         const tested = getRogue(ctx.state, trigger.test.rogue);
@@ -280,11 +373,19 @@ const BRUTE: PlayerCardDef[] = [
     cardClass: "brute",
     cost: 4,
     uses: null,
-    text: "Action. Remove two locks from an adjacent location.",
+    text: "Action. Remove two locks from your location or an adjacent location.",
     action: {
-      canPlay: (ctx) => adjacentLocked(ctx).length > 0,
+      canPlay: (ctx) => nearbyLockedCells(ctx.state, ctx.rogue).length > 0,
+      whyNot: (ctx) => ({
+        plain: "No locks here or next door",
+        detail: `Smash in the Door removes two locks from your location or a connected one. None of ${places(ctx.state, aroundRogue(ctx.state, ctx.rogue))} has a lock.`,
+      }),
       *resolve(ctx) {
-        const cell = yield* chooseCell(ctx, adjacentLocked(ctx), "Smash which door?");
+        const cell = yield* chooseCell(
+          ctx,
+          nearbyLockedCells(ctx.state, ctx.rogue),
+          "Smash which door?",
+        );
         yield* removeLocks(ctx.state, ctx.rogue, cell, 2);
       },
     },
@@ -301,6 +402,7 @@ const BRUTE: PlayerCardDef[] = [
     text: "Action. Attack an enemy with +2 Might and deal +1 damage if you succeed. If this attack defeats the enemy, you can choose not to count as killing them for purposes of scenario objectives.",
     action: {
       canPlay: (ctx) => attackTargets(ctx.state, ctx.rogue).length > 0,
+      whyNot: (ctx) => noEnemyToAttack(ctx.state, ctx.rogue, "Chokehold"),
       *resolve(ctx) {
         const enemy = yield* chooseEnemy(
           ctx,
@@ -312,6 +414,7 @@ const BRUTE: PlayerCardDef[] = [
           bonusDamage: 1,
           mayChooseNotToKill: true,
           label: "Chokehold",
+          source: ctx.uid,
         });
       },
     },
@@ -328,7 +431,16 @@ const BRUTE: PlayerCardDef[] = [
     text: "Fast. Play when you attack an enemy. You get +2 Might to this attack and deal +1 damage if it succeeds.",
     fast: {
       trigger: "beforeTest",
+      waitsFor: "an attack",
       canPlay: (ctx, trigger) => ownTest(ctx, trigger)?.kind === "attack",
+      whyNot: (ctx, trigger) =>
+        notOwnTest(
+          ctx,
+          trigger,
+          "Brute Force",
+          "on your own attack, before the roll",
+          "Not an attack",
+        ),
       *resolve(ctx, trigger) {
         const test = ownTest(ctx, trigger);
         if (!test) return;
@@ -363,13 +475,6 @@ const BRUTE: PlayerCardDef[] = [
   },
 ];
 
-function adjacentLocked(ctx: CardContext): CellId[] {
-  if (!ctx.rogue.location) return [];
-  return neighbours(ctx.state, ctx.rogue.location).filter(
-    (cell) => getLocation(ctx.state, cell).locks > 0,
-  );
-}
-
 // ── Burglar (green) ───────────────────────────────────────────────────────────
 
 const BURGLAR: PlayerCardDef[] = [
@@ -385,7 +490,16 @@ const BURGLAR: PlayerCardDef[] = [
     text: "Fast. Play when you attempt to pick a lock. You get +2 Dexterity for this test and remove an additional lock if you succeed.",
     fast: {
       trigger: "beforeTest",
+      waitsFor: "a lock pick",
       canPlay: (ctx, trigger) => ownTest(ctx, trigger)?.kind === "pickLock",
+      whyNot: (ctx, trigger) =>
+        notOwnTest(
+          ctx,
+          trigger,
+          "Finesse",
+          "on your own attempt to pick a lock, before the roll",
+          "Not a lock pick",
+        ),
       *resolve(ctx, trigger) {
         const test = ownTest(ctx, trigger);
         if (!test) return;
@@ -406,10 +520,31 @@ const BURGLAR: PlayerCardDef[] = [
     text: "Fast. Play when you would take damage from an enemy or danger. Prevent that damage.",
     fast: {
       trigger: "wouldTakeDamage",
+      waitsFor: "damage from an enemy or danger",
       canPlay: (ctx, trigger) =>
         trigger?.kind === "wouldTakeDamage" &&
         trigger.rogue === ctx.rogue.id &&
         (trigger.source === "enemy" || trigger.source === "danger"),
+      whyNot(ctx, trigger) {
+        const rule = "when you would take damage from an enemy or danger";
+        if (trigger?.kind !== "wouldTakeDamage") {
+          return {
+            plain: "No damage incoming",
+            detail: `Dodge is played ${rule}. No damage is incoming.`,
+          };
+        }
+        const target = getRogue(ctx.state, trigger.rogue);
+        if (target.id !== ctx.rogue.id) {
+          return {
+            plain: "Only your own damage",
+            detail: `Dodge is played ${rule}. The incoming ${trigger.amount} damage is to ${nameOf(target)}.`,
+          };
+        }
+        return {
+          plain: `Not ${trigger.source} damage`,
+          detail: `Dodge is played ${rule}. This damage comes from ${trigger.source}.`,
+        };
+      },
       *resolve(_ctx, trigger) {
         if (trigger?.kind === "wouldTakeDamage") trigger.prevented = true;
       },
@@ -432,6 +567,7 @@ const BURGLAR: PlayerCardDef[] = [
         timing: "action",
         spendUse: true,
         canUse: (ctx) => attackTargets(ctx.state, ctx.rogue, true).length > 0,
+        whyNot: (ctx) => noEnemyToAttack(ctx.state, ctx.rogue, "Hand Crossbow", true),
         *resolve(ctx) {
           const enemy = yield* chooseEnemy(
             ctx,
@@ -463,10 +599,25 @@ const BURGLAR: PlayerCardDef[] = [
         label: "Hide",
         timing: "afterMove",
         exhaust: true,
+        waitsFor: "your move",
         canUse: (ctx, trigger) =>
           trigger?.kind === "afterMove" &&
           trigger.rogue === ctx.rogue.id &&
           hideTarget(ctx.state, ctx.rogue) !== null,
+        whyNot(ctx, trigger) {
+          if (trigger?.kind !== "afterMove" || trigger.rogue !== ctx.rogue.id) {
+            return {
+              plain: "Only after you move",
+              detail: "Silent Boots are used after you move. You haven't just moved.",
+            };
+          }
+          return noEnemyNearby(
+            ctx.state,
+            ctx.rogue,
+            "Silent Boots",
+            "hide you from the enemies at your location and connected ones.",
+          );
+        },
         *resolve(ctx) {
           yield* attemptHide(ctx.state, ctx.rogue, { label: "Silent Boots" });
         },
@@ -485,7 +636,14 @@ const BURGLAR: PlayerCardDef[] = [
     text: "As an action spend a charge: Attempt to pick a lock. If you succeed, remove an additional lock. Use this ability only if you are hidden or if there are no enemies at your location or any connected locations.",
     abilities: lockTool(
       { extraLocks: 1, label: "Sonoscope" },
-      (ctx) => isHiddenHere(ctx.state, ctx.rogue) || hideTarget(ctx.state, ctx.rogue) === null,
+      {
+        canUse: (ctx) =>
+          isHiddenHere(ctx.state, ctx.rogue) || hideTarget(ctx.state, ctx.rogue) === null,
+        whyNot: (ctx) => ({
+          plain: "Only when hidden or unseen",
+          detail: `Sonoscope is used only if you are hidden or there are no enemies at your location or any connected one. ${nameOf(ctx.rogue)} isn't hidden, and enemies are near: ${enemiesIn(ctx.state, aroundRogue(ctx.state, ctx.rogue))}.`,
+        }),
+      },
     ),
   },
 ];
@@ -506,6 +664,34 @@ const GRIFTER: PlayerCardDef[] = [
     fast: {
       trigger: "ownTurn",
       canPlay: (ctx) => movableCells(ctx).length > 0,
+      whyNot: (ctx) => {
+        if (!ctx.rogue.location) {
+          return { plain: "Not on the map", detail: `${nameOf(ctx.rogue)} isn't on the map.` };
+        }
+        const here = ctx.rogue.location;
+        const locked = (cell: CellId) => getLocation(ctx.state, cell).locks;
+        if (locked(here) > 0) {
+          return {
+            plain: "Locked in here",
+            detail: `Quick moves you to a connected location, and no one leaves a location with locks on it. ${place(ctx.state, here)} has ${locked(here)}.`,
+          };
+        }
+        if (isPinned(ctx.state, ctx.rogue)) {
+          return {
+            plain: "Pinned here",
+            detail: `Quick moves you, and an enemy at ${place(ctx.state, here)} stops rogues there moving unless they are hidden from it. Enemies there: ${enemiesIn(ctx.state, [here])}.`,
+          };
+        }
+        return {
+          plain: "Nowhere to move",
+          detail: `Quick moves you to a connected location without locks. From ${place(ctx.state, here)}: ${neighbours(
+            ctx.state,
+            here,
+          )
+            .map((cell) => `${cell} has ${locked(cell)} lock${locked(cell) === 1 ? "" : "s"}`)
+            .join(", ")}.`,
+        };
+      },
       *resolve(ctx) {
         const cells = movableCells(ctx);
         if (cells.length === 0) return;
@@ -526,7 +712,23 @@ const GRIFTER: PlayerCardDef[] = [
     text: "Fast. Play when you roll a 1 on a die. Change that die to a 6 instead.",
     fast: {
       trigger: "afterRoll",
+      waitsFor: "you rolling a 1",
       canPlay: (ctx, trigger) => ownTest(ctx, trigger)?.dice?.includes(1) === true,
+      whyNot(ctx, trigger) {
+        const rule = "when you roll a 1 on a die";
+        const test = ownTest(ctx, trigger);
+        if (!test) return notOwnTest(ctx, trigger, "Sleight of Hand", rule);
+        if (!test.dice) {
+          return {
+            plain: "Not rolled yet",
+            detail: `Sleight of Hand is played ${rule}, after the roll. ${describeTest(ctx.state, test)} hasn't been rolled.`,
+          };
+        }
+        return {
+          plain: "No 1 rolled",
+          detail: `Sleight of Hand is played when you roll a 1 on a die. ${describeTest(ctx.state, test)} rolled ${test.dice[0]} and ${test.dice[1]}.`,
+        };
+      },
       *resolve(ctx, trigger) {
         const test = ownTest(ctx, trigger);
         if (!test?.dice) return;
@@ -546,6 +748,13 @@ const GRIFTER: PlayerCardDef[] = [
     text: "Action. Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, hide from them and remove two locks.",
     action: {
       canPlay: (ctx) => nearbyEnemies(ctx.state, ctx.rogue).length > 0,
+      whyNot: (ctx) =>
+        noEnemyNearby(
+          ctx.state,
+          ctx.rogue,
+          "Spycraft",
+          "tests Will against an enemy at your location or a connected one.",
+        ),
       *resolve(ctx) {
         const { enemy, success } = yield* outwit(ctx, "Spycraft");
         if (!success) return;
@@ -569,6 +778,13 @@ const GRIFTER: PlayerCardDef[] = [
     text: "Action. Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, discard them, or hide from them instead if they are Unique.",
     action: {
       canPlay: (ctx) => nearbyEnemies(ctx.state, ctx.rogue).length > 0,
+      whyNot: (ctx) =>
+        noEnemyNearby(
+          ctx.state,
+          ctx.rogue,
+          "They Went That Way",
+          "tests Will against an enemy at your location or a connected one.",
+        ),
       *resolve(ctx) {
         const { enemy, success } = yield* outwit(ctx, "They Went That Way");
         if (!success) return;
@@ -596,6 +812,13 @@ const GRIFTER: PlayerCardDef[] = [
         exhaust: true,
         spendUse: true,
         canUse: (ctx) => hideTarget(ctx.state, ctx.rogue) !== null,
+        whyNot: (ctx) =>
+          noEnemyNearby(
+            ctx.state,
+            ctx.rogue,
+            "Stolen Uniform",
+            "hides you from the enemies at your location and connected ones.",
+          ),
         *resolve(ctx) {
           yield* attemptHide(ctx.state, ctx.rogue, {
             extraStats: ["will"],
@@ -655,10 +878,12 @@ const NEUTRAL: PlayerCardDef[] = [
       {
         id: "luck",
         label: "+1 (+2 on a Will test)",
-        timing: "afterRoll",
+        timing: "beforeTest",
         exhaust: true,
         spendUse: true,
+        waitsFor: "your test, before the roll",
         canUse: (ctx, trigger) => ownTest(ctx, trigger) !== null,
+        whyNot: (ctx, trigger) => notOwnTest(ctx, trigger, "Good Luck Charm"),
         *resolve(ctx, trigger) {
           const test = ownTest(ctx, trigger);
           if (test) test.bonus += test.stats[0] === "will" ? 2 : 1;
@@ -695,6 +920,7 @@ const NEUTRAL: PlayerCardDef[] = [
     fast: {
       trigger: "beforeTest",
       canPlay: (ctx, trigger) => ownTest(ctx, trigger) !== null,
+      whyNot: (ctx, trigger) => notOwnTest(ctx, trigger, "Skillful"),
       *resolve(ctx, trigger) {
         const test = ownTest(ctx, trigger);
         if (test) test.bonus += 3;
@@ -713,6 +939,18 @@ const NEUTRAL: PlayerCardDef[] = [
     text: "Action. Heal 2 damage or discard an injury from a Rogue at your location.",
     action: {
       canPlay: (ctx) => firstAidTargets(ctx).length > 0,
+      whyNot(ctx) {
+        const here = ctx.rogue.location;
+        if (!here)
+          return { plain: "Not on the map", detail: `${nameOf(ctx.rogue)} isn't on the map.` };
+        const facts = activeRogues(ctx.state).map((r) =>
+          r.location === here ? condition(ctx.state, r) : `${nameOf(r)} is at ${r.location}`,
+        );
+        return {
+          plain: "No wounded rogue here",
+          detail: `First Aid targets a Rogue at your location (${here}) who is damaged or injured. ${facts.join(". ")}.`,
+        };
+      },
       *resolve(ctx) {
         const target = yield* chooseRogue(ctx, firstAidTargets(ctx), "Treat whom?");
         const injuries = injuriesOf(ctx, target);
@@ -770,6 +1008,13 @@ const REWARDS: PlayerCardDef[] = [
         timing: "free",
         exhaust: true,
         canUse: (ctx) => ctx.rogue.gear >= 1 && lockTargets(ctx.state, ctx.rogue).length > 0,
+        whyNot: (ctx) =>
+          ctx.rogue.gear < 1
+            ? {
+                plain: "Needs 1 gear",
+                detail: `Barlo's lock pick costs 1 gear, and ${nameOf(ctx.rogue)} has ${ctx.rogue.gear}.`,
+              }
+            : noLockToPick(ctx.state, ctx.rogue, "Barlo"),
         *resolve(ctx) {
           loseGear(ctx.state, ctx.rogue, 1);
           const cell = yield* chooseCell(
@@ -777,7 +1022,11 @@ const REWARDS: PlayerCardDef[] = [
             lockTargets(ctx.state, ctx.rogue),
             "Pick a lock where?",
           );
-          yield* attemptPickLock(ctx.state, ctx.rogue, cell, { bonus: 2, label: "Barlo" });
+          yield* attemptPickLock(ctx.state, ctx.rogue, cell, {
+            bonus: 2,
+            label: "Barlo",
+            source: ctx.uid,
+          });
         },
       },
     ],

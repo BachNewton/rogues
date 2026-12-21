@@ -1,0 +1,274 @@
+/*
+ * Clean Dark skin: Clean at night. The same simplified look, committed to no
+ * visual direction (calm surfaces, one blue accent for focus, rounded parts,
+ * type weight for hierarchy), on dark slate surfaces with deeper shadows. System
+ * type, so it ships with no third-party fonts.
+ */
+[data-skin="clean-dark"] {
+  --r-font:
+    "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "SF Pro Text", Roboto,
+    "Helvetica Neue", sans-serif;
+  --r-font-heading:
+    "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "SF Pro Display", Roboto,
+    "Helvetica Neue", sans-serif;
+  --r-bg: #0d1116;
+  --r-fg: #e6eaf0;
+  --r-muted: #9ba6b5;
+  --r-panel-bg: #1b2129;
+  --r-panel-border: 1px solid #2f3744;
+  --r-panel-radius: 10px;
+  --r-panel-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 20px rgba(0, 0, 0, 0.35);
+  --r-focus: #2f6fe4;
+  --r-hover: #262d38;
+  --r-selected: #1e2b45;
+  --r-room-bg: #1b2129;
+  --r-room-border: 1px solid #343d4b;
+  --r-room-down-bg: #141920;
+  --r-room-down-border: 1px dashed #4c5666;
+  --r-room-active-border: 2px solid #e6eaf0;
+  --r-room-here-bg: #2f2a1a;
+  --r-link: #3a4352;
+  --r-lock: #c3cad4;
+  --r-enemy-bg: #5d6880;
+  --r-enemy-fg: #ffffff;
+  --r-danger: #ef5a4f;
+  --r-success: #1f7a43;
+  --r-failure: #b3261e;
+  --r-on-outcome: #ffffff;
+  --r-on-focus: #ffffff;
+  --r-die-bg: #f2f4f7;
+  --r-die-pip: #141920;
+  --r-recent-bg: rgba(13, 17, 22, 0.72);
+  --r-meter-off: #10141a;
+  --r-meter-on: #e6eaf0;
+
+  --r-class-mastermind: #2f62c8;
+  --r-class-brute: #c4352c;
+  --r-class-burglar: #23874a;
+  --r-class-grifter: #d49b17;
+  --r-class-neutral: #7c8592;
+  --r-on-mastermind: #ffffff;
+  --r-on-brute: #ffffff;
+  --r-on-burglar: #ffffff;
+  --r-on-grifter: #1b2330;
+  --r-on-neutral: #ffffff;
+
+  --r-card-art-base: #0e1218;
+  --r-card-scrim: rgba(8, 11, 16, 0.85);
+  --r-card-scrim-foot: rgba(8, 11, 16, 0.88);
+  --r-card-ink: #ffffff;
+  --r-card-ink-soft: rgba(255, 255, 255, 0.82);
+  --r-card-icon: rgba(255, 255, 255, 0.94);
+  --r-card-edge: 3px;
+  --r-card-radius: 10px;
+  --r-card-radius-lg: 14px;
+  --r-card-radius-sm: 9px;
+  --r-card-ready-glow: 0 0 16px rgba(47, 111, 228, 0.55);
+  --r-card-dim: brightness(0.55) saturate(0.5);
+
+  color-scheme: dark;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  /* A faint dot grid gives the map a sense of surface and scale. */
+  background-image: radial-gradient(circle, rgba(230, 234, 240, 0.06) 1px, transparent 1.2px);
+  background-size: 24px 24px;
+}
+
+/* ── Shared parts ─────────────────────────────────────────────────────── */
+
+[data-skin="clean-dark"] .r-button {
+  border-radius: 8px;
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition:
+    background-color 120ms ease,
+    box-shadow 120ms ease;
+}
+[data-skin="clean-dark"] .r-button:disabled,
+[data-skin="clean-dark"] .r-button[aria-disabled="true"] {
+  cursor: default;
+  color: var(--r-muted);
+  box-shadow: none;
+}
+[data-skin="clean-dark"] .r-key {
+  border: none;
+  background: #262d38;
+  color: var(--r-muted);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+[data-skin="clean-dark"] .r-swatch {
+  border: none;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+[data-skin="clean-dark"] .r-menu-title,
+[data-skin="clean-dark"] .r-sheet-name,
+[data-skin="clean-dark"] .r-room-name,
+[data-skin="clean-dark"] .r-sidepanel h2,
+[data-skin="clean-dark"] .r-credits-title {
+  font-weight: 600;
+}
+[data-skin="clean-dark"] a {
+  color: #a9c4ff;
+}
+
+/* ── Map ──────────────────────────────────────────────────────────────── */
+
+[data-skin="clean-dark"] .r-link {
+  border-radius: 2px;
+}
+[data-skin="clean-dark"] .r-room {
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition:
+    box-shadow 120ms ease,
+    border-color 120ms ease;
+}
+[data-skin="clean-dark"] .r-room[data-shown="down"] {
+  box-shadow: none;
+}
+/* Rooms with something to do now stand up off the map. */
+[data-skin="clean-dark"] .r-room[data-active="true"] {
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.35),
+    0 10px 22px rgba(0, 0, 0, 0.45);
+}
+[data-skin="clean-dark"] .r-room:hover {
+  border-color: #5d6880;
+}
+[data-skin="clean-dark"] .r-room[data-active="true"]:hover {
+  border-color: var(--r-fg);
+}
+[data-skin="clean-dark"] .r-room[data-cursor="true"],
+[data-skin="clean-dark"] .r-room:focus-visible,
+[data-skin="clean-dark"] .r-room[data-selected="true"] {
+  outline-offset: 2px;
+}
+[data-skin="clean-dark"] .r-room[data-selected="true"] {
+  outline-color: var(--r-focus);
+}
+[data-skin="clean-dark"] .r-lock {
+  border-width: 2px;
+}
+[data-skin="clean-dark"] .r-token {
+  border: 2px solid #e6eaf0;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  font-weight: 600;
+}
+[data-skin="clean-dark"] .r-token[data-kind="enemy"] {
+  border-radius: 6px;
+}
+
+/* ── HUD ──────────────────────────────────────────────────────────────── */
+
+[data-skin="clean-dark"] .r-status,
+[data-skin="clean-dark"] .r-alarm {
+  padding: 10px 14px;
+}
+[data-skin="clean-dark"] .r-meter {
+  gap: 3px;
+}
+[data-skin="clean-dark"] .r-seg {
+  border: none;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px #3a4352;
+}
+[data-skin="clean-dark"] .r-seg[data-on="true"] {
+  box-shadow: none;
+}
+[data-skin="clean-dark"] .r-seg[data-threshold="true"] {
+  outline-width: 2px;
+  border-radius: 2px;
+}
+[data-skin="clean-dark"] .r-pip {
+  border-radius: 50%;
+}
+[data-skin="clean-dark"] .r-sheet {
+  padding: 12px 14px;
+  gap: 6px;
+}
+
+/* ── Cards ────────────────────────────────────────────────────────────── */
+
+[data-skin="clean-dark"] .r-card {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 6px 14px rgba(0, 0, 0, 0.45);
+  transition:
+    transform 120ms ease,
+    translate 120ms ease,
+    box-shadow 120ms ease;
+}
+/* Lifting a card deepens its shadow, so it reads as picked up off the table. */
+[data-skin="clean-dark"] .r-card:hover,
+[data-skin="clean-dark"] .r-card[data-cursor="true"],
+[data-skin="clean-dark"] .r-card[data-selected="true"] {
+  box-shadow:
+    0 6px 12px rgba(0, 0, 0, 0.45),
+    0 18px 36px rgba(0, 0, 0, 0.55);
+}
+[data-skin="clean-dark"] .r-card[data-selected="true"] {
+  outline-color: var(--r-focus);
+}
+[data-skin="clean-dark"] .r-face-name,
+[data-skin="clean-dark"] .r-face-cost {
+  font-weight: 700;
+}
+[data-skin="clean-dark"] .r-face-type {
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+[data-skin="clean-dark"] .r-card-wait {
+  border-radius: 999px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  font-weight: 500;
+}
+[data-skin="clean-dark"] .r-card-note {
+  border-radius: 8px;
+}
+[data-skin="clean-dark"] .r-card-peek > .r-face {
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6);
+}
+[data-skin="clean-dark"] .r-ghost > .r-face {
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6);
+}
+
+/* ── Menus, prompts and panels ────────────────────────────────────────── */
+
+[data-skin="clean-dark"] .r-menu,
+[data-skin="clean-dark"] .r-resolution,
+[data-skin="clean-dark"] .r-system,
+[data-skin="clean-dark"] .r-over-panel {
+  border-radius: 12px;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.4),
+    0 24px 56px rgba(0, 0, 0, 0.55);
+}
+[data-skin="clean-dark"] .r-menu-head {
+  padding-bottom: 10px;
+}
+[data-skin="clean-dark"] .r-option {
+  margin: 0 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+[data-skin="clean-dark"] .r-option[data-focused="true"] {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--r-focus);
+}
+[data-skin="clean-dark"] .r-system-layer,
+[data-skin="clean-dark"] .r-over {
+  background: rgba(0, 0, 0, 0.5);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+[data-skin="clean-dark"] .r-field input,
+[data-skin="clean-dark"] .r-field select,
+[data-skin="clean-dark"] .r-textarea {
+  border-radius: 6px;
+  padding: 0 6px;
+}
+[data-skin="clean-dark"] .r-textarea {
+  padding: 8px 10px;
+}

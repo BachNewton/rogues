@@ -8,22 +8,25 @@ import type { Option, Prompt, RogueId } from "../types.ts";
 /** A rule that may ask players questions and eventually returns T. */
 export type Gen<T = void> = Generator<Prompt, T, Option>;
 
+/** One answer to a choice, and the cell, enemy, rogue or card it picks, if it picks one. */
+export type ChoiceAnswer = { value: string; label: string } & Pick<
+  Option,
+  "cell" | "enemy" | "rogue" | "card"
+>;
+
 /** Asks one rogue to pick one of several answers. */
-export function* choose(
-  player: RogueId,
-  message: string,
-  options: { value: string; label: string }[],
-): Gen<string> {
+export function* choose(player: RogueId, message: string, options: ChoiceAnswer[]): Gen<string> {
   const prompt: Prompt = {
     kind: "choice",
     players: [player],
     message,
-    options: options.map((o) => ({
-      id: `choice:${o.value}`,
+    options: options.map(({ value, label, ...about }) => ({
+      id: `choice:${value}`,
       player,
       kind: "choice",
-      label: o.label,
-      value: o.value,
+      label,
+      value,
+      ...about,
     })),
   };
   let answer = yield prompt;

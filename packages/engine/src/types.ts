@@ -22,6 +22,11 @@ export interface CardInstance {
   defId: string;
   /** The rogue whose deck it belongs to; null for encounter and scenario cards. */
   owner: RogueId | null;
+  /**
+   * A scenario card: set aside at setup, never part of the encounter deck. When
+   * one leaves play it is removed from the game.
+   */
+  scenario?: true;
 }
 
 export interface InPlayCard {
@@ -52,8 +57,6 @@ export interface RogueState {
   hiddenFrom: Uid[];
   actionsLeft: number;
   movedThisTurn: boolean;
-  /** Set by Sprained Ankle: no further actions this turn. */
-  turnLocked: boolean;
   eventsPlayedThisRound: number;
   /** Location action limits, as "cell:actionId". */
   usedThisRound: string[];
@@ -98,6 +101,25 @@ export interface SkillTest {
   bonusDamage: number;
   /** Extra locks removed on a successful lock pick. */
   extraLocks: number;
+  /** Where the test happens: the room of the lock or the enemy, else the testing rogue's room. */
+  cell: CellId | null;
+  /** The enemy an attack is against. */
+  enemy: Uid | null;
+  /** Where `bonus`, `bonusDamage` and `extraLocks` came from, in the order they were added. */
+  boosts: TestBoost[];
+}
+
+/** One source of a test's bonuses: the card that started the test, or a boost added to it. */
+export interface TestBoost {
+  /** The card it came from; null for a source that isn't a card. */
+  card: Uid | null;
+  /** Set when it came from a rogue's own ability (Zara's, Falo's): that rogue's id. */
+  rogueAbility?: RogueId;
+  label: string;
+  /** Added to the total. */
+  amount: number;
+  bonusDamage: number;
+  extraLocks: number;
 }
 
 export interface TestResult {
@@ -133,9 +155,13 @@ export type OptionKind =
   | "scrap"
   | "play"
   | "ability"
+  /** The ability printed on a rogue's own card (Falo's discard for +2). `rogue` names the rogue. */
+  | "rogueAbility"
   | "locationAction"
   | "endTurn"
   | "pass"
+  /** The testing rogue rolls the dice, closing the test prompt. */
+  | "roll"
   | "choice"
   /** Not offered to players: the driver sends it after a debug change so the prompt is rebuilt. */
   | "refresh";
@@ -146,8 +172,12 @@ export interface Option {
   player: RogueId;
   kind: OptionKind;
   label: string;
-  /** Whether choosing it spends one of the turn's actions. */
-  costsAction?: boolean;
+  /** How many of the turn's actions choosing it spends: 0 for free plays on your turn. Unset outside the turn prompt. */
+  actionCost?: number;
+  /**
+   * What the option is about. A choice names the map cell, enemy, rogue or card
+   * it picks, when it picks one, so a UI can offer it on that thing.
+   */
   card?: Uid;
   cell?: CellId;
   enemy?: Uid;
@@ -157,12 +187,17 @@ export interface Option {
 }
 
 export interface Prompt {
-  /** "action": the active rogue's turn. "window": a chance to react. "choice": a card or rule needs an answer. */
-  kind: "action" | "window" | "choice";
+  /**
+   * "action": the active rogue's turn. "window": a chance to react. "choice": a card
+   * or rule needs an answer. "test": a skill test waiting for its roll; the testing
+   * rogue may add boosts first, and other rogues may respond, until the tester rolls.
+   */
+  kind: "action" | "window" | "choice" | "test";
   /** The rogues who may answer. */
   players: RogueId[];
   message: string;
   options: Option[];
+  /** The timing point a window or test prompt is for. A test prompt's is "beforeTest", carrying the test. */
   trigger?: Trigger;
 }
 
@@ -190,6 +225,7 @@ export type GameEvent =
   | { type: "died"; rogue: RogueId }
   | { type: "escaped"; rogue: RogueId }
   | { type: "alarm"; level: number }
+  | { type: "alarmThreshold"; level: number }
   | { type: "encounterDrawn"; rogue: RogueId; card: Uid }
   | { type: "encounterCancelled"; rogue: RogueId; card: Uid }
   | { type: "enemySpawned"; enemy: Uid; cell: CellId }
@@ -216,7 +252,7 @@ export interface GameState {
   /** Dice values to use before the RNG, for tests and the debug panel. */
   forcedDice: number[];
   round: number;
-  phase: "setup" | "refresh" | "turns" | "threat" | "endOfRound" | "over";
+  phase: "setup" | "refresh" | "turns" | "endOfPlayerPhase" | "threat" | "over";
   activeRogue: RogueId | null;
   /** Seat order. */
   rogues: RogueState[];
@@ -230,11 +266,18 @@ export interface GameState {
   setAside: Uid[];
   enemies: EnemyState[];
   locations: LocationState[];
+  /** The scenario's connections between cells, each pair listed once. */
+  connections: [CellId, CellId][];
   alarm: number;
+  /** The scenario's Alarm thresholds that have gone off, by level. Each goes off once. */
+  alarmThresholdsReached: number[];
   /** Bonus to every skill test this round (Masterstroke). */
   roundTestBonus: number;
   humansKilled: number;
-  varickDefeated: boolean;
+  /** Enemies defeated this game, in order. */
+  defeated: Uid[];
+  /** Scenario cards removed from the game after leaving play. */
+  removed: Uid[];
   /** XP earned during play (Barracks), added to the objectives at the end. */
   bonusXp: number;
   /** Group-wide location action limits, as "cell:actionId". */

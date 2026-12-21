@@ -25,6 +25,26 @@ export const QUIET_DECKS: Record<string, string[]> = {
     "they-went-that-way",
     "stolen-uniform",
   ],
+  zara: [
+    "crowbar",
+    "rusty-sword",
+    "shiv",
+    "lockpicks",
+    "hidden-cache",
+    "smash-in-the-door",
+    "chokehold",
+    "hand-crossbow",
+  ],
+  falo: [
+    "spycraft",
+    "stolen-uniform",
+    "shiv",
+    "lockpicks",
+    "hidden-cache",
+    "they-went-that-way",
+    "cool-head",
+    "plans-within-plans",
+  ],
 };
 
 /**
@@ -51,7 +71,7 @@ export interface TestSetup extends Partial<Omit<GameSetup, "arrange">> {
   encounters?: string[];
 }
 
-/** A Spider + Lydia game with quiet opening hands and a fixed map. */
+/** A game with quiet opening hands and a fixed map: Spider + Lydia unless `rogues` says otherwise. */
 export function newGame(setup: TestSetup = {}): Game {
   return new Game({
     seed: setup.seed ?? 1,
@@ -76,9 +96,20 @@ export function optionIds(game: Game, player?: RogueId): string[] {
     .map((o) => o.id);
 }
 
-/** Passes every open reaction window. */
+/** Rolls the skill test waiting for its roll, adding nothing more to it. */
+export function roll(game: Game): void {
+  const prompt = pending(game);
+  if (prompt.kind !== "test") throw new Error(`No test is waiting for its roll: ${prompt.kind}`);
+  game.choose(prompt.players[0] as RogueId, "roll");
+}
+
+/** Passes every open reaction window and rolls every test waiting for its roll, until something else is asked. */
 export function passWindows(game: Game): void {
-  while (game.state.pending?.kind === "window") {
+  while (game.state.pending?.kind === "window" || game.state.pending?.kind === "test") {
+    if (game.state.pending.kind === "test") {
+      roll(game);
+      continue;
+    }
     const player = game.state.pending.players[0] as RogueId;
     game.choose(player, `pass:${player}`);
   }
@@ -124,6 +155,7 @@ export function cardZones(state: GameState): Map<Uid, string[]> {
   for (const uid of state.encounterDeck) add(uid, "encounterDeck");
   for (const uid of state.encounterDiscard) add(uid, "encounterDiscard");
   for (const uid of state.setAside) add(uid, "setAside");
+  for (const uid of state.removed) add(uid, "removed");
   for (const uid of state.resolving) add(uid, "resolving");
   for (const e of state.enemies) add(e.uid, "enemies");
   for (const l of state.locations) for (const uid of l.attachments) add(uid, `${l.cell}.attached`);

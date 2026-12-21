@@ -12,13 +12,8 @@ item's bottom-right corner; "—" means none. **×N** is the number of copies.
 |---|---|---|---|---|---|---|---|
 | **Spider, The Boss** | Mastermind / Brute | 3 | 2 | 1 | 3 | 8 | The first event you play each round costs 1 less. |
 | **Lydia, The Master Thief** | Burglar / Grifter | 1 | 3 | 2 | 2 | 6 | When you remove the last lock from a location, you can move there without spending an action. |
-
-Not in the first playable, but designed:
-
-| Rogue | Classes | Might | Dex | Agi | Will | Health | Ability |
-|---|---|---|---|---|---|---|---|
 | **Zara, The Assassin** | Brute / Burglar | 2 | 2 | 3 | 1 | 7 | When you attack while hidden, you deal +1 damage. |
-| **Arlan, The Charlatan** | Grifter / Mastermind | 1 | 2 | 2 | 3 | 6 | Before rolling a skill test, you can discard a card from your hand to get +2 to the test. |
+| **Falo, The Charlatan** | Grifter / Mastermind | 1 | 2 | 2 | 3 | 6 | Before rolling a skill test, you can discard a card from your hand to get +2 to the test. |
 
 ## Decks
 
@@ -26,6 +21,8 @@ A deck is 10 cards of each of its rogue's classes plus 10 neutral cards.
 
 - **Spider:** Mastermind ×10, Brute ×10, neutral ×10.
 - **Lydia:** Burglar ×10, Grifter ×10, neutral ×10.
+- **Zara:** Brute ×10, Burglar ×10, neutral ×10.
+- **Falo:** Grifter ×10, Mastermind ×10, neutral ×10.
 
 Each deck's 10 neutral cards are Shiv ×2, Lockpicks ×2, Hidden Cache ×2,
 Skillful ×2, Good Luck Charm ×1 and First Aid ×1 (the print run holds both sets).
@@ -44,7 +41,7 @@ Skillful ×2, Good Luck Charm ×1 and First Aid ×1 (the print run holds both se
 
 | Card | Type | Cost | Uses | ×N | Text |
 |---|---|---|---|---|---|
-| Smash in the Door | Event — Scheme | 4 | — | 2 | **Action.** Remove two locks from an adjacent location. |
+| Smash in the Door | Event — Scheme | 4 | — | 2 | **Action.** Remove two locks from your location or an adjacent location. |
 | Chokehold | Event — Talent | 2 | — | 2 | **Action.** Attack an enemy with +2 Might and deal +1 damage if you succeed. If this attack defeats the enemy, you can choose not to count as killing them for purposes of scenario objectives. |
 | Brute Force | Event — Talent | 1 | — | 2 | **Fast.** Play when you attack an enemy. You get +2 Might to this attack and deal +1 damage if it succeeds. |
 | Crowbar | Item — Tool | 3 | 4 | 2 | As an action spend a charge: Pick a lock, adding your Might value to the attempt. |
@@ -100,10 +97,10 @@ Skillful ×2, Good Luck Charm ×1 and First Aid ×1 (the print run holds both se
 | Heightened Security | Security | 2 | Put two locks on the nearest locked location. *(Printed as "Hightened".)* |
 | Raise the Alarm | Security | 3 | Test 12 Agility. If you fail, increase the Alarm level. |
 | Hail of Arrows | Attack | 3 | Test Agility with a DC equal to your room's Defense. If you fail, take 1 damage. If you fail by 3 or more, take 2 damage instead. |
-| Grasping Shadows | Shadow | 2 | Attach to your location. At the end of the round, if there are any Rogues at that location, deal 2 damage to each of them and discard Grasping Shadows. |
+| Grasping Shadows | Shadow | 2 | Attach to your location. At the end of each player phase, if there are any Rogues at that location, deal 2 damage to each of them and discard Grasping Shadows. |
 | Crack Under Pressure | Stress | 2 | Test 10 Will. If you fail, discard the top 3 cards of your deck. |
 | Encumbered | Stress | 2 | Test 12 Might. If you fail, discard an item from play. If you can't, you lose 3 gear. |
-| Sprained Ankle | Injury | 2 | **Injury** — Put Sprained Ankle into play. When you move, you can't take any further actions this turn. At the end of your turn, if you haven't moved, test 10 Might. If you succeed, discard Sprained Ankle. |
+| Sprained Ankle | Injury | 2 | **Injury** — Put Sprained Ankle into play. Moving costs you 2 actions. At the end of your turn, if you haven't moved, test 10 Might. If you succeed, discard Sprained Ankle. |
 
 ## Scenario 1: Jailbreak
 
@@ -116,12 +113,19 @@ Skillful ×2, Good Luck Charm ×1 and First Aid ×1 (the print run holds both se
 | **Value of Life** | 2 XP if you kill no human enemies. |
 | **Value of Justice** | 1 XP + Varick's Silver Sword if you defeat the prison warden. |
 
-Alarm thresholds: 10 (Codex A) and 20 (Codex B). Their content isn't written yet.
+Alarm thresholds:
+
+| Alarm | Codex | Effect |
+|---|---|---|
+| 10 | A | Put Varick into play in the Front Office. |
+| 20 | B | Not written yet. |
 
 ### Set-aside enemy
 
-Varick starts out of play, not in the encounter deck. Revealing the Front Office
-brings him in.
+Varick starts out of play, not in the encounter deck. He comes in one of two
+ways: revealing the Front Office while the Alarm is 9 or lower puts him into play
+there, and if he isn't in play by the time the Alarm reaches 10, that puts him into
+play in the Front Office. Once defeated, he is removed from the game.
 
 | Enemy | Traits | Defense | Awareness | Damage | Health | Text |
 |---|---|---|---|---|---|---|
@@ -136,7 +140,9 @@ brings him in.
 
 ### Map
 
-A 4 × 5 grid; locations connect orthogonally. Blank cells are not part of the map.
+A 4 × 5 grid. Blank cells are not part of the map. The three cells in column 1
+(A1, B1 and C1) don't connect to each other: each connects only to the Hallway on
+its right. Every other pair of side-by-side locations connects.
 
 | | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
@@ -146,7 +152,7 @@ A 4 × 5 grid; locations connect orthogonally. Blank cells are not part of the m
 | **D** | | Guard Room | Hallway | Hallway |
 | **E** | | | | Barracks |
 
-The route runs from the Starting Cell up column 2, through the Guard Room, along
+The route runs from the Starting Cell down column 2, through the Guard Room, along
 row D and up column 4 to the Front Office and Exit, with the Barracks off the end.
 
 What goes in each cell:

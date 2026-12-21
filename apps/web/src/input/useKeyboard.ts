@@ -1,4 +1,7 @@
-/** Keyboard input: arrows, Enter, Esc, Space, WASD, Q/E, R, L, +/- and ~. */
+/**
+ * Keyboard input: Esc opens and closes the game menu, Backspace goes back, plus
+ * arrows, Enter, Space, WASD, Q/E, F, R, L, +/- and ~.
+ */
 import { useEffect } from "react";
 import { useUi } from "../ui/store.ts";
 import { dispatch, type Intent } from "./intents.ts";
@@ -12,6 +15,8 @@ function intentFor(e: KeyboardEvent): Intent | null {
     case "Backquote":
       return { type: "debug" };
     case "Escape":
+      return { type: "systemMenu" };
+    case "Backspace":
       return { type: "back" };
     case "Enter":
     case "NumpadEnter":
@@ -42,6 +47,8 @@ function intentFor(e: KeyboardEvent): Intent | null {
       return { type: "draw" };
     case "KeyL":
       return { type: "log" };
+    case "KeyF":
+      return { type: "cardMenu" };
     case "Equal":
     case "NumpadAdd":
       return { type: "zoom", factor: 1.15 };
@@ -57,9 +64,15 @@ export function useKeyboard(): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-      const typing = e.target instanceof Element && e.target.closest("input, select, textarea");
-      if (typing && e.code !== "Backquote" && e.key !== "`" && e.key !== "~" && e.code !== "Escape")
-        return;
+      // Typing never triggers game keys. Esc (the game menu) always works, and ~
+      // works in the debug panel's fields; in text areas and [data-native-keys]
+      // forms, Esc is the only game key.
+      const target = e.target instanceof Element ? e.target : null;
+      const debugKey = e.code === "Backquote" || e.key === "`" || e.key === "~";
+      if (e.code !== "Escape") {
+        if (target?.closest("textarea, [data-native-keys]")) return;
+        if (target?.closest("input, select") && !debugKey) return;
+      }
       const intent = intentFor(e);
       if (!intent) return;
       e.preventDefault();

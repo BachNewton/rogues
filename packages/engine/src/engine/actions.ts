@@ -45,27 +45,43 @@ function locationActionAvailable(
   return action.canUse ? action.canUse({ state, rogue, cell }) : true;
 }
 
+/** How many actions the Move action costs the rogue: 1, unless an injury in play raises it. */
+export function moveActionCost(state: GameState, rogue: RogueState): number {
+  let cost = 1;
+  for (const card of rogue.inPlay) {
+    const def = defOf(state, card.uid);
+    if (def.category === "danger") cost = Math.max(cost, def.injury?.moveCost ?? 1);
+  }
+  return cost;
+}
+
 /** Every option the active rogue has right now. Always includes ending the turn. */
 export function turnOptions(state: GameState, rogue: RogueState): Option[] {
   const player = rogue.id;
   const endTurn: Option = { id: "endTurn", player, kind: "endTurn", label: "End turn" };
-  if (rogue.turnLocked || !rogue.location) return [endTurn];
+  if (!rogue.location) return [endTurn];
   const here = rogue.location;
   const options: Option[] = [];
-  const action = (option: Omit<Option, "player" | "costsAction">) =>
-    options.push({ ...option, player, costsAction: true });
-  const free = (option: Omit<Option, "player" | "costsAction">) =>
-    options.push({ ...option, player, costsAction: false });
+  /** Offered only when the rogue has enough actions left to pay for it. */
+  const action = (option: Omit<Option, "player" | "actionCost">, cost = 1) => {
+    if (rogue.actionsLeft >= cost) options.push({ ...option, player, actionCost: cost });
+  };
+  const free = (option: Omit<Option, "player" | "actionCost">) =>
+    options.push({ ...option, player, actionCost: 0 });
 
   if (rogue.actionsLeft > 0) {
+    const moveCost = moveActionCost(state, rogue);
     for (const cell of neighbours(state, here)) {
       if (canMove(state, rogue, cell)) {
-        action({
-          id: `move:${cell}`,
-          kind: "move",
-          label: `Move to ${locationName(state, cell)}`,
-          cell,
-        });
+        action(
+          {
+            id: `move:${cell}`,
+            kind: "move",
+            label: `Move to ${locationName(state, cell)}`,
+            cell,
+          },
+          moveCost,
+        );
       }
     }
     for (const cell of lockTargets(state, rogue)) {

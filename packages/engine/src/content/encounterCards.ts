@@ -35,7 +35,9 @@ const ENEMIES: EnemyDef[] = [
     awareness: 6,
     damage: 0,
     health: () => 1,
-    onAttack: (state) => raiseAlarm(state, 1),
+    *onAttack(state) {
+      yield* raiseAlarm(state, 1);
+    },
     text: "When Imperial Official attacks, raise the Alarm level.",
   },
   {
@@ -96,7 +98,7 @@ const DANGERS: DangerDef[] = [
         target: 12,
         label: "Raise the Alarm",
       });
-      if (!result.success) raiseAlarm(state, 1);
+      if (!result.success) yield* raiseAlarm(state, 1);
       return "discard";
     },
   },
@@ -123,14 +125,14 @@ const DANGERS: DangerDef[] = [
     id: "grasping-shadows",
     name: "Grasping Shadows",
     subtype: "Shadow",
-    text: "Attach to your location. At the end of the round, if there are any Rogues at that location, deal 2 damage to each of them and discard Grasping Shadows.",
+    text: "Attach to your location. At the end of each player phase, if there are any Rogues at that location, deal 2 damage to each of them and discard Grasping Shadows.",
     *resolve({ state, rogue, uid }) {
       if (!rogue.location) return "discard";
       getLocation(state, rogue.location).attachments.push(uid);
       return "keep";
     },
     attachment: {
-      *endOfRound(state, _uid, cell) {
+      *endOfPlayerPhase(state, _uid, cell) {
         const here = roguesAt(state, cell);
         if (here.length === 0) return "keep";
         for (const rogue of here) yield* dealDamage(state, rogue, 2, "danger");
@@ -190,7 +192,7 @@ const DANGERS: DangerDef[] = [
           : yield* choose(
               rogue.id,
               "Encumbered: discard an item",
-              items.map((uid) => ({ value: String(uid), label: cardName(state, uid) })),
+              items.map((uid) => ({ value: String(uid), label: cardName(state, uid), card: uid })),
             );
       discardFromPlay(state, rogue, Number(answer));
       return "discard";
@@ -201,15 +203,13 @@ const DANGERS: DangerDef[] = [
     id: "sprained-ankle",
     name: "Sprained Ankle",
     subtype: "Injury",
-    text: "Injury — Put Sprained Ankle into play. When you move, you can't take any further actions this turn. At the end of your turn, if you haven't moved, test 10 Might. If you succeed, discard Sprained Ankle.",
+    text: "Injury — Put Sprained Ankle into play. Moving costs you 2 actions. At the end of your turn, if you haven't moved, test 10 Might. If you succeed, discard Sprained Ankle.",
     *resolve({ rogue, uid }) {
       rogue.inPlay.push({ uid, exhausted: false, usesLeft: null });
       return "keep";
     },
     injury: {
-      afterMove({ rogue }) {
-        rogue.turnLocked = true;
-      },
+      moveCost: 2,
       *endOfTurn({ state, rogue, uid }) {
         if (rogue.movedThisTurn) return;
         const result = yield* skillTest(state, rogue, {

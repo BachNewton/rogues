@@ -1,5 +1,6 @@
 /** Scenario 1: Jailbreak. */
 import type { ScenarioDef } from "../defs.ts";
+import { spawnFromSetAside } from "../engine/enemies.ts";
 
 export const JAILBREAK: ScenarioDef = {
   id: "jailbreak",
@@ -24,6 +25,21 @@ export const JAILBREAK: ScenarioDef = {
     { cell: "D3", pool: "passages", back: "passage-back" },
     { cell: "D4", pool: "passages", back: "passage-back" },
     { cell: "E4", front: "barracks", back: "barracks-back" },
+  ],
+  // The cells in column 1 connect only to the hallway on their right.
+  connections: [
+    ["A1", "A2"],
+    ["B1", "B2"],
+    ["C1", "C2"],
+    ["A2", "B2"],
+    ["B2", "C2"],
+    ["C2", "D2"],
+    ["D2", "D3"],
+    ["D3", "D4"],
+    ["A4", "B4"],
+    ["B4", "C4"],
+    ["C4", "D4"],
+    ["D4", "E4"],
   ],
   pools: {
     cells: ["barlos-cell", "holding-cells"],
@@ -52,6 +68,17 @@ export const JAILBREAK: ScenarioDef = {
     ["sprained-ankle", 2],
   ],
   setAside: ["varick"],
+  alarmThresholds: [
+    {
+      level: 10,
+      text: "Put Varick into play in the Front Office.",
+      *effect(state) {
+        const office = state.locations.find((l) => l.front === "front-office");
+        if (office) spawnFromSetAside(state, "varick", office.cell);
+      },
+    },
+    { level: 20, text: null },
+  ],
   objectives(state) {
     const escaped = state.rogues.filter((r) => r.status === "escaped");
     return [
@@ -83,7 +110,7 @@ export const JAILBREAK: ScenarioDef = {
         id: "value-of-justice",
         label: "Value of Justice: defeat the prison warden",
         xp: 1,
-        achieved: state.varickDefeated,
+        achieved: state.defeated.some((uid) => state.cards[uid]?.defId === "varick"),
       },
     ];
   },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { previewOption, successChance } from "./preview.ts";
-import { newGame, pending } from "./testing.ts";
+import { previewOption, successChance, testStatus } from "./preview.ts";
+import { inHand, newGame, pending, roll } from "./testing.ts";
 
 describe("successChance", () => {
   it("counts double 1s as failure and double 6s as success", () => {
@@ -29,5 +29,80 @@ describe("previewOption", () => {
     const option = pending(game).options.find((o) => o.id === "draw");
     if (!option) throw new Error("no draw option");
     expect(previewOption(game.state, option)).toBeNull();
+  });
+});
+
+describe("testStatus", () => {
+  it("adds up a lock pick's stat and each boost by its card, with the odds", () => {
+    const game = newGame();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "good-luck-charm" });
+    game.debug({ op: "giveCard", rogue: "spider", defId: "skillful" });
+    const charm = inHand(game, "spider", "good-luck-charm");
+    game.choose("spider", `play:${charm}`);
+    game.choose("spider", "pickLock:B1");
+    const test = () => {
+      const trigger = pending(game).trigger;
+      if (trigger?.kind !== "beforeTest") throw new Error("no test waiting");
+      return trigger.test;
+    };
+    expect(test()).toMatchObject({ cell: "B1", enemy: null, boosts: [] });
+    expect(testStatus(game.state, test())).toMatchObject({
+      target: 8,
+      terms: [{ kind: "stat", label: "Dexterity", value: 2, stat: "dexterity" }],
+      modifier: 2,
+      total: 2,
+      result: null,
+    });
+    game.choose("spider", `ability:${charm}:luck`);
+    const skillful = inHand(game, "spider", "skillful");
+    game.choose("spider", `play:${skillful}`);
+    const status = testStatus(game.state, test());
+    expect(status.terms).toEqual([
+      { kind: "stat", label: "Dexterity", value: 2, stat: "dexterity" },
+      { kind: "boost", label: "Good Luck Charm", value: 1, card: charm },
+      { kind: "boost", label: "Skillful", value: 3, card: skillful },
+    ]);
+    expect(status.modifier).toBe(6);
+    expect(status.chance).toBeCloseTo(successChance(6, 8));
+  });
+
+  it("names the card whose own attempt carries a bonus", () => {
+    const game = newGame();
+    const lockpicks = inHand(game, "spider", "lockpicks");
+    game.choose("spider", `play:${lockpicks}`);
+    game.choose("spider", `ability:${lockpicks}:pick`);
+    const trigger = pending(game).trigger;
+    if (trigger?.kind !== "beforeTest") throw new Error("no test waiting");
+    expect(trigger.test.boosts).toEqual([
+      { card: lockpicks, label: "Lockpicks", amount: 2, bonusDamage: 0, extraLocks: 0 },
+    ]);
+    expect(testStatus(game.state, trigger.test).terms[1]).toMatchObject({
+      kind: "boost",
+      card: lockpicks,
+      value: 2,
+    });
+  });
+
+  it("gives the outcome once rolled", () => {
+    const game = newGame();
+    game.debug({ op: "forceDice", values: [3, 3] }); // 6 + Dex 2 = 8 vs 8
+    game.choose("spider", "pickLock:B1");
+    roll(game);
+    const resolved = game.state.log.findLast((e) => e.type === "testResolved");
+    if (resolved?.type !== "testResolved") throw new Error("no test resolved");
+    const status = testStatus(game.state, resolved.test);
+    expect(status).toMatchObject({ total: 8, chance: 1, result: { success: true, total: 8 } });
+  });
+});
+
+describe("choices", () => {
+  it("name the rogue, cell or enemy each answer picks", () => {
+    const game = newGame();
+    game.debug({ op: "setHealth", rogue: "lydia", value: 4 });
+    game.debug({ op: "setHealth", rogue: "spider", value: 4 });
+    game.debug({ op: "giveCard", rogue: "spider", defId: "first-aid" });
+    game.choose("spider", `play:${inHand(game, "spider", "first-aid")}`);
+    expect(pending(game).message).toBe("Treat whom?");
+    expect(pending(game).options.map((o) => o.rogue)).toEqual(["spider", "lydia"]);
   });
 });

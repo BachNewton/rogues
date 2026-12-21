@@ -1,4 +1,4 @@
-/** The shape of a game: rounds of refresh, player turns and the threat phase, until it ends. */
+/** The shape of a game: rounds of refresh, player turns, the end of the player phase and the threat phase, until it ends. */
 import { getScenario } from "../content/registry.ts";
 import type { GameState, RogueState } from "../types.ts";
 import { performTurnOption, turnOptions } from "./actions.ts";
@@ -43,28 +43,29 @@ function* playRound(state: GameState): Gen {
   }
   state.activeRogue = null;
 
-  // Threat phase
-  setPhase(state, "threat");
-  yield* enemiesMoveAndAttack(state);
-  if (isOver(state)) return;
-  raiseAlarm(state, 1);
-  for (const rogue of state.rogues) {
-    if (rogue.status === "active") yield* drawEncounter(state, rogue);
-    if (isOver(state)) return;
-  }
-
-  // End of the round: attachments resolve
-  setPhase(state, "endOfRound");
+  // End of the player phase: attachments resolve
+  setPhase(state, "endOfPlayerPhase");
   for (const location of state.locations) {
     for (const uid of [...location.attachments]) {
       const attachment = dangerDefOf(state, uid).attachment;
       if (!attachment) continue;
-      const outcome = yield* attachment.endOfRound(state, uid, location.cell);
+      const outcome = yield* attachment.endOfPlayerPhase(state, uid, location.cell);
       if (outcome === "discard") {
         location.attachments = location.attachments.filter((a) => a !== uid);
         state.encounterDiscard.push(uid);
       }
+      if (isOver(state)) return;
     }
+  }
+
+  // Threat phase
+  setPhase(state, "threat");
+  yield* enemiesMoveAndAttack(state);
+  if (isOver(state)) return;
+  yield* raiseAlarm(state, 1);
+  for (const rogue of state.rogues) {
+    if (rogue.status === "active") yield* drawEncounter(state, rogue);
+    if (isOver(state)) return;
   }
 }
 
@@ -73,7 +74,6 @@ function* playTurn(state: GameState, rogue: RogueState): Gen {
   log(state, { type: "turnStarted", rogue: rogue.id });
   rogue.actionsLeft = 4;
   rogue.movedThisTurn = false;
-  rogue.turnLocked = false;
 
   while (rogue.status === "active") {
     const options = turnOptions(state, rogue);
@@ -86,7 +86,7 @@ function* playTurn(state: GameState, rogue: RogueState): Gen {
     };
     if (answer.kind === "refresh") continue;
     if (answer.kind === "endTurn") break;
-    if (answer.costsAction) rogue.actionsLeft--;
+    rogue.actionsLeft -= answer.actionCost ?? 0;
     yield* performTurnOption(state, rogue, answer);
     if (isOver(state)) return;
   }

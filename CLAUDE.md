@@ -28,7 +28,9 @@ there, and remove the question.
 | `pnpm dev` | Web app at http://localhost:5173 |
 | `pnpm check` | Lint (Biome), typecheck, all tests |
 | `pnpm format` | Format and apply safe lint fixes |
-| `pnpm run deploy` | Build and deploy the web app |
+| `pnpm run deploy` | Build and deploy the web app; refuses uncommitted changes |
+| `pnpm report <file>` | Replay a bug report and print the game as text |
+| `/?report=<file>` | In `pnpm dev`, open a bug report from `reports/` in the game |
 
 `pnpm deploy` (without `run`) is pnpm's own command, not ours. pnpm only runs
 dependency build scripts it has been told to allow (`allowBuilds` in
@@ -48,6 +50,10 @@ dependency build scripts it has been told to allow (`allowBuilds` in
   test odds, a test's running total) comes from the engine. Add an engine helper
   (as in `preview.ts`) rather than computing a rule in `apps/web`.
 
+Bug reports are JSON files players save from the game menu (Esc). Put them in
+the gitignored `reports/` folder and read them with `pnpm report` or the dev
+URL; see "Bug reports" in [docs/tech-stack.md](docs/tech-stack.md).
+
 Tests: targeted tests in `engine.test.ts` use the helpers in `testing.ts` (fixed
 opening hands, a fixed map, debug commands for setup). `fullGames.test.ts` plays
 dozens of whole games with random choices and with an exit-seeking bot, and checks
@@ -62,8 +68,10 @@ that no card is ever lost or duplicated. Any new card or rule should survive it.
   `[data-skin="<id>"]` and may restyle `r-*` parts. Don't put colours, fonts or
   borders anywhere else.
 - **Every skin must provide the class colours** (`--r-class-*`): the designer
-  requires class colour coding. The current skin is Null, layout only; the
-  visual direction is still open (candidates are linked in `docs/ui.md`).
+  requires class colour coding. Clean Dark is the default skin, with Clean (its
+  light twin; both polished, but no visual direction) and Null (layout only).
+  Every skin sets every token Clean sets. The visual direction is still open
+  (candidates are linked in `docs/ui.md`).
 
 ## Constraints
 

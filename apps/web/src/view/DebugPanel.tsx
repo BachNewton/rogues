@@ -13,6 +13,7 @@ function num(value: string, fallback = 0): number {
 export function DebugPanel() {
   const open = useUi((s) => s.debugOpen);
   const skin = useUi((s) => s.skin);
+  const detailMode = useUi((s) => s.detailMode);
   const state = useGame((s) => s.state);
   const error = useGame((s) => s.error);
   const seed = useGame((s) => s.game.setup.seed);
@@ -22,6 +23,7 @@ export function DebugPanel() {
   const [rogue, setRogue] = useState(state.rogues[0]?.id ?? "");
   const [cardId, setCardId] = useState("skillful");
   const [enemyId, setEnemyId] = useState("imperial-guard");
+  const [injuryId, setInjuryId] = useState("sprained-ankle");
   const [cell, setCell] = useState(state.locations[0]?.cell ?? "B1");
   const [amount, setAmount] = useState("0");
   const [newSeed, setNewSeed] = useState(String(seed));
@@ -30,6 +32,7 @@ export function DebugPanel() {
 
   const cards = allCardDefs().filter((d) => d.category === "player");
   const enemies = allCardDefs().filter((d) => d.category === "enemy");
+  const injuries = allCardDefs().filter((d) => d.category === "danger" && d.injury);
   const send = (change: DebugChange) => useGame.getState().debug(change);
 
   return (
@@ -146,6 +149,22 @@ export function DebugPanel() {
         </button>
       </div>
       <div className="r-field">
+        <select aria-label="Injury" value={injuryId} onChange={(e) => setInjuryId(e.target.value)}>
+          {injuries.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="r-button"
+          onClick={() => send({ op: "giveInjury", rogue, defId: injuryId })}
+        >
+          Injure {rogue}
+        </button>
+      </div>
+      <div className="r-field">
         <select aria-label="Cell" value={cell} onChange={(e) => setCell(e.target.value)}>
           {state.locations.map((l) => (
             <option key={l.cell} value={l.cell}>
@@ -217,6 +236,14 @@ export function DebugPanel() {
           ))}
         </select>
       </div>
+      <label className="r-field r-check">
+        <input
+          type="checkbox"
+          checked={detailMode}
+          onChange={() => useUi.getState().toggleDetailMode()}
+        />
+        Detail mode: card reasons as the rules word them
+      </label>
     </div>
   );
 }

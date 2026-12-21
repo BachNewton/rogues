@@ -1,6 +1,7 @@
 /** Building a game's starting state from a scenario and the chosen rogues. */
 import { getCardDef, getLocationDef, getRogueDef, getScenario } from "../content/registry.ts";
-import type { CardInstance, GameState, LocationState, RogueState, Uid } from "../types.ts";
+import type { ScenarioDef } from "../defs.ts";
+import type { CardInstance, CellId, GameState, LocationState, RogueState, Uid } from "../types.ts";
 import { scaledLocks, shuffle } from "./state.ts";
 
 export interface GameSetup {
@@ -36,6 +37,23 @@ function stackOnTop(state: GameState, pile: Uid[], defIds: string[]): void {
   pile.splice(0, pile.length, ...rest, ...picked.reverse());
 }
 
+/** A scenario's connections, checked: each joins two of its cells and is listed once. */
+function checkedConnections(scenario: ScenarioDef): [CellId, CellId][] {
+  const cells = new Set(scenario.cells.map((c) => c.cell));
+  const seen = new Set<string>();
+  for (const [a, b] of scenario.connections) {
+    const pair = `${a}-${b}`;
+    if (!cells.has(a) || !cells.has(b)) {
+      throw new Error(`${scenario.id}: connection ${pair} joins a cell with no location`);
+    }
+    if (a === b) throw new Error(`${scenario.id}: connection ${pair} joins a cell to itself`);
+    const key = [a, b].sort().join("-");
+    if (seen.has(key)) throw new Error(`${scenario.id}: connection ${pair} is listed twice`);
+    seen.add(key);
+  }
+  return scenario.connections.map(([a, b]) => [a, b]);
+}
+
 export function createState(setup: GameSetup): GameState {
   const scenario = getScenario(setup.scenario ?? "jailbreak");
   const state: GameState = {
@@ -54,10 +72,13 @@ export function createState(setup: GameSetup): GameState {
     setAside: [],
     enemies: [],
     locations: [],
+    connections: [],
     alarm: 0,
+    alarmThresholdsReached: [],
     roundTestBonus: 0,
     humansKilled: 0,
-    varickDefeated: false,
+    defeated: [],
+    removed: [],
     bonusXp: 0,
     usedByGroup: [],
     nextTestId: 1,
@@ -66,9 +87,10 @@ export function createState(setup: GameSetup): GameState {
     log: [],
   };
 
-  const newCard = (defId: string, owner: string | null): Uid => {
+  const newCard = (defId: string, owner: string | null, scenario = false): Uid => {
     getCardDef(defId); // fail fast on unknown ids
     const card: CardInstance = { uid: state.cards.length, defId, owner };
+    if (scenario) card.scenario = true;
     state.cards.push(card);
     return card.uid;
   };
@@ -103,6 +125,7 @@ export function createState(setup: GameSetup): GameState {
     };
     state.locations.push(location);
   }
+  state.connections = checkedConnections(scenario);
 
   // Rogues
   for (const rogueId of setup.rogues) {
@@ -131,7 +154,6 @@ export function createState(setup: GameSetup): GameState {
       hiddenFrom: [],
       actionsLeft: 0,
       movedThisTurn: false,
-      turnLocked: false,
       eventsPlayedThisRound: 0,
       usedThisRound: [],
       usedThisGame: [],
@@ -150,7 +172,7 @@ export function createState(setup: GameSetup): GameState {
   }
   shuffle(state, state.encounterDeck);
   if (setup.arrange?.encounters) stackOnTop(state, state.encounterDeck, setup.arrange.encounters);
-  for (const cardId of scenario.setAside) state.setAside.push(newCard(cardId, null));
+  for (const cardId of scenario.setAside) state.setAside.push(newCard(cardId, null, true));
 
   return state;
 }
