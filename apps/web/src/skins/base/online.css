@@ -25,9 +25,11 @@
   font-weight: bold;
   letter-spacing: 0.1em;
 }
+/* A gap between rows, so two selected rows side by side read as two. */
 .r-online-list {
   display: flex;
   flex-direction: column;
+  gap: 4px;
 }
 .r-online-list .r-option-side {
   white-space: normal;
