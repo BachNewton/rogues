@@ -17,7 +17,7 @@ import type {
   Trigger,
   Uid,
 } from "../types.ts";
-import { canAfford, canUseAbility, playEvent, useAbility } from "./play.ts";
+import { canAfford, canUseAbility, playEvent, resolvingEffect, useAbility } from "./play.ts";
 import type { Gen } from "./prompt.ts";
 import { activeRogues, cardName, defOf, getRogue, playerDefOf, rogueDef } from "./state.ts";
 
@@ -112,7 +112,11 @@ export function* respond(state: GameState, answer: Option, trigger: Trigger): Ge
   } else if (answer.kind === "rogueAbility" && trigger.kind === "beforeTest" && before) {
     const ability = rogueDef(rogue).beforeOwnTest;
     if (!ability) throw new Error(`${rogue.id} has no ability to use before a test`);
-    yield* ability.resolve(state, rogue, trigger.test);
+    yield* resolvingEffect(
+      state,
+      { kind: "rogue", rogue: rogue.id },
+      ability.resolve(state, rogue, trigger.test),
+    );
     // Recorded even if it added nothing: the record is what makes it once per test.
     trigger.test.boosts.push({
       ...boostBetween(before, trigger.test),

@@ -58,6 +58,8 @@ describe("a rogue's own ability", () => {
     game.choose("falo", ability.id);
     const uid = game.state.rogues[0]?.hand[0] as number;
     expect(directOption(game.state, uid)?.kind).toBe("choice");
+    // The card is the answer, so the panel has no button for it.
+    expect(panelEntries(game.state, "falo")).toEqual([]);
     game.choose("falo", directOption(game.state, uid)?.id as string);
     expect(game.state.pending?.kind).toBe("test");
     expect(sheetOption(game.state, "falo")).toBeNull();

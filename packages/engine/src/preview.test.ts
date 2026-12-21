@@ -51,6 +51,8 @@ describe("testStatus", () => {
       terms: [{ kind: "stat", label: "Dexterity", value: 2, stat: "dexterity" }],
       modifier: 2,
       total: 2,
+      lowest: 4,
+      highest: 14,
       result: null,
     });
     game.choose("spider", `ability:${charm}:luck`);
@@ -104,5 +106,43 @@ describe("choices", () => {
     game.choose("spider", `play:${inHand(game, "spider", "first-aid")}`);
     expect(pending(game).message).toBe("Treat whom?");
     expect(pending(game).options.map((o) => o.rogue)).toEqual(["spider", "lydia"]);
+  });
+});
+
+describe("what is being resolved", () => {
+  it("gives a basic action's test no source, and a card's test its card", () => {
+    const game = newGame();
+    game.choose("spider", "pickLock:B1");
+    expect(game.state.effects).toEqual([]);
+    const basic = pending(game).trigger;
+    expect(basic?.kind === "beforeTest" && basic.test.source).toBeNull();
+    roll(game);
+
+    const lockpicks = inHand(game, "spider", "lockpicks");
+    game.choose("spider", `play:${lockpicks}`);
+    game.choose("spider", `ability:${lockpicks}:pick`);
+    const source = { kind: "card", card: lockpicks };
+    expect(game.state.effects).toEqual([source]);
+    const trigger = pending(game).trigger;
+    expect(trigger?.kind === "beforeTest" && trigger.test.source).toEqual(source);
+    roll(game);
+    expect(game.state.effects).toEqual([]);
+  });
+
+  it("puts a card's choice and a rogue's ability on the stack while they ask", () => {
+    const game = newGame();
+    game.debug({ op: "setHealth", rogue: "spider", value: 5 });
+    game.debug({ op: "setHealth", rogue: "lydia", value: 3 });
+    game.debug({ op: "giveCard", rogue: "spider", defId: "first-aid" });
+    const firstAid = inHand(game, "spider", "first-aid");
+    game.choose("spider", `play:${firstAid}`);
+    expect(pending(game).kind).toBe("choice");
+    expect(game.state.effects).toEqual([{ kind: "card", card: firstAid }]);
+
+    const falo = newGame({ rogues: ["falo", "zara"] });
+    falo.choose("falo", "pickLock:B1");
+    falo.choose("falo", "rogueAbility:falo");
+    expect(pending(falo).kind).toBe("choice");
+    expect(falo.state.effects).toEqual([{ kind: "rogue", rogue: "falo" }]);
   });
 });

@@ -95,7 +95,7 @@ a game setup plus a few steps, run through the real engine:
   defId)` (an ability in play), `answerCard`, `roll`, `pass()`, `ability(rogue)`
   (Falo's), `endRound([...])`, `give(rogue, ...defIds)` and `debug(change)` for the
   engine's debug ops (`setGear`, `setHealth`, `placeRogue`, `spawnEnemy`,
-  `forceDice`, `setLocks`, `reveal`, `setAlarm`, `giveInjury`).
+  `forceDice`, `setLocks`, `reveal`, `setAlarm`, `giveInjury`, `discardCard`).
 - `quiet()` is a fixed map with opening hands that have no Fast cards, so no
   window opens unasked; it takes other `rogues`, `decks` and `encounters`.
 - `ui` sets only what the engine doesn't own: the cursor (`cursorOnHand`,

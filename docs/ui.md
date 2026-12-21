@@ -27,9 +27,8 @@ decides a rule itself.
 - **Show things where they happen.** A guard moving is shown on the map, damage
   lands on the rogue, a played card leaves the hand. The Resolution panel explains
   the one event in focus; it doesn't replace the map.
-- **Space is earned.** A panel appears, sized to its content, when there is
-  something to show, and goes when there isn't. When nothing is resolving, the map
-  has the room.
+- **Space is earned.** A panel appears when there is something to show, and goes
+  when there isn't. When nothing is resolving, the map has the room.
 - **Nothing is missed for good.** A player watching closely can follow everything
   as it happens. Anyone who misses something finds it in Recent, and the full log
   is one press away.
@@ -40,6 +39,8 @@ decides a rule itself.
 - **Act on the thing itself.** Cards are played by clicking or dragging the card,
   rooms by clicking the room, enemies by clicking the enemy. Buttons are only for
   decisions with no object: Roll, Pass, End turn, the menu.
+- **The default action is on the right.** Where actions sit side by side, the
+  one Enter picks is rightmost.
 - **Every input is first-class.** Keyboard and mouse, touch and gamepad each get
   a complete way to play, not a translation of another one.
 - **Retro by feel, never by ASCII.** The game should feel like 1980s computer
@@ -89,7 +90,7 @@ side columns' height, which follows the number of cards in hand (below).
 | Active rogue: health, gear, stats, ability | Left column, under the table: 250 × 172px | A row above the hand |
 | Other rogues | Right column, above the turn controls: 212 × 36px each | Top right, under the Alarm |
 | Menu, Draw and End turn | Right column, at the bottom beside the hand, or above the band: three 44px buttons stacked in a column 212px wide | Bottom, a row |
-| Resolution panel | Above the band, centred between the columns | Above the hand |
+| Resolution panel | Above the band, centred between the columns: 560 × 292px | Above the hand |
 | Location or card menu | Next to the location, or above the band | A sheet from the bottom |
 | Game menu | Centre, over everything | Centre, over everything |
 | Online notice (only when something failed) | Top centre | Top centre |
@@ -220,7 +221,10 @@ chance of success before you commit.
 
 Back never passes a window or skips a choice: passing is a button of its own, so
 it never happens by accident. While a window, test or choice waits, back only
-takes the cursor off the cards, and rooms and cards open no menus.
+takes the cursor off the cards, and rooms and cards open no menus. Up and down
+(the d-pad) step through what can answer it, the panel's buttons and the things
+a choice rings on the map alike, and confirm picks the one highlighted; a card
+answer is reached through the hand (Q and E, LB and RB).
 
 ## Cards in hand
 
@@ -271,7 +275,9 @@ column, level with the foot of the character sheet.
 ## Playing cards
 
 You act on the card itself. Buttons are only for decisions that have no object
-(Roll, Pass, End turn, a choice's answers).
+(Roll, Pass, End turn, a choice's answer with nothing to click). Anything a card
+can do, including being a choice's answer, is done through that card and never
+has a button.
 
 - **Clicking a ready card** (or tapping it, or confirming on it with the
   cursor) does its one thing: plays it, uses the item's ability, or adds it to
@@ -289,7 +295,10 @@ You act on the card itself. Buttons are only for decisions that have no object
   its reason when there is one, and whatever else it can do now that a click
   doesn't: scrapping it for gear, or each of its uses when it has several.
 - **A choice that picks a card** (which card to discard, which item to lose)
-  lights those cards up where they are, and clicking one answers it.
+  lights those cards up where they are, in the hand or on the table, and
+  clicking one (or confirming on it with the cursor) answers it. The Resolution
+  panel shows the question and "To choose, click a card that's lit up", with no
+  button for those answers.
 - **A rogue's own ability** belongs to the rogue, so it lives on the character
   sheet: when it can be used now (Falo's, before his own test), the sheet lights
   up like a ready card, and clicking it, or confirming on it, uses it.
@@ -321,11 +330,36 @@ References, and what each is a reference for:
 ## The Resolution panel
 
 Whatever is being resolved shows in one panel at the bottom centre, just above
-the hand's band, sized to its content. It never covers the hand, nor the columns
-either side of it, whose cards and sheet can be what answers it: it's centred,
-and no wider than the space between them. When nothing is resolving there is no
-panel, and the map has the room. Every number in it comes
-from the engine (`testStatus`, the log); the client adds nothing up.
+the hand's band. It has one size whatever it shows, tall enough for an encounter
+card at full size beside its test, so it never grows or shrinks as it changes.
+
+Its left column is the **stage**: what's being resolved, always there, a card's
+size whatever it holds. The engine says what that is (`state.effects`, a
+test's `source`):
+
+- the card being resolved or that started the test: an encounter, an event
+  played (First Aid asking "Treat whom?"), an item's ability (Lockpicks);
+- a rogue's own ability (Falo choosing a card to discard): their token, large,
+  with the ability's words;
+- a location's ability: its name, type and words;
+- a basic action's test (Pick a lock, Attack, Hide): its two dice, large,
+  blank until rolled, then landing with their faces; the sum then names their
+  values ("6 + 5 + 2 Dexterity = 13 vs 8");
+- a window with no card: the damage about to land, the move just made, the
+  round starting, as a large icon.
+
+A test's result keeps its test's stage, so nothing on stage moves between the
+roll and the result. Everything else is in the column beside the stage.
+Its actions (Roll, Pass, a choice's answers) are always at its bottom right,
+the default one (what Enter picks) rightmost. Like the game menu, its header
+(what's resolving) and its footer (the actions) never scroll: only what's
+between them does (the test, its boosts), and never sideways. A choice with more
+answers than fit scrolls within the footer, which starts at its bottom, so the
+default answer is always in view. It never covers the hand, nor the
+columns either side of it, whose cards and sheet can be what answers it: it's
+centred, and no wider than the space between them. When nothing is resolving
+there is no panel, and the map has the room. Every number in it comes from the
+engine (`testStatus`, the log); the client adds nothing up.
 
 - **A test** (before the roll): the action, where and who ("Pick a lock · Front
   Office · Lydia"), **Need 10** in a box, the sum ("2d6 + 3 Dexterity + 1 Good
@@ -334,33 +368,42 @@ from the engine (`testStatus`, the log); the client adds nothing up.
   in hand, ready items on the table get a ring, the sheet lights for a rogue's own
   ability. The panel says "Boost before rolling: click a card that's lit up"; it
   has no boost buttons. A boost added shows as a small row: the card's art (or
-  the rogue's colours, for their own ability), its name and what it adds ("+1",
+  the rogue's token, for their own ability), its name and what it adds ("+1",
   "+1 damage", "+1 lock"), and the sum and odds update.
-- **A window** shows its trigger on stage: the encounter card drawn, at full
-  size; the dice of a roll, with the outcome as it stands; the damage about to
-  land; the move just made; the round starting. Its responses light up where they
+- **A window** shows its trigger on stage: the encounter card drawn; the dice of
+  a roll, with the outcome as it stands; the damage about to land; the move just
+  made; the round starting. Its responses light up where they
   are, and the panel offers only **Pass**. When another rogue can respond too,
   the panel names them ("Lydia can respond"), and choosing that shows their hand.
   The rogue asked first is on screen (the tester, or the active rogue), and once
   they pass the next one is.
 - **An encounter** stays on stage while it's resolved: its test shows beside the
   card, with the rogue's odds.
-- **A choice** ("Treat whom?", "Pick a lock where?") shows its question and its
-  answers as buttons. When an answer is a room, an enemy or a rogue, that thing
-  is ringed on the map and clicking it answers; when it's a card, the card lights
-  up where it is. The buttons are the fallback.
-- **The result** of a test just resolved: the two dice, the sum against the
-  target ("+ 3 Dexterity + 1 Good Luck Charm = 10 vs 10"), **Success** or
+- **A choice** ("Treat whom?", "Pick a lock where?") shows its question. An
+  answer that's a card, a room or an enemy is chosen on that thing and has no
+  button: a room or an enemy is ringed on the map and clicking it answers; a
+  card lights up where it is (see [Playing cards](#playing-cards)). The panel
+  says which ("To choose, click a room that's ringed"). A rogue is picked with a
+  button, their token and name ("Treat whom?"). Answers with nothing to click
+  ("Yes", "Gain 5 gear", "Will") are buttons too. That includes a
+  card that isn't on screen to click, wherever it lies: an injury First Aid can
+  treat (on any rogue's table, not only the one shown) and a card in a discard
+  pile (Cool Head) are buttons, every time.
+- **The result** of a test just resolved: the two dice (small beside the sum,
+  or large on stage for a basic action), the sum against the target ("+ 3 Dexterity + 1 Good Luck Charm = 10 vs 10"), **Success** or
   **Failure**, and its effect ("A lock is removed. Front Office: 1 lock left.").
-  The map shows the effect where it happens: the room's lock count changes. The
+  In the odds bar's place, a bar fills to the total, from the least the test
+  could have come to up to the most, with a mark where the need is, so whether
+  the roll made it shows at a glance; a roll still open to responses shows the
+  same bar. The map shows the effect where it happens: the room's lock count changes. The
   result stays until the player's next answer, or until a new prompt takes the
   panel, and it's never lost: it settles into Recent.
 
 The room where a test or window happens has a dashed ring on the map.
 
-Motion, all short: the panel rises in and grows or shrinks to its content, a
-boost's row slides in, the dice tumble and land, the outcome settles, and on the
-next answer the result flies up into Recent.
+Motion, all short: the panel rises in, a boost's row slides in, the dice tumble
+and land, the roll bar fills to the total, the outcome settles, and on the next
+answer the result flies up into Recent.
 
 ## Recent
 

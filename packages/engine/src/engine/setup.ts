@@ -69,6 +69,7 @@ export function createState(setup: GameSetup): GameState {
     encounterDeck: [],
     encounterDiscard: [],
     resolving: [],
+    effects: [],
     setAside: [],
     enemies: [],
     locations: [],

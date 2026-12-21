@@ -100,6 +100,13 @@ that no card is ever lost or duplicated. Any new card or rule should survive it.
 
 ## Client
 
+- **One way to commit to each action: the intuitive one.** Never add a second
+  control for the same action as a fallback. An action that belongs to a card,
+  a room or an enemy is done on that thing, so a card's play or a choice's
+  answer that picks a card is never also a button. Buttons are for decisions
+  with nothing to click (Roll, Pass, End turn, "Yes") and for picking a rogue
+  (their token and name). Each input device reaches that one control its own
+  way.
 - Every input device (keyboard, mouse, touch, gamepad) dispatches the same intents
   (`input/intents.ts`). A new control gets an intent, not a device-specific path.
 - The look is a swappable skin. `skins/base.css` holds all layout and uses only

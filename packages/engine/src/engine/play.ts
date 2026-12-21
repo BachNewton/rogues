@@ -1,6 +1,6 @@
 /** Playing cards from hand and using cards in play. */
 import type { ItemAbility, ItemContext } from "../defs.ts";
-import type { GameState, InPlayCard, RogueState, Trigger, Uid } from "../types.ts";
+import type { EffectSource, GameState, InPlayCard, RogueState, Trigger, Uid } from "../types.ts";
 import { discardFromPlay, playCost, removeFrom, toDiscard } from "./effects.ts";
 import type { Gen } from "./prompt.ts";
 import { log, playerDefOf } from "./state.ts";
@@ -17,6 +17,27 @@ function payFor(state: GameState, rogue: RogueState, uid: Uid): void {
 }
 
 /** Plays an event from hand: pays, discards it, then resolves it. */
+/**
+ * Runs an effect's rule with it on the stack of effects being resolved, so
+ * whatever it asks, and any test it starts, belong to it.
+ */
+export function* resolvingEffect<T>(state: GameState, source: EffectSource, rule: Gen<T>): Gen<T> {
+  state.effects.push(source);
+  try {
+    return yield* rule;
+  } finally {
+    state.effects.pop();
+  }
+}
+
+/** What is being resolved now: the innermost effect, else the encounter card; null for a basic action. */
+export function currentSource(state: GameState): EffectSource | null {
+  const effect = state.effects.at(-1);
+  if (effect) return effect;
+  const encounter = state.resolving.at(-1);
+  return encounter === undefined ? null : { kind: "card", card: encounter };
+}
+
 export function* playEvent(
   state: GameState,
   rogue: RogueState,
@@ -30,8 +51,9 @@ export function* playEvent(
   toDiscard(state, uid);
   log(state, { type: "played", rogue: rogue.id, card: uid });
   const ctx = { state, rogue, uid };
-  if (def.fast) yield* def.fast.resolve(ctx, trigger);
-  else if (def.action) yield* def.action.resolve(ctx);
+  const source: EffectSource = { kind: "card", card: uid };
+  if (def.fast) yield* resolvingEffect(state, source, def.fast.resolve(ctx, trigger));
+  else if (def.action) yield* resolvingEffect(state, source, def.action.resolve(ctx));
 }
 
 /** Puts an item from hand into play. */
@@ -78,6 +100,10 @@ export function* useAbility(
   if (ability.exhaust) item.exhausted = true;
   if (ability.spendUse && item.usesLeft !== null) item.usesLeft--;
   log(state, { type: "ability", rogue: rogue.id, card: uid, ability: abilityId });
-  yield* ability.resolve({ state, rogue, uid, item }, trigger);
+  yield* resolvingEffect(
+    state,
+    { kind: "card", card: uid },
+    ability.resolve({ state, rogue, uid, item }, trigger),
+  );
   if (item.usesLeft === 0 && rogue.inPlay.includes(item)) discardFromPlay(state, rogue, uid);
 }
