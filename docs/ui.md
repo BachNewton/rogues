@@ -1154,6 +1154,16 @@ requirement of the design: cards and the two-colour rogue tokens all use them.
   of each card after the first lies under the card before it, and with it the
   start of its name and type ("wbar" for Crowbar) until the card is hovered or
   focused. The art, the class edge and the cost still tell cards apart.
+- **The wordmark flashes in the wrong font when the title screen loads.** It
+  is live text in Bebas Neue, and the font's stylesheet (from
+  `@fontsource/bebas-neue`) is set to `font-display: swap`: the browser
+  paints ROGUES in the fallback face, which is wider, then swaps when the font
+  file arrives, a frame or two later even from the cache. Ways out: draw the
+  six letters as shapes, converted once from the font, so the title screen
+  loads no font at all, as the mark already is a drawing (the better fix for a
+  logo, and the font stays credited); or preload the font file from
+  `index.html` and give it `font-display: block`, which is a smaller change
+  but leaves the wordmark blank for a moment on a slow connection.
 
 ## Ideas to explore later
 
