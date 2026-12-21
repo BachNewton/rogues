@@ -993,6 +993,12 @@ const RECENT: Example[] = [
       choose("spider", "move:B2"),
     ],
   },
+  {
+    name: "enemy-appears",
+    about: "An Imperial Guard drawn in the threat phase appears in the rogues' room",
+    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    steps: [choose("spider", "endTurn"), choose("lydia", "endTurn")],
+  },
 ];
 
 const PARTY: Example[] = [
