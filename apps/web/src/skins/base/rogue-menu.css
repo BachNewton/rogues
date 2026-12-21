@@ -1,4 +1,4 @@
-/* A rogue's menu, beside their frame in the party. */
+/* A rogue's menu, beside their frame in the party, and the card beside their token on the map. */
 
 /*
  * A rogue's menu, beside their frame in the party: who they are, their stats
@@ -40,4 +40,46 @@
 }
 .r-rogue-menu-mark[data-kind="injury"] > .r-rogue-menu-icon {
   color: var(--r-danger);
+}
+
+/*
+ * A rogue's card, beside their token on the map while the token is hovered: the
+ * menu's head, with their health, gear and status. On screen, not on the map,
+ * over the HUD like an enemy's card, and it takes no pointer: it only shows.
+ */
+.r-rogue-peek {
+  position: fixed;
+  z-index: 25;
+  /* RoguePeek.tsx places it by this width. */
+  width: 300px;
+  max-height: calc(100vh - 16px);
+  padding-bottom: 10px;
+  pointer-events: none;
+}
+.r-rogue-peek .r-menu-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.r-rogue-peek .r-stats {
+  margin: 4px 0;
+}
+.r-rogue-peek-vitals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 12.5px;
+  color: var(--r-muted);
+}
+.r-rogue-peek-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.r-rogue-peek[data-low="true"] .r-frame-heart {
+  color: var(--r-danger);
+}
+.r-rogue-peek[data-low="true"] .r-frame-seg[data-on="true"] {
+  background: var(--r-danger);
 }

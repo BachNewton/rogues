@@ -1108,6 +1108,44 @@ const ROGUE_MENU: Example[] = [
   },
 ];
 
+const ROGUE_PEEK: Example[] = [
+  {
+    name: "healthy",
+    about: "Spider at the start: full health, no status",
+    setup: quiet(),
+    steps: [],
+    rogue: "spider",
+  },
+  {
+    name: "hurt-hidden",
+    about: "Spider hidden from a guard, at 2 health, with Sprained Ankle in play",
+    setup: quiet(),
+    steps: [
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      debug({ op: "forceDice", values: [6, 6] }),
+      choose("spider", "hide"),
+      roll,
+      debug({ op: "setHealth", rogue: "spider", value: 2 }),
+      debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" }),
+    ],
+    rogue: "spider",
+  },
+  {
+    name: "with-barlo",
+    about: "Spider travelling with Barlo",
+    setup: quiet(),
+    steps: [
+      debug({ op: "placeRogue", rogue: "spider", cell: "A1" }),
+      debug({ op: "reveal", cell: "A1" }),
+      debug({ op: "forceDice", values: [6, 6] }),
+      choose("spider", "location:convince"),
+      (game) => pendingOption(game, "spider", "pick Will", (o) => /will/i.test(o.label)),
+      roll,
+    ],
+    rogue: "spider",
+  },
+];
+
 export const EXAMPLES = {
   Room: ROOM,
   ResolutionPanel: RESOLUTION,
@@ -1118,6 +1156,7 @@ export const EXAMPLES = {
   Recent: RECENT,
   Party: PARTY,
   RogueMenu: ROGUE_MENU,
+  RoguePeek: ROGUE_PEEK,
 } satisfies Record<string, Example[]>;
 
 export type ComponentName = keyof typeof EXAMPLES;

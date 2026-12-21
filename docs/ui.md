@@ -171,12 +171,17 @@ nothing appears or disappears with zoom.
   border.
 - **Pieces** are tokens of one size: a rogue's initial on its two class colours
   (dashed and faded when hidden), an enemy's card icon on the enemy colour, a
-  unique enemy (Varick) ringed in its own colour. Hovering a rogue's token names
-  it. Hovering an enemy's token shows its card large beside it, on screen rather
-  than on the map so it reads the same at any zoom: its Defense, Awareness,
-  Damage, its health now (red when it's hurt) and its rules, with "N of these
-  here" under a stacked token. The room's menu lists the same numbers, for
-  keyboard, gamepad and touch, which have no hover. When they don't all fit in the room's row at full size (seven), the
+  unique enemy (Varick) ringed in its own colour. Hovering a token shows its
+  card beside it, on screen rather than on the map so it reads the same at any
+  zoom. An enemy's is its card, large: its Defense, Awareness, Damage, its
+  health now (red when it's hurt) and its rules, with "N of these here" under a
+  stacked token. A rogue's (`view/RoguePeek.tsx`) is what their menu shows
+  (their token, name and title, classes, stats, ability and what each injury
+  does), with their health and gear as on their party frame and, in words,
+  whether they're hidden or with Barlo. It shows nothing from their hand and
+  has no actions. Hover is the mouse's alone: keyboard, gamepad and touch read
+  an enemy's numbers in the room's menu, and a rogue's details on their party
+  frame and in its menu. When they don't all fit in the room's row at full size (seven), the
   room makes room in this order, as the hand does: identical enemies (same card,
   same damage) share one token with a count; then every token shrinks together
   (eight to a row); then they overlap. In Jailbreak the first two always
@@ -545,7 +550,8 @@ phase: whose turn it is lives on the frames.
 rogue's menu beside it (`view/RogueMenu.tsx`); pressing it again, or back,
 closes it. It shows what the frame doesn't (say it once): their token, name
 and title, their classes, their four stats, their ability, and what each injury
-in play does. Health, gear, status marks and whose turn it is stay on the frame
+in play does (`RogueDetailsView`, which their token's hover card on the map
+shows too). Health, gear, status marks and whose turn it is stay on the frame
 alone. Each stat is its icon (a dumbbell for Might, a key for Dexterity,
 chevrons for Agility, a flame for Will) over a pip per point, so a rogue's
 strengths read at a glance without reading numbers; the number is in its

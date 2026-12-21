@@ -16,7 +16,7 @@ import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
 
 /** Health at or under this shows in the danger colour. */
-const LOW_HEALTH = 2;
+export const LOW_HEALTH = 2;
 /** Actions in a turn: one pip each on the acting rogue's frame. */
 const ACTIONS = 4;
 /** Players' names show beside the rogue's while they fit in this many characters; past it, a count. */
@@ -88,6 +88,32 @@ function describe(m: PartyMember): string {
   return `${m.name}: ${bits.join(", ")}`;
 }
 
+/** A rogue's health and gear, as their frame shows them: a heart and a segment per point of health, then the gear. */
+export function VitalsView({ m }: { m: Pick<PartyMember, "health" | "maxHealth" | "gear"> }) {
+  return (
+    <>
+      <span className="r-frame-health" title={`${m.health} of ${m.maxHealth} health`}>
+        <span className="r-frame-heart">
+          <Glyph name="damage" />
+        </span>
+        <span className="r-frame-bar">
+          {Array.from({ length: m.maxHealth }, (_, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: segments are positional
+            <span key={i} className="r-frame-seg" data-on={i < m.health} />
+          ))}
+        </span>
+        <span className="r-frame-n">
+          {m.health}/{m.maxHealth}
+        </span>
+      </span>
+      <span className="r-frame-gear" title={`${m.gear} gear`}>
+        <Glyph name="gear" />
+        {m.gear}
+      </span>
+    </>
+  );
+}
+
 /** A status mark: its icon, with its name as the tooltip. */
 function Mark({ glyph, label, kind }: { glyph: GlyphName; label: string; kind: string }) {
   return (
@@ -132,26 +158,7 @@ function Frame({ m, onSelect }: { m: PartyMember; onSelect?: (rogue: RogueId) =>
             {m.status === "dead" ? "Dead" : "Escaped"}
           </span>
         ) : (
-          <>
-            <span className="r-frame-health" title={`${m.health} of ${m.maxHealth} health`}>
-              <span className="r-frame-heart">
-                <Glyph name="damage" />
-              </span>
-              <span className="r-frame-bar">
-                {Array.from({ length: m.maxHealth }, (_, i) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: segments are positional
-                  <span key={i} className="r-frame-seg" data-on={i < m.health} />
-                ))}
-              </span>
-              <span className="r-frame-n">
-                {m.health}/{m.maxHealth}
-              </span>
-            </span>
-            <span className="r-frame-gear" title={`${m.gear} gear`}>
-              <Glyph name="gear" />
-              {m.gear}
-            </span>
-          </>
+          <VitalsView m={m} />
         )}
         <span className="r-frame-turn">
           {m.turn === "acting" && (

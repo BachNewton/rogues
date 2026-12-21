@@ -98,7 +98,8 @@
 .r-isolate-subject > .r-alarm,
 .r-isolate-subject > .r-recent,
 .r-isolate-subject > .r-party,
-.r-isolate-subject > .r-rogue-menu {
+.r-isolate-subject > .r-rogue-menu,
+.r-isolate-subject > .r-rogue-peek {
   position: relative;
   inset: auto;
   translate: none;

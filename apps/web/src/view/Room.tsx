@@ -13,6 +13,7 @@ import {
   getCardDef,
   getRogueDef,
   type Option,
+  type RogueId,
 } from "@rogues/engine";
 import { useLayoutEffect, useRef } from "react";
 import { location, shownSide } from "../game/describe.ts";
@@ -42,6 +43,8 @@ export interface RoomPiece {
   focused: boolean;
   /** An enemy's card and its health now, for the card shown large on hover. */
   enemy: EnemyMarks | null;
+  /** The rogue a rogue's token stands for, for their card shown on hover. */
+  rogue: RogueId | null;
 }
 
 /** What an enemy's card shows beyond its printed face: its card, and its health now. */
@@ -162,6 +165,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         answer: null,
         focused: false,
         enemy: null,
+        rogue: r.id,
       };
     }),
     ...(rogues.length + enemies.length > FULL_ROW
@@ -189,6 +193,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
                 maxHealth: def.health(state),
               }
             : null,
+        rogue: null,
       };
     }),
   ];
@@ -335,7 +340,7 @@ export function Room({
   onClick?: () => void;
   /** Answers the pending prompt: a piece a choice picks, or one of the room's own actions. */
   onAnswer?: (answer: Option) => void;
-  /** The pointer came onto an enemy's token (its place on screen), or left it (null). */
+  /** The pointer came onto a rogue's or an enemy's token (its place on screen), or left it (null). */
   onPeek?: (peek: { piece: RoomPiece; at: DOMRect } | null) => void;
 }) {
   /** A piece the pending choice picks, or an action that can be taken, answers; any other click goes to the room. */
@@ -419,38 +424,42 @@ export function Room({
         </span>
       ))}
       <span className="r-room-pieces" data-crowd={crowding(room.pieces.length)}>
-        {room.pieces.map((p) => (
-          // biome-ignore lint/a11y/noStaticElementInteractions: the choice's buttons in the Resolution panel answer it by keyboard
-          // biome-ignore lint/a11y/useKeyWithClickEvents: as above
-          <span
-            key={p.key}
-            className="r-token"
-            data-kind={p.kind}
-            data-hidden={p.kind === "rogue" ? p.hidden : undefined}
-            data-unique={p.unique || undefined}
-            data-target={p.answer !== null}
-            data-target-focused={p.focused}
-            onClick={answerWith(p.answer)}
-            onPointerEnter={
-              p.enemy && onPeek
-                ? (e) => onPeek({ piece: p, at: e.currentTarget.getBoundingClientRect() })
-                : undefined
-            }
-            onPointerLeave={p.enemy && onPeek ? () => onPeek(null) : undefined}
-            title={p.enemy && onPeek ? undefined : pieceName(p)}
-            style={p.classes ? classColours(p.classes) : undefined}
-          >
-            {p.icon ? (
-              <span
-                className="r-token-icon"
-                style={{ maskImage: `url("${p.icon}")`, WebkitMaskImage: `url("${p.icon}")` }}
-              />
-            ) : (
-              p.name[0]
-            )}
-            {p.count > 1 && <span className="r-token-count">{p.count}</span>}
-          </span>
-        ))}
+        {room.pieces.map((p) => {
+          // A token with a card to show on hover (an enemy's, a rogue's) needs no tooltip.
+          const peeks = onPeek !== undefined && (p.enemy !== null || p.rogue !== null);
+          return (
+            // biome-ignore lint/a11y/noStaticElementInteractions: the choice's buttons in the Resolution panel answer it by keyboard
+            // biome-ignore lint/a11y/useKeyWithClickEvents: as above
+            <span
+              key={p.key}
+              className="r-token"
+              data-kind={p.kind}
+              data-hidden={p.kind === "rogue" ? p.hidden : undefined}
+              data-unique={p.unique || undefined}
+              data-target={p.answer !== null}
+              data-target-focused={p.focused}
+              onClick={answerWith(p.answer)}
+              onPointerEnter={
+                peeks
+                  ? (e) => onPeek({ piece: p, at: e.currentTarget.getBoundingClientRect() })
+                  : undefined
+              }
+              onPointerLeave={peeks ? () => onPeek(null) : undefined}
+              title={peeks ? undefined : pieceName(p)}
+              style={p.classes ? classColours(p.classes) : undefined}
+            >
+              {p.icon ? (
+                <span
+                  className="r-token-icon"
+                  style={{ maskImage: `url("${p.icon}")`, WebkitMaskImage: `url("${p.icon}")` }}
+                />
+              ) : (
+                p.name[0]
+              )}
+              {p.count > 1 && <span className="r-token-count">{p.count}</span>}
+            </span>
+          );
+        })}
       </span>
     </button>
   );

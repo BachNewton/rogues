@@ -17,6 +17,7 @@ import {
   worldBounds,
   zoomAt,
 } from "./geometry.ts";
+import { RoguePeekView, roguePeekData } from "./RoguePeek.tsx";
 import { choiceTargets, Room, type RoomPiece, roomData } from "./Room.tsx";
 import { useScene } from "./useScene.ts";
 
@@ -66,7 +67,7 @@ export function MapView() {
   const viewport = useUi((s) => s.viewport);
   const dropping = useUi((s) => s.dragging?.zone === "play");
   const ref = useRef<HTMLDivElement>(null);
-  // The enemy token under the pointer, and where it is on screen.
+  // The rogue's or enemy's token under the pointer, and where it is on screen.
   const [peek, setPeek] = useState<{ piece: RoomPiece; at: DOMRect } | null>(null);
   // It's placed by where the token was, so it goes when the map moves under it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: clears on any camera change
@@ -247,6 +248,13 @@ export function MapView() {
         <EnemyPeek
           enemy={peek.piece.enemy}
           count={peek.piece.count}
+          at={peek.at}
+          viewport={viewport}
+        />
+      )}
+      {peek?.piece.rogue && (
+        <RoguePeekView
+          peek={roguePeekData(scene, peek.piece.rogue)}
           at={peek.at}
           viewport={viewport}
         />

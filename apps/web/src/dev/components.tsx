@@ -13,6 +13,7 @@ import { PartyView, partyData } from "../view/Party.tsx";
 import { RecentView, recentData } from "../view/RecentList.tsx";
 import { ResolutionView, resolutionData } from "../view/Resolution.tsx";
 import { RogueMenuView, rogueMenuData } from "../view/RogueMenu.tsx";
+import { RoguePeekView, roguePeekData } from "../view/RoguePeek.tsx";
 import { Room, roomData } from "../view/Room.tsx";
 import { AlarmView, alarmData, StatusView, statusData } from "../view/Status.tsx";
 import type { Scene } from "../view/scene.ts";
@@ -130,5 +131,13 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
           : null;
       return data && <RogueMenuView menu={data} />;
     },
+  },
+  RoguePeek: {
+    about: "A rogue's card, beside their token on the map while it's hovered",
+    viewport: { width: 720, height: 520 },
+    problem: (scene, example) => (subject(scene, example) ? null : "No rogue to show"),
+    render: (scene, example) => (
+      <RoguePeekView peek={roguePeekData(scene, subject(scene, example)?.id ?? "")} />
+    ),
   },
 };

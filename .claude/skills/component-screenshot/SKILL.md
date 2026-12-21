@@ -1,6 +1,6 @@
 ---
 name: component-screenshot
-description: Render one Rogues UI component (a Room, the Resolution panel, the hand, the left column, status, Alarm, Recent, the party, a rogue's menu) alone, in a named example state run through the real engine, and screenshot it to show in the chat. Use when asked to show, review or screenshot a component or a state of one, to compare skins, or to add an example state for a component.
+description: Render one Rogues UI component (a Room, the Resolution panel, the hand, the left column, status, Alarm, Recent, the party, a rogue's menu, a rogue's hover card) alone, in a named example state run through the real engine, and screenshot it to show in the chat. Use when asked to show, review or screenshot a component or a state of one, to compare skins, or to add an example state for a component.
 ---
 
 # Screenshot a component in isolation
