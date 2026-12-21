@@ -24,18 +24,20 @@
 
 /*
  * The row: the rogue's cards in play, a divider, then their hand, between the
- * two piles. Its cards are full size when they fit; when they don't, they
- * shrink to --r-card-min, and only then overlap, each covering the right of
- * the one before, so every card's name shows. It's centred between the piles,
+ * two piles. Its cards are full size when they fit, with a gap wide enough
+ * that the cost at a card's corner is clear of the next card; when they
+ * don't, they shrink to --r-card-min, and only then overlap, each covering the
+ * right of the one before, so every card's name shows. It's centred between the piles,
  * and stays within a centred 16:9 area, so on ultra-wide screens it doesn't
  * drift to the edges. Every number here comes from the window's size and the
  * number of cards (`--n`, of which `--k` are in play), never from measuring
  * anything on screen.
  */
 .r-row {
-  --gap: 8px;
+  /* A cost hangs 12px off its card's corner, ring and all. */
+  --gap: 16px;
   /* The divider and the space either side of it. */
-  --div: 25px;
+  --div: 33px;
   --side-l: calc(var(--r-edge) + var(--r-pile-w) + 16px);
   --side-r: calc(var(--r-edge) + var(--r-pile-w) + var(--r-look-w) + 16px);
   --avail: min(100vw - var(--side-l) - var(--side-r), 100vh * 16 / 9 - 2 * var(--r-edge));
@@ -82,7 +84,7 @@
   flex: none;
   width: 1px;
   height: calc(var(--c) * 1.4 + 12px);
-  margin: 0 12px;
+  margin: 0 16px;
   background: var(--r-link);
 }
 .r-row-divider > .r-rogue-token[data-size="inline"] {

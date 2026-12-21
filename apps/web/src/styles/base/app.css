@@ -34,13 +34,16 @@ body,
   /* The round, across the top. */
   --r-strip-h: 78px;
   /*
-   * The column at the right, under the strip: the "now" box, at one size
-   * whatever it shows, and the log under it. Its stage, at the box's top left,
-   * is a small card's size whatever it holds.
+   * The column at the right, under the strip, has the "now" box at its bottom,
+   * at one size whatever it shows: wide enough for what it's about to be said
+   * on one line, and tall enough for a test with its boosts. Its stage is a
+   * small card's size whatever it holds.
    */
-  --r-now-w: 320px;
-  --r-now-h: 292px;
+  --r-now-w: 384px;
+  --r-now-h: 360px;
   --r-stage-w: 84px;
+  /* The log's panel, down the left side when it's open. */
+  --r-log-w: 340px;
   /*
    * The band along the bottom, measured up from the window's bottom edge. Its
    * cards are as large as the window's height allows (a taller window, larger

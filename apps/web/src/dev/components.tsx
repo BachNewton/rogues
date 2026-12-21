@@ -76,7 +76,7 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     render: (scene) => <NowView data={nowData(scene)} />,
   },
   Log: {
-    about: "Before: the newest lines, and the whole log opened in place",
+    about: "The log: its button, and the panel it opens down the left side",
     viewport: { width: 720, height: 600 },
     problem: () => null,
     render: (scene) => (

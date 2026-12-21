@@ -155,14 +155,15 @@
   color: var(--r-focus);
 }
 
-/* The log alone, at the width of its column: closed, the height it has in a 720px window; open, taller. */
+/* The log alone: its button and its panel, at the height they have in a 720px window. */
 .r-isolate-log {
-  width: var(--r-now-w);
-  height: 132px;
-  display: flex;
+  width: var(--r-log-w);
+  height: 440px;
 }
-.r-isolate-log:has(> .r-log[data-open="true"]) {
-  height: 420px;
+.r-isolate-log > .r-log {
+  position: static;
+  width: 100%;
+  height: 100%;
 }
 /* The piles alone, each at its end of a short stretch of band. */
 .r-isolate-piles {

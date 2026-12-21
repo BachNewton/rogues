@@ -49,8 +49,8 @@ decides a rule itself.
   down. Each player goes at their own pace: one player's screen never holds
   another's.
 - **Nothing is missed for good.** A player watching can follow everything from
-  the screen itself changing. Anyone who looked away finds the last few things
-  that happened under the "now" box, and the whole log one press away.
+  the screen itself changing. Anyone who looked away finds everything that
+  happened in the log, one press away.
 - **Never move things out from under the player.** Anything a player may be
   reading or about to click keeps its place when something else appears or goes.
   Controls that are unavailable are shown disabled, not removed, and each part of
@@ -108,9 +108,10 @@ nothing moves when something appears, goes or changes.
 |---|---|---|
 | The round: its number, then its steps, with a frame per rogue and the Alarm on the threat phase | A strip across the top, the full width, 78px tall | The same, scrolling sideways |
 | A rogue's menu: their stats, ability and injuries | Under their step in the strip | A sheet from the bottom |
-| The "now" box | Right, under the strip: 320 × 292px | The same, a little smaller |
-| The log: the newest lines, opening in place into the whole log | Under the "now" box, in the same column, down to the band | Its heading alone, until it's opened |
-| The band: the discard pile, the rogue on screen's cards in play, their hand, the deck | Along the bottom, the full width: a card's height and 64px | The same, with smaller cards and the piles above the row |
+| The "now" box | Right, just above the band, with the column under the strip to itself: 384 × 360px | The same, a little smaller |
+| The log's button | Top left, under the round: 36px tall | The same |
+| The log (only while it's open) | A panel down the left side, under its button, to the band: 340px wide | The same |
+| The band: the discard pile, the rogue on screen's cards in play, their hand, the deck | Along the bottom, the full width: a card's height and 42px | The same, with smaller cards and the piles above the row |
 | A pile's list (only while it's open) | Over the map's free area | The same, to the right edge |
 | Location or card menu | Next to the location, or above the band, inside the map's free area | A sheet from the bottom |
 | The hand-over's label (while the rogue on screen changes) | Centred across the top of the band | The same |
@@ -119,8 +120,9 @@ nothing moves when something appears, goes or changes.
 | Title screen (no game on screen) | Centre, alone | Centre, alone |
 
 **The map's free area** is what the HUD leaves clear: under the strip, left of
-the "now" column and above the band (944 × 442px in a 1280 × 720 window, 1584
-× 762px at 1920 × 1080). The map fills the whole screen, behind the HUD, but
+the "now" column and above the band (880 × 464px in a 1280 × 720 window, 1520
+× 784px at 1920 × 1080). The open log lies over its left side and takes
+nothing from it. The map fills the whole screen, behind the HUD, but
 it's the free area that it is centred in:
 fitting the map when a game first shows, the start of a rogue's turn, Show on
 map and the map cursor all put their room in the middle of the free area, not
@@ -134,7 +136,7 @@ camera asks the page where the strip, the column and the band are
 band are glass, the strip's steps included: the map goes on under them, edge
 to edge, and shows through clearly. The frost is very slight, a light blur and a faint darkening, there
 only to give the text over it a little contrast. A room dragged under the
-band is still there, plain to see behind the cards. The "now" box and the log are solid panels on the map, since they are
+band is still there, plain to see behind the cards. The "now" box and the open log are solid panels on the map, since they are
 read closely. Nothing in the HUD is drawn again while the map moves: the
 browser only composites the map under the glass.
 
@@ -176,11 +178,12 @@ The cards in play and the hand are one row of card faces, and its layout comes
 from the window's size and the number of cards alone:
 
 - Cards are as large as the window's height allows: 13.5% of it wide, from
-  96px (97px in a 720px-tall window) up to 126px (from 934px tall), with 8px
-  between them.
+  96px (97px in a 720px-tall window) up to 126px (from 934px tall), with 16px
+  between them: a card's cost hangs 12px off its corner, so it stays clear of
+  the next card.
 - When the row doesn't fit between the piles, its cards shrink, down to 84px
-  wide.
-- Only when 84px cards don't fit do they overlap. Each card lies over the left
+  wide, and then the gap closes.
+- Only when 84px cards don't fit side by side do they overlap. Each card lies over the left
   edge of the next in its group, the earliest on top, so the right edge of
   every card shows, and the cost at its corner with it. A card's name and type
   keep the card's full width and lay out exactly as on a card alone; the part
@@ -191,9 +194,9 @@ from the window's size and the number of cards alone:
 - The row is centred between the piles.
 
 The cards in play always have a place, even when there are none: an empty
-outline that says **In play**, which is where an item goes. At 1280 × 720, nine places fit at full
-size (that place and eight cards, say) and ten before they overlap; at 1920 ×
-1080, eleven and seventeen.
+outline that says **In play**, which is where an item goes. At 1280 × 720, eight places fit at full
+size with their full gap (that place and seven cards, say) and eleven before
+they overlap; at 1920 × 1080, eleven and eighteen.
 
 **The piles** (`view/Pile.tsx`) are real places on screen, a card's shape and a
 little smaller than a card, so a card has somewhere to come from and go to:
@@ -307,8 +310,7 @@ nothing appears or disappears with zoom.
 
 **Phones in landscape** (under 500px tall). The HUD shrinks: the strip is
 lower and scrolls sideways, the "now" box is narrower and as tall as the
-window leaves it, the log is hidden, and cards show only their art, cost and
-name.
+window leaves it, and cards show only their art, cost and name.
 
 **Ultra-wide (21:9 and wider).** The map is centred in its free area, with its
 pan limits set so it can't drift off-screen. Edge HUD stays at the edges, and
@@ -347,12 +349,12 @@ the device that was used last.
 | Look through the discard pile | Click the pile; Enter on it | Tap the pile | A on it |
 | Scroll a pile's list | Wheel; up and down | Drag | D-pad or left stick, up and down |
 | End turn | Space, or End turn in the "now" box | End turn in the "now" box | Start |
-| Log (open or close) | L, or click its heading under the "now" box | Tap its heading | Y |
+| Log (open or close) | L, or click its button under the round | Tap its button | Y |
 | Debug menu | `~` | Long press on the round's number | Select + Start |
 
 Each action has one control on screen, and a key or button that reaches it:
 the deck draws, and R and X press it; End turn is in the "now" box while a
-turn has nothing waiting, and Space and Start press it; the log's heading
+turn has nothing waiting, and Space and Start press it; the log's button
 opens and closes it, and L and Y press it. A key whose control isn't offered
 now does nothing: R during a test, Space during a window.
 
@@ -494,20 +496,28 @@ References, and what each is a reference for:
 
 ## The "now" box
 
-One box, at the right under the round strip, always says what is happening now
-and why (`view/Now.tsx`). It has one place and one size whatever it shows, and
+One box, at the right just above the band, always says what is happening now
+and why (`view/Now.tsx`). It has the column under the strip to itself. It has one place and one size whatever it shows, and
 it's never empty: when nothing is being resolved, it says whose turn it is. It
 is the loudest thing on screen, with a light edge like the lit step in the
 strip.
 
 It always has the same parts, in the same places:
 
-- **The stage**, at its top left, a small card's size whatever it holds: what
+- **What this is**, across its top, each on one line of the box's whole
+  width: a line in small capitals ("Spider's turn", "Spider · Pick a lock ·
+  Cell Block A", "Threat · Lydia's encounter"), and the one thing to read in
+  large type ("2 actions left", "Need 8", "Success", a choice's question, what
+  an enemy did). The box is as wide as it is so that these don't wrap; the
+  small capitals keep their line when there's nothing to say there.
+- **The stage**, under that at the left, a small card's size whatever it holds: what
   this is about. The engine says what that is (`state.effects`, a test's
   `source`):
   - the card being resolved or that started the test: an encounter, an event
     played (First Aid asking "Treat whom?"), an item's ability (Lockpicks). It's
-    small here; hovering or focusing it shows it large beside the box;
+    small here, with its cost hanging less far off its corner than in a hand,
+    clear of the title and the text; hovering or focusing it shows it large
+    beside the box;
   - a rogue: whose turn it is, or whose own ability is resolving (Falo choosing
     a card to discard);
   - a location whose ability is resolving: its name and type;
@@ -515,17 +525,14 @@ It always has the same parts, in the same places:
     until rolled, then landing with their faces;
   - a window with no card: the damage about to land or the move just made, as
     an icon.
-- **What this is**, beside the stage: a line in small capitals ("Spider's
-  turn", "Spider · Pick a lock · Cell Block A", "Threat · Lydia's encounter"),
-  the one thing to read in large type ("2 actions left", "Need 8", "Success",
-  a choice's question), and a line under it (a test's sum, the text of the
-  card being resolved).
-- **The rest**, under those, the only part that scrolls: a test's bar, its
-  boosts, what a result did, why this matters, and how to answer.
+- **The rest**, beside the stage, the only part that scrolls: a test's sum or
+  the text of the card being resolved, a test's bar, its boosts, what a result
+  did, why this matters, and how to answer. The box is tall enough that a test
+  with four boosts shows whole.
 - **The actions**, at its bottom right, the default one (what Enter picks)
   rightmost: Roll, Back, Pass, a choice's answers, a result's Done, End turn. A
   choice with more answers than fit scrolls there, anchored at the bottom, so
-  the default answer is always in view.
+  the default answer is always in view, and never squeezes the stage.
 
 **Why it matters** is one line in the engine's words (`promptNote`), worded
 there as card states are, so the client never works out a rule or a number.
@@ -720,19 +727,17 @@ meanwhile joins the end of what this player has yet to see, in order.
 
 ## The log
 
-Under the "now" box, in the same column, is what came before (`view/Log.tsx`).
+The log isn't on screen until it's asked for (`view/Log.tsx`). A small button
+at the top left, under the round, opens it: a clock running back, with its key
+beside it.
 
-**Closed**, it's headed **Before** and shows the newest lines of the log,
-newest first, the newest the brightest: as many as fit whole in what's left of
-the column (four in a 720px-tall window, up to twelve at 1080px). A line is
-never cut through: one that doesn't fit isn't shown. A line that arrives is
-highlighted briefly.
-
-**Its heading opens it, in place,** into the whole log, and closes it again:
-it's the one control for that on screen, with its key (L; Y on a gamepad).
-Open, it's headed **Log** and scrolls. Back closes it too, but last: only once
-it has nothing else to close or put away (a pile's list, a menu, a result, the
-cursor on the band).
+**The button opens the whole log** in a panel down the left side of the map,
+from under the button to the band, and closes it again: it's the one control
+for that on screen, with its key (L; Y on a gamepad). The panel slides in from
+the edge, is headed **Log**, and scrolls. A line that arrives while it's open
+is highlighted briefly. Back closes it too, but last: only once it has nothing
+else to close or put away (a pile's list, a menu, a result, the cursor on the
+band).
 
 **It doesn't stop the game.** While it's open the map, the band and the "now"
 box all work as ever, so a player can leave it open and play. The newest line
@@ -1143,13 +1148,6 @@ requirement of the design: cards and the two-colour rogue tokens all use them.
 
 ## Known bugs
 
-- **The opened log is short in a short window.** It opens in place, in what
-  the column has left under the "now" box: about 400px of lines at 1080px
-  tall, but only about 80px, three or four lines at a time, in a 720px-tall
-  window. It scrolls,
-  so nothing is lost, but it isn't comfortable to read there. Ways out: let
-  the opened log cover the lower part of the "now" box while nothing is being
-  asked, or grow leftwards over the map.
 - **A crowded row hides the start of names.** Once the row overlaps, the left
   of each card after the first lies under the card before it, and with it the
   start of its name and type ("wbar" for Crowbar) until the card is hovered or

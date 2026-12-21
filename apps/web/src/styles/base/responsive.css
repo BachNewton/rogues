@@ -2,7 +2,7 @@
 
 /*
  * ── Portrait phones and tablets: the strip scrolls sideways, the "now" box
- * sits under it at the right, and menus become bottom sheets. Touch only: a
+ * sits above the band at the right, and menus become bottom sheets. Touch only: a
  * desktop window narrower than it is tall keeps the desktop layout. ─────────
  */
 
@@ -10,7 +10,7 @@
   .r-app {
     --r-strip-h: 66px;
     --r-now-w: min(300px, 100vw - 2 * var(--r-edge));
-    --r-now-h: 248px;
+    --r-now-h: 280px;
     --r-card-max: 84px;
     --r-card-min: 60px;
     --r-pile-w: 52px;
@@ -44,13 +44,6 @@
   .r-strip-end,
   .r-round {
     flex: none;
-  }
-  /* The log has no room closed; opened, it takes what's left of the column. */
-  .r-log[data-open="false"] {
-    flex: none;
-  }
-  .r-log[data-open="false"] > .r-log-recent {
-    display: none;
   }
   .r-row .r-face-type {
     display: none;
@@ -125,13 +118,10 @@
   .r-threat-head > .r-step-note {
     display: inline;
   }
-  .r-side {
+  .r-side,
+  .r-log {
     top: calc(var(--r-strip-h) + 6px);
     bottom: calc(var(--r-band) + 6px);
-  }
-  /* No room for the log under the box. */
-  .r-log {
-    display: none;
   }
   .r-key {
     display: none;

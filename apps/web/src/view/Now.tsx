@@ -1,6 +1,6 @@
 /**
- * The "now" box: the one fixed place, on the right under the round strip, that
- * always says what is happening now and why. A test waiting for its roll, a
+ * The "now" box: the one fixed place, at the bottom of the column on the right,
+ * that always says what is happening now and why. A test waiting for its roll, a
  * reaction window with what opened it on stage, a choice, the result of the
  * test just resolved; and when nothing is being resolved, whose turn it is and
  * how many actions they have left. It is never empty, and never changes size.
@@ -152,7 +152,7 @@ export interface NowButton {
 }
 
 /**
- * What's on stage, at the box's top left, a small card's size whatever it
+ * What's on stage, at the box's left under its title, a small card's size whatever it
  * holds: the card being resolved or that started the test (an encounter, an
  * event, an item); a rogue (whose turn it is, or whose ability is resolving);
  * a location whose ability is resolving; the dice of a basic action's test;
@@ -898,7 +898,7 @@ function along(test: TestNumbersData, value: number): number {
 }
 
 /**
- * A test's sum, under the title: "2d6 + 2 Dexterity" before the roll, and
+ * A test's sum, beside the stage: "2d6 + 2 Dexterity" before the roll, and
  * after it the dice's values, what's added and the total against the need.
  * `diceOnStage`: the dice are drawn large on stage, so the sum names their
  * values rather than drawing them again.
@@ -976,7 +976,7 @@ function Boosts({ boosts }: { boosts: BoostRow[] }) {
   );
 }
 
-/** The box's top left: what this is about, always in the same place and size. */
+/** The box's left, under its title: what this is about, always in the same place and size. */
 function Stage({ piece }: { piece: StagePiece }) {
   switch (piece.kind) {
     case "card":
@@ -1092,45 +1092,44 @@ export function NowView({
       aria-label={data.label}
     >
       <div className="r-now-head">
+        {/* Always there, so what's under it never moves. */}
+        <div className="r-now-kicker">
+          {data.kicker.map((part) => (
+            <span key={part}>{part}</span>
+          ))}
+        </div>
+        <div
+          className="r-now-title"
+          data-tone={data.tone === "plain" ? undefined : data.tone}
+          role={data.test?.outcome ? "status" : undefined}
+        >
+          {data.title}
+        </div>
+      </div>
+      <div className="r-now-main">
         <div className="r-now-stage">
           <Stage piece={data.stage} />
         </div>
-        <div className="r-now-what">
-          {data.kicker.length > 0 && (
-            <div className="r-now-kicker">
-              {data.kicker.map((part) => (
-                <span key={part}>{part}</span>
-              ))}
-            </div>
-          )}
-          <div
-            className="r-now-title"
-            data-tone={data.tone === "plain" ? undefined : data.tone}
-            role={data.test?.outcome ? "status" : undefined}
-          >
-            {data.title}
-          </div>
+        <div className="r-now-scroll">
           {data.test ? (
             <TestSum test={data.test} diceOnStage={data.stage.kind === "dice"} />
           ) : (
             data.summary && <span className="r-now-summary">{data.summary}</span>
           )}
+          {data.test && <TestBar test={data.test} />}
+          <Boosts boosts={data.boosts} />
+          {data.effects.length > 0 && (
+            <div className="r-now-effects">
+              {data.effects.map((line) => (
+                <div key={line}>{line}</div>
+              ))}
+            </div>
+          )}
+          {data.why && <div className="r-now-why">{data.why}</div>}
+          {data.hint && <div className="r-now-hint">{data.hint}</div>}
+          {/* Last: it's there to refer to, and the card on stage shows it too. */}
+          {data.test && data.summary && <div className="r-now-text">{data.summary}</div>}
         </div>
-      </div>
-      <div className="r-now-scroll">
-        {data.test && <TestBar test={data.test} />}
-        <Boosts boosts={data.boosts} />
-        {data.effects.length > 0 && (
-          <div className="r-now-effects">
-            {data.effects.map((line) => (
-              <div key={line}>{line}</div>
-            ))}
-          </div>
-        )}
-        {data.why && <div className="r-now-why">{data.why}</div>}
-        {data.hint && <div className="r-now-hint">{data.hint}</div>}
-        {/* Last: it's there to refer to, and the card on stage shows it too. */}
-        {data.test && data.summary && <div className="r-now-text">{data.summary}</div>}
       </div>
       {data.buttons.length > 0 && (
         <div className="r-now-foot">

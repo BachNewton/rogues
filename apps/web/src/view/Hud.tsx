@@ -1,7 +1,7 @@
 /**
- * The HUD over the map in the live game: the round across the top, the "now"
- * box and the log in the column at the right, and the band along the bottom
- * with the rogue on screen's piles and cards. Each part is a pure view
+ * The HUD over the map in the live game: the round across the top, the log's
+ * button under it at the left, the "now" box in the column at the right, and
+ * the band along the bottom with the rogue on screen's piles and cards. Each part is a pure view
  * (`Round.tsx`, `Now.tsx`, `Log.tsx`, `Band.tsx`, `Pile.tsx`) drawn from the
  * stores here, with what pressing, dragging and dropping does.
  */
@@ -323,8 +323,9 @@ function Band({
 
 /**
  * Every part of the HUD has a fixed place and size, set in the stylesheets
- * (`styles/base/`): the round strip along the top, the "now" box and the log in
- * the column under it at the right, the band along the bottom. The band's row
+ * (`styles/base/`): the round strip along the top, the "now" box at the bottom
+ * of the column under it at the right, the log's button under it at the left,
+ * the band along the bottom. The band's row
  * of cards is laid out by its stylesheet from the window's width and the number
  * of cards. The map's free area is what's left, and the camera centres there
  * (`ui/freeArea.ts`).
@@ -338,9 +339,9 @@ export function Hud() {
   return (
     <div className="r-hud">
       <Round scene={scene} viewed={focus?.id ?? null} />
+      <LogPanel />
       <div className="r-side">
         <NowPanel scene={scene} />
-        <LogPanel />
       </div>
       {viewer && (
         <PileViewerView

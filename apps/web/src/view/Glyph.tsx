@@ -192,6 +192,8 @@ const PATHS = {
       strokeWidth={2}
     />
   ),
+  /** The log: a clock running back. */
+  log: <path d="M4 12a8 8 0 1 0 2.6-5.9M4 4.5V9h4.5M12 8v4.3l2.8 1.9" {...STROKE} />,
   /** The game menu, on a touch screen. */
   menu: <path d="M4 6.5h16M4 12h16M4 17.5h16" {...STROKE} />,
 } as const;

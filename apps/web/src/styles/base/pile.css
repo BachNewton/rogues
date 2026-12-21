@@ -198,7 +198,7 @@
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--r-link) transparent;
-  padding: 14px;
+  padding: 18px;
 }
 .r-viewer-cards {
   margin: 0;
@@ -206,7 +206,8 @@
   list-style: none;
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  /* A cost hangs 12px off its card's corner: clear of the card beside it and the one above. */
+  gap: 18px;
 }
 .r-viewer-cards > li {
   display: block;

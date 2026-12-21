@@ -1,7 +1,7 @@
-/* The column at the right, under the strip, and the "now" box at its top: its stage, what it says, a test's bars and dice, boosts and buttons. */
+/* The column at the right, under the strip, and the "now" box at its bottom: what it says, its stage, a test's bars and dice, boosts and buttons. */
 
 /*
- * The column: the "now" box, then the log in what's left of the height. It
+ * The column has the "now" box alone, at its bottom, just above the band. It
  * sits over the map's right edge and nothing of the HUD, between the strip
  * and the band.
  */
@@ -13,7 +13,7 @@
   width: var(--r-now-w);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  justify-content: flex-end;
   pointer-events: none;
 }
 .r-side > * {
@@ -23,9 +23,10 @@
 /*
  * The "now" box: what is happening now, and why. It has one place and one size
  * whatever it shows, and is never empty, so nothing in it moves as it changes:
- * the stage at its top left, what this is beside it, the actions at its bottom
- * right. It is the loudest thing on screen: a light edge, like the step that
- * is lit in the strip.
+ * what this is across its top, on one line; the stage under that at the left,
+ * with everything else beside it; the actions at its bottom right. It is the
+ * loudest thing on screen: a light edge, like the step that is lit in the
+ * strip.
  */
 .r-now {
   flex: none;
@@ -33,10 +34,10 @@
   max-height: 100%;
   box-sizing: border-box;
   overflow: hidden;
-  padding: 10px 12px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   border-color: var(--r-fg);
   box-shadow:
     0 0 0 1px var(--r-fg),
@@ -50,11 +51,24 @@
 .r-now[data-over="true"] {
   outline-style: solid;
 }
-/* As in the game menu: the head and the foot never scroll; only what's between them does, and never sideways. */
+/* What this is: a line in small capitals, and the one thing to read under it, each with the box's whole width. */
 .r-now-head {
   flex: none;
+  min-width: 0;
   display: flex;
-  gap: 12px;
+  flex-direction: column;
+  gap: 4px;
+}
+/*
+ * Under it, the stage and, beside it, everything else. As in the game menu,
+ * only that part scrolls, and never sideways. It is never less than the stage
+ * is tall, however many buttons the foot has.
+ */
+.r-now-main {
+  flex: 1 1 0;
+  min-height: calc(var(--r-stage-w) * 1.4);
+  display: flex;
+  gap: 16px;
 }
 .r-now-stage {
   flex: none;
@@ -67,6 +81,11 @@
   position: relative;
   display: block;
   border-radius: var(--r-card-radius);
+}
+/* Its cost hangs less far off its corner here, to stay clear of the title above and the text beside it. */
+.r-now-card > .r-face > .r-face-cost {
+  top: -5px;
+  right: -5px;
 }
 /* At this size the face keeps its name and its cost; its type is in the large view. */
 .r-now-card > .r-face[data-size="hand"] > .r-face-head {
@@ -139,15 +158,9 @@
   line-height: 1;
 }
 
-/* What this is: a line in small capitals, the one thing to read, and a line under it. */
-.r-now-what {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
+/* The line in small capitals keeps its height with nothing to say, so the title and the stage stay where they are. */
 .r-now-kicker {
+  min-height: 14px;
   display: flex;
   flex-wrap: wrap;
   gap: 0 6px;
@@ -173,6 +186,8 @@
 .r-now-title[data-tone="success"],
 .r-now-title[data-tone="failure"] {
   align-self: flex-start;
+  /* The pill is taller than the line; the margin takes that back, so the stage stays where it is. */
+  margin: -2px 0;
   padding: 2px 12px;
   border-radius: 999px;
   color: var(--r-on-outcome);
@@ -212,6 +227,7 @@
 }
 .r-now-scroll {
   flex: 1 1 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;

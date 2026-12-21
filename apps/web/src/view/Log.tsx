@@ -1,10 +1,10 @@
 /**
- * What came before, under the "now" box in the same column: the newest lines
- * of the log, newest first. Its heading opens it, in place, into the whole
- * log, for a player who missed something or wants the detail: every round,
- * with its phases and turns, oldest first; and closes it again. It can stay
- * open while the game is played. A pure view: it draws only its props, which
- * `logData` derives from the game (`game/log.ts`).
+ * The log: a small button at the top left, under the round, that opens the
+ * whole log in a panel down the left side of the map, and closes it again. It
+ * is for a player who missed something or wants the detail: every round, with
+ * its phases and turns, oldest first. It can stay open while the game is
+ * played. A pure view: it draws only its props, which `logData` derives from
+ * the game (`game/log.ts`).
  */
 import type { GameState } from "@rogues/engine";
 import { rogueById } from "../game/describe.ts";
@@ -32,17 +32,11 @@ export interface LogSectionData {
 
 export interface LogData {
   rounds: { key: string; title: string; sections: LogSectionData[] }[];
-  /** The newest lines, newest first: what shows while the log is closed. */
-  recent: LogLine[];
 }
 
-/** How many of the newest lines are offered while the log is closed; the column shows as many as fit whole. */
-const RECENT = 12;
-
 export function logData(state: GameState): LogData {
-  const rounds = logRounds(state);
   return {
-    rounds: rounds.map((round) => ({
+    rounds: logRounds(state).map((round) => ({
       key: round.key,
       title: round.title,
       sections: round.sections.map((s) => ({
@@ -52,10 +46,6 @@ export function logData(state: GameState): LogData {
         lines: s.lines,
       })),
     })),
-    recent: rounds
-      .flatMap((r) => r.sections.flatMap((s) => s.lines))
-      .slice(-RECENT)
-      .reverse(),
   };
 }
 
@@ -80,9 +70,9 @@ function Line({ line, fresh }: { line: LogLine; fresh: boolean }) {
 }
 
 /**
- * Closed, the newest lines, newest first, as many as fit whole. Open, the
- * whole log in the same place: its heading never scrolls; the rounds do,
- * oldest first, each round's heading staying in view while its lines pass
+ * The button is always there and is the one control: it opens the panel under
+ * it and closes it again. In the panel, the heading never scrolls; the rounds
+ * do, oldest first, each round's heading staying in view while its lines pass
  * under it.
  */
 export function LogView({
@@ -105,49 +95,47 @@ export function LogView({
   onToggle?: () => void;
 }) {
   return (
-    <section className="r-log" data-open={open} aria-label="Log">
+    <div className="r-log" data-open={open}>
       <button
         type="button"
-        className="r-log-head"
+        className="r-log-button r-panel"
         aria-expanded={open}
-        title={open ? "Show only the newest lines" : "Open the whole log"}
+        aria-label={open ? "Close the log" : "Open the log"}
+        title={open ? "Close the log" : "Open the log"}
         onClick={() => onToggle?.()}
       >
-        <span className="r-log-title">{open ? "Log" : "Before"}</span>
+        <Glyph name="log" />
         {hint && <span className="r-key">{hint}</span>}
       </button>
-      {open ? (
-        <div className="r-log-scroll r-panel" ref={scrollRef} onScroll={onScroll}>
-          {log.rounds.map((round) => (
-            <section key={round.key} className="r-log-round">
-              <h3 className="r-log-round-title">{round.title}</h3>
-              {round.sections.map((s) => (
-                <div key={s.key} className="r-log-section">
-                  {s.who ? (
-                    <h4 className="r-log-section-title">
-                      <RogueName who={s.who} />
-                      's turn
-                    </h4>
-                  ) : (
-                    s.title && <h4 className="r-log-section-title">{s.title}</h4>
-                  )}
-                  <ul className="r-log-lines">
-                    {s.lines.map((line) => (
-                      <Line key={line.index} line={line} fresh={line.index >= freshFrom} />
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </section>
-          ))}
-        </div>
-      ) : (
-        <ol className="r-log-recent">
-          {log.recent.map((line) => (
-            <Line key={line.index} line={line} fresh={line.index >= freshFrom} />
-          ))}
-        </ol>
+      {open && (
+        <section className="r-log-panel r-panel" aria-label="Log">
+          <h2 className="r-log-title">Log</h2>
+          <div className="r-log-scroll" ref={scrollRef} onScroll={onScroll}>
+            {log.rounds.map((round) => (
+              <section key={round.key} className="r-log-round">
+                <h3 className="r-log-round-title">{round.title}</h3>
+                {round.sections.map((s) => (
+                  <div key={s.key} className="r-log-section">
+                    {s.who ? (
+                      <h4 className="r-log-section-title">
+                        <RogueName who={s.who} />
+                        's turn
+                      </h4>
+                    ) : (
+                      s.title && <h4 className="r-log-section-title">{s.title}</h4>
+                    )}
+                    <ul className="r-log-lines">
+                      {s.lines.map((line) => (
+                        <Line key={line.index} line={line} fresh={line.index >= freshFrom} />
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </section>
+            ))}
+          </div>
+        </section>
       )}
-    </section>
+    </div>
   );
 }

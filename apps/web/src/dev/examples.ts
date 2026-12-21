@@ -1288,10 +1288,17 @@ const PILE_VIEWER: Example[] = [
 
 const LOG: Example[] = [
   {
-    name: "start",
-    about: "Before: the game just started, round 1, Spider's turn",
+    name: "closed",
+    about: "Closed: the button alone",
     setup: quiet(),
     steps: [],
+  },
+  {
+    name: "start",
+    about: "The game just started, round 1, Spider's turn",
+    setup: quiet(),
+    steps: [],
+    ui: { logOpen: true },
   },
   {
     name: "turn",
@@ -1311,6 +1318,7 @@ const LOG: Example[] = [
       roll,
       choose("spider", "move:B2"),
     ],
+    ui: { logOpen: true },
   },
   {
     name: "rounds",
@@ -1325,45 +1333,13 @@ const LOG: Example[] = [
       debug({ op: "forceDice", values: [2, 3] }),
       roll,
     ],
+    ui: { logOpen: true },
   },
   {
     name: "enemy-appears",
     about: "An Imperial Guard drawn in the threat phase appears in the rogues' room",
     setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
     steps: [choose("spider", "endTurn"), choose("lydia", "endTurn")],
-  },
-  {
-    name: "open-turn",
-    about: "Opened in place: the whole log of a turn with two lock picks and a move",
-    setup: quiet(),
-    steps: [
-      ...give("spider", "good-luck-charm"),
-      debug({ op: "setGear", rogue: "spider", value: 10 }),
-      debug({ op: "setLocks", cell: "B1", locks: 1 }),
-      play("spider", "good-luck-charm"),
-      debug({ op: "forceDice", values: [1, 2] }),
-      choose("spider", "pickLock:B1"),
-      roll,
-      debug({ op: "forceDice", values: [5, 4] }),
-      choose("spider", "pickLock:B1"),
-      use("spider", "good-luck-charm"),
-      roll,
-      choose("spider", "move:B2"),
-    ],
-    ui: { logOpen: true },
-  },
-  {
-    name: "open-rounds",
-    about: "Opened in place, into round 2: rounds, phases and turns",
-    setup: quiet(),
-    steps: [
-      debug({ op: "forceDice", values: [6, 5] }),
-      choose("spider", "pickLock:B1"),
-      roll,
-      ...endRound(["spider", "lydia"]),
-      debug({ op: "forceDice", values: [2, 3] }),
-      roll,
-    ],
     ui: { logOpen: true },
   },
 ];

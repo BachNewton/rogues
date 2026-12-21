@@ -136,9 +136,11 @@ in `packages/engine`) only for a deliberate rule or content change.
   the map's free area, what the HUD leaves clear (`ui/freeArea.ts`), not the
   middle of the screen.
 - **The screen has three fixed HUD regions**: the round strip across the top
-  (`view/Round.tsx`), the "now" box and the log in the column at the right
-  (`view/Now.tsx`, `view/Log.tsx`), and the band along the bottom with the
-  rogue on screen's piles and cards (`view/Band.tsx`, `view/Pile.tsx`). What
+  (`view/Round.tsx`), the "now" box in the column at the right
+  (`view/Now.tsx`), and the band along the bottom with the rogue on screen's
+  piles and cards (`view/Band.tsx`, `view/Pile.tsx`). The log is one press
+  away: a button under the round opens it down the left side
+  (`view/Log.tsx`). What
   is happening now, and why, is said in the "now" box, which one function
   fills from a scene (`nowData`); nothing pops up over the map to say it.
 - **Views render from props.** Each HUD part in `view/` is a pure view drawn

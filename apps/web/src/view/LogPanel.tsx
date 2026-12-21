@@ -1,13 +1,13 @@
 /**
- * The log in the live game, drawn from the stores. Open, its newest line is in
- * view, and stays in view as lines arrive, unless the player has scrolled back
- * to read.
+ * The log's button and panel in the live game, drawn from the stores. Open,
+ * its newest line is in view, and stays in view as lines arrive, unless the
+ * player has scrolled back to read.
  */
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useGame } from "../game/store.ts";
 import { dispatch } from "../input/intents.ts";
 import { useUi } from "../ui/store.ts";
-import { LOG_HINT, LogView, logData } from "./Log.tsx";
+import { LOG_HINT, type LogData, LogView, logData } from "./Log.tsx";
 
 /** How close to its end the log counts as at its end, in pixels. */
 const AT_END = 24;
@@ -20,7 +20,8 @@ export function LogPanel() {
   const [shownFrom] = useState(state.log.length);
   const atEnd = useRef(true);
   const scroll = useRef<HTMLDivElement>(null);
-  const log = useMemo(() => logData(state), [state]);
+  // Closed, nothing of the log is drawn, so nothing of it is worked out.
+  const log = useMemo<LogData>(() => (open ? logData(state) : { rounds: [] }), [open, state]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the lines change, to follow them
   useLayoutEffect(() => {
     const el = scroll.current;

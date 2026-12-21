@@ -1,51 +1,75 @@
-/* The log, under the "now" box in the same column: the newest lines, and the whole log opened in place. */
+/* The log: its button at the top left, under the round, and the panel it opens down the left side of the map. */
 
 /*
- * It has what's left of the column's height. Closed, it shows the newest
- * lines, newest first; its heading opens it, in the same place, into the whole
- * log, which scrolls. It sits over the map, so it has a panel behind it:
- * opaque, so the map moving under it costs nothing to blend.
+ * The button and its panel share the left edge, between the strip and the
+ * band. Only they take the pointer: the map under the rest stays in reach.
  */
 .r-log {
-  flex: 1 1 0;
-  min-height: 0;
-  box-sizing: border-box;
-  padding: 8px 12px;
+  z-index: 19;
+  left: var(--r-edge);
+  top: calc(var(--r-strip-h) + 12px);
+  bottom: calc(var(--r-band) + 12px);
+  width: min(var(--r-log-w), 100vw - 2 * var(--r-edge));
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  border: var(--r-panel-border);
-  border-radius: var(--r-panel-radius);
-  background: color-mix(in srgb, var(--r-panel-bg) 70%, var(--r-bg));
-  font-size: 12px;
-  line-height: 16px;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
 }
-/* The heading is the control: it opens the whole log, and closes it again. */
-.r-log-head {
+.r-log > * {
+  pointer-events: auto;
+}
+/* The one control: it opens the panel under it, and closes it again. */
+.r-log-button {
   flex: none;
-  align-self: flex-start;
+  height: 36px;
+  min-width: 36px;
+  box-sizing: border-box;
   margin: 0;
-  padding: 0;
+  padding: 0 8px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  background: none;
-  border: none;
+  justify-content: center;
+  gap: 6px;
   cursor: pointer;
+  font-size: 18px;
   color: var(--r-muted);
 }
-.r-log-head:hover {
+.r-log-button:hover,
+.r-log-button[aria-expanded="true"] {
   color: var(--r-fg);
 }
-.r-log-head:focus-visible {
+.r-log-button:focus-visible {
   outline: 3px solid var(--r-focus);
   outline-offset: 2px;
 }
+.r-log-button > .r-key {
+  font-size: 11px;
+}
+/* The panel slides in from the edge. Its heading never scrolls; the rounds do, and never sideways. */
+.r-log-panel {
+  flex: 1 1 0;
+  min-height: 0;
+  align-self: stretch;
+  box-sizing: border-box;
+  padding: 10px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  animation: r-log-in calc(180 * var(--r-ms)) ease-out;
+}
 .r-log-title {
+  flex: none;
+  margin: 0;
+  padding: 0 12px;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  color: var(--r-muted);
 }
 .r-log-line {
   display: flex;
@@ -58,38 +82,9 @@
 .r-log-times {
   color: var(--r-muted);
 }
-/*
- * Closed: only whole lines show. The list is a column that wraps: a line that
- * doesn't fit under the ones above goes to a second column, which is out of
- * sight, so none is ever cut through.
- */
-.r-log-recent {
-  flex: 1 1 0;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  gap: 4px 24px;
-}
-.r-log-recent > .r-log-line {
-  width: 100%;
-  box-sizing: border-box;
-  color: var(--r-muted);
-}
-/* The newest is the brightest. */
-.r-log-recent > .r-log-line:first-child {
-  color: var(--r-fg);
-}
-/* Open: the heading never scrolls; the rounds do, and never sideways. */
 .r-log-scroll {
   flex: 1 1 0;
   min-height: 0;
-  margin: 0 -12px -8px;
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: thin;

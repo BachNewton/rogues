@@ -9,6 +9,12 @@
     transform: translateY(10px) scale(0.97);
   }
 }
+@keyframes r-log-in {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
 @keyframes r-row-in {
   from {
     opacity: 0;
