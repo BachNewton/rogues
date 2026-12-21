@@ -321,11 +321,11 @@ function Band({
 }
 
 /**
- * Every part of the HUD has a fixed place and size, set in the skin layer
- * (`skins/base/`): the round strip along the top, the "now" box and the log in
+ * Every part of the HUD has a fixed place and size, set in the stylesheets
+ * (`styles/base/`): the round strip along the top, the "now" box and the log in
  * the column under it at the right, the band along the bottom. The band's row
- * of cards is laid out by the skin from the window's width and the number of
- * cards. The map's free area is what's left, and the camera centres there
+ * of cards is laid out by its stylesheet from the window's width and the number
+ * of cards. The map's free area is what's left, and the camera centres there
  * (`ui/freeArea.ts`).
  */
 export function Hud() {

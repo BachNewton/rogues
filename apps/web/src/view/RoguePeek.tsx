@@ -35,7 +35,7 @@ export function roguePeekData({ state }: Scene, rogue: RogueId): RoguePeekData |
   };
 }
 
-/** The card's width, as `.r-rogue-peek` sets it in the skin layer. */
+/** The card's width, as `.r-rogue-peek` sets it in the stylesheets. */
 const PEEK_W = 300;
 const GAP = 10;
 

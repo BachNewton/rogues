@@ -4,7 +4,7 @@
  * there, and what opens over the map (a room's menu, a token's hover card)
  * keeps inside it where it can.
  *
- * The HUD's regions have fixed places, set in the skin layer, so this asks
+ * The HUD's regions have fixed places, set in the stylesheets, so this asks
  * the page where they are rather than repeating their sizes. With no page (a
  * test), or before the HUD is drawn, the free area is the whole viewport.
  */

@@ -1,10 +1,10 @@
 /*
- * Clean Dark skin: Clean at night. The same simplified look, committed to no
- * visual direction (calm surfaces, one blue accent for focus, rounded parts,
- * type weight for hierarchy), on dark slate surfaces with deeper shadows. System
- * type, so it ships with no third-party fonts.
+ * The game's look. Calm dark slate surfaces, one blue accent for
+ * focus, rounded parts, type weight for hierarchy, and deep shadows under
+ * whatever can be acted on. System type for text; the wordmark has its own face.
+ * Layout is in base/: this file sets the tokens it uses and each part's look.
  */
-[data-skin="clean-dark"] {
+.r-app {
   --r-font:
     "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "SF Pro Text", Roboto,
     "Helvetica Neue", sans-serif;
@@ -106,7 +106,7 @@
 
 /* ── Shared parts ─────────────────────────────────────────────────────── */
 
-[data-skin="clean-dark"] .r-button {
+.r-app .r-button {
   border-radius: 8px;
   font-weight: 500;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
@@ -114,94 +114,94 @@
     background-color 120ms ease,
     box-shadow 120ms ease;
 }
-[data-skin="clean-dark"] .r-button:disabled,
-[data-skin="clean-dark"] .r-button[aria-disabled="true"] {
+.r-app .r-button:disabled,
+.r-app .r-button[aria-disabled="true"] {
   cursor: default;
   color: var(--r-muted);
   box-shadow: none;
 }
-[data-skin="clean-dark"] .r-key {
+.r-app .r-key {
   border: none;
   background: #262d38;
   color: var(--r-muted);
   border-radius: 4px;
   padding: 1px 5px;
 }
-[data-skin="clean-dark"] .r-menu-title,
-[data-skin="clean-dark"] .r-room-name,
-[data-skin="clean-dark"] .r-sidepanel h2,
-[data-skin="clean-dark"] .r-credits-title {
+.r-app .r-menu-title,
+.r-app .r-room-name,
+.r-app .r-sidepanel h2,
+.r-app .r-credits-title {
   font-weight: 600;
 }
-[data-skin="clean-dark"] a {
+.r-app a {
   color: #a9c4ff;
 }
 
 /* ── Map ──────────────────────────────────────────────────────────────── */
 
-[data-skin="clean-dark"] .r-link {
+.r-app .r-link {
   border-radius: 2px;
 }
-[data-skin="clean-dark"] .r-room {
+.r-app .r-room {
   border-radius: 10px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
   transition:
     box-shadow 120ms ease,
     border-color 120ms ease;
 }
-[data-skin="clean-dark"] .r-room[data-shown="down"] {
+.r-app .r-room[data-shown="down"] {
   box-shadow: none;
 }
 /* Rooms with something to do now stand up off the map. */
-[data-skin="clean-dark"] .r-room[data-active="true"] {
+.r-app .r-room[data-active="true"] {
   box-shadow:
     0 2px 4px rgba(0, 0, 0, 0.35),
     0 10px 22px rgba(0, 0, 0, 0.45);
 }
-[data-skin="clean-dark"] .r-room:hover {
+.r-app .r-room:hover {
   border-color: #5d6880;
 }
-[data-skin="clean-dark"] .r-room[data-active="true"]:hover {
+.r-app .r-room[data-active="true"]:hover {
   border-color: var(--r-fg);
 }
-[data-skin="clean-dark"] .r-room[data-cursor="true"],
-[data-skin="clean-dark"] .r-room:focus-visible,
-[data-skin="clean-dark"] .r-room[data-selected="true"] {
+.r-app .r-room[data-cursor="true"],
+.r-app .r-room:focus-visible,
+.r-app .r-room[data-selected="true"] {
   outline-offset: 2px;
 }
-[data-skin="clean-dark"] .r-room[data-selected="true"] {
+.r-app .r-room[data-selected="true"] {
   outline-color: var(--r-focus);
 }
-[data-skin="clean-dark"] .r-lock {
+.r-app .r-lock {
   border-width: 2px;
 }
-[data-skin="clean-dark"] .r-token {
+.r-app .r-token {
   border: 2px solid #e6eaf0;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
   font-weight: 600;
 }
-[data-skin="clean-dark"] .r-token[data-kind="enemy"] {
+.r-app .r-token[data-kind="enemy"] {
   border-radius: 6px;
 }
 
 /* ── HUD ──────────────────────────────────────────────────────────────── */
 
-[data-skin="clean-dark"] .r-seg {
+.r-app .r-seg {
   border: none;
   border-radius: 2px;
   box-shadow: inset 0 0 0 1px #3a4352;
 }
-[data-skin="clean-dark"] .r-seg[data-on="true"] {
+.r-app .r-seg[data-on="true"] {
   box-shadow: none;
 }
-[data-skin="clean-dark"] .r-seg[data-threshold="true"] {
+.r-app .r-seg[data-threshold="true"] {
   outline-width: 2px;
   border-radius: 2px;
 }
 
 /* ── Cards ────────────────────────────────────────────────────────────── */
 
-[data-skin="clean-dark"] .r-card {
+.r-app .r-card {
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.4),
     0 6px 14px rgba(0, 0, 0, 0.45);
@@ -211,72 +211,72 @@
     box-shadow 120ms ease;
 }
 /* Lifting a card deepens its shadow, so it reads as picked up off the table. */
-[data-skin="clean-dark"] .r-card:hover,
-[data-skin="clean-dark"] .r-card[data-cursor="true"],
-[data-skin="clean-dark"] .r-card[data-selected="true"] {
+.r-app .r-card:hover,
+.r-app .r-card[data-cursor="true"],
+.r-app .r-card[data-selected="true"] {
   box-shadow:
     0 6px 12px rgba(0, 0, 0, 0.45),
     0 18px 36px rgba(0, 0, 0, 0.55);
 }
-[data-skin="clean-dark"] .r-card[data-selected="true"] {
+.r-app .r-card[data-selected="true"] {
   outline-color: var(--r-focus);
 }
-[data-skin="clean-dark"] .r-face-name,
-[data-skin="clean-dark"] .r-face-cost {
+.r-app .r-face-name,
+.r-app .r-face-cost {
   font-weight: 700;
 }
-[data-skin="clean-dark"] .r-face-type {
+.r-app .r-face-type {
   font-weight: 500;
   letter-spacing: 0.01em;
 }
-[data-skin="clean-dark"] .r-card-note {
+.r-app .r-card-note {
   border-radius: 8px;
 }
-[data-skin="clean-dark"] .r-card-peek > .r-face {
+.r-app .r-card-peek > .r-face {
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6);
 }
-[data-skin="clean-dark"] .r-ghost > .r-face {
+.r-app .r-ghost > .r-face {
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6);
 }
 
 /* ── Menus, prompts and panels ────────────────────────────────────────── */
 
-[data-skin="clean-dark"] .r-menu,
-[data-skin="clean-dark"] .r-viewer,
-[data-skin="clean-dark"] .r-system,
-[data-skin="clean-dark"] .r-over-panel {
+.r-app .r-menu,
+.r-app .r-viewer,
+.r-app .r-system,
+.r-app .r-over-panel {
   border-radius: 12px;
   box-shadow:
     0 4px 12px rgba(0, 0, 0, 0.4),
     0 24px 56px rgba(0, 0, 0, 0.55);
 }
-[data-skin="clean-dark"] .r-now {
+.r-app .r-now {
   border-radius: 12px;
 }
-[data-skin="clean-dark"] .r-menu-head {
+.r-app .r-menu-head {
   padding-bottom: 10px;
 }
-[data-skin="clean-dark"] .r-option {
+.r-app .r-option {
   margin: 0 6px;
   padding: 4px 10px;
   border-radius: 8px;
 }
-[data-skin="clean-dark"] .r-option[data-focused="true"] {
+.r-app .r-option[data-focused="true"] {
   outline: none;
   box-shadow: inset 0 0 0 2px var(--r-focus);
 }
-[data-skin="clean-dark"] .r-system-layer,
-[data-skin="clean-dark"] .r-over {
+.r-app .r-system-layer,
+.r-app .r-over {
   background: rgba(0, 0, 0, 0.5);
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
 }
-[data-skin="clean-dark"] .r-field input,
-[data-skin="clean-dark"] .r-field select,
-[data-skin="clean-dark"] .r-textarea {
+.r-app .r-field input,
+.r-app .r-field select,
+.r-app .r-textarea {
   border-radius: 6px;
   padding: 0 6px;
 }
-[data-skin="clean-dark"] .r-textarea {
+.r-app .r-textarea {
   padding: 8px 10px;
 }

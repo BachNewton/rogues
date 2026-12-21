@@ -37,7 +37,7 @@ export function OptionRow({ option, index }: { option: Option; index: number }) 
   );
 }
 
-/** A menu's width, as `.r-menu` sets it in the skin layer. */
+/** A menu's width, as `.r-menu` sets it in the stylesheets. */
 const MENU_W = 340;
 /** The least height a room's menu is given before it gives up keeping clear of the band. */
 const MENU_MIN_H = 220;

@@ -26,7 +26,6 @@ export function captureClient(): ClientContext {
   const { state, error } = useGame.getState();
   const prompt = state.pending;
   return structuredClone({
-    skin: ui.skin,
     device: ui.device,
     viewport: ui.viewport,
     userAgent: navigator.userAgent,
@@ -96,7 +95,7 @@ export function loadReport(report: Report, file: string): void {
     filedAt: report.filedAt,
     build: buildComparison(report.build, BUILD),
     divergence: divergence?.message ?? null,
-    context: `Seed ${report.replay.setup.seed} · ${report.replay.commands.length} commands · ${client.device} · ${Math.round(width)}×${Math.round(height)} · skin ${client.skin}`,
+    context: `Seed ${report.replay.setup.seed} · ${report.replay.commands.length} commands · ${client.device} · ${Math.round(width)}×${Math.round(height)}`,
   });
 }
 

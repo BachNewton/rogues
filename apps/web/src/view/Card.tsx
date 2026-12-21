@@ -205,7 +205,7 @@ export function EnemyPeek({
   /** The part of the screen to keep inside: the map's free area. */
   within: Area;
 }) {
-  // The large face's size (190 × 266), as the skin sets it.
+  // The large face's size (190 × 266), as the stylesheet sets it.
   const w = 190;
   const h = 266;
   const gap = 10;

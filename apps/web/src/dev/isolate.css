@@ -1,6 +1,6 @@
 /*
  * Dev only: the isolation route's stage. Layout alone: every look comes from
- * the skin's tokens, as in the game. The one exception is the caption, which
+ * the game's tokens, as in the game. The one exception is the caption, which
  * is dev chrome and must never look like part of the game.
  */
 
@@ -45,7 +45,7 @@
 }
 /*
  * The caption: a sticky note across the top of the window, above the stage
- * rather than on it, in colours and type no skin uses, so a screenshot's
+ * rather than on it, in colours and type the game doesn't use, so a screenshot's
  * caption is never read as part of the game.
  */
 .r-app:has(> .r-isolate-caption) {

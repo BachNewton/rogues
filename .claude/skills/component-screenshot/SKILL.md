@@ -1,6 +1,6 @@
 ---
 name: component-screenshot
-description: Render one Rogues UI component (a Room, the round strip, the "now" box, the log, the band, the piles, a pile's list, a rogue's menu, a rogue's hover card) alone, in a named example state run through the real engine, and screenshot it to show in the chat. Use when asked to show, review or screenshot a component or a state of one, to compare skins, or to add an example state for a component.
+description: Render one Rogues UI component (a Room, the round strip, the "now" box, the log, the band, the piles, a pile's list, a rogue's menu, a rogue's hover card) alone, in a named example state run through the real engine, and screenshot it to show in the chat. Use when asked to show, review or screenshot a component or a state of one, or to add an example state for a component.
 ---
 
 # Screenshot a component in isolation
@@ -14,8 +14,7 @@ example state, centred on the map's background:
 http://localhost:5173/?render=<Component>&example=<name>
 ```
 
-Optional: `&skin=<id>` (`clean-dark`, the default, `clean`, `null`),
-`&caption=<url-encoded text>` (a note across the top of the window, styled as
+Optional: `&caption=<url-encoded text>` (a note across the top of the window, styled as
 dev chrome, a sticky note, so it can't be taken for part of the game),
 `&width=` and `&height=` (a fixed frame, in pixels). `/?render` alone lists every
 component and its examples as links, with the window size each reads well at.

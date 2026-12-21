@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import { loadReportFromUrl } from "./report/report.ts";
-import "./skins/index.ts";
+import "./styles/index.ts";
 import "./ui/sync.ts";
 import "./ui/handOver.ts";
 import { openAddress } from "./ui/rooms.ts";
