@@ -40,13 +40,16 @@ const DRAG_PX = 10;
 /** How long a touch holds still to open a card's menu. */
 const LONG_PRESS_MS = 500;
 
-/** Shakes a refused card, and clears the refusal once it has been read. */
+/**
+ * Shakes a refused card's face, and clears the refusal once it has been read.
+ * Only the face shakes: the reason beside it holds still, so it can be read.
+ */
 function useRefusal(): void {
   const refusal = useUi((s) => s.refusal);
   useEffect(() => {
     if (!refusal) return;
     document
-      .querySelector(`.r-card[data-uid="${refusal.uid}"]`)
+      .querySelector(`.r-card[data-uid="${refusal.uid}"] > .r-face`)
       ?.animate(
         [
           { transform: "translateX(0)" },
