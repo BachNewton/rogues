@@ -1,8 +1,19 @@
 /** Building a game's starting state from a scenario and the chosen rogues. */
-import { getCardDef, getLocationDef, getRogueDef, getScenario } from "../content/registry.ts";
+import { getLocationDef, getRogueDef, getScenario } from "../content/registry.ts";
 import type { ScenarioDef } from "../defs.ts";
-import type { CardInstance, CellId, GameState, LocationState, RogueState, Uid } from "../types.ts";
+import type { CellId, GameState, LocationState, RogueState } from "../types.ts";
 import { scaledLocks, shuffle } from "./state.ts";
+import {
+  createCard,
+  deckOf,
+  ENCOUNTER_DECK,
+  handOf,
+  moveCard,
+  SET_ASIDE,
+  shufflePile,
+  stackOnTop,
+  topOf,
+} from "./zones.ts";
 
 export interface GameSetup {
   seed: number;
@@ -21,20 +32,6 @@ export interface GameSetup {
   };
   /** Dice values to use before the RNG. */
   dice?: number[];
-}
-
-/** Moves the named cards to the top of a pile (end of the array), first name on top. */
-function stackOnTop(state: GameState, pile: Uid[], defIds: string[]): void {
-  const picked: Uid[] = [];
-  for (const defId of defIds) {
-    const index = pile.findIndex(
-      (uid) => state.cards[uid]?.defId === defId && !picked.includes(uid),
-    );
-    if (index === -1) throw new Error(`arrange: no ${defId} left to stack`);
-    picked.push(pile[index] as Uid);
-  }
-  const rest = pile.filter((uid) => !picked.includes(uid));
-  pile.splice(0, pile.length, ...rest, ...picked.reverse());
 }
 
 /** A scenario's connections, checked: each joins two of its cells and is listed once. */
@@ -88,14 +85,6 @@ export function createState(setup: GameSetup): GameState {
     log: [],
   };
 
-  const newCard = (defId: string, owner: string | null, scenario = false): Uid => {
-    getCardDef(defId); // fail fast on unknown ids
-    const card: CardInstance = { uid: state.cards.length, defId, owner };
-    if (scenario) card.scenario = true;
-    state.cards.push(card);
-    return card.uid;
-  };
-
   // Locations
   const pools: Record<string, string[]> = {};
   for (const [pool, ids] of Object.entries(scenario.pools)) {
@@ -128,16 +117,9 @@ export function createState(setup: GameSetup): GameState {
   }
   state.connections = checkedConnections(scenario);
 
-  // Rogues
+  // Rogues: each one's cards start in their deck, which is shuffled, then five are dealt.
   for (const rogueId of setup.rogues) {
     const def = getRogueDef(rogueId);
-    const deck: Uid[] = [];
-    for (const [cardId, count] of def.deck) {
-      for (let i = 0; i < count; i++) deck.push(newCard(cardId, def.id));
-    }
-    shuffle(state, deck);
-    const arranged = setup.arrange?.decks?.[def.id];
-    if (arranged) stackOnTop(state, deck, arranged);
     const rogue: RogueState = {
       id: def.id,
       defId: def.id,
@@ -146,7 +128,7 @@ export function createState(setup: GameSetup): GameState {
       maxHealth: def.health,
       gear: 5,
       location: scenario.startCell,
-      deck,
+      deck: [],
       hand: [],
       discard: [],
       removed: [],
@@ -160,20 +142,27 @@ export function createState(setup: GameSetup): GameState {
       usedThisGame: [],
       withBarlo: false,
     };
-    for (let i = 0; i < 5; i++) {
-      const uid = rogue.deck.pop();
-      if (uid !== undefined) rogue.hand.push(uid);
-    }
     state.rogues.push(rogue);
+    const deck = deckOf(rogue.id);
+    for (const [cardId, count] of def.deck) {
+      for (let i = 0; i < count; i++) createCard(state, cardId, rogue.id, deck);
+    }
+    shufflePile(state, deck);
+    const arranged = setup.arrange?.decks?.[def.id];
+    if (arranged) stackOnTop(state, deck, arranged);
+    for (let i = 0; i < 5; i++) {
+      const uid = topOf(state, deck);
+      if (uid !== undefined) moveCard(state, uid, handOf(rogue.id));
+    }
   }
 
   // Encounter deck and set-aside cards
   for (const [cardId, count] of scenario.encounterDeck) {
-    for (let i = 0; i < count; i++) state.encounterDeck.push(newCard(cardId, null));
+    for (let i = 0; i < count; i++) createCard(state, cardId, null, ENCOUNTER_DECK);
   }
-  shuffle(state, state.encounterDeck);
-  if (setup.arrange?.encounters) stackOnTop(state, state.encounterDeck, setup.arrange.encounters);
-  for (const cardId of scenario.setAside) state.setAside.push(newCard(cardId, null, true));
+  shufflePile(state, ENCOUNTER_DECK);
+  if (setup.arrange?.encounters) stackOnTop(state, ENCOUNTER_DECK, setup.arrange.encounters);
+  for (const cardId of scenario.setAside) createCard(state, cardId, null, SET_ASIDE, true);
 
   return state;
 }

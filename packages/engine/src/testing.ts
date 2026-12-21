@@ -1,7 +1,10 @@
 /** Helpers for engine tests. Not part of the package's public API. */
 import type { GameSetup } from "./engine/setup.ts";
+import { distancesFrom, getLocation } from "./engine/state.ts";
+import { allZones, cardsIn, deckOf, ENCOUNTER_DECK, SET_ASIDE, zoneOf } from "./engine/zones.ts";
 import { Game } from "./game.ts";
-import type { GameState, Option, Prompt, RogueId, Uid } from "./types.ts";
+import { nextRandom } from "./random.ts";
+import type { GameState, Option, Prompt, RogueId, Uid, Zone } from "./types.ts";
 
 /** Opening hands (plus the first refresh draws) with no Fast cards, so no reaction windows open unasked. */
 export const QUIET_DECKS: Record<string, string[]> = {
@@ -141,25 +144,68 @@ export function locks(game: Game, cell: string): number {
   return game.state.locations.find((l) => l.cell === cell)?.locks ?? -1;
 }
 
-/** Every card uid's zone, to check none is lost or duplicated. */
-export function cardZones(state: GameState): Map<Uid, string[]> {
-  const zones = new Map<Uid, string[]>();
-  const add = (uid: Uid, zone: string) => zones.set(uid, [...(zones.get(uid) ?? []), zone]);
-  for (const r of state.rogues) {
-    for (const uid of r.deck) add(uid, `${r.id}.deck`);
-    for (const uid of r.hand) add(uid, `${r.id}.hand`);
-    for (const uid of r.discard) add(uid, `${r.id}.discard`);
-    for (const uid of r.removed) add(uid, `${r.id}.removed`);
-    for (const c of r.inPlay) add(c.uid, `${r.id}.inPlay`);
+/**
+ * The zones each card is in, read from every zone of the game. A sound game
+ * has every card in exactly one.
+ */
+export function cardZones(state: GameState): Map<Uid, Zone[]> {
+  const zones = new Map<Uid, Zone[]>(state.cards.map((card) => [card.uid, []]));
+  for (const zone of allZones(state)) {
+    for (const uid of cardsIn(state, zone)) zones.set(uid, [...(zones.get(uid) ?? []), zone]);
   }
-  for (const uid of state.encounterDeck) add(uid, "encounterDeck");
-  for (const uid of state.encounterDiscard) add(uid, "encounterDiscard");
-  for (const uid of state.setAside) add(uid, "setAside");
-  for (const uid of state.removed) add(uid, "removed");
-  for (const uid of state.resolving) add(uid, "resolving");
-  for (const e of state.enemies) add(e.uid, "enemies");
-  for (const l of state.locations) for (const uid of l.attachments) add(uid, `${l.cell}.attached`);
   return zones;
+}
+
+/** The first card that is in no zone or in several, as a message; null when every card is in exactly one. */
+export function misplacedCard(state: GameState): string | null {
+  for (const [uid, zones] of cardZones(state)) {
+    if (zones.length === 1) continue;
+    const where = zones.map((zone) => JSON.stringify(zone)).join(", ") || "no zone";
+    return `card ${uid} (${state.cards[uid]?.defId}) is in ${where}`;
+  }
+  return null;
+}
+
+/**
+ * Checks a game's logged moves against its cards. From the opening (every card
+ * in its owner's deck, the encounter deck or set aside), each `cardMoved` must
+ * take its card from where the moves before it left it, and after the last one
+ * every card must be where the state has it. So no card changes zone without
+ * a move, and no move misstates where a card was. Returns the first problem as
+ * a message, or null.
+ */
+export function checkMoves(state: GameState): string | null {
+  const same = (a: Zone, b: Zone) => JSON.stringify(a) === JSON.stringify(b);
+  const where = new Map<Uid, Zone>(
+    state.cards.map((card) => [
+      card.uid,
+      card.owner !== null ? deckOf(card.owner) : card.scenario ? SET_ASIDE : ENCOUNTER_DECK,
+    ]),
+  );
+  for (const [index, event] of state.log.entries()) {
+    if (event.type === "cardCreated") where.set(event.card, event.zone);
+    if (event.type === "enemyMoved") {
+      const zone: Zone = { kind: "enemies", cell: event.from };
+      if (!same(where.get(event.enemy) as Zone, zone)) {
+        return `event ${index}: enemy ${event.enemy} moved from ${event.from}, but was in ${JSON.stringify(where.get(event.enemy))}`;
+      }
+      where.set(event.enemy, { kind: "enemies", cell: event.to });
+    }
+    if (event.type === "cardMoved") {
+      const was = where.get(event.card) as Zone;
+      if (!same(was, event.from)) {
+        return `event ${index}: card ${event.card} moved from ${JSON.stringify(event.from)}, but was in ${JSON.stringify(was)}`;
+      }
+      where.set(event.card, event.to);
+    }
+  }
+  for (const [uid, zone] of where) {
+    const actual = zoneOf(state, uid);
+    if (!same(zone, actual)) {
+      return `card ${uid} is in ${JSON.stringify(actual)}, but its moves end in ${JSON.stringify(zone)}`;
+    }
+  }
+  return null;
 }
 
 /** Picks a random option, avoiding ending the turn early most of the time. */
@@ -168,4 +214,89 @@ export function randomOption(prompt: Prompt, random: () => number): Option {
   const nonEnd = options.filter((o) => o.kind !== "endTurn");
   const pool = nonEnd.length > 0 && random() < 0.85 ? nonEnd : options;
   return pool[Math.floor(random() * pool.length)] as Option;
+}
+
+/** A seeded source of random numbers for a bot's choices, apart from the game's own RNG. */
+export function randomSource(seed: number): () => number {
+  let state = seed * 7919;
+  return () => {
+    const [value, next] = nextRandom(state);
+    state = next;
+    return value;
+  };
+}
+
+/**
+ * A simple bot: plays every reaction and boost, rolls once it has none left, says
+ * yes to every question, attacks enemies in its way, picks the locks between it
+ * and the exit, and moves toward it.
+ */
+export function exitBotChoice(game: Game, prompt: Prompt): Option {
+  const options = prompt.options;
+  const first = (pred: (o: Option) => boolean) => options.find(pred);
+  if (prompt.kind !== "action") {
+    return (
+      first((o) => o.kind !== "pass" && o.kind !== "roll" && o.value !== "no") ??
+      first((o) => o.kind === "roll") ??
+      (options[0] as Option)
+    );
+  }
+  const state = game.state;
+  const toExit = distancesFrom(state, "A4");
+  const dist = (cell: string | undefined) => (cell ? (toExit.get(cell) ?? 99) : 99);
+  const rogue = state.rogues.find((r) => r.id === prompt.players[0]);
+  const here = rogue?.location ?? "";
+  const closer = (o: Option) => dist(o.cell) < dist(here);
+  return (
+    first((o) => o.kind === "move" && closer(o)) ??
+    first((o) => o.kind === "pickLock" && o.cell === here) ??
+    first((o) => o.kind === "pickLock" && closer(o)) ??
+    first((o) => o.kind === "attack") ??
+    first(
+      (o) => o.kind === "play" && (o.actionCost ?? 0) > 0 && getLocation(state, here).locks === 0,
+    ) ??
+    first((o) => o.kind === "draw") ??
+    (options.find((o) => o.kind === "endTurn") as Option)
+  );
+}
+
+/** A value as JSON with every object's keys sorted, so equal values give equal text. */
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (typeof value === "object" && value !== null) {
+    const entries = Object.entries(value)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/** A 53-bit hash of a string (cyrb53), as hex. */
+function hash(text: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+}
+
+/** A fingerprint of any plain data: equal data, equal fingerprint. */
+export function fingerprint(value: unknown): string {
+  return hash(canonical(value));
+}
+
+/**
+ * A fingerprint of everything in a game's state but its event log: the cards'
+ * places, the map, the RNG, the pending prompt and its options. Two games with
+ * the same fingerprint accept the same commands and continue the same way.
+ */
+export function stateFingerprint(state: GameState): string {
+  const { log: _log, ...rest } = state;
+  return fingerprint(rest);
 }

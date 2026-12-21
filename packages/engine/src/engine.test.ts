@@ -5,13 +5,28 @@ import { enemyHealth } from "./engine/enemies.ts";
 import { runSync } from "./engine/prompt.ts";
 import { evaluate, newTest } from "./engine/skillTest.ts";
 import { connections, neighbours, playerDefOf } from "./engine/state.ts";
+import {
+  cardsIn,
+  deckOf,
+  discardOf,
+  ENCOUNTER_DECK,
+  ENCOUNTER_DISCARD,
+  handOf,
+  inPlayOf,
+  moveCard,
+  topOf,
+  zoneOf,
+} from "./engine/zones.ts";
 import { Game } from "./game.ts";
+import { deckContents, deckCount, discardCount, discardPile } from "./piles.ts";
 import { injuriesOf, turnState } from "./preview.ts";
 import { parseReplay, rebuildGame, toReplay } from "./replay.ts";
 import {
+  checkMoves,
   endTurn,
   inHand,
   locks,
+  misplacedCard,
   newGame,
   optionIds,
   passWindows,
@@ -19,7 +34,8 @@ import {
   rogue,
   roll,
 } from "./testing.ts";
-import { HIDDEN_CARD, viewFor } from "./view.ts";
+import type { GameEvent } from "./types.ts";
+import { HIDDEN_CARD, seesMove, viewFor } from "./view.ts";
 
 describe("setup", () => {
   it("deals 30-card decks, opening hands and gear, then refreshes into round 1", () => {
@@ -948,11 +964,12 @@ describe("replay and views", () => {
     ).toThrow(/Command 1/);
   });
 
-  it("player views hide deck contents, the seed and unrevealed locations", () => {
+  it("player views hide the other decks, the seed and unrevealed locations", () => {
     const game = newGame();
     const view = viewFor(game.state, "spider");
     expect(view.rng).toBe(0);
-    expect(view.rogues[0]?.deck.every((uid) => uid === HIDDEN_CARD)).toBe(true);
+    expect(view.rogues[1]?.deck).toHaveLength(rogue(game, "lydia").deck.length);
+    expect(view.rogues[1]?.deck.every((uid) => uid === HIDDEN_CARD)).toBe(true);
     expect(view.encounterDeck.every((uid) => uid === HIDDEN_CARD)).toBe(true);
     expect(view.locations.find((l) => l.cell === "A1")?.front).toBe("");
   });
@@ -973,6 +990,196 @@ describe("replay and views", () => {
     const view = viewFor(game.state, "spider");
     expect(view.pending?.options.some((o) => o.card !== undefined)).toBe(false);
     expect(viewFor(game.state, "lydia").pending?.options).toEqual(lydiaOptions);
+  });
+});
+
+describe("zones and moves", () => {
+  type Move = Extract<GameEvent, { type: "cardMoved" }>;
+  const moves = (events: GameEvent[]) => events.filter((e): e is Move => e.type === "cardMoved");
+  /** The events one command logs. */
+  const during = (game: Game, act: () => void): GameEvent[] => {
+    const from = game.state.log.length;
+    act();
+    return game.state.log.slice(from);
+  };
+
+  it("deals the opening hands as the game's first moves", () => {
+    const game = newGame();
+    const opening = game.state.log.slice(
+      0,
+      game.state.log.findIndex((e) => e.type === "roundStarted"),
+    );
+    for (const id of ["spider", "lydia"]) {
+      const dealt = moves(opening).filter((m) => m.to.kind === "hand" && m.to.rogue === id);
+      expect(dealt).toHaveLength(5);
+      expect(dealt.every((m) => m.from.kind === "deck" && m.from.rogue === id)).toBe(true);
+      expect(rogue(game, id).hand.slice(0, 5)).toEqual(dealt.map((m) => m.card));
+    }
+    expect(checkMoves(game.state)).toBeNull();
+  });
+
+  it("a draw is one move from the top of the deck to the hand, naming the card", () => {
+    const game = newGame();
+    const top = topOf(game.state, deckOf("spider"));
+    const events = during(game, () => game.choose("spider", "draw"));
+    expect(events).toEqual([
+      { type: "cardMoved", card: top, from: deckOf("spider"), to: handOf("spider") },
+    ]);
+    expect(rogue(game, "spider").hand.at(-1)).toBe(top);
+  });
+
+  it("a played card logs why, then its move", () => {
+    const game = newGame();
+    const crowbar = inHand(game, "spider", "crowbar");
+    const item = during(game, () => game.choose("spider", `play:${crowbar}`));
+    expect(item.filter((e) => e.type !== "gear")).toEqual([
+      { type: "played", rogue: "spider", card: crowbar },
+      { type: "cardMoved", card: crowbar, from: handOf("spider"), to: inPlayOf("spider") },
+    ]);
+    const cache = inHand(game, "spider", "hidden-cache");
+    const event = during(game, () => game.choose("spider", `play:${cache}`));
+    expect(event.slice(0, 2)).toEqual([
+      { type: "played", rogue: "spider", card: cache },
+      { type: "cardMoved", card: cache, from: handOf("spider"), to: discardOf("spider") },
+    ]);
+  });
+
+  it("scrapping a card is a move to the discard pile with nothing said before it", () => {
+    const game = newGame();
+    const shiv = inHand(game, "spider", "shiv");
+    const events = during(game, () => game.choose("spider", `scrap:${shiv}`));
+    expect(events[0]).toEqual({
+      type: "cardMoved",
+      card: shiv,
+      from: handOf("spider"),
+      to: discardOf("spider"),
+    });
+  });
+
+  it("an enemy appears as a move to its cell and leaves from the cell it stands in", () => {
+    const game = newGame();
+    const spawned = during(game, () =>
+      game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+    );
+    const guard = game.state.enemies[0]?.uid as number;
+    expect(spawned).toEqual([
+      { type: "cardMoved", card: guard, from: ENCOUNTER_DECK, to: { kind: "enemies", cell: "B1" } },
+    ]);
+    const killed: GameEvent[] = [];
+    for (let i = 0; i < 4 && game.state.enemies.length > 0; i++) {
+      game.debug({ op: "forceDice", values: [6, 6] });
+      killed.push(
+        ...during(game, () => {
+          game.choose("spider", `attack:${guard}`);
+          passWindows(game);
+        }),
+      );
+    }
+    const defeat = killed.findIndex((e) => e.type === "enemyDefeated");
+    expect(killed.slice(defeat, defeat + 2)).toEqual([
+      { type: "enemyDefeated", enemy: guard, killed: true },
+      {
+        type: "cardMoved",
+        card: guard,
+        from: { kind: "enemies", cell: "B1" },
+        to: ENCOUNTER_DISCARD,
+      },
+    ]);
+  });
+
+  it("an empty encounter deck takes back its discard pile, card by card, and is shuffled", () => {
+    const game = newGame();
+    for (const uid of cardsIn(game.state, ENCOUNTER_DECK)) {
+      moveCard(game.state, uid, ENCOUNTER_DISCARD);
+    }
+    const from = game.state.log.length;
+    endTurn(game);
+    endTurn(game);
+    passWindows(game);
+    const events = game.state.log.slice(from);
+    const refill = moves(events).filter((m) => m.to.kind === "encounterDeck");
+    expect(refill).toHaveLength(23);
+    expect(refill.every((m) => m.from.kind === "encounterDiscard")).toBe(true);
+    expect(events).toContainEqual({ type: "shuffled", zone: ENCOUNTER_DECK });
+    expect(checkMoves(game.state)).toBeNull();
+  });
+
+  it("refuses a move from a zone the card isn't in, and a move to where it already is", () => {
+    const game = newGame();
+    const shiv = inHand(game, "spider", "shiv");
+    expect(() => moveCard(game.state, shiv, discardOf("spider"), inPlayOf("spider"))).toThrow(
+      /spider's hand, not spider's inPlay/,
+    );
+    expect(() => moveCard(game.state, shiv, handOf("spider"))).toThrow(/already in/);
+    expect(zoneOf(game.state, shiv)).toEqual(handOf("spider"));
+  });
+
+  it("a card that changes zone without a move is caught", () => {
+    const game = newGame();
+    expect(checkMoves(game.state)).toBeNull();
+    const spider = rogue(game, "spider");
+    spider.discard.push(spider.hand.pop() as number);
+    expect(misplacedCard(game.state)).toBeNull();
+    expect(checkMoves(game.state)).toMatch(/its moves end in/);
+    spider.hand.push(spider.discard.at(-1) as number);
+    expect(misplacedCard(game.state)).toMatch(/is in .*hand.*discard/);
+  });
+
+  it("debug changes move cards like any rule, and log the copies they make", () => {
+    const game = newGame();
+    // Spider's deck holds two Cool Heads: the third is a new copy.
+    game.debug({ op: "giveCard", rogue: "spider", defId: "cool-head" });
+    game.debug({ op: "giveCard", rogue: "spider", defId: "cool-head" });
+    const created = during(game, () =>
+      game.debug({ op: "giveCard", rogue: "spider", defId: "cool-head" }),
+    );
+    const copy = game.state.cards.length - 1;
+    expect(created).toEqual([{ type: "cardCreated", card: copy, zone: handOf("spider") }]);
+    game.debug({ op: "discardCard", rogue: "lydia", defId: "spycraft" });
+    game.debug({ op: "giveInjury", rogue: "lydia", defId: "sprained-ankle" });
+    game.debug({ op: "spawnEnemy", defId: "varick", cell: "B1" });
+    game.debug({ op: "spawnEnemy", defId: "varick", cell: "A2" });
+    expect(misplacedCard(game.state)).toBeNull();
+    expect(checkMoves(game.state)).toBeNull();
+  });
+
+  it("a rogue's deck is shown in deck-list order, their discard pile in the order cards arrived", () => {
+    const game = newGame();
+    const deck = rogue(game, "spider").deck;
+    const contents = deckContents(game.state, "spider");
+    expect(contents).toEqual([...deck].sort((a, b) => a - b));
+    expect(contents).not.toEqual(deck);
+    expect(deckCount(game.state, "spider")).toBe(deck.length);
+    const shiv = inHand(game, "spider", "shiv");
+    const crowbar = inHand(game, "spider", "crowbar");
+    game.choose("spider", `scrap:${shiv}`);
+    game.choose("spider", `scrap:${crowbar}`);
+    expect(discardPile(game.state, "spider")).toEqual([shiv, crowbar]);
+    expect(discardCount(game.state, "spider")).toBe(2);
+  });
+
+  it("a view shows your own deck's cards without their order", () => {
+    const game = newGame();
+    const view = viewFor(game.state, "spider");
+    expect(view.rogues[0]?.deck).toEqual(deckContents(game.state, "spider"));
+    expect(view.rogues[0]?.deck).not.toEqual(rogue(game, "spider").deck);
+  });
+
+  it("a view hides the card in another rogue's draws, and shows it once it is played", () => {
+    const game = newGame();
+    game.choose("spider", "draw");
+    const crowbar = inHand(game, "spider", "crowbar");
+    game.choose("spider", `play:${crowbar}`);
+    const drawsOf = (viewer: string) =>
+      moves(viewFor(game.state, viewer).log).filter(
+        (m) => m.from.kind === "deck" && m.from.rogue === "spider",
+      );
+    expect(drawsOf("spider").every((m) => m.card !== HIDDEN_CARD)).toBe(true);
+    expect(drawsOf("lydia").length).toBeGreaterThan(5);
+    expect(drawsOf("lydia").every((m) => m.card === HIDDEN_CARD)).toBe(true);
+    const played = moves(viewFor(game.state, "lydia").log).at(-1) as Move;
+    expect(played.card).toBe(crowbar);
+    expect(seesMove(played, "lydia")).toBe(true);
   });
 });
 

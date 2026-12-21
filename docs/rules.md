@@ -225,6 +225,14 @@ designer's confirmation.
   there if he's already in play.
 - **Barracks:** "no guards here" means no Imperial Guards.
 
+**Decks and discard piles**
+
+- **Your own deck:** a player may look through the cards left in their own deck
+  at any time, but not at the order they will be drawn in. Nobody may look
+  through another rogue's deck or the encounter deck.
+- **Discard piles** are open to everyone: any player may look through any
+  rogue's discard pile, and the encounter discard pile.
+
 **Alarm thresholds**
 
 - **Alarm 10** does nothing if Varick is already in play: he isn't moved back to

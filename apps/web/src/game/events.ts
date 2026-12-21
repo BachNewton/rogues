@@ -57,8 +57,10 @@ export function describeEvent(state: GameState, e: GameEvent): string | null {
       return `${who(e.rogue)} drew ${card(e.card)}`;
     case "encounterCancelled":
       return `${card(e.card)} was cancelled`;
-    case "enemySpawned":
-      return `${card(e.enemy)} appeared at ${place(e.cell)}`;
+    case "cardMoved":
+      // The moves with nothing logged before them to say why. A card's own
+      // moves (draws, discards) are shown by the cards, not said here.
+      return e.to.kind === "enemies" ? `${card(e.card)} appeared at ${place(e.to.cell)}` : null;
     case "enemyMoved":
       return `${card(e.enemy)} moved to ${place(e.to)}`;
     case "enemyAttacked":

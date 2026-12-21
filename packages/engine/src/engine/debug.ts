@@ -4,9 +4,20 @@
  * replayed like any other command.
  */
 import { getCardDef } from "../content/registry.ts";
-import type { CardInstance, CellId, GameState, RogueId, Uid } from "../types.ts";
-import { spawnEnemy } from "./enemies.ts";
+import type { CellId, GameState, RogueId, Uid, Zone } from "../types.ts";
 import { getRogue, log } from "./state.ts";
+import {
+  createCard,
+  deckOf,
+  discardOf,
+  ENCOUNTER_DECK,
+  ENCOUNTER_DISCARD,
+  findIn,
+  handOf,
+  inPlayOf,
+  moveCard,
+  SET_ASIDE,
+} from "./zones.ts";
 
 export type DebugChange =
   | { op: "forceDice"; values: number[] }
@@ -31,16 +42,26 @@ export type DebugChange =
   /** Turns a location face up without resolving its On Reveal. */
   | { op: "reveal"; cell: CellId };
 
-function takeFrom(state: GameState, pile: Uid[], defId: string): Uid | null {
-  const index = pile.findIndex((uid) => state.cards[uid]?.defId === defId);
-  if (index === -1) return null;
-  return pile.splice(index, 1)[0] ?? null;
-}
-
-function newCard(state: GameState, defId: string, owner: RogueId | null): Uid {
-  const card: CardInstance = { uid: state.cards.length, defId, owner };
-  state.cards.push(card);
-  return card.uid;
+/**
+ * Puts a card with this def id in a zone: the first one found in the zones to
+ * search, in that order, otherwise a new copy.
+ */
+function bring(
+  state: GameState,
+  defId: string,
+  owner: RogueId | null,
+  search: Zone[],
+  to: Zone,
+): Uid {
+  for (const zone of search) {
+    const uid = findIn(state, zone, defId);
+    if (uid === null) continue;
+    moveCard(state, uid, to);
+    return uid;
+  }
+  const uid = createCard(state, defId, owner, to);
+  log(state, { type: "cardCreated", card: uid, zone: { ...to } });
+  return uid;
 }
 
 export function applyDebug(state: GameState, change: DebugChange): void {
@@ -68,41 +89,28 @@ export function applyDebug(state: GameState, change: DebugChange): void {
       getRogue(state, change.rogue).location = change.cell;
       return;
     case "giveCard": {
-      const rogue = getRogue(state, change.rogue);
-      const uid =
-        takeFrom(state, rogue.deck, change.defId) ??
-        takeFrom(state, rogue.discard, change.defId) ??
-        newCard(state, change.defId, rogue.id);
-      rogue.hand.push(uid);
+      const { id } = getRogue(state, change.rogue);
+      bring(state, change.defId, id, [deckOf(id), discardOf(id)], handOf(id));
       return;
     }
     case "discardCard": {
-      const rogue = getRogue(state, change.rogue);
-      const uid =
-        takeFrom(state, rogue.deck, change.defId) ??
-        takeFrom(state, rogue.hand, change.defId) ??
-        newCard(state, change.defId, rogue.id);
-      rogue.discard.push(uid);
+      const { id } = getRogue(state, change.rogue);
+      bring(state, change.defId, id, [deckOf(id), handOf(id)], discardOf(id));
       return;
     }
     case "giveInjury": {
       const def = getCardDef(change.defId);
       if (def.category !== "danger" || !def.injury)
         throw new Error(`${change.defId} isn't an injury`);
-      const uid =
-        takeFrom(state, state.encounterDeck, change.defId) ??
-        takeFrom(state, state.encounterDiscard, change.defId) ??
-        newCard(state, change.defId, null);
-      getRogue(state, change.rogue).inPlay.push({ uid, exhausted: false, usesLeft: null });
+      const { id } = getRogue(state, change.rogue);
+      bring(state, change.defId, null, [ENCOUNTER_DECK, ENCOUNTER_DISCARD], inPlayOf(id));
       return;
     }
     case "spawnEnemy": {
-      const uid =
-        takeFrom(state, state.encounterDeck, change.defId) ??
-        takeFrom(state, state.encounterDiscard, change.defId) ??
-        takeFrom(state, state.setAside, change.defId) ??
-        newCard(state, change.defId, null);
-      spawnEnemy(state, uid, change.cell);
+      bring(state, change.defId, null, [ENCOUNTER_DECK, ENCOUNTER_DISCARD, SET_ASIDE], {
+        kind: "enemies",
+        cell: change.cell,
+      });
       return;
     }
     case "reveal": {
