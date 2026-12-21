@@ -80,7 +80,7 @@ All HUD elements anchor to the window's edges and safe areas. They don't grow
 with the window, so wide screens give the map more room, not the HUD.
 
 Every part of the HUD has a fixed place and size, set by layout tokens in the
-skin layer (`--r-band`, `--r-left-w` and the rest in `skins/base/app.css`). Nothing
+stylesheets (`--r-band`, `--r-left-w` and the rest in `styles/base/app.css`). Nothing
 is measured on screen: no part's size depends on what another part holds, so
 nothing moves when something appears, goes or changes. The one exception is the
 side columns' height, which follows the number of cards in hand (below).
@@ -178,8 +178,8 @@ nothing appears or disappears with zoom.
   shows the art of the side players can see: an engraving by Piranesi or Doré,
   cropped to 4:3 and stored in grey (`apps/web/src/assets/location-art/`, named
   after the side's id, looked up by `view/cardArt.ts`; a test checks every side
-  has one, and `sources.txt` there names each plate). The skin tints it
-  (`--r-room-art-tint`): in Clean Dark, dark ink on a slate paper.
+  has one, and `sources.txt` there names each plate). The look tints it
+  (`--r-room-art-tint`): dark ink on a slate paper.
 - **Face down**, a room shows its card's back: the back's art, much darker,
   under a faint lattice and an inset frame like a card back, with the back's
   name ("Passage", "Prison Cell") where a revealed room has its own, so nothing
@@ -584,19 +584,17 @@ each file and how the PNGs are rendered):
   Card Game". `apps/web/index.html` names it by the live site's address.
 - **The title screen:** the mark over the wordmark, with the game's line
   under them (see [Title screen](#title-screen)). The wordmark is drawn in the
-  skin's text colour (`apps/web/src/view/Brand.tsx`), so it reads on a light
-  skin as on a dark one; the mark keeps its gold.
+  text colour (`apps/web/src/view/Brand.tsx`); the mark keeps its gold.
 - **The back of every card in a rogue's deck** (`card-back.svg`): one upright
   mark in a frame of its own shape, on a gold lattice. *Planned:* the deck pile
   shows it.
 
 The wordmark is ROGUES in Bebas Neue, tall condensed capitals, tracked a
-little apart. It is the one place that font is used: each skin names it as
+little apart. It is the one place that font is used, as the token
 `--r-font-brand`, and the font ships with the game under the SIL Open Font
 License (it's in the Credits).
 
-Beside the mark's gold the brand has a small palette, which each skin sets as
-tokens: the gold for rules (`--r-brand`), a faint gold for the lattice
+Beside the mark's gold the brand has a small palette, set as tokens: the gold for rules (`--r-brand`), a faint gold for the lattice
 (`--r-brand-line`), a stronger one for frames and dividers (`--r-brand-rule`),
 the glow behind the mark (`--r-brand-glow`), and a steel for small capitals
 (`--r-brand-steel`).
@@ -606,8 +604,7 @@ the glow behind the mark (`--r-brand-glow`), and a steel for small capitals
 Icons come from [game-icons.net](https://game-icons.net) (CC BY 3.0: free, with
 credit to each icon's author in the credits). Code names an icon by what it
 means (`defense`, `recharge`, `attack`, `lock`). The few interface glyphs are
-drawn in `apps/web/src/view/Glyph.tsx` in the text colour, so every skin colours
-them; a skin that replaces the whole set is planned.
+drawn in `apps/web/src/view/Glyph.tsx` in the text colour.
 
 ## Rogues on screen
 
@@ -802,67 +799,37 @@ The build number counts the commits leading up to the build, so a later build
 always has a higher number; the short commit and its date identify it exactly. A
 build made with uncommitted changes says so.
 
-## Skins
+## Styles
 
-The look is a swappable skin, so the visual direction can be decided later without
-touching layout or logic.
+The game has one look, and its styles are in two layers, so the look can change
+without touching layout or logic.
 
-- `apps/web/src/skins/base/` holds all layout and structure, one stylesheet per
-  part of the UI (`map.css`, `room.css`, `hand.css`, `card.css` and the rest; a
-  part's file opens with what it styles). `skins/base.css` imports them in
-  cascade order, so where two rules tie, the later file's wins: a new part's
-  file goes where its rules should fall in that order. Layout styles a fixed
-  set of parts (`r-panel`, `r-room`, `r-token`, `r-card`, `r-face`, `r-menu`,
-  `r-option`, `r-seg` and the rest) and uses only `--r-*` tokens for colour, type,
-  borders and shadows. State is carried by `data-*` attributes (`data-shown`,
-  `data-active`, `data-selected`, `data-class`, `data-state`, `data-size`, …), so a
-  skin can style it without new class names. A card's state is `data-state`
-  (`ready`, `waiting`, `blocked`) on the `r-card` that holds its face.
-- A skin is one stylesheet that sets the tokens under `[data-skin="<id>"]` and may
-  restyle any part under the same selector. It's registered in
-  `apps/web/src/skins/index.ts` and chosen from the debug menu. The choice isn't
-  saved: every page load starts in the default skin.
-- **Every skin keeps the class colours** (`--r-class-mastermind`, `-brute`,
-  `-burglar`, `-grifter`, `-neutral`, plus a readable text colour on each). Cards
-  and the two-colour rogue tokens all use them.
-- **Every skin sets every token**, including the card face's (`--r-card-*`: the
-  art's base, the text gradients, the ink, the edge, the radii, the ready glow and
-  the blocked dimming), so nothing falls back to another skin's values. Muted text
-  keeps 4.5:1 contrast on panels.
+- **Layout** is in `apps/web/src/styles/base/`, one stylesheet per part of the
+  UI (`map.css`, `room.css`, `hand.css`, `card.css` and the rest; a part's
+  file opens with what it styles). `styles/base.css` imports them in cascade
+  order, so where two rules tie, the later file's wins: a new part's file goes
+  where its rules should fall in that order. Layout styles a fixed set of parts
+  (`r-panel`, `r-room`, `r-token`, `r-card`, `r-face`, `r-menu`,
+  `r-option`, `r-seg` and the rest) and uses only `--r-*` tokens for colour,
+  type, borders and shadows. State is carried by `data-*` attributes
+  (`data-shown`, `data-active`, `data-selected`, `data-class`,
+  `data-state`, `data-size`, …), so a state gets its look without a new
+  class name. A card's state is `data-state` (`ready`, `waiting`,
+  `blocked`) on the `r-card` that holds its face.
+- **The look** is `apps/web/src/styles/look.css`: it sets every token and how
+  each part looks. Colours, fonts, borders and shadows live there and nowhere
+  else, and a change to how the game looks is a change to that file.
 
-Three skins ship:
+The look: dark slate surfaces with a faint light dot grid on the map, one blue
+accent for focus, rounded parts, weight rather than size for hierarchy, and
+deep shadows that lift whatever can be acted on (rooms with something to do,
+cards in hand, menus and prompts). Text is in system type; the wordmark has its
+own face. Cards are full-art and dark. Muted text keeps 4.5:1 contrast on
+panels.
 
-- **Clean Dark** (the default): Clean on dark slate surfaces, with a faint light
-  dot grid on the map, the same blue accent for focus and the same class colours,
-  and deeper shadows.
-- **Clean**: a simplified look that is polished enough to ship but commits to no
-  visual direction. Readability, clarity and intuitiveness come first: calm
-  neutral surfaces on a faint dot grid, one blue accent for focus, soft shadows
-  that lift whatever can be acted on (rooms with something to do, cards in hand,
-  menus and prompts), rounded parts, and weight rather than size for hierarchy.
-  System type, so it needs no third-party font.
-- **Null**: layout only, with system type, plain borders, white panels and the
-  class colours as flat fills, on the cards too. It shows the bare structure
-  every skin builds on.
-
-Cards look the same in every Clean skin: full-art and dark, whatever surrounds
-them.
-
-A visual direction, when chosen, becomes a skin of its own. The candidates are on the
-[Rogues visual directions](https://claude.ai/artifact/PeWG8AXjHX6WL1gzu7KBGV)
-canvas, at desktop, phone and ultra-wide sizes:
-
-- **A · Phosphor terminal:** amber CRT glow, scanlines, double-ruled vector rooms.
-- **B · EGA dungeon:** the 16-colour PC palette, chunky pixel type, dithered fog of
-  war, blue DOS-style windows.
-- **C · Graph-paper expedition:** the hand-drawn map players kept beside the
-  computer, with typewriter labels, index cards and pencil tally marks.
-- **D · Architect's drawing:** an ink floor plan on vellum, with period type and
-  pigment class colours.
-- **F · Candlelight:** a dark map revealed by the rogues' lights, with class colours
-  carried by light.
-- **Null:** the layout alone, as built.
-- **Clean** and **Clean Dark:** polished but neutral, as built.
+The class colours (`--r-class-mastermind`, `-brute`, `-burglar`,
+`-grifter`, `-neutral`, plus a readable text colour on each) are a
+requirement of the design: cards and the two-colour rogue tokens all use them.
 
 ## Known bugs
 

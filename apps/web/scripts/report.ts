@@ -193,7 +193,7 @@ function main(): number {
   const c = report.client;
   out.push(heading("What the player's screen showed"));
   out.push(
-    `${c.device}, ${Math.round(c.viewport.width)}x${Math.round(c.viewport.height)}, skin ${c.skin}`,
+    `${c.device}, ${Math.round(c.viewport.width)}x${Math.round(c.viewport.height)}`,
     `Open: ${
       [
         c.open.menu

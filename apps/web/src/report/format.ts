@@ -10,7 +10,8 @@ import type { Cursor, Device, Menu, ReportKind } from "../ui/store.ts";
 import type { Bounds, Camera } from "../view/geometry.ts";
 
 export const REPORT_FORMAT = "rogues-report";
-export const REPORT_VERSION = 1;
+/** Version 1 also carried a `skin` in its client context, which nothing reads. It is the same otherwise. */
+export const REPORT_VERSION = 2;
 
 export interface BuildInfo {
   /** Git commit hash, or "unknown" when the build had no git. */
@@ -21,7 +22,6 @@ export interface BuildInfo {
 
 /** What the client was showing when the game menu was opened. */
 export interface ClientContext {
-  skin: string;
   device: Device;
   viewport: Bounds;
   userAgent: string;
@@ -69,7 +69,7 @@ export function parseReport(value: unknown): Report {
   if (!isObject(value) || value.format !== REPORT_FORMAT) {
     throw new Error("This isn't a Rogues report file");
   }
-  if (value.version !== REPORT_VERSION) {
+  if (value.version !== REPORT_VERSION && value.version !== 1) {
     throw new Error(`Report version ${String(value.version)} isn't supported`);
   }
   if (value.kind !== "bug" && value.kind !== "feedback") throw new Error("Unknown report kind");

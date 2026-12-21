@@ -332,12 +332,12 @@ function HandOver({ scene }: { scene: Scene }) {
 }
 
 /**
- * Every part of the HUD has a fixed place and size, set in the skin layer
- * (`skins/base/`): the hand along the bottom, the party at the top of the
+ * Every part of the HUD has a fixed place and size, set in the stylesheets
+ * (`styles/base/`): the hand along the bottom, the party at the top of the
  * left column and the rogue on screen's table at its foot, the turn controls in
  * the right
  * column. The columns sit beside the hand, and rise above it only when the hand
- * has too many cards to fit between them, which the skin works out from the card
+ * has too many cards to fit between them, which the stylesheet works out from the card
  * count (`--n`). Nothing is measured.
  */
 export function Hud() {

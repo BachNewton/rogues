@@ -47,7 +47,7 @@ tell the designer early when an idea would be hard to build.
 - [docs/content.md](docs/content.md): every card, deck, location and the
   Jailbreak map, transcribed from `design/material/`.
 - [docs/tech-stack.md](docs/tech-stack.md): stack, engine design, milestones.
-- [docs/ui.md](docs/ui.md): layouts, controls and skins.
+- [docs/ui.md](docs/ui.md): layouts, controls and styles.
 
 Rules and content are the designer's calls. When a card or rule is ambiguous,
 implement the most reasonable reading and add it to the **Open questions** at the
@@ -117,11 +117,12 @@ in `packages/engine`) only for a deliberate rule or content change.
   way.
 - Every input device (keyboard, mouse, touch, gamepad) dispatches the same intents
   (`input/intents.ts`). A new control gets an intent, not a device-specific path.
-- The look is a swappable skin. `skins/base/` holds all layout, one stylesheet
-  per part of the UI (`map.css`, `hand.css`, …), imported in cascade order by
-  `skins/base.css`. Layout uses only `--r-*` tokens and `data-*` state
-  attributes; a skin sets the tokens under `[data-skin="<id>"]` and may restyle
-  `r-*` parts. Don't put colours, fonts or borders anywhere else.
+- The game has one look, in two layers. `styles/base/` holds all layout, one
+  stylesheet per part of the UI (`map.css`, `hand.css`, …), imported in
+  cascade order by `styles/base.css`, and uses only `--r-*` tokens and
+  `data-*` state attributes. `styles/look.css` sets the tokens and how each
+  `r-*` part looks. Don't put colours, fonts or borders anywhere else: a change
+  to how the game looks is a change to `look.css`.
 - **The map moves through the camera controller** (`ui/camera.ts`): a drag, the
   wheel, keys, a gamepad and every centring call it, and nothing else sets the
   UI store's `camera`. It writes the map layer's transform once a frame, so
@@ -131,11 +132,8 @@ in `packages/engine`) only for a deliberate rule or content change.
   from a `Scene` (`view/scene.ts`), with a thin wrapper that reads the stores, so
   it can be shown alone in any example state: the `component-screenshot` skill
   (`.claude/skills/component-screenshot/SKILL.md`) renders and screenshots one.
-- **Every skin must provide the class colours** (`--r-class-*`): the designer
-  requires class colour coding. Clean Dark is the default skin, with Clean (its
-  light twin; both polished, but no visual direction) and Null (layout only).
-  Every skin sets every token Clean sets. The visual direction is still open
-  (candidates are linked in `docs/ui.md`).
+- **The class colours stay** (`--r-class-*`): the designer requires class
+  colour coding.
 
 ## Online play
 

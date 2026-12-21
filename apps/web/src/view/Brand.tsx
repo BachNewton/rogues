@@ -1,7 +1,7 @@
 /**
  * The game's branding as the UI draws it: the mark (a keyhole in a gold pip),
  * and the wordmark, the game's name in the brand's face (`--r-font-brand`,
- * Bebas Neue) and the text colour, so every skin colours it.
+ * Bebas Neue) and the text colour.
  */
 import markUrl from "../assets/branding/mark.svg";
 

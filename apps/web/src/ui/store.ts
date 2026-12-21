@@ -2,7 +2,6 @@
 import type { CellId, RogueId, Uid } from "@rogues/engine";
 import { create } from "zustand";
 import type { BuildComparison } from "../report/format.ts";
-import { DEFAULT_SKIN } from "../skins/index.ts";
 import type { Bounds, Camera } from "../view/geometry.ts";
 
 export type Device = "mouse" | "touch" | "keyboard" | "gamepad";
@@ -54,7 +53,7 @@ export interface LoadedReport {
   build: BuildComparison | null;
   /** Set when a command in the report was refused, so the game stopped short. */
   divergence: string | null;
-  /** How the player was playing: seed, device, screen size and skin. */
+  /** How the player was playing: seed, device and screen size. */
   context: string;
   /** Set when the report couldn't be loaded at all. */
   failed?: string;
@@ -89,7 +88,6 @@ export interface UiStore {
   refusal: { uid: Uid; text: string; at: number } | null;
   /** The card being dragged, and where it can go; `over` while it's over a place it can go. */
   dragging: { uid: Uid; zone: DropZone; over: boolean } | null;
-  skin: string;
   /** Show each card state's detail line instead of its plain one (debug menu; not saved). */
   detailMode: boolean;
   system: SystemView;
@@ -116,7 +114,6 @@ export interface UiStore {
   setViewRogue(rogue: RogueId | null): void;
   refuse(uid: Uid, text: string): void;
   setDragging(dragging: UiStore["dragging"]): void;
-  setSkin(skin: string): void;
   toggleDetailMode(): void;
   setSystem(view: SystemView): void;
   setSystemIndex(index: number): void;
@@ -145,7 +142,6 @@ export const useUi = create<UiStore>((set) => ({
   handOver: null,
   refusal: null,
   dragging: null,
-  skin: DEFAULT_SKIN,
   detailMode: false,
   system: null,
   systemIndex: 0,
@@ -171,8 +167,6 @@ export const useUi = create<UiStore>((set) => ({
   setViewRogue: (viewRogue) => set({ viewRogue, menuIndex: 0 }),
   refuse: (uid, text) => set({ refusal: { uid, text, at: Date.now() } }),
   setDragging: (dragging) => set({ dragging }),
-  // Not saved: every page load starts in the default skin.
-  setSkin: (skin) => set({ skin }),
   toggleDetailMode: () => set((s) => ({ detailMode: !s.detailMode })),
   setSystem: (system) => set({ system, systemIndex: 0, systemNotice: null }),
   setSystemIndex: (systemIndex) => set({ systemIndex }),

@@ -211,7 +211,7 @@ export function EnemyPeek({
   at: { left: number; top: number; right: number; bottom: number };
   viewport: { width: number; height: number };
 }) {
-  // The large face's size (190 × 266), as the skin sets it.
+  // The large face's size (190 × 266), as the stylesheet sets it.
   const w = 190;
   const h = 266;
   const gap = 10;
