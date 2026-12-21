@@ -1,16 +1,28 @@
 /** The game menu (Esc): what it lists, and opening it. */
 
+import { hostOnline } from "../net/online.ts";
 import type { ClientContext } from "../report/format.ts";
 import { captureClient } from "../report/report.ts";
 import { useUi } from "./store.ts";
 
 export const SYSTEM_ITEMS = [
+  { id: "multiplayer", label: "Multiplayer" },
   { id: "report", label: "Report a bug or give feedback" },
   { id: "credits", label: "Credits" },
-  { id: "close", label: "Close" },
 ] as const;
 
 export type SystemItemId = (typeof SYSTEM_ITEMS)[number]["id"];
+
+/** Hosts the game on screen online, then asks for a seat. */
+export async function host(): Promise<void> {
+  useUi.getState().setSystemNotice("Hosting…");
+  try {
+    await hostOnline();
+    useUi.getState().setSystem("seat");
+  } catch (e) {
+    useUi.getState().setSystemNotice(e instanceof Error ? e.message : String(e));
+  }
+}
 
 let openedOver: ClientContext | null = null;
 
@@ -26,7 +38,5 @@ export function clientAtOpen(): ClientContext {
 }
 
 export function runSystemItem(id: SystemItemId): void {
-  const ui = useUi.getState();
-  if (id === "report" || id === "credits") ui.setSystem(id);
-  else ui.setSystem(null);
+  useUi.getState().setSystem(id);
 }

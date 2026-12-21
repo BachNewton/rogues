@@ -23,6 +23,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { cardDef, location, percent, rogueById, shownSide, viewedRogue } from "../game/describe.ts";
 import { effectLines } from "../game/events.ts";
 import { type LastResult, onBeforeChoose, useGame } from "../game/store.ts";
+import { useOnline } from "../net/online.ts";
 import { type PanelEntry, panelEntries, sheetOption } from "../ui/menuModel.ts";
 import { type Device, useUi } from "../ui/store.ts";
 import { CardFace, CardThumb } from "./Card.tsx";
@@ -328,13 +329,14 @@ function hintFor(prompt: GameState["pending"], ready: CardState[], sheet: boolea
 
 function PromptBody({ state, viewed }: { state: GameState; viewed: RogueState | null }) {
   const device = useUi((s) => s.device);
+  const seated = useOnline((s) => s.seat !== null);
   const prompt = state.pending;
   if (!prompt) return null;
   const trigger = prompt.trigger;
   const test =
     trigger?.kind === "beforeTest" || trigger?.kind === "afterRoll" ? trigger.test : null;
   const encounter = encounterOnStage(state, trigger);
-  const entries = panelEntries(state, viewed?.id ?? null);
+  const entries = panelEntries(state, viewed?.id ?? null, seated);
   const ready = viewed ? cardStates(state, viewed.id).filter((c) => c.status === "ready") : [];
   const hint = hintFor(prompt, ready, viewed !== null && sheetOption(state, viewed.id) !== null);
   return (
@@ -385,6 +387,7 @@ export function ResolutionPanel() {
   const last = useGame((s) => s.lastResult);
   const menu = useUi((s) => s.menu);
   const picked = useUi((s) => s.viewRogue);
+  const seat = useOnline((s) => s.seat);
   const dragging = useUi((s) => s.dragging);
   const ref = useRef<HTMLElement>(null);
   const height = useRef(0);
@@ -425,7 +428,7 @@ export function ResolutionPanel() {
   );
 
   if (!showing) return null;
-  const viewed = viewedRogue(state, picked);
+  const viewed = viewedRogue(state, picked, seat);
   return (
     <section
       ref={ref}

@@ -10,8 +10,8 @@ How the digital prototype is built. The rules it implements are in
 - **The designer's first milestone:** a first digital playable of Jailbreak. That
   means the rules engine, Spider and Lydia with their decks, the encounter deck, the map, and the
   objectives.
-- **Hotseat first, online soon after:** one person controlling both rogues comes
-  first, but two people playing online should follow early.
+- **Hotseat first, online soon after:** one person controlling every rogue comes
+  first, then up to four people playing online.
 - **Fast iteration:** the designer is still changing numbers and card text, so a
   change has to be cheap and quick to playtest.
 - **A long-term option on itch.io or Steam**, without building for it now.
@@ -27,11 +27,11 @@ How the digital prototype is built. The rules it implements are in
 | Runtime / packages | **Node 24**, **pnpm** workspaces |
 | Rules engine | Our own pure-TypeScript package, with no UI or network code |
 | Client | **React** + **Vite**, styled by swappable skins over one base stylesheet (see [ui.md](ui.md#skins)) |
-| Client state | **Zustand**: one store for the game (the engine Game, saved to localStorage as setup plus commands), one for UI state (camera, menus, cursor) |
+| Client state | **Zustand**: one store for the game (the engine Game; a local game is saved to localStorage as setup plus commands, an online game lives in its room), one for UI state (camera, menus, cursor), one for the online connection (room, seat, who's connected) |
 | Tests | **Vitest** for the engine; **Playwright** for a few end-to-end smoke tests once the UI exists |
 | Lint / format | **Biome** |
 | Hosting | **Cloudflare Workers** static assets on the Free plan, at a `workers.dev` address, with a preview URL per branch |
-| Online play (milestone 4) | **Cloudflare Durable Objects** (SQLite-backed, the kind the Free plan allows): one object per game room, WebSockets with hibernation, running the same engine package |
+| Online play | **Cloudflare Durable Objects** (SQLite-backed, the kind the Free plan allows): one object per game room and one for the list of games, WebSockets with hibernation. The room orders and stores commands; every client runs the engine (see [Online play](#online-play)) |
 | Source and CI | **GitHub** private repo; **GitHub Actions** for tests and deploys |
 | Desktop (much later) | **Electron** wrapping the same web build |
 
@@ -48,8 +48,8 @@ How the digital prototype is built. The rules it implements are in
   dice rolling) is well within CSS and a motion library. The same build ships to
   Steam inside Electron.
 - **Durable Objects for online play.** A turn-based co-op game needs one
-  authoritative process per room that holds state and pushes updates. A Durable
-  Object is exactly that, runs our TypeScript engine unchanged, and is included in
+  authoritative place per room that holds the game and pushes updates. A Durable
+  Object is exactly that, keeps its own SQLite database, and is included in
   Cloudflare's Free plan. It lives on the same platform that already hosts the
   client, so there is no second host or account.
 - **Electron over Tauri for Steam.** Steam integration (achievements, overlay) is
@@ -64,12 +64,15 @@ How the digital prototype is built. The rules it implements are in
   to Workers Paid is the one step that would put money at risk, so it is never part
   of this project.
 - **Daily limits are per account, and shared with the account's other project.**
-  The ones that matter: Worker requests (100,000 a day), Durable Object requests
-  and compute, and SQLite rows written. Static files don't count against Worker
-  requests, so serving the client costs almost nothing. A turn-based game sends a
-  handful of WebSocket messages per action, and hibernation means an idle room uses
-  no compute, so playtesting stays far below the limits. The two projects can only
-  starve each other at real public-launch traffic.
+  They reset at 00:00 UTC. The ones that matter (checked December 2026): Worker
+  requests (100,000 a day, 10 ms of CPU each), Durable Object requests (100,000 a
+  day; each incoming WebSocket message counts as 1/20 of one, outgoing messages are
+  free), Durable Object compute (13,000 GB-s a day), and SQLite rows written
+  (100,000 a day) and read (5 million a day), with 5 GB of storage in all. Static
+  files never reach the Worker, so serving the client costs almost nothing. A room
+  writes one row per command, and an idle room is hibernated and costs no compute:
+  a 500-command game is about 500 rows and 25 requests, so hundreds of games a day
+  fit. The two projects can only starve each other at real public-launch traffic.
 - **No custom domain.** The game lives at a free `workers.dev` address; a domain
   costs a yearly fee.
 - **CI minutes are bounded.** GitHub Actions on a private repo has a monthly
@@ -90,8 +93,8 @@ rogues/
   packages/
     engine/         rules engine + all game content, pure TS, no DOM
   apps/
-    web/            Vite + React client
-    server/         Worker + Durable Object (milestone 4)
+    web/            Vite + React client; wrangler.jsonc deploys it with the server
+    server/         Worker + Durable Objects for online play (rooms, the list of games)
 ```
 
 Content (cards, locations, the scenario) lives inside the engine package, because
@@ -167,10 +170,11 @@ front.
   rogue, giving a card or spawning an enemy are recorded in the command log like
   any other command, so a debugged game still replays. Tests and the playtest debug
   panel use the same commands.
-- **Per-player views.** `viewFor(state, player)` hides what that player shouldn't
-  see: the dice seed, every deck's contents and order, the other rogues' hands
+- **Per-player views.** `viewFor(state, player)` says what one seat may see: it
+  hides the dice seed, every deck's contents and order, the other rogues' hands
   (and their card options in a pending prompt), set-aside cards, and which Prison
-  Cell is Barlo's. Hotseat play doesn't need it, but online play does.
+  Cell is Barlo's. Online clients still hold the whole game (see [Good
+  faith](#online-play)): keeping hidden things off the screen is the UI's job.
 
 ## Bug reports
 
@@ -255,6 +259,81 @@ reports stay on the engineer's machine.
 Both are made for an agent as much as a person: one reads the text summary, the
 other opens the URL and takes a screenshot.
 
+## Online play
+
+The game menu hosts the game on screen as an online game, or joins one from a
+list of games; nobody types a room code. A game stays in its room, never only on
+a device, so players can leave and come back, or move from one device to another,
+and find it exactly as it was.
+
+- **The room orders, the clients run the game.** A room (`apps/server/src/room.ts`)
+  is a Durable Object named by a four-character code. It stores the game's setup
+  and its command log in SQLite and relays each new command to every connection.
+  It never runs the engine: Workers Free allows 10 ms of CPU per request, and
+  replaying a whole game costs a few milliseconds. Every client runs the engine on
+  the log itself, so checking that a command is legal happens on the client that
+  makes it.
+- **What travels.** On connecting, a client says how much of the log it has, and
+  the room sends the rest (or the whole game, about 10 KB, to a client that has
+  none). After that each message is one command of about 50 bytes. The protocol
+  is in `apps/server/src/protocol.ts`.
+- **Every change shows at once.** A player's command is applied to their own game
+  the moment they make it, then sent. Dice come from the RNG in the state, so even
+  a roll shows its real result before the room confirms it. Other players'
+  commands show as they arrive, so everyone sees every step: each boost, pass, move
+  and roll.
+- **Races.** Each command carries `n`, the length of the log it was made against,
+  and `epoch`, which counts rewrites of the log (an undo, a new game). The room
+  accepts a command only when both still match, so the first to arrive wins and a
+  late one is dropped. The client whose command lost sees the winning command
+  arrive in its place and rebuilds its game from the room's log, with no message:
+  races only come from misclicks, since players are talking to each other.
+- **Offline.** With no heartbeat the client can't know the room is reachable,
+  only that something failed: the browser closed the connection, or a message
+  couldn't be sent. Only then does it count as offline: the game takes no input
+  and a notice offers Reconnect. Nothing on screen claims a connection while
+  nothing has failed. A command in flight when it dropped either reached
+  the room or didn't: on reconnecting the client takes the room's log as it is and
+  drops anything of its own the room doesn't have. Nothing is retried and nothing
+  waits on a timer. A connection is reopened when the browser reports the network
+  is back, when the tab is shown again, or when the player presses Reconnect. A
+  connection that dies without the browser noticing goes unnoticed until the
+  browser closes it or a send fails.
+- **Seats and names.** A seat is the rogue a tab plays, or none to spectate.
+  Nothing is picked on joining until the player picks, and others see them as
+  choosing a seat until they do (`chosen` in the protocol). Players name themselves
+  (kept in localStorage for every game), and the room passes names and seats on,
+  so everyone sees "Alex as Spider". Seats are never taken: any number of
+  players can sit in one, and change seat at any time. A
+  player acts only as their seat's rogue: the game state the UI gets online
+  offers only that rogue's options (the link's `view` in `net/online.ts`), so the
+  map, the cards, the turn controls, the Resolution panel and the keyboard all
+  follow it, and a spectator can't act. The screen always shows the seat's hand,
+  table and sheet, whoever's turn it is (`viewedRogue` in `game/describe.ts`). The
+  room only reports who sits where and accepts any rogue's command (good faith).
+  A tab remembers its room and seat for its own session, so reloading returns to
+  the game; a new tab starts on the local game.
+- **The list of games.** One Durable Object (`apps/server/src/lobby.ts`) hands out
+  room codes from a counter, scrambled so they don't look sequential, and keeps a
+  summary of each room: its rogues, round, who's in it (names and seats) and when
+  it was last played. Rooms update it only when that summary would change. It lists unfinished
+  games that someone is in or that were played in the last 14 days.
+- **Good faith.** Players only look at what the UI shows them: they don't open the
+  console or read network traffic. So clients hold the whole game, seed and decks
+  included, which is what lets them apply their own commands at once. The UI is
+  responsible for showing each seat only what it should see.
+- **Versions.** Each connection reports its build's commit, and a notice warns
+  when players are on different builds. A room's log that this build's engine
+  refuses stops where it diverged, and the notice says so.
+- **Undo and debug commands** work online for everyone: they're playtesting
+  tools. Undo and a new game rewrite the room's log, and every client takes the
+  new one.
+
+`pnpm dev` runs the Worker and its Durable Objects locally with Wrangler
+(`vite.config.ts`), and Vite sends `/api` to it. Rooms persist in
+`apps/web/.wrangler/state` between runs. `pnpm run deploy` builds the client and
+deploys it with the Worker in one step (`apps/web/wrangler.jsonc`).
+
 ## Milestones
 
 1. **Repository and tooling.** Workspaces, TypeScript, Biome, Vitest, a deployed
@@ -266,11 +345,11 @@ other opens the URL and takes a screenshot.
    controls both rogues. A debug panel (set the Alarm, draw a specific card,
    reveal the map) speeds up playtesting. Done when the designer can play Jailbreak
    from a URL.
-4. **Online two-player.** Room codes, no accounts. Each player controls one rogue,
-   with the server running the engine.
+4. **Online play.** Host or join from the game menu, no accounts and no codes to
+   type. Up to four players, each in any seat, with the game kept in its room.
 5. **Later:** campaign progression and XP spending, more scenarios, desktop builds.
 
 ## Questions for the designer before online play
 
-- In co-op, can players see each other's hands? Does Fast-card timing allow both
-  players to respond in the same window, and in what order?
+- Does Fast-card timing allow several players to respond in the same window, and
+  in what order?

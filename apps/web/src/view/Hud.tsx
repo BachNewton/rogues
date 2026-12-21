@@ -13,6 +13,7 @@ import { cardDef, rogueName, viewedRogue } from "../game/describe.ts";
 import { generalOptions } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
 import { dispatch } from "../input/intents.ts";
+import { useOnline } from "../net/online.ts";
 import { choiceFor, sheetOption } from "../ui/menuModel.ts";
 import { type Device, useUi } from "../ui/store.ts";
 import { CardFace } from "./Card.tsx";
@@ -537,7 +538,8 @@ function Hand({ rogue }: { rogue: RogueState }) {
 export function Hud() {
   const state = useGame((s) => s.state);
   const picked = useUi((s) => s.viewRogue);
-  const focus = viewedRogue(state, picked);
+  const seat = useOnline((s) => s.seat);
+  const focus = viewedRogue(state, picked, seat);
   useRefusal();
   return (
     <div className="r-hud">

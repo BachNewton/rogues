@@ -63,15 +63,22 @@ export function enemyName(state: GameState, uid: Uid): string {
 }
 
 /**
- * The rogue whose hand and table are on screen. While a window, test or choice
- * waits on several rogues: the one picked in the panel (`picked`), else the
- * tester, else the active rogue if it's asked, else the first asked. Otherwise
- * the active rogue.
+ * The rogue whose hand and table are on screen. Online, the rogue this player
+ * sits as (`seat`), always: a player never sees another seat's hand. Otherwise,
+ * while a window, test or choice waits on several rogues: the one picked in the
+ * panel (`picked`), else the tester, else the active rogue if it's asked, else
+ * the first asked; and the active rogue the rest of the time.
  */
-export function viewedRogue(state: GameState, picked: string | null): RogueState | null {
+export function viewedRogue(
+  state: GameState,
+  picked: string | null,
+  seat: string | null = null,
+): RogueState | null {
   const prompt = state.pending;
   const byId = (id: string | null | undefined) =>
     id ? (state.rogues.find((r) => r.id === id) ?? null) : null;
+  const seated = byId(seat);
+  if (seated) return seated;
   if (prompt && prompt.kind !== "action") {
     if (picked && prompt.players.includes(picked)) return byId(picked);
     if (prompt.kind !== "test" && state.activeRogue && prompt.players.includes(state.activeRogue))

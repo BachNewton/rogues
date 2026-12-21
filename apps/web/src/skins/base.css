@@ -1525,19 +1525,56 @@ body,
   justify-content: center;
   background: rgba(0, 0, 0, 0.3);
 }
+/*
+ * The game menu: its header never scrolls, nor a screen's footer
+ * (.r-system-foot); only the content between them does, and never sideways.
+ * A screen with a footer puts its long part in .r-system-scroll.
+ */
 .r-system {
   width: min(460px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
-  overflow-y: auto;
-  padding: 12px 0 8px;
+  /* At least 80px clear above and below, so it reads as a dialog over the game. */
+  max-height: max(240px, calc(100vh - 160px));
+  overflow: hidden;
+  padding-top: 12px;
   display: flex;
   flex-direction: column;
   font-size: 14px;
 }
 .r-system-head {
+  flex: none;
   flex-direction: row;
   justify-content: space-between;
   align-items: center;
+}
+/* The gaps above and below the content sit outside the scrolling part, so a hovered row never touches the header or the footer. */
+.r-system-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 6px 0 8px;
+  display: flex;
+  flex-direction: column;
+}
+.r-system-body,
+.r-system-scroll {
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--r-link) transparent;
+}
+.r-system-split,
+.r-system-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.r-system-split {
+  display: flex;
+  flex-direction: column;
+}
+.r-system-foot {
+  flex: none;
+  margin-top: 6px;
+  padding: 8px 12px 0;
+  border-top: var(--r-panel-border);
 }
 .r-system-form {
   padding: 10px 12px 4px;
@@ -1581,7 +1618,8 @@ body,
   flex-direction: column;
   gap: 4px;
 }
-.r-textarea {
+.r-textarea,
+.r-input {
   font: inherit;
   width: 100%;
   box-sizing: border-box;
@@ -1592,7 +1630,8 @@ body,
   background: var(--r-panel-bg);
   color: var(--r-fg);
 }
-.r-textarea:focus-visible {
+.r-textarea:focus-visible,
+.r-input:focus-visible {
   outline: 3px solid var(--r-focus);
   outline-offset: 2px;
 }
@@ -1630,6 +1669,63 @@ body,
 .r-report-text {
   margin: 0;
   white-space: pre-wrap;
+}
+
+/* Online, only when something is known to be wrong. Top centre, between the round panel and the Alarm. */
+.r-online-banner {
+  position: absolute;
+  z-index: 15;
+  left: 50%;
+  translate: -50% 0;
+  top: 12px;
+  max-width: min(420px, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 6px 12px;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.r-online-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.r-online-code {
+  font-weight: bold;
+  letter-spacing: 0.1em;
+}
+.r-online-list {
+  display: flex;
+  flex-direction: column;
+}
+.r-online-list .r-option-side {
+  white-space: normal;
+  text-align: right;
+}
+/* A game in the join list: its code and rogues, and under them its round, age and players. */
+.r-online-room {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.r-online-detail {
+  font-size: 12px;
+  color: var(--r-muted);
+}
+.r-option:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.r-option:disabled:hover {
+  background: none;
+}
+.r-option[data-selected="true"] {
+  background: var(--r-selected);
 }
 
 /* ── Portrait: HUD stacks top and bottom, menus become bottom sheets ─── */

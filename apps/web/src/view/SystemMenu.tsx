@@ -5,6 +5,7 @@ import { buildReport, downloadReport } from "../report/report.ts";
 import { type ReportKind, useUi } from "../ui/store.ts";
 import { clientAtOpen, runSystemItem, SYSTEM_ITEMS } from "../ui/systemMenu.ts";
 import { HINTS } from "./Hud.tsx";
+import { JoinList, MultiplayerMenu, SeatPicker } from "./OnlineMenu.tsx";
 
 const KINDS: { id: ReportKind; label: string }[] = [
   { id: "bug", label: "Bug" },
@@ -86,13 +87,6 @@ function ReportForm() {
         >
           Save report
         </button>
-        <button
-          type="button"
-          className="r-button"
-          onClick={() => useUi.getState().setSystem("menu")}
-        >
-          Back
-        </button>
       </div>
     </div>
   );
@@ -128,15 +122,6 @@ function Credits() {
           </ul>
         </>
       )}
-      <div className="r-field">
-        <button
-          type="button"
-          className="r-button"
-          onClick={() => useUi.getState().setSystem("menu")}
-        >
-          Back
-        </button>
-      </div>
     </div>
   );
 }
@@ -145,6 +130,9 @@ const TITLES = {
   menu: "Menu",
   report: "Report a bug or give feedback",
   credits: "Credits",
+  multiplayer: "Multiplayer",
+  join: "Join online game",
+  seat: "Choose seat",
 } as const;
 
 export function SystemMenu() {
@@ -176,7 +164,22 @@ export function SystemMenu() {
             Close {key && <span className="r-key">{key}</span>}
           </button>
         </div>
-        {view === "report" ? <ReportForm /> : view === "credits" ? <Credits /> : <MenuList />}
+        {/* The header stays put; only what's under it scrolls. */}
+        <div className="r-system-body">
+          {view === "report" ? (
+            <ReportForm />
+          ) : view === "credits" ? (
+            <Credits />
+          ) : view === "multiplayer" ? (
+            <MultiplayerMenu />
+          ) : view === "join" ? (
+            <JoinList />
+          ) : view === "seat" ? (
+            <SeatPicker />
+          ) : (
+            <MenuList />
+          )}
+        </div>
       </div>
     </div>
   );

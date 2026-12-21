@@ -18,8 +18,8 @@ export type Cursor =
   | { zone: "sheet" };
 /** Where a dragged card can be dropped: on the table (an item), or on the map or panel (anything else). */
 export type DropZone = "table" | "play";
-/** The game menu (Esc): its list of items, or the bug report form inside it. */
-export type SystemView = "menu" | "report" | "credits" | null;
+/** The game menu (Esc): its list of items, or a screen inside it. */
+export type SystemView = "menu" | "report" | "credits" | "multiplayer" | "join" | "seat" | null;
 export type ReportKind = "bug" | "feedback";
 
 /** A bug report loaded for replay (dev only), shown in a banner beside the rebuilt game. */
