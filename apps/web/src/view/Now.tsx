@@ -290,8 +290,6 @@ function promptStage(state: GameState, prompt: Prompt, test: SkillTest | null): 
       return { kind: "glyph", glyph: "damage", big: `−${trigger.amount}`, danger: true };
     case "afterMove":
       return { kind: "glyph", glyph: "move", big: null, danger: false };
-    case "startOfRound":
-      return { kind: "glyph", glyph: "round", big: String(state.round), danger: false };
   }
   return roguePiece(state, prompt.players[0] ?? state.activeRogue ?? "");
 }
@@ -338,11 +336,12 @@ const DAMAGE_FROM: Record<string, string | null> = {
   other: null,
 };
 
-/** The kicker, title and summary of a window with no test: what opened it. */
+/** The kicker, title and summary of a window with no test: what opened it, or failing that the engine's own words for it. */
 function windowHead(
   state: GameState,
-  trigger: Trigger | undefined,
+  prompt: Prompt,
 ): Pick<NowData, "kicker" | "title" | "summary"> {
+  const trigger = prompt.trigger;
   const name = (id: string) => rogueBadge(rogueById(state, id)).name;
   switch (trigger?.kind) {
     case "encounterDrawn": {
@@ -371,14 +370,8 @@ function windowHead(
         summary: null,
       };
     }
-    case "startOfRound":
-      return {
-        kicker: [`Round ${state.round}`, "Refresh"],
-        title: "The round is starting",
-        summary: null,
-      };
     default:
-      return { kicker: [], title: "", summary: null };
+      return { kicker: [], title: prompt.message, summary: null };
   }
 }
 
@@ -472,7 +465,7 @@ function promptNow(scene: Scene, prompt: Prompt): NowData {
       boosts: boostRows(state, test),
     };
   }
-  return { ...shared, showing: "window", ...windowHead(state, trigger) };
+  return { ...shared, showing: "window", ...windowHead(state, prompt) };
 }
 
 /** The result of a test that has resolved, until it's put away. */

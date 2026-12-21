@@ -487,8 +487,8 @@ It always has the same parts, in the same places:
   - a location whose ability is resolving: its name and type;
   - a basic action's test (Pick a lock, Attack, Hide): its two dice, blank
     until rolled, then landing with their faces;
-  - a window with no card: the damage about to land, the move just made, the
-    round starting, as an icon.
+  - a window with no card: the damage about to land or the move just made, as
+    an icon.
 - **What this is**, beside the stage: a line in small capitals ("Spider's
   turn", "Spider · Pick a lock · Cell Block A", "Threat · Lydia's encounter"),
   the one thing to read in large type ("2 actions left", "Need 8", "Success",
