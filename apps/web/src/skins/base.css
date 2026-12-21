@@ -26,20 +26,24 @@ body,
    * The HUD's fixed regions. Every part has a set place and size, so nothing
    * moves when something else appears or goes, and nothing is measured.
    */
-  /* The hand's band along the bottom, measured up from the window's bottom edge. */
-  --r-band: 204px;
+  /*
+   * The hand's band along the bottom, measured up from the window's bottom
+   * edge: room for a card raised as ready and selected. The side columns rise
+   * above it only when the hand reaches under them (below).
+   */
+  --r-band: 216px;
   /* The hand's side margins, and its cards' widths: full size, and the least they shrink to before they overlap. */
   --r-hand-l: var(--r-edge);
   --r-hand-r: var(--r-edge);
   --r-card-max: 112px;
   --r-card-min: 96px;
-  /* The left column, above the band: the table (cards in play) on the character sheet. */
+  /* The left column: the table (cards in play) on the character sheet. */
   --r-left-w: 250px;
   --r-tile-h: 56px;
   --r-table-h: calc(2 * var(--r-tile-h) + 6px);
   --r-sheet-h: 172px;
   --r-left-h: calc(var(--r-table-h) + 8px + var(--r-sheet-h));
-  /* The right column, above the band: the other rogues on the turn controls. */
+  /* The right column: the other rogues on the turn controls. */
   --r-right-w: 212px;
   --r-button-h: 44px;
   --r-controls-h: calc(3 * var(--r-button-h) + 2 * 8px);
@@ -598,13 +602,14 @@ body,
 }
 
 /*
- * The left column, in the gutter above the hand's band: the table (cards in
+ * The left column, beside the hand or above its band: the table (cards in
  * play) on the character sheet. Both have fixed sizes, so the table gaining or
  * losing a card, or the sheet changing rogue, moves nothing.
  */
 .r-corner {
   left: var(--r-edge);
-  bottom: var(--r-band);
+  bottom: var(--r-left-b);
+  transition: bottom 200ms ease;
   width: var(--r-left-w);
   height: var(--r-left-h);
   display: flex;
@@ -686,10 +691,17 @@ body,
   outline-style: solid;
 }
 
-/* The right column, in the gutter above the hand's band: the other rogues on the turn controls. */
+/* The right column, beside the hand or above its band: the other rogues on the turn controls. */
 .r-other {
   right: var(--r-edge);
-  bottom: calc(var(--r-band) + var(--r-controls-h) + 8px + var(--i, 0) * (var(--r-other-h) + 8px));
+  bottom: calc(
+    var(--r-right-b) +
+    var(--r-controls-h) +
+    8px +
+    var(--i, 0) *
+    (var(--r-other-h) + 8px)
+  );
+  transition: bottom 200ms ease;
   box-sizing: border-box;
   width: var(--r-right-w);
   height: var(--r-other-h);
@@ -703,7 +715,8 @@ body,
 /* Menu, Draw and End turn, always all three, in a column of fixed width. */
 .r-controls {
   right: var(--r-edge);
-  bottom: var(--r-band);
+  bottom: var(--r-right-b);
+  transition: bottom 200ms ease;
   width: var(--r-right-w);
   display: flex;
   flex-direction: column;
@@ -735,6 +748,7 @@ body,
  * drift to the edges. Every number here comes from the window's size and the
  * number of cards (`--n`), never from measuring anything on screen.
  */
+.r-hud,
 .r-hand {
   --gap: 8px;
   --avail: min(100vw - var(--r-hand-l) - var(--r-hand-r), 100vh * 16 / 9 - 2 * var(--r-edge));
@@ -749,11 +763,42 @@ body,
   --step: min(var(--c) + var(--gap), (var(--avail) - var(--c)) / max(1, var(--n) - 1));
   --w: calc(var(--c) + (var(--n) - 1) * var(--step));
   --hand-x: clamp(var(--r-hand-l), 50vw - var(--w) / 2, 100vw - var(--r-hand-r) - var(--w));
+}
+/*
+ * Each side column sits at the bottom edge while the hand fits between the
+ * columns, and rises above the band once the hand reaches under it. Both come
+ * from the card count, as the hand does: how far the hand runs past the
+ * column's inner edge, scaled up and clamped, gives all or nothing.
+ */
+.r-hud {
+  --r-left-b: calc(
+    var(--r-edge) +
+    clamp(
+      0px,
+      (var(--r-edge) + var(--r-left-w) + var(--gap) - var(--hand-x)) *
+      1000,
+      var(--r-band) -
+      var(--r-edge)
+    )
+  );
+  --r-right-b: calc(
+    var(--r-edge) +
+    clamp(
+      0px,
+      (var(--hand-x) + var(--w) - (100vw - var(--r-edge) - var(--r-right-w) - var(--gap))) *
+      1000,
+      var(--r-band) -
+      var(--r-edge)
+    )
+  );
+}
+/* A blocked card sinks 10px (below), to the side columns' bottom edge. */
+.r-hand {
   --card-w: var(--c);
   left: var(--hand-x);
   width: var(--w);
-  bottom: 12px;
-  height: calc(var(--r-band) - 16px);
+  bottom: calc(var(--r-edge) + 10px);
+  height: calc(var(--r-band) - var(--r-edge) - 10px);
   z-index: 19;
   display: flex;
   align-items: flex-end;

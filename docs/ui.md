@@ -72,26 +72,26 @@ with the window, so wide screens give the map more room, not the HUD.
 Every part of the HUD has a fixed place and size, set by layout tokens in the
 skin layer (`--r-band`, `--r-left-w` and the rest in `skins/base.css`). Nothing
 is measured on screen: no part's size depends on what another part holds, so
-nothing moves when something appears, goes or changes.
+nothing moves when something appears, goes or changes. The one exception is the
+side columns' height, which follows the number of cards in hand (below).
 
 | Element | Landscape | Portrait |
 |---|---|---|
 | Round, phase, active rogue, actions left | Top left (250 × 60px) | Top, full width |
 | Recent (the last few events) | Top left, under the round status (300px wide) | Hidden |
 | Alarm meter with its thresholds | Top right | Under the round line |
-| Hand | The band along the bottom (204px tall), the full width of the window less 16px margins | Bottom, full width, above the turn controls |
-| Active rogue's cards in play (the table) | Left column, above the band: 250 × 118px | Above the character sheet |
+| Hand | The band along the bottom (216px tall), the full width of the window less 16px margins; cards rest 26px above the bottom edge | Bottom, full width, above the turn controls |
+| Active rogue's cards in play (the table) | Left column, at the bottom beside the hand, or above the band: 250 × 118px | Above the character sheet |
 | Active rogue: health, gear, stats, ability | Left column, under the table: 250 × 172px | A row above the hand |
 | Other rogues | Right column, above the turn controls: 212 × 36px each | Top right, under the Alarm |
-| Menu, Draw and End turn | Right column, above the band: three 44px buttons stacked in a column 212px wide | Bottom, a row |
+| Menu, Draw and End turn | Right column, at the bottom beside the hand, or above the band: three 44px buttons stacked in a column 212px wide | Bottom, a row |
 | Resolution panel | Above the band, centred between the columns | Above the hand |
 | Location or card menu | Next to the location, or above the band | A sheet from the bottom |
 | Game menu | Centre, over everything | Centre, over everything |
 | Online notice (only when something failed) | Top centre | Top centre |
 
-**The hand** has the bottom band to itself, so its cards have nearly the whole
-width of the window. It never scrolls, and its layout comes from the window's
-width and the number of cards alone:
+**The hand** can use nearly the whole width of the window. It never scrolls,
+and its layout comes from the window's width and the number of cards alone:
 
 - Cards are full size (112px wide) when they fit, with 8px between them.
 - When they don't fit, they shrink, down to 96px wide.
@@ -103,6 +103,13 @@ width and the number of cards alone:
 
 At 1024px wide, up to nine cards fit without overlapping, and eleven overlap by
 6px each; from 1280px wide, eleven fit without overlapping.
+
+**The side columns sit beside the hand while it fits between them,** at the
+bottom edge, and rise above its band only once the hand reaches under one. Each
+column decides for itself, from the same card count and window width as the hand
+(`--r-left-b` and `--r-right-b`), and slides there in 200ms, so a draw that
+pushes the hand under a column shows the column making room. At 1920px wide eleven
+full-size cards fit between them; at 1280px, six do.
 
 **The left column** holds the table above the character sheet. The table has
 room for two rows of two tiles. With more than four cards in play, each tile

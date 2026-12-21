@@ -272,16 +272,24 @@ function Hand({ scene, rogue }: { scene: Scene; rogue: RogueState }) {
 /**
  * Every part of the HUD has a fixed place and size, set in the skin layer
  * (`skins/base.css`): the hand along the bottom, the rogue on screen's table and
- * sheet in the left gutter above it, the other rogues and the turn controls in
- * the right gutter. Nothing is measured, so nothing moves when something else
- * appears or goes.
+ * sheet in the left column, the other rogues and the turn controls in the right
+ * column. The columns sit beside the hand, and rise above it only when the hand
+ * has too many cards to fit between them, which the skin works out from the card
+ * count (`--n`). Nothing is measured.
  */
 export function Hud() {
   const scene = useScene();
   const focus = viewedRogue(scene.state, scene.ui.viewRogue, scene.seat);
   useRefusal();
   return (
-    <div className="r-hud">
+    <div
+      className="r-hud"
+      style={
+        {
+          "--n": focus?.status === "active" ? Math.max(1, focus.hand.length) : 1,
+        } as React.CSSProperties
+      }
+    >
       <div className="r-topleft">
         <StatusView status={statusData(scene)} onLongPress={() => useUi.getState().toggleDebug()} />
         <Recent />
