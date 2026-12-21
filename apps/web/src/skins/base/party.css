@@ -103,7 +103,7 @@
   font-size: 11.5px;
   color: var(--r-muted);
 }
-/* A seat nobody holds: the game waits there, so it reads as a warning. */
+/* A seat nobody holds: no one can act for that rogue, so it reads as a warning. */
 .r-frame-open {
   padding: 0 5px;
   border-radius: 4px;

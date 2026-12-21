@@ -138,12 +138,13 @@ How it works is in "Online play" in [docs/tech-stack.md](docs/tech-stack.md).
 - **Good faith about hidden information.** Players only look at what the UI
   shows: they don't open the console or read network traffic. Clients may hold
   the whole game; the UI must show each player only what they should see.
-- **A player acts only for the rogues they hold.** A seat is a rogue, with one
-  holder at most; a player holds any number, and the room says who holds what.
-  The game store's state offers only the options of the rogues the player
-  holds (`seats` beside it), and the screen shows the hand of one of them.
-  Build new controls from that state, so they follow the seats without knowing
-  about them.
+- **A player acts only for the rogues they hold.** A seat is a rogue. Seats
+  are shared and permissive: a player holds any number, several players or
+  devices can hold the same one, and the room never decides who holds what. It
+  passes on who sits where and takes whichever command arrives first. The game
+  store's state offers only the options of the rogues the player holds (`seats`
+  beside it), and the screen shows the hand of one of them. Build new controls
+  from that state, so they follow the seats without knowing about them.
 - **The rogue on screen is decided in one place** (`ui/handOver.ts`, by
   `viewedRogue`), and a change from one rogue to another is a hand-over that a
   view presents (`view/HandOver.tsx`). Never switch the hand on screen any
@@ -154,9 +155,8 @@ How it works is in "Online play" in [docs/tech-stack.md](docs/tech-stack.md).
   timing to settle. With no heartbeat, nothing claims a connection: only a known
   failure (the connection closed, a send failed) shows, as offline, until an
   event reconnects it (network back, tab shown, the player's Reconnect).
-- Every change applies locally at once; a command or a seat claim that loses a
-  race (the first to arrive wins) is corrected silently from what the room
-  sends.
+- Every change applies locally at once; a command that loses a race is
+  corrected silently from the room's log.
 
 ## Constraints
 

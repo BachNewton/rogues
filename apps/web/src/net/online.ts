@@ -48,10 +48,7 @@ export interface OnlineStore {
   connection: Connection;
   /** The name this player goes by, kept on the device for every room; "" until they give one. */
   name: string;
-  /**
-   * The rogues this tab plays; none while spectating, or before choosing. A
-   * change shows here at once, and the room's word on who holds what replaces it.
-   */
+  /** The rogues this tab plays; none while spectating, or before choosing. Others may hold the same ones. */
   seats: RogueId[];
   /** Whether this player has chosen, in this room, seats or to spectate. */
   chosen: boolean;
@@ -95,12 +92,10 @@ interface Held {
 }
 
 /**
- * Per tab and per room: what the tab held there, so a reload of the tab takes
+ * Per tab and per room: what the tab held there, so a reload of the tab holds
  * the same seats again. A link opened anywhere else starts with none.
  */
 const HELD_KEY = "rogues.held.v1:";
-/** Per tab: a name for the tab itself, so the room can tell its new connection from a stranger's. */
-const TAB_KEY = "rogues.tab.v1";
 
 function savedHeld(room: RoomCode): Held | null {
   try {
@@ -114,23 +109,6 @@ function savedHeld(room: RoomCode): Held | null {
   } catch {
     return null;
   }
-}
-
-let tab: string | null = null;
-
-function tabId(): string {
-  if (tab) return tab;
-  try {
-    tab = sessionStorage.getItem(TAB_KEY);
-    if (!tab) {
-      tab = crypto.randomUUID();
-      sessionStorage.setItem(TAB_KEY, tab);
-    }
-  } catch {
-    // Storage unavailable: the name lasts until the page closes.
-    tab = crypto.randomUUID();
-  }
-  return tab;
 }
 
 let socket: WebSocket | null = null;
@@ -173,7 +151,7 @@ function remember(): void {
 
 function hello(have: number | null, epoch: number | null): void {
   const { name, seats, chosen } = useOnline.getState();
-  send({ type: "hello", have, epoch, name, tab: tabId(), seats, chosen, build: BUILD.commit });
+  send({ type: "hello", have, epoch, name, seats, chosen, build: BUILD.commit });
 }
 
 /** The seats this tab holds changed: keep them for a reload, and offer the game their options. */
@@ -213,19 +191,9 @@ function applyRemote(game: Game, command: Command): void {
 
 function receive(message: ServerMessage): void {
   switch (message.type) {
-    case "presence": {
-      // The room's word on who holds what: this tab's seats are what it says they are.
-      const seats = message.players.find((p) => p.id === message.you)?.seats ?? [];
-      const mine = useOnline.getState().seats;
-      const same = seats.length === mine.length && seats.every((seat) => mine.includes(seat));
-      useOnline.setState({
-        players: message.players,
-        me: message.you,
-        ...(same ? {} : { seats }),
-      });
-      if (!same) seatsChanged();
+    case "presence":
+      useOnline.setState({ players: message.players, me: message.you });
       return;
-    }
     case "game":
       log = { epoch: message.epoch, setup: message.setup, commands: message.commands };
       caughtUp();
@@ -363,30 +331,19 @@ export function reconnect(): void {
 }
 
 /**
- * Holds exactly these seats from now on; none is spectating. It shows here at
- * once. Each seat taken names who held it, and the room hands it over only if
- * they still do: its answer says what this tab holds, whatever it asked for.
+ * Holds exactly these seats from now on; none is spectating. Seats are shared,
+ * so this takes nothing from anyone: the room only passes it on.
  */
 export function holdSeats(next: readonly RogueId[]): void {
-  const { seats, players, me, name } = useOnline.getState();
-  const take = next
-    .filter((seat) => !seats.includes(seat))
-    .map((seat) => ({
-      seat,
-      from: players.find((p) => p.id !== me && p.seats.includes(seat))?.id ?? null,
-    }));
-  const release = seats.filter((seat) => !next.includes(seat));
+  const { players, me, name } = useOnline.getState();
+  const seats = [...next];
   useOnline.setState({
-    seats: [...next],
+    seats,
     chosen: true,
-    players: players.map((p) =>
-      p.id === me
-        ? { ...p, name, seats: [...next], chosen: true }
-        : { ...p, seats: p.seats.filter((seat) => !next.includes(seat)) },
-    ),
+    players: players.map((p) => (p.id === me ? { ...p, name, seats, chosen: true } : p)),
   });
   seatsChanged();
-  send({ type: "seats", name, take, release });
+  send({ type: "seats", name, seats });
 }
 
 /** The name this player goes by, kept on the device. The room hears it from `announceName`. */

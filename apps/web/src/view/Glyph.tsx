@@ -151,7 +151,7 @@ const PATHS = {
       <path d="M2 21c0-4 2.9-7 6.5-7s6.5 3 6.5 7M19 7.5v7M15.5 11h7" {...STROKE} />
     </>
   ),
-  /** The player who holds a rogue's seat: a figure. */
+  /** The players who hold a rogue's seat: a figure. */
   player: (
     <>
       <circle cx="12" cy="7.5" r="3.8" {...STROKE} />

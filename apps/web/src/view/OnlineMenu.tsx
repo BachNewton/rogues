@@ -110,9 +110,10 @@ export function JoinList() {
 
 /**
  * Who plays which rogue in this room. Each rogue is a toggle: pressing it takes
- * the seat, from whoever holds it, or lets it go. A player may hold several, or
- * none and watch. The room decides who holds what, so a seat two players take
- * at once goes to the first.
+ * the seat or lets it go. A player may hold several, or none and watch. Seats
+ * are shared, so taking one takes it from nobody: each rogue lists everyone who
+ * holds them, and a player who wants to leave a rogue to someone else lets go
+ * of it here.
  */
 export function Players() {
   const rogues = useGame((s) => s.state.rogues);
@@ -170,7 +171,11 @@ export function Players() {
           <div className="r-system-scroll r-online-list">
             {rogues.map((r) => {
               const mine = seats.includes(r.id);
-              const holder = others.find((p) => p.seats.includes(r.id));
+              const holders = [
+                ...(mine ? ["You"] : []),
+                ...others.filter((p) => p.seats.includes(r.id)).map(playerName),
+              ];
+              const who = holders.length > 0 ? holders.join(", ") : "No player";
               return (
                 <button
                   key={r.id}
@@ -178,13 +183,7 @@ export function Players() {
                   role="switch"
                   className="r-option r-seat"
                   aria-checked={mine}
-                  aria-label={`${rogueName(r.defId)}: ${
-                    mine
-                      ? "you hold this seat"
-                      : holder
-                        ? `held by ${playerName(holder)}`
-                        : "no player"
-                  }`}
+                  aria-label={`${rogueName(r.defId)}: ${who}`}
                   data-selected={mine}
                   onClick={() => toggle(r.id)}
                 >
@@ -194,9 +193,7 @@ export function Players() {
                     </span>
                     <RogueName who={rogueBadge(r)} />
                   </span>
-                  <span className="r-option-side">
-                    {mine ? "You" : holder ? playerName(holder) : "No player"}
-                  </span>
+                  <span className="r-option-side">{who}</span>
                 </button>
               );
             })}

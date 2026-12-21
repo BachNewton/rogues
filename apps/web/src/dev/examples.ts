@@ -1058,6 +1058,13 @@ const PARTY: Example[] = [
     online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
   },
   {
+    name: "shared-seat",
+    about: "Holding both rogues while Sarah holds Lydia too: seats are shared",
+    setup: quiet(),
+    steps: [],
+    online: { seats: ["spider", "lydia"], players: [{ name: "Sarah", seats: ["lydia"] }] },
+  },
+  {
     name: "open-seat",
     about: "Holding Spider; nobody plays Lydia, so her frame says the seat is open",
     setup: quiet(),

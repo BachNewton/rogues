@@ -518,10 +518,12 @@ rogue who dies or escapes keeps their frame, faded, so nothing in it ever moves.
 Each frame (`view/Party.tsx`) shows:
 
 - the rogue's token and name, then who plays them: **You** on a seat the
-  player holds, the other player's name (an icon, with the name in its tooltip,
-  when the name is long), or **No player**, in the danger colour, on a seat
-  nobody holds, where the game waits until someone takes it. A player who holds
-  every rogue sees none of these: there is nothing to tell apart;
+  player holds, and the name of anyone else who holds it (a count, with the
+  names in the tooltip, when several do or the name is long). Seats are shared,
+  so a frame can show both: a rogue the player holds that a friend has taken
+  too. On a seat nobody holds, **No player**, in the danger colour: no one can
+  act for that rogue until someone takes the seat. A player alone in a game,
+  holding every rogue, sees none of these: there is nothing to tell apart;
 - status marks at the right: hidden (an eye struck through), each injury in
   play (a bandage in the danger colour, named in its tooltip: Sprained Ankle),
   and Barlo travelling with them;
@@ -592,7 +594,7 @@ name over two choices. Up and down move between them and confirm picks one.
 
 - **New game** makes a game and goes to it, with its maker holding every rogue.
   A game is always in a room: one player holding every rogue is how it's played
-  alone, and a friend who joins takes some of them.
+  alone, and a friend who joins takes the rogues they'll play.
 - **Join a game** lists the games to join, each on two lines: its room code and
   rogues, then its round, when it was last played, who is in it and which
   rogues nobody plays ("Alex as Spider · Lydia open", "Sarah spectating", "Tom
@@ -624,16 +626,23 @@ reopens it to choose differently.
 
 - **Players and seats.** The room's code, with **Copy invite link** (the
   game's address), and the player's name, kept on the device for every game and
-  optional. Then a toggle per rogue, with who holds it ("You", a name, "No
-  player"): pressing one takes that seat, from whoever holds it, or lets it go.
-  The menu stays open, so a player can take several. **Hold all** takes every
+  optional. Then a toggle per rogue, with everyone who holds it ("You", "You,
+  Sarah", "Alex", "No player"): pressing one takes that seat or lets it go. The
+  menu stays open, so a player can take several. **Hold all** takes every
   rogue, and **Spectate** lets them all go, to watch. Anyone can change what
   they hold at any time. Whoever else is watching or still choosing is listed
-  under the rogues. A player acts for every rogue they hold, and only for
-  those: the map, cards, Draw, End turn and the Resolution panel offer nothing
-  else. On a test or window of a rogue someone else holds, the panel shows
-  what's happening with nothing to press. A player who holds none watches
-  whoever is acting, with no actions.
+  under the rogues.
+
+  Seats are shared: several players, or one player's several devices, can hold
+  the same rogue, and whoever acts for them first, acts. Taking a seat takes it
+  from nobody, so a host whose friend has taken Lydia still holds her too,
+  until the host lets go of her here.
+
+  A player acts for every rogue they hold, and only for those: the map, cards,
+  Draw, End turn and the Resolution panel offer nothing else. On a test or
+  window of a rogue they don't hold, the panel shows what's happening with
+  nothing to press. A player who holds none watches whoever is acting, with no
+  actions.
 - **Report a bug or give feedback.** A form with a choice of Bug or Feedback
   and a text area for what happened. **Save report** downloads
   `rogues-report-<YYYY-MM-DD-HHmm>.json` to the player's computer, which they

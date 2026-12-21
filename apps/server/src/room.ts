@@ -4,10 +4,9 @@
  * order, and relays each one to every connection. It never runs the engine (see
  * `protocol.ts`).
  *
- * The room also says who holds each seat. A seat has one holder at most: a
- * player takes one by naming who they saw holding it, and gets it only if that
- * is still so. A seat whose holder's connection closes is nobody's until
- * someone takes it.
+ * The room also passes on who plays which rogue. It never decides it: seats are
+ * shared, so any number of connections may hold the same rogue, and the room
+ * accepts any rogue's command from anyone.
  *
  * Connections use the WebSocket Hibernation API, so a room nobody is acting in
  * costs no compute. Everything a connection needs to keep (its name and seats)
@@ -19,7 +18,6 @@ import { DurableObject } from "cloudflare:workers";
 import type { Command, GameSetup, RogueId } from "@rogues/engine";
 import {
   CLOSE_NO_ROOM,
-  CLOSE_REPLACED,
   type ClientMessage,
   type GameStatus,
   type HostRequest,
@@ -29,14 +27,6 @@ import {
   type ServerMessage,
 } from "./protocol.ts";
 import type { Env } from "./worker.ts";
-
-/** What a connection keeps in its attachment: the player everyone sees, and what only the room needs. */
-interface Connection extends Player {
-  /** The browser tab it came from, as its hello named it; "" until then. */
-  tab: string;
-  /** A newer connection from the same tab took its place: it is closing, and no longer counts. */
-  replaced: boolean;
-}
 
 function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
@@ -101,16 +91,14 @@ export class Room extends DurableObject<Env> {
       server.close(CLOSE_NO_ROOM, "No such room");
       return new Response(null, { status: 101, webSocket: client });
     }
-    const connection: Connection = {
+    const player: Player = {
       id: crypto.randomUUID(),
       name: "",
       seats: [],
       chosen: false,
       build: "",
-      tab: "",
-      replaced: false,
     };
-    server.serializeAttachment(connection);
+    server.serializeAttachment(player);
     this.ctx.acceptWebSocket(server);
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -126,19 +114,13 @@ export class Room extends DurableObject<Env> {
     }
     switch (message.type) {
       case "hello": {
-        const tab = typeof message.tab === "string" ? message.tab : "";
-        if (tab !== "") this.replace(ws, tab);
-        // The seats the tab held before, where nobody holds them now.
-        const held = this.holders(ws);
-        const seats = strings(message.seats).filter((seat) => !held.has(seat));
         ws.serializeAttachment({
-          ...this.connection(ws),
+          ...this.player(ws),
           name: String(message.name ?? ""),
-          seats: this.inSeatOrder(seats),
+          seats: this.inSeatOrder(strings(message.seats)),
           chosen: message.chosen === true,
           build: String(message.build ?? ""),
-          tab,
-        } satisfies Connection);
+        } satisfies Player);
         const { have } = message;
         if (message.epoch === meta.epoch && have !== null && have <= this.length) {
           this.send(ws, {
@@ -154,38 +136,20 @@ export class Room extends DurableObject<Env> {
         return;
       }
       case "seats": {
-        const me = this.connection(ws);
-        const release = strings(message.release);
-        const seats = me.seats.filter((seat) => !release.includes(seat));
-        const held = this.holders(ws);
-        for (const claim of Array.isArray(message.take) ? message.take : []) {
-          const holder = held.get(claim.seat);
-          // Someone else got there first: the seat is no longer whose the player saw it was.
-          if ((holder ? this.connection(holder).id : null) !== (claim.from ?? null)) continue;
-          if (holder) {
-            const loser = this.connection(holder);
-            holder.serializeAttachment({
-              ...loser,
-              seats: loser.seats.filter((seat) => seat !== claim.seat),
-            } satisfies Connection);
-            held.delete(claim.seat);
-          }
-          seats.push(claim.seat);
-        }
         ws.serializeAttachment({
-          ...me,
+          ...this.player(ws),
           name: String(message.name ?? ""),
-          seats: this.inSeatOrder(seats),
+          seats: this.inSeatOrder(strings(message.seats)),
           chosen: true,
-        } satisfies Connection);
+        } satisfies Player);
         await this.presenceChanged();
         return;
       }
       case "name": {
-        const me = this.connection(ws);
+        const me = this.player(ws);
         const name = String(message.name ?? "");
         if (name === me.name) return;
-        ws.serializeAttachment({ ...me, name } satisfies Connection);
+        ws.serializeAttachment({ ...me, name } satisfies Player);
         await this.presenceChanged();
         return;
       }
@@ -227,16 +191,6 @@ export class Room extends DurableObject<Env> {
         meta.epoch += 1;
         this.saveMeta();
         this.broadcast(this.wholeGame(meta));
-        // A seat is a rogue of the game: one the new game doesn't have is nobody's.
-        let dropped = false;
-        for (const other of this.sockets()) {
-          const connection = this.connection(other);
-          const seats = this.inSeatOrder(connection.seats);
-          if (seats.length === connection.seats.length) continue;
-          other.serializeAttachment({ ...connection, seats } satisfies Connection);
-          dropped = true;
-        }
-        if (dropped) this.announce();
         await this.statusChanged(message.status);
         return;
       }
@@ -283,8 +237,8 @@ export class Room extends DurableObject<Env> {
    * A connection's attachment. One in another shape (a connection an older
    * build of the room accepted) reads as a player still choosing, holding nothing.
    */
-  private connection(ws: WebSocket): Connection {
-    const kept = (ws.deserializeAttachment() ?? {}) as Partial<Connection>;
+  private player(ws: WebSocket): Player {
+    const kept = (ws.deserializeAttachment() ?? {}) as Partial<Player>;
     const current = Array.isArray(kept.seats);
     return {
       id: String(kept.id ?? ""),
@@ -292,53 +246,21 @@ export class Room extends DurableObject<Env> {
       seats: strings(kept.seats),
       chosen: current && kept.chosen === true,
       build: String(kept.build ?? ""),
-      tab: String(kept.tab ?? ""),
-      replaced: kept.replaced === true,
     };
   }
 
-  /** The open connections, leaving out one that is closing and any that a newer one replaced. */
+  /** The open connections, leaving out one that is closing. */
   private sockets(leaving?: WebSocket): WebSocket[] {
-    return this.ctx.getWebSockets().filter((ws) => ws !== leaving && !this.connection(ws).replaced);
+    return this.ctx.getWebSockets().filter((ws) => ws !== leaving);
   }
 
   private players(leaving?: WebSocket): Player[] {
-    return this.sockets(leaving).map((ws) => {
-      const { id, name, seats, chosen, build } = this.connection(ws);
-      return { id, name, seats, chosen, build };
-    });
-  }
-
-  /** Who holds each seat that is held, leaving out `me`. */
-  private holders(me: WebSocket): Map<RogueId, WebSocket> {
-    const held = new Map<RogueId, WebSocket>();
-    for (const ws of this.sockets(me)) {
-      for (const seat of this.connection(ws).seats) held.set(seat, ws);
-    }
-    return held;
+    return this.sockets(leaving).map((ws) => this.player(ws));
   }
 
   /** These seats, each once, as the game orders its rogues; anything that isn't one of them is dropped. */
   private inSeatOrder(seats: RogueId[]): RogueId[] {
     return (this.meta?.setup.rogues ?? []).filter((rogue) => seats.includes(rogue));
-  }
-
-  /**
-   * A tab that connects again takes the place of its older connection. That one
-   * may be dead without the room knowing (nothing checks), and would otherwise
-   * keep the tab's seats from it.
-   */
-  private replace(ws: WebSocket, tab: string): void {
-    for (const other of this.sockets(ws)) {
-      const connection = this.connection(other);
-      if (connection.tab !== tab) continue;
-      other.serializeAttachment({ ...connection, seats: [], replaced: true } satisfies Connection);
-      try {
-        other.close(CLOSE_REPLACED, "Replaced by a newer connection from the same tab");
-      } catch {
-        // Already closed.
-      }
-    }
   }
 
   private send(ws: WebSocket, message: ServerMessage): void {
@@ -357,7 +279,7 @@ export class Room extends DurableObject<Env> {
   private announce(leaving?: WebSocket): void {
     const players = this.players(leaving);
     for (const ws of this.sockets(leaving)) {
-      this.send(ws, { type: "presence", players, you: this.connection(ws).id });
+      this.send(ws, { type: "presence", players, you: this.player(ws).id });
     }
   }
 

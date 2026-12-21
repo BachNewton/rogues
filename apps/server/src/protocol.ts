@@ -12,9 +12,10 @@
  * command only when both still match: the first command to arrive wins, and a
  * client whose command lost corrects itself from the commands it receives.
  *
- * The room also says who plays each rogue. A seat has one holder at most, a
- * player may hold several, and the same rule settles a race for one: the first
- * claim to arrive wins.
+ * The room also passes on who plays each rogue. Seats are shared: a player may
+ * hold several rogues, and several players (or one player's several devices)
+ * may hold the same one. The room doesn't decide who holds what. It accepts
+ * any rogue's command from anyone, and the first to arrive wins.
  */
 import type { Command, GameSetup, RogueId } from "@rogues/engine";
 
@@ -36,8 +37,6 @@ export interface GameStatus {
 
 /** A WebSocket close code: the room code names no room. Nothing will ever answer there. */
 export const CLOSE_NO_ROOM = 4404;
-/** A WebSocket close code: the same tab connected again, and that connection took this one's place. */
-export const CLOSE_REPLACED = 4409;
 
 /** One connection to a room: a browser tab, holding seats or spectating. */
 export interface Player {
@@ -46,20 +45,14 @@ export interface Player {
   /** The name the player gave themselves; "" until they give one. */
   name: string;
   /**
-   * The rogues this player plays; none while spectating. A seat has one holder
-   * at most: the room hands it over, so no two players ever list the same one.
+   * The rogues this player plays; none while spectating. Seats are never
+   * exclusive: any number of players may list the same rogue.
    */
   seats: RogueId[];
   /** Whether the player has chosen seats or to spectate; until then they are choosing. */
   chosen: boolean;
   /** The build commit the player's client runs. */
   build: string;
-}
-
-/** A seat a player takes, and who they saw holding it (a connection's id; null: nobody). */
-export interface SeatClaim {
-  seat: RogueId;
-  from: string | null;
 }
 
 /** A room as the list of games shows it. */
@@ -93,28 +86,20 @@ export type ClientMessage =
   /**
    * The first message on every connection. `have` is how many commands of
    * `epoch` the client already has (null for none), so the room sends only the
-   * rest. `tab` names the browser tab for as long as it lives: a connection
-   * from a tab replaces any older one from it. `seats` are the seats the tab
-   * held before (after a reload, or a dropped connection): the room gives back
-   * those nobody holds.
+   * rest. `seats` are the seats the tab chose before (after a reload, or a
+   * dropped connection).
    */
   | {
       type: "hello";
       have: number | null;
       epoch: number | null;
       name: string;
-      tab: string;
       seats: RogueId[];
       chosen: boolean;
       build: string;
     }
-  /**
-   * The player changes the seats they hold, under this name; taking and
-   * releasing nothing is choosing to spectate. Each seat taken names who the
-   * player saw holding it, and the room hands it over only if that is still so:
-   * the first to take a seat wins, and a late claim is dropped.
-   */
-  | { type: "seats"; name: string; take: SeatClaim[]; release: RogueId[] }
+  /** The player holds exactly these seats from now on, under this name; none is choosing to spectate. */
+  | { type: "seats"; name: string; seats: RogueId[] }
   /** The player changed their name. */
   | { type: "name"; name: string }
   /** A command made against a log of `n` commands: it becomes command `n`. */

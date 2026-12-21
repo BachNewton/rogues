@@ -341,23 +341,22 @@ as it was.
   connection that dies without the browser noticing goes unnoticed until the
   browser closes it or a send fails.
 - **Seats.** A seat is a rogue. A player holds any number of them: all of them
-  to play alone, some to share the game, none to watch. A seat has one holder at
-  most, and the room says who: taking a seat takes it from whoever held it, so a
-  friend who joins and takes Lydia leaves the host with Spider. A claim names who
-  the player saw holding the seat, and the room hands it over only if that is
-  still so: two players taking one seat at once is a race like any other, the
-  first to arrive wins, and the other is dropped. A seat whose holder's
-  connection closes is nobody's, and the game waits there until someone takes
-  it. Making a game seats its maker as every rogue. Anyone else starts with
-  none, and others see them as choosing a seat until they take one or choose to
-  watch (`chosen` in the protocol).
+  to play alone, some to share the game, none to watch. Seats are shared and
+  permissive: any number of players, or one player's several devices, can hold
+  the same rogue, and taking a seat takes it from nobody. The room doesn't
+  decide who holds what. It passes on who sits where and accepts any rogue's
+  command from anyone (good faith), so when two holders of one rogue act at
+  once, the first command to arrive wins like any other race. Someone playing
+  on a tablet and a laptop holds their rogues on both, and the game takes
+  whichever acts first. A player who means to leave a rogue to a friend lets go
+  of it themselves. A rogue nobody holds has nobody to act for them, and their
+  party frame says so. Making a game seats its maker as every rogue. Anyone
+  else starts with none, and others see them as choosing a seat until they
+  take one or choose to watch (`chosen` in the protocol).
 - **A tab keeps its seats.** A tab remembers what it held in each room for its
-  own session (sessionStorage, by room code), and asks for it again on
-  connecting: after a reload or a dropped connection it gets back the seats
-  nobody has taken since. The same address opened anywhere else starts with
-  none. A tab also names itself to the room, so its new connection takes the
-  place of an older one from the same tab that died without the room noticing,
-  which would otherwise keep the tab's seats from it.
+  own session (sessionStorage, by room code) and holds it again on connecting,
+  after a reload or a dropped connection. The same address opened anywhere else
+  starts with none.
 - **Names.** Players name themselves (the one thing kept in localStorage, for
   every game), and the room passes names and seats on, so everyone sees who
   plays whom. A name is optional: a player without one is "Someone".
@@ -365,8 +364,7 @@ as it was.
   only those rogues' options (`snapshot` in `game/store.ts`, from the link's
   `seats` in `net/online.ts`), so the map, the cards, the turn controls, the
   Resolution panel and the keyboard all follow them, and a player who holds none
-  can't act. The room only reports who holds what and accepts any rogue's
-  command (good faith).
+  can't act.
 - **The rogue on screen** is always one the player holds: the one a window, test
   or choice asks, else the one acting, else the one shown last (`viewedRogue` in
   `game/describe.ts`). A player who holds none watches whoever is asked or
