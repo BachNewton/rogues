@@ -18,7 +18,7 @@
   border-radius: var(--r-card-radius);
   background: none;
   cursor: pointer;
-  transition: transform 120ms ease;
+  transition: transform calc(120 * var(--r-ms)) ease;
 }
 .r-pile:hover {
   transform: translateY(-4px);
@@ -157,7 +157,7 @@
   display: flex;
   flex-direction: column;
   font-size: 13px;
-  animation: r-panel-in 180ms ease-out;
+  animation: r-panel-in calc(180 * var(--r-ms)) ease-out;
 }
 .r-viewer-head {
   flex: none;

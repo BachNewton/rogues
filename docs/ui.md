@@ -81,9 +81,10 @@ decides a rule itself.
 - **Animation communicates.** It's never required to understand something, and
   never there only for style. It reinforces and adds to what is happening on
   screen. It's tuned to be satisfying, and balanced so that a new player can
-  follow what happened and an experienced player isn't slowed down by it. It's
-  part of the game, so it doesn't turn off with the system's reduce-motion
-  setting.
+  follow what happened and an experienced player isn't slowed down by it. The
+  player sets its speed (Settings, in the game menu), and everything that
+  moves follows that one setting. It's part of the game, so it doesn't turn
+  off with the system's reduce-motion setting.
 
 ## Screen layout
 
@@ -1001,9 +1002,9 @@ Esc (Select on a gamepad, or the round's number on a touch screen) opens the gam
 everything, and the same key closes it. It opens even while a prompt is waiting
 for an answer: the prompt stays pending underneath, unchanged. While the menu
 is open, nothing else reaches the game: no map, band or "now" box. Up and
-down move through its items and confirm picks one. Its header (title and Close)
-never scrolls, nor a screen's footer (such as Refresh): only the content between
-them does, and never sideways. Its screens are a series of
+down move through its items and confirm picks one. Its header (the title, the
+report button and Close) never scrolls, nor a screen's footer (such as
+Refresh): only the content between them does, and never sideways. Its screens are a series of
 decisions, not a stack: back (Esc, Backspace, B), the header's **Close** and
 clicking outside all close the whole menu from any screen, and the player
 reopens it to choose differently.
@@ -1027,11 +1028,20 @@ reopens it to choose differently.
   window of a rogue they don't hold, the "now" box shows what's happening with
   nothing to press. A player who holds none watches whoever is acting, with no
   actions.
-- **Report a bug or give feedback.** A form with a choice of Bug or Feedback
-  and a text area for what happened. **Save report** downloads
-  `rogues-report-<YYYY-MM-DD-HHmm>.json` to the player's computer, which they
-  send to the engineer. There is no server: the file is made in the browser.
-  The text stays as a draft if the menu is closed before saving.
+- **Settings.** The player's own settings, one under another: each has its
+  name and its value on a line, its control under them, and a line on what it
+  does. They are kept on the device, like the player's name, and never sent
+  to the room, so each player has the game their own way. Up and down step
+  through them, and left and right change the one highlighted.
+  - **Animation speed**: a slider from 0.5× to 3× in steps of a quarter, 1×
+    as designed, with its value beside its name ("1.5×") and **Slower** and
+    **Faster** at its ends. Dragging changes it, as do left and right. It
+    takes effect at once: under the slider a small card goes back and forth
+    at the speed chosen, so it can be judged without leaving the menu. It sets
+    the speed of everything that moves: hovers and highlights, cards flying,
+    the hand-over, a room turning over, the dice, panels opening, and how long
+    a step that passes on a timer stays on screen. A step that waits for the
+    player still waits, whatever the speed.
 - **Credits.** How AI was used, and every artist whose work ships with the
   game (icons, illustrations, fonts, sounds), with the licence. Who made the
   game is on the title screen, so it isn't repeated here. Entries live in
@@ -1040,6 +1050,16 @@ reopens it to choose differently.
 
 A game with no room (a bug report loaded in dev) has neither Players and seats
 nor Leave game.
+
+**Reporting a bug or giving feedback** is the bug button in the menu's header,
+to the left of Close, on every screen of the menu but the report's own. Its
+name ("Report a bug or give feedback") is its tooltip. With a keyboard or
+gamepad, up from the menu's first item reaches it (and down from its last),
+and confirm presses it. It opens a form with a choice of Bug or Feedback and a
+text area for what happened. **Save report** downloads
+`rogues-report-<YYYY-MM-DD-HHmm>.json` to the player's computer, which they
+send to the engineer. There is no server: the file is made in the browser.
+The text stays as a draft if the menu is closed before saving.
 
 A report carries the player's text, the build it came from, the game's replay
 and what the screen was showing when the game menu was opened. How the engineer
@@ -1085,6 +1105,15 @@ without touching layout or logic.
 - **The look** is `apps/web/src/styles/look.css`: it sets every token and how
   each part looks. Colours, fonts, borders and shadows live there and nowhere
   else, and a change to how the game looks is a change to that file.
+- **Every duration goes through the animation speed.** A stylesheet never
+  names a time: a transition or animation lasts a number of `--r-ms`, one
+  millisecond of animation at the player's speed (`calc(200 * var(--r-ms))`),
+  which `.r-app` sets from `--r-speed`, the setting. A script's animation, and
+  any timer that exists for show (a refused card's reason, a timed step),
+  passes its duration through `scaled` (`ui/settings.ts`). A test fails when a
+  stylesheet or a script names a duration any other way. What is not
+  animation keeps its own time: how long a press is held, a gamepad's key
+  repeat, and the moment after the last step in which a press answers nothing.
 
 The look: dark slate surfaces with a faint light dot grid on the map, one blue
 accent for focus, rounded parts, weight rather than size for hierarchy, and

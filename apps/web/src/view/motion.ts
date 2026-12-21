@@ -3,8 +3,10 @@
  * where it was to where it went. Short (about 200ms) so it never slows play,
  * and never needed to follow the game: the screen is already in its new state
  * underneath, and the copy only travels over it. Part of the game, so it runs
- * whatever the system's reduce-motion setting.
+ * whatever the system's reduce-motion setting. Every duration here is as
+ * designed, and is played at the player's animation speed (`scaled`).
  */
+import { scaled } from "../ui/settings.ts";
 
 export const FLY_MS = 220;
 
@@ -74,7 +76,7 @@ export function flyFrom(el: Element | null | undefined, landings: Landing[]): vo
               { transform: "none", opacity: 1 },
               { transform: "translateY(-40px) scale(1.05)", opacity: 0 },
             ],
-            { duration: FLY_MS, easing: "ease-out" },
+            { duration: scaled(FLY_MS), easing: "ease-out" },
           )
           .finished.then(
             () => copy.remove(),
@@ -101,7 +103,7 @@ export function flyFrom(el: Element | null | undefined, landings: Landing[]): vo
               opacity: landing.fade ? 0 : 1,
             },
           ],
-          { duration: FLY_MS, easing: "cubic-bezier(0.3, 0.7, 0.4, 1)" },
+          { duration: scaled(FLY_MS), easing: "cubic-bezier(0.3, 0.7, 0.4, 1)" },
         )
         .finished.then(land, land);
     }),
@@ -118,7 +120,7 @@ export function snapBack(el: Element | null | undefined, from: { x: number; y: n
   const dy = from.y - (at.top + at.height / 2);
   copy
     .animate([{ transform: "rotate(-3deg)" }, { transform: `translate(${dx}px, ${dy}px)` }], {
-      duration: 160,
+      duration: scaled(160),
       easing: "ease-out",
     })
     .finished.then(
@@ -174,11 +176,11 @@ export function arriveFrom(
   copy
     .animate(
       [{ transform: "none" }, { transform: `translate(${dx}px, ${dy}px) scale(${scale})` }],
-      { duration: MOVE_MS, easing: "cubic-bezier(0.3, 0.7, 0.4, 1)" },
+      { duration: scaled(MOVE_MS), easing: "cubic-bezier(0.3, 0.7, 0.4, 1)" },
     )
     .finished.then(land, land);
   // A page that isn't being painted may never finish the animation: the target still appears.
-  setTimeout(land, MOVE_MS + 200);
+  setTimeout(land, scaled(MOVE_MS + 200));
 }
 
 /** A pile being shuffled: it shakes from side to side, once whatever is flying to it (`after` of them, in milliseconds) has landed. */
@@ -191,6 +193,6 @@ export function riffle(pile: Element | null | undefined, after = 0): void {
       { transform: "translateX(-3px) rotate(-2deg)" },
       { transform: "none" },
     ],
-    { duration: 420, delay: after, easing: "ease-in-out" },
+    { duration: scaled(420), delay: scaled(after), easing: "ease-in-out" },
   );
 }

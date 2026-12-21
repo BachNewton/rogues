@@ -19,6 +19,7 @@ import { useLayoutEffect, useRef } from "react";
 import { location, shownSide } from "../game/describe.ts";
 import { cellOptions } from "../game/options.ts";
 import { stepCell } from "../game/steps.ts";
+import { scaled } from "../ui/settings.ts";
 import { cardIcon, locationArt } from "./cardArt.ts";
 import { Glyph } from "./Glyph.tsx";
 import { classColours } from "./RogueBadge.tsx";
@@ -324,7 +325,7 @@ function useFlipOnReveal(ref: React.RefObject<HTMLElement | null>, faceUp: boole
         { transform: "perspective(900px) rotateY(-8deg)", offset: 0.75 },
         { transform: "perspective(900px) rotateY(0deg)" },
       ],
-      { duration: FLIP_MS, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" },
+      { duration: scaled(FLIP_MS), easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" },
     );
   }, [faceUp, ref]);
 }

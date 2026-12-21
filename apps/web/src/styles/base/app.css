@@ -9,6 +9,14 @@ body,
 }
 
 .r-app {
+  /*
+   * Animation speed, the player's setting, which the app writes here
+   * (`ui/settings.ts`). --r-ms is one millisecond of animation at that speed:
+   * every transition and animation in the stylesheets lasts a number of them,
+   * and none names a time any other way.
+   */
+  --r-speed: 1;
+  --r-ms: calc(1ms / var(--r-speed));
   position: fixed;
   inset: 0;
   font-family: var(--r-font);

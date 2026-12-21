@@ -1,6 +1,7 @@
 import { Game, toReplay } from "@rogues/engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
+import { useSettings } from "../ui/settings.ts";
 import { PLAYBACK_GUARD_MS, stepCell, stepHolds, stepIsFor, stepKind } from "./steps.ts";
 import { showCommand, sincePlayback, useGame } from "./store.ts";
 
@@ -78,6 +79,21 @@ describe("playing the rules' own steps back", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("passes a timed step sooner at a faster animation speed, and still holds the ones that wait", () => {
+    useSettings.getState().setAnimationSpeed(3);
+    choose("endTurn");
+    choose("endTurn");
+    expect(kind()).toBe("phaseEnd");
+    // 450 ms as designed: a third of that at three times the speed.
+    vi.advanceTimersByTime(140);
+    expect(kind()).toBe("phaseEnd");
+    vi.advanceTimersByTime(20);
+    expect(kind()).toBe("enemyMoved");
+    vi.advanceTimersByTime(60_000);
+    expect(kind()).toBe("enemyMoved");
+    useSettings.getState().setAnimationSpeed(1);
   });
 
   it("shows each step in turn: passing ones by themselves, the rest when the player moves on", () => {

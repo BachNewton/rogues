@@ -213,7 +213,7 @@
   align-items: center;
   gap: 3px;
   /* Remounted when the count changes, so a lock removed or added shows in place. */
-  animation: r-pop 240ms ease-out;
+  animation: r-pop calc(240 * var(--r-ms)) ease-out;
 }
 .r-locks-more {
   margin-left: 2px;

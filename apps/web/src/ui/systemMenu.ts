@@ -8,7 +8,7 @@ import { useUi } from "./store.ts";
 
 const ITEMS = [
   { id: "players", label: "Players and seats" },
-  { id: "report", label: "Report a bug or give feedback" },
+  { id: "settings", label: "Settings" },
   { id: "credits", label: "Credits" },
   { id: "leave", label: "Leave game" },
 ] as const;
@@ -19,8 +19,25 @@ export type SystemItemId = SystemItem["id"];
 /** What the menu lists now. A game with no room has no players, and nothing to leave. */
 export function systemItems(): readonly SystemItem[] {
   if (useOnline.getState().room) return ITEMS;
-  return ITEMS.filter((item) => item.id === "report" || item.id === "credits");
+  return ITEMS.filter((item) => item.id === "settings" || item.id === "credits");
 }
+
+/**
+ * The place of the header's report button among what the menu's cursor steps
+ * through: before the first item, so up from the first item reaches it.
+ */
+export const REPORT_INDEX = -1;
+
+/** What the header's bug button is called: its tooltip and its name for screen readers. */
+export const REPORT_LABEL = "Report a bug or give feedback";
+
+/** Opens the report form, from the header's button on any of the menu's screens. */
+export function openReport(): void {
+  useUi.getState().setSystem("report");
+}
+
+/** The settings a player can change, in the order the Settings screen lists them. */
+export const SETTINGS = ["animationSpeed"] as const;
 
 let openedOver: ClientContext | null = null;
 

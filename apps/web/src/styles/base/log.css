@@ -53,7 +53,7 @@
   border-radius: 4px;
 }
 .r-log-line[data-fresh="true"] {
-  animation: r-fresh 1600ms ease-out;
+  animation: r-fresh calc(1600 * var(--r-ms)) ease-out;
 }
 .r-log-times {
   color: var(--r-muted);

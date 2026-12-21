@@ -2,7 +2,9 @@ import { Game } from "@rogues/engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { showGame, useGame } from "../game/store.ts";
+import { useSettings } from "../ui/settings.ts";
 import { useUi } from "../ui/store.ts";
+import { REPORT_INDEX, systemItems } from "../ui/systemMenu.ts";
 import { dispatch } from "./intents.ts";
 
 // The online link, which the game menu's items reach, listens for the browser's network events as it loads.
@@ -355,5 +357,49 @@ describe("choosing the team", () => {
     expect(useUi.getState().titleNotice).toBeNull();
     dispatch({ type: "back" });
     expect(useUi.getState().title).toBe("menu");
+  });
+});
+
+describe("the game menu", () => {
+  beforeEach(() => {
+    show("turn");
+    useUi.getState().setSystem("menu");
+    useUi.setState({ cursorVisible: true });
+  });
+  afterEach(() => {
+    useUi.getState().setSystem(null);
+    useSettings.getState().setAnimationSpeed(1);
+  });
+
+  it("lists Settings and Credits for a game with no room, and no report item", () => {
+    expect(systemItems().map((item) => item.id)).toEqual(["settings", "credits"]);
+  });
+
+  it("reaches the header's report button by going up from the first item, and opens the report from it", () => {
+    expect(useUi.getState().systemIndex).toBe(0);
+    dispatch({ type: "move", dir: "up" });
+    expect(useUi.getState().systemIndex).toBe(REPORT_INDEX);
+    // Up again goes round to the last item; down from there comes back to the button.
+    dispatch({ type: "move", dir: "up" });
+    expect(useUi.getState().systemIndex).toBe(systemItems().length - 1);
+    dispatch({ type: "move", dir: "down" });
+    expect(useUi.getState().systemIndex).toBe(REPORT_INDEX);
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().system).toBe("report");
+  });
+
+  it("opens Settings, where left and right change the animation speed a step at a time", () => {
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().system).toBe("settings");
+    dispatch({ type: "move", dir: "right" });
+    dispatch({ type: "move", dir: "right" });
+    expect(useSettings.getState().animationSpeed).toBe(1.5);
+    dispatch({ type: "move", dir: "left" });
+    expect(useSettings.getState().animationSpeed).toBe(1.25);
+    // Confirm does nothing there, and back closes the menu.
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().system).toBe("settings");
+    dispatch({ type: "back" });
+    expect(useUi.getState().system).toBeNull();
   });
 });

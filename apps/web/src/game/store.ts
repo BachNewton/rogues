@@ -33,6 +33,7 @@ import {
   type Uid,
 } from "@rogues/engine";
 import { create } from "zustand";
+import { scaled } from "../ui/settings.ts";
 import { type LastResult, resultIn } from "./lastResult.ts";
 import { type StepShown, stepHolds, stepIsFor, stepTime } from "./steps.ts";
 
@@ -171,7 +172,7 @@ function present(): void {
     error: null,
   });
   if (head.step && !head.step.hold)
-    timer = setTimeout(() => useGame.getState().advance(), head.step.ms);
+    timer = setTimeout(() => useGame.getState().advance(), scaled(head.step.ms));
 }
 
 /** Shows the game as it stands, at once: nothing is played back. */

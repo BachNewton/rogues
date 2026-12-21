@@ -28,7 +28,7 @@ export type Cursor =
 /** Where a dragged card can be dropped: among the cards in play (an item), or on the map or the "now" box (anything else). */
 export type DropZone = "table" | "play";
 /** The game menu (Esc): its list of items, or a screen inside it. */
-export type SystemView = "menu" | "report" | "credits" | "players" | null;
+export type SystemView = "menu" | "settings" | "report" | "credits" | "players" | null;
 /** The title screen: its two choices, choosing the rogues for a new game, or the list of games to join. */
 export type TitleView = "menu" | "team" | "join";
 

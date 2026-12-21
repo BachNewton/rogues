@@ -13,6 +13,7 @@ import { useGame } from "../game/store.ts";
 import { dispatch } from "../input/intents.ts";
 import { sheetOption } from "../ui/menuModel.ts";
 import { runRogueAction } from "../ui/rogueActions.ts";
+import { scaled } from "../ui/settings.ts";
 import { type Device, useUi } from "../ui/store.ts";
 import { BandView, bandData, type CardEvents } from "./Band.tsx";
 import { activateCard, dropZoneFor, openCardMenu } from "./cardActions.ts";
@@ -65,11 +66,11 @@ function useRefusal(): void {
           { transform: "translateX(-3px)" },
           { transform: "translateX(0)" },
         ],
-        { duration: 220, easing: "ease-in-out" },
+        { duration: scaled(220), easing: "ease-in-out" },
       );
     const timer = setTimeout(() => {
       if (useUi.getState().refusal?.at === refusal.at) useUi.setState({ refusal: null });
-    }, REFUSAL_MS);
+    }, scaled(REFUSAL_MS));
     return () => clearTimeout(timer);
   }, [refusal]);
 }

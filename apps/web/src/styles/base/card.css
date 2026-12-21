@@ -158,7 +158,7 @@
   line-height: 16px;
   text-align: center;
   pointer-events: none;
-  animation: r-refusal 1800ms ease-out forwards;
+  animation: r-refusal calc(1800 * var(--r-ms)) ease-out forwards;
 }
 /*
  * A card's peek is centred over it, but kept on screen and clear of the "now"

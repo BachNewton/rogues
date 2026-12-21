@@ -184,6 +184,16 @@ const PATHS = {
       {...STROKE}
     />
   ),
+  /** A bug to report: a beetle, seen from above. */
+  bug: (
+    <>
+      <path d="M12 7.500a4.500 4.500 0 0 1 4.500 4.500v3a4.500 4.500 0 0 1-9 0v-3A4.500 4.500 0 0 1 12 7.500Z" />
+      <path
+        d="M9.500 6.500 8 4M14.500 6.500 16 4M7.500 11H4M7.500 15H4M16.500 11H20M16.500 15H20M9 19.500 7.500 21.500M15 19.500l1.500 2"
+        {...STROKE}
+      />
+    </>
+  ),
   /** The game menu, on a touch screen. */
   menu: <path d="M4 6.5h16M4 12h16M4 17.5h16" {...STROKE} />,
 } as const;

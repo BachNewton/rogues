@@ -20,8 +20,16 @@ import {
   sheetOption,
 } from "../ui/menuModel.ts";
 import { runRogueAction } from "../ui/rogueActions.ts";
+import { useSettings } from "../ui/settings.ts";
 import { type Cursor, useUi } from "../ui/store.ts";
-import { openSystemMenu, runSystemItem, systemItems } from "../ui/systemMenu.ts";
+import {
+  openReport,
+  openSystemMenu,
+  REPORT_INDEX,
+  runSystemItem,
+  SETTINGS,
+  systemItems,
+} from "../ui/systemMenu.ts";
 import { startTeam, teamChoices, toggleTeamRogue } from "../ui/team.ts";
 import { activateCard, answerOption, openCardMenu } from "../view/cardActions.ts";
 import { areaCentre, cellCenter, cellInDirection } from "../view/geometry.ts";
@@ -64,14 +72,33 @@ function dispatchSystem(intent: Intent): void {
     ui.setSystem(null);
     return;
   }
+  // Settings: up and down step through the settings, left and right change the one highlighted.
+  if (ui.system === "settings") {
+    if (intent.type !== "move") return;
+    if (intent.dir === "up" || intent.dir === "down") {
+      const step = intent.dir === "up" ? -1 : 1;
+      ui.setSystemIndex((ui.systemIndex + step + SETTINGS.length) % SETTINGS.length);
+    } else if (SETTINGS[ui.systemIndex] === "animationSpeed") {
+      useSettings.getState().stepAnimationSpeed(intent.dir === "left" ? -1 : 1);
+    }
+    useUi.setState({ cursorVisible: true });
+    return;
+  }
   if (ui.system !== "menu") return;
+  // The menu's cursor steps through the header's report button, then the items, and round again.
   const items = systemItems();
+  const places = items.length + 1;
   if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {
     const step = intent.dir === "up" ? -1 : 1;
-    ui.setSystemIndex((ui.systemIndex + step + items.length) % items.length);
+    const at = ui.systemIndex - REPORT_INDEX;
+    ui.setSystemIndex(((at + step + places) % places) + REPORT_INDEX);
     return;
   }
   if (intent.type === "confirm") {
+    if (ui.systemIndex === REPORT_INDEX) {
+      openReport();
+      return;
+    }
     const item = items[ui.systemIndex];
     if (item) runSystemItem(item.id);
   }

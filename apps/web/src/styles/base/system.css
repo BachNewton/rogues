@@ -33,6 +33,22 @@
   justify-content: space-between;
   align-items: center;
 }
+/* Beside the title: the report button, then Close. */
+.r-system-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* A button that is only an icon: square, with its name a hover or a focus away. */
+.r-icon-button {
+  width: 44px;
+  padding: 0;
+  justify-content: center;
+}
+.r-icon-button > .r-glyph {
+  width: 22px;
+  height: 22px;
+}
 /* The gaps above and below the content sit outside the scrolling part, so a hovered row never touches the header or the footer. */
 .r-system-body {
   flex: 1 1 auto;
@@ -99,6 +115,76 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+/*
+ * Settings: one under another. Each is its name and its value on one line,
+ * its control under them, then what it does.
+ */
+.r-settings {
+  gap: 14px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.r-setting {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 10px;
+  border-radius: var(--r-panel-radius);
+}
+.r-setting[data-focused="true"] {
+  outline: 3px solid var(--r-focus);
+  outline-offset: 2px;
+}
+.r-setting-name {
+  font-weight: 600;
+}
+.r-setting-value {
+  font-variant-numeric: tabular-nums;
+}
+.r-slider {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 32px;
+  margin: 0;
+  accent-color: var(--r-focus);
+  cursor: pointer;
+  touch-action: none;
+}
+.r-setting-ends {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--r-muted);
+}
+.r-setting-note {
+  grid-column: 1 / -1;
+  font-size: 12.5px;
+}
+/* A small card going back and forth at the speed chosen. */
+.r-setting-sample {
+  grid-column: 1 / -1;
+  position: relative;
+  height: 34px;
+  border-radius: var(--r-panel-radius);
+  background: var(--r-hover);
+}
+.r-setting-sample-card {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  width: 17px;
+  height: 24px;
+  border-radius: 4px;
+  background: var(--r-focus);
+  animation: r-setting-sample calc(900 * var(--r-ms)) ease-in-out infinite alternate;
+}
+@keyframes r-setting-sample {
+  to {
+    left: calc(100% - 22px);
+  }
 }
 .r-textarea,
 .r-input {
