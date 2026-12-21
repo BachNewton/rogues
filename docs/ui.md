@@ -133,36 +133,34 @@ alone, five to a row, and a row past what fits overlaps
 the one below it; the column never grows into the map. Tiles fill from the
 bottom left, so a card arriving or leaving moves no other.
 
-**Moving the map.** The map pans and zooms smoothly under every input, each in
-its own way:
+**Moving the map.** The map goes exactly where the input puts it, at the
+display's refresh rate. Nothing is eased, and nothing carries on after the
+input stops: no smoothing and no momentum.
 
-- **A drag** (mouse or one finger) keeps the map under the pointer. Let go while
-  it's still moving, the map glides on and slows to a stop; a press catches it.
-  A pointer that has stopped before letting go leaves the map where it is.
+- **A drag** (mouse or one finger) keeps the map under the pointer, and leaves
+  it where it's let go.
 - **The wheel and a pinch** zoom about the pointer, or the point between the
-  fingers, and ease to the new zoom over a few frames: no steps. Notches that
-  arrive while it eases add up.
+  fingers, each notch at once.
 - **WASD** pan for as long as they're held, and **+ and −** zoom about the
   middle of the screen. A gamepad's **right stick** pans and its **triggers**
   zoom. All of them go by time, so they're as fast at any frame rate.
 - **Centring** is a jump, at once: the map cursor moving to a room, Show on
   map, and the start of a rogue's turn.
 
-The camera's centre stays within the map, and the zoom within its limits: a
-glide stops at the map's edge.
+The camera's centre stays within the map, and the zoom within its limits.
 
 What's placed from where the map is can't follow it frame by frame, so it goes
 when the map starts to move: a room's menu closes, and a token's hover card is
-put away. A room's menu opened while the map is still easing brings the map to
+put away. A room's menu opened while the map is still moving brings the map to
 rest first, so the menu opens beside its room.
 
 How it's built: the camera lives in a small controller outside React
 (`ui/camera.ts`), and every input reaches the map through it. While the map
 moves, the controller writes the map layer's `transform` itself, once an
-animation frame, and nothing renders in React; when the map comes to rest, the
-UI store's `camera` is set to match, which is what the rest of the app reads (a
-room's menu, a bug report). How a move plays out between frames (the easing,
-the glide) is pure and tested (`view/cameraMotion.ts`). Rooms, links and pieces
+animation frame however many inputs arrived, and nothing renders in React.
+When the map has been still for a moment, the UI store's `camera` is set to
+match, which is what the rest of the app reads (a room's menu, a bug report);
+the notches of one turn of the wheel, or a held key, cost one update. Rooms, links and pieces
 sit in the map layer in world coordinates, and a room is drawn again only when
 its own data changes (`MapRoom` in `view/MapView.tsx`). While the map moves,
 the browser slides and scales the layer as it was last drawn, so text is a

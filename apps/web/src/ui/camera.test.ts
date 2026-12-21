@@ -7,7 +7,6 @@ import {
   cameraNow,
   dragCamera,
   focusCamera,
-  holdCamera,
   jumpCamera,
   onCameraMove,
   panCamera,
@@ -72,37 +71,61 @@ describe("the map's camera", () => {
     dragCamera(10, 5);
     expect(writes).toHaveLength(0);
     expect(cameraNow()).toEqual({ x: 670, y: 495, zoom: 1 });
-    expect(frames.run()).toBe(1);
+    expect(frames.run(1)).toBe(1);
     expect(writes).toEqual(["translate3d(-170px, -95px, 0) scale(1)"]);
+    // Held still, the drag keeps the map: the store hears nothing yet.
+    frames.run(30);
     expect(useUi.getState().camera).toBe(rest);
     expect(cameraMoving()).toBe(true);
-    // Let go after the pointer stopped: no glide.
-    vi.spyOn(performance, "now").mockReturnValue(performance.now() + 500);
     releaseCamera();
     frames.run();
-    vi.restoreAllMocks();
     expect(cameraMoving()).toBe(false);
     expect(useUi.getState().camera).toEqual({ x: 670, y: 495, zoom: 1 });
     expect(writes).toHaveLength(1);
   });
 
-  it("glides on from a drag let go while moving, then tells the store where it stopped", () => {
+  it("stays exactly where a drag left it, however fast it was moving when let go", () => {
     layer();
-    const t = performance.now();
-    const clock = vi.spyOn(performance, "now");
     for (let i = 0; i < 6; i++) {
-      clock.mockReturnValue(t + i * 16);
-      dragCamera(20, 0);
+      dragCamera(40, 0);
       frames.run(1);
     }
-    clock.mockReturnValue(t + 6 * 16);
-    releaseCamera();
-    vi.restoreAllMocks();
     const letGo = cameraNow();
-    expect(frames.run()).toBeGreaterThan(10);
-    const stopped = useUi.getState().camera;
-    expect(stopped?.x).toBeLessThan((letGo?.x ?? 0) - 50);
+    releaseCamera();
+    frames.run();
+    expect(useUi.getState().camera).toEqual(letGo);
     expect(cameraMoving()).toBe(false);
+  });
+
+  it("puts a zoom on screen whole at the next frame: one write, at the new zoom", () => {
+    const { writes, marks } = layer();
+    writes.length = 0;
+    zoomCamera(2, { x: 500, y: 400 });
+    expect(cameraNow()).toEqual({ x: 700, y: 500, zoom: 2 });
+    frames.run(1);
+    expect(writes).toEqual(["translate3d(-900px, -600px, 0) scale(2)"]);
+    frames.run();
+    expect(writes).toHaveLength(1);
+    expect(useUi.getState().camera).toEqual({ x: 700, y: 500, zoom: 2 });
+    // The layer is marked as moving for the move, and not after it.
+    expect(marks.at(-1)).toBe("false");
+    expect(marks).toContain("true");
+  });
+
+  it("counts the notches of one turn of the wheel as one move: the store hears once", () => {
+    layer();
+    const heard = vi.fn();
+    const stop = useUi.subscribe((now, before) => {
+      if (now.camera !== before.camera) heard();
+    });
+    for (let i = 0; i < 8; i++) {
+      zoomCamera(1.05, { x: 500, y: 400 });
+      frames.run(2);
+    }
+    expect(heard).not.toHaveBeenCalled();
+    frames.run();
+    expect(heard).toHaveBeenCalledTimes(1);
+    stop();
   });
 
   it("closes a room's menu when the map starts to move, and leaves a card's or a rogue's", () => {
@@ -129,44 +152,13 @@ describe("the map's camera", () => {
     stop();
   });
 
-  it("eases a zoom over several frames, one write each, and ends at the goal", () => {
-    const { writes, marks } = layer();
-    writes.length = 0;
-    zoomCamera(2, { x: 500, y: 400 });
-    const ran = frames.run();
-    expect(ran).toBeGreaterThan(5);
-    expect(writes).toHaveLength(ran);
-    expect(useUi.getState().camera).toEqual({ x: 700, y: 500, zoom: 2 });
-    // The layer is marked as moving for the move, and not after it.
-    expect(marks.at(-1)).toBe("false");
-    expect(marks).toContain("true");
-  });
-
-  it("comes to rest where it's headed when a room's menu opens mid-move, so the menu is placed right", () => {
+  it("comes to rest at once when a room's menu opens mid-move, so the menu is placed right", () => {
     zoomCamera(2, { x: 500, y: 400 });
     frames.run(2);
     useUi.getState().openMenu({ kind: "cell", cell: "B1" });
     expect(cameraMoving()).toBe(false);
     expect(useUi.getState().camera?.zoom).toBe(2);
     expect(useUi.getState().menu).toEqual({ kind: "cell", cell: "B1" });
-  });
-
-  it("catches a gliding map under a press", () => {
-    const t = performance.now();
-    const clock = vi.spyOn(performance, "now");
-    for (let i = 0; i < 6; i++) {
-      clock.mockReturnValue(t + i * 16);
-      dragCamera(20, 0);
-    }
-    clock.mockReturnValue(t + 6 * 16);
-    releaseCamera();
-    vi.restoreAllMocks();
-    frames.run(3);
-    const caught = cameraNow();
-    holdCamera();
-    frames.run();
-    expect(useUi.getState().camera).toEqual(caught);
-    expect(cameraMoving()).toBe(false);
   });
 
   it("centres on a room at once, keeping the zoom, within the pan limits", () => {
