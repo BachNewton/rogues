@@ -16,7 +16,10 @@ const LETTERS: readonly (readonly [number, string])[] = [
   [191, "M66.7,20.2 A35,35 0 0 0 0,35 V65 A35,35 0 0 0 70,65 V54 H40"],
   [287, "M0,0 V65 A35,35 0 0 0 70,65 V0"],
   [387, "M68,0 H0 V100 H68 M0,50 H54"],
-  [470, "M63.6,12.5 A33,25 0 0 0 35,0 A33,25 0 0 0 35,50 A33,25 0 0 1 35,100 A33,25 0 0 1 6.4,87.5"],
+  [
+    470,
+    "M63.6,12.5 A33,25 0 0 0 35,0 A33,25 0 0 0 35,50 A33,25 0 0 1 35,100 A33,25 0 0 1 6.4,87.5",
+  ],
 ];
 
 /** "ROGUES" in the game's own letters. It is the game's name wherever it's shown, so it carries the name. */
