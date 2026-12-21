@@ -43,7 +43,7 @@ function subject({ state, ui }: Scene, example: Example) {
 
 export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
   Room: {
-    about: "A room on the map: name, type, locks, Defense, attachments, rogues and enemies",
+    about: "A room on the map: name, locks, Defense, attachments, rogues and enemies",
     viewport: { width: 720, height: 520 },
     problem: (scene, example) =>
       !example.cell

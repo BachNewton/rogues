@@ -1,12 +1,19 @@
-import { allCardDefs } from "@rogues/engine";
+import { allCardDefs, allLocationDefs } from "@rogues/engine";
 import { describe, expect, it } from "vitest";
 import { unbreakableWords } from "./Card.tsx";
-import { cardIcon } from "./cardArt.ts";
+import { cardIcon, locationArt } from "./cardArt.ts";
 
 describe("card art", () => {
   it("has an icon for every card", () => {
     const missing = allCardDefs()
       .filter((d) => cardIcon(d.id) === null)
+      .map((d) => d.id);
+    expect(missing).toEqual([]);
+  });
+
+  it("has art for every location, front and back", () => {
+    const missing = allLocationDefs()
+      .filter((d) => locationArt(d.id) === null)
       .map((d) => d.id);
     expect(missing).toEqual([]);
   });

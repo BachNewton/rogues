@@ -12,6 +12,12 @@ const STROKE = {
 const PATHS = {
   /** A location's Defense. */
   defense: <path d="M12 2.5 19.5 5v6c0 5-3.2 8.8-7.5 10.5C7.7 19.8 4.5 16 4.5 11V5Z" />,
+  /** A locked room: a padlock with room on its body for the Defense (game-icons.net, Delapouite's "plain padlock"). */
+  locked: (
+    <g transform="scale(0.046875)">
+      <path d="M256 18.15c-81.1 0-146.6 65.51-146.6 146.45v72.3H159v-69.1c0-53.7 43.4-97.24 97-97.24 53.5 0 97 44.84 97 97.24v69.1h49.6v-72.3c0-78.94-65.7-146.45-146.6-146.45zM86.9 255.6C72.3 278.4 64 304.7 64 332.4c0 88.3 85 161.5 192 161.5s192-73.2 192-161.5c0-27.7-8.3-54-22.9-76.8z" />
+    </g>
+  ),
   /** An exhausted card, which readies at the next Refresh. */
   recharge: (
     <>

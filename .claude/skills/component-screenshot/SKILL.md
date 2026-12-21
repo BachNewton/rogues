@@ -15,7 +15,8 @@ http://localhost:5173/?render=<Component>&example=<name>
 ```
 
 Optional: `&skin=<id>` (`clean-dark`, the default, `clean`, `null`),
-`&caption=<url-encoded text>` (a caption band above the view, inside the frame),
+`&caption=<url-encoded text>` (a note across the top of the window, styled as
+dev chrome, a sticky note, so it can't be taken for part of the game),
 `&width=` and `&height=` (a fixed frame, in pixels). `/?render` alone lists every
 component and its examples as links, with the window size each reads well at.
 
@@ -45,10 +46,16 @@ skill first), never the user's own Chrome.
      an error instead of the view.
 4. **Capture them all in one `browser_batch`** that holds nothing but one
    `computer` action per image, `action: "screenshot"`, with that tab's `tabId`
-   and no `scale`. Each image is that tab's whole viewport: the component and its
-   caption centred on the map's background. (Don't crop with `zoom`: under a
-   resized viewport, the coordinates it takes don't match the page's pixels.)
-5. **Clean up:** `resize_window` with `preset: "desktop"` in each tab, then close
+   and no `scale`. Each image is that tab's whole viewport: the caption's note
+   along the top, and the component centred on the map's background. (Don't
+   crop with `zoom`: under a resized viewport, the coordinates it takes don't
+   match the page's pixels.)
+5. **Send them to the user.** A screenshot comes back to you alone; the user
+   doesn't see it until it's sent. Each one's result names the file it was
+   saved to (`[Image: source: …]`): copy those, numbered in order, into the
+   scratchpad, and send them all in one `SendUserFile` call with `display:
+   "render"`.
+6. **Clean up:** `resize_window` with `preset: "desktop"` in each tab, then close
    the tabs you opened (`tabs_close`).
 
 ### Rules for showing screenshots
@@ -59,7 +66,8 @@ skill first), never the user's own Chrome.
   them.** That's why step 4 is a single batch of screenshots and nothing else: no
   navigation, text or commentary between the images.
 - **Whatever needs saying about an image goes inside it, as its caption**
-  (`&caption=`), not in the message around it.
+  (`&caption=`), not in the message around it. The caption is a sticky note,
+  not part of the game: keep it that way, so no one reads it as UI.
 
 ## Adding an example
 

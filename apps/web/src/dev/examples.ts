@@ -237,6 +237,18 @@ function quiet(
 
 const FOUR = ["spider", "lydia", "zara", "falo"];
 
+/** Every enemy in Jailbreak: the encounter deck's seven, and Varick. */
+const EVERY_ENEMY = [
+  "imperial-guard",
+  "imperial-guard",
+  "imperial-guard",
+  "imperial-official",
+  "imperial-official",
+  "shadow-servitor",
+  "shadow-servitor",
+  "varick",
+];
+
 /** Ends the turn of every rogue still to play this round, passing anything in the way, until the threat phase asks something. */
 const endRound = (rogues: RogueId[]): Step[] => rogues.map((r) => choose(r, "endTurn"));
 
@@ -267,6 +279,13 @@ const ROOM: Example[] = [
     setup: quiet(),
     steps: [],
     cell: "C2",
+  },
+  {
+    name: "face-down-cell",
+    about: "A prison cell not yet explored: the Prison Cell back, with its lock",
+    setup: quiet(),
+    steps: [],
+    cell: "A1",
   },
   {
     name: "revealed",
@@ -379,6 +398,91 @@ const ROOM: Example[] = [
       debug({ op: "spawnEnemy", defId: "shadow-servitor", cell: "D2" }),
     ],
     cell: "D2",
+  },
+  {
+    name: "stacked-enemies",
+    about: "Four rogues and six enemies: too many for a row, so identical enemies share a token",
+    setup: quiet({ rogues: FOUR }),
+    steps: [
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      debug({ op: "spawnEnemy", defId: "imperial-official", cell: "B1" }),
+      debug({ op: "spawnEnemy", defId: "imperial-official", cell: "B1" }),
+      debug({ op: "spawnEnemy", defId: "shadow-servitor", cell: "B1" }),
+    ],
+    cell: "B1",
+  },
+  {
+    name: "two-shadows",
+    about: "Both Grasping Shadows attached to one room",
+    setup: quiet({ encounters: ["grasping-shadows", "grasping-shadows"] }),
+    steps: [
+      debug({ op: "placeRogue", rogue: "spider", cell: "D2" }),
+      debug({ op: "placeRogue", rogue: "lydia", cell: "D2" }),
+      ...endRound(["spider", "lydia"]),
+    ],
+    cell: "D2",
+  },
+  {
+    name: "most-pieces",
+    about:
+      "The most a room can hold: four rogues (Spider hidden), every enemy, 12 locks (two Heightened Security), both Grasping Shadows",
+    setup: quiet({
+      rogues: FOUR,
+      encounters: [
+        "grasping-shadows",
+        "grasping-shadows",
+        "heightened-security",
+        "heightened-security",
+      ],
+    }),
+    steps: [
+      ...endRound(FOUR),
+      ...EVERY_ENEMY.map((defId) => debug({ op: "spawnEnemy", defId, cell: "B1" })),
+      debug({ op: "forceDice", values: [6, 6] }),
+      choose("spider", "hide"),
+      roll,
+    ],
+    cell: "B1",
+  },
+  {
+    name: "most-text",
+    about:
+      "The Barracks at its fullest: its rules and action, four rogues (Spider hidden), every enemy, both Grasping Shadows",
+    setup: quiet({
+      rogues: FOUR,
+      encounters: [
+        "grasping-shadows",
+        "grasping-shadows",
+        "heightened-security",
+        "heightened-security",
+      ],
+    }),
+    steps: [
+      debug({ op: "reveal", cell: "E4" }),
+      ...FOUR.map((rogue) => debug({ op: "placeRogue", rogue, cell: "E4" })),
+      ...endRound(FOUR),
+      ...EVERY_ENEMY.map((defId) => debug({ op: "spawnEnemy", defId, cell: "E4" })),
+      debug({ op: "forceDice", values: [6, 6] }),
+      choose("spider", "hide"),
+      roll,
+    ],
+    cell: "E4",
+  },
+  {
+    name: "crowded",
+    about:
+      "Four rogues and five enemies: too many for a row, so the two Guards stack and all eight tokens shrink",
+    setup: quiet({ rogues: FOUR }),
+    steps: [
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      debug({ op: "spawnEnemy", defId: "imperial-official", cell: "B1" }),
+      debug({ op: "spawnEnemy", defId: "shadow-servitor", cell: "B1" }),
+      debug({ op: "spawnEnemy", defId: "varick", cell: "B1" }),
+    ],
+    cell: "B1",
   },
   {
     name: "grasping-shadows",

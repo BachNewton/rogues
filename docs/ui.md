@@ -109,9 +109,47 @@ bottom left, so a card arriving or leaving moves no other.
 up to 168px, so a short window shows fewer lines rather than running Recent into
 the table.
 
-**Rooms.** Every room shows its Defense at its bottom right, a small shield and
-the number, whether or not it's revealed or locked. It's quieter than the locks
-at the top right. The number comes from the engine (`defenseAt`).
+**Rooms.** A room is its location card on the map: 280 × 210, the 4:3 shape of
+the engravings it shows. Its name, locks, rules and actions sit along the top,
+the pieces in it along the bottom, each on a darkened edge, and its art fills
+the rest. Its type isn't shown: no decision needs it. Every room shows all of
+this at every zoom, each part sized by how much it matters: the pieces and the
+name largest, the rules smallest. Zooming in makes the small print readable;
+nothing appears or disappears with zoom.
+
+- **Art.** Every location card, front and back, has an art box, so every room
+  shows the art of the side players can see: an engraving by Piranesi or Doré,
+  cropped to 4:3 and stored in grey (`apps/web/src/assets/location-art/`, named
+  after the side's id, looked up by `view/cardArt.ts`; a test checks every side
+  has one, and `sources.txt` there names each plate). The skin tints it
+  (`--r-room-art-tint`): in Clean Dark, dark ink on a slate paper.
+- **Face down**, a room shows its card's back: the back's art, much darker,
+  under a faint lattice and an inset frame like a card back, with the back's
+  name ("Passage", "Prison Cell") where a revealed room has its own, so nothing
+  moves when it's revealed.
+- **Locks and Defense** are one badge: a padlock with the room's Defense on it,
+  the number to beat to pick each lock, then a mark per lock (up to fourteen,
+  then the rest as a count). An unlocked room shows a dimmed shield with its
+  Defense instead, since cards like Hail of Arrows still test against it. The
+  number comes from the engine (`defenseAt`).
+- **Rules and actions.** The card's rules, as printed, in small print. Each of
+  its own actions is a pill with the action's name: when it can be taken now,
+  the pill is lit in the focus colour and clicking it takes it, and the whole
+  room lights like a ready card (a ring in the focus colour and its glow). A
+  room with anything else to do (a move, a lock to pick) has the plainer active
+  border.
+- **Pieces** are tokens of one size: a rogue's initial on its two class colours
+  (dashed and faded when hidden), an enemy's card icon on the enemy colour, a
+  unique enemy (Varick) ringed in its own colour. Hovering or focusing a token
+  names it. When they don't all fit in the room's row at full size (seven), the
+  room makes room in this order, as the hand does: identical enemies (same card,
+  same damage) share one token with a count; then every token shrinks together
+  (eight to a row); then they overlap. In Jailbreak the first two always
+  suffice; no piece ever leaves the room.
+- **An attached card** (Grasping Shadows) is a danger to anyone in the room: a
+  haze in its colour creeps in from the room's edges and its icon sits beside
+  the name, one per copy. Its name and rules show when the icon is hovered,
+  and in the room's label for screen readers.
 
 **Phones in landscape** (under 500px tall). The HUD shrinks: cards show only their
 art, cost and name, the left column sits beside the hand rather than above it,

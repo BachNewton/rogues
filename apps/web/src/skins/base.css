@@ -161,7 +161,7 @@ body,
 .r-room {
   position: absolute;
   box-sizing: border-box;
-  padding: 8px 10px;
+  padding: 10px 13px;
   background: var(--r-room-bg);
   border: var(--r-room-border);
   text-align: left;
@@ -169,6 +169,31 @@ body,
   flex-direction: column;
   gap: 4px;
   cursor: pointer;
+  color: var(--r-room-ink);
+  text-shadow: var(--r-room-text-shadow);
+  /* Its face (art, tint, edges) sits between its background and its content. */
+  isolation: isolate;
+  /*
+   * The darkened edges the text sits on, eased so they fade smoothly: the top
+   * is full a quarter of the way down and gone past half; the bottom gathers
+   * over its last third.
+   */
+  --r-room-edges:
+    linear-gradient(
+      var(--r-room-scrim) 23%,
+      color-mix(in srgb, var(--r-room-scrim) 82%, transparent) 30%,
+      color-mix(in srgb, var(--r-room-scrim) 58%, transparent) 37%,
+      color-mix(in srgb, var(--r-room-scrim) 35%, transparent) 44%,
+      color-mix(in srgb, var(--r-room-scrim) 15%, transparent) 51%,
+      transparent 57%
+    ),
+    linear-gradient(
+      transparent 66%,
+      color-mix(in srgb, var(--r-room-scrim) 28%, transparent) 75%,
+      color-mix(in srgb, var(--r-room-scrim) 60%, transparent) 84%,
+      color-mix(in srgb, var(--r-room-scrim) 84%, transparent) 92%,
+      color-mix(in srgb, var(--r-room-scrim) 95%, transparent) 100%
+    );
 }
 .r-room[data-shown="down"] {
   background: var(--r-room-down-bg);
@@ -176,9 +201,6 @@ body,
 }
 .r-room[data-active="true"] {
   border: var(--r-room-active-border);
-}
-.r-room[data-here="true"] {
-  background: var(--r-room-here-bg);
 }
 .r-room[data-cursor="true"],
 .r-room:focus-visible {
@@ -220,56 +242,175 @@ body,
   pointer-events: none;
 }
 
+/* The room's own action can be taken now: lit like a ready card. */
+.r-room[data-own-action="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow:
+    0 0 0 2px var(--r-focus),
+    var(--r-card-ready-glow);
+  pointer-events: none;
+}
+
+/*
+ * The room's face: its card's art in grey, tinted by the skin, under darkened
+ * top and bottom edges for the text. Face down it's the back's art, darker,
+ * with a pattern and an inset frame like a card back.
+ */
+.r-room-face {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  /* The skin's tint: the grey art multiplies onto it, so paper takes the tint's colour and ink stays dark. */
+  background: var(--r-room-art-tint);
+}
+.r-room[data-shown="down"] .r-room-face {
+  background: var(--r-room-down-art-tint);
+}
+.r-room-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(1);
+  mix-blend-mode: multiply;
+}
+/* The darkened edges the text sits on, the here-wash, the back's pattern and an attachment's haze. */
+.r-room-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--r-room-edges);
+}
+.r-room[data-here="true"] .r-room-face::after {
+  background: var(--r-room-edges), var(--r-room-here-bg);
+}
+.r-room[data-shown="down"] .r-room-face::after {
+  background: var(--r-room-edges), var(--r-room-down-pattern);
+  outline: var(--r-room-down-frame);
+  outline-offset: -8px;
+}
+/* A card attached here (Grasping Shadows) is a danger to anyone in the room: it creeps in from the edges. */
+.r-room[data-attached="true"] .r-room-face::after {
+  box-shadow: var(--r-room-shadows);
+}
+
+/* The name, with any attached card's icon beside it. */
+.r-room-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
 .r-room-name {
+  flex: 1;
+  min-width: 0;
   font-family: var(--r-font-heading);
-  font-size: 15px;
-  line-height: 17px;
+  font-size: 19px;
+  line-height: 21px;
+  overflow-wrap: break-word;
 }
-.r-room-meta {
-  font-size: 12px;
-  color: var(--r-muted);
+.r-room[data-shown="down"] .r-room-name {
+  color: var(--r-room-down-ink);
 }
-.r-room-pieces {
-  margin-top: auto;
-  padding-right: 34px;
+.r-room-attachment {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: -2px -2px 0 0;
+  background: var(--r-room-shadows-ink);
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+
+/* Locks: a padlock carrying the Defense, the number to beat to pick each lock, then a mark per lock. Unlocked: a dimmed shield with the Defense. */
+.r-room-locks {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
   align-items: center;
+  gap: 5px;
 }
-
-/* Defense, on every room whether or not it's revealed: quieter than the locks. */
-.r-defense {
+.r-lock-badge {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  color: var(--r-lock-badge);
+}
+.r-lock-badge .r-glyph {
+  width: 100%;
+  height: 100%;
+}
+.r-lock-badge-n {
   position: absolute;
-  right: 9px;
-  bottom: 8px;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 12px;
-  line-height: 1;
-  color: var(--r-muted);
+  left: 0;
+  right: 0;
+  top: 13px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+  text-shadow: none;
+  color: var(--r-lock-badge-ink);
 }
-.r-defense .r-glyph {
-  width: 11px;
-  height: 11px;
+.r-room-locks[data-locked="false"] .r-lock-badge {
+  color: var(--r-room-unlocked);
+  opacity: var(--r-room-unlocked-opacity);
 }
-
+.r-room-locks[data-locked="false"] .r-lock-badge-n {
+  top: 7px;
+}
 .r-locks {
-  position: absolute;
-  top: 8px;
-  right: 8px;
   display: flex;
+  align-items: center;
   gap: 3px;
   /* Remounted when the count changes, so a lock removed or added shows in place. */
   animation: r-pop 240ms ease-out;
 }
+.r-locks-more {
+  margin-left: 2px;
+  font-size: 12px;
+  line-height: 10px;
+  color: var(--r-room-muted);
+}
 .r-lock {
-  width: 8px;
-  height: 10px;
+  flex: none;
+  width: 9px;
+  height: 11px;
   border: 1.5px solid var(--r-lock);
-  border-radius: 4px 4px 1px 1px;
+  border-radius: 5px 5px 1px 1px;
   box-sizing: border-box;
+}
+
+/* The rules as printed and the room's own actions: small print, readable as you zoom in. */
+.r-room-rules {
+  font-size: 7.5px;
+  line-height: 1.25;
+  color: var(--r-room-muted);
+}
+.r-room-action {
+  align-self: flex-start;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 3px 7px;
+  border-radius: 9px;
+  font-size: 8px;
+  line-height: 1.3;
+  color: var(--r-room-muted);
+  background: var(--r-room-action-bg);
+  box-shadow: 0 0 0 1px var(--r-room-action-edge);
+}
+.r-room-action[data-ready="true"] {
+  cursor: pointer;
+  color: var(--r-on-focus);
+  background: var(--r-room-action-ready-bg);
+  box-shadow: 0 0 0 1px var(--r-focus);
 }
 
 .r-token {
@@ -297,6 +438,76 @@ body,
 .r-token[data-kind="enemy"] {
   background: var(--r-enemy-bg);
   color: var(--r-enemy-fg);
+}
+.r-token[data-unique="true"] {
+  border-color: var(--r-enemy-unique);
+}
+/* An enemy shows its card's icon. */
+.r-token-icon {
+  width: 70%;
+  height: 70%;
+  background: currentColor;
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+/* How many identical enemies one token stands for. */
+.r-token-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 15px;
+  height: 15px;
+  box-sizing: border-box;
+  padding: 0 3px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  text-shadow: none;
+  color: var(--r-bg);
+  background: var(--r-fg);
+}
+
+/*
+ * The pieces: a token of one size each while they fit in the row. Past that,
+ * identical enemies share a token (in Room.tsx), then every token shrinks
+ * together, then they overlap, as cards in hand do.
+ */
+.r-room-pieces {
+  margin-top: auto;
+  padding-top: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.r-room-pieces > .r-token {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  font-size: 15px;
+}
+.r-room-pieces > .r-token:hover {
+  z-index: 1;
+}
+.r-room-pieces[data-crowd="many"] > .r-token,
+.r-room-pieces[data-crowd="packed"] > .r-token {
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+}
+.r-room-pieces[data-crowd="many"],
+.r-room-pieces[data-crowd="packed"] {
+  gap: 3px;
+}
+.r-room-pieces[data-crowd="packed"] {
+  flex-wrap: nowrap;
+}
+.r-room-pieces[data-crowd="packed"] > .r-token + .r-token {
+  margin-left: -10px;
 }
 
 /* ── HUD ──────────────────────────────────────────────────────────────── */
