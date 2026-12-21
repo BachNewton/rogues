@@ -107,6 +107,33 @@ describe("setup", () => {
     expect(game.state.activeRogue).toBe("zara");
     expect(pending(game)).toMatchObject({ kind: "action", players: ["zara"] });
   });
+
+  it("scales the map's locks to one, three or four rogues", () => {
+    const all = ["spider", "lydia", "zara", "falo"];
+    for (const n of [1, 3, 4]) {
+      const game = newGame({ rogues: all.slice(0, n) });
+      expect(game.state.startingRogues).toBe(n);
+      expect(locks(game, "B1")).toBe(2 * n); // Cell Block A, 2P
+      expect(locks(game, "D2")).toBe(2 * n); // Cell Block Gate, 2P
+      expect(locks(game, "A4")).toBe(2 * n); // Escape, 2P
+      expect(locks(game, "B4")).toBe(n); // Front Office back, 1P
+    }
+  });
+
+  it("takes turns in seat order with three rogues", () => {
+    const game = newGame({ rogues: ["falo", "zara", "spider"] });
+    expect(game.state.activeRogue).toBe("falo");
+    endTurn(game);
+    expect(game.state.activeRogue).toBe("zara");
+    endTurn(game);
+    expect(game.state.activeRogue).toBe("spider");
+  });
+
+  it("refuses a game with no rogue, or with a rogue in it twice", () => {
+    expect(() => new Game({ seed: 1, rogues: [] })).toThrow(/at least one rogue/);
+    expect(() => new Game({ seed: 1, rogues: ["spider", "lydia", "spider"] })).toThrow(/twice/);
+    expect(() => new Game({ seed: 1, rogues: ["barlo"] })).toThrow();
+  });
 });
 
 describe("map connections", () => {

@@ -10,10 +10,13 @@ import { Game } from "./game.ts";
 import { checkMoves, exitBotChoice, misplacedCard, randomOption, randomSource } from "./testing.ts";
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => i + 1);
-/** The rogues each batch of games is played with, in seat order. */
-const TEAMS: [string, string][] = [
+/** The rogues each batch of games is played with, in seat order: a game has one to four. */
+const TEAMS: string[][] = [
+  ["falo"],
   ["spider", "lydia"],
   ["zara", "falo"],
+  ["lydia", "zara", "spider"],
+  ["zara", "spider", "falo", "lydia"],
 ];
 const MAX_STEPS = 20_000;
 
@@ -62,29 +65,32 @@ function playRandomGame(seed: number, rogues: string[]): Game {
   return game;
 }
 
-describe.each(TEAMS)("random full games: %s + %s", (...rogues) => {
-  it.each(SEEDS)("seed %i plays to the end", (seed) => {
-    const game = playRandomGame(seed, rogues);
-    expect(game.over).toBe(true);
-    const result = game.state.result;
-    expect(result).not.toBeNull();
-    expect((result?.escaped.length ?? 0) + (result?.dead.length ?? 0)).toBe(2);
-  });
+describe.each(TEAMS.map((team) => [team.join(" + "), team] as const))(
+  "full games: %s",
+  (_, rogues) => {
+    it.each(SEEDS)("seed %i plays to the end", (seed) => {
+      const game = playRandomGame(seed, rogues);
+      expect(game.over).toBe(true);
+      const result = game.state.result;
+      expect(result).not.toBeNull();
+      expect((result?.escaped.length ?? 0) + (result?.dead.length ?? 0)).toBe(rogues.length);
+    });
 
-  it("replays a full game exactly from its commands", () => {
-    const game = playRandomGame(4242, rogues);
-    const replayed = Game.replay(game.setup, game.commands);
-    expect(replayed.snapshot()).toEqual(game.snapshot());
-  });
+    it("replays a full game exactly from its commands", () => {
+      const game = playRandomGame(4242, rogues);
+      const replayed = Game.replay(game.setup, game.commands);
+      expect(replayed.snapshot()).toEqual(game.snapshot());
+    });
 
-  it("a bot heading for the exit can escape", () => {
-    const results = SEEDS.map((seed) => playToExit(seed, rogues));
-    for (const game of results) expect(game.over).toBe(true);
-    // Not a balance measure: this bot walks into Varick at the Front Office and
-    // usually dies there. It only shows the exit is reachable through real play.
-    expect(results.some((g) => (g.state.result?.escaped.length ?? 0) > 0)).toBe(true);
-  });
-});
+    it("a bot heading for the exit can escape", () => {
+      const results = SEEDS.map((seed) => playToExit(seed, rogues));
+      for (const game of results) expect(game.over).toBe(true);
+      // Not a balance measure: this bot walks into Varick at the Front Office and
+      // usually dies there. It only shows the exit is reachable through real play.
+      expect(results.some((g) => (g.state.result?.escaped.length ?? 0) > 0)).toBe(true);
+    });
+  },
+);
 
 function playToExit(seed: number, rogues: string[]): Game {
   const game = new Game({ seed, rogues });
