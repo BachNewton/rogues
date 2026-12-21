@@ -234,11 +234,6 @@
   font-weight: 500;
   letter-spacing: 0.01em;
 }
-[data-skin="clean"] .r-card-wait {
-  border-radius: 999px;
-  box-shadow: 0 1px 3px rgba(18, 26, 38, 0.12);
-  font-weight: 500;
-}
 [data-skin="clean"] .r-card-note {
   border-radius: 8px;
 }

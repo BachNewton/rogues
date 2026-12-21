@@ -37,10 +37,13 @@ export function OptionRow({ option, index }: { option: Option; index: number }) 
 }
 
 /** Beside the location, kept on screen: a menu taller than the room below it scrolls. */
+/** A menu's width, as `.r-menu` sets it in the skin layer. */
+const MENU_W = 340;
+
 function place(x: number, y: number, viewport: { width: number; height: number }) {
   const top = Math.max(8, Math.min(y, viewport.height - 320));
   return {
-    left: Math.max(8, Math.min(x, viewport.width - 288)),
+    left: Math.max(8, Math.min(x, viewport.width - MENU_W - 8)),
     top,
     maxHeight: viewport.height - top - 8,
   };
@@ -87,11 +90,9 @@ export function ContextMenu() {
             ) : null;
           })}
         </div>
-        {options.length === 0 ? (
-          <span className="r-menu-empty">Nothing to do here right now.</span>
-        ) : (
-          options.map((o, i) => <OptionRow key={o.id} option={o} index={i} />)
-        )}
+        {options.map((o, i) => (
+          <OptionRow key={o.id} option={o} index={i} />
+        ))}
       </div>
     );
   }

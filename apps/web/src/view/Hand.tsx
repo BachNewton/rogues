@@ -16,7 +16,6 @@ import { reasonLine, statesByCard } from "../game/cardStatus.ts";
 import { rogueName } from "../game/describe.ts";
 import { choiceFor } from "../ui/menuModel.ts";
 import { CardFace, Peek, type Refusal, RefusalNote } from "./Card.tsx";
-import { Glyph, type GlyphName, waitingGlyph } from "./Glyph.tsx";
 import type { Scene } from "./scene.ts";
 
 /** A card's look, wherever it is (hand or table): its state, its reason, and the cursor and menu on it. */
@@ -39,8 +38,6 @@ export interface CardLook {
 }
 
 export interface HandCard extends CardLook {
-  /** For a waiting card, the icon for what it waits for. */
-  waiting: GlyphName | null;
   /** It's being dragged. */
   lifted: boolean;
 }
@@ -96,10 +93,8 @@ export function handData(
   return {
     owner: rogueName(rogue),
     cards: rogue.hand.map((uid, i) => {
-      const card = states.get(uid);
       return {
         ...cardLook(scene, states, uid, "hand", i),
-        waiting: card?.status === "waiting" ? waitingGlyph(card.waitingFor) : null,
         lifted: ghost?.uid === uid,
       };
     }),
@@ -138,12 +133,6 @@ export function HandView({ hand, cardEvents }: { hand: HandData; cardEvents?: Ca
             {...cardEvents?.(card.uid)}
           >
             <CardFace defId={card.defId} size="hand" />
-            {card.waiting && (
-              // The full sentence is the card's description, and its peek's note.
-              <span className="r-card-wait" aria-hidden="true">
-                <Glyph name={card.waiting} />
-              </span>
-            )}
             <Peek defId={card.defId} note={card.note} />
             <RefusalNote refusal={card.refusal} />
           </button>

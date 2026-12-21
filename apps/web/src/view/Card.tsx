@@ -143,11 +143,13 @@ export function CardFace({
     <span className="r-face" data-size={size} data-class={cardClass}>
       <Art def={def} />
       <span className="r-face-head">
-        {cost !== null && <span className="r-face-cost">{cost}</span>}
         <span className="r-face-name">{breakableName(def.name)}</span>
       </span>
       <span className="r-face-foot">
-        <span className="r-face-type">{typeLine(def, size === "large")}</span>
+        <span className="r-face-line">
+          {cost !== null && <span className="r-face-cost">{cost}</span>}
+          <span className="r-face-type">{typeLine(def, size === "large")}</span>
+        </span>
         {size === "large" && <span className="r-face-rules">{rulesText(def)}</span>}
       </span>
     </span>

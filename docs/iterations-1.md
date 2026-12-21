@@ -294,8 +294,7 @@ Where the first round of feedback stands, and what's left of it.
 - **1. Encumbered:** the Resolution panel and click-to-roll now show the result.
   The engine test for the no-items case was never written.
 - **5, 6, 10:** done; each left open questions in `docs/rules.md`.
-- **Rooms:** "Nothing to do here right now" still shows in an empty room's menu;
-  Cell Block A prints its setup sentence ("Rogues start here"), which needs the
+- **Rooms:** Cell Block A prints its setup sentence ("Rogues start here"), which needs the
   engine to keep setup text apart from play text; the room's action appears twice
   (in its text and as an action pill).
 - **Questions for the designer** have built up in `docs/rules.md` (Open

@@ -85,7 +85,7 @@ side columns' height, which follows the number of cards in hand (below).
 | Round, phase, active rogue, actions left | Top left (250 × 60px) | Top, full width |
 | Recent (the last few events) | Top left, under the round status (300px wide) | Hidden |
 | Alarm meter with its thresholds | Top right | Under the round line |
-| Hand | The band along the bottom (216px tall), the full width of the window less 16px margins; cards rest 26px above the bottom edge | Bottom, full width, above the turn controls |
+| Hand | The band along the bottom (236px tall), the full width of the window less 16px margins; cards rest 26px above the bottom edge | Bottom, full width, above the turn controls |
 | Active rogue's cards in play (the table) | Left column, at the bottom beside the hand, or above the band: 250 × 118px | Above the character sheet |
 | Active rogue: health, gear, stats, ability | Left column, under the table: 250 × 172px | A row above the hand |
 | Other rogues | Right column, above the turn controls: 212 × 36px each | Top right, under the Alarm |
@@ -98,12 +98,12 @@ side columns' height, which follows the number of cards in hand (below).
 **The hand** can use nearly the whole width of the window. It never scrolls,
 and its layout comes from the window's width and the number of cards alone:
 
-- Cards are full size (112px wide) when they fit, with 8px between them.
+- Cards are full size (126px wide) when they fit, with 8px between them.
 - When they don't fit, they shrink, down to 96px wide.
 - Only when 96px cards don't fit do they overlap, each covering the right edge
-  of the card before it. An overlapped card's cost, name and type wrap within the
-  part that shows, so they're never covered; a name too narrow to sit beside
-  the cost drops under it. A hovered or focused card rises to full view.
+  of the card before it. An overlapped card's name, cost and type sit at its
+  left and wrap within the part that shows, so they're never covered. A hovered
+  or focused card rises to full view.
 - The hand is centred on the screen.
 
 At 1024px wide, up to nine cards fit without overlapping, and eleven overlap by
@@ -113,8 +113,8 @@ At 1024px wide, up to nine cards fit without overlapping, and eleven overlap by
 bottom edge, and rise above its band only once the hand reaches under one. Each
 column decides for itself, from the same card count and window width as the hand
 (`--r-left-b` and `--r-right-b`), and slides there in 200ms, so a draw that
-pushes the hand under a column shows the column making room. At 1920px wide eleven
-full-size cards fit between them; at 1280px, six do.
+pushes the hand under a column shows the column making room. At 1920px wide ten
+full-size cards fit between them; at 1280px, five do.
 
 **The left column** holds the table above the character sheet. The table has
 room for two rows of two tiles. With more than four cards in play, each tile
@@ -235,13 +235,11 @@ Each card in hand is in one of three states:
 
 - **Ready:** it can be played now. It sits a little higher than the rest, with a
   ring in the focus colour.
-- **Waiting:** a Fast card whose moment hasn't come. It sits at rest with a small
-  marker above it: an icon for what it waits for (a die for a test, a sword for
-  an attack, a padlock for a lock pick, a card for an encounter being drawn, a
-  heart for incoming damage, footsteps for a move, the sun rising for the start
-  of the round). The full words ("Waits for an attack") are one step away: on
-  hover or focus, under the card shown large, and in the card's description for
-  screen readers. It becomes ready when that moment comes.
+- **Waiting:** a Fast card whose moment hasn't come. It sits at rest, neither
+  raised nor dimmed, with no marker: a player who wonders why they can't play it
+  hovers or focuses it, and the words ("Waits for an attack") show under the card
+  shown large, as they do in the card's description for screen readers. It
+  becomes ready when that moment comes.
 - **Blocked:** it can't be played. It sits lower and darker. Hovering or focusing
   it shows the reason in one plain line: "Needs 2 gear", "No wounded rogue
   here", "Not your turn".
@@ -423,7 +421,7 @@ Cards are **full-art**: the art fills the whole card face, and the text sits on
 it. The designer is still to confirm this for the printed cards too.
 
 - **One card face, several sizes.** A card changes size but is never replaced by
-  a chip or a button: portrait in hand (112px wide, down to 96px when the hand
+  a chip or a button: portrait in hand (126px wide, down to 96px when the hand
   is crowded) and large (190px wide, in its menu and when hovered or focused), a
   landscape tile when it's in play (its art and uses alone when the table is
   crowded), and its art alone, small, in a boost's row in the Resolution panel. Its
@@ -431,12 +429,14 @@ it. The designer is still to confirm this for the printed cards too.
   darkened, dimmed when exhausted), never in something drawn over the art. Small
   markers (what a card waits for, an exhausted card's recharge mark) sit beside
   the art, not on it.
-- **Text sits on darkened edges.** The cost and name sit on a gradient at the
-  top, the type and rules on a gradient at the bottom, in white. Contrast is
+- **Text sits on darkened edges.** The name sits on a gradient at the top, the
+  cost, type and rules on a gradient at the bottom, in white, all 10px clear of
+  the card's edge. Contrast is
   measured against those gradients, so every card passes 4.5:1 whatever its art.
 - **The class colour is the card's edge**, and the cost sits in a circle of that
-  colour, ringed in white. The cost comes first, at the top left, then the name,
-  so both show on every card when the hand overlaps.
+  colour, ringed in white, at the bottom left beside the type line. The name has
+  the top to itself, so it wraps only when it's long; the cost and type are on
+  the left, so they show on every card when the hand overlaps.
 - **Names wrap, never cut off.** A name wraps between words, and a long word
   breaks only where a hyphen is given for it (`breakableName` in
   `view/Card.tsx`; a test checks every long word in a card name has one).
@@ -465,9 +465,7 @@ Icons come from [game-icons.net](https://game-icons.net) (CC BY 3.0: free, with
 credit to each icon's author in the credits). Code names an icon by what it
 means (`defense`, `recharge`, `attack`, `lock`). The few interface glyphs are
 drawn in `apps/web/src/view/Glyph.tsx` in the text colour, so every skin colours
-them; a skin that replaces the whole set is planned. The icon for what a waiting
-card waits for comes from the moment it waits for, and, where that moment is any
-test, from the words that say which kind (`waitingGlyph`).
+them; a skin that replaces the whole set is planned.
 
 ## Rogues on screen
 
@@ -603,6 +601,17 @@ canvas, at desktop, phone and ultra-wide sizes:
   carried by light.
 - **Null:** the layout alone, as built.
 - **Clean** and **Clean Dark:** polished but neutral, as built.
+
+## Known bugs
+
+- **The Resolution panel clips its text in windows under about 1000px wide.**
+  The panel is designed at 560 × 292 but may not overlap the side columns, so
+  it narrows to the gap between them (394px at 950px wide, 344px at 900px). The
+  stage keeps its full width and the text column is left about 110px: the title
+  wraps to three lines, "2d6 + 2 Dexterity" wraps, and the odds ("72% chance to
+  succeed") are cut off at the panel's edge. Ways out: shrink or drop the stage
+  in narrow windows, or let the panel cover the columns' inner edges while
+  something resolves.
 
 ## Ideas to explore later
 

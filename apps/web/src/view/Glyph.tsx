@@ -1,5 +1,4 @@
 /** Small interface glyphs, named by what they mean, drawn in the text colour. */
-import type { WaitingFor } from "@rogues/engine";
 
 const STROKE = {
   fill: "none",
@@ -112,27 +111,4 @@ export function Glyph({ name }: { name: GlyphName }) {
       {PATHS[name]}
     </svg>
   );
-}
-
-/**
- * The icon for what a waiting card waits for. Mostly its timing; a card that
- * waits for one kind of test (an attack, a lock pick) shows that kind, which
- * only its words say.
- */
-export function waitingGlyph(waitingFor: WaitingFor): GlyphName {
-  switch (waitingFor.trigger) {
-    case "startOfRound":
-      return "round";
-    case "beforeTest":
-    case "afterRoll":
-      if (/\battack/i.test(waitingFor.label)) return "attack";
-      if (/\block/i.test(waitingFor.label)) return "lock";
-      return "test";
-    case "wouldTakeDamage":
-      return "damage";
-    case "encounterDrawn":
-      return "encounter";
-    case "afterMove":
-      return "move";
-  }
 }
