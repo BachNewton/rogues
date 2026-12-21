@@ -7,7 +7,7 @@
 import { getScenario, type RogueId, type RogueState } from "@rogues/engine";
 import { useRef } from "react";
 import { rogueName } from "../game/describe.ts";
-import { type RogueBadge, rogueBadge, Swatches } from "./RogueBadge.tsx";
+import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
 
 const PHASES: Record<string, string> = {
@@ -140,7 +140,7 @@ export function OthersView({
           style={{ "--i": i } as React.CSSProperties}
           onClick={() => onSelect?.(r.id)}
         >
-          {r.name} <Swatches classes={r.classes} titled />
+          <RogueName who={r} />
           {r.status === "active"
             ? ` ${r.health}/${r.maxHealth} · Gear ${r.gear}`
             : ` · ${r.status}`}

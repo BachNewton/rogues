@@ -27,7 +27,7 @@ import { type PanelEntry, panelEntries, sheetOption } from "../ui/menuModel.ts";
 import type { Device } from "../ui/store.ts";
 import { CardFace, CardThumb } from "./Card.tsx";
 import { Glyph } from "./Glyph.tsx";
-import { classColours, type RogueBadge, rogueBadge, Swatches } from "./RogueBadge.tsx";
+import { classColours, type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
 
 const CONFIRM_HINT: Record<Device, string | null> = {
@@ -289,8 +289,7 @@ export function resolutionData({ state, lastResult, ui, seat }: Scene): Resoluti
 function Who({ who }: { who: RogueBadge }) {
   return (
     <span className="r-res-who">
-      <Swatches classes={who.classes} />
-      {who.name}
+      <RogueName who={who} />
     </span>
   );
 }

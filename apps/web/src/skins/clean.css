@@ -98,11 +98,6 @@
   border-radius: 4px;
   padding: 1px 5px;
 }
-[data-skin="clean"] .r-swatch {
-  border: none;
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
-}
 [data-skin="clean"] .r-menu-title,
 [data-skin="clean"] .r-sheet-name,
 [data-skin="clean"] .r-room-name,

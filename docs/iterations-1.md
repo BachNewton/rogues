@@ -259,3 +259,67 @@ Esc opens a menu with an option to file a bug report or feedback. The report
 saves to a file that the designer sends to the engineer. It holds the
 designer's description plus everything needed to replay the game to the exact
 moment it was filed.
+
+## Still open
+
+Where the first round of feedback stands, and what's left of it.
+
+**Designer items not done**
+
+- **8. Lydia's free move.** The design stands: a free move anywhere after she
+  removes a last lock. The engine still has the old reading (only into the
+  unlocked location). Waiting on the designer's help with the UI, and on whether
+  she can save the move for later in the turn.
+- **UI 1. Choosing who acts first in hotseat.** The rule is confirmed: whole
+  turns, and the first rogue to take an action goes first. Not built. Needs rogue
+  switching (`[` / `]`, Select + LB/RB, or clicking a rogue's frame), which
+  belongs with the party frames.
+- **UI 5. Scrap as its own button.** Not done. Scrap is in the card's menu
+  (right-click, F or long press). A Scrap button conflicts with "act on the thing
+  itself"; dragging a card onto your gear is listed as an idea in `ui.md`. Needs
+  a decision with the designer.
+- **Next step: choosing a team.** Zara and Falo are in the engine, but the game
+  always starts Spider + Lydia: the new-game menu with a team choice isn't built
+  (it moves out of the debug menu into the game menu). Waiting on the designer:
+  any two rogues, or only the designed pairs (Spider + Lydia, Zara + Falo)?
+- **Design task: hiding, moving and enemies.** Discussed: stealth works as a
+  shield for one threat phase rather than a way past guards; moving ends hiding;
+  walking away beats hiding; hiding is all or nothing and goes stale; you can't
+  hide in advance; locks trap rogues but not enemies; Awareness only matters when
+  hiding; failing to hide costs nothing but the action. Waiting on what the
+  designer felt was wrong.
+
+**Done, with loose ends**
+
+- **1. Encumbered:** the Resolution panel and click-to-roll now show the result.
+  The engine test for the no-items case was never written.
+- **5, 6, 10:** done; each left open questions in `docs/rules.md`.
+- **Rooms:** "Nothing to do here right now" still shows in an empty room's menu;
+  Cell Block A prints its setup sentence ("Rogues start here"), which needs the
+  engine to keep setup text apart from play text; the room's action appears twice
+  (in its text and as an action pill).
+- **Questions for the designer** have built up in `docs/rules.md` (Open
+  questions), plus: a hand-size limit; whether "any order" actions are worth
+  testing (the message about it was sent); the radar chart (they found it
+  confusing; stats as icons with pips is the alternative).
+
+**Our own follow-ups**
+
+- **A summary for the designer:** how we understood each item, our process, and
+  the open questions, written for them as designer and product owner.
+- **Party frames:** one component for all the rogues, WoW-style, built for up to
+  4 players, showing the online seat. Being mocked in its own session.
+- **Smooth map panning:** an idea in `ui.md`.
+
+**Branches and sessions (2026-12-21)**
+
+- `main` holds everything merged so far, including online multiplayer. It's
+  ahead of GitHub and not pushed; deploys are manual (`pnpm run deploy`), so a
+  push doesn't deploy.
+- Uncommitted on `main`: the rogue token beside names on the character sheet and
+  party frames, the class-square swatches deleted, and the smooth-panning idea.
+- Side sessions, each on its own `claude/*` branch with uncommitted work: the
+  Resolution panel (a fixed-size panel, roll bar, actions bottom right, rogue
+  tokens), the Room (engraved location art, padlock and shield badges, action
+  pills), and party frames (a mock first). Each merges into `main` once
+  committed; the Room branch is older and needs the most care.

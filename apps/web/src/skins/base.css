@@ -77,13 +77,23 @@ body,
   --r-on: var(--r-on-neutral);
 }
 
-.r-swatch {
-  display: inline-block;
-  width: 0.7em;
-  height: 0.7em;
-  background: var(--r-k);
-  border: 1px solid var(--r-fg);
-  vertical-align: -0.05em;
+/* A rogue wherever the HUD names them: their map token, then their name. */
+.r-rogue-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.r-rogue-token[data-size="inline"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+}
+.r-rogue-token[data-size="thumb"] {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  font-size: 13px;
 }
 
 /* ── Panels and buttons ───────────────────────────────────────────────── */

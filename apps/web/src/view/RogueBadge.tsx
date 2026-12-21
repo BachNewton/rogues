@@ -20,18 +20,37 @@ export function classColours(classes: readonly [CardClass, CardClass]): React.CS
   } as React.CSSProperties;
 }
 
-/** A rogue's two class swatches; `titled` names each class on hover. */
-export function Swatches({
-  classes,
-  titled = false,
+/**
+ * A rogue's token, as on the map: a circle split in their two class colours,
+ * with their initial. `inline` sits in a line of text; `thumb` takes a card
+ * thumbnail's place.
+ */
+export function RogueToken({
+  who,
+  size = "inline",
 }: {
-  classes: readonly [CardClass, CardClass];
-  titled?: boolean;
+  who: RogueBadge;
+  size?: "inline" | "thumb";
 }) {
   return (
-    <>
-      <span className="r-swatch" data-class={classes[0]} title={titled ? classes[0] : undefined} />
-      <span className="r-swatch" data-class={classes[1]} title={titled ? classes[1] : undefined} />
-    </>
+    <span
+      className="r-token r-rogue-token"
+      data-kind="rogue"
+      data-size={size}
+      aria-hidden="true"
+      style={classColours(who.classes)}
+    >
+      {who.name[0]}
+    </span>
+  );
+}
+
+/** A rogue wherever the HUD names them: their token, then their name. */
+export function RogueName({ who }: { who: RogueBadge }) {
+  return (
+    <span className="r-rogue-name">
+      <RogueToken who={who} />
+      {who.name}
+    </span>
   );
 }

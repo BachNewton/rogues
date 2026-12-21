@@ -377,6 +377,14 @@ them; a skin that replaces the whole set is planned. The icon for what a waiting
 card waits for comes from the moment it waits for, and, where that moment is any
 test, from the words that say which kind (`waitingGlyph`).
 
+## Rogues on screen
+
+A rogue is shown one way wherever the HUD names them: their map token (a
+circle split in their two class colours, with their initial), then their name
+(`RogueName` in `view/RogueBadge.tsx`). Where a card's art would sit, as for a
+rogue's own ability boosting a test, the token alone stands in, at a
+thumbnail's size (`RogueToken`).
+
 ## Game menu
 
 Esc (or the Menu button, or Select on a gamepad) opens the game menu over
@@ -463,8 +471,8 @@ touching layout or logic.
   `apps/web/src/skins/index.ts` and chosen from the debug menu. The choice isn't
   saved: every page load starts in the default skin.
 - **Every skin keeps the class colours** (`--r-class-mastermind`, `-brute`,
-  `-burglar`, `-grifter`, `-neutral`, plus a readable text colour on each). Cards,
-  class swatches and the two-colour rogue tokens all use them.
+  `-burglar`, `-grifter`, `-neutral`, plus a readable text colour on each). Cards
+  and the two-colour rogue tokens all use them.
 - **Every skin sets every token**, including the card face's (`--r-card-*`: the
   art's base, the text gradients, the ink, the edge, the radii, the ready glow and
   the blocked dimming), so nothing falls back to another skin's values. Muted text
@@ -517,3 +525,18 @@ canvas, at desktop, phone and ultra-wide sizes:
   The Menu stays a button: it's about the program, not the game. Each object needs
   to show it can be used (hover, focus, a tooltip), and keyboard and gamepad keep a
   direct key for each.
+- **Butter-smooth map panning and zooming.** Today every pointer move during a
+  drag sets the camera in the UI store, which re-renders the whole map (every
+  room and connection line, and the menus that follow the camera) just to change
+  the map layer's `transform`, sometimes several times a frame. To make it smooth:
+  - while dragging, keep the camera in a variable and set the map layer's
+    `transform` directly once per frame (`requestAnimationFrame`), writing the
+    camera back to the store when the drag ends;
+  - `will-change: transform` and a 3D translate on the map layer while dragging,
+    so the GPU slides an already-drawn layer;
+  - `React.memo` on `Room`, so only rooms whose data changed re-render;
+  - ease the wheel and pinch toward their target zoom over a few frames;
+  - maybe momentum: a fast drag glides to a stop when released.
+
+  A room's menu open during a drag would close when the drag starts, rather than
+  follow its room frame by frame.
