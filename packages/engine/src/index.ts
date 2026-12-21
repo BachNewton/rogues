@@ -22,12 +22,15 @@ export { connections } from "./engine/state.ts";
 export { type Command, Game } from "./game.ts";
 export {
   defenseAt,
+  injuriesOf,
   previewOption,
   successChance,
   type TestPreview,
   type TestStatus,
   type TestTerm,
+  type TurnState,
   testStatus,
+  turnState,
 } from "./preview.ts";
 export { nextInt, nextRandom, type RandomState, rollD6 } from "./random.ts";
 export {

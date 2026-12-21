@@ -101,6 +101,80 @@ const PATHS = {
       <path d="M3 20h18M12 4.5v3M4.9 8.9l2.1 2.1M19.1 8.9 17 11M2.5 16h1.5M20 16h1.5" {...STROKE} />
     </>
   ),
+  /** Might: a dumbbell. */
+  might: <path d="M6.5 6v12M17.5 6v12M3 9v6M21 9v6M6.5 12h11" {...STROKE} />,
+  /** Dexterity: a key. */
+  dexterity: (
+    <>
+      <circle cx="7.5" cy="12" r="4" {...STROKE} />
+      <path d="M11.5 12H21M18.5 12v4M15.5 12v3" {...STROKE} />
+    </>
+  ),
+  /** Agility: two chevrons, quick. */
+  agility: <path d="M4.5 5.5 11 12l-6.5 6.5M12.5 5.5 19 12l-6.5 6.5" {...STROKE} />,
+  /** Will: a flame. */
+  will: (
+    <path
+      d="M12 2.5c1 4.4 7 6.8 7 12.3a7 7 0 0 1-14 0c0-3.7 2.5-5 3.3-7.7 1.5 1.7 2.1 3.5 1.9 5.2C12.3 10.5 13 7 12 2.5Z"
+      {...STROKE}
+    />
+  ),
+  /** Gear, the currency cards cost: a cog. */
+  gear: (
+    <>
+      <circle cx="12" cy="12" r="4.2" {...STROKE} />
+      <path
+        d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"
+        {...STROKE}
+      />
+    </>
+  ),
+  /** A hidden rogue: an eye struck through. */
+  hidden: (
+    <>
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" {...STROKE} />
+      <circle cx="12" cy="12" r="2.7" {...STROKE} />
+      <path d="M4 20.5 20 3.5" {...STROKE} />
+    </>
+  ),
+  /** An injury in play (Sprained Ankle): a bandage. */
+  injury: (
+    <>
+      <rect x="1.5" y="7" width="21" height="10" rx="5" transform="rotate(-45 12 12)" {...STROKE} />
+      <rect x="9" y="9" width="6" height="6" rx="1" transform="rotate(-45 12 12)" />
+    </>
+  ),
+  /** An ally travelling with a rogue (Barlo): a figure with a plus. */
+  ally: (
+    <>
+      <circle cx="8.5" cy="7.2" r="3.6" {...STROKE} />
+      <path d="M2 21c0-4 2.9-7 6.5-7s6.5 3 6.5 7M19 7.5v7M15.5 11h7" {...STROKE} />
+    </>
+  ),
+  /** The players sitting as a rogue online: a figure. */
+  player: (
+    <>
+      <circle cx="12" cy="7.5" r="3.8" {...STROKE} />
+      <path d="M4.5 21c0-4.2 3.4-7.3 7.5-7.3s7.5 3.1 7.5 7.3" {...STROKE} />
+    </>
+  ),
+  /** A dead rogue: a skull. */
+  dead: (
+    <>
+      <path d="M5 17v-5.7a7 7 0 0 1 14 0V17l-2 1v3.5H7V18Z" {...STROKE} />
+      <circle cx="9.2" cy="12.3" r="1.7" />
+      <circle cx="14.8" cy="12.3" r="1.7" />
+    </>
+  ),
+  /** A rogue who escaped: out through a door. */
+  escaped: (
+    <>
+      <path d="M13.5 3.5h-9v17h9" {...STROKE} />
+      <path d="M9.5 12h12M17.5 8l4 4-4 4" {...STROKE} />
+    </>
+  ),
+  /** The rogue acting now. */
+  acting: <path d="M7 4.5v15L19.5 12Z" />,
 } as const;
 
 export type GlyphName = keyof typeof PATHS;

@@ -121,7 +121,6 @@
   padding: 1px 5px;
 }
 [data-skin="clean"] .r-menu-title,
-[data-skin="clean"] .r-sheet-name,
 [data-skin="clean"] .r-room-name,
 [data-skin="clean"] .r-sidepanel h2,
 [data-skin="clean"] .r-credits-title {
@@ -195,13 +194,6 @@
 [data-skin="clean"] .r-seg[data-threshold="true"] {
   outline-width: 2px;
   border-radius: 2px;
-}
-[data-skin="clean"] .r-pip {
-  border-radius: 50%;
-}
-[data-skin="clean"] .r-sheet {
-  padding: 12px 14px;
-  gap: 6px;
 }
 
 /* ── Cards ────────────────────────────────────────────────────────────── */

@@ -6,6 +6,7 @@ import { runSync } from "./engine/prompt.ts";
 import { evaluate, newTest } from "./engine/skillTest.ts";
 import { connections, neighbours, playerDefOf } from "./engine/state.ts";
 import { Game } from "./game.ts";
+import { injuriesOf, turnState } from "./preview.ts";
 import { parseReplay, rebuildGame, toReplay } from "./replay.ts";
 import {
   endTurn,
@@ -1268,5 +1269,32 @@ describe("card states", () => {
     );
     game.debug({ op: "placeRogue", rogue: "lydia", cell: "B1" });
     expect(stateOf(game, "spider", aid).status).toBe("ready");
+  });
+});
+
+describe("turn state", () => {
+  it("follows the turns in seat order: acting, then done; the rest waiting", () => {
+    const game = newGame();
+    expect(turnState(game.state, "spider")).toBe("acting");
+    expect(turnState(game.state, "lydia")).toBe("waiting");
+    endTurn(game);
+    expect(turnState(game.state, "spider")).toBe("done");
+    expect(turnState(game.state, "lydia")).toBe("acting");
+  });
+
+  it("counts a dead rogue out of the turns", () => {
+    const game = newGame();
+    rogue(game, "lydia").status = "dead";
+    expect(turnState(game.state, "lydia")).toBe("out");
+  });
+
+  it("lists the injuries in play, not the items", () => {
+    const game = newGame();
+    game.submit({
+      type: "debug",
+      change: { op: "giveInjury", rogue: "spider", defId: "sprained-ankle" },
+    });
+    const names = injuriesOf(game.state, "spider").map((c) => game.state.cards[c.uid]?.defId);
+    expect(names).toEqual(["sprained-ankle"]);
   });
 });

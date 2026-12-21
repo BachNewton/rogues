@@ -199,7 +199,9 @@ function main(): number {
         c.open.menu
           ? c.open.menu.kind === "cell"
             ? `menu for ${place(state, c.open.menu.cell)}`
-            : `menu for ${cardName(state, c.open.menu.uid)}`
+            : c.open.menu.kind === "rogue"
+              ? `menu for ${c.open.menu.rogue}`
+              : `menu for ${cardName(state, c.open.menu.uid)}`
           : null,
         c.open.prompt ? `prompt "${c.open.prompt.message}"` : null,
         c.open.debug ? "debug panel" : null,

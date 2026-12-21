@@ -20,7 +20,7 @@ import {
   type RogueId,
 } from "@rogues/engine";
 import { type LastResult, resultIn } from "../game/lastResult.ts";
-import { RESTING_UI, type Scene, type SceneUi } from "../view/scene.ts";
+import { RESTING_UI, type Scene, type ScenePlayer, type SceneUi } from "../view/scene.ts";
 
 /** One step of an example: the command it sends, worked out from the game as it stands. */
 export type Step = (game: Game) => Command;
@@ -37,6 +37,8 @@ export interface Example {
   cell?: CellId;
   /** For the hand and the left column: whose. Unset, the rogue on screen. */
   rogue?: RogueId;
+  /** An online game: the seat this player sits as (null: watching) and who is in the room. Unset, hotseat. */
+  online?: { seat: RogueId | null; players: ScenePlayer[] };
 }
 
 // ── Running an example ───────────────────────────────────────────────────────
@@ -60,7 +62,17 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
   });
   const state = game.snapshot();
   const ui = typeof example.ui === "function" ? example.ui(state) : example.ui;
-  return { game, scene: { state, lastResult, ui: { ...RESTING_UI, ...ui }, seat: null } };
+  const online = example.online;
+  return {
+    game,
+    scene: {
+      state,
+      lastResult,
+      ui: { ...RESTING_UI, ...ui },
+      seat: online?.seat ?? null,
+      online: online ? { players: online.players } : null,
+    },
+  };
 }
 
 // ── Steps ────────────────────────────────────────────────────────────────────
@@ -926,8 +938,8 @@ const CORNER: Example[] = [
     rogue: "spider",
   },
   {
-    name: "falo-sheet",
-    about: "Falo's sheet lit: his ability can be used",
+    name: "falo-ability",
+    about: "Falo's ability tile lit: it can boost his test",
     setup: quiet({ rogues: ["falo", "spider"] }),
     steps: [choose("falo", "pickLock:B1")],
   },
@@ -945,16 +957,10 @@ const CORNER: Example[] = [
   },
 ];
 
-// ── Status, Alarm, Recent, other rogues ──────────────────────────────────────
+// ── Status, Alarm, Recent, the party ──────────────────────────────────────
 
 const STATUS: Example[] = [
-  { name: "turn", about: "Round 1, Spider's turn, 4 actions", setup: quiet(), steps: [] },
-  {
-    name: "actions-spent",
-    about: "Two actions spent",
-    setup: quiet(),
-    steps: [choose("spider", "draw"), choose("spider", "draw")],
-  },
+  { name: "turn", about: "Round 1, the rogues' turns", setup: quiet(), steps: [] },
 ];
 
 const ALARM: Example[] = [
@@ -989,13 +995,101 @@ const RECENT: Example[] = [
   },
 ];
 
-const OTHERS: Example[] = [
-  { name: "one", about: "Lydia, beside Spider on his turn", setup: quiet(), steps: [] },
+const PARTY: Example[] = [
   {
-    name: "three",
-    about: "Three others, one wounded",
+    name: "two",
+    about: "Spider acting with 2 actions left, Lydia waiting",
+    setup: quiet(),
+    steps: [choose("spider", "draw"), choose("spider", "draw")],
+  },
+  {
+    name: "four",
+    about: "Lydia acting and viewed; Spider done; Zara wounded; Falo injured",
     setup: quiet({ rogues: FOUR }),
-    steps: [debug({ op: "setHealth", rogue: "zara", value: 2 })],
+    steps: [
+      debug({ op: "setHealth", rogue: "zara", value: 2 }),
+      debug({ op: "giveInjury", rogue: "falo", defId: "sprained-ankle" }),
+      choose("spider", "endTurn"),
+    ],
+  },
+  {
+    name: "hidden",
+    about: "Spider hidden from a guard, still acting",
+    setup: quiet(),
+    steps: [
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      debug({ op: "forceDice", values: [6, 6] }),
+      choose("spider", "hide"),
+      roll,
+    ],
+  },
+  {
+    name: "barlo",
+    about: "Spider convinced Barlo to come along",
+    setup: quiet(),
+    steps: [
+      debug({ op: "placeRogue", rogue: "spider", cell: "A1" }),
+      debug({ op: "reveal", cell: "A1" }),
+      debug({ op: "forceDice", values: [6, 6] }),
+      choose("spider", "location:convince"),
+      (game) => pendingOption(game, "spider", "pick Will", (o) => /will/i.test(o.label)),
+      roll,
+    ],
+  },
+  {
+    name: "escaped",
+    about: "Spider escaped through the exit; Lydia acting",
+    setup: quiet(),
+    steps: [
+      debug({ op: "placeRogue", rogue: "spider", cell: "B4" }),
+      debug({ op: "setLocks", cell: "B4", locks: 0 }),
+      debug({ op: "setLocks", cell: "A4", locks: 0 }),
+      choose("spider", "move:A4"),
+    ],
+  },
+  {
+    name: "online-seat",
+    about: "Online, seated as Lydia while Spider acts; Alex plays Spider",
+    setup: quiet(),
+    steps: [],
+    online: {
+      seat: "lydia",
+      players: [
+        { name: "Alex", seat: "spider" },
+        { name: "Sarah", seat: "lydia" },
+      ],
+    },
+  },
+];
+
+const ROGUE_MENU: Example[] = [
+  {
+    name: "switch",
+    about: "Lydia's menu while Spider acts: Switch to Lydia, with its key",
+    setup: quiet({ rogues: FOUR }),
+    steps: [],
+    ui: { menu: { kind: "rogue", rogue: "lydia" } },
+  },
+  {
+    name: "injured",
+    about: "Falo's menu with Sprained Ankle in play",
+    setup: quiet({ rogues: FOUR }),
+    steps: [debug({ op: "giveInjury", rogue: "falo", defId: "sprained-ankle" })],
+    ui: { menu: { kind: "rogue", rogue: "falo" } },
+  },
+  {
+    name: "online",
+    about: "Online, seated as Lydia: Spider's menu has nothing to switch",
+    setup: quiet(),
+    steps: [],
+    ui: { menu: { kind: "rogue", rogue: "spider" } },
+    online: {
+      seat: "lydia",
+      players: [
+        { name: "Alex", seat: "spider" },
+        { name: "Sarah", seat: "lydia" },
+      ],
+    },
   },
 ];
 
@@ -1007,7 +1101,8 @@ export const EXAMPLES = {
   Status: STATUS,
   Alarm: ALARM,
   Recent: RECENT,
-  Others: OTHERS,
+  Party: PARTY,
+  RogueMenu: ROGUE_MENU,
 } satisfies Record<string, Example[]>;
 
 export type ComponentName = keyof typeof EXAMPLES;

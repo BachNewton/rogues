@@ -1,4 +1,4 @@
-/** The menu for a selected location or card: what it is, and what can be done with it now. */
+/** The menu for a selected location or card: what it is, and what can be done with it now. A rogue's menu is `RogueMenu.tsx`. */
 import { getCardDef, type Option, previewOption } from "@rogues/engine";
 import { reasonLine, stateOfCard } from "../game/cardStatus.ts";
 import { cardDef, location, percent, shownSide } from "../game/describe.ts";
@@ -55,7 +55,9 @@ export function ContextMenu() {
   const camera = useUi((s) => s.camera);
   const viewport = useUi((s) => s.viewport);
   const detailMode = useUi((s) => s.detailMode);
-  if (!menu || !camera || (state.pending && state.pending.kind !== "action")) return null;
+  // A rogue's menu sits beside their party frame, drawn with the party (`Hud.tsx`).
+  if (!menu || menu.kind === "rogue") return null;
+  if (!camera || (state.pending && state.pending.kind !== "action")) return null;
   const options = openOptions(state, menu);
 
   if (menu.kind === "cell") {

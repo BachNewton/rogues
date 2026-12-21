@@ -4,7 +4,7 @@ import { useShallow } from "zustand/react/shallow";
 import { useGame } from "../game/store.ts";
 import { useOnline } from "../net/online.ts";
 import { useUi } from "../ui/store.ts";
-import type { Scene, SceneUi } from "./scene.ts";
+import type { Scene, ScenePlayer, SceneUi } from "./scene.ts";
 
 export function useScene(): Scene {
   const state = useGame((s) => s.state);
@@ -25,5 +25,21 @@ export function useScene(): Scene {
     ),
   );
   const seat = useOnline((s) => s.seat);
-  return useMemo(() => ({ state, lastResult, ui, seat }), [state, lastResult, ui, seat]);
+  const room = useOnline((s) => s.room);
+  const players = useOnline((s) => s.players);
+  const online = useMemo(
+    () =>
+      room
+        ? {
+            players: players
+              .filter((p) => p.chosen)
+              .map((p): ScenePlayer => ({ name: p.name, seat: p.seat })),
+          }
+        : null,
+    [room, players],
+  );
+  return useMemo(
+    () => ({ state, lastResult, ui, seat, online }),
+    [state, lastResult, ui, seat, online],
+  );
 }

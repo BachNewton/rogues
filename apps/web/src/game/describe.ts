@@ -63,11 +63,24 @@ export function enemyName(state: GameState, uid: Uid): string {
 }
 
 /**
+ * Whether a hotseat player can bring this rogue on screen now. Any rogue still
+ * in the game, except while a window, test or choice waits: then only the
+ * rogues it asks, since only they can answer it.
+ */
+export function canView(state: GameState, rogue: string): boolean {
+  const r = state.rogues.find((x) => x.id === rogue);
+  if (r?.status !== "active") return false;
+  const prompt = state.pending;
+  return !prompt || prompt.kind === "action" || prompt.players.includes(rogue);
+}
+
+/**
  * The rogue whose hand and table are on screen. Online, the rogue this player
- * sits as (`seat`), always: a player never sees another seat's hand. Otherwise,
- * while a window, test or choice waits on several rogues: the one picked in the
- * panel (`picked`), else the tester, else the active rogue if it's asked, else
- * the first asked; and the active rogue the rest of the time.
+ * sits as (`seat`), always: a player never sees another seat's hand. Otherwise
+ * the one picked (`picked`: a party frame, [ and ], or the panel's "can
+ * respond") while `canView` allows it; else, while a window, test or choice
+ * waits, the tester, else the active rogue if it's asked, else the first asked;
+ * and the active rogue the rest of the time.
  */
 export function viewedRogue(
   state: GameState,
@@ -79,8 +92,8 @@ export function viewedRogue(
     id ? (state.rogues.find((r) => r.id === id) ?? null) : null;
   const seated = byId(seat);
   if (seated) return seated;
+  if (picked && canView(state, picked)) return byId(picked);
   if (prompt && prompt.kind !== "action") {
-    if (picked && prompt.players.includes(picked)) return byId(picked);
     if (prompt.kind !== "test" && state.activeRogue && prompt.players.includes(state.activeRogue))
       return byId(state.activeRogue);
     return byId(prompt.players[0]);

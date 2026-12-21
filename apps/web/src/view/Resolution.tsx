@@ -321,8 +321,7 @@ function hintFor(prompt: GameState["pending"], ready: CardState[], sheet: boolea
     return null;
   }
   if (!prompt || (ready.length === 0 && !sheet)) return null;
-  const what =
-    ready.length === 0 ? "your character sheet" : sheet ? "a card or your sheet" : "a card";
+  const what = ready.length === 0 ? "your ability" : sheet ? "a card or your ability" : "a card";
   if (prompt.kind === "test") return `Boost before rolling: click ${what} that's lit up`;
   if (prompt.kind === "window") return `To respond, click ${what} that's lit up`;
   return null;

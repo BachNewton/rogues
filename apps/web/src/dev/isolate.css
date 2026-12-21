@@ -97,16 +97,11 @@
 .r-isolate-subject > .r-status,
 .r-isolate-subject > .r-alarm,
 .r-isolate-subject > .r-recent,
-.r-isolate-stack > .r-other {
+.r-isolate-subject > .r-party,
+.r-isolate-subject > .r-rogue-menu {
   position: relative;
   inset: auto;
   translate: none;
-}
-/* The other rogues stack upwards from the turn controls, the first at the bottom. */
-.r-isolate-stack {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 8px;
 }
 
 .r-isolate-index {

@@ -87,13 +87,13 @@ side columns' height, which follows the number of cards in hand (below).
 
 | Element | Landscape | Portrait |
 |---|---|---|
-| Round, phase, active rogue, actions left, End turn | Top left, on one line (420 × 46px) | Top, full width |
-| Recent (the last few events) | Top left, under the round status (300px wide) | Hidden |
-| Alarm meter with its thresholds | Top right | Under the round line |
+| Round, phase and End turn | Top left, on one line (420 × 46px) | Top, full width |
+| Alarm meter with its thresholds | Top right (60px tall) | Under the round line |
+| Recent (the last few events) | Top right, under the Alarm, right-aligned (300px wide) | Hidden |
 | Hand | The band along the bottom (236px tall), the full width of the window less 16px margins; cards rest 16px above the bottom edge, as the side columns do | Bottom, full width, above the turn controls |
-| Active rogue's cards in play (the table) | Left column, at the bottom beside the hand, or above the band: 250 × 118px | Above the character sheet |
-| Active rogue: health, gear, stats, ability | Left column, under the table: 250 × 172px | A row above the hand |
-| Other rogues | Right column, above the turn controls: 212 × 36px each | Top right, under the Alarm |
+| The party: a frame per rogue, with health, gear, status and whose turn it is | Top left, under the round status: 250 × 48px each, in seat order | Top right, under the Alarm |
+| A rogue's menu: their stats, ability and injuries | Beside their party frame | A sheet from the bottom |
+| Rogue on screen's cards in play (the table) | Left column, at the bottom beside the hand, or above the band: 250 × 118px | Above the hand |
 | Draw (and Menu, on a touch screen) | Right column, at the bottom beside the hand, or above the band: 44px buttons in a column 212px wide | Bottom, a row |
 | Resolution panel | Above the band, centred between the columns: 560 × 292px | Above the hand |
 | Location or card menu | Next to the location, or above the band | A sheet from the bottom |
@@ -121,15 +121,18 @@ column decides for itself, from the same card count and window width as the hand
 pushes the hand under a column shows the column making room. At 1920px wide ten
 full-size cards fit between them; at 1280px, five do.
 
-**The left column** holds the table above the character sheet. The table has
-room for two rows of two tiles. With more than four cards in play, each tile
-shows its art and uses alone, five to a row, and a row past what fits overlaps
+**The left column** holds the rogues: the party at its top, under the round
+status, and at its foot the table of the rogue on screen, nearest the hand. The
+party keeps its place whatever the foot does. The right column holds the turn
+controls alone, so they never read as part of the party. The table has room for
+two rows of two tiles. With more than four tiles, each shows its art and uses
+alone, five to a row, and a row past what fits overlaps
 the one below it; the column never grows into the map. Tiles fill from the
 bottom left, so a card arriving or leaving moves no other.
 
-**Recent's height** is what's left between the round status and the left column,
-up to 168px, so a short window shows fewer lines rather than running Recent into
-the table.
+**Recent's height** is what's left between the Alarm and the turn controls, up
+to 168px, so a short window shows fewer lines rather than running Recent into
+the controls.
 
 **Rooms.** A room is its location card on the map: 280 × 210, the 4:3 shape of
 the engravings it shows. Its name, locks, rules and actions sit along the top,
@@ -185,7 +188,7 @@ nothing appears or disappears with zoom.
 
 **Phones in landscape** (under 500px tall). The HUD shrinks: cards show only their
 art, cost and name, the left column sits beside the hand rather than above it,
-the other rogues move to the top right, the turn controls stack in a column
+the party moves to the top right, the turn controls stack in a column
 beside the hand, and Recent is hidden.
 
 **Ultra-wide (21:9 and wider).** The map is centred, with its pan limits set so it
@@ -201,7 +204,9 @@ the device that was used last.
 | Intent | Keyboard and mouse | Touch | Gamepad |
 |---|---|---|---|
 | Select a location or enemy | Click; arrow keys move a cursor | Tap | D-pad or left stick moves a cursor |
-| Select a card | Hover; Q and E step through the hand, the table and (when it's lit) the character sheet | — | LB and RB step through them |
+| Select a card | Hover; Q and E step through the hand and the table (with the rogue's ability when it's lit) | — | LB and RB step through them |
+| A rogue's menu (open or close) | Click or right-click their party frame | Tap their party frame | — |
+| Bring another rogue on screen (hotseat) | `[` and `]` step through the rogues; Switch in their menu | Switch in their menu | — |
 | Move through a menu | Arrow keys | Tap | D-pad or left stick |
 | Confirm | Click, Enter | Tap | A |
 | Back, close a menu or panel | Backspace, click any empty part of the map, or click the room again | Tap the map, or the room again | B |
@@ -218,9 +223,8 @@ the device that was used last.
 | Debug menu | `~` | Long press on the round panel | Select + Start |
 
 Draw and End turn are always on screen, in their places: Draw in the right
-column, End turn on the round status at the top left, at the end of the line
-that shows the actions left, since ending the turn is what that line counts
-down to. When either can't be used now (during a test, a window or a choice),
+column, End turn at the end of the round status at the top left, just above
+the party frames whose pips count the turn's actions down. When either can't be used now (during a test, a window or a choice),
 its button is shown disabled: dimmed, with its key hint kept, marked
 `aria-disabled` and out of the tab order. Its key does nothing then.
 
@@ -280,15 +284,18 @@ for the designer and the engineer: "First Aid targets a Rogue at your location
 (B1) who is damaged or injured. Spider: 8/8 health, no injuries. Lydia is at
 C2."
 
-**Cards in play** sit on "the table": compact landscape tiles in the left column,
-just above the character sheet, with the card's art on the left and its name
+**Cards in play** sit on "the table": compact landscape tiles at the foot of
+the left column, with the card's art on the left and its name
 (wrapped onto up to three lines) and uses (as pips) on the right. Past four
 cards in play, a tile shows its art and pips alone, and its name is in its large
 view. They take the same states, from the engine's states for their abilities:
 a ready item, which can't rise as a card in hand does, gets a ring in the focus
 colour and a glow, and a blocked one is darker. An exhausted card stays upright, dimmed, with a small recharge mark
 beside its pips. Hovering or focusing a tile shows the card large beside the
-column, level with the foot of the character sheet.
+column, level with its foot. A rogue whose own ability is used in play (Falo)
+has it on the table too, as a tile in the first slot: their token for its art,
+"Ability" for its name and the ability's words in its tooltip. It keeps that
+slot whatever comes and goes, so no card moves for it.
 
 ## Playing cards
 
@@ -302,7 +309,7 @@ has a button.
   the test as a boost. A card that can do several things now opens its menu
   instead.
 - **Dragging** works too, for a ready card in hand: an item or ally onto the
-  table or the character sheet, which puts it into play; anything else onto the
+  table, which puts it into play; anything else onto the
   map or the Resolution panel. While a card is dragged, the places it can go
   are outlined, and the one under it is outlined solid. Dropped anywhere else,
   it snaps back to the hand.
@@ -317,9 +324,9 @@ has a button.
   clicking one (or confirming on it with the cursor) answers it. The Resolution
   panel shows the question and "To choose, click a card that's lit up", with no
   button for those answers.
-- **A rogue's own ability** belongs to the rogue, so it lives on the character
-  sheet: when it can be used now (Falo's, before his own test), the sheet lights
-  up like a ready card, and clicking it, or confirming on it, uses it.
+- **A rogue's own ability** is a tile on their table: when it can be used now
+  (Falo's, before his own test), it lights up like a ready item, and clicking
+  it, or confirming on it, uses it. Otherwise it's dimmed, like a blocked item.
 
 A card played from hand flies to where it went: to its tile on the table, to its
 row in the Resolution panel, or into the panel.
@@ -374,7 +381,7 @@ the default one (what Enter picks) rightmost. Like the game menu, its header
 between them does (the test, its boosts), and never sideways. A choice with more
 answers than fit scrolls within the footer, which starts at its bottom, so the
 default answer is always in view. It never covers the hand, nor the
-columns either side of it, whose cards and sheet can be what answers it: it's
+columns either side of it, whose cards can be what answers it: it's
 centred, and no wider than the space between them. When nothing is resolving
 there is no panel, and the map has the room. Every number in it comes from the
 engine (`testStatus`, the log); the client adds nothing up.
@@ -383,8 +390,8 @@ engine (`testStatus`, the log); the client adds nothing up.
   Office · Lydia"), **Need 10** in a box, the sum ("2d6 + 3 Dexterity + 1 Good
   Luck Charm"), an odds bar with "58% chance to succeed", and **Roll**, with its
   key. The cards that can boost the test light up where they are: Fast cards rise
-  in hand, ready items on the table get a ring, the sheet lights for a rogue's own
-  ability. The panel says "Boost before rolling: click a card that's lit up"; it
+  in hand, ready items on the table get a ring, and so does a rogue's own
+  ability tile. The panel says "Boost before rolling: click a card that's lit up"; it
   has no boost buttons. A boost added shows as a small row: the card's art (or
   the rogue's token, for their own ability), its name and what it adds ("+1",
   "+1 damage", "+1 lock"), and the sum and odds update.
@@ -425,8 +432,8 @@ answer the result flies up into Recent.
 
 ## Recent
 
-A quiet list at the top left, under the round status: the last five events,
-newest first. A new line is highlighted briefly as it arrives. Its header, **Full
+A quiet list at the top right, under the Alarm, its lines right-aligned to the
+screen's edge: the last five events, newest first. A new line is highlighted briefly as it arrives. Its header, **Full
 log · L**, opens the whole log.
 
 Recent has a fixed size, and its lines wrap rather than being cut off. It shows
@@ -495,6 +502,59 @@ circle split in their two class colours, with their initial), then their name
 rogue's own ability boosting a test, the token alone stands in, at a
 thumbnail's size (`RogueToken`).
 
+### The party
+
+Every rogue has a frame in the party, the way a video game shows its party
+members: everyone's key numbers at a glance, and the rest one press away, in
+their menu. Every rogue's frame is the same, the rogue on screen's included.
+The frames stack under the round status in seat order, which is also turn
+order. The stack never reorders or resizes: a
+rogue who dies or escapes keeps their frame, faded, so nothing in it ever moves.
+
+Each frame (`view/Party.tsx`) shows:
+
+- the rogue's token and name; online, the name of whoever plays them (a count,
+  with the names in the tooltip, when several do or the name is long), or
+  **You** on the player's own seat;
+- status marks at the right: hidden (an eye struck through), each injury in
+  play (a bandage in the danger colour, named in its tooltip: Sprained Ankle),
+  and Barlo travelling with them;
+- a heart and a bar with a segment per point of health, then the health as a
+  number; at 2 or less, both turn the danger colour;
+- their gear;
+- whose turn it is: the rogue acting now has a light edge, ▶ and a pip per
+  action left, the loudest frame; a rogue whose turn is done this round has a
+  tick; one still to act has no mark. Turns go in seat order, and the engine
+  says where each rogue stands (`turnState`).
+
+A dead rogue's frame shows a skull and "Dead" in place of health and gear, an
+escaped rogue's the exit mark and "Escaped".
+
+The rogue on screen, whose hand and table are showing, has a ring in the
+focus colour on a selected background: in hotseat whoever the player brought on
+screen, online the player's seat. The round status shows only the round and
+phase: whose turn it is lives on the frames.
+
+**A rogue's menu.** Pressing a frame (click, right-click or tap) opens that
+rogue's menu beside it (`view/RogueMenu.tsx`); pressing it again, or back,
+closes it. It shows what the frame doesn't (say it once): their token, name
+and title, their classes, their four stats, their ability, and what each injury
+in play does. Health, gear, status marks and whose turn it is stay on the frame
+alone. Each stat is its icon (a dumbbell for Might, a key for Dexterity,
+chevrons for Agility, a flame for Will) over a pip per point, so a rogue's
+strengths read at a glance without reading numbers; the number is in its
+tooltip and its name for screen readers. It opens whatever is waiting, since
+it only shows things. Its actions:
+
+- **Switch to Lydia** (hotseat): brings that rogue's table and hand on screen,
+  to look at during another rogue's turn or to answer a window. The button
+  shows `[` or `]` when that key would reach the rogue in one press. While a
+  window, test or choice waits, only the rogues it asks can be switched to. The
+  next change in the game returns the screen to whoever it asks. Online, a
+  player always sees their seat, so there is no Switch, and `[` and `]` do
+  nothing.
+- **Show on map**: centres the map on the rogue, while they're on it.
+
 ## Game menu
 
 Esc (Select on a gamepad, or the Menu button on a touch screen) opens the game menu over
@@ -525,7 +585,7 @@ reopens it to choose differently.
     sits there. Nothing is picked until the player picks: one click takes the
     seat and closes the menu. A name is needed before taking a seat. Seats are
     never taken: several players can share one, and anyone can change seat at
-    any time. Online, the screen shows the seat's hand, table and sheet
+    any time. Online, the screen shows the seat's hand and table
     whoever's turn it is, and the player can act only as that rogue: the map,
     cards, Draw, End turn and the Resolution panel offer nothing else. On
     another rogue's test or window the panel shows what's happening with

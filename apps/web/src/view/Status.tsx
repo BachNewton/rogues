@@ -1,13 +1,10 @@
 /**
- * The HUD's status views: the round status at the top left, the Alarm at the
- * top right, and the other rogues in the right column. Pure views: they draw
- * only their props, which `statusData`, `alarmData` and `othersData` derive
- * from a scene.
+ * The HUD's status views: the round status at the top left and the Alarm at
+ * the top right. Pure views: they draw only their props, which `statusData`
+ * and `alarmData` derive from a scene.
  */
-import { getScenario, type RogueId, type RogueState } from "@rogues/engine";
+import { getScenario } from "@rogues/engine";
 import { useRef } from "react";
-import { rogueName } from "../game/describe.ts";
-import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
 
 const PHASES: Record<string, string> = {
@@ -22,17 +19,11 @@ const PHASES: Record<string, string> = {
 export interface StatusData {
   round: number;
   phase: string;
-  /** Whose turn it is, and their actions left. */
-  turn: { name: string; actionsLeft: number } | null;
 }
 
+/** The round and its phase. Whose turn it is, and their actions, are on the party frames. */
 export function statusData({ state }: Scene): StatusData {
-  const active = state.rogues.find((r) => r.id === state.activeRogue);
-  return {
-    round: state.round,
-    phase: PHASES[state.phase] ?? state.phase,
-    turn: active ? { name: rogueName(active), actionsLeft: active.actionsLeft } : null,
-  };
+  return { round: state.round, phase: PHASES[state.phase] ?? state.phase };
 }
 
 /** End turn's state: its key, and what pressing it does (null while it can't be used). */
@@ -42,9 +33,9 @@ export interface EndTurnControl {
 }
 
 /**
- * The round, the phase and whose turn it is, with End turn beside the actions
- * left: always in its place, dimmed while it can't be used. A long press (touch)
- * opens the debug menu.
+ * The round and the phase, with End turn at the end of the line: always in its
+ * place, dimmed while it can't be used. Whose turn it is, and their actions,
+ * are on the party frames. A long press (touch) opens the debug menu.
  */
 export function StatusView({
   status,
@@ -68,16 +59,6 @@ export function StatusView({
       <span>
         Round {status.round} · {status.phase}
       </span>
-      {status.turn && (
-        <span className="r-status-turn">
-          {status.turn.name}'s turn{" "}
-          <span className="r-pips" title={`${status.turn.actionsLeft} of 4 actions left`}>
-            {[0, 1, 2, 3].map((i) => (
-              <span key={i} className="r-pip" data-on={i < (status.turn?.actionsLeft ?? 0)} />
-            ))}
-          </span>
-        </span>
-      )}
       <button
         type="button"
         className="r-button r-end-turn"
@@ -121,53 +102,5 @@ export function AlarmView({ alarm }: { alarm: AlarmData }) {
         ))}
       </div>
     </div>
-  );
-}
-
-export interface OtherRogue extends RogueBadge {
-  status: RogueState["status"];
-  health: number;
-  maxHealth: number;
-  gear: number;
-}
-
-/** Every rogue but the one on screen. */
-export function othersData({ state }: Scene, focus: RogueId | null): OtherRogue[] {
-  return state.rogues
-    .filter((r) => r.id !== focus)
-    .map((r) => ({
-      ...rogueBadge(r),
-      status: r.status,
-      health: r.health,
-      maxHealth: r.maxHealth,
-      gear: r.gear,
-    }));
-}
-
-/** The other rogues, one button each: pressing one brings them into view. */
-export function OthersView({
-  others,
-  onSelect,
-}: {
-  others: OtherRogue[];
-  onSelect?: (rogue: RogueId) => void;
-}) {
-  return (
-    <>
-      {others.map((r, i) => (
-        <button
-          type="button"
-          key={r.id}
-          className="r-other r-panel"
-          style={{ "--i": i } as React.CSSProperties}
-          onClick={() => onSelect?.(r.id)}
-        >
-          <RogueName who={r} />
-          {r.status === "active"
-            ? ` ${r.health}/${r.maxHealth} · Gear ${r.gear}`
-            : ` · ${r.status}`}
-        </button>
-      ))}
-    </>
   );
 }
