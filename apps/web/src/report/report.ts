@@ -6,6 +6,7 @@ import { toReplay } from "@rogues/engine";
 import { BUILD } from "../build.ts";
 import { describeEvent } from "../game/events.ts";
 import { useGame } from "../game/store.ts";
+import { cameraNow } from "../ui/camera.ts";
 import { type ReportKind, useUi } from "../ui/store.ts";
 import {
   buildComparison,
@@ -29,7 +30,7 @@ export function captureClient(): ClientContext {
     device: ui.device,
     viewport: ui.viewport,
     userAgent: navigator.userAgent,
-    camera: ui.camera,
+    camera: cameraNow(),
     cursor: ui.cursor,
     cursorVisible: ui.cursorVisible,
     open: {

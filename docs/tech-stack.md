@@ -27,7 +27,7 @@ How the digital prototype is built. The rules it implements are in
 | Runtime / packages | **Node 24**, **pnpm** workspaces |
 | Rules engine | Our own pure-TypeScript package, with no UI or network code |
 | Client | **React** + **Vite**, styled by swappable skins over one base stylesheet (see [ui.md](ui.md#skins)) |
-| Client state | **Zustand**: one store for the game (the engine Game; a local game is saved to localStorage as setup plus commands, an online game lives in its room), one for UI state (camera, menus, cursor), one for the online connection (room, seat, who's connected) |
+| Client state | **Zustand**: one store for the game (the engine Game; a local game is saved to localStorage as setup plus commands, an online game lives in its room), one for UI state (menus, cursor, the map's camera at rest; while the map moves its camera lives in a controller outside React, `ui/camera.ts`, see [ui.md](ui.md#screen-layout)), one for the online connection (room, seat, who's connected) |
 | Tests | **Vitest** for the engine; **Playwright** for a few end-to-end smoke tests once the UI exists |
 | Lint / format | **Biome** |
 | Hosting | **Cloudflare Workers** static assets on the Free plan, at a `workers.dev` address, with a preview URL per branch |

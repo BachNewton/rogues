@@ -134,6 +134,41 @@ bottom left, so a card arriving or leaving moves no other.
 to 168px, so a short window shows fewer lines rather than running Recent into
 the controls.
 
+**Moving the map.** The map pans and zooms smoothly under every input, each in
+its own way:
+
+- **A drag** (mouse or one finger) keeps the map under the pointer. Let go while
+  it's still moving, the map glides on and slows to a stop; a press catches it.
+  A pointer that has stopped before letting go leaves the map where it is.
+- **The wheel and a pinch** zoom about the pointer, or the point between the
+  fingers, and ease to the new zoom over a few frames: no steps. Notches that
+  arrive while it eases add up.
+- **WASD** pan for as long as they're held, and **+ and −** zoom about the
+  middle of the screen. A gamepad's **right stick** pans and its **triggers**
+  zoom. All of them go by time, so they're as fast at any frame rate.
+- **Centring** is a jump, at once: the map cursor moving to a room, Show on
+  map, and the start of a rogue's turn.
+
+The camera's centre stays within the map, and the zoom within its limits: a
+glide stops at the map's edge.
+
+What's placed from where the map is can't follow it frame by frame, so it goes
+when the map starts to move: a room's menu closes, and a token's hover card is
+put away. A room's menu opened while the map is still easing brings the map to
+rest first, so the menu opens beside its room.
+
+How it's built: the camera lives in a small controller outside React
+(`ui/camera.ts`), and every input reaches the map through it. While the map
+moves, the controller writes the map layer's `transform` itself, once an
+animation frame, and nothing renders in React; when the map comes to rest, the
+UI store's `camera` is set to match, which is what the rest of the app reads (a
+room's menu, a bug report). How a move plays out between frames (the easing,
+the glide) is pure and tested (`view/cameraMotion.ts`). Rooms, links and pieces
+sit in the map layer in world coordinates, and a room is drawn again only when
+its own data changes (`MapRoom` in `view/MapView.tsx`). While the map moves,
+the browser slides and scales the layer as it was last drawn, so text is a
+little soft mid-zoom, and draws it sharp again at rest.
+
 **Rooms.** A room is its location card on the map: 280 × 210, the 4:3 shape of
 the engravings it shows. Its name, locks, rules and actions sit along the top,
 the pieces in it along the bottom, each on a darkened edge, and its art fills
@@ -216,7 +251,7 @@ the device that was used last.
 | Confirm | Click, Enter | Tap | A |
 | Back, close a menu or panel | Backspace, click any empty part of the map, or click the room again | Tap the map, or the room again | B |
 | Game menu (open or close) | Esc | Menu button | Select (Back, View), on release, unless LB, RB or Start was pressed while it was held |
-| Pan | Drag, or WASD | One-finger drag | Right stick |
+| Pan | Drag, or hold WASD | One-finger drag | Right stick |
 | Zoom | Wheel, + and − | Pinch | Triggers |
 | Play a card, use an item, add a boost | Click it, or drag it where it goes; Enter on it | Tap it, or drag it | A on it |
 | A card's menu (scrap it, or choose between its uses) | Right-click it; F on it | Long press | R3 on it |
@@ -732,18 +767,3 @@ canvas, at desktop, phone and ultra-wide sizes:
   says "Spider's turn is over" with what changed during it (moves, locks picked,
   damage taken, the Alarm), and the next player dismisses it to start their
   turn. Online it isn't needed, since each player watches the others' turns.
-- **Butter-smooth map panning and zooming.** Today every pointer move during a
-  drag sets the camera in the UI store, which re-renders the whole map (every
-  room and connection line, and the menus that follow the camera) just to change
-  the map layer's `transform`, sometimes several times a frame. To make it smooth:
-  - while dragging, keep the camera in a variable and set the map layer's
-    `transform` directly once per frame (`requestAnimationFrame`), writing the
-    camera back to the store when the drag ends;
-  - `will-change: transform` and a 3D translate on the map layer while dragging,
-    so the GPU slides an already-drawn layer;
-  - `React.memo` on `Room`, so only rooms whose data changed re-render;
-  - ease the wheel and pinch toward their target zoom over a few frames;
-  - maybe momentum: a fast drag glides to a stop when released.
-
-  A room's menu open during a drag would close when the drag starts, rather than
-  follow its room frame by frame.

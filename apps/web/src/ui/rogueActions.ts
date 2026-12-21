@@ -4,8 +4,9 @@
  */
 import type { RogueId } from "@rogues/engine";
 import { useGame } from "../game/store.ts";
-import { cellCenter, focusOn } from "../view/geometry.ts";
+import { cellCenter } from "../view/geometry.ts";
 import type { RogueMenuAction } from "../view/RogueMenu.tsx";
+import { focusCamera } from "./camera.ts";
 import { useUi } from "./store.ts";
 
 export function runRogueAction(rogue: RogueId, action: RogueMenuAction): void {
@@ -16,5 +17,5 @@ export function runRogueAction(rogue: RogueId, action: RogueMenuAction): void {
     return;
   }
   const cell = useGame.getState().state.rogues.find((r) => r.id === rogue)?.location;
-  if (ui.camera && cell) ui.setCamera(focusOn(cellCenter(cell), ui.camera.zoom));
+  if (cell) focusCamera(cellCenter(cell));
 }

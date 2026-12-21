@@ -114,6 +114,11 @@ that no card is ever lost or duplicated. Any new card or rule should survive it.
   `skins/base.css`. Layout uses only `--r-*` tokens and `data-*` state
   attributes; a skin sets the tokens under `[data-skin="<id>"]` and may restyle
   `r-*` parts. Don't put colours, fonts or borders anywhere else.
+- **The map moves through the camera controller** (`ui/camera.ts`): a drag, the
+  wheel, keys, a gamepad and every centring call it, and nothing else sets the
+  UI store's `camera`. It writes the map layer's transform once a frame, so
+  moving the map never renders in React. Things on the map are positioned in
+  world coordinates inside that layer.
 - **Views render from props.** Each HUD part in `view/` is a pure view drawn
   from a `Scene` (`view/scene.ts`), with a thin wrapper that reads the stores, so
   it can be shown alone in any example state: the `component-screenshot` skill

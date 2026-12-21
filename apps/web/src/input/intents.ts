@@ -8,19 +8,13 @@ import { canView, viewedRogue } from "../game/describe.ts";
 import { generalOptions } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
 import { useOnline } from "../net/online.ts";
+import { focusCamera, panCamera, zoomCamera } from "../ui/camera.ts";
 import { cardUnder, isModal, openOptions, panelEntries, sheetOption } from "../ui/menuModel.ts";
 import { runRogueAction } from "../ui/rogueActions.ts";
 import { useUi } from "../ui/store.ts";
 import { openSystemMenu, runSystemItem, SYSTEM_ITEMS } from "../ui/systemMenu.ts";
 import { activateCard, openCardMenu } from "../view/cardActions.ts";
-import {
-  cellCenter,
-  cellInDirection,
-  focusOn,
-  panBy,
-  worldBounds,
-  zoomAt,
-} from "../view/geometry.ts";
+import { cellCenter, cellInDirection } from "../view/geometry.ts";
 import { rogueMenuActions, rogueMenuData } from "../view/RogueMenu.tsx";
 
 export type Direction = "up" | "down" | "left" | "right";
@@ -29,7 +23,9 @@ export type Intent =
   | { type: "move"; dir: Direction }
   | { type: "confirm" }
   | { type: "back" }
+  /** Pans the map by a distance in screen pixels; a held key or stick sends one a frame. */
   | { type: "pan"; dx: number; dy: number }
+  /** Zooms the map by a factor, about the middle of the screen. */
   | { type: "zoom"; factor: number }
   | { type: "hand"; delta: number }
   /** Brings the next or previous rogue on screen, in seat order (hotseat only). */
@@ -42,10 +38,6 @@ export type Intent =
   | { type: "cardMenu" }
   /** Opens the game menu, or closes it if it's open, whatever else is on screen. */
   | { type: "systemMenu" };
-
-function world() {
-  return worldBounds(useGame.getState().state.locations.map((l) => l.cell));
-}
 
 /**
  * The game menu sits over everything: while it's open, no intent reaches the game.
@@ -100,13 +92,12 @@ export function dispatch(intent: Intent): void {
   }
   if (state.result) return;
 
-  if (intent.type === "pan" && ui.camera) {
-    ui.setCamera(panBy(ui.camera, intent.dx, intent.dy, world()));
+  if (intent.type === "pan") {
+    panCamera(intent.dx, intent.dy);
     return;
   }
-  if (intent.type === "zoom" && ui.camera) {
-    const centre = { x: ui.viewport.width / 2, y: ui.viewport.height / 2 };
-    ui.setCamera(zoomAt(ui.camera, intent.factor, centre, ui.viewport, world()));
+  if (intent.type === "zoom") {
+    zoomCamera(intent.factor, { x: ui.viewport.width / 2, y: ui.viewport.height / 2 });
     return;
   }
 
@@ -268,7 +259,7 @@ export function dispatch(intent: Intent): void {
       return;
     }
     ui.setCursor({ zone: "map", cell: next });
-    if (ui.camera) ui.setCamera(focusOn(cellCenter(next), ui.camera.zoom));
+    focusCamera(cellCenter(next));
     return;
   }
   // A finished test's result in the Resolution panel: confirm picks its Done, the
