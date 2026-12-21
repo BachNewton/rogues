@@ -939,7 +939,8 @@ canvas, at desktop, phone and ultra-wide sizes:
 
 - **The opened log is short in a short window.** It opens in place, in what
   the column has left under the "now" box: about 400px of lines at 1080px
-  tall, but only about 80px, four lines at a time, in a 720px-tall window. It scrolls,
+  tall, but only about 80px, three or four lines at a time, in a 720px-tall
+  window. It scrolls,
   so nothing is lost, but it isn't comfortable to read there. Ways out: let
   the opened log cover the lower part of the "now" box while nothing is being
   asked, or grow leftwards over the map.
