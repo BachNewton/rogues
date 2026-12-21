@@ -4,6 +4,7 @@
  * music) gets an entry in ART.
  */
 
+/** Shown on the title screen. The Credits screen is for AI use and third-party work. */
 export const PEOPLE = [
   { role: "Game design", name: "Dice Rule" },
   { role: "Engineering", name: "Kyle Hutchinson" },
@@ -24,6 +25,13 @@ export interface ArtCredit {
 }
 
 export const ART: ArtCredit[] = [
+  {
+    name: "Bebas Neue",
+    what: "The wordmark's font",
+    author: "The Bebas Neue Project Authors (Dharma Type)",
+    licence: "SIL Open Font License 1.1",
+    url: "https://github.com/dharmatype/Bebas-Neue",
+  },
   {
     name: "game-icons.net",
     what: "Card icons and interface glyphs",

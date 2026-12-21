@@ -1,8 +1,9 @@
 /* The band along the bottom: its row of cards (in play, a divider, the hand), and how the row is laid out from the window's width. */
 
 /*
- * The band has the full width of the screen. The map runs on behind it, and
- * fades out under it, so the cards and their labels always read.
+ * The band has the full width of the screen. It is opaque, like the strip: the
+ * cards and their labels always read, and the browser has nothing to blend
+ * with the map while the map moves.
  */
 .r-band {
   z-index: 19;
@@ -10,12 +11,10 @@
   right: 0;
   bottom: 0;
   height: var(--r-band);
+  box-sizing: border-box;
   pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    color-mix(in srgb, var(--r-bg) 95%, transparent) 34%
-  );
+  background: color-mix(in srgb, var(--r-panel-bg) 30%, var(--r-bg));
+  border-top: var(--r-panel-border);
 }
 .r-band > * {
   pointer-events: auto;

@@ -93,15 +93,6 @@
   font-size: inherit;
   margin-top: 4px;
 }
-.r-credits-people {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-.r-credits-people dd {
-  margin: 0;
-}
 .r-credits-list {
   margin: 0;
   padding-left: 18px;

@@ -108,15 +108,17 @@ nothing moves when something appears, goes or changes.
 
 **The map's free area** is what the HUD leaves clear: under the strip, left of
 the "now" column and above the band (944 × 442px in a 1280 × 720 window, 1584
-× 762px at 1920 × 1080). The map fills the whole screen behind the HUD, and
-fades out under the band, but it's the free area that it is centred in:
+× 762px at 1920 × 1080). The map fills the whole screen, behind the HUD, but
+it's the free area that it is centred in:
 fitting the map when a game first shows, the start of a rogue's turn, Show on
 map and the map cursor all put their room in the middle of the free area, not
 the middle of the screen. Whatever opens over the map keeps inside it where it
 can: a room's menu sits beside its room on whichever side has room there, a
 card's menu is centred in it, and a token's hover card stays within it. The
 camera asks the page where the strip, the column and the band are
-(`ui/freeArea.ts`), so their sizes are set in one place.
+(`ui/freeArea.ts`), so their sizes are set in one place. The strip, the
+column's two boxes and the band are opaque, with no blur behind them, so the
+browser has nothing to blend while the map moves under them.
 
 **The round strip** (`view/Round.tsx`) lays the round out left to right in the
 order it happens, so what comes next is always to the right:
@@ -182,36 +184,34 @@ many cards, how they're sorted, and each card large with its rules. Its
 pile comes from the engine (`deckContents`, `discardPile`), so the client
 never holds a deck's order to show.
 
-**Moving the map.** The map pans and zooms smoothly under every input, each in
-its own way:
+**Moving the map.** The map goes exactly where the input puts it, at the
+display's refresh rate. Nothing is eased, and nothing carries on after the
+input stops: no smoothing and no momentum.
 
-- **A drag** (mouse or one finger) keeps the map under the pointer. Let go while
-  it's still moving, the map glides on and slows to a stop; a press catches it.
-  A pointer that has stopped before letting go leaves the map where it is.
+- **A drag** (mouse or one finger) keeps the map under the pointer, and leaves
+  it where it's let go.
 - **The wheel and a pinch** zoom about the pointer, or the point between the
-  fingers, and ease to the new zoom over a few frames: no steps. Notches that
-  arrive while it eases add up.
+  fingers, each notch at once.
 - **WASD** pan for as long as they're held, and **+ and −** zoom about the
   middle of the map's free area. A gamepad's **right stick** pans and its **triggers**
   zoom. All of them go by time, so they're as fast at any frame rate.
 - **Centring** is a jump, at once, to the middle of the map's free area: the
   map cursor moving to a room, Show on map, and the start of a rogue's turn.
 
-The camera's centre stays within the map, and the zoom within its limits: a
-glide stops at the map's edge.
+The camera's centre stays within the map, and the zoom within its limits.
 
 What's placed from where the map is can't follow it frame by frame, so it goes
 when the map starts to move: a room's menu closes, and a token's hover card is
-put away. A room's menu opened while the map is still easing brings the map to
+put away. A room's menu opened while the map is still moving brings the map to
 rest first, so the menu opens beside its room.
 
 How it's built: the camera lives in a small controller outside React
 (`ui/camera.ts`), and every input reaches the map through it. While the map
 moves, the controller writes the map layer's `transform` itself, once an
-animation frame, and nothing renders in React; when the map comes to rest, the
-UI store's `camera` is set to match, which is what the rest of the app reads (a
-room's menu, a bug report). How a move plays out between frames (the easing,
-the glide) is pure and tested (`view/cameraMotion.ts`). Rooms, links and pieces
+animation frame however many inputs arrived, and nothing renders in React.
+When the map has been still for a moment, the UI store's `camera` is set to
+match, which is what the rest of the app reads (a room's menu, a bug report);
+the notches of one turn of the wheel, or a held key, cost one update. Rooms, links and pieces
 sit in the map layer in world coordinates, and a room is drawn again only when
 its own data changes (`MapRoom` in `view/MapView.tsx`). While the map moves,
 the browser slides and scales the layer as it was last drawn, so text is a
@@ -666,15 +666,26 @@ each file and how the PNGs are rendered):
   that take no SVG icon): the pip and its keyhole alone, with no tile behind
   them, so it reads on dark and light tabs.
 - **Link previews** (`apps/web/public/og.png`, rendered from
-  `link-preview.svg`): the mark beside the wordmark and "A cooperative heist
-  card game". `apps/web/index.html` names it by the live site's address.
-- **The title screen:** the mark beside the wordmark, with the game's line
-  under it. The wordmark is drawn in the skin's text colour
-  (`apps/web/src/view/Brand.tsx`), so it reads on a light skin as on a dark
-  one; the mark keeps its gold.
+  `link-preview.svg`): the mark beside the wordmark and "A Cooperative Heist
+  Card Game". `apps/web/index.html` names it by the live site's address.
+- **The title screen:** the mark over the wordmark, with the game's line
+  under them (see [Title screen](#title-screen)). The wordmark is drawn in the
+  skin's text colour (`apps/web/src/view/Brand.tsx`), so it reads on a light
+  skin as on a dark one; the mark keeps its gold.
 - **The back of every card in a rogue's deck** (`card-back.svg`): one upright
   mark in a frame of its own shape, on a gold lattice. *Planned:* the deck pile
   shows it.
+
+The wordmark is ROGUES in Bebas Neue, tall condensed capitals, tracked a
+little apart. It is the one place that font is used: each skin names it as
+`--r-font-brand`, and the font ships with the game under the SIL Open Font
+License (it's in the Credits).
+
+Beside the mark's gold the brand has a small palette, which each skin sets as
+tokens: the gold for rules (`--r-brand`), a faint gold for the lattice
+(`--r-brand-line`), a stronger one for frames and dividers (`--r-brand-rule`),
+the glow behind the mark (`--r-brand-glow`), and a steel for small capitals
+(`--r-brand-steel`).
 
 ## Icons
 
@@ -778,12 +789,17 @@ opened by a click, it starts with none focused. Its actions:
 
 ## Title screen
 
-With no room in its address, the page opens on the title screen: the game's
-name over two choices. Up and down move between them and confirm picks one.
-Under the panel is who made the game: its designer, its engineer and the
-studio, each role in small capitals over the name, with the game's pip between
-them. The names are the people in `apps/web/src/credits.ts`, which the game
-menu's Credits lists in full.
+With no room in its address, the page opens on the title screen. It is the
+brand's own screen, not a menu: the mark, large and lit from behind, over the
+wordmark, a short gold rule and the game's line, on the card back's lattice
+fading into the dark, inside a fine gold frame. Under the brand are its two
+choices; up and down move between them and confirm picks one. The mark appears
+once.
+
+At the foot is who made the game, set as a colophon: the designer, the engineer
+and the studio, each role in small capitals over the name, with a thin rule
+between them. The names are the people in
+`apps/web/src/credits.ts`.
 
 - **New game** makes a game and goes to it, with its maker holding every rogue.
   A game is always in a room: one player holding every rogue is how it's played
@@ -841,9 +857,10 @@ reopens it to choose differently.
   `rogues-report-<YYYY-MM-DD-HHmm>.json` to the player's computer, which they
   send to the engineer. There is no server: the file is made in the browser.
   The text stays as a draft if the menu is closed before saving.
-- **Credits.** Who made the game, how AI was used, and every artist whose work
-  ships with it (icons, illustrations, fonts, sounds), with the licence. Entries
-  live in `apps/web/src/credits.ts`.
+- **Credits.** How AI was used, and every artist whose work ships with the
+  game (icons, illustrations, fonts, sounds), with the licence. Who made the
+  game is on the title screen, so it isn't repeated here. Entries live in
+  `apps/web/src/credits.ts`.
 - **Leave game.** Back to the title screen. The game stays in its room.
 
 A game with no room (a bug report loaded in dev) has neither Players and seats

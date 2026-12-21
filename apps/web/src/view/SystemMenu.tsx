@@ -1,6 +1,6 @@
 /** The game menu (Esc): sits over everything, including a pending prompt, which waits underneath. */
 import { useState } from "react";
-import { AI_USE, ART, PEOPLE } from "../credits.ts";
+import { AI_USE, ART } from "../credits.ts";
 import { buildReport, downloadReport } from "../report/report.ts";
 import { type Device, type ReportKind, useUi } from "../ui/store.ts";
 import { clientAtOpen, runSystemItem, systemItems } from "../ui/systemMenu.ts";
@@ -94,14 +94,6 @@ function ReportForm() {
 function Credits() {
   return (
     <div className="r-system-form r-credits">
-      <dl className="r-credits-people">
-        {PEOPLE.map((p) => (
-          <div key={p.role}>
-            <dt className="r-muted">{p.role}</dt>
-            <dd>{p.name}</dd>
-          </div>
-        ))}
-      </dl>
       <h3 className="r-credits-title">Use of AI</h3>
       <p>{AI_USE}</p>
       {ART.length > 0 && (

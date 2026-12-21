@@ -87,6 +87,15 @@
   --r-card-ready-glow: 0 0 16px rgba(47, 111, 228, 0.55);
   --r-card-dim: brightness(0.55) saturate(0.5);
 
+  /* The brand: the mark's gold, its faint lattice, its rules and glow, and a steel for small capitals. */
+  --r-brand: #d49b17;
+  --r-brand-line: rgba(212, 155, 23, 0.13);
+  --r-brand-rule: rgba(212, 155, 23, 0.55);
+  --r-brand-glow: rgba(212, 155, 23, 0.35);
+  --r-brand-steel: #93a4b8;
+  /* The wordmark's face. */
+  --r-font-brand: "Bebas Neue", "Arial Narrow", Impact, sans-serif;
+
   color-scheme: dark;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;

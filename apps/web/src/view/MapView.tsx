@@ -13,7 +13,6 @@ import {
   cameraNow,
   dragCamera,
   focusCamera,
-  holdCamera,
   onCameraMove,
   pinchCamera,
   releaseCamera,
@@ -203,8 +202,6 @@ export function MapView() {
   const onPointerDown = (e: React.PointerEvent) => {
     setPeek(null);
     useUi.getState().setDevice(e.pointerType === "touch" ? "touch" : "mouse");
-    // A press catches a map that's gliding.
-    holdCamera();
     const d = drag.current;
     d.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     d.start = { x: e.clientX, y: e.clientY };
@@ -248,7 +245,6 @@ export function MapView() {
     d.pointers.delete(e.pointerId);
     if (d.pointers.size < 2) d.pinch = null;
     if (d.pointers.size > 0) return;
-    // Let go while still moving, the map glides on to a stop.
     releaseCamera();
     ref.current?.setAttribute("data-dragging", "false");
   };

@@ -77,6 +77,15 @@
   --r-card-radius-sm: 0;
   --r-card-ready-glow: 0 0 0 transparent;
   --r-card-dim: brightness(0.55);
+
+  /* The brand, flat: no lattice and no glow. */
+  --r-brand: #d49b17;
+  --r-brand-line: transparent;
+  --r-brand-rule: #999999;
+  --r-brand-glow: transparent;
+  --r-brand-steel: #555555;
+  /* The wordmark's face. */
+  --r-font-brand: "Bebas Neue", "Arial Narrow", Impact, sans-serif;
 }
 
 /* Flat class fills for the art, rather than a lit gradient. */

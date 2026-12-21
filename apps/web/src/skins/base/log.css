@@ -3,7 +3,8 @@
 /*
  * It has what's left of the column's height. Closed, it shows the newest
  * lines, newest first; its heading opens it, in the same place, into the whole
- * log, which scrolls. It sits over the map, so it has a panel behind it.
+ * log, which scrolls. It sits over the map, so it has a panel behind it:
+ * opaque, so the map moving under it costs nothing to blend.
  */
 .r-log {
   flex: 1 1 0;
@@ -15,7 +16,7 @@
   gap: 6px;
   border: var(--r-panel-border);
   border-radius: var(--r-panel-radius);
-  background: color-mix(in srgb, var(--r-panel-bg) 86%, transparent);
+  background: color-mix(in srgb, var(--r-panel-bg) 70%, var(--r-bg));
   font-size: 12px;
   line-height: 16px;
 }

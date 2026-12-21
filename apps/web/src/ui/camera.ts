@@ -1,11 +1,12 @@
 /**
  * The map's camera, outside React. Every way of moving the map comes through
  * here: a drag, the wheel, a pinch, the keys, a gamepad, and the jumps that
- * centre it on a room or a rogue. While the map moves, the camera lives here
- * and is written straight to the map layer's `transform`, once an animation
- * frame, so no React render happens on the way. When the map comes to rest,
- * the UI store's `camera` is set to match: that is what the rest of the app
- * reads (a room's menu, a bug report).
+ * centre it on a room or a rogue. The map goes exactly where the input puts
+ * it: nothing is eased and nothing carries on after the input stops. While the
+ * map moves, the camera lives here and is written straight to the map layer's
+ * `transform`, once an animation frame, so no React render happens on the way.
+ * When the map has been still for a moment, the UI store's `camera` is set to
+ * match: that is what the rest of the app reads (a room's menu, a bug report).
  *
  * What's placed from the camera can't follow it frame by frame, so it goes
  * when the map starts to move: a room's menu closes, and `onCameraMove` tells
@@ -13,37 +14,41 @@
  */
 import { useGame } from "../game/store.ts";
 import {
-  atRest,
-  dragged,
-  finished,
-  held,
-  type Motion,
-  nudge,
-  released,
-  step,
-  still,
-  zoomToward,
-} from "../view/cameraMotion.ts";
-import { type Bounds, type Camera, clampCamera, focusOn, worldBounds } from "../view/geometry.ts";
+  type Bounds,
+  type Camera,
+  clampCamera,
+  focusOn,
+  panBy,
+  worldBounds,
+  zoomAt,
+} from "../view/geometry.ts";
 import { freeArea } from "./freeArea.ts";
 import { useUi } from "./store.ts";
 
 type Point = { x: number; y: number };
 
-let motion: Motion | null = null;
+/**
+ * How long the map has to be still before the store hears where it is. Long
+ * enough that the notches of one turn of the wheel, or the frames of a held
+ * key, count as one move and cost one update.
+ */
+const REST_MS = 120;
+
+let camera: Camera | null = null;
 /** The map layer the camera is written to (`.r-world`), while the map is on screen. */
 let layer: HTMLElement | null = null;
 /** The transform last written, so a frame that changes nothing writes nothing. */
 let written = "";
 /** The animation frame waiting to run, if one is. */
 let frame = 0;
-let lastTick = 0;
+/** The camera changed since the last frame. */
+let dirty = false;
+/** When a frame last showed a move, by the animation clock. */
+let shownAt = 0;
 /** Between the start of a move and coming to rest. */
 let moving = false;
 /** A drag or pinch has the map: it doesn't come to rest until it's let go. */
 let dragging = false;
-/** The drag's last moves, for the speed it's let go at. */
-let samples: { t: number; dx: number; dy: number }[] = [];
 const listeners = new Set<() => void>();
 
 let worldOf: unknown = null;
@@ -59,18 +64,14 @@ function world(): Bounds {
   return worldNow;
 }
 
-function current(): Motion | null {
-  if (!motion) {
-    const stored = useUi.getState().camera;
-    if (stored) motion = still(stored);
-  }
-  return motion;
+function current(): Camera | null {
+  if (!camera) camera = useUi.getState().camera;
+  return camera;
 }
 
 /** Writes the camera to the map layer. A 3D translate, so the browser slides a layer it has already drawn. */
 function write(): void {
-  if (!layer || !motion) return;
-  const { camera } = motion;
+  if (!layer || !camera) return;
   const { viewport } = useUi.getState();
   const x = viewport.width / 2 - camera.x * camera.zoom;
   const y = viewport.height / 2 - camera.y * camera.zoom;
@@ -98,37 +99,38 @@ function begin(): void {
 function settle(): void {
   moving = false;
   mark(false);
-  if (motion && useUi.getState().camera !== motion.camera) {
-    useUi.setState({ camera: motion.camera });
-  }
+  if (camera && useUi.getState().camera !== camera) useUi.setState({ camera });
 }
 
 function tick(now: number): void {
   frame = 0;
-  if (!motion) return;
-  // A long gap (a hidden tab) plays out as one ordinary frame.
-  const dt = lastTick === 0 ? 1000 / 60 : Math.min(50, now - lastTick);
-  motion = step(motion, dt, useUi.getState().viewport, world());
-  write();
-  if (!atRest(motion)) {
-    lastTick = now;
+  if (!camera) return;
+  if (dirty) {
+    dirty = false;
+    shownAt = now;
+    write();
+  }
+  if (dragging || now - shownAt < REST_MS) {
     frame = requestAnimationFrame(tick);
     return;
   }
-  lastTick = 0;
-  if (!dragging) settle();
+  settle();
 }
 
-function schedule(): void {
+/** The camera is somewhere new: shown at the next frame, however many moves arrive before it. */
+function moveTo(next: Camera): void {
+  begin();
+  camera = next;
+  dirty = true;
   if (frame === 0) frame = requestAnimationFrame(tick);
 }
 
 /** The camera as it is now, mid-move included; null until the map is first shown. */
 export function cameraNow(): Camera | null {
-  return current()?.camera ?? null;
+  return current();
 }
 
-/** Whether the map is moving: being dragged, easing or gliding. */
+/** Whether the map is moving: being dragged, zoomed or panned, and not yet still. */
 export function cameraMoving(): boolean {
   return moving;
 }
@@ -149,99 +151,62 @@ export function attachMapLayer(el: HTMLElement | null): void {
   mark(moving);
 }
 
-/** Puts the camera somewhere at once, within the pan limits: no easing. */
-export function jumpCamera(camera: Camera): void {
-  motion = still(clampCamera(camera, world()));
-  samples = [];
+/** Puts the camera somewhere, within the pan limits, and brings the map to rest there. */
+export function jumpCamera(next: Camera): void {
+  camera = clampCamera(next, world());
+  dirty = false;
   write();
   for (const fn of listeners) fn();
   if (!dragging) settle();
 }
 
 /**
- * Shows a world point in the middle of the map's free area, at once. It keeps
- * the zoom the map has, or is easing toward; with none yet (the map's first
- * show), it needs `zoom`.
+ * Shows a world point in the middle of the map's free area. It keeps the zoom
+ * the map has; with none yet (the map's first show), it needs `zoom`.
  */
 export function focusCamera(point: Point, zoom?: number): void {
-  const z = zoom ?? current()?.zoomGoal;
+  const z = zoom ?? current()?.zoom;
   if (z === undefined) return;
   const { viewport } = useUi.getState();
   jumpCamera(focusOn(point, z, viewport, freeArea(viewport)));
 }
 
-/** Pans by a distance in screen pixels, eased in: the keys, a gamepad's stick. */
+/** Pans by a distance in screen pixels: the keys, a gamepad's stick. */
 export function panCamera(dx: number, dy: number): void {
-  const m = current();
-  if (!m) return;
-  begin();
-  motion = nudge(m, dx, dy);
-  schedule();
+  const c = current();
+  if (c) moveTo(panBy(c, dx, dy, world()));
 }
 
-/** Zooms by a factor about a screen point, eased in: the wheel, a pinch, the keys, a gamepad's triggers. */
+/** Zooms by a factor about a screen point: the wheel, the keys, a gamepad's triggers. */
 export function zoomCamera(factor: number, at: Point): void {
-  const m = current();
-  if (!m) return;
-  begin();
-  motion = zoomToward(m, factor, at);
-  schedule();
+  const c = current();
+  if (c) moveTo(zoomAt(c, factor, at, useUi.getState().viewport, world()));
 }
 
-/** A press on the map: a glide stops under it. */
-export function holdCamera(): void {
-  const m = current();
-  if (!m) return;
-  motion = held(m);
-  samples = [];
-  if (moving) schedule();
-}
-
-/** A drag moved the map by a distance in screen pixels. It's shown at the next frame. */
+/** A drag moved the map by a distance in screen pixels: the map stays under the pointer. */
 export function dragCamera(dx: number, dy: number): void {
-  const m = current();
-  if (!m) return;
   dragging = true;
-  begin();
-  motion = dragged(m, dx, dy, world());
-  const t = performance.now();
-  samples.push({ t, dx, dy });
-  while (samples[0] && t - samples[0].t > 100) samples.shift();
-  schedule();
+  panCamera(dx, dy);
 }
 
-/** Two fingers have the map: it doesn't come to rest until they let go. */
+/** Two fingers have the map: it zooms about the point between them, and doesn't come to rest until they let go. */
 export function pinchCamera(factor: number, at: Point): void {
   dragging = true;
   zoomCamera(factor, at);
 }
 
-/** The drag or pinch was let go: a drag still moving glides on, to a stop. */
+/** The drag or pinch was let go: the map stays where it was left. */
 export function releaseCamera(): void {
   dragging = false;
-  const m = motion;
-  if (!m) return;
-  const now = performance.now();
-  const first = samples[0];
-  const last = samples.at(-1);
-  // A pointer that stopped before letting go leaves the map where it is.
-  if (first && last && now - last.t < 60) {
-    // Over at least a few frames, so one sudden move isn't read as a fast flick.
-    const ms = Math.max(40, now - first.t);
-    const sum = samples.reduce((a, s) => ({ x: a.x + s.dx, y: a.y + s.dy }), { x: 0, y: 0 });
-    motion = released(m, { x: sum.x / ms, y: sum.y / ms });
-  }
-  samples = [];
-  if (moving) schedule();
+  if (moving && frame === 0) frame = requestAnimationFrame(tick);
 }
 
-/** Brings the map to where it's headed at once, and to rest. */
+/** Brings the map to rest now, where it is. */
 function finish(): void {
-  if (!motion || !moving) return;
+  if (!moving) return;
   if (frame !== 0) cancelAnimationFrame(frame);
   frame = 0;
-  lastTick = 0;
-  motion = finished(motion, useUi.getState().viewport, world());
+  dirty = false;
   write();
   if (!dragging) settle();
 }

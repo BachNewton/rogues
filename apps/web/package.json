@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/bebas-neue": "^5.3.1",
     "@rogues/engine": "workspace:*",
     "@rogues/server": "workspace:*",
     "react": "^19.3.1",
