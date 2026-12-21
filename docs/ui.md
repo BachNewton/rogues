@@ -66,6 +66,10 @@ The layout is designed for a desktop landscape screen first. The phone layouts
 below are kept working but aren't being developed for now. If the game supports
 phones, it will support them held upright too.
 
+The portrait layout is for touch screens held upright (`orientation: portrait`
+and `pointer: coarse`). A desktop window that is narrower than it is tall keeps
+the desktop layout, which is what its mouse and keyboard are for.
+
 All HUD elements anchor to the window's edges and safe areas. They don't grow
 with the window, so wide screens give the map more room, not the HUD.
 

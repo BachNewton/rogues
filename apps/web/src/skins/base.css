@@ -1998,9 +1998,13 @@ body,
   background: var(--r-selected);
 }
 
-/* ── Portrait: HUD stacks top and bottom, menus become bottom sheets ─── */
+/*
+ * ── Portrait phones and tablets: HUD stacks top and bottom, menus become
+ * bottom sheets. Touch only: a desktop window narrower than it is tall keeps
+ * the desktop layout. ─────────────────────────────────────────────────────
+ */
 
-@media (orientation: portrait) {
+@media (orientation: portrait) and (pointer: coarse) {
   .r-app {
     --r-band: 214px;
     --r-card-max: 84px;
