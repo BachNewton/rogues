@@ -6,10 +6,15 @@ The rules the digital prototype implements. Card text lives in
 Source material is in `design/material/`. Where sources disagree, this precedence
 holds:
 
-- Round structure: *Rogues Game Documentation* is the source of truth.
-- Character stats: *Rogues PCs Print* wins over the *Rogues PCs* spreadsheet.
-- Card text: the newer print file wins (*Prototype Locations Print* > *Prototype
-  Print Test* > *Prototype Print*).
+- Round structure:
+  [*Rogues Game Documentation*](../design/material/rules/rogues-game-documentation.md)
+  is the source of truth.
+- Character stats: [*Rogues PCs Print*](../design/material/rogues/rogues-pcs-print.md)
+  wins over the [*Rogues PCs*](../design/material/rogues/rogues-pcs.md) spreadsheet.
+- Card text: the newer print file wins
+  ([*Prototype Locations Print*](../design/material/cards/prototype-locations-print.md) >
+  [*Prototype Print Test*](../design/material/cards/prototype-print-test.md) >
+  [*Prototype Print*](../design/material/cards/prototype-print.md)).
 
 ## Overview
 

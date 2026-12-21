@@ -1,7 +1,10 @@
 # Rogues — Prototype Content
 
 Every card in the first playable, transcribed from the print files in
-`design/material/cards/`.
+`design/material/cards/`:
+[*Prototype Print*](../design/material/cards/prototype-print.md),
+[*Prototype Print Test*](../design/material/cards/prototype-print-test.md) and
+[*Prototype Locations Print*](../design/material/cards/prototype-locations-print.md).
 Rules are in [rules.md](rules.md).
 
 Notation: **Cost** is the gear cost (top right). **Uses** is the number in an
@@ -208,6 +211,6 @@ Two copies of each; six are drawn and placed face down in the six Hallway cells.
 
 ### Not used in Jailbreak
 
-The location print file also holds **Confiscated Goods Lockers** (Defense 8: "As an
-action, draw two cards. *(Limit once per turn each.)*"). It isn't part of this
-scenario.
+The [location print file](../design/material/cards/prototype-locations-print.md)
+also holds **Confiscated Goods Lockers** (Defense 8: "As an action, draw two
+cards. *(Limit once per turn each.)*"). It isn't part of this scenario.

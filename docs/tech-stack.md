@@ -441,9 +441,10 @@ deploys it with the Worker in one step (`apps/web/wrangler.jsonc`).
 2. **Headless engine.** All of Jailbreak's rules and content, covered by tests that
    play scripted games from a seed. Done when a full game can be played through
    commands alone.
-3. **The client.** The UI from the game documentation's wireframe. A debug panel
-   (set the Alarm, draw a specific card, reveal the map) speeds up playtesting.
-   Done when the designer can play Jailbreak from a URL.
+3. **The client.** The UI from the
+   [game documentation's wireframe](../design/material/rules/rogues-game-documentation.md).
+   A debug panel (set the Alarm, draw a specific card, reveal the map) speeds up
+   playtesting. Done when the designer can play Jailbreak from a URL.
 4. **Rooms.** Every game in a room, made or joined from the title screen, with no
    accounts and no codes to type. One player holding every rogue, or up to four
    sharing them.
