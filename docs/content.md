@@ -1,7 +1,10 @@
 # Rogues — Prototype Content
 
 Every card in the first playable, transcribed from the print files in
-`design/material/cards/`.
+`design/material/cards/`:
+[*Prototype Print*](../design/material/cards/prototype-print.md),
+[*Prototype Print Test*](../design/material/cards/prototype-print-test.md) and
+[*Prototype Locations Print*](../design/material/cards/prototype-locations-print.md).
 Rules are in [rules.md](rules.md).
 
 Notation: **Cost** is the gear cost (top right). **Uses** is the number in an
@@ -33,7 +36,7 @@ Skillful ×2, Good Luck Charm ×1 and First Aid ×1 (the print run holds both se
 | Card | Type | Cost | Uses | ×N | Text |
 |---|---|---|---|---|---|
 | Not Today | Event — Trick | 2 | — | 2 | **Fast.** Play when a Rogue draws an encounter card. Cancel it and they draw a new encounter card. |
-| Masterstroke | Event — Scheme | 4 | — | 2 | **Fast.** Play at the start of the round. Rogues get +2 to all of their skill tests this round. |
+| Masterstroke | Event — Scheme | 3 | — | 2 | **Action.** Rogues get +2 to all of their skill tests this round. |
 | Cool Head | Event — Talent | 1 | — | 2 | **Action.** Shuffle up to three cards from a Rogue's discard pile into their deck. Remove Cool Head from the game. |
 | Plans within Plans | Event — Scheme | 2 | — | 2 | **Action.** Choose a Rogue at your location to draw three cards. Can't be played if there is an enemy at your location. |
 | All According to Plan | Event — Trick | 1 | — | 2 | **Fast.** Play when a Rogue would fail a skill test at your location. They get +2 to that test. |
@@ -121,12 +124,17 @@ Alarm thresholds:
 | 10 | A | Put Varick into play in the Front Office. |
 | 20 | B | Not written yet. |
 
-### Set-aside enemy
+### Set-aside enemies
 
-Varick starts out of play, not in the encounter deck. He comes in one of two
-ways: revealing the Front Office while the Alarm is 9 or lower puts him into play
-there, and if he isn't in play by the time the Alarm reaches 10, that puts him into
-play in the Front Office. Once defeated, he is removed from the game.
+These start out of play, not in the encounter deck. Once one leaves play,
+defeated or discarded, it is removed from the game.
+
+- **Varick** comes in one of two ways: revealing the Front Office while the Alarm
+  is 9 or lower puts him into play there, and if he isn't in play by the time the
+  Alarm reaches 10, that puts him into play in the Front Office.
+- **Two Imperial Guards**, one for each Patrol Route among the passages: revealing
+  a Patrol Route puts one into play there. They are the same card as the encounter
+  deck's three, but never join that deck.
 
 | Enemy | Traits | Defense | Awareness | Damage | Health | Text |
 |---|---|---|---|---|---|---|
@@ -202,12 +210,12 @@ Two copies of each; six are drawn and placed face down in the six Hallway cells.
 | Passage | Defense | Text |
 |---|---|---|
 | Empty Hall | 8 | You can't take the **Hide** action at this location. |
-| Patrol Route | 8 | **On Reveal:** Search the encounter deck for an **Imperial Guard** and put them at this location. |
+| Patrol Route | 8 | **On Reveal:** Put an **Imperial Guard** into play at this location. *(Our wording; see Set-aside enemies.)* |
 | Trapped Hallway | 8 | When a player enters this location, test 8 **Agility**. If you fail, raise the Alarm level and this location loses this ability. |
 | Sudden Portcullis | 8 | **On Reveal:** Place 1P locks on this location. |
 
 ### Not used in Jailbreak
 
-The location print file also holds **Confiscated Goods Lockers** (Defense 8: "As an
-action, draw two cards. *(Limit once per turn each.)*"). It isn't part of this
-scenario.
+The [location print file](../design/material/cards/prototype-locations-print.md)
+also holds **Confiscated Goods Lockers** (Defense 8: "As an action, draw two
+cards. *(Limit once per turn each.)*"). It isn't part of this scenario.

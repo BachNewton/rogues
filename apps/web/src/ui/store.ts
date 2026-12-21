@@ -24,8 +24,8 @@ export type Cursor =
 export type DropZone = "table" | "play";
 /** The game menu (Esc): its list of items, or a screen inside it. */
 export type SystemView = "menu" | "report" | "credits" | "players" | null;
-/** The title screen: its two choices, or the list of games to join. */
-export type TitleView = "menu" | "join";
+/** The title screen: its two choices, choosing the rogues for a new game, or the list of games to join. */
+export type TitleView = "menu" | "team" | "join";
 
 /**
  * The rogue on screen just changed from one rogue to another, and the screen
@@ -98,6 +98,10 @@ export interface UiStore {
   titleIndex: number;
   /** A line shown on the title screen, such as why a game couldn't be made. */
   titleNotice: string | null;
+  /** The rogues chosen for a new game, in the order they were chosen: their seat order. */
+  team: RogueId[];
+  /** The rogue the cursor goes back up to from Start, when choosing the team. */
+  teamTile: number;
   /** A line shown in the game menu, such as why a report didn't load. */
   systemNotice: string | null;
   /** The report being written; kept when the menu closes so nothing typed is lost. */
@@ -121,6 +125,8 @@ export interface UiStore {
   setTitle(view: TitleView): void;
   setTitleIndex(index: number): void;
   setTitleNotice(notice: string | null): void;
+  setTeam(team: RogueId[]): void;
+  setTeamTile(index: number): void;
   /** Ends the hand-over numbered `n`, once it has been presented; a later one is left alone. */
   endHandOver(n: number): void;
   setReportDraft(draft: Partial<{ kind: ReportKind; text: string }>): void;
@@ -149,6 +155,8 @@ export const useUi = create<UiStore>((set) => ({
   title: "menu",
   titleIndex: 0,
   titleNotice: null,
+  team: [],
+  teamTile: 0,
   reportDraft: { kind: "bug", text: "" },
   loadedReport: null,
   setViewport: (viewport) => set({ viewport }),
@@ -174,6 +182,8 @@ export const useUi = create<UiStore>((set) => ({
   setTitle: (title) => set({ title, titleIndex: 0, titleNotice: null }),
   setTitleIndex: (titleIndex) => set({ titleIndex }),
   setTitleNotice: (titleNotice) => set({ titleNotice }),
+  setTeam: (team) => set({ team }),
+  setTeamTile: (teamTile) => set({ teamTile }),
   endHandOver: (n) => set((s) => (s.handOver?.n === n ? { handOver: null } : s)),
   setReportDraft: (draft) => set((s) => ({ reportDraft: { ...s.reportDraft, ...draft } })),
   setLoadedReport: (loadedReport) => set({ loadedReport }),

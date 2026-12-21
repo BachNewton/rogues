@@ -18,6 +18,11 @@ describe("keeping a client in step with its room", () => {
     expect(commandOutcome([pick("a"), pick("mine")], 1, 1, pick("theirs"))).toBe("rebuild");
   });
 
+  it("rebuilds when another command reached the room before its own undo or back-out", () => {
+    // The room told it of three commands; it cut its game back to one, and the room took a fourth.
+    expect(commandOutcome([pick("a")], 3, 3, pick("theirs"))).toBe("rebuild");
+  });
+
   it("asks for the whole game when a command isn't the next one", () => {
     expect(commandOutcome([pick("a")], 1, 3, pick("b"))).toBe("resync");
     expect(commandOutcome([pick("a")], 1, 0, pick("a"))).toBe("resync");

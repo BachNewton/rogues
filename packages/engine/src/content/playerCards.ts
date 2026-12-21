@@ -223,11 +223,10 @@ const MASTERMIND: PlayerCardDef[] = [
     type: "event",
     subtype: "Scheme",
     cardClass: "mastermind",
-    cost: 4,
+    cost: 3,
     uses: null,
-    text: "Fast. Play at the start of the round. Rogues get +2 to all of their skill tests this round.",
-    fast: {
-      trigger: "startOfRound",
+    text: "Action. Rogues get +2 to all of their skill tests this round.",
+    action: {
       *resolve(ctx) {
         ctx.state.roundTestBonus += 2;
       },

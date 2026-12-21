@@ -1,3 +1,4 @@
+export { type BackOut, backOut } from "./backOut.ts";
 export {
   type BlockedReason,
   type CardState,
@@ -20,7 +21,7 @@ export type { DebugChange } from "./engine/debug.ts";
 export type { GameSetup } from "./engine/setup.ts";
 export { connections } from "./engine/state.ts";
 export { sameZone, zoneOf } from "./engine/zones.ts";
-export { type Command, Game } from "./game.ts";
+export { type Command, type CommandMark, Game } from "./game.ts";
 export {
   deckContents,
   deckCount,

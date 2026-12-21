@@ -7,7 +7,6 @@ import { drawEncounter } from "./encounters.ts";
 import { enemiesMoveAndAttack } from "./enemies.ts";
 import type { Gen } from "./prompt.ts";
 import { activeRogues, dangerDefOf, defOf, isOver, log, rogueDef } from "./state.ts";
-import { openWindow } from "./windows.ts";
 import { ENCOUNTER_DISCARD, moveCard } from "./zones.ts";
 
 export function* runGame(state: GameState): Gen {
@@ -27,7 +26,6 @@ function* playRound(state: GameState): Gen {
     rogue.eventsPlayedThisRound = 0;
     rogue.usedThisRound = [];
   }
-  yield* openWindow(state, { kind: "startOfRound" });
   for (const rogue of activeRogues(state)) {
     yield* drawCards(state, rogue, 1);
     if (rogue.status !== "active") continue;

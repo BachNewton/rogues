@@ -165,8 +165,17 @@ front.
   the current prompt in the state, and accepts a command only if it is one of that
   prompt's options. Because dice come from a seeded PRNG in the state, replaying the
   same setup and commands rebuilds the same game exactly. That gives saving,
-  restoring a server after a restart, undo for playtesting, and bug reports that
-  carry the setup and command log (see [Bug reports](#bug-reports)).
+  restoring a server after a restart, undo for playtesting, backing out of a
+  test, and bug reports that carry the setup and command log (see
+  [Bug reports](#bug-reports)).
+- **Backing out of a test is dropping commands.** `backOut` (`backOut.ts`)
+  decides, from the pending test and the marks `Game` keeps for each command
+  (the log's length, the RNG, the prompt and the option chosen), whether the
+  test can be backed out of and how many commands that drops: back to the
+  testing rogue's choice that started it. It refuses when the test wasn't the
+  rogue's own choice on their turn, or when anything random or hidden came out
+  since (the RNG moved, a die rolled, a card left a face-down pile, a location
+  was revealed). The client drops the commands the way it undoes.
 - **Prompts are the legal moves.** Every prompt lists exactly the options its
   players may choose, with who may choose each. The UI's action menu on a map
   location is built from the current prompt's options, so the client never
@@ -175,10 +184,10 @@ front.
   its roll) and `choice` (a card or rule needs an answer). A choice's answers
   name the map cell, enemy, rogue or card each one picks, when it picks one, so
   the UI can offer the answer on that thing.
-- **Reaction windows.** At each timing point (start of round, after a roll,
-  damage incoming, encounter drawn, after moving) every rogue with something
-  playable may respond. The window closes once each of them has passed since the
-  last response, and a window nobody can respond to is skipped without asking.
+- **Reaction windows.** At each timing point (after a roll, damage incoming,
+  encounter drawn, after moving) every rogue with something playable may
+  respond. The window closes once each of them has passed since the last
+  response, and a window nobody can respond to is skipped without asking.
 - **No die rolls without the player.** Every skill test, from an action, a card,
   an item or an encounter card, first stops on a `test` prompt for the testing
   rogue (`awaitRoll` in `engine/skillTest.ts`). It carries the test in its
@@ -360,7 +369,8 @@ as it was.
   commands show as they arrive, so everyone sees every step: each boost, pass, move
   and roll.
 - **Races.** Each command carries `n`, the length of the log it was made against,
-  and `epoch`, which counts rewrites of the log (an undo, a new game). The room
+  and `epoch`, which counts rewrites of the log (an undo, backing out of a test,
+  a new game). The room
   accepts a command only when both still match, so the first to arrive wins and a
   late one is dropped. The client whose command lost sees the winning command
   arrive in its place and rebuilds its game from the room's log, with no message:
@@ -426,8 +436,12 @@ as it was.
   listing keep working across builds: a connection or a listing in a shape the
   room doesn't know reads as a player holding no seats.
 - **Undo and debug commands** work for everyone in the room: they're playtesting
-  tools. Undo and a new game rewrite the room's log, and every client takes the
-  new one.
+  tools. Undo, backing out of a test and a new game (with the same rogues, in the
+  same seats) rewrite the room's log, and every client takes the new one. Undo
+  and backing out are one message, which cuts the log back to a length: undo
+  drops one command, backing out the few the engine says. A command that
+  reaches the room before the cut wins the race, and the client that cut
+  rebuilds from the room's log.
 
 `pnpm dev` runs the Worker and its Durable Objects locally with Wrangler
 (`vite.config.ts`), and Vite sends `/api` to it. Rooms persist in
@@ -441,9 +455,10 @@ deploys it with the Worker in one step (`apps/web/wrangler.jsonc`).
 2. **Headless engine.** All of Jailbreak's rules and content, covered by tests that
    play scripted games from a seed. Done when a full game can be played through
    commands alone.
-3. **The client.** The UI from the game documentation's wireframe. A debug panel
-   (set the Alarm, draw a specific card, reveal the map) speeds up playtesting.
-   Done when the designer can play Jailbreak from a URL.
+3. **The client.** The UI from the
+   [game documentation's wireframe](../design/material/rules/rogues-game-documentation.md).
+   A debug panel (set the Alarm, draw a specific card, reveal the map) speeds up
+   playtesting. Done when the designer can play Jailbreak from a URL.
 4. **Rooms.** Every game in a room, made or joined from the title screen, with no
    accounts and no codes to type. One player holding every rogue, or up to four
    sharing them.

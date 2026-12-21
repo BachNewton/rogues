@@ -37,6 +37,9 @@ import {
 import type { GameEvent } from "./types.ts";
 import { HIDDEN_CARD, seesMove, viewFor } from "./view.ts";
 
+/** The def ids of the cards set aside. */
+const setAsideIds = (game: Game) => game.state.setAside.map((u) => game.state.cards[u]?.defId);
+
 describe("setup", () => {
   it("deals 30-card decks, opening hands and gear, then refreshes into round 1", () => {
     const game = newGame();
@@ -65,7 +68,8 @@ describe("setup", () => {
     const b2 = game.state.locations.find((l) => l.cell === "B2");
     expect(b2?.revealed).toBe(false);
     expect(game.state.encounterDeck).toHaveLength(23);
-    expect(game.state.setAside.map((u) => game.state.cards[u]?.defId)).toEqual(["varick"]);
+    // Varick, and a guard for each of the two Patrol Routes.
+    expect(setAsideIds(game)).toEqual(["varick", "imperial-guard", "imperial-guard"]);
   });
 
   it("is deterministic for a seed and differs between seeds", () => {
@@ -106,6 +110,33 @@ describe("setup", () => {
     expect(game.state.startingRogues).toBe(2);
     expect(game.state.activeRogue).toBe("zara");
     expect(pending(game)).toMatchObject({ kind: "action", players: ["zara"] });
+  });
+
+  it("scales the map's locks to one, three or four rogues", () => {
+    const all = ["spider", "lydia", "zara", "falo"];
+    for (const n of [1, 3, 4]) {
+      const game = newGame({ rogues: all.slice(0, n) });
+      expect(game.state.startingRogues).toBe(n);
+      expect(locks(game, "B1")).toBe(2 * n); // Cell Block A, 2P
+      expect(locks(game, "D2")).toBe(2 * n); // Cell Block Gate, 2P
+      expect(locks(game, "A4")).toBe(2 * n); // Escape, 2P
+      expect(locks(game, "B4")).toBe(n); // Front Office back, 1P
+    }
+  });
+
+  it("takes turns in seat order with three rogues", () => {
+    const game = newGame({ rogues: ["falo", "zara", "spider"] });
+    expect(game.state.activeRogue).toBe("falo");
+    endTurn(game);
+    expect(game.state.activeRogue).toBe("zara");
+    endTurn(game);
+    expect(game.state.activeRogue).toBe("spider");
+  });
+
+  it("refuses a game with no rogue, or with a rogue in it twice", () => {
+    expect(() => new Game({ seed: 1, rogues: [] })).toThrow(/at least one rogue/);
+    expect(() => new Game({ seed: 1, rogues: ["spider", "lydia", "spider"] })).toThrow(/twice/);
+    expect(() => new Game({ seed: 1, rogues: ["barlo"] })).toThrow();
   });
 });
 
@@ -407,6 +438,65 @@ describe("Smash in the Door", () => {
     game.choose("spider", `play:${smash}`);
     game.choose("spider", "choice:B1");
     expect(locks(game, "B1")).toBe(2);
+  });
+});
+
+describe("Masterstroke", () => {
+  it("is an Action costing 3 gear, 2 for Spider's first event of the round", () => {
+    const game = newGame();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "masterstroke" });
+    const spiders = inHand(game, "spider", "masterstroke");
+    game.debug({ op: "setGear", rogue: "spider", value: 1 });
+    expect(optionIds(game, "spider")).not.toContain(`play:${spiders}`);
+    game.debug({ op: "setGear", rogue: "spider", value: 2 });
+    expect(optionIds(game, "spider")).toContain(`play:${spiders}`);
+    game.choose("spider", `play:${spiders}`);
+    expect(rogue(game, "spider").gear).toBe(0);
+    expect(rogue(game, "spider").actionsLeft).toBe(3);
+
+    endTurn(game);
+    game.debug({ op: "giveCard", rogue: "lydia", defId: "masterstroke" });
+    const lydias = inHand(game, "lydia", "masterstroke");
+    game.debug({ op: "setGear", rogue: "lydia", value: 2 });
+    expect(optionIds(game, "lydia")).not.toContain(`play:${lydias}`);
+    game.debug({ op: "setGear", rogue: "lydia", value: 3 });
+    game.choose("lydia", `play:${lydias}`);
+    expect(rogue(game, "lydia").gear).toBe(0);
+    expect(rogue(game, "lydia").actionsLeft).toBe(3);
+  });
+
+  it("gives every rogue +2 to their tests for the rest of the round, threat phase included", () => {
+    const game = newGame({ encounters: ["raise-the-alarm", "heightened-security"] });
+    game.debug({ op: "giveCard", rogue: "spider", defId: "masterstroke" });
+    game.choose("spider", `play:${inHand(game, "spider", "masterstroke")}`);
+
+    game.debug({ op: "forceDice", values: [2, 2] }); // 4 + Dex 2 + 2 = 8 vs Defense 8
+    game.choose("spider", "pickLock:B1");
+    roll(game);
+    expect(locks(game, "B1")).toBe(3);
+    endTurn(game);
+
+    game.debug({ op: "forceDice", values: [1, 2] }); // 3 + Dex 3 + 2 = 8 vs Defense 8
+    game.choose("lydia", "pickLock:B1");
+    roll(game);
+    expect(locks(game, "B1")).toBe(2);
+    game.choose("lydia", "endTurn");
+
+    // The threat phase: Spider's Raise the Alarm.
+    expect(pending(game).trigger).toMatchObject({ test: { label: "Raise the Alarm" } });
+    game.debug({ op: "forceDice", values: [4, 5] }); // 9 + Agi 1 + 2 = 12
+    roll(game);
+    expect(game.state.alarm).toBe(1); // the threat phase's 1 only
+
+    // The next Refresh ends it.
+    passWindows(game);
+    expect(game.state.round).toBe(2);
+    expect(game.state.roundTestBonus).toBe(0);
+    game.debug({ op: "forceDice", values: [2, 2] }); // 4 + Dex 2 = 6 < 8
+    const before = locks(game, "B1");
+    game.choose("spider", "pickLock:B1");
+    roll(game);
+    expect(locks(game, "B1")).toBe(before);
   });
 });
 
@@ -716,7 +806,7 @@ describe("locations", () => {
     game.debug({ op: "setLocks", cell: "B4", locks: 0 });
     game.choose("spider", "move:B4");
     expect(game.state.enemies.map((e) => e.defId)).toEqual(["varick"]);
-    expect(game.state.setAside).toHaveLength(0);
+    expect(setAsideIds(game)).not.toContain("varick");
     expect(optionIds(game, "spider").some((id) => id.startsWith("move:"))).toBe(false);
   });
 
@@ -737,6 +827,82 @@ describe("locations", () => {
   });
 });
 
+describe("Patrol Route", () => {
+  const guards = (game: Game) => game.state.enemies.filter((e) => e.defId === "imperial-guard");
+
+  /** Spider walks from the Cell Block Gate, unlocked, into a passage. */
+  const enter = (game: Game, cell: string) => {
+    game.debug({ op: "setLocks", cell: "D2", locks: 0 });
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "D2" });
+    game.choose("spider", `move:${cell}`);
+  };
+
+  it("puts a set-aside guard into play without touching the encounter deck", () => {
+    const game = newGame();
+    // Every guard in the encounter deck is already in the discard pile.
+    for (const uid of cardsIn(game.state, ENCOUNTER_DECK)) {
+      if (game.state.cards[uid]?.defId === "imperial-guard") {
+        moveCard(game.state, uid, ENCOUNTER_DISCARD);
+      }
+    }
+    const deck = [...game.state.encounterDeck];
+    const discard = [...game.state.encounterDiscard];
+    const logFrom = game.state.log.length;
+
+    enter(game, "C2"); // the fixed map's Patrol Route
+    const [guard] = guards(game);
+    if (!guard) throw new Error("no guard");
+    expect(guards(game).map((g) => g.location)).toEqual(["C2"]);
+    expect(game.state.cards[guard.uid]?.scenario).toBe(true);
+    expect(setAsideIds(game)).toEqual(["varick", "imperial-guard"]);
+    expect(game.state.encounterDeck).toEqual(deck);
+    expect(game.state.encounterDiscard).toEqual(discard);
+    expect(game.state.log.slice(logFrom).some((e) => e.type === "shuffled")).toBe(false);
+    expect(misplacedCard(game.state)).toBeNull();
+    expect(checkMoves(game.state)).toBeNull();
+  });
+
+  it("brings a guard for each copy revealed", () => {
+    const game = newGame({
+      pools: {
+        // C2 and D3, both next to the Cell Block Gate, are Patrol Routes.
+        passages: [
+          "empty-hall",
+          "trapped-hallway",
+          "patrol-route",
+          "sudden-portcullis",
+          "patrol-route",
+          "trapped-hallway",
+          "empty-hall",
+          "sudden-portcullis",
+        ],
+      },
+    });
+    const deck = [...game.state.encounterDeck];
+    enter(game, "C2");
+    enter(game, "D3");
+    expect(guards(game).map((g) => g.location)).toEqual(["C2", "D3"]);
+    expect(setAsideIds(game)).toEqual(["varick"]);
+    expect(game.state.encounterDeck).toEqual(deck);
+  });
+
+  it("a defeated patrol guard is removed from the game and counts as a human killed", () => {
+    const game = newGame();
+    enter(game, "C2");
+    const [guard] = guards(game);
+    if (!guard) throw new Error("no guard");
+    guard.damage = enemyHealth(game.state, guard) - 1;
+    game.debug({ op: "forceDice", values: [6, 6] }); // double 6s always succeed
+    game.choose("spider", `attack:${guard.uid}`);
+    roll(game);
+    expect(game.state.defeated).toEqual([guard.uid]);
+    expect(game.state.removed).toEqual([guard.uid]);
+    expect(game.state.encounterDiscard).not.toContain(guard.uid);
+    expect(game.state.encounterDeck).not.toContain(guard.uid);
+    expect(game.state.humansKilled).toBe(1);
+  });
+});
+
 describe("Alarm thresholds", () => {
   const varicks = (game: Game) => game.state.enemies.filter((e) => e.defId === "varick");
   const raise = (game: Game, amount: number) => runSync(raiseAlarm(game.state, amount));
@@ -751,7 +917,7 @@ describe("Alarm thresholds", () => {
     if (!varick) throw new Error("no Varick");
     expect(varick.location).toBe("B4");
     expect(enemyHealth(game.state, varick)).toBe(8); // 4 + 2 per rogue
-    expect(game.state.setAside).toHaveLength(0);
+    expect(setAsideIds(game)).not.toContain("varick");
     expect(game.state.locations.find((l) => l.cell === "B4")?.revealed).toBe(false);
     expect(game.state.log).toContainEqual({ type: "alarmThreshold", level: 10 });
   });

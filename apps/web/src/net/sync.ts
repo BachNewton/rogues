@@ -30,7 +30,7 @@ export function sameCommand(a: Command | undefined, b: Command | undefined): boo
 
 /**
  * Whether the client's game is exactly the room's: the answer to a hello, an
- * undo or a new game, after which none of the client's own commands are still
+ * undo or a back-out, or a new game, after which none of the client's own commands are still
  * on their way.
  */
 export function matchesLog(
@@ -46,7 +46,9 @@ export function matchesLog(
 
 /**
  * What command `n` does to a client whose game has `local` commands, of which
- * the first `confirmed` came from the room.
+ * the first `confirmed` came from the room. A client with fewer than that has
+ * cut its game (an undo, backing out of a test) and is waiting for the room to
+ * do the same: a command reaching the room first means the cut lost the race.
  */
 export function commandOutcome(
   local: readonly Command[],
@@ -55,6 +57,7 @@ export function commandOutcome(
   command: Command,
 ): CommandOutcome {
   if (n !== confirmed) return "resync";
+  if (local.length < confirmed) return "rebuild";
   if (local.length > n) return sameCommand(local[n], command) ? "keep" : "rebuild";
   return "apply";
 }

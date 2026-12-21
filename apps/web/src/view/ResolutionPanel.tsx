@@ -19,6 +19,7 @@ export function ResolutionPanel() {
         if (entry.kind === "view") useUi.getState().setViewRogue(entry.rogue);
         else useGame.getState().choose(entry.option);
       }}
+      onBack={() => useGame.getState().backOut()}
       onDone={() => useGame.getState().dismissResult()}
     />
   );
