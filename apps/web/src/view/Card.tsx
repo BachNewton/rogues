@@ -133,7 +133,6 @@ export function CardFace({
       </span>
       <span className="r-face-foot">
         <span className="r-face-line">
-          {cost !== null && <span className="r-face-cost">{cost}</span>}
           <span className="r-face-type">{typeLine(def, size === "large")}</span>
         </span>
         {(showUses || item?.exhausted) && (
@@ -162,6 +161,11 @@ export function CardFace({
           <span className="r-face-rules">{rulesText(def)}</span>
         )}
       </span>
+      {cost !== null && (
+        <span className="r-face-cost" role="img" aria-label={`Costs ${cost} gear`}>
+          {cost}
+        </span>
+      )}
     </span>
   );
 }

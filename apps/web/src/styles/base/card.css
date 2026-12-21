@@ -31,21 +31,26 @@
   outline-offset: 4px;
 }
 
+/* Every card in hand casts a shadow to its right: onto the card it lies over, when the hand overlaps. */
+.r-hand .r-card > .r-face {
+  box-shadow: var(--r-card-cast);
+}
+
 /*
  * States, from the engine. In hand there are two looks, as the player sees it:
  * a card that can be played now rises (its class edge is ring enough); one that
  * can't, waiting or blocked, rests dimmed, and hovering it says why. A card in
  * play keeps its place, so a ready one gets a ring and glow instead, and a
- * blocked or exhausted one is dimmed.
+ * blocked or exhausted one is dimmed. Dimming takes everything on the face but
+ * the cost, which stays as bright as on any card: it is often the reason.
  */
 .r-hand .r-card[data-state="ready"] {
   translate: 0 -10px;
 }
-.r-card[data-state="blocked"] > .r-face,
-.r-card[data-exhausted="true"] > .r-face {
-  filter: var(--r-card-dim);
-}
-.r-hand .r-card[data-state="waiting"] > .r-face {
+.r-card:is([data-state="blocked"], [data-exhausted="true"]) > .r-face > :not(.r-face-cost),
+.r-card:is([data-state="blocked"], [data-exhausted="true"]) > .r-face::after,
+.r-hand .r-card[data-state="waiting"] > .r-face > :not(.r-face-cost),
+.r-hand .r-card[data-state="waiting"] > .r-face::after {
   filter: var(--r-card-dim);
 }
 .r-inplay .r-card[data-state="ready"] > .r-face {
@@ -63,7 +68,8 @@
 .r-hand .r-card[data-marked="true"] {
   translate: 0 4px;
 }
-.r-hand .r-card[data-marked="true"] > .r-face {
+.r-hand .r-card[data-marked="true"] > .r-face > :not(.r-face-cost),
+.r-hand .r-card[data-marked="true"] > .r-face::after {
   filter: var(--r-card-dim);
 }
 .r-card-mark {
@@ -87,8 +93,11 @@
 .r-hand .r-card[data-fresh="true"] {
   translate: 0 -10px;
 }
-.r-hand .r-card[data-fresh="true"] > .r-face {
+.r-hand .r-card[data-fresh="true"] > .r-face > :not(.r-face-cost),
+.r-hand .r-card[data-fresh="true"] > .r-face::after {
   filter: none;
+}
+.r-hand .r-card[data-fresh="true"] > .r-face {
   outline: 2px solid var(--r-focus);
   outline-offset: 3px;
 }
@@ -186,24 +195,30 @@
 /*
  * In its group, each card starts --step after the one before: a gap, or an
  * overlap when the row is wider than its area, so every card stays on screen.
- * An overlapped card's text wraps within the part that shows, so it's never
- * covered.
+ * When they overlap, each card lies over the left edge of the next, the
+ * earliest on top, so the right edge of every card shows, and with it the
+ * cost at its corner. A card's name and type keep the card's full width and
+ * lay out as on a card alone: the part under the card on top is simply
+ * hidden. Each card in hand casts a shadow to its right, onto the card it
+ * lies over. A card hovered, focused or under the cursor comes to the top, in
+ * full view.
  */
+.r-row-cards > .r-card {
+  z-index: calc(100 - var(--i));
+}
 .r-row-cards > .r-card + .r-card,
 .r-row-cards > .r-inplay-empty + .r-card {
   margin-left: calc(var(--step) - var(--c));
-}
-.r-row-cards > .r-card:not(:last-child) > .r-face > :is(.r-face-head, .r-face-foot) {
-  right: max(0px, var(--c) - var(--step));
 }
 /* The card being dragged leaves a faint gap where it came from. */
 .r-hand .r-card[data-lifted="true"] {
   opacity: 0.3;
 }
 .r-row .r-card:hover,
+.r-row .r-card:focus-visible,
 .r-row .r-card[data-cursor="true"],
 .r-row .r-card[data-selected="true"] {
-  z-index: 1;
+  z-index: 101;
 }
 
 .r-ghost {

@@ -72,7 +72,7 @@
   --r-on-brute: #ffffff;
   --r-on-burglar: #ffffff;
   --r-on-grifter: #1b2330;
-  --r-on-neutral: #ffffff;
+  --r-on-neutral: #0b0e12;
 
   --r-card-art-base: #0e1218;
   --r-card-scrim: rgba(8, 11, 16, 0.85);
@@ -85,6 +85,8 @@
   --r-card-radius-lg: 14px;
   --r-card-radius-sm: 9px;
   --r-card-ready-glow: 0 0 16px rgba(47, 111, 228, 0.55);
+  --r-card-cast: 10px 4px 18px rgba(0, 0, 0, 0.85), 3px 1px 4px rgba(0, 0, 0, 0.7);
+  --r-card-badge-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
   --r-card-dim: brightness(0.55) saturate(0.5);
 
   /* The brand: the mark's gold, its faint lattice, its rules and glow, and a steel for small capitals. */

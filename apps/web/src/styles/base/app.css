@@ -42,7 +42,7 @@ body,
    */
   --r-card-max: clamp(96px, 13.5vh, 126px);
   --r-card-min: 84px;
-  --r-band: calc(var(--r-edge) + var(--r-card-max) * 1.4 + 48px);
+  --r-band: calc(var(--r-edge) + var(--r-card-max) * 1.4 + 58px);
   /* A pile at each end of the band, a little smaller than a card, and the deck's Look tab beside it. */
   --r-pile-w: calc(var(--r-card-max) - 12px);
   --r-look-w: 46px;

@@ -165,10 +165,14 @@ from the window's size and the number of cards alone:
   between them.
 - When the row doesn't fit between the piles, its cards shrink, down to 84px
   wide.
-- Only when 84px cards don't fit do they overlap, each covering the right edge
-  of the card before it in its group. An overlapped card's name, cost and type
-  sit at its left and wrap within the part that shows. A hovered or focused
-  card rises to full view.
+- Only when 84px cards don't fit do they overlap. Each card lies over the left
+  edge of the next in its group, the earliest on top, so the right edge of
+  every card shows, and the cost at its corner with it. A card's name and type
+  keep the card's full width and lay out exactly as on a card alone; the part
+  under the card on top is simply hidden, and nothing wraps to fit what shows.
+  Every card in hand casts a strong shadow to its right, onto the card it lies
+  over, so the depth reads at a glance. A hovered or focused card comes to the
+  top, in full view.
 - The row is centred between the piles.
 
 The cards in play always have a place, even when there are none: an empty
@@ -764,13 +768,20 @@ it. The designer is still to confirm this for the printed cards too.
   play's uses, an exhausted card's recharge mark) sit under its type, not on
   the art.
 - **Text sits on darkened edges.** The name sits on a gradient at the top, the
-  cost, type and rules on a gradient at the bottom, in white, all 10px clear of
-  the card's edge. Contrast is
-  measured against those gradients, so every card passes 4.5:1 whatever its art.
-- **The class colour is the card's edge**, and the cost sits in a circle of that
-  colour, ringed in white, at the bottom left beside the type line. The name has
-  the top to itself, so it wraps only when it's long; the cost and type are on
-  the left, so they show on every card when the hand overlaps.
+  type and rules on a gradient at the bottom, in white, all 10px clear of the
+  card's edge. Contrast is measured against those gradients, so every card
+  passes 4.5:1 whatever its art.
+- **Costs go at the top, what a card gives at the bottom.** The cost is a
+  badge over the card's top right corner, half off the card (about 10px past
+  its top and right edges): a circle of the class colour, ringed in white,
+  with a small drop shadow. It is there wherever a card shows its cost, in
+  hand, in play, shown large and in a pile's list. The name keeps the whole
+  top row, so it wraps only when it's long. A dimmed card's cost stays bright:
+  it is often why the card can't be played.
+- **The class colour is the card's edge.** The figure on a cost badge passes
+  4.5:1 on every class colour: white on Mastermind blue (5.7), Brute red (5.4)
+  and Burglar green (4.5); dark on Grifter gold (6.4) and on neutral grey
+  (5.2), where white would fail.
 - **Names wrap, never cut off.** A name wraps between words, and a long word
   breaks only where a hyphen is given for it (`breakableName` in
   `view/Card.tsx`; a test checks every long word in a card name has one).
@@ -1095,11 +1106,10 @@ requirement of the design: cards and the two-colour rogue tokens all use them.
   so nothing is lost, but it isn't comfortable to read there. Ways out: let
   the opened log cover the lower part of the "now" box while nothing is being
   asked, or grow leftwards over the map.
-- **A very crowded row cuts short names.** Past about sixteen cards in play
-  and in hand together at 1280px wide, the part of each overlapped card that
-  shows is narrower than a short word ("Crowbar"), which is then cut by the
-  next card until its card is hovered or focused. A name wraps only between
-  words and at the hyphens given for long ones.
+- **A crowded row hides the start of names.** Once the row overlaps, the left
+  of each card after the first lies under the card before it, and with it the
+  start of its name and type ("wbar" for Crowbar) until the card is hovered or
+  focused. The art, the class edge and the cost still tell cards apart.
 
 ## Ideas to explore later
 

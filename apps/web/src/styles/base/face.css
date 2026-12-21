@@ -3,10 +3,11 @@
 /* ── Card faces ───────────────────────────────────────────────────────── */
 
 /*
- * Full-art: the art fills the face, the cost and name sit on a darkened top
- * edge, the type and rules on a darkened bottom edge, and the class colour is
- * the card's edge. The cost comes first, so it shows on every card when the hand
- * overlaps. Every face is portrait (5:7).
+ * Full-art: the art fills the face, the name sits on a darkened top edge, the
+ * type and rules on a darkened bottom edge, and the class colour is the
+ * card's edge. The cost is a badge over the top right corner, half off the
+ * card, so the face clips nothing itself: the art and the two darkened edges
+ * take its rounded corners. Every face is portrait (5:7).
  */
 .r-face {
   position: relative;
@@ -15,7 +16,6 @@
   width: var(--card-w, 126px);
   aspect-ratio: 5 / 7;
   box-sizing: border-box;
-  overflow: hidden;
   border-radius: var(--r-card-radius);
   background: var(--r-card-art-base);
   color: var(--r-card-ink);
@@ -34,6 +34,8 @@
 .r-face-art {
   position: absolute;
   inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
   background: radial-gradient(
     circle at 50% 42%,
     color-mix(in srgb, var(--r-k) 95%, transparent),
@@ -64,6 +66,8 @@
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 2px 5px;
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
   background: linear-gradient(var(--r-card-scrim), transparent);
   font-family: var(--r-font-heading);
   font-size: 12.5px;
@@ -78,19 +82,32 @@
   flex: 1 1 0;
   hyphens: manual;
 }
+/*
+ * The cost: the class colour in a circle, ringed, over the card's top right
+ * corner and half off it, so the name has the whole top row and the cost
+ * shows on every card of a hand that overlaps. It sits over the class edge.
+ */
 .r-face-cost {
-  flex: none;
-  width: 22px;
-  height: 22px;
+  position: absolute;
+  z-index: 1;
+  top: -10px;
+  right: -10px;
+  width: 24px;
+  height: 24px;
   box-sizing: border-box;
   border-radius: 50%;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
   background: var(--r-k);
   color: var(--r-on);
-  box-shadow: 0 0 0 1.5px var(--r-card-ink);
-  font-size: 12px;
+  box-shadow:
+    0 0 0 2px var(--r-card-ink),
+    var(--r-card-badge-shadow);
+  font-family: var(--r-font-heading);
+  font-size: 13px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 .r-face-foot {
   position: absolute;
@@ -102,13 +119,11 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
   background: linear-gradient(transparent, var(--r-card-scrim-foot) 55%);
 }
-/*
- * The cost, then the type, along the bottom left: on the left, so both show
- * when the hand overlaps. At full size (126px) every type line but the longest
- * ("Item · Silver Weapon") fits beside the cost; a longer one wraps.
- */
+/* The type, along the bottom left. A line too long for the card wraps. */
 .r-face-line {
   display: flex;
   align-items: center;
@@ -175,9 +190,11 @@
   line-height: 17px;
 }
 .r-face[data-size="large"] .r-face-cost {
-  width: 26px;
-  height: 26px;
-  font-size: 14px;
+  top: -12px;
+  right: -12px;
+  width: 30px;
+  height: 30px;
+  font-size: 16px;
 }
 .r-face[data-size="large"] .r-face-foot {
   padding: 28px 12px 12px;
