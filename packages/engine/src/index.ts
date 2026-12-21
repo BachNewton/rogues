@@ -51,6 +51,13 @@ export {
   rebuildGame,
   toReplay,
 } from "./replay.ts";
+export {
+  type RoundProgress,
+  roundProgress,
+  type StepStatus,
+  threatSummary,
+} from "./round.ts";
 export type * from "./types.ts";
 export { STATS } from "./types.ts";
 export { HIDDEN_CARD, seesMove, seesZone, viewFor } from "./view.ts";
+export { enemyNote, promptNote } from "./why.ts";

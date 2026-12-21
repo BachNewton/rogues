@@ -82,7 +82,7 @@ export function* enemyAttack(state: GameState, enemy: EnemyState, rogue: RogueSt
 }
 
 /** Rogues this enemy can see: not hidden from it. */
-function seenBy(state: GameState, enemy: EnemyState): RogueState[] {
+export function seenBy(state: GameState, enemy: EnemyState): RogueState[] {
   return activeRogues(state).filter((r) => r.location !== null && !isHiddenFrom(r, enemy));
 }
 
@@ -114,7 +114,9 @@ function moveEnemy(state: GameState, enemy: EnemyState): void {
 
 /** Threat phase, part one: every enemy moves, then every enemy attacks the rogues it sees at its location. */
 export function* enemiesMoveAndAttack(state: GameState): Gen {
+  log(state, { type: "threatStep", step: "move" });
   for (const enemy of [...state.enemies]) moveEnemy(state, enemy);
+  log(state, { type: "threatStep", step: "attack" });
   for (const enemy of [...state.enemies]) {
     for (const rogue of seenBy(state, enemy)) {
       if (rogue.location === enemy.location && rogue.status === "active") {

@@ -250,10 +250,15 @@ export interface Prompt {
   trigger?: Trigger;
 }
 
+/** The threat phase's steps, in order: every enemy moves, every enemy attacks, the Alarm rises, each rogue draws an encounter. */
+export type ThreatStep = "move" | "attack" | "alarm" | "encounters";
+
 export type GameEvent =
   | { type: "roundStarted"; round: number }
   | { type: "turnStarted"; rogue: RogueId }
   | { type: "phase"; phase: GameState["phase"] }
+  /** The threat phase reached one of its steps. They come in this order, every round. */
+  | { type: "threatStep"; step: ThreatStep }
   /**
    * A card changed zone. Every change of zone logs exactly one of these and
    * nothing else changes a zone, so the moves of a game, applied in order to

@@ -62,7 +62,9 @@ function* playRound(state: GameState): Gen {
   setPhase(state, "threat");
   yield* enemiesMoveAndAttack(state);
   if (isOver(state)) return;
+  log(state, { type: "threatStep", step: "alarm" });
   yield* raiseAlarm(state, 1);
+  log(state, { type: "threatStep", step: "encounters" });
   for (const rogue of state.rogues) {
     if (rogue.status === "active") yield* drawEncounter(state, rogue);
     if (isOver(state)) return;
