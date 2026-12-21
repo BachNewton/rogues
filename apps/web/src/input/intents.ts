@@ -247,13 +247,21 @@ export function dispatch(intent: Intent): void {
     if (ui.camera) ui.setCamera(focusOn(cellCenter(next), ui.camera.zoom));
     return;
   }
+  // A finished test's result in the Resolution panel: Enter or back puts it away.
+  const result = useGame.getState().lastResult;
   if (intent.type === "confirm") {
     if (cardAt !== null) {
       activateCard(cardAt, cardElement(cardAt));
       return;
     }
+    if (result) {
+      useGame.getState().dismissResult();
+      return;
+    }
     if (cursor.zone === "map") ui.openMenu({ kind: "cell", cell: cursor.cell });
+    return;
   }
+  if (intent.type === "back" && result) useGame.getState().dismissResult();
 }
 
 /** The card under the keyboard and gamepad cursor, if it's on one. */

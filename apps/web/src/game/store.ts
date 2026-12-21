@@ -29,10 +29,13 @@ export interface GameStore {
   /** Set when a command was refused; cleared by the next change. */
   error: string | null;
   /**
-   * The last test the latest answer resolved, kept until the next answer. Debug
-   * changes keep it; undo and a new game clear it.
+   * The last test the latest answer resolved, kept until the next answer or
+   * until the player dismisses it. Debug changes keep it; undo and a new game
+   * clear it.
    */
   lastResult: LastResult | null;
+  /** Puts away the last test's result: the Resolution panel goes, and Recent keeps it. */
+  dismissResult(): void;
   choose(option: Option): void;
   debug(change: DebugChange): void;
   undo(): void;
@@ -157,6 +160,9 @@ export const useGame = create<GameStore>((set, get) => {
       } catch (e) {
         set({ error: e instanceof Error ? e.message : String(e) });
       }
+    },
+    dismissResult() {
+      if (get().lastResult) set({ lastResult: null });
     },
     undo() {
       if (link && !link.ready()) return;

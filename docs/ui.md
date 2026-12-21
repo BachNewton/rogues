@@ -421,8 +421,9 @@ engine (`testStatus`, the log); the client adds nothing up.
   could have come to up to the most, with a mark where the need is, so whether
   the roll made it shows at a glance; a roll still open to responses shows the
   same bar. The map shows the effect where it happens: the room's lock count changes. The
-  result stays until the player's next answer, or until a new prompt takes the
-  panel, and it's never lost: it settles into Recent.
+  result stays until the player puts it away (a click on empty map, Enter, or
+  back), answers anything else, or a new prompt takes the panel, and it's never
+  lost: it settles into Recent.
 
 The room where a test or window happens has a dashed ring on the map.
 
