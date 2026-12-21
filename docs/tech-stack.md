@@ -106,7 +106,7 @@ How the digital prototype is built. The rules it implements are in
 ```
 rogues/
   docs/             rules, content, this plan
-  design/           the designer's folder (the engineer only reads it)
+  design/           the designer's folder (the engineer's side reads it, and changes it only with the engineer's explicit approval)
   packages/
     engine/         rules engine + all game content, pure TS, no DOM
   apps/
