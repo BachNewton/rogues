@@ -67,6 +67,10 @@ that no card is ever lost or duplicated. Any new card or rule should survive it.
   `--r-*` tokens and `data-*` state attributes; a skin sets the tokens under
   `[data-skin="<id>"]` and may restyle `r-*` parts. Don't put colours, fonts or
   borders anywhere else.
+- **Views render from props.** Each HUD part in `view/` is a pure view drawn
+  from a `Scene` (`view/scene.ts`), with a thin wrapper that reads the stores, so
+  it can be shown alone in any example state: the `component-screenshot` skill
+  (`.claude/skills/component-screenshot/SKILL.md`) renders and screenshots one.
 - **Every skin must provide the class colours** (`--r-class-*`): the designer
   requires class colour coding. Clean Dark is the default skin, with Clean (its
   light twin; both polished, but no visual direction) and Null (layout only).

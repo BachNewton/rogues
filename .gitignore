@@ -10,3 +10,6 @@ playwright-report/
 
 # Bug reports from playtesters, read locally with `pnpm report` or `/?report=`
 reports/
+
+# Claude Code session worktrees: each a full checkout of its own
+.claude/worktrees/

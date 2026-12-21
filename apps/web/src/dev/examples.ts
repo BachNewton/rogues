@@ -1,0 +1,811 @@
+/**
+ * Dev only: named example states for each pure view, for the isolation route
+ * (`/?render=<Component>&example=<name>`) and its test.
+ *
+ * Every example is a game setup plus a few steps, run through the real engine:
+ * each step becomes an engine command (an answer or a debug change), and a step
+ * the engine refuses fails the example. Never write a game state by hand: an
+ * example is always one the rules can produce, so a rule change shows up here.
+ * Only UI state the engine doesn't own (the cursor, an open menu, the device)
+ * is given directly, in `ui`.
+ */
+import {
+  type CellId,
+  type Command,
+  type DebugChange,
+  Game,
+  type GameSetup,
+  type GameState,
+  type Option,
+  type RogueId,
+} from "@rogues/engine";
+import { type LastResult, resultIn } from "../game/lastResult.ts";
+import { RESTING_UI, type Scene, type SceneUi } from "../view/scene.ts";
+
+/** One step of an example: the command it sends, worked out from the game as it stands. */
+export type Step = (game: Game) => Command;
+
+export interface Example {
+  name: string;
+  /** What it shows, in a few words, for the index. */
+  about: string;
+  setup: GameSetup;
+  steps: Step[];
+  /** UI state the engine doesn't own: the cursor, an open menu, the device, detail mode. */
+  ui?: Partial<SceneUi> | ((state: GameState) => Partial<SceneUi>);
+  /** For a Room: which room. */
+  cell?: CellId;
+  /** For the hand and the left column: whose. Unset, the rogue on screen. */
+  rogue?: RogueId;
+}
+
+// ── Running an example ───────────────────────────────────────────────────────
+
+/** Runs an example's steps through the engine, as the game store would, into a scene. Throws at a refused step. */
+export function runExample(example: Example): { game: Game; scene: Scene } {
+  const game = new Game(example.setup);
+  let lastResult: LastResult | null = null;
+  example.steps.forEach((step, i) => {
+    const from = game.state.log.length;
+    let command: Command;
+    try {
+      command = step(game);
+      game.submit(command);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      throw new Error(`Step ${i + 1} of ${example.name}: ${message}`);
+    }
+    // As the game store does: an answer sets the result it resolved; a debug change keeps it.
+    if (command.type === "choose") lastResult = resultIn(game.state.log.slice(from));
+  });
+  const state = game.snapshot();
+  const ui = typeof example.ui === "function" ? example.ui(state) : example.ui;
+  return { game, scene: { state, lastResult, ui: { ...RESTING_UI, ...ui } } };
+}
+
+// ── Steps ────────────────────────────────────────────────────────────────────
+
+function pendingOption(
+  game: Game,
+  player: RogueId | null,
+  what: string,
+  match: (o: Option) => boolean,
+): Command {
+  const prompt = game.state.pending;
+  if (!prompt) throw new Error("The game is over");
+  const option = prompt.options.find((o) => (player === null || o.player === player) && match(o));
+  if (!option) {
+    const offered = prompt.options.map((o) => `${o.player}:${o.id}`).join(", ");
+    throw new Error(`No option to ${what} in "${prompt.message}" (offered: ${offered})`);
+  }
+  return { type: "choose", player: option.player, option: option.id };
+}
+
+function uidOf(game: Game, rogue: RogueId, defId: string, zone: "hand" | "inPlay"): number {
+  const r = game.state.rogues.find((x) => x.id === rogue);
+  const uids = zone === "hand" ? r?.hand : r?.inPlay.map((c) => c.uid);
+  const uid = uids?.find((u) => game.state.cards[u]?.defId === defId);
+  if (uid === undefined)
+    throw new Error(`${rogue} has no ${defId} ${zone === "hand" ? "in hand" : "in play"}`);
+  return uid;
+}
+
+/** Answers with the option of this id. */
+const choose =
+  (player: RogueId, option: string): Step =>
+  () => ({ type: "choose", player, option });
+
+/** A debug change. */
+const debug =
+  (change: DebugChange): Step =>
+  () => ({ type: "debug", change });
+
+/** Plays a card from hand (on the turn, as a boost, or in a window). */
+const play =
+  (player: RogueId, defId: string): Step =>
+  (game) => {
+    const uid = uidOf(game, player, defId, "hand");
+    return pendingOption(game, player, `play ${defId}`, (o) => o.kind === "play" && o.card === uid);
+  };
+
+/** Uses an ability of a card in play. */
+const use =
+  (player: RogueId, defId: string): Step =>
+  (game) => {
+    const uid = uidOf(game, player, defId, "inPlay");
+    return pendingOption(
+      game,
+      player,
+      `use ${defId}`,
+      (o) => o.kind === "ability" && o.card === uid,
+    );
+  };
+
+/** Answers a choice with the option that picks this card of the rogue's (in hand). */
+const answerCard =
+  (player: RogueId, defId: string): Step =>
+  (game) => {
+    const uid = uidOf(game, player, defId, "hand");
+    return pendingOption(game, player, `pick ${defId}`, (o) => o.card === uid);
+  };
+
+/** Rolls the test waiting for its roll. */
+const roll: Step = (game) => pendingOption(game, null, "roll", (o) => o.kind === "roll");
+
+/** Passes the open window (the first rogue asked, unless one is named). */
+const pass =
+  (player?: RogueId): Step =>
+  (game) =>
+    pendingOption(
+      game,
+      player ?? game.state.pending?.players[0] ?? null,
+      "pass",
+      (o) => o.kind === "pass",
+    );
+
+/** Uses the rogue's own ability (Falo's). */
+const ability =
+  (player: RogueId): Step =>
+  (game) =>
+    pendingOption(game, player, "use their ability", (o) => o.kind === "rogueAbility");
+
+const give = (rogue: RogueId, ...defIds: string[]): Step[] =>
+  defIds.map((defId) => debug({ op: "giveCard", rogue, defId }));
+
+// ── Setups ───────────────────────────────────────────────────────────────────
+
+/** Opening hands (and the first refresh's draws) with no Fast cards, so no window opens unasked. */
+const QUIET_DECKS: Record<string, string[]> = {
+  spider: [
+    "crowbar",
+    "rusty-sword",
+    "shiv",
+    "lockpicks",
+    "hidden-cache",
+    "smash-in-the-door",
+    "chokehold",
+    "cool-head",
+  ],
+  lydia: [
+    "hand-crossbow",
+    "silent-boots",
+    "lockpicks",
+    "shiv",
+    "hidden-cache",
+    "spycraft",
+    "they-went-that-way",
+    "stolen-uniform",
+  ],
+  zara: [
+    "crowbar",
+    "rusty-sword",
+    "shiv",
+    "lockpicks",
+    "hidden-cache",
+    "smash-in-the-door",
+    "chokehold",
+    "hand-crossbow",
+  ],
+  falo: [
+    "spycraft",
+    "stolen-uniform",
+    "shiv",
+    "lockpicks",
+    "hidden-cache",
+    "they-went-that-way",
+    "cool-head",
+    "plans-within-plans",
+  ],
+};
+
+/**
+ * Fixed map: Barlo's Cell at A1, Holding Cells at C1, and passages A2 Empty
+ * Hall, B2 Trapped Hallway, C2 Patrol Route, C4 Sudden Portcullis, D3 Empty
+ * Hall, D4 Trapped Hallway.
+ */
+const FIXED_POOLS: Record<string, string[]> = {
+  cells: ["barlos-cell", "holding-cells"],
+  passages: [
+    "empty-hall",
+    "trapped-hallway",
+    "patrol-route",
+    "sudden-portcullis",
+    "empty-hall",
+    "trapped-hallway",
+    "patrol-route",
+    "sudden-portcullis",
+  ],
+};
+
+/**
+ * A game on the fixed map with quiet opening hands: Spider and Lydia unless
+ * `rogues` says otherwise, Spider's turn, everyone in Cell Block A (B1).
+ */
+function quiet(
+  options: { rogues?: RogueId[]; decks?: Record<string, string[]>; encounters?: string[] } = {},
+): GameSetup {
+  return {
+    seed: 1,
+    rogues: options.rogues ?? ["spider", "lydia"],
+    arrange: {
+      decks: { ...QUIET_DECKS, ...options.decks },
+      pools: FIXED_POOLS,
+      ...(options.encounters ? { encounters: options.encounters } : {}),
+    },
+  };
+}
+
+const FOUR = ["spider", "lydia", "zara", "falo"];
+
+/** Ends the turn of every rogue still to play this round, passing anything in the way, until the threat phase asks something. */
+const endRound = (rogues: RogueId[]): Step[] => rogues.map((r) => choose(r, "endTurn"));
+
+/** The keyboard cursor on a card in a rogue's hand. */
+function cursorOnHand(rogue: RogueId, defId: string) {
+  return (state: GameState): Partial<SceneUi> => {
+    const r = state.rogues.find((x) => x.id === rogue);
+    const index = r?.hand.findIndex((u) => state.cards[u]?.defId === defId) ?? -1;
+    return { cursor: { zone: "hand", index }, cursorVisible: true, device: "keyboard" };
+  };
+}
+
+/** The keyboard cursor on a card on a rogue's table. */
+function cursorOnTable(rogue: RogueId, defId: string) {
+  return (state: GameState): Partial<SceneUi> => {
+    const r = state.rogues.find((x) => x.id === rogue);
+    const index = r?.inPlay.findIndex((c) => state.cards[c.uid]?.defId === defId) ?? -1;
+    return { cursor: { zone: "table", index }, cursorVisible: true, device: "keyboard" };
+  };
+}
+
+// ── Room ─────────────────────────────────────────────────────────────────────
+
+const ROOM: Example[] = [
+  {
+    name: "face-down",
+    about: "A passage not yet explored: its back",
+    setup: quiet(),
+    steps: [],
+    cell: "C2",
+  },
+  {
+    name: "revealed",
+    about: "The same passage turned face up",
+    setup: quiet(),
+    steps: [debug({ op: "reveal", cell: "C2" })],
+    cell: "C2",
+  },
+  {
+    name: "no-locks",
+    about: "A revealed room with no locks",
+    setup: quiet(),
+    steps: [debug({ op: "reveal", cell: "A2" })],
+    cell: "A2",
+  },
+  {
+    name: "one-lock",
+    about: "One lock",
+    setup: quiet(),
+    steps: [debug({ op: "reveal", cell: "A2" }), debug({ op: "setLocks", cell: "A2", locks: 1 })],
+    cell: "A2",
+  },
+  {
+    name: "four-locks",
+    about: "Four locks: the Cell Block Gate",
+    setup: quiet(),
+    steps: [],
+    cell: "D2",
+  },
+  {
+    name: "many-locks",
+    about: "More locks than fit: eight and a count",
+    setup: quiet(),
+    steps: [debug({ op: "setLocks", cell: "D2", locks: 11 })],
+    cell: "D2",
+  },
+  {
+    name: "one-rogue",
+    about: "One rogue, not the one whose turn it is",
+    setup: quiet(),
+    steps: [debug({ op: "placeRogue", rogue: "lydia", cell: "D2" })],
+    cell: "D2",
+  },
+  {
+    name: "two-rogues",
+    about: "Two rogues, neither on their turn",
+    setup: quiet({ rogues: FOUR }),
+    steps: [
+      debug({ op: "placeRogue", rogue: "lydia", cell: "D2" }),
+      debug({ op: "placeRogue", rogue: "zara", cell: "D2" }),
+    ],
+    cell: "D2",
+  },
+  {
+    name: "four-rogues",
+    about: "Four rogues at the start, one on their turn",
+    setup: quiet({ rogues: FOUR }),
+    steps: [],
+    cell: "B1",
+  },
+  {
+    name: "hidden-rogue",
+    about: "A hidden rogue (dashed) beside an enemy",
+    setup: quiet(),
+    steps: [
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      debug({ op: "forceDice", values: [6, 6] }),
+      choose("spider", "hide"),
+      roll,
+    ],
+    cell: "B1",
+  },
+  {
+    name: "enemy",
+    about: "An Imperial Guard",
+    setup: quiet(),
+    steps: [debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "D2" })],
+    cell: "D2",
+  },
+  {
+    name: "several-enemies",
+    about: "Three enemies in one room",
+    setup: quiet(),
+    steps: [
+      debug({ op: "reveal", cell: "D3" }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "D3" }),
+      debug({ op: "spawnEnemy", defId: "imperial-official", cell: "D3" }),
+      debug({ op: "spawnEnemy", defId: "shadow-servitor", cell: "D3" }),
+    ],
+    cell: "D3",
+  },
+  {
+    name: "varick",
+    about: "Varick in the Front Office",
+    setup: quiet(),
+    steps: [
+      debug({ op: "reveal", cell: "B4" }),
+      debug({ op: "spawnEnemy", defId: "varick", cell: "B4" }),
+    ],
+    cell: "B4",
+  },
+  {
+    name: "rogues-and-enemies",
+    about: "Two rogues and two enemies together",
+    setup: quiet(),
+    steps: [
+      debug({ op: "placeRogue", rogue: "spider", cell: "D2" }),
+      debug({ op: "placeRogue", rogue: "lydia", cell: "D2" }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "D2" }),
+      debug({ op: "spawnEnemy", defId: "shadow-servitor", cell: "D2" }),
+    ],
+    cell: "D2",
+  },
+  {
+    name: "grasping-shadows",
+    about: "Grasping Shadows attached, drawn as an encounter",
+    setup: quiet({ encounters: ["grasping-shadows", "imperial-official"] }),
+    steps: [
+      debug({ op: "placeRogue", rogue: "spider", cell: "D2" }),
+      ...endRound(["spider", "lydia"]),
+    ],
+    cell: "D2",
+  },
+  {
+    name: "acting-rogue",
+    about: "The room of the rogue whose turn it is",
+    setup: quiet(),
+    steps: [debug({ op: "setLocks", cell: "B1", locks: 0 })],
+    cell: "B1",
+  },
+  {
+    name: "actionable",
+    about: "Something to do here: a move (Cell Block A unlocked)",
+    setup: quiet(),
+    steps: [debug({ op: "setLocks", cell: "B1", locks: 0 })],
+    cell: "B2",
+  },
+  {
+    name: "menu-open",
+    about: "Its menu is open",
+    setup: quiet(),
+    steps: [debug({ op: "setLocks", cell: "B1", locks: 0 })],
+    ui: { menu: { kind: "cell", cell: "B2" } },
+    cell: "B2",
+  },
+  {
+    name: "cursor",
+    about: "The keyboard cursor on it",
+    setup: quiet(),
+    steps: [debug({ op: "setLocks", cell: "B1", locks: 0 })],
+    ui: { cursor: { zone: "map", cell: "B2" }, cursorVisible: true, device: "keyboard" },
+    cell: "B2",
+  },
+  {
+    name: "choice-target",
+    about: 'Smash in the Door: "Smash which door?" picks this room',
+    setup: quiet(),
+    steps: [debug({ op: "setLocks", cell: "B2", locks: 2 }), play("spider", "smash-in-the-door")],
+    cell: "B2",
+  },
+  {
+    name: "choice-target-focused",
+    about: "The same, with this room's answer highlighted in the panel",
+    setup: quiet(),
+    steps: [debug({ op: "setLocks", cell: "B2", locks: 2 }), play("spider", "smash-in-the-door")],
+    ui: (state) => ({
+      menuIndex: state.pending?.options.findIndex((o) => o.cell === "B2") ?? 0,
+      cursorVisible: true,
+      device: "keyboard",
+    }),
+    cell: "B2",
+  },
+  {
+    name: "cell-block-action",
+    about: "Cell Block A with its action available (no locks left)",
+    setup: quiet(),
+    steps: [
+      debug({ op: "setLocks", cell: "B1", locks: 0 }),
+      debug({ op: "placeRogue", rogue: "lydia", cell: "B2" }),
+    ],
+    cell: "B1",
+  },
+  {
+    name: "cell-block-used",
+    about: "Cell Block A with its action already used this turn",
+    setup: quiet(),
+    steps: [
+      debug({ op: "setLocks", cell: "B1", locks: 0 }),
+      debug({ op: "placeRogue", rogue: "lydia", cell: "B2" }),
+      choose("spider", "location:scrounge"),
+    ],
+    cell: "B1",
+  },
+];
+
+// ── Resolution panel ─────────────────────────────────────────────────────────
+
+const RESOLUTION: Example[] = [
+  {
+    name: "test",
+    about: "A lock pick waiting for its roll, nothing to boost it",
+    setup: quiet(),
+    steps: [choose("spider", "pickLock:B1")],
+  },
+  {
+    name: "test-boosted",
+    about: "Skillful added as a boost; the Good Luck Charm on the table lit",
+    setup: quiet(),
+    steps: [
+      ...give("spider", "good-luck-charm", "skillful"),
+      debug({ op: "setGear", rogue: "spider", value: 10 }),
+      play("spider", "good-luck-charm"),
+      choose("spider", "pickLock:B1"),
+      play("spider", "skillful"),
+    ],
+  },
+  {
+    name: "success",
+    about: "A lock pick that succeeded, and what it did",
+    setup: quiet(),
+    steps: [debug({ op: "forceDice", values: [6, 5] }), choose("spider", "pickLock:B1"), roll],
+  },
+  {
+    name: "failure",
+    about: "A lock pick that failed",
+    setup: quiet(),
+    steps: [debug({ op: "forceDice", values: [1, 2] }), choose("spider", "pickLock:B1"), roll],
+  },
+  {
+    name: "choice",
+    about: 'First Aid: "Treat whom?" with two wounded rogues',
+    setup: quiet(),
+    steps: [
+      debug({ op: "setHealth", rogue: "spider", value: 5 }),
+      debug({ op: "setHealth", rogue: "lydia", value: 3 }),
+      ...give("spider", "first-aid"),
+      play("spider", "first-aid"),
+    ],
+  },
+  {
+    name: "encounter-window",
+    about: "An encounter drawn: only Pass, and Not Today lit in hand",
+    setup: quiet({ encounters: ["hail-of-arrows", "imperial-official"] }),
+    steps: [...give("spider", "not-today"), ...endRound(["spider", "lydia"])],
+  },
+  {
+    name: "encounter-test",
+    about: "Hail of Arrows on stage, its test waiting for the roll",
+    setup: quiet({ encounters: ["hail-of-arrows", "imperial-official"] }),
+    steps: [...endRound(["spider", "lydia"])],
+  },
+  {
+    name: "after-roll",
+    about: "All According to Plan: a window after a failing roll",
+    setup: quiet(),
+    steps: [
+      ...give("spider", "all-according-to-plan"),
+      debug({ op: "forceDice", values: [2, 3] }),
+      choose("spider", "pickLock:B1"),
+      roll,
+    ],
+  },
+  {
+    name: "after-roll-passed",
+    about: "The same roll after Spider passes: the failure is final",
+    setup: quiet(),
+    steps: [
+      ...give("spider", "all-according-to-plan"),
+      debug({ op: "forceDice", values: [2, 3] }),
+      choose("spider", "pickLock:B1"),
+      roll,
+      pass("spider"),
+    ],
+  },
+  {
+    name: "falo-offered",
+    about: "Falo's test: his own ability lights his sheet",
+    setup: quiet({ rogues: ["falo", "spider"] }),
+    steps: [choose("falo", "pickLock:B1")],
+  },
+  {
+    name: "falo-used",
+    about: "Falo discarded a card for +2",
+    setup: quiet({ rogues: ["falo", "spider"] }),
+    steps: [choose("falo", "pickLock:B1"), ability("falo"), answerCard("falo", "spycraft")],
+  },
+  {
+    name: "zara-damage",
+    about: "Zara attacks while hidden: her +1 damage",
+    setup: quiet({ rogues: ["zara", "spider"] }),
+    steps: [
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      debug({ op: "forceDice", values: [6, 6] }),
+      choose("zara", "hide"),
+      roll,
+      (game) => pendingOption(game, "zara", "attack", (o) => o.kind === "attack"),
+    ],
+  },
+  {
+    name: "choice-focused",
+    about: "First Aid's choice with its second answer highlighted (keyboard)",
+    setup: quiet(),
+    steps: [
+      debug({ op: "setHealth", rogue: "spider", value: 5 }),
+      debug({ op: "setHealth", rogue: "lydia", value: 3 }),
+      ...give("spider", "first-aid"),
+      play("spider", "first-aid"),
+    ],
+    ui: { menuIndex: 1, cursorVisible: true, device: "keyboard" },
+  },
+];
+
+// ── Hand ─────────────────────────────────────────────────────────────────────
+
+const HAND: Example[] = [
+  {
+    name: "ready",
+    about: "Spider's opening hand on his turn: every card ready",
+    setup: quiet(),
+    steps: [],
+  },
+  {
+    name: "waiting",
+    about: "Fast cards waiting: start of round, encounter, attack, any test, a roll",
+    setup: quiet(),
+    steps: give(
+      "spider",
+      "masterstroke",
+      "not-today",
+      "brute-force",
+      "skillful",
+      "all-according-to-plan",
+    ),
+    ui: cursorOnHand("spider", "brute-force"),
+  },
+  {
+    name: "waiting-lydia",
+    about: "Lydia's Fast cards waiting: a lock pick, incoming damage",
+    setup: quiet(),
+    steps: give("lydia", "finesse", "dodge"),
+    rogue: "lydia",
+    ui: cursorOnHand("lydia", "dodge"),
+  },
+  {
+    name: "blocked-gear",
+    about: "Blocked: not enough gear",
+    setup: quiet(),
+    steps: [debug({ op: "setGear", rogue: "spider", value: 0 })],
+    ui: cursorOnHand("spider", "crowbar"),
+  },
+  {
+    name: "blocked-condition",
+    about: "Blocked: First Aid with nobody wounded",
+    setup: quiet(),
+    steps: give("spider", "first-aid"),
+    ui: cursorOnHand("spider", "first-aid"),
+  },
+  {
+    name: "blocked-not-your-turn",
+    about: "Blocked: Lydia's hand on Spider's turn",
+    setup: quiet(),
+    steps: [],
+    rogue: "lydia",
+    ui: cursorOnHand("lydia", "hand-crossbow"),
+  },
+  {
+    name: "blocked-no-actions",
+    about: "Blocked: no actions left (Lydia's Quick keeps her turn open)",
+    setup: quiet({ rogues: ["lydia", "spider"] }),
+    steps: [
+      ...give("lydia", "quick"),
+      debug({ op: "setLocks", cell: "B1", locks: 0 }),
+      choose("lydia", "draw"),
+      choose("lydia", "draw"),
+      choose("lydia", "draw"),
+      choose("lydia", "draw"),
+    ],
+    ui: cursorOnHand("lydia", "hand-crossbow"),
+  },
+  {
+    name: "blocked-turn-phase",
+    about: "Blocked: a test is waiting for its roll",
+    setup: quiet(),
+    steps: [choose("spider", "pickLock:B1")],
+    ui: cursorOnHand("spider", "crowbar"),
+  },
+  {
+    name: "detail-mode",
+    about: "Detail mode: the rules' wording under the card",
+    setup: quiet(),
+    steps: give("spider", "first-aid"),
+    ui: (state) => ({ ...cursorOnHand("spider", "first-aid")(state), detailMode: true }),
+  },
+];
+
+// ── The left column: table and sheet ─────────────────────────────────────────
+
+const CORNER: Example[] = [
+  {
+    name: "empty",
+    about: "Nothing in play",
+    setup: quiet(),
+    steps: [],
+  },
+  {
+    name: "item-ready",
+    about: "An item whose ability can be used now: Lockpicks on the turn",
+    setup: quiet(),
+    steps: [play("spider", "lockpicks")],
+    ui: cursorOnTable("spider", "lockpicks"),
+  },
+  {
+    name: "item-exhausted",
+    about: "An item used and exhausted: the Good Luck Charm after a boost",
+    setup: quiet(),
+    steps: [
+      ...give("spider", "good-luck-charm"),
+      play("spider", "good-luck-charm"),
+      choose("spider", "pickLock:B1"),
+      use("spider", "good-luck-charm"),
+      roll,
+    ],
+    ui: cursorOnTable("spider", "good-luck-charm"),
+  },
+  {
+    name: "four-items",
+    about: "Four cards in play: full tiles (his turn over, so they wait)",
+    setup: quiet(),
+    steps: [
+      debug({ op: "setGear", rogue: "spider", value: 20 }),
+      play("spider", "crowbar"),
+      play("spider", "rusty-sword"),
+      play("spider", "shiv"),
+      play("spider", "lockpicks"),
+    ],
+    rogue: "spider",
+  },
+  {
+    name: "many-items",
+    about: "More than four in play: art and uses alone",
+    setup: quiet(),
+    steps: [
+      debug({ op: "setGear", rogue: "spider", value: 20 }),
+      play("spider", "crowbar"),
+      play("spider", "rusty-sword"),
+      play("spider", "shiv"),
+      play("spider", "lockpicks"),
+      debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" }),
+    ],
+    rogue: "spider",
+  },
+  {
+    name: "falo-sheet",
+    about: "Falo's sheet lit: his ability can be used",
+    setup: quiet({ rogues: ["falo", "spider"] }),
+    steps: [choose("falo", "pickLock:B1")],
+  },
+  {
+    name: "hidden",
+    about: "A hidden, wounded rogue",
+    setup: quiet(),
+    steps: [
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      debug({ op: "forceDice", values: [6, 6] }),
+      debug({ op: "setHealth", rogue: "spider", value: 3 }),
+      choose("spider", "hide"),
+      roll,
+    ],
+  },
+];
+
+// ── Status, Alarm, Recent, other rogues ──────────────────────────────────────
+
+const STATUS: Example[] = [
+  { name: "turn", about: "Round 1, Spider's turn, 4 actions", setup: quiet(), steps: [] },
+  {
+    name: "actions-spent",
+    about: "Two actions spent",
+    setup: quiet(),
+    steps: [choose("spider", "draw"), choose("spider", "draw")],
+  },
+];
+
+const ALARM: Example[] = [
+  { name: "calm", about: "Alarm 0", setup: quiet(), steps: [] },
+  {
+    name: "rising",
+    about: "Alarm 7",
+    setup: quiet(),
+    steps: [debug({ op: "setAlarm", value: 7 })],
+  },
+  {
+    name: "past-threshold",
+    about: "Alarm 12, past the first threshold",
+    setup: quiet(),
+    steps: [debug({ op: "setAlarm", value: 12 })],
+  },
+];
+
+const RECENT: Example[] = [
+  { name: "start", about: "The game just started", setup: quiet(), steps: [] },
+  {
+    name: "busy",
+    about: "After a lock pick and a move",
+    setup: quiet(),
+    steps: [
+      debug({ op: "setLocks", cell: "B1", locks: 1 }),
+      debug({ op: "forceDice", values: [6, 6] }),
+      choose("spider", "pickLock:B1"),
+      roll,
+      choose("spider", "move:B2"),
+    ],
+  },
+];
+
+const OTHERS: Example[] = [
+  { name: "one", about: "Lydia, beside Spider on his turn", setup: quiet(), steps: [] },
+  {
+    name: "three",
+    about: "Three others, one wounded",
+    setup: quiet({ rogues: FOUR }),
+    steps: [debug({ op: "setHealth", rogue: "zara", value: 2 })],
+  },
+];
+
+export const EXAMPLES = {
+  Room: ROOM,
+  ResolutionPanel: RESOLUTION,
+  Hand: HAND,
+  Corner: CORNER,
+  Status: STATUS,
+  Alarm: ALARM,
+  Recent: RECENT,
+  Others: OTHERS,
+} satisfies Record<string, Example[]>;
+
+export type ComponentName = keyof typeof EXAMPLES;
+
+export function findExample(component: string, name: string): Example | null {
+  const list = (EXAMPLES as Record<string, Example[]>)[component];
+  return list?.find((e) => e.name === name) ?? null;
+}

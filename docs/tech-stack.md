@@ -255,6 +255,24 @@ reports stay on the engineer's machine.
 Both are made for an agent as much as a person: one reads the text summary, the
 other opens the URL and takes a screenshot.
 
+## Views in isolation
+
+Each part of the HUD (a room, the Resolution panel, the hand, the left column,
+status, the Alarm, Recent, the other rogues) is a pure view in `apps/web/src/view/`:
+it draws only its props, which a function beside it derives from a *scene* (the
+game state, the last result, and UI state such as the cursor or an open menu).
+The live game builds the scene from its stores; a thin wrapper passes the
+callbacks.
+
+In `pnpm dev`, **`http://localhost:5173/?render=<Component>&example=<name>`**
+draws one view alone in a named example state, centred on the map's background,
+with optional `&skin=`, `&caption=`, `&width=` and `&height=`; `/?render` lists
+them all. Each example (`apps/web/src/dev/examples.ts`) is a setup plus commands
+run through the engine, never a hand-written state, and a test runs every one of
+them. The route never loads the game, so the saved game is untouched, and nothing
+from it reaches a production build. The `component-screenshot` skill
+(`.claude/skills/component-screenshot/SKILL.md`) says how an agent screenshots one.
+
 ## Milestones
 
 1. **Repository and tooling.** Workspaces, TypeScript, Biome, Vitest, a deployed

@@ -6,28 +6,18 @@
 import {
   type DebugChange,
   Game,
-  type GameEvent,
   type GameSetup,
   type GameState,
   type Option,
   type Rebuilt,
   type Replay,
   rebuildGame,
-  type SkillTest,
-  type TestResult,
   toReplay,
 } from "@rogues/engine";
 import { create } from "zustand";
+import { type LastResult, resultIn } from "./lastResult.ts";
 
 const SAVE_KEY = "rogues.save.v1";
-
-/** A test the last answer resolved, as the engine logged it, and what followed it. */
-export interface LastResult {
-  test: SkillTest;
-  result: TestResult;
-  /** The events the same answer logged after the test resolved: its effects. */
-  effects: GameEvent[];
-}
 
 export interface GameStore {
   game: Game;
@@ -59,17 +49,6 @@ const beforeChoose = new Set<(option: Option) => void>();
 export function onBeforeChoose(fn: (option: Option) => void): () => void {
   beforeChoose.add(fn);
   return () => beforeChoose.delete(fn);
-}
-
-/** The last test resolved in the events an answer logged, with the events after it. */
-function resultIn(events: GameEvent[]): LastResult | null {
-  for (let i = events.length - 1; i >= 0; i--) {
-    const e = events[i];
-    if (e?.type === "testResolved") {
-      return { test: e.test, result: e.result, effects: events.slice(i + 1) };
-    }
-  }
-  return null;
 }
 
 function randomSeed(): number {

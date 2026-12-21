@@ -6,8 +6,8 @@
  * the peek over a hovered card) and "tile" (landscape, for cards in play); plus
  * "thumb", the art alone, for a boost's row in the Resolution panel.
  */
-import type { CardDef, GameState, InPlayCard, Uid } from "@rogues/engine";
-import { CLASS_NAMES, cardDef } from "../game/describe.ts";
+import { type CardDef, getCardDef, type InPlayCard } from "@rogues/engine";
+import { CLASS_NAMES } from "../game/describe.ts";
 import { cardIcon } from "./cardArt.ts";
 import { Glyph } from "./Glyph.tsx";
 
@@ -88,8 +88,8 @@ function Uses({ left, of }: { left: number; of: number }) {
 }
 
 /** A card's art alone, small: a boost in the Resolution panel. */
-export function CardThumb({ state, uid }: { state: GameState; uid: Uid }) {
-  const def = cardDef(state, uid);
+export function CardThumb({ defId }: { defId: string }) {
+  const def = getCardDef(defId);
   const cardClass = def.category === "player" ? def.cardClass : "neutral";
   return (
     <span className="r-face" data-size="thumb" data-class={cardClass} aria-hidden="true">
@@ -98,19 +98,21 @@ export function CardThumb({ state, uid }: { state: GameState; uid: Uid }) {
   );
 }
 
+/** A card in play's marks: its uses left and whether it's exhausted. */
+export type ItemMarks = Pick<InPlayCard, "usesLeft" | "exhausted">;
+
 export function CardFace({
-  state,
-  uid,
+  defId,
   size,
   item,
 }: {
-  state: GameState;
-  uid: Uid;
+  /** The card's definition id (`state.cards[uid].defId`). */
+  defId: string;
   size: CardSize;
   /** For a card in play: its uses and whether it's exhausted. */
-  item?: InPlayCard;
+  item?: ItemMarks;
 }) {
-  const def = cardDef(state, uid);
+  const def = getCardDef(defId);
   const cardClass = def.category === "player" ? def.cardClass : "neutral";
   const cost = def.category === "player" ? def.cost : null;
 
@@ -148,6 +150,32 @@ export function CardFace({
         <span className="r-face-type">{typeLine(def, size === "large")}</span>
         {size === "large" && <span className="r-face-rules">{rulesText(def)}</span>}
       </span>
+    </span>
+  );
+}
+
+/** The card shown large over a hovered or focused card, with the rules and its state's reason. */
+export function Peek({ defId, note }: { defId: string; note: string | null }) {
+  return (
+    <span className="r-card-peek" aria-hidden="true">
+      <CardFace defId={defId} size="large" />
+      {note && <span className="r-card-note">{note}</span>}
+    </span>
+  );
+}
+
+/** A card's refusal: the reason it just refused to be played, and when (each new one remounts). */
+export interface Refusal {
+  text: string;
+  at: number;
+}
+
+/** The reason a card just refused to be played, beside it for a moment. */
+export function RefusalNote({ refusal }: { refusal: Refusal | null }) {
+  if (!refusal) return null;
+  return (
+    <span key={refusal.at} className="r-card-refusal" role="status">
+      {refusal.text}
     </span>
   );
 }

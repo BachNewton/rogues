@@ -1,20 +1,9 @@
 /** The full-screen map: rooms, corridors and pieces, panned and zoomed by every input. */
-import {
-  type CellId,
-  connections,
-  defenseAt,
-  type GameState,
-  getCardDef,
-  getRogueDef,
-  type Option,
-} from "@rogues/engine";
+import { type CellId, connections, type Option } from "@rogues/engine";
 import { useEffect, useMemo, useRef } from "react";
-import { location, shownSide } from "../game/describe.ts";
-import { activeCells } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
 import { isModal } from "../ui/menuModel.ts";
 import { useUi } from "../ui/store.ts";
-import { Glyph } from "./Glyph.tsx";
 import {
   type Bounds,
   CELL_H,
@@ -27,33 +16,10 @@ import {
   worldBounds,
   zoomAt,
 } from "./geometry.ts";
+import { choiceTargets, Room, roomData } from "./Room.tsx";
+import { useScene } from "./useScene.ts";
 
 const DRAG_THRESHOLD = 6;
-
-/** A choice's answers by what they pick on the map, so clicking that thing answers. */
-function choiceTargets(state: GameState) {
-  const prompt = state.pending;
-  const options = prompt?.kind === "choice" ? prompt.options : [];
-  const cells = new Map<CellId, Option>();
-  const enemies = new Map<number, Option>();
-  const rogues = new Map<string, Option>();
-  for (const o of options) {
-    if (o.cell !== undefined) cells.set(o.cell, o);
-    if (o.enemy !== undefined) enemies.set(o.enemy, o);
-    if (o.rogue !== undefined) rogues.set(o.rogue, o);
-  }
-  return { cells, enemies, rogues, options };
-}
-
-/** The room where what's being resolved happens: the test's room, or the rogue the window is about. */
-function spotCell(state: GameState): CellId | null {
-  const trigger = state.pending?.trigger;
-  if (trigger?.kind === "beforeTest" || trigger?.kind === "afterRoll") return trigger.test.cell;
-  if (trigger && "rogue" in trigger) {
-    return state.rogues.find((r) => r.id === trigger.rogue)?.location ?? null;
-  }
-  return null;
-}
 
 function useWorld(): Bounds {
   const locations = useGame((s) => s.state.locations);
@@ -92,16 +58,12 @@ function corridors(links: readonly (readonly [CellId, CellId])[]): Segment[] {
 }
 
 export function MapView() {
-  const state = useGame((s) => s.state);
+  const scene = useScene();
+  const { state } = scene;
   const world = useWorld();
   const camera = useUi((s) => s.camera);
   const viewport = useUi((s) => s.viewport);
-  const menu = useUi((s) => s.menu);
-  const menuIndex = useUi((s) => s.menuIndex);
-  const cursor = useUi((s) => s.cursor);
-  const cursorVisible = useUi((s) => s.cursorVisible);
   const dropping = useUi((s) => s.dragging?.zone === "play");
-  const lastResult = useGame((s) => s.lastResult);
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<{
     pointers: Map<number, { x: number; y: number }>;
@@ -141,13 +103,8 @@ export function MapView() {
     ui.setCursor({ zone: "map", cell: rogue.location }, ui.cursorVisible);
   }, [activeRogue]);
 
-  const active = useMemo(() => activeCells(state, state.pending), [state]);
   const links = useMemo(() => corridors(connections(state)), [state]);
   const targets = useMemo(() => choiceTargets(state), [state]);
-  const focusedTarget = targets.options[menuIndex];
-  const spot =
-    spotCell(state) ??
-    (state.pending?.kind === "action" && !menu ? (lastResult?.test.cell ?? null) : null);
 
   if (!camera) return <div className="r-map" ref={ref} />;
 
@@ -236,11 +193,7 @@ export function MapView() {
     else ui.openMenu({ kind: "cell", cell });
   };
   /** Answers a choice by clicking the enemy or rogue it picks. */
-  const answerWith = (option: Option | undefined) => (e: React.MouseEvent) => {
-    if (!option) return;
-    e.stopPropagation();
-    useGame.getState().choose(option);
-  };
+  const answerPiece = (option: Option) => useGame.getState().choose(option);
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the pan surface; keyboard and gamepad pan through the global handlers
@@ -269,105 +222,15 @@ export function MapView() {
           />
         ))}
         {state.locations.map((l) => {
-          const side = shownSide(location(state, l.cell));
           const p = cellPos(l.cell);
-          const rogues = state.rogues.filter((r) => r.status === "active" && r.location === l.cell);
-          const enemies = state.enemies.filter((e) => e.location === l.cell);
-          const here = rogues.some((r) => r.id === state.activeRogue);
-          const defense = defenseAt(state, l.cell);
-          const target =
-            targets.cells.has(l.cell) ||
-            rogues.some((r) => targets.rogues.has(r.id)) ||
-            enemies.some((e) => targets.enemies.has(e.uid));
-          const focused =
-            focusedTarget !== undefined &&
-            (focusedTarget.cell === l.cell ||
-              rogues.some((r) => r.id === focusedTarget.rogue) ||
-              enemies.some((e) => e.uid === focusedTarget.enemy));
           return (
-            <button
-              type="button"
+            <Room
               key={l.cell}
-              className="r-room"
+              room={roomData(scene, l.cell)}
               style={{ left: p.x, top: p.y, width: CELL_W, height: CELL_H }}
-              data-shown={l.revealed || l.back === null ? "up" : "down"}
-              data-active={active.has(l.cell)}
-              data-here={here}
-              data-cursor={cursorVisible && cursor.zone === "map" && cursor.cell === l.cell}
-              data-selected={menu?.kind === "cell" && menu.cell === l.cell}
-              data-target={target}
-              data-target-focused={focused}
-              data-spot={spot === l.cell}
               onClick={() => openCell(l.cell)}
-              aria-label={`${side.name}, Defense ${defense}${l.locks ? `, ${l.locks} locks` : ""}`}
-            >
-              <span className="r-room-name">
-                {l.revealed || l.back === null ? side.name : `${side.name} ?`}
-              </span>
-              <span className="r-room-meta">
-                {side.type}
-                {l.attachments.length > 0 ? " · shadows" : ""}
-              </span>
-              {l.locks > 0 && (
-                // Keyed by the count, so a change of locks shows where it happens.
-                <span key={l.locks} className="r-locks" aria-hidden="true">
-                  {Array.from({ length: Math.min(l.locks, 8) }, (_, n) => n).map((i) => (
-                    <span key={i} className="r-lock" />
-                  ))}
-                  {l.locks > 8 && <span className="r-room-meta">+{l.locks - 8}</span>}
-                </span>
-              )}
-              <span className="r-room-pieces">
-                {rogues.map((r) => {
-                  const def = getRogueDef(r.defId);
-                  const answer = targets.rogues.get(r.id);
-                  return (
-                    // biome-ignore lint/a11y/noStaticElementInteractions: the choice's buttons in the Resolution panel answer it by keyboard
-                    // biome-ignore lint/a11y/useKeyWithClickEvents: as above
-                    <span
-                      key={r.id}
-                      className="r-token"
-                      data-kind="rogue"
-                      data-hidden={r.hidden}
-                      data-target={answer !== undefined}
-                      data-target-focused={answer !== undefined && answer === focusedTarget}
-                      onClick={answerWith(answer)}
-                      title={def.name}
-                      style={
-                        {
-                          "--r-k1": `var(--r-class-${def.classes[0]})`,
-                          "--r-k2": `var(--r-class-${def.classes[1]})`,
-                        } as React.CSSProperties
-                      }
-                    >
-                      {def.name[0]}
-                    </span>
-                  );
-                })}
-                {enemies.map((e) => {
-                  const answer = targets.enemies.get(e.uid);
-                  return (
-                    // biome-ignore lint/a11y/noStaticElementInteractions: the choice's buttons in the Resolution panel answer it by keyboard
-                    // biome-ignore lint/a11y/useKeyWithClickEvents: as above
-                    <span
-                      key={e.uid}
-                      className="r-token"
-                      data-kind="enemy"
-                      data-target={answer !== undefined}
-                      data-target-focused={answer !== undefined && answer === focusedTarget}
-                      onClick={answerWith(answer)}
-                      title={getCardDef(e.defId).name}
-                    >
-                      {getCardDef(e.defId).name[0]}
-                    </span>
-                  );
-                })}
-              </span>
-              <span className="r-defense" title={`Defense ${defense}`} aria-hidden="true">
-                <Glyph name="defense" />
-                {defense}
-              </span>
-            </button>
+              onAnswer={answerPiece}
+            />
           );
         })}
       </div>

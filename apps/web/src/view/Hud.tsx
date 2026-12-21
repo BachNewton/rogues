@@ -1,26 +1,26 @@
-/** The HUD over the map: status and Recent, alarm, the rogue on screen (table, sheet, hand), other rogues and turn controls. */
-import {
-  type CardState,
-  getRogueDef,
-  getScenario,
-  type Option,
-  type RogueState,
-  type Uid,
-} from "@rogues/engine";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { reasonLine, statesByCard } from "../game/cardStatus.ts";
-import { cardDef, rogueName, viewedRogue } from "../game/describe.ts";
+/**
+ * The HUD over the map in the live game: status and Recent, alarm, the rogue on
+ * screen (table, sheet, hand), other rogues and turn controls. Each part is a
+ * pure view (`Status.tsx`, `Corner.tsx`, `Hand.tsx`, `RecentList.tsx`) drawn
+ * from the stores here, with what pressing, dragging and dropping does.
+ */
+import type { Option, RogueState, Uid } from "@rogues/engine";
+import { useEffect, useRef, useState } from "react";
+import { viewedRogue } from "../game/describe.ts";
 import { generalOptions } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
 import { dispatch } from "../input/intents.ts";
-import { choiceFor, sheetOption } from "../ui/menuModel.ts";
+import { sheetOption } from "../ui/menuModel.ts";
 import { type Device, useUi } from "../ui/store.ts";
-import { CardFace } from "./Card.tsx";
+import { CornerView, sheetData, tableData } from "./Corner.tsx";
 import { activateCard, dropZoneFor, openCardMenu } from "./cardActions.ts";
-import { Glyph, waitingGlyph } from "./Glyph.tsx";
 import { cellCenter, focusOn } from "./geometry.ts";
+import { type CardEvents, HandView, handData } from "./Hand.tsx";
 import { snapBack } from "./motion.ts";
 import { Recent } from "./Recent.tsx";
+import { AlarmView, alarmData, OthersView, othersData, StatusView, statusData } from "./Status.tsx";
+import type { Scene } from "./scene.ts";
+import { useScene } from "./useScene.ts";
 
 /** Button hints for the device used last: the key or button for each control. */
 export const HINTS: Record<Device, Record<"draw" | "endTurn" | "menu", string | null>> = {
@@ -30,112 +30,12 @@ export const HINTS: Record<Device, Record<"draw" | "endTurn" | "menu", string | 
   gamepad: { draw: "X", endTurn: "Start", menu: "Select" },
 };
 
-const PHASES: Record<string, string> = {
-  setup: "Setup",
-  refresh: "Refresh",
-  turns: "Turns",
-  endOfPlayerPhase: "End of player phase",
-  threat: "Threat phase",
-  over: "Game over",
-};
-
 /** How long a refused card shows its reason. */
 const REFUSAL_MS = 1800;
 /** How far a press moves before it's a drag. */
 const DRAG_PX = 10;
 /** How long a touch holds still to open a card's menu. */
 const LONG_PRESS_MS = 500;
-
-function Swatches({ rogue }: { rogue: RogueState }) {
-  const def = getRogueDef(rogue.defId);
-  return (
-    <>
-      <span className="r-swatch" data-class={def.classes[0]} title={def.classes[0]} />
-      <span className="r-swatch" data-class={def.classes[1]} title={def.classes[1]} />
-    </>
-  );
-}
-
-function Status() {
-  const state = useGame((s) => s.state);
-  const active = state.rogues.find((r) => r.id === state.activeRogue);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  return (
-    <div
-      className="r-status r-panel"
-      onPointerDown={(e) => {
-        if (e.pointerType === "touch")
-          timer.current = setTimeout(() => useUi.getState().toggleDebug(), 800);
-      }}
-      onPointerUp={() => timer.current && clearTimeout(timer.current)}
-      onPointerLeave={() => timer.current && clearTimeout(timer.current)}
-    >
-      <span>
-        Round {state.round} · {PHASES[state.phase]}
-      </span>
-      {active && (
-        <span>
-          {rogueName(active)}'s turn{" "}
-          <span className="r-pips" title={`${active.actionsLeft} of 4 actions left`}>
-            {[0, 1, 2, 3].map((i) => (
-              <span key={i} className="r-pip" data-on={i < active.actionsLeft} />
-            ))}
-          </span>
-        </span>
-      )}
-    </div>
-  );
-}
-
-function Alarm() {
-  const alarm = useGame((s) => s.state.alarm);
-  const scenario = useGame((s) => s.state.scenario);
-  const thresholds = getScenario(scenario).alarmThresholds.map((t) => t.level);
-  const length = Math.max(20, alarm);
-  return (
-    <div className="r-alarm r-panel">
-      <span>Alarm {alarm}</span>
-      <div className="r-meter" aria-hidden="true">
-        {Array.from({ length }, (_, n) => n).map((i) => (
-          <span
-            key={i}
-            className="r-seg"
-            data-on={i < alarm}
-            data-threshold={thresholds.includes(i + 1)}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** What a card's peek says about its state: the reason, for waiting and blocked cards (and every card in detail mode). */
-function noteFor(card: CardState | undefined, detail: boolean): string | null {
-  if (!card || (card.status === "ready" && !detail)) return null;
-  return reasonLine(card, detail);
-}
-
-/** The card shown large over a hovered or focused card, with the rules and its state's reason. */
-function Peek({ uid, note }: { uid: Uid; note: string | null }) {
-  const state = useGame((s) => s.state);
-  return (
-    <span className="r-card-peek" aria-hidden="true">
-      <CardFace state={state} uid={uid} size="large" />
-      {note && <span className="r-card-note">{note}</span>}
-    </span>
-  );
-}
-
-/** The reason a card just refused to be played, beside it for a moment. */
-function Refusal({ uid }: { uid: Uid }) {
-  const refusal = useUi((s) => s.refusal);
-  if (refusal?.uid !== uid) return null;
-  return (
-    <span key={refusal.at} className="r-card-refusal" role="status">
-      {refusal.text}
-    </span>
-  );
-}
 
 /** Shakes a refused card, and clears the refusal once it has been read. */
 function useRefusal(): void {
@@ -169,142 +69,31 @@ function onCardMenu(uid: Uid) {
   };
 }
 
-/** Up to this many cards in play show as full tiles, two to a row; more show as their art alone. */
-const FULL_TILES = 4;
-
-/**
- * The rogue's cards in play, as tiles on the table above the character sheet.
- * The table has a fixed size: each tile has a slot from its place in the row,
- * filled from the bottom left, so a card arriving or leaving moves no other.
- * With more cards than fit as full tiles, they show as their art alone, five
- * to a row; rows past what fits overlap upwards.
- */
-function Table({ rogue }: { rogue: RogueState }) {
-  const state = useGame((s) => s.state);
-  const detail = useUi((s) => s.detailMode);
-  const menu = useUi((s) => s.menu);
-  const cursor = useUi((s) => s.cursor);
-  const cursorVisible = useUi((s) => s.cursorVisible);
-  const states = useMemo(() => statesByCard(state, rogue.id), [state, rogue.id]);
-  const dense = rogue.inPlay.length > FULL_TILES;
-  const cols = dense ? 5 : 2;
-  return (
-    <section
-      className="r-table"
-      data-dense={dense}
-      aria-label={`${rogueName(rogue)}'s cards in play`}
-      style={{ "--rows": Math.ceil(rogue.inPlay.length / cols) } as React.CSSProperties}
-    >
-      {rogue.inPlay.map((item, i) => {
-        const card = states.get(item.uid);
-        return (
-          <button
-            type="button"
-            key={item.uid}
-            className="r-card"
-            style={{ "--col": i % cols, "--row": Math.floor(i / cols) } as React.CSSProperties}
-            data-uid={item.uid}
-            data-size="tile"
-            data-state={choiceFor(state, item.uid) ? "ready" : card?.status}
-            data-exhausted={item.exhausted}
-            data-selected={menu?.kind === "card" && menu.uid === item.uid}
-            data-cursor={cursorVisible && cursor.zone === "table" && cursor.index === i}
-            aria-label={cardDef(state, item.uid).name}
-            aria-description={card ? reasonLine(card, detail) : undefined}
-            onClick={(e) => activateCard(item.uid, e.currentTarget)}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter") return;
-              e.preventDefault();
-              activateCard(item.uid, e.currentTarget);
-            }}
-            onContextMenu={onCardMenu(item.uid)}
-          >
-            <CardFace state={state} uid={item.uid} size="tile" item={item} />
-            <Peek uid={item.uid} note={noteFor(card, detail)} />
-            <Refusal uid={item.uid} />
-          </button>
-        );
-      })}
-    </section>
-  );
-}
-
-/**
- * The character sheet. When the rogue's own ability can be used now (Falo's,
- * before a test), the sheet lights up like a ready card, and clicking it uses it.
- */
-function Sheet({ rogue }: { rogue: RogueState }) {
-  const state = useGame((s) => s.state);
-  const cursor = useUi((s) => s.cursor);
-  const cursorVisible = useUi((s) => s.cursorVisible);
-  const def = getRogueDef(rogue.defId);
-  const option = sheetOption(state, rogue.id);
-  return (
-    <button
-      type="button"
-      className="r-sheet r-panel"
-      data-state={option ? "ready" : undefined}
-      data-cursor={cursorVisible && cursor.zone === "sheet"}
-      aria-disabled={!option}
-      aria-description={option?.label}
-      title={option?.label}
-      onClick={() => option && useGame.getState().choose(option)}
-    >
-      <span className="r-sheet-name">
-        {def.name}, {def.title} <Swatches rogue={rogue} />
-      </span>
-      <span>
-        Health {rogue.health}/{rogue.maxHealth} · Gear {rogue.gear}
-        {rogue.hidden ? " · hidden" : ""}
-      </span>
-      <span className="r-muted r-stats">
-        Might {def.stats.might} · Dex {def.stats.dexterity} · Agility {def.stats.agility} · Will{" "}
-        {def.stats.will}
-      </span>
-      <span className="r-muted r-ability">{def.ability}</span>
-    </button>
-  );
-}
+/** Clicking, Enter and right-click on a card on the table. */
+const tileEvents: CardEvents = (uid) => ({
+  onClick: (e) => activateCard(uid, e.currentTarget),
+  onKeyDown: (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    activateCard(uid, e.currentTarget);
+  },
+  onContextMenu: onCardMenu(uid),
+});
 
 /** Bottom left: the rogue on screen's table and character sheet; where a dragged item is dropped. */
-function Corner({ rogue }: { rogue: RogueState }) {
-  const dragging = useUi((s) => s.dragging);
+function Corner({ scene, rogue }: { scene: Scene; rogue: RogueState }) {
+  const dragging = scene.ui.dragging;
   return (
-    <div
-      className="r-corner"
-      data-drop={dragging?.zone === "table"}
-      data-over={dragging?.zone === "table" && dragging.over}
-    >
-      <Table rogue={rogue} />
-      <Sheet rogue={rogue} />
-    </div>
-  );
-}
-
-function Others({ focus }: { focus: RogueState | null }) {
-  const rogues = useGame((s) => s.state.rogues);
-  const others = rogues.filter((r) => r.id !== focus?.id);
-  return (
-    <>
-      {others.map((r, i) => (
-        <button
-          type="button"
-          key={r.id}
-          className="r-other r-panel"
-          style={{ "--i": i } as React.CSSProperties}
-          onClick={() => {
-            const ui = useUi.getState();
-            if (ui.camera && r.location)
-              ui.setCamera(focusOn(cellCenter(r.location), ui.camera.zoom));
-          }}
-        >
-          {rogueName(r)} <Swatches rogue={r} />
-          {r.status === "active"
-            ? ` ${r.health}/${r.maxHealth} · Gear ${r.gear}`
-            : ` · ${r.status}`}
-        </button>
-      ))}
-    </>
+    <CornerView
+      table={tableData(scene, rogue)}
+      sheet={sheetData(scene, rogue)}
+      drop={dragging?.zone !== "table" ? "none" : dragging.over ? "over" : "drop"}
+      cardEvents={tileEvents}
+      onUseSheet={() => {
+        const option = sheetOption(useGame.getState().state, rogue.id);
+        if (option) useGame.getState().choose(option);
+      }}
+    />
   );
 }
 
@@ -379,13 +168,7 @@ interface Press {
  * can also be dragged to where it goes: an item onto the table, anything else
  * onto the map or the Resolution panel; those places light up while it's dragged.
  */
-function Hand({ rogue }: { rogue: RogueState }) {
-  const state = useGame((s) => s.state);
-  const menu = useUi((s) => s.menu);
-  const cursor = useUi((s) => s.cursor);
-  const cursorVisible = useUi((s) => s.cursorVisible);
-  const detail = useUi((s) => s.detailMode);
-  const states = useMemo(() => statesByCard(state, rogue.id), [state, rogue.id]);
+function Hand({ scene, rogue }: { scene: Scene; rogue: RogueState }) {
   const [ghost, setGhost] = useState<{ uid: Uid; x: number; y: number } | null>(null);
   const press = useRef<Press | null>(null);
 
@@ -470,61 +253,20 @@ function Hand({ rogue }: { rogue: RogueState }) {
     release();
   };
 
-  return (
-    <>
-      <section
-        className="r-hand"
-        data-dragging={ghost !== null}
-        aria-label={`${rogueName(rogue)}'s hand`}
-        style={{ "--n": Math.max(1, rogue.hand.length) } as React.CSSProperties}
-      >
-        {rogue.hand.map((uid, i) => {
-          const card = states.get(uid);
-          return (
-            <button
-              type="button"
-              key={uid}
-              className="r-card"
-              style={{ "--i": i } as React.CSSProperties}
-              data-uid={uid}
-              data-size="hand"
-              data-state={choiceFor(state, uid) ? "ready" : card?.status}
-              data-lifted={ghost?.uid === uid}
-              data-selected={menu?.kind === "card" && menu.uid === uid}
-              data-cursor={cursorVisible && cursor.zone === "hand" && cursor.index === i}
-              aria-label={cardDef(state, uid).name}
-              aria-description={card ? reasonLine(card, detail) : undefined}
-              onPointerDown={onPointerDown(uid)}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              onPointerCancel={release}
-              onContextMenu={onCardMenu(uid)}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter") return;
-                e.preventDefault();
-                activateCard(uid, e.currentTarget);
-              }}
-            >
-              <CardFace state={state} uid={uid} size="hand" />
-              {card?.status === "waiting" && (
-                // The full sentence is the card's description, and its peek's note.
-                <span className="r-card-wait" aria-hidden="true">
-                  <Glyph name={waitingGlyph(card.waitingFor)} />
-                </span>
-              )}
-              <Peek uid={uid} note={noteFor(card, detail)} />
-              <Refusal uid={uid} />
-            </button>
-          );
-        })}
-      </section>
-      {ghost && (
-        <div className="r-ghost" style={{ left: ghost.x, top: ghost.y }}>
-          <CardFace state={state} uid={ghost.uid} size="hand" />
-        </div>
-      )}
-    </>
-  );
+  const events: CardEvents = (uid) => ({
+    onPointerDown: onPointerDown(uid),
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel: release,
+    onContextMenu: onCardMenu(uid),
+    onKeyDown: (e) => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      activateCard(uid, e.currentTarget);
+    },
+  });
+
+  return <HandView hand={handData(scene, rogue, ghost)} cardEvents={events} />;
 }
 
 /**
@@ -535,20 +277,27 @@ function Hand({ rogue }: { rogue: RogueState }) {
  * appears or goes.
  */
 export function Hud() {
-  const state = useGame((s) => s.state);
-  const picked = useUi((s) => s.viewRogue);
-  const focus = viewedRogue(state, picked);
+  const scene = useScene();
+  const focus = viewedRogue(scene.state, scene.ui.viewRogue);
   useRefusal();
   return (
     <div className="r-hud">
       <div className="r-topleft">
-        <Status />
+        <StatusView status={statusData(scene)} onLongPress={() => useUi.getState().toggleDebug()} />
         <Recent />
       </div>
-      <Alarm />
-      {focus && <Corner rogue={focus} />}
-      {focus && focus.status === "active" && <Hand rogue={focus} />}
-      <Others focus={focus} />
+      <AlarmView alarm={alarmData(scene)} />
+      {focus && <Corner scene={scene} rogue={focus} />}
+      {focus && focus.status === "active" && <Hand scene={scene} rogue={focus} />}
+      <OthersView
+        others={othersData(scene, focus?.id ?? null)}
+        onSelect={(id) => {
+          const ui = useUi.getState();
+          const r = useGame.getState().state.rogues.find((x) => x.id === id);
+          if (ui.camera && r?.location)
+            ui.setCamera(focusOn(cellCenter(r.location), ui.camera.zoom));
+        }}
+      />
       <Controls />
     </div>
   );

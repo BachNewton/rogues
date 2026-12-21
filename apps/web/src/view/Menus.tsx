@@ -1,7 +1,7 @@
 /** The menu for a selected location or card: what it is, and what can be done with it now. */
 import { defenseAt, getCardDef, type Option, previewOption } from "@rogues/engine";
 import { reasonLine, stateOfCard } from "../game/cardStatus.ts";
-import { location, percent, shownSide } from "../game/describe.ts";
+import { cardDef, location, percent, shownSide } from "../game/describe.ts";
 import { useGame } from "../game/store.ts";
 import { openOptions } from "../ui/menuModel.ts";
 import { useUi } from "../ui/store.ts";
@@ -113,7 +113,7 @@ export function ContextMenu() {
       role="menu"
     >
       <div className="r-menu-head">
-        <CardFace state={state} uid={menu.uid} size="large" />
+        <CardFace defId={cardDef(state, menu.uid).id} size="large" />
         {facts.length > 0 && <span className="r-muted">{facts.join(" · ")}</span>}
         {reason && <span className="r-menu-text">{reason}</span>}
       </div>

@@ -1,0 +1,112 @@
+/*
+ * Dev only: the isolation route's stage. Layout alone: every look comes from
+ * the skin's tokens, as in the game.
+ */
+
+/* The frame is centred on the map's background, sized to its content (or to &width / &height). */
+.r-isolate {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.r-isolate-frame {
+  flex: none;
+  box-sizing: border-box;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.r-isolate-frame[data-fixed="true"] {
+  justify-content: center;
+  overflow: hidden;
+}
+/* Room for a card's peek: above a hand card, to the right of a tile. */
+.r-isolate-frame[data-peek="above"] {
+  padding-top: 380px;
+}
+.r-isolate-frame[data-peek="right"] {
+  padding-right: 260px;
+}
+.r-isolate-caption {
+  box-sizing: border-box;
+  max-width: 640px;
+  padding: 8px 14px;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+}
+/*
+ * A still shows every motion at its end: entrances, dice landing, an outcome
+ * settling. (A background tab may never run them, and a screenshot would catch
+ * them half done.)
+ */
+.r-isolate-frame *,
+.r-isolate-frame *::before,
+.r-isolate-frame *::after {
+  /* biome-ignore lint/complexity/noImportantStyles: a still overrides every part's own motion */
+  animation-delay: 0s !important;
+  /* biome-ignore lint/complexity/noImportantStyles: a still overrides every part's own motion */
+  animation-duration: 0s !important;
+  /* biome-ignore lint/complexity/noImportantStyles: a still overrides every part's own motion */
+  transition: none !important;
+}
+.r-isolate-subject {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+/* Each view places itself for the full screen; alone, it sits in the frame instead. */
+.r-isolate-subject > .r-room,
+.r-isolate-subject > .r-resolution,
+.r-isolate-subject > .r-hand,
+.r-isolate-subject > .r-corner,
+.r-isolate-subject > .r-status,
+.r-isolate-subject > .r-alarm,
+.r-isolate-subject > .r-recent,
+.r-isolate-stack > .r-other {
+  position: relative;
+  inset: auto;
+  translate: none;
+}
+/* The other rogues stack upwards from the turn controls, the first at the bottom. */
+.r-isolate-stack {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
+}
+
+.r-isolate-index {
+  align-self: flex-start;
+  box-sizing: border-box;
+  max-width: 760px;
+  margin: 24px;
+  padding: 16px 24px;
+  font-size: 14px;
+  line-height: 20px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.r-isolate-index h1 {
+  font-size: 20px;
+}
+.r-isolate-index h2 {
+  margin: 20px 0 0;
+  font-size: 16px;
+}
+.r-isolate-index h2 .r-muted {
+  font-weight: normal;
+  font-size: 14px;
+}
+.r-isolate-index ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+.r-isolate-index a {
+  color: var(--r-focus);
+}
