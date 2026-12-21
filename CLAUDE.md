@@ -2,7 +2,33 @@
 
 A digital version of Rogues, a cooperative heist card game. The project has two
 roles: the engineer owns engineering, and the designer owns game design, rules
-and product. The designer's original files are in `material/`.
+and product. Each works with an AI agent, and this file is for both. If you can't
+tell which role you are working for, ask.
+
+## Who owns what
+
+| Path | Owner | How a change lands |
+|---|---|---|
+| `material/` | the designer | Any change, merged without review |
+| Everything else, `docs/` included | the engineer | A pull request the engineer approves |
+
+[.github/CODEOWNERS](.github/CODEOWNERS) enforces this on `main` and the
+`iterations-*` branches: the designer's changes there go through a pull request,
+and the engineer, as admin, can push directly.
+
+- **`material/` is where the design starts.** It holds the designer's original
+  files, their notes and feedback, their answers to questions, and any document
+  of their own, in any format and layout they like.
+- **`docs/` is the game as the code implements it**: the engineer's reading of
+  `material/`, kept in step with the code. It changes together with the code.
+
+**Working with the designer:** write in `material/`. To change a rule or a card,
+change it there or describe the change in a notes file; the engineer carries it
+into `docs/` and the code. Answer open questions there too. A change outside
+`material/` (a fix to `docs/`, code) is a pull request for the engineer to review.
+
+**Working with the engineer:** read `material/`, never edit it. When it changes,
+bring `docs/` and the code in line with it.
 
 ## Where the truth lives
 
@@ -81,5 +107,5 @@ that no card is ever lost or duplicated. Any new card or rule should survive it.
 
 - **Everything stays free.** Cloudflare stays on the Free plan (never Workers
   Paid), with a `workers.dev` address. No paid service, domain or tool.
-- The repo is `BachNewton/rogues` on GitHub (private). The live site is
+- The repo is `BachNewton/rogues` on GitHub (public). The live site is
   https://rogues.shipwright-studios.workers.dev/.

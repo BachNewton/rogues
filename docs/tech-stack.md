@@ -32,7 +32,7 @@ How the digital prototype is built. The rules it implements are in
 | Lint / format | **Biome** |
 | Hosting | **Cloudflare Workers** static assets on the Free plan, at a `workers.dev` address, with a preview URL per branch |
 | Online play (milestone 4) | **Cloudflare Durable Objects** (SQLite-backed, the kind the Free plan allows): one object per game room, WebSockets with hibernation, running the same engine package |
-| Source and CI | **GitHub** private repo; **GitHub Actions** for tests and deploys |
+| Source and CI | **GitHub** public repo; **GitHub Actions** for tests and deploys |
 | Desktop (much later) | **Electron** wrapping the same web build |
 
 ### Why these, and not something else
@@ -72,9 +72,12 @@ How the digital prototype is built. The rules it implements are in
   starve each other at real public-launch traffic.
 - **No custom domain.** The game lives at a free `workers.dev` address; a domain
   costs a yearly fee.
-- **CI minutes are bounded.** GitHub Actions on a private repo has a monthly
-  allowance of free minutes; jobs stay small (tests, a build, a deploy) and run only
-  on push.
+- **CI is free.** GitHub Actions on a public repo has no minute limit on
+  standard runners. Jobs stay small anyway (tests, a build, a deploy), so a check
+  comes back fast.
+- **Secrets stay out of reach of pull requests.** Anyone with write access can run
+  a workflow from their own branch. A secret such as a Cloudflare token goes in a
+  GitHub environment that only `main` can use, never in a plain repository secret.
 - **Outside the free line, if it ever comes to it:**
   - Publishing on **Steam** has a one-off fee per game. **itch.io** is free, so a
     downloadable build would go there first.
@@ -86,7 +89,7 @@ How the digital prototype is built. The rules it implements are in
 ```
 rogues/
   docs/             rules, content, this plan
-  material/         the designer's source files (read-only reference)
+  material/         the designer's folder (the engineer only reads it)
   packages/
     engine/         rules engine + all game content, pure TS, no DOM
   apps/

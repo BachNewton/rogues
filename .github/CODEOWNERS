@@ -1,0 +1,9 @@
+# Who must approve a change. See "Who owns what" in CLAUDE.md.
+# The ruleset on main and iterations-* requires a code owner's review,
+# so a pull request that touches an owned path needs the engineer's approval.
+
+# The engineer owns everything by default, this file and CI included.
+*            @BachNewton
+
+# The designer's folder has no code owner: changes here merge without review.
+/material/
