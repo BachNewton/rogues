@@ -60,7 +60,7 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
   });
   const state = game.snapshot();
   const ui = typeof example.ui === "function" ? example.ui(state) : example.ui;
-  return { game, scene: { state, lastResult, ui: { ...RESTING_UI, ...ui } } };
+  return { game, scene: { state, lastResult, ui: { ...RESTING_UI, ...ui }, seat: null } };
 }
 
 // ── Steps ────────────────────────────────────────────────────────────────────

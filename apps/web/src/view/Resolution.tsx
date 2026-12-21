@@ -236,10 +236,10 @@ function hintFor(prompt: GameState["pending"], ready: CardState[], sheet: boolea
 }
 
 /** What the panel shows for a scene; null when nothing is resolving and it isn't there. */
-export function resolutionData({ state, lastResult, ui }: Scene): ResolutionData | null {
+export function resolutionData({ state, lastResult, ui, seat }: Scene): ResolutionData | null {
   const prompt = state.pending;
   if (prompt && prompt.kind !== "action") {
-    const viewed = viewedRogue(state, ui.viewRogue);
+    const viewed = viewedRogue(state, ui.viewRogue, seat);
     const trigger = prompt.trigger;
     const test =
       trigger?.kind === "beforeTest" || trigger?.kind === "afterRoll" ? trigger.test : null;
@@ -259,7 +259,7 @@ export function resolutionData({ state, lastResult, ui }: Scene): ResolutionData
       test: test ? testNumbers(state, test) : null,
       boosts: test ? boostRows(state, test) : [],
       hint: hintFor(prompt, ready, sheet),
-      buttons: panelEntries(state, viewed?.id ?? null).map((entry, i) => ({
+      buttons: panelEntries(state, viewed?.id ?? null, seat !== null).map((entry, i) => ({
         key: entry.kind === "option" ? entry.option.id : `view:${entry.rogue}`,
         kind: entry.kind === "option" ? entry.option.kind : "view",
         primary: entry.kind === "option" && entry.option.kind === "roll",

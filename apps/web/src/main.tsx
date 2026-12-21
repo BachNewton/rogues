@@ -4,6 +4,8 @@ import { App } from "./App.tsx";
 import { loadReportFromUrl } from "./report/report.ts";
 import "./skins/index.ts";
 import "./ui/sync.ts";
+// Returns to the online room this tab was in, if any, and reconnects when the network comes back.
+import "./net/online.ts";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root element");

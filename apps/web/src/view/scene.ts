@@ -26,6 +26,8 @@ export interface Scene {
   state: GameState;
   lastResult: LastResult | null;
   ui: SceneUi;
+  /** The rogue this player sits as in an online game; null in hotseat or while watching. */
+  seat: string | null;
 }
 
 /** The UI as a page load starts it: nothing open, mouse, no cursor ring. */

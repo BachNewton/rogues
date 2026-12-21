@@ -1,9 +1,12 @@
 /**
  * The game store: the running engine Game, a React-safe snapshot of its state,
- * and the commands that change it. Games are saved to localStorage as their
- * replay (setup plus command list), and restored by replaying them.
+ * and the commands that change it. A local hotseat game is saved to localStorage
+ * as its replay (setup plus command list), and restored by replaying it. An
+ * online game lives in its room instead: a link (`net/online.ts`) sends every
+ * change there and brings in everyone else's.
  */
 import {
+  type Command,
   type DebugChange,
   Game,
   type GameSetup,
@@ -42,6 +45,44 @@ export interface GameStore {
   exportLog(): string;
 }
 
+/**
+ * The online room a game is played in. Every change is applied here first, so it
+ * shows at once, and then handed to the link to send. Nothing is saved locally
+ * while a link is set: the room holds the game.
+ */
+export interface GameLink {
+  /** Whether a change can be made now: false while offline or catching up. */
+  ready(): boolean;
+  /** `command` was just applied to `game`. */
+  sent(game: Game, command: Command): void;
+  /** The last command of a log of `n` was just undone, leaving `game`. */
+  undone(game: Game, n: number): void;
+  /** A log of `n` was just replaced by the new `game`. */
+  replaced(game: Game, n: number): void;
+  /** Leaves the room for good, as `loadReplay` does. */
+  leave(): void;
+  /** Narrows a fresh snapshot to what this player may do: only their seat's options. */
+  view(state: GameState): GameState;
+}
+
+let link: GameLink | null = null;
+
+/** The state the UI shows: online, narrowed to the player's seat by the link. */
+function snapshot(game: Game): GameState {
+  const state = game.snapshot();
+  return link ? link.view(state) : state;
+}
+
+/** Recomputes the state the UI shows, after something the link narrows it by (the seat) changed. */
+export function refreshView(): void {
+  useGame.setState((s) => ({ state: snapshot(s.game) }));
+}
+
+/** Connects the game to an online room, or back to the local save with null. */
+export function setGameLink(next: GameLink | null): void {
+  link = next;
+}
+
 /** Called just before each answer is sent, while the screen still shows what it answers. */
 const beforeChoose = new Set<(option: Option) => void>();
 
@@ -67,7 +108,8 @@ function save(game: Game): void {
   }
 }
 
-function load(): Game {
+/** The local hotseat game from localStorage, or a fresh one. */
+export function loadLocal(): Game {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
@@ -82,10 +124,10 @@ function load(): Game {
 
 export const useGame = create<GameStore>((set, get) => {
   const commit = (game: Game, lastResult: LastResult | null = null) => {
-    save(game);
-    set({ game, state: game.snapshot(), error: null, lastResult });
+    if (!link) save(game);
+    set({ game, state: snapshot(game), error: null, lastResult });
   };
-  const initial = load();
+  const initial = loadLocal();
   save(initial);
   return {
     game: initial,
@@ -93,34 +135,45 @@ export const useGame = create<GameStore>((set, get) => {
     error: null,
     lastResult: null,
     choose(option) {
+      if (link && !link.ready()) return;
       const { game } = get();
       for (const fn of beforeChoose) fn(option);
       const from = game.state.log.length;
       try {
         game.choose(option.player, option.id);
+        link?.sent(game, game.commands.at(-1) as Command);
         commit(game, resultIn(game.state.log.slice(from)));
       } catch (e) {
         set({ error: e instanceof Error ? e.message : String(e) });
       }
     },
     debug(change) {
+      if (link && !link.ready()) return;
       const { game } = get();
       try {
         game.debug(change);
+        link?.sent(game, game.commands.at(-1) as Command);
         commit(game, get().lastResult);
       } catch (e) {
         set({ error: e instanceof Error ? e.message : String(e) });
       }
     },
     undo() {
+      if (link && !link.ready()) return;
       const { game } = get();
       if (game.commands.length === 0) return;
-      commit(Game.replay(game.setup, game.commands.slice(0, -1)));
+      const undone = Game.replay(game.setup, game.commands.slice(0, -1));
+      link?.undone(undone, game.commands.length);
+      commit(undone);
     },
     newGame(seed) {
-      commit(new Game(freshSetup(seed)));
+      if (link && !link.ready()) return;
+      const fresh = new Game(freshSetup(seed));
+      link?.replaced(fresh, get().game.commands.length);
+      commit(fresh);
     },
     loadReplay(replay) {
+      link?.leave();
       const { game, applied, divergence } = rebuildGame(replay);
       commit(game);
       return { applied, divergence };
@@ -130,3 +183,11 @@ export const useGame = create<GameStore>((set, get) => {
     },
   };
 });
+
+/**
+ * Shows a game the link brought in from the room. Not saved: the room holds it.
+ * `lastResult` is the test the latest command resolved, when it resolved one.
+ */
+export function showGame(game: Game, lastResult: LastResult | null): void {
+  useGame.setState({ game, state: snapshot(game), error: null, lastResult });
+}

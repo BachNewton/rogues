@@ -37,8 +37,8 @@ export interface IsolatedComponent {
 }
 
 /** The rogue whose hand or column an example shows: its `rogue`, else the rogue on screen. */
-function subject({ state, ui }: Scene, example: Example) {
-  return example.rogue ? rogueById(state, example.rogue) : viewedRogue(state, ui.viewRogue);
+function subject({ state, ui, seat }: Scene, example: Example) {
+  return example.rogue ? rogueById(state, example.rogue) : viewedRogue(state, ui.viewRogue, seat);
 }
 
 export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {

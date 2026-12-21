@@ -59,10 +59,12 @@ there, and remove the question.
 
 - `packages/engine`: rules engine and all game content, pure TypeScript, no DOM.
 - `apps/web`: React + Vite client, deployed to Cloudflare Workers static assets.
+- `apps/server`: the Worker and Durable Objects for online play, deployed with
+  the client from `apps/web/wrangler.jsonc`.
 
 | Command | Does |
 |---|---|
-| `pnpm dev` | Web app at http://localhost:5173 |
+| `pnpm dev` | Web app at http://localhost:5173, with the online server |
 | `pnpm check` | Lint (Biome), typecheck, all tests |
 | `pnpm format` | Format and apply safe lint fixes |
 | `pnpm run deploy` | Build and deploy the web app; refuses uncommitted changes |
@@ -113,6 +115,26 @@ that no card is ever lost or duplicated. Any new card or rule should survive it.
   light twin; both polished, but no visual direction) and Null (layout only).
   Every skin sets every token Clean sets. The visual direction is still open
   (candidates are linked in `docs/ui.md`).
+
+## Online play
+
+How it works is in "Online play" in [docs/tech-stack.md](docs/tech-stack.md).
+
+- **Good faith about hidden information.** Players only look at what the UI
+  shows: they don't open the console or read network traffic. Clients may hold
+  the whole game; the UI must show each seat only what it should see.
+- **A player acts only as the rogue they're seated as.** Online, the game
+  store's state offers only the seat's options, and the screen shows the seat's
+  hand whoever's turn it is. Build new controls from that state, so they follow
+  the seat without knowing about it.
+- **The room orders commands and never runs the engine;** every client runs it.
+  The game store talks to the room only through its link (`net/online.ts`).
+- **No retry loops and no waits.** Nothing retries on a timer or waits for
+  timing to settle. With no heartbeat, nothing claims a connection: only a known
+  failure (the connection closed, a send failed) shows, as offline, until an
+  event reconnects it (network back, tab shown, the player's Reconnect).
+- Every change applies locally at once; a command that loses a race is
+  corrected silently from the room's log.
 
 ## Constraints
 

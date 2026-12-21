@@ -11,16 +11,23 @@ export type PanelEntry = { kind: "option"; option: Option } | { kind: "view"; ro
  * The Resolution panel's buttons while a window, test or choice is pending. A
  * choice offers its answers. A test offers Roll, a window the viewed rogue's
  * Pass: their responses are played from the cards themselves. Any other rogue
- * asked follows, to switch the hand on screen to theirs.
+ * asked follows, to switch the hand on screen to theirs, unless the player is
+ * `seated` online, where the hand on screen is always their own seat's.
  */
-export function panelEntries(state: GameState, viewed: RogueId | null): PanelEntry[] {
+export function panelEntries(
+  state: GameState,
+  viewed: RogueId | null,
+  seated = false,
+): PanelEntry[] {
   const prompt = state.pending;
   if (!prompt || prompt.kind === "action") return [];
   const option = (o: Option): PanelEntry => ({ kind: "option", option: o });
   if (prompt.kind === "choice") return prompt.options.map(option);
-  const others = prompt.players
-    .filter((id) => id !== viewed)
-    .map((rogue): PanelEntry => ({ kind: "view", rogue }));
+  const others = seated
+    ? []
+    : prompt.players
+        .filter((id) => id !== viewed)
+        .map((rogue): PanelEntry => ({ kind: "view", rogue }));
   const main =
     prompt.kind === "test"
       ? prompt.options.find((o) => o.kind === "roll")

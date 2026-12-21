@@ -278,7 +278,7 @@ function Hand({ scene, rogue }: { scene: Scene; rogue: RogueState }) {
  */
 export function Hud() {
   const scene = useScene();
-  const focus = viewedRogue(scene.state, scene.ui.viewRogue);
+  const focus = viewedRogue(scene.state, scene.ui.viewRogue, scene.seat);
   useRefusal();
   return (
     <div className="r-hud">

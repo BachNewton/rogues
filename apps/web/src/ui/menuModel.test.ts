@@ -32,6 +32,18 @@ describe("the Resolution panel", () => {
     const entries = panelEntries(game.state, "spider");
     expect(entries.map((e) => (e.kind === "option" ? e.option.id : e.rogue))).toEqual(["roll"]);
   });
+
+  it("offers a player seated online nothing while another seat's test waits", () => {
+    const game = start();
+    game.choose("spider", "pickLock:B1");
+    // Online, Lydia's player is offered only Lydia's options: none, during Spider's test.
+    const state = game.snapshot();
+    if (state.pending)
+      state.pending.options = state.pending.options.filter((o) => o.player === "lydia");
+    expect(panelEntries(state, "lydia", true)).toEqual([]);
+    // Locally, the panel offers to show Spider's hand instead.
+    expect(panelEntries(state, "lydia")).toEqual([{ kind: "view", rogue: "spider" }]);
+  });
 });
 
 describe("a rogue's own ability", () => {

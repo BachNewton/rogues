@@ -20,6 +20,10 @@ decides a rule itself.
   screen, what you can do next comes second, status (health, gear, Alarm, actions)
   is a glance, and reference is on demand. Nothing gets equal weight just because
   it has a box.
+- **One control per action.** Two ways to do the same thing on one screen is
+  confusing, so each action has one control: a dialog has its Close button and
+  no Back or Done beside it, and a list has no Close item when its header has
+  one.
 - **Show things where they happen.** A guard moving is shown on the map, damage
   lands on the rogue, a played card leaves the hand. The Resolution panel explains
   the one event in focus; it doesn't replace the map.
@@ -83,6 +87,7 @@ nothing moves when something appears, goes or changes.
 | Resolution panel | Above the band, centred between the columns | Above the hand |
 | Location or card menu | Next to the location, or above the band | A sheet from the bottom |
 | Game menu | Centre, over everything | Centre, over everything |
+| Online notice (only when something failed) | Top centre | Top centre |
 
 **The hand** has the bottom band to itself, so its cards have nearly the whole
 width of the window. It never scrolls, and its layout comes from the window's
@@ -378,9 +383,36 @@ Esc (or the Menu button, or Select on a gamepad) opens the game menu over
 everything, and the same key closes it. It opens even while a prompt is waiting
 for an answer: the prompt stays pending underneath, unchanged. While the menu
 is open, nothing else reaches the game: no map, hand, Draw or End turn. Up and
-down move through its items, confirm picks one, and back (Backspace, B) closes
-it or steps out of the form inside it. Clicking outside it closes it.
+down move through its items and confirm picks one. Its header (title and Close)
+never scrolls, nor a screen's footer (such as Refresh): only the content between
+them does, and never sideways. Its screens are a series of
+decisions, not a stack: back (Esc, Backspace, B), the header's **Close** and
+clicking outside all close the whole menu from any screen, and the player
+reopens it to choose differently.
 
+- **Multiplayer.** The game loads as a local hotseat game. From a local game:
+  - **Host online game** puts the game on screen online, as it stands, and
+    opens **Choose seat**. The local game stays saved on the device, untouched,
+    for when the player leaves.
+  - **Join online game** lists the games to join, each on two lines: its room
+    code and rogues, then its round, when it was last played and who is in it
+    ("Alex as Spider, Sarah as Lydia", "Tom choosing a seat"). The list scrolls
+    inside the menu. **Refresh** empties the list while it reloads, then shows
+    the time it was updated, so a press always visibly does something. Picking
+    a game joins it and opens **Choose seat**.
+
+  Online, it shows the room code and who is in it, and offers:
+  - **Choose seat.** The player's name, kept on the device for every game, then
+    one button per rogue and one to **Spectate**, each with the names of who
+    sits there. Nothing is picked until the player picks: one click takes the
+    seat and closes the menu. A name is needed before taking a seat. Seats are
+    never taken: several players can share one, and anyone can change seat at
+    any time. Online, the screen shows the seat's hand, table and sheet
+    whoever's turn it is, and the player can act only as that rogue: the map,
+    cards, Draw, End turn and the Resolution panel offer nothing else. On
+    another rogue's test or window the panel shows what's happening with
+    nothing to press. Spectating shows whoever is acting, with no actions.
+  - **Leave online game.** Back to the local game as it was saved.
 - **Report a bug or give feedback.** A form with a choice of Bug or Feedback
   and a text area for what happened. **Save report** downloads
   `rogues-report-<YYYY-MM-DD-HHmm>.json` to the player's computer, which they
@@ -389,11 +421,18 @@ it or steps out of the form inside it. Clicking outside it closes it.
 - **Credits.** Who made the game, how AI was used, and every artist whose work
   ships with it (icons, illustrations, fonts, sounds), with the licence. Entries
   live in `apps/web/src/credits.ts`.
-- **Close.**
 
 A report carries the player's text, the build it came from, the game's replay
 and what the screen was showing when the game menu was opened. How the engineer
 reads one is in [tech-stack.md](tech-stack.md#bug-reports).
+
+**Online is assumed.** With no heartbeat, the game can't know the room is
+reachable, only that something failed, so nothing on screen claims a connection.
+A notice at the top centre appears only when something is known to be wrong:
+the connection closed or a message couldn't be sent ("The online game can't be
+reached", with **Reconnect**; the game takes no input until the room is reached
+again), players are on different builds, or this build can't replay the room's
+game. How online play works is in [tech-stack.md](tech-stack.md#online-play).
 
 ## Debug menu
 

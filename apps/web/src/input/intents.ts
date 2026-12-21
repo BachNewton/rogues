@@ -7,6 +7,7 @@ import { stateOfCard } from "../game/cardStatus.ts";
 import { viewedRogue } from "../game/describe.ts";
 import { generalOptions } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
+import { useOnline } from "../net/online.ts";
 import { isModal, openOptions, panelEntries, sheetOption } from "../ui/menuModel.ts";
 import { type Cursor, useUi } from "../ui/store.ts";
 import { openSystemMenu, runSystemItem, SYSTEM_ITEMS } from "../ui/systemMenu.ts";
@@ -42,17 +43,18 @@ function world() {
   return worldBounds(useGame.getState().state.locations.map((l) => l.cell));
 }
 
-/** The game menu sits over everything: while it's open, no intent reaches the game. */
+/**
+ * The game menu sits over everything: while it's open, no intent reaches the game.
+ * Back closes it from any screen: its screens are decisions, not a stack to step
+ * back through.
+ */
 function dispatchSystem(intent: Intent): void {
   const ui = useUi.getState();
-  if (ui.system !== "menu") {
-    if (intent.type === "back") ui.setSystem("menu");
-    return;
-  }
   if (intent.type === "back") {
     ui.setSystem(null);
     return;
   }
+  if (ui.system !== "menu") return;
   if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {
     const step = intent.dir === "up" ? -1 : 1;
     ui.setSystemIndex((ui.systemIndex + step + SYSTEM_ITEMS.length) % SYSTEM_ITEMS.length);
@@ -104,7 +106,7 @@ export function dispatch(intent: Intent): void {
     return;
   }
 
-  const viewed = viewedRogue(state, ui.viewRogue);
+  const viewed = viewedRogue(state, ui.viewRogue, useOnline.getState().seat);
   const hand = viewed?.hand ?? [];
   const table = viewed?.inPlay ?? [];
   const cursor = ui.cursor;
@@ -125,7 +127,7 @@ export function dispatch(intent: Intent): void {
 
   // A window, test or choice is answered in the Resolution panel, or by playing a lit card.
   if (isModal(state)) {
-    const entries = panelEntries(state, viewed?.id ?? null);
+    const entries = panelEntries(state, viewed?.id ?? null, useOnline.getState().seat !== null);
     if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {
       if (onRing) leaveCards(viewed?.location);
       if (entries.length > 0) {

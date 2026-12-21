@@ -2,6 +2,7 @@
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useGame } from "../game/store.ts";
+import { useOnline } from "../net/online.ts";
 import { useUi } from "../ui/store.ts";
 import type { Scene, SceneUi } from "./scene.ts";
 
@@ -23,5 +24,6 @@ export function useScene(): Scene {
       }),
     ),
   );
-  return useMemo(() => ({ state, lastResult, ui }), [state, lastResult, ui]);
+  const seat = useOnline((s) => s.seat);
+  return useMemo(() => ({ state, lastResult, ui, seat }), [state, lastResult, ui, seat]);
 }

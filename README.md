@@ -13,6 +13,7 @@ Live: https://rogues.shipwright-studios.workers.dev
 
 - `packages/engine`: rules engine and game content, pure TypeScript
 - `apps/web`: React + Vite client, deployed to Cloudflare Workers
+- `apps/server`: the Worker and Durable Objects for online play
 
 ## Commands
 
@@ -21,7 +22,7 @@ Requires Node 24 and pnpm.
 | Command | Does |
 |---|---|
 | `pnpm install` | Install dependencies |
-| `pnpm dev` | Run the web app at http://localhost:5173 |
+| `pnpm dev` | Run the web app at http://localhost:5173, with the online server |
 | `pnpm check` | Lint, typecheck and test everything |
 | `pnpm format` | Format and fix lint issues |
 | `pnpm build` | Build the web app |
