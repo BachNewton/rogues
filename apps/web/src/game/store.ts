@@ -34,7 +34,7 @@ export interface GameStore {
    * clear it.
    */
   lastResult: LastResult | null;
-  /** Puts away the last test's result (the panel's Done): the Resolution panel goes, and Recent keeps it. */
+  /** Puts away the last test's result (the panel's Done): the Resolution panel goes, and the log keeps it. */
   dismissResult(): void;
   choose(option: Option): void;
   debug(change: DebugChange): void;
@@ -86,24 +86,6 @@ export function setGameLink(next: GameLink | null): void {
   link = next;
 }
 
-/** Called just before each answer is sent, while the screen still shows what it answers. */
-const beforeChoose = new Set<(option: Option) => void>();
-
-/** Runs `fn` before every answer; returns the function that stops it. */
-export function onBeforeChoose(fn: (option: Option) => void): () => void {
-  beforeChoose.add(fn);
-  return () => beforeChoose.delete(fn);
-}
-
-/** Called just before a result is put away, while the panel still shows it. */
-const beforeDismiss = new Set<() => void>();
-
-/** Runs `fn` before every result put away; returns the function that stops it. */
-export function onBeforeDismiss(fn: () => void): () => void {
-  beforeDismiss.add(fn);
-  return () => beforeDismiss.delete(fn);
-}
-
 function randomSeed(): number {
   return Math.floor(Math.random() * 2 ** 31);
 }
@@ -149,7 +131,6 @@ export const useGame = create<GameStore>((set, get) => {
     choose(option) {
       if (link && !link.ready()) return;
       const { game } = get();
-      for (const fn of beforeChoose) fn(option);
       const from = game.state.log.length;
       try {
         game.choose(option.player, option.id);
@@ -171,9 +152,7 @@ export const useGame = create<GameStore>((set, get) => {
       }
     },
     dismissResult() {
-      if (!get().lastResult) return;
-      for (const fn of beforeDismiss) fn();
-      set({ lastResult: null });
+      if (get().lastResult) set({ lastResult: null });
     },
     undo() {
       if (link && !link.ready()) return;

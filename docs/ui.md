@@ -11,7 +11,7 @@ decides a rule itself.
   a HUD layer on top of it.
 - **Show only what matters now.** The HUD carries the active rogue, the Alarm, the
   hand and whatever the engine is asking. Anything else (the other rogue's hand,
-  card rules text, discard piles, the event log) is one press away, not on screen.
+  card rules text, discard piles, the log) is one press away, not on screen.
   What the engine handles and the player never needs for a decision isn't shown at
   all: setup text such as "Rogues start here", or a line saying there's nothing to
   do (no options already says it). The full card text stays in the card's
@@ -29,9 +29,9 @@ decides a rule itself.
   the one event in focus; it doesn't replace the map.
 - **Space is earned.** A panel appears when there is something to show, and goes
   when there isn't. When nothing is resolving, the map has the room.
-- **Nothing is missed for good.** A player watching closely can follow everything
-  as it happens. Anyone who misses something finds it in Recent, and the full log
-  is one press away.
+- **Nothing is missed for good.** A player watching can follow everything from
+  the screen itself changing: no running text tells the game. Anyone who misses
+  something, or wants the detail, finds it in the log, one press away.
 - **Never move things out from under the player.** Anything a player may be
   reading or about to click keeps its place when something else appears or goes.
   Controls that are unavailable are shown disabled, not removed, and each part of
@@ -89,7 +89,8 @@ side columns' height, which follows the number of cards in hand (below).
 |---|---|---|
 | Round, phase and End turn | Top left, on one line (420 × 46px) | Top, full width |
 | Alarm meter with its thresholds | Top right (60px tall) | Under the round line |
-| Recent (the last few events) | Top right, under the Alarm, right-aligned (300px wide) | Hidden |
+| Log button | Top right, under the Alarm (36px tall) | Beside the Alarm |
+| Log panel (only while it's open) | Slides in at the right edge, between its button and the turn controls: 340px wide | Slides in over the party |
 | Hand | The band along the bottom (236px tall), the full width of the window less 16px margins; cards rest 16px above the bottom edge, as the side columns do | Bottom, full width, above the turn controls |
 | The party: a frame per rogue, with health, gear, status and whose turn it is | Top left, under the round status: 250 × 48px each, in seat order | Top right, under the Alarm |
 | A rogue's menu: their stats, ability and injuries | Beside their party frame | A sheet from the bottom |
@@ -129,10 +130,6 @@ two rows of two tiles. With more than four tiles, each shows its art and uses
 alone, five to a row, and a row past what fits overlaps
 the one below it; the column never grows into the map. Tiles fill from the
 bottom left, so a card arriving or leaving moves no other.
-
-**Recent's height** is what's left between the Alarm and the turn controls, up
-to 168px, so a short window shows fewer lines rather than running Recent into
-the controls.
 
 **Moving the map.** The map pans and zooms smoothly under every input, each in
 its own way:
@@ -229,7 +226,7 @@ nothing appears or disappears with zoom.
 **Phones in landscape** (under 500px tall). The HUD shrinks: cards show only their
 art, cost and name, the left column sits beside the hand rather than above it,
 the party moves to the top right, the turn controls stack in a column
-beside the hand, and Recent is hidden.
+beside the hand, and the Log button sits left of the Alarm.
 
 **Ultra-wide (21:9 and wider).** The map is centred, with its pan limits set so it
 can't drift off-screen. Edge HUD stays at the edges, and the hand stays within a
@@ -260,7 +257,7 @@ the device that was used last.
 | Put a result away | The Done button, Enter or Backspace | Done button | A or B, or the Done button |
 | Draw | R, or the Draw button | Draw button | X |
 | End turn | Space, or End turn on the round status | End turn on the round status | Start |
-| Log | L | — | Y |
+| Log (open or close) | L, or the Log button | Log button | Y, or the Log button |
 | Debug menu | `~` | Long press on the round panel | Select + Start |
 
 Draw and End turn are always on screen, in their places: Draw in the right
@@ -467,26 +464,60 @@ engine (`testStatus`, the log); the client adds nothing up.
   puts the result away. It's the panel's default action, so Enter (A on a
   gamepad) picks it, unless the cursor is on a card, which Enter acts on; Done
   then shows no key. Back reaches Done too. The result stays until the player
-  puts it away, answers anything else, or a new prompt takes the panel, and
-  it's never lost: it settles into Recent.
+  puts it away, answers anything else, or a new prompt takes the panel. Put
+  away, it simply closes; the log keeps it.
 
 The room where a test or window happens has a dashed ring on the map.
 
 Motion, all short: the panel rises in, a boost's row slides in, the dice tumble
-and land, the roll bar fills to the total, the outcome settles, and a result
-put away, or left for the next answer, flies up into Recent.
+and land, the roll bar fills to the total, and the outcome settles.
 
-## Recent
+## The log
 
-A quiet list at the top right, under the Alarm, its lines right-aligned to the
-screen's edge: the last five events, newest first. A new line is highlighted briefly as it arrives. Its header, **Full
-log · L**, opens the whole log.
+Nothing on screen narrates the game: a player who is watching follows it from
+the map, the party, the hand and the Resolution panel changing. The log is for
+a player who missed something, or wants more than the screen showed.
 
-Recent has a fixed size, and its lines wrap rather than being cut off. It shows
-only whole lines: when the newest five don't all fit, the oldest that don't are
-left out. While the pointer is over it, or focus is in it, it holds still, so the
-line being read doesn't move; lines that arrive meanwhile join it when the
-pointer or focus leaves.
+**The Log button** sits at the top right, under the Alarm, with its key (L; Y
+on a gamepad). It opens the log and closes it again, and it's the one control
+for that on screen: the panel has no Close of its own. Back closes the log
+too, but last: only once it has nothing else to close or put away (a menu, a
+result, the cursor on the cards).
+
+**The panel** slides in from the right edge in about 250ms, and out the same
+way. It sits between its button and the turn controls, 340px wide, and covers
+the right strip of the map and nothing of the HUD: the Alarm, the Log button,
+Draw and the hand all stay in reach, and nothing in the HUD moves to make room
+for it. Like a rogue's menu, it's below the Resolution panel in the stack, so
+in a window too narrow for both (under about 1290px wide) what's being decided
+is the one on top. On a phone it comes in over the party.
+
+**It doesn't stop the game.** While it's open the map, the hand, Draw, End
+turn and the Resolution panel all work as ever, so a player can leave it open
+and play. A line that arrives while it's open is highlighted briefly, and the
+newest line stays in view, unless the player has scrolled back to read: then
+it holds still.
+
+**What it shows.** Everything the engine logged, oldest first, opening with
+the newest in view (`game/log.ts`, `view/Log.tsx`):
+
+- A heading for each round, which stays at the top of the panel while that
+  round's lines scroll under it.
+- Under it, a subheading for each phase (Refresh, Threat phase) and for each
+  rogue's turn, their token and name. A turn always shows, even with nothing in
+  it yet, so the last heading says whose turn it is; a phase shows once
+  something happened in it.
+- Under those, indented, a line for each thing that happened, wrapped, never
+  cut off, saying who and where: "Spider moved from Cell Block A to Passage",
+  "Lydia took 2 damage from an enemy", "Spider: +1 gear", "Shadow Servitor
+  appeared at Cell Block A".
+- A test takes two lines: who, what and where ("Spider · Pick a lock · Cell
+  Block A"), then its sum against what it needed, worded as the Resolution
+  panel words it ("5 + 4 + 2 Dexterity + 1 Good Luck Charm = 12 vs 8"), and
+  **Success** or **Failure** with its mark, in the outcome's colour.
+
+Every number is the engine's: the events themselves, and `resolvedTestTerms`
+for what a test added to its dice when it resolved. The client adds nothing up.
 
 ## Card art
 
@@ -762,8 +793,8 @@ canvas, at desktop, phone and ultra-wide sizes:
   to show it can be used (hover, focus, a tooltip), and keyboard and gamepad keep a
   direct key for each.
 - **A hand-over between hotseat turns.** Ending a turn flips straight to the
-  next rogue, so how the last turn ended is easy to miss: only a few lines in
-  Recent show it. A short hand-over moment could fix that: the Resolution panel
+  next rogue, so how the last turn ended is easy to miss: only the log
+  shows it. A short hand-over moment could fix that: the Resolution panel
   says "Spider's turn is over" with what changed during it (moves, locks picked,
   damage taken, the Alarm), and the next player dismisses it to start their
   turn. Online it isn't needed, since each player watches the others' turns.

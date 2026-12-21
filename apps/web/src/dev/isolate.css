@@ -96,7 +96,8 @@
 .r-isolate-subject > .r-corner,
 .r-isolate-subject > .r-status,
 .r-isolate-subject > .r-alarm,
-.r-isolate-subject > .r-recent,
+.r-isolate-subject .r-log-button,
+.r-isolate-subject .r-log,
 .r-isolate-subject > .r-party,
 .r-isolate-subject > .r-rogue-menu,
 .r-isolate-subject > .r-rogue-peek {
@@ -133,4 +134,15 @@
 }
 .r-isolate-index a {
   color: var(--r-focus);
+}
+
+/* The log alone: its button, and its panel under it at the height it has in a 720px window. */
+.r-isolate-log {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.r-isolate-log > .r-log {
+  height: 350px;
 }

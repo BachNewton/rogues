@@ -24,6 +24,7 @@ export {
   defenseAt,
   injuriesOf,
   previewOption,
+  resolvedTestTerms,
   successChance,
   type TestPreview,
   type TestStatus,

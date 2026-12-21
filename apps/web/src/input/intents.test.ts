@@ -44,3 +44,59 @@ describe("a finished test's result", () => {
     expect(useGame.getState().lastResult).not.toBeNull();
   });
 });
+
+describe("the log, open while the game is played", () => {
+  beforeEach(() => {
+    withResult();
+    useUi.setState({
+      menu: null,
+      logOpen: true,
+      cursor: { zone: "map", cell: "B1" },
+      cursorVisible: true,
+    });
+  });
+
+  it("lets every other intent through", () => {
+    dispatch({ type: "move", dir: "right" });
+    expect(useUi.getState().cursor).not.toEqual({ zone: "map", cell: "B1" });
+    dispatch({ type: "confirm" });
+    expect(useGame.getState().lastResult).toBeNull();
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().menu?.kind).toBe("cell");
+    expect(useUi.getState().logOpen).toBe(true);
+  });
+
+  it("is closed by back only once back has nothing else to close or put away", () => {
+    useUi.getState().openMenu({ kind: "cell", cell: "B1" });
+    dispatch({ type: "back" });
+    expect(useUi.getState().menu).toBeNull();
+    expect(useUi.getState().logOpen).toBe(true);
+    dispatch({ type: "back" });
+    expect(useGame.getState().lastResult).toBeNull();
+    expect(useUi.getState().logOpen).toBe(true);
+    dispatch({ type: "back" });
+    expect(useUi.getState().logOpen).toBe(false);
+  });
+
+  it("is opened and closed by its own key, whatever else is open", () => {
+    dispatch({ type: "log" });
+    expect(useUi.getState().logOpen).toBe(false);
+    useUi.getState().openMenu({ kind: "cell", cell: "B1" });
+    dispatch({ type: "log" });
+    expect(useUi.getState().logOpen).toBe(true);
+    expect(useUi.getState().menu?.kind).toBe("cell");
+  });
+
+  it("is closed by back while a test waits, once the cursor is off the cards", () => {
+    const example = findExample("ResolutionPanel", "test");
+    if (!example) throw new Error("No example");
+    showGame(runExample(example).game, null);
+    useUi.setState({ logOpen: true, cursor: { zone: "hand", index: 0 } });
+    dispatch({ type: "back" });
+    expect(useUi.getState().cursor.zone).toBe("map");
+    expect(useUi.getState().logOpen).toBe(true);
+    dispatch({ type: "back" });
+    expect(useUi.getState().logOpen).toBe(false);
+    expect(useGame.getState().state.pending?.kind).toBe("test");
+  });
+});

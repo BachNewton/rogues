@@ -141,7 +141,23 @@ export interface TestStatus {
 /** Where a test in progress stands: what it adds up to, its odds, and its outcome once rolled. */
 export function testStatus(state: GameState, test: SkillTest): TestStatus {
   const rogue = getRogue(state, test.rogue);
-  const stats = rogueDef(rogue).stats;
+  const terms = termsOf(rogueDef(rogue).stats, test, state.roundTestBonus);
+  const modifier = terms.reduce((sum, t) => sum + t.value, 0);
+  const result = test.dice ? evaluate(state, rogue, test) : null;
+  return {
+    target: test.target,
+    terms,
+    modifier,
+    total: testTotal(state, rogue, test),
+    lowest: 2 + modifier,
+    highest: 12 + modifier,
+    chance: result ? (result.success ? 1 : 0) : successChance(modifier, test.target),
+    result,
+  };
+}
+
+/** Everything a test adds to its dice, in order: stats, then boosts, then the round bonus. */
+function termsOf(stats: Record<Stat, number>, test: SkillTest, roundBonus: number): TestTerm[] {
   const terms: TestTerm[] = test.stats.map((stat) => ({
     kind: "stat",
     label: STAT_NAMES[stat],
@@ -162,21 +178,25 @@ export function testStatus(state: GameState, test: SkillTest): TestStatus {
   }
   if (test.bonus !== counted)
     terms.push({ kind: "boost", label: "Bonus", value: test.bonus - counted });
-  if (state.roundTestBonus !== 0) {
-    terms.push({ kind: "round", label: "Round bonus", value: state.roundTestBonus });
-  }
-  const modifier = terms.reduce((sum, t) => sum + t.value, 0);
-  const result = test.dice ? evaluate(state, rogue, test) : null;
-  return {
-    target: test.target,
-    terms,
-    modifier,
-    total: testTotal(state, rogue, test),
-    lowest: 2 + modifier,
-    highest: 12 + modifier,
-    chance: result ? (result.success ? 1 : 0) : successChance(modifier, test.target),
-    result,
-  };
+  if (roundBonus !== 0) terms.push({ kind: "round", label: "Round bonus", value: roundBonus });
+  return terms;
+}
+
+/**
+ * What a test that has resolved added to its dice, from what the log recorded
+ * of it (a `testResolved` event's test and result), for telling it again
+ * later. The round bonus is the one that applied then, which is what the
+ * recorded total leaves over: the state's own has since moved on.
+ */
+export function resolvedTestTerms(
+  state: GameState,
+  test: SkillTest,
+  result: TestResult,
+): TestTerm[] {
+  const stats = rogueDef(getRogue(state, test.rogue)).stats;
+  const fromStats = test.stats.reduce((sum, stat) => sum + stats[stat], 0);
+  const roundBonus = result.total - result.dice[0] - result.dice[1] - fromStats - test.bonus;
+  return termsOf(stats, test, roundBonus);
 }
 
 const STAT_NAMES: Record<Stat, string> = {

@@ -29,7 +29,15 @@ import {
   testStatus,
   type Uid,
 } from "@rogues/engine";
-import { location, percent, rogueById, shownSide, viewedRogue } from "../game/describe.ts";
+import {
+  location,
+  percent,
+  rogueById,
+  shownSide,
+  signed,
+  termsText,
+  viewedRogue,
+} from "../game/describe.ts";
 import { effectLines } from "../game/events.ts";
 import {
   answersOnMap,
@@ -166,10 +174,6 @@ export type DropState = "none" | "drop" | "over";
 
 // ── Deriving it ──────────────────────────────────────────────────────────────
 
-function signed(n: number): string {
-  return n < 0 ? `− ${-n}` : `+ ${n}`;
-}
-
 function testTitle(state: GameState, test: SkillTest): TestTitleData {
   return {
     label: test.label,
@@ -191,7 +195,7 @@ function testNumbers(state: GameState, test: SkillTest, final?: TestResult): Tes
   return {
     rollKey: dice ? `${test.id}:${dice[0]}:${dice[1]}` : `${test.id}`,
     target: status.target,
-    sum: status.terms.map((t) => `${signed(t.value)} ${t.label}`).join(" "),
+    sum: termsText(status.terms),
     dice,
     total: result?.total ?? status.total,
     lowest: status.lowest,
@@ -703,7 +707,6 @@ function Buttons({
 export function ResolutionView({
   data,
   drop = "none",
-  panelRef,
   onHover,
   onPress,
   onDone,
@@ -711,7 +714,6 @@ export function ResolutionView({
   /** What it shows; null: nothing is resolving, and there is no panel. */
   data: ResolutionData | null;
   drop?: DropState;
-  panelRef?: React.RefObject<HTMLElement | null>;
   /** The pointer is over a button: it becomes the highlighted one. */
   onHover?: (index: number) => void;
   onPress?: (entry: PanelEntry) => void;
@@ -721,7 +723,6 @@ export function ResolutionView({
   if (!data) return null;
   return (
     <section
-      ref={panelRef}
       className="r-resolution r-panel"
       data-showing={data.showing}
       data-drop={drop !== "none"}

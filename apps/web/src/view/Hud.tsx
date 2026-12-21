@@ -1,8 +1,8 @@
 /**
- * The HUD over the map in the live game: status, the Alarm and Recent, the
+ * The HUD over the map in the live game: status, the Alarm and the log, the
  * party, the rogue on screen (table, hand) and turn controls. Each part
  * is a pure view (`Status.tsx`, `Party.tsx`, `Corner.tsx`, `Hand.tsx`,
- * `RecentList.tsx`) drawn from the stores here, with what pressing, dragging
+ * `Log.tsx`) drawn from the stores here, with what pressing, dragging
  * and dropping does.
  */
 import type { Option, RogueId, RogueState, Uid } from "@rogues/engine";
@@ -17,9 +17,9 @@ import { type Device, useUi } from "../ui/store.ts";
 import { CornerView, tableData } from "./Corner.tsx";
 import { activateCard, dropZoneFor, openCardMenu } from "./cardActions.ts";
 import { type CardEvents, HandView, handData } from "./Hand.tsx";
+import { LogButton, LogPanel } from "./LogPanel.tsx";
 import { snapBack } from "./motion.ts";
 import { PartyView, partyData } from "./Party.tsx";
-import { Recent } from "./Recent.tsx";
 import { RogueMenuView, rogueMenuActions, rogueMenuData } from "./RogueMenu.tsx";
 import { AlarmView, alarmData, StatusView, statusData } from "./Status.tsx";
 import type { Scene } from "./scene.ts";
@@ -342,7 +342,8 @@ export function Hud() {
         <Status scene={scene} />
       </div>
       <AlarmView alarm={alarmData(scene)} />
-      <Recent />
+      <LogButton />
+      <LogPanel />
       <PartyView
         party={partyData(scene, focus?.id ?? null)}
         onSelect={(id) => {

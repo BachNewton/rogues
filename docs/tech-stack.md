@@ -265,7 +265,7 @@ other opens the URL and takes a screenshot.
 ## Views in isolation
 
 Each part of the HUD (a room, the Resolution panel, the hand, the left column,
-status, the Alarm, Recent, the other rogues) is a pure view in `apps/web/src/view/`:
+status, the Alarm, the log, the other rogues) is a pure view in `apps/web/src/view/`:
 it draws only its props, which a function beside it derives from a *scene* (the
 game state, the last result, and UI state such as the cursor or an open menu).
 The live game builds the scene from its stores; a thin wrapper passes the

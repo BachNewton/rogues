@@ -9,8 +9,8 @@ import { generalOptions } from "../game/options.ts";
 import { CornerView, tableData } from "../view/Corner.tsx";
 import { CELL_H, CELL_W } from "../view/geometry.ts";
 import { HandView, handData } from "../view/Hand.tsx";
+import { LOG_HINT, LogButtonView, LogView, logData } from "../view/Log.tsx";
 import { PartyView, partyData } from "../view/Party.tsx";
-import { RecentView, recentData } from "../view/RecentList.tsx";
 import { ResolutionView, resolutionData } from "../view/Resolution.tsx";
 import { RogueMenuView, rogueMenuData } from "../view/RogueMenu.tsx";
 import { RoguePeekView, roguePeekData } from "../view/RoguePeek.tsx";
@@ -105,11 +105,16 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     problem: () => null,
     render: (scene) => <AlarmView alarm={alarmData(scene)} />,
   },
-  Recent: {
-    about: "The last few events, newest first",
-    viewport: { width: 1280, height: 800 },
+  Log: {
+    about: "The log's button, and its panel open: rounds, phases and turns, with each test's sum",
+    viewport: { width: 720, height: 560 },
     problem: () => null,
-    render: (scene) => <RecentView recent={recentData(scene)} />,
+    render: (scene) => (
+      <div className="r-isolate-log">
+        <LogButtonView open hint={LOG_HINT[scene.ui.device]} />
+        <LogView log={logData(scene.state)} open />
+      </div>
+    ),
   },
   Party: {
     about: "A frame per rogue, in seat order: health, gear, status, whose turn",

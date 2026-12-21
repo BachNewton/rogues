@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { previewOption, successChance, testStatus } from "./preview.ts";
+import { previewOption, resolvedTestTerms, successChance, testStatus } from "./preview.ts";
 import { inHand, newGame, pending, roll } from "./testing.ts";
 
 describe("successChance", () => {
@@ -144,5 +144,35 @@ describe("what is being resolved", () => {
     falo.choose("falo", "rogueAbility:falo");
     expect(pending(falo).kind).toBe("choice");
     expect(falo.state.effects).toEqual([{ kind: "rogue", rogue: "falo" }]);
+  });
+});
+
+describe("resolvedTestTerms", () => {
+  it("tells a resolved test's sum again from its log event, whatever the state has become", () => {
+    const game = newGame();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "good-luck-charm" });
+    const charm = inHand(game, "spider", "good-luck-charm");
+    game.choose("spider", `play:${charm}`);
+    game.choose("spider", "pickLock:B1");
+    game.choose("spider", `ability:${charm}:luck`);
+    game.debug({ op: "forceDice", values: [3, 4] });
+    roll(game);
+    const resolved = game.state.log.findLast((e) => e.type === "testResolved");
+    if (resolved?.type !== "testResolved") throw new Error("no test resolved");
+    const expected = [
+      { kind: "stat", label: "Dexterity", value: 2, stat: "dexterity" },
+      { kind: "boost", label: "Good Luck Charm", value: 1, card: charm },
+    ];
+    expect(resolved.result.total).toBe(10);
+    expect(resolvedTestTerms(game.state, resolved.test, resolved.result)).toEqual(expected);
+    // A round bonus that comes later belongs to later tests, not to this one.
+    game.state.roundTestBonus = 2;
+    expect(resolvedTestTerms(game.state, resolved.test, resolved.result)).toEqual(expected);
+    // One that applied when it resolved is what its total leaves over.
+    const boosted = { ...resolved.result, total: resolved.result.total + 2 };
+    expect(resolvedTestTerms(game.state, resolved.test, boosted)).toEqual([
+      ...expected,
+      { kind: "round", label: "Round bonus", value: 2 },
+    ]);
   });
 });

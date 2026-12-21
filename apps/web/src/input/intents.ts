@@ -83,14 +83,19 @@ export function dispatch(intent: Intent): void {
     ui.toggleLog();
     return;
   }
-  if (ui.debugOpen || ui.logOpen) {
-    if (intent.type === "back") {
-      if (ui.debugOpen) ui.toggleDebug();
-      else ui.toggleLog();
-    }
+  if (ui.debugOpen) {
+    if (intent.type === "back") ui.toggleDebug();
     return;
   }
-  if (state.result) return;
+  // The log stays open while the game is played: back closes it only once it
+  // has nothing else to close or put away.
+  const closeLog = () => {
+    if (ui.logOpen) ui.toggleLog();
+  };
+  if (state.result) {
+    if (intent.type === "back") closeLog();
+    return;
+  }
 
   if (intent.type === "pan") {
     panCamera(intent.dx, intent.dy);
@@ -195,7 +200,10 @@ export function dispatch(intent: Intent): void {
       return;
     }
     // Back leaves the cards, and never passes: Pass is a button of its own.
-    if (intent.type === "back" && onRing) leaveCards(viewed?.location);
+    if (intent.type === "back") {
+      if (onRing) leaveCards(viewed?.location);
+      else closeLog();
+    }
     return;
   }
 
@@ -277,7 +285,10 @@ export function dispatch(intent: Intent): void {
     if (cursor.zone === "map") ui.openMenu({ kind: "cell", cell: cursor.cell });
     return;
   }
-  if (intent.type === "back" && result) useGame.getState().dismissResult();
+  if (intent.type === "back") {
+    if (result) useGame.getState().dismissResult();
+    else closeLog();
+  }
 }
 
 function cardElement(uid: Uid): Element | null {

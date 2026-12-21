@@ -972,7 +972,7 @@ const CORNER: Example[] = [
   },
 ];
 
-// ── Status, Alarm, Recent, the party ──────────────────────────────────────
+// ── Status, Alarm, the log, the party ─────────────────────────────────────
 
 const STATUS: Example[] = [
   { name: "turn", about: "Round 1, the rogues' turns", setup: quiet(), steps: [] },
@@ -994,18 +994,44 @@ const ALARM: Example[] = [
   },
 ];
 
-const RECENT: Example[] = [
-  { name: "start", about: "The game just started", setup: quiet(), steps: [] },
+const LOG: Example[] = [
   {
-    name: "busy",
-    about: "After a lock pick and a move",
+    name: "start",
+    about: "The game just started: round 1, Spider's turn",
+    setup: quiet(),
+    steps: [],
+  },
+  {
+    name: "turn",
+    about: "A boosted lock pick, a failed one and a move in Spider's turn",
     setup: quiet(),
     steps: [
+      ...give("spider", "good-luck-charm"),
+      debug({ op: "setGear", rogue: "spider", value: 10 }),
       debug({ op: "setLocks", cell: "B1", locks: 1 }),
-      debug({ op: "forceDice", values: [6, 6] }),
+      play("spider", "good-luck-charm"),
+      debug({ op: "forceDice", values: [1, 2] }),
       choose("spider", "pickLock:B1"),
       roll,
+      debug({ op: "forceDice", values: [5, 4] }),
+      choose("spider", "pickLock:B1"),
+      use("spider", "good-luck-charm"),
+      roll,
       choose("spider", "move:B2"),
+    ],
+  },
+  {
+    name: "rounds",
+    about:
+      "Into round 2: both turns, the threat phase with an encounter's test, and the next refresh",
+    setup: quiet(),
+    steps: [
+      debug({ op: "forceDice", values: [6, 5] }),
+      choose("spider", "pickLock:B1"),
+      roll,
+      ...endRound(["spider", "lydia"]),
+      debug({ op: "forceDice", values: [2, 3] }),
+      roll,
     ],
   },
 ];
@@ -1153,7 +1179,7 @@ export const EXAMPLES = {
   Corner: CORNER,
   Status: STATUS,
   Alarm: ALARM,
-  Recent: RECENT,
+  Log: LOG,
   Party: PARTY,
   RogueMenu: ROGUE_MENU,
   RoguePeek: ROGUE_PEEK,
