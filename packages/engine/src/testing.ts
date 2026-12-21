@@ -1,6 +1,8 @@
 /** Helpers for engine tests. Not part of the package's public API. */
 import type { GameSetup } from "./engine/setup.ts";
+import { distancesFrom, getLocation } from "./engine/state.ts";
 import { Game } from "./game.ts";
+import { nextRandom } from "./random.ts";
 import type { GameState, Option, Prompt, RogueId, Uid } from "./types.ts";
 
 /** Opening hands (plus the first refresh draws) with no Fast cards, so no reaction windows open unasked. */
@@ -168,4 +170,89 @@ export function randomOption(prompt: Prompt, random: () => number): Option {
   const nonEnd = options.filter((o) => o.kind !== "endTurn");
   const pool = nonEnd.length > 0 && random() < 0.85 ? nonEnd : options;
   return pool[Math.floor(random() * pool.length)] as Option;
+}
+
+/** A seeded source of random numbers for a bot's choices, apart from the game's own RNG. */
+export function randomSource(seed: number): () => number {
+  let state = seed * 7919;
+  return () => {
+    const [value, next] = nextRandom(state);
+    state = next;
+    return value;
+  };
+}
+
+/**
+ * A simple bot: plays every reaction and boost, rolls once it has none left, says
+ * yes to every question, attacks enemies in its way, picks the locks between it
+ * and the exit, and moves toward it.
+ */
+export function exitBotChoice(game: Game, prompt: Prompt): Option {
+  const options = prompt.options;
+  const first = (pred: (o: Option) => boolean) => options.find(pred);
+  if (prompt.kind !== "action") {
+    return (
+      first((o) => o.kind !== "pass" && o.kind !== "roll" && o.value !== "no") ??
+      first((o) => o.kind === "roll") ??
+      (options[0] as Option)
+    );
+  }
+  const state = game.state;
+  const toExit = distancesFrom(state, "A4");
+  const dist = (cell: string | undefined) => (cell ? (toExit.get(cell) ?? 99) : 99);
+  const rogue = state.rogues.find((r) => r.id === prompt.players[0]);
+  const here = rogue?.location ?? "";
+  const closer = (o: Option) => dist(o.cell) < dist(here);
+  return (
+    first((o) => o.kind === "move" && closer(o)) ??
+    first((o) => o.kind === "pickLock" && o.cell === here) ??
+    first((o) => o.kind === "pickLock" && closer(o)) ??
+    first((o) => o.kind === "attack") ??
+    first(
+      (o) => o.kind === "play" && (o.actionCost ?? 0) > 0 && getLocation(state, here).locks === 0,
+    ) ??
+    first((o) => o.kind === "draw") ??
+    (options.find((o) => o.kind === "endTurn") as Option)
+  );
+}
+
+/** A value as JSON with every object's keys sorted, so equal values give equal text. */
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (typeof value === "object" && value !== null) {
+    const entries = Object.entries(value)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/** A 53-bit hash of a string (cyrb53), as hex. */
+function hash(text: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+}
+
+/** A fingerprint of any plain data: equal data, equal fingerprint. */
+export function fingerprint(value: unknown): string {
+  return hash(canonical(value));
+}
+
+/**
+ * A fingerprint of everything in a game's state but its event log: the cards'
+ * places, the map, the RNG, the pending prompt and its options. Two games with
+ * the same fingerprint accept the same commands and continue the same way.
+ */
+export function stateFingerprint(state: GameState): string {
+  const { log: _log, ...rest } = state;
+  return fingerprint(rest);
 }
