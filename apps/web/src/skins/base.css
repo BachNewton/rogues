@@ -14,6 +14,7 @@
 @import "./base/table.css";
 @import "./base/controls.css";
 @import "./base/hand.css";
+@import "./base/handover.css";
 @import "./base/face.css";
 @import "./base/card.css";
 @import "./base/menu.css";
@@ -24,5 +25,6 @@
 @import "./base/game-over.css";
 @import "./base/system.css";
 @import "./base/online.css";
+@import "./base/title.css";
 @import "./base/rogue-menu.css";
 @import "./base/responsive.css";

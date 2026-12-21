@@ -2,8 +2,8 @@
  * The site's Worker. Static files (the web client) are served by Workers static
  * assets before this runs; only `/api/*` reaches it:
  *
- * - `GET  /api/rooms`             the list of online games
- * - `POST /api/rooms`             host a game: makes a room and returns its code
+ * - `GET  /api/rooms`             the list of games
+ * - `POST /api/rooms`             makes a room for a new game and returns its code
  * - `GET  /api/rooms/<code>/ws`   a room's WebSocket
  */
 

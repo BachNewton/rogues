@@ -97,8 +97,10 @@ side columns' height, which follows the number of cards in hand (below).
 | Draw (and Menu, on a touch screen) | Right column, at the bottom beside the hand, or above the band: 44px buttons in a column 212px wide | Bottom, a row |
 | Resolution panel | Above the band, centred between the columns: 560 × 292px | Above the hand |
 | Location or card menu | Next to the location, or above the band | A sheet from the bottom |
+| The hand-over's label (while the rogue on screen changes) | Centred across the top of the hand's band | The same |
 | Game menu | Centre, over everything | Centre, over everything |
-| Online notice (only when something failed) | Top centre | Top centre |
+| Room notice (only when something failed) | Top centre | Top centre |
+| Title screen (no game on screen) | Centre, alone | Centre, alone |
 
 **The hand** can use nearly the whole width of the window. It never scrolls,
 and its layout comes from the window's width and the number of cards alone:
@@ -206,7 +208,7 @@ the device that was used last.
 | Select a location or enemy | Click; arrow keys move a cursor | Tap | D-pad or left stick moves a cursor |
 | Select a card | Hover; Q and E step through the hand and the table (with the rogue's ability when it's lit) | — | LB and RB step through them |
 | A rogue's menu (open or close) | Click or right-click their party frame | Tap their party frame | — |
-| Bring another rogue on screen (hotseat) | `[` and `]` step through the rogues; Switch in their menu | Switch in their menu | Select + LB and Select + RB |
+| Bring another rogue the player holds on screen | `[` and `]` step through them; Switch in their menu | Switch in their menu | Select + LB and Select + RB |
 | Move through a menu | Arrow keys | Tap | D-pad or left stick |
 | Confirm | Click, Enter | Tap | A |
 | Back, close a menu or panel | Backspace, click any empty part of the map, or click the room again | Tap the map, or the room again | B |
@@ -532,9 +534,13 @@ rogue who dies or escapes keeps their frame, faded, so nothing in it ever moves.
 
 Each frame (`view/Party.tsx`) shows:
 
-- the rogue's token and name; online, the name of whoever plays them (a count,
-  with the names in the tooltip, when several do or the name is long), or
-  **You** on the player's own seat;
+- the rogue's token and name, then who plays them: **You** on a seat the
+  player holds, and the name of anyone else who holds it (a count, with the
+  names in the tooltip, when several do or the name is long). Seats are shared,
+  so a frame can show both: a rogue the player holds that a friend has taken
+  too. On a seat nobody holds, **No player**, in the danger colour: no one can
+  act for that rogue until someone takes the seat. A player alone in a game,
+  holding every rogue, sees none of these: there is nothing to tell apart;
 - status marks at the right: hidden (an eye struck through), each injury in
   play (a bandage in the danger colour, named in its tooltip: Sprained Ankle),
   and Barlo travelling with them;
@@ -550,9 +556,29 @@ A dead rogue's frame shows a skull and "Dead" in place of health and gear, an
 escaped rogue's the exit mark and "Escaped".
 
 The rogue on screen, whose hand and table are showing, has a ring in the
-focus colour on a selected background: in hotseat whoever the player brought on
-screen, online the player's seat. The round status shows only the round and
-phase: whose turn it is lives on the frames.
+focus colour on a selected background. It is always a rogue the player holds:
+the one a window, test or choice asks, else the one acting, else the one shown
+last. A player who holds none watches whoever is asked or acting. The round
+status shows only the round and phase: whose turn it is lives on the frames.
+
+### The hand-over
+
+When the rogue on screen changes from one rogue to another, the screen says so:
+it's a deliberate moment, never a silent swap. It happens to a player who holds
+several rogues (one's turn ends and the next one's begins, a window asks the
+other, they bring another up) and to one who is watching.
+
+The hand that was on screen slides down out of the band, and the next rogue's
+slides up under a label across the top of the band: their token and "Lydia's
+turn", "Lydia to answer" (a window, test or choice asks them), or their name
+alone (the player brought them up). The label stays a moment over a second, then
+fades; it can't be pressed and blocks nothing. The ring on the party frames
+moves with it.
+
+One place decides that a hand-over is happening, from whom and to whom
+(`ui/handOver.ts`), and one view presents it (`view/HandOver.tsx`), so the way
+it looks can change without touching the rest: a panel the player dismisses
+("Spider's turn is over", "Lydia's turn") would replace that view alone.
 
 **A rogue's menu.** Pressing a frame (click, right-click or tap) opens that
 rogue's menu beside it (`view/RogueMenu.tsx`); pressing it again, or back,
@@ -569,14 +595,38 @@ panel. A dead or escaped rogue's token in it is greyed, as on their frame. The
 arrow keys and the d-pad step through its actions, and Enter or A takes one;
 opened by a click, it starts with none focused. Its actions:
 
-- **Switch to Lydia** (hotseat): brings that rogue's table and hand on screen,
-  to look at during another rogue's turn or to answer a window. The button
-  shows `[` or `]` when that key would reach the rogue in one press. While a
-  window, test or choice waits, only the rogues it asks can be switched to. The
-  next change in the game returns the screen to whoever it asks. Online, a
-  player always sees their seat, so there is no Switch, and `[` and `]` do
-  nothing.
+- **Switch to Lydia**, on a rogue the player holds: brings that rogue's table
+  and hand on screen, to look at during another rogue's turn or to answer a
+  window. The button shows `[` or `]` when that key would reach the rogue in
+  one press. While a window, test or choice waits, only the rogues it asks can
+  be switched to. The next change in the game returns the screen to whoever it
+  asks. A rogue someone else holds has no Switch, and a player who holds one
+  rogue or none has nothing for `[` and `]` to step to.
 - **Show on map**: centres the map on the rogue, while they're on it.
+
+## Title screen
+
+With no room in its address, the page opens on the title screen: the game's
+name over two choices. Up and down move between them and confirm picks one.
+
+- **New game** makes a game and goes to it, with its maker holding every rogue.
+  A game is always in a room: one player holding every rogue is how it's played
+  alone, and a friend who joins takes the rogues they'll play.
+- **Join a game** lists the games to join, each on two lines: its room code and
+  rogues, then its round, when it was last played, who is in it and which
+  rogues nobody plays ("Alex as Spider · Lydia open", "Sarah spectating", "Tom
+  choosing a seat", "Nobody in it"). Games someone is in come first. The list
+  scrolls inside the panel. **Refresh** empties the list while it reloads, then
+  shows the time it was updated, so a press always visibly does something.
+  Picking a game goes to it. **Back** returns to the two choices.
+
+Going to a game puts its room code in the address, so a reload returns to it
+and the address is the invite; the browser's Back returns to the title screen.
+Nothing else remembers which game a browser was in, so there is no Resume: a
+game is found again by its address or in the list. An address whose room
+doesn't exist opens the title screen, which says so ("There is no game K7QM").
+A player who arrives in a room without seats there (from the list, or by the
+address) starts on **Players and seats**.
 
 ## Game menu
 
@@ -591,29 +641,25 @@ decisions, not a stack: back (Esc, Backspace, B), the header's **Close** and
 clicking outside all close the whole menu from any screen, and the player
 reopens it to choose differently.
 
-- **Multiplayer.** The game loads as a local hotseat game. From a local game:
-  - **Host online game** puts the game on screen online, as it stands, and
-    opens **Choose seat**. The local game stays saved on the device, untouched,
-    for when the player leaves.
-  - **Join online game** lists the games to join, each on two lines: its room
-    code and rogues, then its round, when it was last played and who is in it
-    ("Alex as Spider, Sarah as Lydia", "Tom choosing a seat"). The list scrolls
-    inside the menu. **Refresh** empties the list while it reloads, then shows
-    the time it was updated, so a press always visibly does something. Picking
-    a game joins it and opens **Choose seat**.
+- **Players and seats.** The room's code, with **Copy invite link** (the
+  game's address), and the player's name, kept on the device for every game and
+  optional. Then a toggle per rogue, with everyone who holds it ("You", "You,
+  Sarah", "Alex", "No player"): pressing one takes that seat or lets it go. The
+  menu stays open, so a player can take several. **Hold all** takes every
+  rogue, and **Spectate** lets them all go, to watch. Anyone can change what
+  they hold at any time. Whoever else is watching or still choosing is listed
+  under the rogues.
 
-  Online, it shows the room code and who is in it, and offers:
-  - **Choose seat.** The player's name, kept on the device for every game, then
-    one button per rogue and one to **Spectate**, each with the names of who
-    sits there. Nothing is picked until the player picks: one click takes the
-    seat and closes the menu. A name is needed before taking a seat. Seats are
-    never taken: several players can share one, and anyone can change seat at
-    any time. Online, the screen shows the seat's hand and table
-    whoever's turn it is, and the player can act only as that rogue: the map,
-    cards, Draw, End turn and the Resolution panel offer nothing else. On
-    another rogue's test or window the panel shows what's happening with
-    nothing to press. Spectating shows whoever is acting, with no actions.
-  - **Leave online game.** Back to the local game as it was saved.
+  Seats are shared: several players, or one player's several devices, can hold
+  the same rogue, and whoever acts for them first, acts. Taking a seat takes it
+  from nobody, so a host whose friend has taken Lydia still holds her too,
+  until the host lets go of her here.
+
+  A player acts for every rogue they hold, and only for those: the map, cards,
+  Draw, End turn and the Resolution panel offer nothing else. On a test or
+  window of a rogue they don't hold, the panel shows what's happening with
+  nothing to press. A player who holds none watches whoever is acting, with no
+  actions.
 - **Report a bug or give feedback.** A form with a choice of Bug or Feedback
   and a text area for what happened. **Save report** downloads
   `rogues-report-<YYYY-MM-DD-HHmm>.json` to the player's computer, which they
@@ -622,18 +668,22 @@ reopens it to choose differently.
 - **Credits.** Who made the game, how AI was used, and every artist whose work
   ships with it (icons, illustrations, fonts, sounds), with the licence. Entries
   live in `apps/web/src/credits.ts`.
+- **Leave game.** Back to the title screen. The game stays in its room.
+
+A game with no room (a bug report loaded in dev) has neither Players and seats
+nor Leave game.
 
 A report carries the player's text, the build it came from, the game's replay
 and what the screen was showing when the game menu was opened. How the engineer
 reads one is in [tech-stack.md](tech-stack.md#bug-reports).
 
-**Online is assumed.** With no heartbeat, the game can't know the room is
+**The room is assumed.** With no heartbeat, the game can't know the room is
 reachable, only that something failed, so nothing on screen claims a connection.
 A notice at the top centre appears only when something is known to be wrong:
-the connection closed or a message couldn't be sent ("The online game can't be
+the connection closed or a message couldn't be sent ("The game can't be
 reached", with **Reconnect**; the game takes no input until the room is reached
 again), players are on different builds, or this build can't replay the room's
-game. How online play works is in [tech-stack.md](tech-stack.md#online-play).
+game. How rooms work is in [tech-stack.md](tech-stack.md#online-play).
 
 ## Debug menu
 
@@ -733,12 +783,6 @@ canvas, at desktop, phone and ultra-wide sizes:
   The Menu stays a button: it's about the program, not the game. Each object needs
   to show it can be used (hover, focus, a tooltip), and keyboard and gamepad keep a
   direct key for each.
-- **A hand-over between hotseat turns.** Ending a turn flips straight to the
-  next rogue, so how the last turn ended is easy to miss: only a few lines in
-  Recent show it. A short hand-over moment could fix that: the Resolution panel
-  says "Spider's turn is over" with what changed during it (moves, locks picked,
-  damage taken, the Alarm), and the next player dismisses it to start their
-  turn. Online it isn't needed, since each player watches the others' turns.
 - **Butter-smooth map panning and zooming.** Today every pointer move during a
   drag sets the camera in the UI store, which re-renders the whole map (every
   room and connection line, and the menus that follow the camera) just to change

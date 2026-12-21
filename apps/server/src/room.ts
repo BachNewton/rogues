@@ -1,27 +1,36 @@
 /**
- * One online game: a Durable Object named by its room code. It stores the
+ * One game: a Durable Object named by its room code. It stores the
  * game's setup and command log in SQLite, puts the commands players send in
  * order, and relays each one to every connection. It never runs the engine (see
  * `protocol.ts`).
  *
+ * The room also passes on who plays which rogue. It never decides it: seats are
+ * shared, so any number of connections may hold the same rogue, and the room
+ * accepts any rogue's command from anyone.
+ *
  * Connections use the WebSocket Hibernation API, so a room nobody is acting in
- * costs no compute. Everything a connection needs to keep (its name and seat) lives in
- * its attachment, and the room's own state in SQLite, so both survive
+ * costs no compute. Everything a connection needs to keep (its name and seats)
+ * lives in its attachment, and the room's own state in SQLite, so both survive
  * hibernation.
  */
 
 import { DurableObject } from "cloudflare:workers";
-import type { Command, GameSetup } from "@rogues/engine";
-import type {
-  ClientMessage,
-  GameStatus,
-  HostRequest,
-  Player,
-  RoomCode,
-  RoomSummary,
-  ServerMessage,
+import type { Command, GameSetup, RogueId } from "@rogues/engine";
+import {
+  CLOSE_NO_ROOM,
+  type ClientMessage,
+  type GameStatus,
+  type HostRequest,
+  type Player,
+  type RoomCode,
+  type RoomSummary,
+  type ServerMessage,
 } from "./protocol.ts";
 import type { Env } from "./worker.ts";
+
+function strings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+}
 
 /** The room's own record, stored as one row. */
 interface RoomMeta {
@@ -55,7 +64,7 @@ export class Room extends DurableObject<Env> {
       .one().count;
   }
 
-  /** Makes the room from a game, which may already be under way. Called once, by the Worker. */
+  /** Makes the room for a game. Called once, by the Worker. */
   async create(code: RoomCode, game: HostRequest): Promise<void> {
     if (this.meta) throw new Error(`Room ${code} already exists`);
     const now = Date.now();
@@ -75,12 +84,17 @@ export class Room extends DurableObject<Env> {
 
   /** Opens a WebSocket to the room. The Worker has already checked it's an upgrade. */
   override async fetch(): Promise<Response> {
-    if (!this.meta) return new Response("No such room", { status: 404 });
     const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
+    if (!this.meta) {
+      // A browser can't read a refused upgrade's status, so the answer is a close code it can read.
+      server.accept();
+      server.close(CLOSE_NO_ROOM, "No such room");
+      return new Response(null, { status: 101, webSocket: client });
+    }
     const player: Player = {
       id: crypto.randomUUID(),
       name: "",
-      seat: null,
+      seats: [],
       chosen: false,
       build: "",
     };
@@ -100,14 +114,13 @@ export class Room extends DurableObject<Env> {
     }
     switch (message.type) {
       case "hello": {
-        const player = ws.deserializeAttachment() as Player;
         ws.serializeAttachment({
-          ...player,
-          name: message.name,
-          seat: message.seat,
-          chosen: message.chosen,
-          build: message.build,
-        });
+          ...this.player(ws),
+          name: String(message.name ?? ""),
+          seats: this.inSeatOrder(strings(message.seats)),
+          chosen: message.chosen === true,
+          build: String(message.build ?? ""),
+        } satisfies Player);
         const { have } = message;
         if (message.epoch === meta.epoch && have !== null && have <= this.length) {
           this.send(ws, {
@@ -122,14 +135,21 @@ export class Room extends DurableObject<Env> {
         await this.presenceChanged();
         return;
       }
-      case "player": {
-        const player = ws.deserializeAttachment() as Player;
+      case "seats": {
         ws.serializeAttachment({
-          ...player,
-          name: message.name,
-          seat: message.seat,
+          ...this.player(ws),
+          name: String(message.name ?? ""),
+          seats: this.inSeatOrder(strings(message.seats)),
           chosen: true,
-        });
+        } satisfies Player);
+        await this.presenceChanged();
+        return;
+      }
+      case "name": {
+        const me = this.player(ws);
+        const name = String(message.name ?? "");
+        if (name === me.name) return;
+        ws.serializeAttachment({ ...me, name } satisfies Player);
         await this.presenceChanged();
         return;
       }
@@ -213,13 +233,34 @@ export class Room extends DurableObject<Env> {
     return { type: "game", epoch: meta.epoch, setup: meta.setup, commands: this.commandsFrom(0) };
   }
 
+  /**
+   * A connection's attachment. One in another shape (a connection an older
+   * build of the room accepted) reads as a player still choosing, holding nothing.
+   */
+  private player(ws: WebSocket): Player {
+    const kept = (ws.deserializeAttachment() ?? {}) as Partial<Player>;
+    const current = Array.isArray(kept.seats);
+    return {
+      id: String(kept.id ?? ""),
+      name: String(kept.name ?? ""),
+      seats: strings(kept.seats),
+      chosen: current && kept.chosen === true,
+      build: String(kept.build ?? ""),
+    };
+  }
+
   /** The open connections, leaving out one that is closing. */
   private sockets(leaving?: WebSocket): WebSocket[] {
     return this.ctx.getWebSockets().filter((ws) => ws !== leaving);
   }
 
   private players(leaving?: WebSocket): Player[] {
-    return this.sockets(leaving).map((ws) => ws.deserializeAttachment() as Player);
+    return this.sockets(leaving).map((ws) => this.player(ws));
+  }
+
+  /** These seats, each once, as the game orders its rogues; anything that isn't one of them is dropped. */
+  private inSeatOrder(seats: RogueId[]): RogueId[] {
+    return (this.meta?.setup.rogues ?? []).filter((rogue) => seats.includes(rogue));
   }
 
   private send(ws: WebSocket, message: ServerMessage): void {
@@ -234,8 +275,16 @@ export class Room extends DurableObject<Env> {
     for (const ws of this.sockets(leaving)) this.send(ws, message);
   }
 
+  /** Tells every connection who is in the room and what each holds. */
+  private announce(leaving?: WebSocket): void {
+    const players = this.players(leaving);
+    for (const ws of this.sockets(leaving)) {
+      this.send(ws, { type: "presence", players, you: this.player(ws).id });
+    }
+  }
+
   private async presenceChanged(leaving?: WebSocket): Promise<void> {
-    this.broadcast({ type: "presence", players: this.players(leaving) }, leaving);
+    this.announce(leaving);
     await this.publish(leaving);
   }
 
@@ -263,6 +312,7 @@ export class Room extends DurableObject<Env> {
       over: meta.status.over,
       players: this.players(leaving),
       lastPlayed: last ?? meta.created,
+      played: this.length > 0,
     };
     await this.env.LOBBY.getByName("lobby").update(summary);
   }

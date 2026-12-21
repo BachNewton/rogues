@@ -1,0 +1,33 @@
+/* The title screen: the game's name over its two choices, or the list of games to join. */
+
+.r-title {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* Sized as the game menu is, so the list of games reads the same here as any menu's list. */
+.r-title-panel {
+  width: min(460px, calc(100vw - 32px));
+  max-height: max(240px, calc(100vh - 160px));
+  overflow: hidden;
+  padding: 20px 0 8px;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+}
+.r-title-name {
+  margin: 0;
+  padding: 0 12px;
+  font-family: var(--r-font-heading);
+  font-size: 34px;
+  line-height: 1.1;
+}
+.r-title-line {
+  margin: 0;
+  padding: 4px 12px 14px;
+}
+.r-title-panel > .r-menu-head {
+  margin-top: 10px;
+}

@@ -19,27 +19,30 @@ export function useScene(): Scene {
         device: s.device,
         detailMode: s.detailMode,
         viewRogue: s.viewRogue,
+        shownRogue: s.shownRogue,
+        handOver: s.handOver,
         refusal: s.refusal,
         dragging: s.dragging,
       }),
     ),
   );
-  const seat = useOnline((s) => s.seat);
-  const room = useOnline((s) => s.room);
+  const seats = useGame((s) => s.seats);
+  const reached = useOnline((s) => s.room !== null && s.connection === "online");
   const players = useOnline((s) => s.players);
+  const me = useOnline((s) => s.me);
   const online = useMemo(
     () =>
-      room
+      reached
         ? {
             players: players
-              .filter((p) => p.chosen)
-              .map((p): ScenePlayer => ({ name: p.name, seat: p.seat })),
+              .filter((p) => p.chosen && p.id !== me)
+              .map((p): ScenePlayer => ({ name: p.name, seats: p.seats })),
           }
         : null,
-    [room, players],
+    [reached, players, me],
   );
   return useMemo(
-    () => ({ state, lastResult, ui, seat, online }),
-    [state, lastResult, ui, seat, online],
+    () => ({ state, lastResult, ui, seats, online }),
+    [state, lastResult, ui, seats, online],
   );
 }

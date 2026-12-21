@@ -68,7 +68,7 @@ export interface RogueMenuData {
   ability: string;
   /** Each injury in play, with what it does now that it's in play. */
   injuries: { name: string; text: string }[];
-  /** Hotseat: bringing this rogue on screen, with the key that does it in one press ([ or ]), if one does. */
+  /** Bringing this rogue on screen, for one the player holds: with the key that does it in one press ([ or ]), if one does. */
   switchTo: { key: string | null } | null;
   /** Centring the map on the rogue: they're on it. */
   showOnMap: boolean;
@@ -85,7 +85,7 @@ export function rogueMenuActions(menu: RogueMenuData): RogueMenuAction[] {
 }
 
 export function rogueMenuData(
-  { state, ui, online }: Scene,
+  { state, ui, seats }: Scene,
   rogue: RogueId,
   viewed: RogueId | null,
 ): RogueMenuData | null {
@@ -94,10 +94,10 @@ export function rogueMenuData(
   if (!r) return null;
   const def = getRogueDef(r.defId);
   let switchTo: RogueMenuData["switchTo"] = null;
-  if (online === null && r.id !== viewed && canView(state, r.id)) {
+  if (r.id !== viewed && canView(state, seats, r.id)) {
     // As [ and ] step: through the rogues that can come on screen, in seat order.
     const ids = state.rogues
-      .filter((x) => x.id === viewed || canView(state, x.id))
+      .filter((x) => x.id === viewed || canView(state, seats, x.id))
       .map((x) => x.id);
     const from = viewed ? ids.indexOf(viewed) : -1;
     const keyboard = ui.device === "keyboard" || ui.device === "mouse";

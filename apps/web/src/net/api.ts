@@ -1,4 +1,4 @@
-/** The Worker's HTTP API: the list of online games, and hosting one. */
+/** The Worker's HTTP API: the list of games, and making a room for one. */
 import type { HostRequest, HostResponse, RoomSummary } from "@rogues/server/protocol";
 
 export async function listRooms(): Promise<RoomSummary[]> {
@@ -13,7 +13,7 @@ export async function hostRoom(game: HostRequest): Promise<string> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(game),
   });
-  if (!response.ok) throw new Error(`The game couldn't be hosted (${response.status})`);
+  if (!response.ok) throw new Error(`The game couldn't be made (${response.status})`);
   return ((await response.json()) as HostResponse).code;
 }
 

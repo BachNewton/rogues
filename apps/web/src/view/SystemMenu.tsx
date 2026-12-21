@@ -3,9 +3,9 @@ import { useState } from "react";
 import { AI_USE, ART, PEOPLE } from "../credits.ts";
 import { buildReport, downloadReport } from "../report/report.ts";
 import { type ReportKind, useUi } from "../ui/store.ts";
-import { clientAtOpen, runSystemItem, SYSTEM_ITEMS } from "../ui/systemMenu.ts";
+import { clientAtOpen, runSystemItem, systemItems } from "../ui/systemMenu.ts";
 import { HINTS } from "./Hud.tsx";
-import { JoinList, MultiplayerMenu, SeatPicker } from "./OnlineMenu.tsx";
+import { Players } from "./OnlineMenu.tsx";
 
 const KINDS: { id: ReportKind; label: string }[] = [
   { id: "bug", label: "Bug" },
@@ -17,7 +17,7 @@ function MenuList() {
   const cursorVisible = useUi((s) => s.cursorVisible);
   return (
     <>
-      {SYSTEM_ITEMS.map((item, i) => (
+      {systemItems().map((item, i) => (
         <button
           key={item.id}
           type="button"
@@ -130,9 +130,7 @@ const TITLES = {
   menu: "Menu",
   report: "Report a bug or give feedback",
   credits: "Credits",
-  multiplayer: "Multiplayer",
-  join: "Join online game",
-  seat: "Choose seat",
+  players: "Players and seats",
 } as const;
 
 export function SystemMenu() {
@@ -170,12 +168,8 @@ export function SystemMenu() {
             <ReportForm />
           ) : view === "credits" ? (
             <Credits />
-          ) : view === "multiplayer" ? (
-            <MultiplayerMenu />
-          ) : view === "join" ? (
-            <JoinList />
-          ) : view === "seat" ? (
-            <SeatPicker />
+          ) : view === "players" ? (
+            <Players />
           ) : (
             <MenuList />
           )}
