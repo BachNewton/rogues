@@ -4,6 +4,7 @@
  */
 import { newGame } from "../ui/rooms.ts";
 import { useUi } from "../ui/store.ts";
+import { Mark, Wordmark } from "./Brand.tsx";
 import { JoinList } from "./OnlineMenu.tsx";
 
 export const TITLE_ITEMS = [
@@ -27,10 +28,19 @@ export function Title() {
     <main className="r-title">
       {/* The list of games takes its keys natively (Tab, Enter); only Esc reaches the game, to go back. */}
       <div className="r-title-panel r-panel" data-native-keys={view === "join" ? "" : undefined}>
-        <h1 className="r-title-name">Rogues</h1>
+        <div className="r-title-brand">
+          <Mark className="r-title-mark" />
+          <div className="r-title-words">
+            <h1 className="r-title-name">
+              <Wordmark className="r-title-wordmark" />
+            </h1>
+            {view === "menu" && (
+              <p className="r-title-line r-muted">A cooperative heist card game</p>
+            )}
+          </div>
+        </div>
         {view === "menu" ? (
           <>
-            <p className="r-title-line r-muted">A cooperative heist card game</p>
             {TITLE_ITEMS.map((item, i) => (
               <button
                 key={item.id}

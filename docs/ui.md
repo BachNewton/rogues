@@ -503,6 +503,10 @@ each file and how the PNGs are rendered):
 - **Link previews** (`apps/web/public/og.png`, rendered from
   `link-preview.svg`): the mark beside the wordmark and "A cooperative heist
   card game". `apps/web/index.html` names it by the live site's address.
+- **The title screen:** the mark beside the wordmark, with the game's line
+  under it. The wordmark is drawn in the skin's text colour
+  (`apps/web/src/view/Brand.tsx`), so it reads on a light skin as on a dark
+  one; the mark keeps its gold.
 - **The back of every card in a rogue's deck** (`card-back.svg`): one upright
   mark in a frame of its own shape, on a gold lattice. *Planned:* the deck pile
   shows it.
