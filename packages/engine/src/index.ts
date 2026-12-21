@@ -7,6 +7,7 @@ export {
 } from "./cardStates.ts";
 export {
   allCardDefs,
+  allLocationDefs,
   allRogueDefs,
   getCardDef,
   getLocationDef,

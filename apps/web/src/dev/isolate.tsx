@@ -4,8 +4,9 @@
  *   /?render=<Component>&example=<name>   that view, in that example
  *   /?render                              every component and its examples, as links
  *
- * Optional: `&skin=<id>`, `&caption=<text>` (a caption band above the view,
- * inside the frame), `&width=` and `&height=` (a fixed frame, in pixels).
+ * Optional: `&skin=<id>`, `&caption=<text>` (a note across the top of the
+ * window, drawn as dev chrome so it can't be taken for part of the game),
+ * `&width=` and `&height=` (a fixed frame, in pixels).
  *
  * The dev server sends any `/?render` request here (`vite.config.ts`), so the
  * game, its stores and the player's saved game are never loaded. Nothing here
@@ -91,7 +92,6 @@ function Isolated({ component, name }: { component: string; name: string }) {
   }
   const problem = entry.problem(run.scene, example);
   if (problem) return <Problem text={`${component} / ${name}: ${problem}`} />;
-  const caption = params.get("caption");
   const width = px(params.get("width"));
   const height = px(params.get("height"));
   return (
@@ -102,7 +102,6 @@ function Isolated({ component, name }: { component: string; name: string }) {
       data-fixed={width !== undefined || height !== undefined}
       style={{ width, height }}
     >
-      {caption && <div className="r-isolate-caption r-panel">{caption}</div>}
       <div className="r-isolate-subject">{entry.render(run.scene, example)}</div>
     </div>
   );
@@ -112,8 +111,15 @@ function Page() {
   const component = params.get("render") ?? "";
   const example = params.get("example");
   const skin = params.get("skin") ?? DEFAULT_SKIN;
+  const caption = component && example ? params.get("caption") : null;
   return (
     <div className="r-app" data-skin={skinExists(skin) ? skin : DEFAULT_SKIN}>
+      {caption && (
+        <div className="r-isolate-caption">
+          <span className="r-isolate-caption-tag">Note</span>
+          {caption}
+        </div>
+      )}
       <div className="r-isolate">
         {component === "" ? (
           <Index />

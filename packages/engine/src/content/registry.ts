@@ -51,6 +51,10 @@ export function allCardDefs(): CardDef[] {
   return [...PLAYER_CARDS, ...ENCOUNTER_CARDS];
 }
 
+export function allLocationDefs(): LocationDef[] {
+  return [...LOCATIONS];
+}
+
 export function allRogueDefs(): RogueDef[] {
   return [...ROGUES];
 }

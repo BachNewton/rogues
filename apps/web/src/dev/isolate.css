@@ -1,6 +1,7 @@
 /*
  * Dev only: the isolation route's stage. Layout alone: every look comes from
- * the skin's tokens, as in the game.
+ * the skin's tokens, as in the game. The one exception is the caption, which
+ * is dev chrome and must never look like part of the game.
  */
 
 /* The frame is centred on the map's background, sized to its content (or to &width / &height). */
@@ -32,13 +33,40 @@
 .r-isolate-frame[data-peek="right"] {
   padding-right: 260px;
 }
+/*
+ * The caption: a sticky note across the top of the window, above the stage
+ * rather than on it, in colours and type no skin uses, so a screenshot's
+ * caption is never read as part of the game.
+ */
+.r-app:has(> .r-isolate-caption) {
+  display: flex;
+  flex-direction: column;
+}
 .r-isolate-caption {
-  box-sizing: border-box;
-  max-width: 640px;
-  padding: 8px 14px;
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 16px;
+  background: #fff3a8;
+  color: #2b2400;
+  border-bottom: 2px dashed #b39b00;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-size: 14px;
   line-height: 20px;
-  text-align: center;
+}
+.r-isolate-caption-tag {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid #2b2400;
+  border-radius: 3px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.r-isolate-caption + .r-isolate {
+  position: relative;
+  flex: 1;
 }
 /*
  * A still shows every motion at its end: entrances, dice landing, an outcome

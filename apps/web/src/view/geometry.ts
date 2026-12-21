@@ -1,10 +1,10 @@
 /** Where map cells sit in world space, and the camera that views them. */
 import type { CellId } from "@rogues/engine";
 
-export const CELL_W = 168;
-export const CELL_H = 108;
-export const PITCH_X = 232;
-export const PITCH_Y = 150;
+export const CELL_W = 280;
+export const CELL_H = 210;
+export const PITCH_X = 344;
+export const PITCH_Y = 274;
 /** Empty world margin around the map, so edge rooms can be panned to the middle. */
 export const MARGIN = 120;
 

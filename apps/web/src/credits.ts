@@ -26,9 +26,30 @@ export interface ArtCredit {
 export const ART: ArtCredit[] = [
   {
     name: "game-icons.net",
-    what: "Card icons",
+    what: "Card icons and interface glyphs",
     author: "Lorc, Delapouite and Carl Olsen",
     licence: "CC BY 3.0",
     url: "https://game-icons.net",
+  },
+  {
+    name: "Carceri d'invenzione and Vedute di Roma",
+    what: "Room art",
+    author: "Giovanni Battista Piranesi (scans: The Metropolitan Museum of Art)",
+    licence: "Public domain",
+    url: "https://www.metmuseum.org/art/collection/search?q=Piranesi",
+  },
+  {
+    name: "London: A Pilgrimage",
+    what: "Room art",
+    author: "Gustave Doré (scan: Wikimedia Commons)",
+    licence: "Public domain",
+    url: "https://commons.wikimedia.org/wiki/Category:London_by_Gustave_Dor%C3%A9",
+  },
+  {
+    name: "London: A Pilgrimage",
+    what: "Room art",
+    author: "Gustave Doré (scans: Wellcome Collection)",
+    licence: "CC BY 4.0",
+    url: "https://wellcomecollection.org",
   },
 ];

@@ -23,14 +23,36 @@
   --r-selected: #1e2b45;
   --r-room-bg: #1b2129;
   --r-room-border: 1px solid #343d4b;
-  --r-room-down-bg: #141920;
-  --r-room-down-border: 1px dashed #4c5666;
+  --r-room-down-bg: #11151b;
+  --r-room-down-pattern:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1.5px, transparent 1.5px 9px),
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.05) 0 1.5px, transparent 1.5px 9px);
+  --r-room-down-border: 1px solid #2a313c;
+  --r-room-down-ink: #b4bdca;
+  --r-room-art-tint: #5b6678;
+  --r-room-down-art-tint: #262c36;
+  --r-room-scrim: rgba(8, 11, 16, 0.92);
+  --r-room-ink: #e6eaf0;
+  --r-room-muted: #b4bdca;
+  --r-room-text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  --r-room-down-frame: 1px solid rgba(180, 190, 205, 0.22);
+  --r-room-action-bg: rgba(8, 11, 16, 0.55);
+  --r-room-action-edge: rgba(180, 190, 205, 0.35);
+  --r-room-action-ready-bg: rgba(47, 111, 228, 0.32);
+  --r-room-unlocked: #9ba6b5;
+  --r-room-unlocked-opacity: 0.6;
+  --r-lock-badge: #e6eaf0;
+  --r-lock-badge-ink: #0b0e12;
   --r-room-active-border: 2px solid #e6eaf0;
-  --r-room-here-bg: #2f2a1a;
+  --r-room-here-bg: rgba(212, 155, 23, 0.14);
+  --r-room-shadows:
+    inset 0 0 24px 6px rgba(139, 76, 230, 0.65), inset 0 0 0 1px rgba(170, 120, 255, 0.7);
+  --r-room-shadows-ink: #b994ff;
   --r-link: #3a4352;
   --r-lock: #c3cad4;
   --r-enemy-bg: #5d6880;
   --r-enemy-fg: #ffffff;
+  --r-enemy-unique: #d49b17;
   --r-danger: #ef5a4f;
   --r-success: #1f7a43;
   --r-failure: #b3261e;

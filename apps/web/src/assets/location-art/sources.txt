@@ -1,0 +1,18 @@
+Each location side's art: an engraving, cropped to the room's 4:3 shape and saved in grey.
+The skin tints it. One line per file: id, artist, work, plate, where it was scanned, licence.
+
+prison-cell       Piranesi, Carceri d'invenzione (c. 1749-50), The Pier with Chains. The Met 362799, public domain.
+passage-back      Piranesi, Carceri d'invenzione, The Gothic Arch. The Met 362798, public domain.
+front-office-back Piranesi, Carceri d'invenzione, The Pier with a Lamp. The Met 362463, public domain.
+barracks-back     Piranesi, Carceri d'invenzione, The Smoking Fire. The Met 362795, public domain.
+cell-block-a      Doré, London: A Pilgrimage (1872), Newgate: Exercise Yard, engraved by Héliodore Pisan. Wikimedia Commons, public domain.
+cell-block-gate   Piranesi, Carceri d'invenzione, The Round Tower. The Met 337725, public domain.
+barlos-cell       Piranesi, Carceri d'invenzione, Prisoners on a Projecting Platform. The Met 362671, public domain.
+holding-cells     Piranesi, Carceri d'invenzione, The Well. The Met 362670, public domain.
+front-office      Piranesi, Carceri d'invenzione, The Staircase with Trophies. The Met 362676, public domain.
+barracks          Doré, London: A Pilgrimage, an opium den in the East End. Wellcome Collection L0000880, CC BY 4.0.
+escape            Piranesi, Vedute di Roma, The Arch of Septimius Severus. The Met 363417, public domain.
+empty-hall        Piranesi, Carceri d'invenzione, The Grand Piazza. The Met 362794, public domain.
+patrol-route      Doré, London: A Pilgrimage, Harrow Alley, Houndsditch. Wellcome Collection L0000879, CC BY 4.0.
+trapped-hallway   Piranesi, Carceri d'invenzione, The Giant Wheel. The Met 362675, public domain.
+sudden-portcullis Piranesi, Carceri d'invenzione, The Drawbridge. The Met 337060, public domain.
