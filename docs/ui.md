@@ -88,9 +88,10 @@ decides a rule itself.
 
 ## Screen layout
 
-The layout is designed for a desktop landscape screen first. The phone layouts
-below are kept working but aren't being developed for now. If the game supports
-phones, it will support them held upright too.
+The layout is for a desktop landscape screen. Phones aren't supported: they
+aren't the priority, though the game should support them one day, held upright
+too. The phone layouts below are left as they were, and are neither checked
+nor developed.
 
 The portrait layout is for touch screens held upright (`orientation: portrait`
 and `pointer: coarse`). A desktop window that is narrower than it is tall keeps

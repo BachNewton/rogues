@@ -1,4 +1,4 @@
-/* Phones and tablets: the portrait and short-landscape layouts, which adjust many parts at once. They are kept working, not developed. */
+/* Phones and tablets: the portrait and short-landscape layouts, which adjust many parts at once. Phones aren't supported, though they should be one day: these rules are left as they were, neither checked nor developed. */
 
 /*
  * ── Portrait phones and tablets: the strip scrolls sideways, the "now" box
