@@ -1175,3 +1175,39 @@ requirement of the design: cards and the two-colour rogue tokens all use them.
   The Menu stays a button: it's about the program, not the game. Each object needs
   to show it can be used (hover, focus, a tooltip), and keyboard and gamepad keep a
   direct key for each.
+
+- **A gold accent, and class colours that stay clear of it.** The accent (focus
+  rings, the main button, a ticked box, the glow on a ready card) is a blue,
+  `#2f6fe4`, that is nearly the Mastermind's `#2f62c8`. The brand's gold,
+  `#d49b17`, would tie the game to its title screen, but it is exactly the
+  Grifter's colour. Measured as distance in OKLab, where the two closest class
+  colours are 0.15 apart and anything under that reads as one colour when a ring
+  sits round a card's edge: the blue is 0.05 from Mastermind, and the gold 0.00
+  from Grifter. The options are drawn on the
+  [Rogues palette and accent options](https://claude.ai/artifact/NKXE2VMEHaFgH2FKpWV8T9)
+  canvas.
+  - **The proposal:** the accent becomes the brand's gold, and the classes
+    become four jewels: Mastermind sapphire `#1e55a4`, Brute ruby `#c52d1f`,
+    Burglar jade `#46cdb7`, Grifter amethyst `#ac77fa`, with neutral steel
+    `#80878f`. They came from searching for the set whose closest pair is
+    furthest apart, counting the gold and the neutral, for full colour vision
+    and for both common kinds of red-green colour blindness. Every pair is at
+    least 0.19 apart, and 0.14 for a red-green colour-blind player, to whom
+    Brute and Burglar are 0.05 apart with the colours as they are.
+  - **What goes with a gold accent:** gold only at full strength, as a line, a
+    ring or a solid fill. Thinned over the dark slate it turns brown, so a
+    selected or hovered thing is lighter slate with a gold ring, never a gold
+    tint, and a ready card has a crisp ring, not a glow. Gold then means one
+    thing, "act here": the room a rogue stands in becomes lighter slate with
+    its bone edge, and a unique enemy gets a double bone ring.
+  - **What it costs:** Burglar leaving green and Grifter leaving gold are the
+    designer's calls, and change the printed cards. Amethyst is 0.11 from
+    Grasping Shadows' purple; one is a card's edge and the other a haze on a
+    room, so they never sit side by side. Ruby is 0.12 from the danger red, as
+    Brute's red is, so low health would want a lighter colour. To a red-green
+    colour-blind player Mastermind and Grifter are both blue, told apart by
+    brightness.
+  - **If the class colours can't move:** a bone accent, `#e6eaf0`, is at least
+    0.26 from every class colour and changes none of them, with gold kept for
+    the brand. Moving only Grifter, to a clear yellow, reaches 0.18 from the
+    gold, but it is then yellow, not gold.
