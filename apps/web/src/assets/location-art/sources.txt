@@ -1,5 +1,5 @@
 Each location side's art: an engraving, cropped to the room's 4:3 shape and saved in grey.
-The skin tints it. One line per file: id, artist, work, plate, where it was scanned, licence.
+The game's look tints it. One line per file: id, artist, work, plate, where it was scanned, licence.
 
 prison-cell       Piranesi, Carceri d'invenzione (c. 1749-50), The Pier with Chains. The Met 362799, public domain.
 passage-back      Piranesi, Carceri d'invenzione, The Gothic Arch. The Met 362798, public domain.

@@ -3,7 +3,6 @@ import { allCardDefs, type DebugChange } from "@rogues/engine";
 import { useState } from "react";
 import { buildLabel } from "../build.ts";
 import { useGame } from "../game/store.ts";
-import { SKINS } from "../skins/index.ts";
 import { useUi } from "../ui/store.ts";
 
 function num(value: string, fallback = 0): number {
@@ -13,7 +12,6 @@ function num(value: string, fallback = 0): number {
 
 export function DebugPanel() {
   const open = useUi((s) => s.debugOpen);
-  const skin = useUi((s) => s.skin);
   const detailMode = useUi((s) => s.detailMode);
   const state = useGame((s) => s.state);
   const error = useGame((s) => s.error);
@@ -225,20 +223,6 @@ export function DebugPanel() {
         <button type="button" className="r-button" onClick={() => useUi.getState().toggleLog()}>
           Log <span className="r-key">L</span>
         </button>
-      </div>
-      <div className="r-field">
-        <span>Skin</span>
-        <select
-          aria-label="Skin"
-          value={skin}
-          onChange={(e) => useUi.getState().setSkin(e.target.value)}
-        >
-          {SKINS.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
       </div>
       <label className="r-field r-check">
         <input

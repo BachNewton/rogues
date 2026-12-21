@@ -26,7 +26,7 @@ How the digital prototype is built. The rules it implements are in
 | Language | **TypeScript** everywhere, strict mode |
 | Runtime / packages | **Node 24**, **pnpm** workspaces |
 | Rules engine | Our own pure-TypeScript package, with no UI or network code |
-| Client | **React** + **Vite**, styled by swappable skins over one base stylesheet (see [ui.md](ui.md#skins)) |
+| Client | **React** + **Vite**, styled in two layers, layout and the look (see [ui.md](ui.md#styles)) |
 | Client state | **Zustand**: one store for the game (the engine Game, which lives in its room and is never saved on the device), one for UI state (menus, cursor, the rogue on screen, the map's camera at rest; while the map moves its camera lives in a controller outside React, `ui/camera.ts`, see [ui.md](ui.md#screen-layout)), one for the room (its code, the seats this tab holds, who's connected) |
 | Tests | **Vitest** for the engine; **Playwright** for a few end-to-end smoke tests once the UI exists |
 | Lint / format | **Biome** |
@@ -237,7 +237,7 @@ report is one JSON file:
 ```json
 {
   "format": "rogues-report",
-  "version": 1,
+  "version": 2,
   "kind": "bug",
   "text": "Lydia's gear went to 0 after Hidden Cache.",
   "filedAt": "2026-12-20T15:42:53.001Z",
@@ -247,7 +247,7 @@ report is one JSON file:
     "commands": [{ "type": "choose", "player": "spider", "option": "pickLock:B1" }]
   },
   "client": {
-    "skin": "clean-dark", "device": "mouse", "viewport": { "width": 1440, "height": 900 },
+    "device": "mouse", "viewport": { "width": 1440, "height": 900 },
     "userAgent": "…", "camera": { "x": 552, "y": 631, "zoom": 0.7 },
     "cursor": { "zone": "map", "cell": "B1" }, "cursorVisible": false,
     "open": { "menu": null, "prompt": null, "debug": false, "log": false, "gameOver": false },
@@ -323,7 +323,7 @@ callbacks.
 
 In `pnpm dev`, **`http://localhost:5173/?render=<Component>&example=<name>`**
 draws one view alone in a named example state, centred on the map's background,
-with optional `&skin=`, `&caption=`, `&width=` and `&height=`; `/?render` lists
+with optional `&caption=`, `&width=` and `&height=`; `/?render` lists
 them all. Each example (`apps/web/src/dev/examples.ts`) is a setup plus commands
 run through the engine, never a hand-written state, and a test runs every one of
 them. The route never loads the game, so no room is made or joined, and nothing

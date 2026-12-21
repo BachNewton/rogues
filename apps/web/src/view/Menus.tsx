@@ -37,7 +37,7 @@ export function OptionRow({ option, index }: { option: Option; index: number }) 
 }
 
 /** Beside the location, kept on screen: a menu taller than the room below it scrolls. */
-/** A menu's width, as `.r-menu` sets it in the skin layer. */
+/** A menu's width, as `.r-menu` sets it in the stylesheets. */
 const MENU_W = 340;
 
 function place(x: number, y: number, viewport: { width: number; height: number }) {

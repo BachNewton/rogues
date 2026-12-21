@@ -1,7 +1,7 @@
 /*
- * Layout and structure for every skin. Uses only --r-* tokens for looks; skins
- * set the tokens and may restyle the r-* parts. State is carried by data-*
- * attributes so skins can target it without new class names.
+ * Layout and structure. Uses only --r-* tokens for looks; look.css sets the
+ * tokens and how each r-* part looks. State is carried by data-* attributes,
+ * so a look can be given to a state without new class names.
  */
 
 /* One file per part of the UI, in cascade order: where two rules tie, the later file wins. */

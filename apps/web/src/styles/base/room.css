@@ -97,7 +97,7 @@
 }
 
 /*
- * The room's face: its card's art in grey, tinted by the skin, under darkened
+ * The room's face: its card's art in grey, tinted by the look, under darkened
  * top and bottom edges for the text. Face down it's the back's art, darker,
  * with a pattern and an inset frame like a card back.
  */
@@ -108,7 +108,7 @@
   border-radius: inherit;
   overflow: hidden;
   pointer-events: none;
-  /* The skin's tint: the grey art multiplies onto it, so paper takes the tint's colour and ink stays dark. */
+  /* The look's tint: the grey art multiplies onto it, so paper takes the tint's colour and ink stays dark. */
   background: var(--r-room-art-tint);
 }
 .r-room[data-shown="down"] .r-room-face {

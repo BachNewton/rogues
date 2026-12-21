@@ -248,7 +248,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
   };
 }
 
-/** How many full-size tokens fit in a room's row (the room's width in `skins/base/room.css`). */
+/** How many full-size tokens fit in a room's row (the room's width in `styles/base/room.css`). */
 const FULL_ROW = 7;
 
 /**
