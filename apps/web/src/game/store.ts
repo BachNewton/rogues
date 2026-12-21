@@ -41,7 +41,7 @@ export interface GameStore {
    * clear it.
    */
   lastResult: LastResult | null;
-  /** Puts away the last test's result (the panel's Done): the Resolution panel goes, and the log keeps it. */
+  /** Puts away the last test's result (its Done): the "now" box goes back to the turn, and the log keeps it. */
   dismissResult(): void;
   choose(option: Option): void;
   debug(change: DebugChange): void;

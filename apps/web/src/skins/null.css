@@ -80,7 +80,6 @@
 }
 
 /* Flat class fills for the art, rather than a lit gradient. */
-[data-skin="null"] .r-face-art,
-[data-skin="null"] .r-face[data-size="tile"] .r-face-art {
+[data-skin="null"] .r-face-art {
   background: var(--r-k);
 }

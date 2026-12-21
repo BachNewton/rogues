@@ -1,9 +1,10 @@
 /**
- * The log: everything that has happened, for a player who missed something or
- * wants the detail. A button under the Alarm opens it as a panel that slides
- * in from the right edge, over the map's right strip and nothing else, and it
- * can stay open while the game is played. Pure views: they draw only their
- * props, which `logData` derives from the game (`game/log.ts`).
+ * What came before, under the "now" box in the same column: the newest lines
+ * of the log, newest first. Its heading opens it, in place, into the whole
+ * log, for a player who missed something or wants the detail: every round,
+ * with its phases and turns, oldest first; and closes it again. It can stay
+ * open while the game is played. A pure view: it draws only its props, which
+ * `logData` derives from the game (`game/log.ts`).
  */
 import type { GameState } from "@rogues/engine";
 import { rogueById } from "../game/describe.ts";
@@ -31,13 +32,17 @@ export interface LogSectionData {
 
 export interface LogData {
   rounds: { key: string; title: string; sections: LogSectionData[] }[];
+  /** The newest lines, newest first: what shows while the log is closed. */
+  recent: LogLine[];
 }
 
-export const EMPTY_LOG: LogData = { rounds: [] };
+/** How many of the newest lines are offered while the log is closed; the column shows as many as fit whole. */
+const RECENT = 12;
 
 export function logData(state: GameState): LogData {
+  const rounds = logRounds(state);
   return {
-    rounds: logRounds(state).map((round) => ({
+    rounds: rounds.map((round) => ({
       key: round.key,
       title: round.title,
       sections: round.sections.map((s) => ({
@@ -47,31 +52,11 @@ export function logData(state: GameState): LogData {
         lines: s.lines,
       })),
     })),
+    recent: rounds
+      .flatMap((r) => r.sections.flatMap((s) => s.lines))
+      .slice(-RECENT)
+      .reverse(),
   };
-}
-
-/** The button that opens the log, and closes it again: at the top right, under the Alarm. */
-export function LogButtonView({
-  open,
-  hint,
-  onPress,
-}: {
-  open: boolean;
-  hint: string | null;
-  onPress?: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className="r-button r-panel r-log-button"
-      data-open={open}
-      aria-expanded={open}
-      onClick={() => onPress?.()}
-    >
-      Log
-      {hint && <span className="r-key">{hint}</span>}
-    </button>
-  );
 }
 
 function Line({ line, fresh }: { line: LogLine; fresh: boolean }) {
@@ -95,62 +80,74 @@ function Line({ line, fresh }: { line: LogLine; fresh: boolean }) {
 }
 
 /**
- * The panel. Its title never scrolls; the rounds do, oldest first, each round's
- * heading staying in view while its lines pass under it. Closed, it's slid
- * off the right edge and takes no input.
+ * Closed, the newest lines, newest first, as many as fit whole. Open, the
+ * whole log in the same place: its heading never scrolls; the rounds do,
+ * oldest first, each round's heading staying in view while its lines pass
+ * under it.
  */
 export function LogView({
   log,
   open,
+  hint,
   freshFrom = Number.POSITIVE_INFINITY,
   scrollRef,
   onScroll,
-  onSlid,
+  onToggle,
 }: {
   log: LogData;
   open: boolean;
-  /** Lines from this place in the engine's log on arrived while it was open: highlighted briefly. */
+  /** The key or button that opens and closes it. */
+  hint: string | null;
+  /** Lines from this place in the engine's log on are news: highlighted briefly as they arrive. */
   freshFrom?: number;
   scrollRef?: React.RefObject<HTMLDivElement | null>;
   onScroll?: () => void;
-  /** It finished sliding in or out. */
-  onSlid?: () => void;
+  onToggle?: () => void;
 }) {
   return (
-    <aside
-      className="r-log r-panel"
-      data-open={open}
-      aria-label="Log"
-      inert={!open}
-      onTransitionEnd={(e) => {
-        if (e.target === e.currentTarget && e.propertyName === "transform") onSlid?.();
-      }}
-    >
-      <h2 className="r-log-title">Log</h2>
-      <div className="r-log-scroll" ref={scrollRef} onScroll={onScroll}>
-        {log.rounds.map((round) => (
-          <section key={round.key} className="r-log-round">
-            <h3 className="r-log-round-title">{round.title}</h3>
-            {round.sections.map((s) => (
-              <div key={s.key} className="r-log-section">
-                {s.who ? (
-                  <h4 className="r-log-section-title">
-                    <RogueName who={s.who} />
-                    's turn
-                  </h4>
-                ) : (
-                  s.title && <h4 className="r-log-section-title">{s.title}</h4>
-                )}
-                <ul className="r-log-lines">
-                  {s.lines.map((line) => (
-                    <Line key={line.index} line={line} fresh={line.index >= freshFrom} />
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </section>
-        ))}
-      </div>
-    </aside>
+    <section className="r-log" data-open={open} aria-label="Log">
+      <button
+        type="button"
+        className="r-log-head"
+        aria-expanded={open}
+        title={open ? "Show only the newest lines" : "Open the whole log"}
+        onClick={() => onToggle?.()}
+      >
+        <span className="r-log-title">{open ? "Log" : "Before"}</span>
+        {hint && <span className="r-key">{hint}</span>}
+      </button>
+      {open ? (
+        <div className="r-log-scroll r-panel" ref={scrollRef} onScroll={onScroll}>
+          {log.rounds.map((round) => (
+            <section key={round.key} className="r-log-round">
+              <h3 className="r-log-round-title">{round.title}</h3>
+              {round.sections.map((s) => (
+                <div key={s.key} className="r-log-section">
+                  {s.who ? (
+                    <h4 className="r-log-section-title">
+                      <RogueName who={s.who} />
+                      's turn
+                    </h4>
+                  ) : (
+                    s.title && <h4 className="r-log-section-title">{s.title}</h4>
+                  )}
+                  <ul className="r-log-lines">
+                    {s.lines.map((line) => (
+                      <Line key={line.index} line={line} fresh={line.index >= freshFrom} />
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </section>
+          ))}
+        </div>
+      ) : (
+        <ol className="r-log-recent">
+          {log.recent.map((line) => (
+            <Line key={line.index} line={line} fresh={line.index >= freshFrom} />
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }

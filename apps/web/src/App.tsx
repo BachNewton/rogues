@@ -10,7 +10,6 @@ import { MapView } from "./view/MapView.tsx";
 import { ContextMenu } from "./view/Menus.tsx";
 import { OnlineBanner } from "./view/OnlineBanner.tsx";
 import { ReportBanner } from "./view/ReportBanner.tsx";
-import { ResolutionPanel } from "./view/ResolutionPanel.tsx";
 import { SystemMenu } from "./view/SystemMenu.tsx";
 import { Title } from "./view/Title.tsx";
 
@@ -28,7 +27,6 @@ export function App() {
         <>
           <MapView />
           <Hud />
-          <ResolutionPanel />
           <ContextMenu />
           <GameOver />
           <DebugPanel />

@@ -1,76 +1,46 @@
-/* Phones and tablets: the portrait and short-landscape layouts, which adjust many parts at once. */
+/* Phones and tablets: the portrait and short-landscape layouts, which adjust many parts at once. They are kept working, not developed. */
 
 /*
- * ── Portrait phones and tablets: HUD stacks top and bottom, menus become
- * bottom sheets. Touch only: a desktop window narrower than it is tall keeps
- * the desktop layout. ─────────────────────────────────────────────────────
+ * ── Portrait phones and tablets: the strip scrolls sideways, the "now" box
+ * sits under it at the right, and menus become bottom sheets. Touch only: a
+ * desktop window narrower than it is tall keeps the desktop layout. ─────────
  */
 
 @media (orientation: portrait) and (pointer: coarse) {
   .r-app {
-    --r-band: 214px;
+    --r-strip-h: 66px;
+    --r-now-w: min(300px, 100vw - 2 * var(--r-edge));
+    --r-now-h: 248px;
     --r-card-max: 84px;
-    --r-card-min: 64px;
-    --r-status-h: 44px;
-    --r-frame-h: 40px;
+    --r-card-min: 60px;
+    --r-look-w: 40px;
   }
-  .r-topleft {
-    right: var(--r-edge);
-    align-items: stretch;
+  .r-strip {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
-  .r-status {
-    width: auto;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 12px;
+  .r-step-slot {
+    flex: none;
+    width: 190px;
   }
-  .r-alarm {
-    top: 64px;
-    left: var(--r-edge);
-    right: auto;
+  /* The log has no room closed; opened, it takes what's left of the column. */
+  .r-log[data-open="false"] {
+    flex: none;
   }
-  /* The log's button sits beside the Alarm, and its panel comes in over the party. */
-  .r-log-button {
-    top: calc(64px + (var(--r-alarm-h) - var(--r-log-button-h)) / 2);
-  }
-  .r-log {
-    z-index: 19;
-    top: 130px;
-    bottom: calc(var(--r-band) + 12px);
-  }
-  .r-party {
-    top: 130px;
-    bottom: auto;
-    left: auto;
-    right: var(--r-edge);
-    width: var(--r-right-w);
-  }
-  .r-corner {
-    width: auto;
-    right: var(--r-edge);
-  }
-  .r-hand {
-    bottom: 64px;
-    height: calc(var(--r-band) - 68px);
-  }
-  .r-resolution {
-    z-index: 21;
-    width: min(var(--r-res-w), 100vw - 2 * var(--r-edge));
-    height: auto;
-  }
-  .r-hand .r-face-type {
+  .r-log[data-open="false"] > .r-log-recent {
     display: none;
   }
-  .r-controls {
-    left: var(--r-edge);
-    bottom: 12px;
-    width: auto;
-    flex-direction: row;
-    justify-content: flex-end;
+  .r-row .r-face-type {
+    display: none;
+  }
+  .r-viewer {
+    right: var(--r-edge);
+    z-index: 21;
   }
   .r-report-banner {
-    top: 118px;
+    top: calc(var(--r-strip-h) + 8px);
     width: min(340px, 55vw);
     max-height: calc(100vh - 420px);
   }
@@ -85,92 +55,70 @@
     /* biome-ignore lint/complexity/noImportantStyles: overrides the menu's inline placement */
     max-height: 60vh !important;
   }
-  .r-menu[data-kind="card"] {
-    bottom: 0;
+  .r-rogue-menu {
+    position: fixed;
+    z-index: 22;
   }
 }
 
 /*
- * Short landscape screens (phones): a compact HUD. The hand sits between the
- * left column (beside it, not above) and the control column; the other rogues
- * move to the top right.
+ * Short landscape screens (phones): a compact HUD. The strip is lower, the
+ * "now" box narrower and as tall as the window leaves it, and cards show only
+ * their art, cost and name.
  */
 @media (orientation: landscape) and (max-height: 500px) {
   .r-app {
-    --r-band: 144px;
-    --r-hand-l: calc(var(--r-edge) + 208px);
-    --r-hand-r: calc(var(--r-edge) + 124px);
+    --r-strip-h: 58px;
+    --r-now-w: 264px;
+    --r-now-h: 100%;
+    --r-stage-w: 60px;
     --r-card-max: 72px;
-    --r-card-min: 60px;
-    --r-left-w: 200px;
-    --r-right-w: 116px;
-    --r-frame-h: 40px;
-    --r-status-h: 42px;
+    --r-card-min: 56px;
+    --r-look-w: 40px;
   }
-  .r-topleft,
-  .r-alarm {
-    top: 8px;
+  .r-strip {
+    padding-top: 5px;
+    padding-bottom: 5px;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
-  .r-status,
-  .r-alarm {
-    padding: 4px 8px;
-    font-size: 12px;
+  .r-round-n {
+    font-size: 18px;
+  }
+  .r-step {
+    padding: 2px 8px;
     gap: 2px;
   }
-  /* The log's button sits left of the Alarm, and its panel comes in over the party. */
-  .r-log-button {
-    top: 8px;
-    right: calc(var(--r-edge) + 200px);
+  .r-step-note {
+    display: none;
   }
+  .r-threat-head > .r-step-note {
+    display: inline;
+  }
+  .r-side {
+    top: calc(var(--r-strip-h) + 6px);
+    bottom: calc(var(--r-band) + 6px);
+  }
+  /* No room for the log under the box. */
   .r-log {
-    z-index: 19;
-    top: 58px;
-    bottom: calc(var(--r-band) + 8px);
-  }
-  .r-seg {
-    width: 5px;
-    height: 9px;
-  }
-  .r-party {
-    top: 58px;
-    bottom: auto;
-    left: auto;
-    right: var(--r-edge);
-    width: 200px;
-    gap: 4px;
-    font-size: 12px;
-  }
-  .r-frame {
-    padding: 0 8px;
-    gap: 3px;
-  }
-  .r-corner {
-    bottom: 8px;
-  }
-  .r-rogue-menu {
-    left: auto;
-    right: calc(var(--r-edge) + 208px);
-  }
-  .r-controls {
-    bottom: 8px;
-    gap: 6px;
-  }
-  .r-resolution {
-    width: min(var(--r-res-w), 100vw - 2 * var(--r-edge));
-    height: auto;
+    display: none;
   }
   .r-key {
     display: none;
   }
-  .r-hand .r-face-type {
+  .r-row .r-face-type {
+    display: none;
+  }
+  .r-row-label {
     display: none;
   }
   .r-menu[data-kind="card"] {
     bottom: 8px;
-    max-height: calc(100vh - 16px);
+    /* biome-ignore lint/complexity/noImportantStyles: overrides the menu's inline height */
+    max-height: calc(100vh - 16px) !important;
   }
   .r-report-banner {
-    top: 58px;
+    top: calc(var(--r-strip-h) + 6px);
     max-height: calc(100vh - 140px);
   }
 }

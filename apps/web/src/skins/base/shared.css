@@ -36,9 +36,9 @@
 }
 .r-rogue-token[data-size="stage"] {
   flex: none;
-  width: 96px;
-  height: 96px;
-  font-size: 40px;
+  width: 52px;
+  height: 52px;
+  font-size: 22px;
 }
 .r-rogue-token[data-size="thumb"] {
   flex: none;
@@ -74,6 +74,17 @@
 .r-button:focus-visible {
   outline: 3px solid var(--r-focus);
   outline-offset: 2px;
+}
+
+/* A control that can't be used now stays in its place, dimmed, with its key. */
+.r-button:disabled,
+.r-button[aria-disabled="true"] {
+  cursor: default;
+  color: var(--r-muted);
+}
+.r-button:disabled:hover,
+.r-button[aria-disabled="true"]:hover {
+  background: var(--r-panel-bg);
 }
 
 .r-key {

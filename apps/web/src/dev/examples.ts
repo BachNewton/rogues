@@ -35,7 +35,7 @@ export interface Example {
   ui?: Partial<SceneUi> | ((state: GameState) => Partial<SceneUi>);
   /** For a Room: which room. */
   cell?: CellId;
-  /** For the hand and the left column: whose. Unset, the rogue on screen. */
+  /** For the band, the piles and a pile's list: whose. Unset, the rogue on screen. */
   rogue?: RogueId;
   /**
    * The game's room: the rogues this player holds (none: watching) and who
@@ -276,7 +276,7 @@ function cursorOnHand(rogue: RogueId, defId: string) {
   };
 }
 
-/** The keyboard cursor on a card on a rogue's table. */
+/** The keyboard cursor on one of a rogue's cards in play. */
 function cursorOnTable(rogue: RogueId, defId: string) {
   return (state: GameState): Partial<SceneUi> => {
     const r = state.rogues.find((x) => x.id === rogue);
@@ -581,9 +581,60 @@ const ROOM: Example[] = [
   },
 ];
 
-// ── Resolution panel ─────────────────────────────────────────────────────────
+// ── The "now" box ────────────────────────────────────────────────────────────
 
-const RESOLUTION: Example[] = [
+const NOW: Example[] = [
+  {
+    name: "turn",
+    about: "Nothing waiting: Spider's turn, with End turn",
+    setup: quiet(),
+    steps: [],
+  },
+  {
+    name: "turn-actions-spent",
+    about: "Spider's turn with two actions spent",
+    setup: quiet(),
+    steps: [choose("spider", "draw"), choose("spider", "draw")],
+  },
+  {
+    name: "turn-enemy-here",
+    about: "Spider's turn with a guard in his room: why it matters, from the engine",
+    setup: quiet(),
+    steps: [debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" })],
+  },
+  {
+    name: "turn-not-yours",
+    about: "Holding Lydia while Spider acts: what's happening, with nothing to press",
+    setup: quiet(),
+    steps: [],
+    online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
+  },
+  {
+    name: "damage-window",
+    about: "A guard's attack on Spider, with Dodge to answer it: what the damage would leave",
+    setup: quiet(),
+    steps: [
+      ...give("spider", "dodge"),
+      debug({ op: "setGear", rogue: "spider", value: 5 }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      ...endRound(["spider", "lydia"]),
+    ],
+  },
+  {
+    name: "enemy-drawn",
+    about: "An Imperial Guard drawn as an encounter: what it does, and where it appears",
+    setup: quiet({ encounters: ["imperial-guard", "imperial-official"] }),
+    steps: [...give("spider", "not-today"), ...endRound(["spider", "lydia"])],
+  },
+  {
+    name: "attack",
+    about: "An attack waiting for its roll: what a success does to the guard",
+    setup: quiet(),
+    steps: [
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      (game) => pendingOption(game, "spider", "attack", (o) => o.kind === "attack"),
+    ],
+  },
   {
     name: "test",
     about: "A lock pick waiting for its roll, nothing to boost it",
@@ -592,7 +643,7 @@ const RESOLUTION: Example[] = [
   },
   {
     name: "test-boosted",
-    about: "Skillful added as a boost; the Good Luck Charm on the table lit",
+    about: "Skillful added as a boost, with the Good Luck Charm in play",
     setup: quiet(),
     steps: [
       ...give("spider", "good-luck-charm", "skillful"),
@@ -688,7 +739,7 @@ const RESOLUTION: Example[] = [
   },
   {
     name: "falo-offered",
-    about: "Falo's test: his own ability lights his sheet",
+    about: "Falo's test, which his own ability can boost",
     setup: quiet({ rogues: ["falo", "spider"] }),
     steps: [choose("falo", "pickLock:B1")],
   },
@@ -816,9 +867,9 @@ const RESOLUTION: Example[] = [
   },
 ];
 
-// ── Hand ─────────────────────────────────────────────────────────────────────
+// ── The band: cards in play and in hand ──────────────────────────────────────
 
-const HAND: Example[] = [
+const BAND: Example[] = [
   {
     name: "ready",
     about: "Spider's opening hand on his turn: every card ready",
@@ -897,17 +948,6 @@ const HAND: Example[] = [
     steps: give("spider", "first-aid"),
     ui: (state) => ({ ...cursorOnHand("spider", "first-aid")(state), detailMode: true }),
   },
-];
-
-// ── The left column: table and sheet ─────────────────────────────────────────
-
-const CORNER: Example[] = [
-  {
-    name: "empty",
-    about: "Nothing in play",
-    setup: quiet(),
-    steps: [],
-  },
   {
     name: "item-ready",
     about: "An item whose ability can be used now: Lockpicks on the turn",
@@ -930,7 +970,7 @@ const CORNER: Example[] = [
   },
   {
     name: "four-items",
-    about: "Four cards in play: full tiles (his turn over, so they wait)",
+    about: "Four cards in play and the rest in hand",
     setup: quiet(),
     steps: [
       debug({ op: "setGear", rogue: "spider", value: 20 }),
@@ -942,14 +982,10 @@ const CORNER: Example[] = [
     rogue: "spider",
   },
   {
-    name: "many-items",
-    about: "More than four in play: art and uses alone",
+    name: "injury",
+    about: "Sprained Ankle in play beside an item",
     setup: quiet(),
     steps: [
-      debug({ op: "setGear", rogue: "spider", value: 20 }),
-      play("spider", "crowbar"),
-      play("spider", "rusty-sword"),
-      play("spider", "shiv"),
       play("spider", "lockpicks"),
       debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" }),
     ],
@@ -957,50 +993,125 @@ const CORNER: Example[] = [
   },
   {
     name: "falo-ability",
-    about: "Falo's ability tile lit: it can boost his test",
+    about: "Falo's ability among his cards in play, lit: it can boost his test",
     setup: quiet({ rogues: ["falo", "spider"] }),
     steps: [choose("falo", "pickLock:B1")],
   },
   {
-    name: "hidden",
-    about: "A hidden, wounded rogue",
+    name: "crowded",
+    about: "Extreme: four in play and a hand of fourteen, so the cards shrink and overlap",
     setup: quiet(),
     steps: [
-      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
-      debug({ op: "forceDice", values: [6, 6] }),
-      debug({ op: "setHealth", rogue: "spider", value: 3 }),
-      choose("spider", "hide"),
-      roll,
+      debug({ op: "setGear", rogue: "spider", value: 20 }),
+      play("spider", "crowbar"),
+      play("spider", "rusty-sword"),
+      play("spider", "shiv"),
+      play("spider", "lockpicks"),
+      ...give(
+        "spider",
+        "all-according-to-plan",
+        "good-luck-charm",
+        "silent-boots",
+        "brute-force",
+        "first-aid",
+        "finesse",
+        "not-today",
+        "skillful",
+        "masterstroke",
+        "dodge",
+        "quick",
+        "spycraft",
+      ),
     ],
   },
-];
-
-// ── Status, Alarm, the log, the party ─────────────────────────────────────
-
-const STATUS: Example[] = [
-  { name: "turn", about: "Round 1, the rogues' turns", setup: quiet(), steps: [] },
-];
-
-const ALARM: Example[] = [
-  { name: "calm", about: "Alarm 0", setup: quiet(), steps: [] },
   {
-    name: "rising",
-    about: "Alarm 7",
+    name: "deck-cursor",
+    about: "The cursor on the deck on Spider's turn: it says what pressing it does",
     setup: quiet(),
-    steps: [debug({ op: "setAlarm", value: 7 })],
-  },
-  {
-    name: "past-threshold",
-    about: "Alarm 12, past the first threshold",
-    setup: quiet(),
-    steps: [debug({ op: "setAlarm", value: 12 })],
+    steps: [],
+    ui: { cursor: { zone: "pile", pile: "deck" }, cursorVisible: true, device: "keyboard" },
   },
 ];
+
+// ── The piles, and a pile's list ─────────────────────────────────────────────
+
+/** Puts four of Spider's cards in his discard pile. */
+const SOME_DISCARDS: Step[] = ["crowbar", "shiv", "hidden-cache", "chokehold"].map((defId) =>
+  debug({ op: "discardCard", rogue: "spider", defId }),
+);
+
+const PILES: Example[] = [
+  {
+    name: "start",
+    about: "Spider's turn: the deck can be drawn from, and nothing is discarded yet",
+    setup: quiet(),
+    steps: [],
+  },
+  {
+    name: "discards",
+    about: "Four cards in the discard pile",
+    setup: quiet(),
+    steps: SOME_DISCARDS,
+  },
+  {
+    name: "deck-cursor",
+    about: 'The cursor on the deck: "Draw · 1 action"',
+    setup: quiet(),
+    steps: [],
+    ui: { cursor: { zone: "pile", pile: "deck" }, cursorVisible: true, device: "keyboard" },
+  },
+  {
+    name: "look-cursor",
+    about: "The cursor on the deck's Look tab",
+    setup: quiet(),
+    steps: [],
+    ui: { cursor: { zone: "look" }, cursorVisible: true, device: "keyboard" },
+  },
+  {
+    name: "no-draw",
+    about: "While a test waits, the deck can't be drawn from: pressing it does nothing",
+    setup: quiet(),
+    steps: [choose("spider", "pickLock:B1")],
+  },
+  {
+    name: "not-held",
+    about: "Watching Spider, whom Alex plays: his deck has no Look tab",
+    setup: quiet(),
+    steps: SOME_DISCARDS,
+    online: { seats: [], players: [{ name: "Alex", seats: ["spider"] }] },
+  },
+];
+
+const PILE_VIEWER: Example[] = [
+  {
+    name: "deck",
+    about: "Spider's deck, sorted by name, with the line that says its order is hidden",
+    setup: quiet(),
+    steps: [],
+    ui: { pileOpen: "deck" },
+  },
+  {
+    name: "discard",
+    about: "Spider's discard pile, newest first",
+    setup: quiet(),
+    steps: SOME_DISCARDS,
+    ui: { pileOpen: "discard" },
+  },
+  {
+    name: "discard-empty",
+    about: "An empty discard pile",
+    setup: quiet(),
+    steps: [],
+    ui: { pileOpen: "discard" },
+  },
+];
+
+// ── The round strip, and the log ─────────────────────────────────────────────
 
 const LOG: Example[] = [
   {
     name: "start",
-    about: "The game just started: round 1, Spider's turn",
+    about: "Before: the game just started, round 1, Spider's turn",
     setup: quiet(),
     steps: [],
   },
@@ -1043,9 +1154,82 @@ const LOG: Example[] = [
     setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
     steps: [choose("spider", "endTurn"), choose("lydia", "endTurn")],
   },
+  {
+    name: "open-turn",
+    about: "Opened in place: the whole log of a turn with two lock picks and a move",
+    setup: quiet(),
+    steps: [
+      ...give("spider", "good-luck-charm"),
+      debug({ op: "setGear", rogue: "spider", value: 10 }),
+      debug({ op: "setLocks", cell: "B1", locks: 1 }),
+      play("spider", "good-luck-charm"),
+      debug({ op: "forceDice", values: [1, 2] }),
+      choose("spider", "pickLock:B1"),
+      roll,
+      debug({ op: "forceDice", values: [5, 4] }),
+      choose("spider", "pickLock:B1"),
+      use("spider", "good-luck-charm"),
+      roll,
+      choose("spider", "move:B2"),
+    ],
+    ui: { logOpen: true },
+  },
+  {
+    name: "open-rounds",
+    about: "Opened in place, into round 2: rounds, phases and turns",
+    setup: quiet(),
+    steps: [
+      debug({ op: "forceDice", values: [6, 5] }),
+      choose("spider", "pickLock:B1"),
+      roll,
+      ...endRound(["spider", "lydia"]),
+      debug({ op: "forceDice", values: [2, 3] }),
+      roll,
+    ],
+    ui: { logOpen: true },
+  },
 ];
 
-const PARTY: Example[] = [
+const ROUND: Example[] = [
+  { name: "start", about: "Round 1, Spider's turn, Alarm 0", setup: quiet(), steps: [] },
+  {
+    name: "alarm-rising",
+    about: "Alarm 7, and a guard two rooms away",
+    setup: quiet(),
+    steps: [
+      debug({ op: "setAlarm", value: 7 }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "D3" }),
+    ],
+  },
+  {
+    name: "alarm-past-threshold",
+    about: "Alarm 12, past the first threshold",
+    setup: quiet(),
+    steps: [debug({ op: "setAlarm", value: 12 })],
+  },
+  {
+    name: "second-turn",
+    about: "Spider's turn done, Lydia acting",
+    setup: quiet(),
+    steps: [choose("spider", "endTurn")],
+  },
+  {
+    name: "threat-attack",
+    about: "The threat phase, at its Attack step: a guard's attack waits on Spider's Dodge",
+    setup: quiet(),
+    steps: [
+      ...give("spider", "dodge"),
+      debug({ op: "setGear", rogue: "spider", value: 5 }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      ...endRound(["spider", "lydia"]),
+    ],
+  },
+  {
+    name: "threat-encounters",
+    about: "The threat phase, at its Encounters step: Hail of Arrows waits for its roll",
+    setup: quiet({ encounters: ["hail-of-arrows", "imperial-official"] }),
+    steps: [...endRound(["spider", "lydia"])],
+  },
   {
     name: "two",
     about: "Spider acting with 2 actions left, Lydia waiting",
@@ -1113,10 +1297,17 @@ const PARTY: Example[] = [
   },
   {
     name: "open-seat",
-    about: "Holding Spider; nobody plays Lydia, so her frame says the seat is open",
+    about: "Holding Spider; nobody plays Lydia, so her step says the seat is open",
     setup: quiet(),
     steps: [],
     online: { seats: ["spider"], players: [{ name: "Sarah", seats: [] }] },
+  },
+  {
+    name: "menu-open",
+    about: "Lydia's menu open under her step",
+    setup: quiet(),
+    steps: [],
+    ui: { menu: { kind: "rogue", rogue: "lydia" } },
   },
 ];
 
@@ -1185,13 +1376,12 @@ const ROGUE_PEEK: Example[] = [
 
 export const EXAMPLES = {
   Room: ROOM,
-  ResolutionPanel: RESOLUTION,
-  Hand: HAND,
-  Corner: CORNER,
-  Status: STATUS,
-  Alarm: ALARM,
+  Round: ROUND,
+  Now: NOW,
   Log: LOG,
-  Party: PARTY,
+  Band: BAND,
+  Piles: PILES,
+  PileViewer: PILE_VIEWER,
   RogueMenu: ROGUE_MENU,
   RoguePeek: ROGUE_PEEK,
 } satisfies Record<string, Example[]>;

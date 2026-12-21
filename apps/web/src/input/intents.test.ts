@@ -13,14 +13,14 @@ vi.hoisted(() => {
 
 /** Puts an example's game on screen, as one in play: the player holds every rogue. */
 function show(name: string): void {
-  const example = findExample("ResolutionPanel", name);
+  const example = findExample("Now", name);
   if (!example) throw new Error("No example");
   const { game, scene } = runExample(example);
   showGame(game, scene.lastResult);
   useGame.setState({ source: "replay" });
 }
 
-/** A game whose last answer resolved a test: its result is in the Resolution panel. */
+/** A game whose last answer resolved a test: its result is in the "now" box. */
 function withResult(): void {
   show("success");
 }

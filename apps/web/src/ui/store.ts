@@ -11,17 +11,22 @@ export type Menu =
   | { kind: "card"; uid: Uid }
   | { kind: "rogue"; rogue: RogueId }
   | null;
+/** A rogue's pile of cards, at either end of the band. */
+export type PileName = "discard" | "deck";
 /**
- * Where the keyboard and gamepad cursor is: a map cell, a card in hand, a card
- * on the table, or the rogue's own ability on the table (`sheet`, when it can
- * be used).
+ * Where the keyboard and gamepad cursor is: a map cell, or something in the
+ * band along the bottom: a card in hand, a card in play (`table`), the rogue's
+ * own ability among their cards in play (`sheet`, when it can be used), a
+ * pile, or the deck's Look tab.
  */
 export type Cursor =
   | { zone: "map"; cell: CellId }
   | { zone: "hand"; index: number }
   | { zone: "table"; index: number }
-  | { zone: "sheet" };
-/** Where a dragged card can be dropped: on the table (an item), or on the map or panel (anything else). */
+  | { zone: "sheet" }
+  | { zone: "pile"; pile: PileName }
+  | { zone: "look" };
+/** Where a dragged card can be dropped: among the cards in play (an item), or on the map or the "now" box (anything else). */
 export type DropZone = "table" | "play";
 /** The game menu (Esc): its list of items, or a screen inside it. */
 export type SystemView = "menu" | "report" | "credits" | "players" | null;
@@ -77,6 +82,8 @@ export interface UiStore {
   device: Device;
   debugOpen: boolean;
   logOpen: boolean;
+  /** The pile whose cards are listed in the viewer, of the rogue on screen; null: none. */
+  pileOpen: PileName | null;
   /**
    * A rogue the player asked to see, of those they hold: `[` and `]`, Switch in
    * their menu, or the panel's "can respond". Cleared when the prompt changes.
@@ -113,6 +120,8 @@ export interface UiStore {
   setDevice(device: Device): void;
   toggleDebug(): void;
   toggleLog(): void;
+  /** Opens a pile's viewer, or closes it if it's the one open; null closes whichever is. */
+  togglePile(pile: PileName | null): void;
   setViewRogue(rogue: RogueId | null): void;
   refuse(uid: Uid, text: string): void;
   setDragging(dragging: UiStore["dragging"]): void;
@@ -140,6 +149,7 @@ export const useUi = create<UiStore>((set) => ({
   device: "mouse",
   debugOpen: false,
   logOpen: false,
+  pileOpen: null,
   viewRogue: null,
   shownRogue: null,
   handOver: null,
@@ -168,6 +178,8 @@ export const useUi = create<UiStore>((set) => ({
     ),
   toggleDebug: () => set((s) => ({ debugOpen: !s.debugOpen })),
   toggleLog: () => set((s) => ({ logOpen: !s.logOpen })),
+  togglePile: (pile) =>
+    set((s) => ({ pileOpen: pile === null || s.pileOpen === pile ? null : pile })),
   setViewRogue: (viewRogue) => set({ viewRogue, menuIndex: 0 }),
   refuse: (uid, text) => set({ refusal: { uid, text, at: Date.now() } }),
   setDragging: (dragging) => set({ dragging }),

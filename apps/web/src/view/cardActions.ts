@@ -11,7 +11,7 @@ import { directOption, isModal } from "../ui/menuModel.ts";
 import { type DropZone, useUi } from "../ui/store.ts";
 import { flyFrom } from "./motion.ts";
 
-/** Where a ready card goes when it's played: an item or ally onto the table, anything else into play. */
+/** Where a ready card goes when it's played: an item or ally among the cards in play, anything else onto the map or the "now" box. */
 export function dropZoneFor(uid: Uid): DropZone | null {
   const state = useGame.getState().state;
   const option = directOption(state, uid);
@@ -25,7 +25,7 @@ export function dropZoneFor(uid: Uid): DropZone | null {
   return toTable ? "table" : "play";
 }
 
-/** Clicking, tapping or confirming on a card in hand or on the table. `el` is the card on screen, for its motion. */
+/** Clicking, tapping or confirming on a card in hand or in play. `el` is the card on screen, for its motion. */
 export function activateCard(uid: Uid, el?: Element | null): void {
   const { state } = useGame.getState();
   const ui = useUi.getState();
@@ -33,12 +33,12 @@ export function activateCard(uid: Uid, el?: Element | null): void {
   if (option) {
     ui.closeMenu();
     const face = el?.querySelector(".r-face") ?? el;
-    // A card from hand flies to where it goes; a card on the table is used where it is.
+    // A card from hand flies to where it goes; a card in play is used where it is.
     if (el?.closest(".r-hand, .r-ghost")) {
       flyFrom(face, [
-        { selector: `.r-table [data-uid="${uid}"] > .r-face`, replace: true },
+        { selector: `.r-inplay [data-uid="${uid}"] > .r-face`, replace: true },
         { selector: `.r-boost[data-uid="${uid}"]`, replace: true },
-        { selector: ".r-resolution", fade: true },
+        { selector: ".r-now", fade: true },
       ]);
     }
     useGame.getState().choose(option);
@@ -59,7 +59,7 @@ export function activateCard(uid: Uid, el?: Element | null): void {
 
 /** Opens a card's menu: what it is, and everything else it can do now (such as scrapping it). */
 export function openCardMenu(uid: Uid): void {
-  // While a window, test or choice waits, the panel is answered first.
+  // While a window, test or choice waits, that is answered first.
   if (isModal(useGame.getState().state)) return;
   useUi.getState().openMenu({ kind: "card", uid });
 }

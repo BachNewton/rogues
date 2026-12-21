@@ -1,0 +1,29 @@
+/**
+ * The "now" box in the live game: the pure `NowView` drawn from the stores,
+ * answering through them.
+ */
+import { generalOptions } from "../game/options.ts";
+import { useGame } from "../game/store.ts";
+import { useUi } from "../ui/store.ts";
+import { NowView, nowData } from "./Now.tsx";
+import type { Scene } from "./scene.ts";
+
+export function NowPanel({ scene }: { scene: Scene }) {
+  const dragging = scene.ui.dragging;
+  return (
+    <NowView
+      data={nowData(scene)}
+      drop={dragging?.zone !== "play" ? "none" : dragging.over ? "over" : "drop"}
+      onHover={(i) => useUi.getState().setMenuIndex(i)}
+      onPress={(action) => {
+        const game = useGame.getState();
+        if (action.kind === "done") game.dismissResult();
+        else if (action.kind === "endTurn") {
+          const option = generalOptions(game.state.pending).find((o) => o.kind === "endTurn");
+          if (option) game.choose(option);
+        } else if (action.entry.kind === "view") useUi.getState().setViewRogue(action.entry.rogue);
+        else game.choose(action.entry.option);
+      }}
+    />
+  );
+}

@@ -2,13 +2,14 @@
  * A rogue's card, shown beside their token on the map while the token is
  * hovered: who they are, as their party-frame menu shows it (`RogueDetailsView`),
  * with their health, gear and status, as their frame shows them (`VitalsView`).
- * Drawn on screen, not on the map, so it reads the same at any zoom. It only
- * shows things: keyboard, gamepad and touch reach the same through the party
- * frame and its menu. A pure view: it draws only its props, which
+ * Drawn on screen, not on the map, so it reads the same at any zoom, inside
+ * the map's free area. It only shows things: keyboard, gamepad and touch reach
+ * the same through the rogue's step in the round strip and its menu. A pure view: it draws only its props, which
  * `roguePeekData` derives from a scene.
  */
 import type { RogueId } from "@rogues/engine";
 import { Glyph } from "./Glyph.tsx";
+import type { Area } from "./geometry.ts";
 import { LOW_HEALTH, VitalsView } from "./Party.tsx";
 import { type RogueDetails, RogueDetailsView, rogueDetails } from "./RogueMenu.tsx";
 import type { Scene } from "./scene.ts";
@@ -39,33 +40,39 @@ const PEEK_W = 300;
 const GAP = 10;
 
 /**
- * Beside the token, on whichever side has room. It hangs down from the token's
- * top in the upper half of the screen and stands up from its bottom in the
- * lower half, so it stays on screen whatever its height.
+ * Beside the token, on whichever side of it the free area has room. It hangs
+ * down from the token's top in the area's upper half and stands up from its
+ * bottom in the lower half, so it stays inside whatever its height.
  */
 function place(
   at: { left: number; top: number; right: number; bottom: number },
+  within: Area,
   viewport: { width: number; height: number },
 ): React.CSSProperties {
-  const left =
-    at.right + GAP + PEEK_W <= viewport.width - 8 ? at.right + GAP : at.left - GAP - PEEK_W;
-  const upper = (at.top + at.bottom) / 2 < viewport.height / 2;
+  const right = within.x + within.width;
+  const bottom = within.y + within.height;
+  const left = at.right + GAP + PEEK_W <= right - 8 ? at.right + GAP : at.left - GAP - PEEK_W;
+  const upper = (at.top + at.bottom) / 2 < within.y + within.height / 2;
   return {
-    left: Math.max(8, left),
+    left: Math.max(within.x + 8, left),
+    maxHeight: within.height - 16,
     ...(upper
-      ? { top: Math.max(8, at.top) }
-      : { bottom: Math.max(8, viewport.height - at.bottom) }),
+      ? { top: Math.max(within.y + 8, at.top) }
+      : { bottom: Math.max(viewport.height - bottom + 8, viewport.height - at.bottom) }),
   };
 }
 
 export function RoguePeekView({
   peek,
   at,
+  within,
   viewport,
 }: {
   peek: RoguePeekData | null;
   /** The token's place on screen; without it, the card sits where it's put. */
   at?: { left: number; top: number; right: number; bottom: number };
+  /** The part of the screen to keep inside: the map's free area. */
+  within?: Area;
   viewport?: { width: number; height: number };
 }) {
   if (!peek) return null;
@@ -74,7 +81,7 @@ export function RoguePeekView({
       className="r-menu r-panel r-rogue-peek"
       data-status={peek.status}
       data-low={peek.status === "active" && peek.health <= LOW_HEALTH}
-      style={at && viewport ? place(at, viewport) : undefined}
+      style={at && within && viewport ? place(at, within, viewport) : undefined}
       aria-hidden="true"
     >
       <RogueDetailsView rogue={peek}>

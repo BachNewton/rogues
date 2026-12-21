@@ -51,8 +51,9 @@ export interface Camera {
 
 export const MIN_ZOOM = 0.35;
 /**
- * Close enough that, on a 1920×1080 screen, one room fills the map's clear
- * area (between the side panels and above the hand) with no HUD over it.
+ * Close enough that, on a 1920×1080 screen, one room fills the map's free
+ * area (under the round strip, left of the "now" column and above the band)
+ * with no HUD over it.
  */
 export const MAX_ZOOM = 4;
 
@@ -102,18 +103,41 @@ export function toScreen(camera: Camera, viewport: Bounds, p: { x: number; y: nu
   };
 }
 
-/** A zoom that fits the whole map in the viewport, with room for the HUD. */
-export function fitZoom(world: Bounds, viewport: Bounds): number {
-  const z = Math.min(viewport.width / world.width, (viewport.height * 0.8) / world.height);
+/** A part of the screen, measured from the map's corner. */
+export interface Area {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The middle of an area of the screen. */
+export function areaCentre(area: Area): { x: number; y: number } {
+  return { x: area.x + area.width / 2, y: area.y + area.height / 2 };
+}
+
+/** A zoom that shows as much of the map as reads well in the free area: never so far out that a room's text is lost. */
+export function fitZoom(world: Bounds, free: Area): number {
+  const z = Math.min(free.width / world.width, free.height / world.height);
   return Math.min(1, Math.max(0.7, z));
 }
 
-/** Screen pixels the bottom HUD covers; the camera aims this much above centre so the focus isn't hidden. */
-export const HUD_BIAS = 110;
-
-/** A camera that shows a world point in the open part of the screen. */
-export function focusOn(p: { x: number; y: number }, zoom: number): Camera {
-  return { x: p.x, y: p.y + HUD_BIAS / zoom, zoom };
+/**
+ * A camera that shows a world point in the middle of the free area: the part
+ * of the screen the HUD leaves clear, which is not the middle of the screen.
+ */
+export function focusOn(
+  p: { x: number; y: number },
+  zoom: number,
+  viewport: Bounds,
+  free: Area,
+): Camera {
+  const centre = areaCentre(free);
+  return {
+    x: p.x - (centre.x - viewport.width / 2) / zoom,
+    y: p.y - (centre.y - viewport.height / 2) / zoom,
+    zoom,
+  };
 }
 
 /** The nearest cell from `from` in a direction, for keyboard and gamepad cursors. */

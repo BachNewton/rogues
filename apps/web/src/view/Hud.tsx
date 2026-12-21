@@ -1,11 +1,11 @@
 /**
- * The HUD over the map in the live game: status, the Alarm and the log, the
- * party, the rogue on screen (table, hand) and turn controls. Each part
- * is a pure view (`Status.tsx`, `Party.tsx`, `Corner.tsx`, `Hand.tsx`,
- * `Log.tsx`) drawn from the stores here, with what pressing, dragging
- * and dropping does.
+ * The HUD over the map in the live game: the round across the top, the "now"
+ * box and the log in the column at the right, and the band along the bottom
+ * with the rogue on screen's piles and cards. Each part is a pure view
+ * (`Round.tsx`, `Now.tsx`, `Log.tsx`, `Band.tsx`, `Pile.tsx`) drawn from the
+ * stores here, with what pressing, dragging and dropping does.
  */
-import type { Option, RogueId, RogueState, Uid } from "@rogues/engine";
+import type { RogueId, RogueState, Uid } from "@rogues/engine";
 import { useEffect, useRef, useState } from "react";
 import { viewedRogue } from "../game/describe.ts";
 import { generalOptions } from "../game/options.ts";
@@ -14,24 +14,30 @@ import { dispatch } from "../input/intents.ts";
 import { sheetOption } from "../ui/menuModel.ts";
 import { runRogueAction } from "../ui/rogueActions.ts";
 import { type Device, useUi } from "../ui/store.ts";
-import { CornerView, tableData } from "./Corner.tsx";
+import { BandView, bandData, type CardEvents } from "./Band.tsx";
 import { activateCard, dropZoneFor, openCardMenu } from "./cardActions.ts";
-import { type CardEvents, HandView, handData } from "./Hand.tsx";
-import { HandOverView, handOverData, slideOf } from "./HandOver.tsx";
-import { LogButton, LogPanel } from "./LogPanel.tsx";
+import {
+  type HandOverData,
+  HandOverView,
+  handOverData,
+  LeavingRowView,
+  slideOf,
+} from "./HandOver.tsx";
+import { LogPanel } from "./LogPanel.tsx";
 import { snapBack } from "./motion.ts";
-import { PartyView, partyData } from "./Party.tsx";
+import { NowPanel } from "./NowPanel.tsx";
+import { PileViewerView, pileViewerData } from "./Pile.tsx";
 import { RogueMenuView, rogueMenuActions, rogueMenuData } from "./RogueMenu.tsx";
-import { AlarmView, alarmData, StatusView, statusData } from "./Status.tsx";
+import { RoundView, roundData } from "./Round.tsx";
 import { type Scene, viewerOf } from "./scene.ts";
 import { useScene } from "./useScene.ts";
 
-/** Button hints for the device used last: the key or button for each control. */
-export const HINTS: Record<Device, Record<"draw" | "endTurn" | "menu", string | null>> = {
-  keyboard: { draw: "R", endTurn: "Space", menu: "Esc" },
-  mouse: { draw: "R", endTurn: "Space", menu: "Esc" },
-  touch: { draw: null, endTurn: null, menu: null },
-  gamepad: { draw: "X", endTurn: "Start", menu: "Select" },
+/** The key or button that goes back, which closes a pile's list. */
+const BACK_HINT: Record<Device, string | null> = {
+  keyboard: "Backspace",
+  mouse: "Backspace",
+  touch: null,
+  gamepad: "B",
 };
 
 /** How long a refused card shows its reason. */
@@ -76,8 +82,8 @@ function onCardMenu(uid: Uid) {
   };
 }
 
-/** Clicking, Enter and right-click on a card on the table. */
-const tileEvents: CardEvents = (uid) => ({
+/** Clicking, Enter and right-click on a card in play. */
+const inPlayEvents: CardEvents = (uid) => ({
   onClick: (e) => activateCard(uid, e.currentTarget),
   onKeyDown: (e) => {
     if (e.key !== "Enter") return;
@@ -87,23 +93,7 @@ const tileEvents: CardEvents = (uid) => ({
   onContextMenu: onCardMenu(uid),
 });
 
-/** Bottom left: the rogue on screen's table; where a dragged item is dropped. */
-function Corner({ scene, rogue }: { scene: Scene; rogue: RogueState }) {
-  const dragging = scene.ui.dragging;
-  return (
-    <CornerView
-      table={tableData(scene, rogue)}
-      drop={dragging?.zone !== "table" ? "none" : dragging.over ? "over" : "drop"}
-      cardEvents={tileEvents}
-      onUseAbility={() => {
-        const option = sheetOption(useGame.getState().state, rogue.id);
-        if (option) useGame.getState().choose(option);
-      }}
-    />
-  );
-}
-
-/** A rogue's menu, beside their party frame: switching to them (one the player holds) and finding them on the map. */
+/** A rogue's menu, under their step in the round strip: switching to them (one the player holds) and finding them on the map. */
 function RogueMenu({
   scene,
   rogue,
@@ -126,68 +116,28 @@ function RogueMenu({
   );
 }
 
-/** A turn control: always in its place, and shown disabled (with its key) when it can't be used now. */
-function ControlButton({
-  label,
-  hint,
-  onPress,
-}: {
-  label: string;
-  hint: string | null;
-  /** What it does; null while it can't be used. */
-  onPress: (() => void) | null;
-}) {
+/** The round strip: pressing a rogue's step opens their menu under it, and closes it again. */
+function Round({ scene, viewed }: { scene: Scene; viewed: RogueId | null }) {
+  const open = scene.ui.menu?.kind === "rogue" ? scene.ui.menu.rogue : null;
   return (
-    <button
-      type="button"
-      className="r-button r-panel"
-      aria-disabled={onPress === null}
-      tabIndex={onPress === null ? -1 : undefined}
-      onClick={() => onPress?.()}
-    >
-      {label}
-      {hint && <span className="r-key">{hint}</span>}
-    </button>
-  );
-}
-
-/** Plays a general option (Draw, End turn), or null while the engine doesn't offer it. */
-function chooser(o: Option | undefined): (() => void) | null {
-  return o ? () => useGame.getState().choose(o) : null;
-}
-
-/**
- * Draw, in the right column. Esc (Select on a gamepad) opens the game menu, as
- * in most games, so it has no button, except on a touch screen, which has no
- * key for it.
- */
-function Controls({ touch }: { touch: boolean }) {
-  const prompt = useGame((s) => s.state.pending);
-  const device = useUi((s) => s.device);
-  const draw = generalOptions(prompt).find((o) => o.kind === "draw");
-  const hints = HINTS[device];
-  return (
-    <div className="r-controls">
-      {touch && (
-        <ControlButton
-          label="Menu"
-          hint={hints.menu}
-          onPress={() => dispatch({ type: "systemMenu" })}
-        />
-      )}
-      <ControlButton label="Draw" hint={hints.draw} onPress={chooser(draw)} />
-    </div>
-  );
-}
-
-/** The round status, with End turn on it. */
-function Status({ scene }: { scene: Scene }) {
-  const device = useUi((s) => s.device);
-  const endTurn = generalOptions(scene.state.pending).find((o) => o.kind === "endTurn");
-  return (
-    <StatusView
-      status={statusData(scene)}
-      endTurn={{ hint: HINTS[device].endTurn, onPress: chooser(endTurn) }}
+    <RoundView
+      round={roundData(scene, viewed)}
+      menu={
+        open
+          ? { rogue: open, view: <RogueMenu scene={scene} rogue={open} viewed={viewed} /> }
+          : null
+      }
+      touch={scene.ui.device === "touch"}
+      onSelect={(id) => {
+        const ui = useUi.getState();
+        if (ui.menu?.kind === "rogue" && ui.menu.rogue === id) ui.closeMenu();
+        else {
+          // Opened by pointer: no button is focused until an arrow key or the d-pad moves in.
+          ui.openMenu({ kind: "rogue", rogue: id });
+          useUi.setState({ cursorVisible: false });
+        }
+      }}
+      onMenu={() => dispatch({ type: "systemMenu" })}
       onLongPress={() => useUi.getState().toggleDebug()}
     />
   );
@@ -197,8 +147,8 @@ function Status({ scene }: { scene: Scene }) {
 function overDrop(zone: "table" | "play", x: number, y: number): boolean {
   const target = document.elementFromPoint(x, y);
   return zone === "table"
-    ? target?.closest(".r-corner") != null
-    : target?.closest(".r-map, .r-resolution") != null;
+    ? target?.closest(".r-inplay") != null
+    : target?.closest(".r-map, .r-now") != null;
 }
 
 interface Press {
@@ -213,11 +163,21 @@ interface Press {
 }
 
 /**
- * The rogue's hand. Clicking a card acts on it (`activateCard`). A ready card
- * can also be dragged to where it goes: an item onto the table, anything else
- * onto the map or the Resolution panel; those places light up while it's dragged.
+ * The band. Clicking a card acts on it (`activateCard`). A ready card in hand
+ * can also be dragged to where it goes: an item across the divider to the
+ * cards in play, anything else onto the map or the "now" box; those places
+ * light up while it's dragged. The deck draws; the discard pile and the deck's
+ * Look tab open a pile's list.
  */
-function Hand({ scene, rogue }: { scene: Scene; rogue: RogueState }) {
+function Band({
+  scene,
+  rogue,
+  handOver,
+}: {
+  scene: Scene;
+  rogue: RogueState | null;
+  handOver: HandOverData | null;
+}) {
   const [ghost, setGhost] = useState<{ uid: Uid; x: number; y: number } | null>(null);
   const press = useRef<Press | null>(null);
 
@@ -302,7 +262,7 @@ function Hand({ scene, rogue }: { scene: Scene; rogue: RogueState }) {
     release();
   };
 
-  const events: CardEvents = (uid) => ({
+  const handEvents: CardEvents = (uid) => ({
     onPointerDown: onPointerDown(uid),
     onPointerMove,
     onPointerUp,
@@ -315,71 +275,61 @@ function Hand({ scene, rogue }: { scene: Scene; rogue: RogueState }) {
     },
   });
 
+  const dragging = scene.ui.dragging;
   return (
-    <HandView
-      hand={handData(scene, rogue, ghost)}
-      cardEvents={events}
-      slide={slideOf(scene, rogue.id)}
+    <BandView
+      band={bandData(scene, rogue, ghost)}
+      drop={dragging?.zone !== "table" ? "none" : dragging.over ? "over" : "drop"}
+      slide={rogue ? slideOf(scene, rogue.id) : undefined}
+      leaving={handOver && <LeavingRowView data={handOver} />}
+      handEvents={handEvents}
+      inPlayEvents={inPlayEvents}
+      onUseAbility={() => {
+        const option = rogue && sheetOption(useGame.getState().state, rogue.id);
+        if (option) useGame.getState().choose(option);
+      }}
+      onDraw={() => {
+        const game = useGame.getState();
+        const draw = generalOptions(game.state.pending).find((o) => o.kind === "draw");
+        if (draw) game.choose(draw);
+      }}
+      onPile={(pile) => useUi.getState().togglePile(pile)}
     />
   );
 }
 
-/** A hand-over, as `HandOver.tsx` presents it, ended once it has been shown. */
-function HandOver({ scene }: { scene: Scene }) {
-  const data = handOverData(scene);
-  if (!data) return null;
-  return <HandOverView data={data} onDone={() => useUi.getState().endHandOver(data.n)} />;
-}
-
 /**
  * Every part of the HUD has a fixed place and size, set in the skin layer
- * (`skins/base/`): the hand along the bottom, the party at the top of the
- * left column and the rogue on screen's table at its foot, the turn controls in
- * the right
- * column. The columns sit beside the hand, and rise above it only when the hand
- * has too many cards to fit between them, which the skin works out from the card
- * count (`--n`). Nothing is measured.
+ * (`skins/base/`): the round strip along the top, the "now" box and the log in
+ * the column under it at the right, the band along the bottom. The band's row
+ * of cards is laid out by the skin from the window's width and the number of
+ * cards. The map's free area is what's left, and the camera centres there
+ * (`ui/freeArea.ts`).
  */
 export function Hud() {
   const scene = useScene();
   const focus = viewedRogue(scene.state, viewerOf(scene));
-  const touch = useUi((s) => s.device) === "touch";
+  const handOver = handOverData(scene);
+  const viewer = pileViewerData(scene, focus);
   useRefusal();
   return (
-    <div
-      className="r-hud"
-      style={
-        {
-          "--n": focus?.status === "active" ? Math.max(1, focus.hand.length) : 1,
-          "--r-controls-n": touch ? 2 : 1,
-        } as React.CSSProperties
-      }
-    >
-      <div className="r-topleft">
-        <Status scene={scene} />
+    <div className="r-hud">
+      <Round scene={scene} viewed={focus?.id ?? null} />
+      <div className="r-side">
+        <NowPanel scene={scene} />
+        <LogPanel />
       </div>
-      <AlarmView alarm={alarmData(scene)} />
-      <LogButton />
-      <LogPanel />
-      <PartyView
-        party={partyData(scene, focus?.id ?? null)}
-        onSelect={(id) => {
-          const ui = useUi.getState();
-          if (ui.menu?.kind === "rogue" && ui.menu.rogue === id) ui.closeMenu();
-          else {
-            // Opened by pointer: no button is focused until an arrow key or the d-pad moves in.
-            ui.openMenu({ kind: "rogue", rogue: id });
-            useUi.setState({ cursorVisible: false });
-          }
-        }}
-      />
-      {scene.ui.menu?.kind === "rogue" && (
-        <RogueMenu scene={scene} rogue={scene.ui.menu.rogue} viewed={focus?.id ?? null} />
+      {viewer && (
+        <PileViewerView
+          viewer={viewer}
+          hint={BACK_HINT[scene.ui.device]}
+          onClose={() => useUi.getState().togglePile(null)}
+        />
       )}
-      {focus && <Corner scene={scene} rogue={focus} />}
-      {focus && focus.status === "active" && <Hand key={focus.id} scene={scene} rogue={focus} />}
-      <HandOver scene={scene} />
-      <Controls touch={touch} />
+      <Band scene={scene} rogue={focus} handOver={handOver} />
+      {handOver && (
+        <HandOverView data={handOver} onDone={() => useUi.getState().endHandOver(handOver.n)} />
+      )}
     </div>
   );
 }

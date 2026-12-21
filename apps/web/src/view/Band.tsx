@@ -1,0 +1,347 @@
+/**
+ * The band along the bottom, the full width of the screen: the discard pile at
+ * its left end, then the rogue on screen's cards in play, a divider, their
+ * hand, and their deck at its right end. Cards in play and cards in hand are
+ * one row of card faces, each in its state from the engine (ready, waiting or
+ * blocked); playing an item moves it across the divider.
+ *
+ * Pure views: they draw only their props, which `bandData` derives from a
+ * scene; what pressing a card does comes from `cardEvents`.
+ */
+import {
+  type CardState,
+  type CardStatus,
+  getCardDef,
+  getRogueDef,
+  type RogueState,
+  type Uid,
+} from "@rogues/engine";
+import { reasonLine, statesByCard } from "../game/cardStatus.ts";
+import { choiceFor, sheetOption } from "../ui/menuModel.ts";
+import { CardFace, Peek, type Refusal, RefusalNote } from "./Card.tsx";
+import { type PilesData, PilesView, pilesData } from "./Pile.tsx";
+import { type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
+import type { Scene } from "./scene.ts";
+
+/** A card's look, in hand or in play: its state, its reason, and the cursor and menu on it. */
+export interface CardLook {
+  uid: Uid;
+  defId: string;
+  name: string;
+  /** From the engine's card states; ready too when the pending choice picks it. Undefined for a card with no state. */
+  state: CardStatus["status"] | undefined;
+  /** The card's reason line, its description for screen readers. */
+  description: string | undefined;
+  /** What its peek says under it: the reason, for waiting and blocked cards (and every card in detail mode). */
+  note: string | null;
+  /** Its menu is open. */
+  selected: boolean;
+  /** The keyboard or gamepad cursor is on it. */
+  cursor: boolean;
+  /** It just refused to be played. */
+  refusal: Refusal | null;
+}
+
+export interface HandCard extends CardLook {
+  /** It's being dragged. */
+  lifted: boolean;
+}
+
+export interface InPlayCard extends CardLook {
+  usesLeft: number | null;
+  exhausted: boolean;
+}
+
+/** A rogue's own ability that can be used in play (Falo's), as a card in the first place among their cards in play. */
+export interface AbilityCard {
+  badge: RogueBadge;
+  /** What it does, in the rogue's words. */
+  text: string;
+  /** Its option's label when it can be used now; null otherwise. */
+  ready: string | null;
+  /** The keyboard or gamepad cursor is on it. */
+  cursor: boolean;
+}
+
+/** One rogue's cards, as the band's row shows them. */
+export interface RowData {
+  owner: RogueBadge;
+  /** The rogue's own ability, for a rogue whose ability is used in play; it keeps the first place. */
+  ability: AbilityCard | null;
+  inPlay: InPlayCard[];
+  hand: HandCard[];
+}
+
+export interface BandData {
+  /** The rogue on screen's cards; null for one who is out of the game. */
+  row: RowData | null;
+  piles: PilesData;
+  /** The card being dragged, under the pointer. */
+  ghost: { defId: string; x: number; y: number } | null;
+}
+
+/** What a card's peek says about its state: the reason, for waiting and blocked cards (and every card in detail mode). */
+function noteFor(card: CardState | undefined, detail: boolean): string | null {
+  if (!card || (card.status === "ready" && !detail)) return null;
+  return reasonLine(card, detail);
+}
+
+/** How a card in a rogue's hand or in play looks in a scene. */
+function cardLook(
+  { state, ui }: Scene,
+  states: Map<Uid, CardState>,
+  uid: Uid,
+  zone: "hand" | "table",
+  index: number,
+): CardLook {
+  const card = states.get(uid);
+  const defId = state.cards[uid]?.defId ?? "";
+  return {
+    uid,
+    defId,
+    name: defId ? getCardDef(defId).name : "",
+    state: choiceFor(state, uid) ? "ready" : card?.status,
+    description: card ? reasonLine(card, ui.detailMode) : undefined,
+    note: noteFor(card, ui.detailMode),
+    selected: ui.menu?.kind === "card" && ui.menu.uid === uid,
+    cursor:
+      ui.cursorVisible &&
+      ui.cursor.zone === zone &&
+      "index" in ui.cursor &&
+      ui.cursor.index === index,
+    refusal: ui.refusal?.uid === uid ? { text: ui.refusal.text, at: ui.refusal.at } : null,
+  };
+}
+
+/** A rogue's cards in play and in hand; `lifted` is the card being dragged, if one is. */
+export function rowData(scene: Scene, rogue: RogueState, lifted: Uid | null = null): RowData {
+  const { state, ui } = scene;
+  const states = statesByCard(state, rogue.id);
+  const def = getRogueDef(rogue.defId);
+  return {
+    owner: rogueBadge(rogue),
+    ability: def.beforeOwnTest
+      ? {
+          badge: rogueBadge(rogue),
+          text: def.ability,
+          ready: sheetOption(state, rogue.id)?.label ?? null,
+          cursor: ui.cursorVisible && ui.cursor.zone === "sheet",
+        }
+      : null,
+    inPlay: rogue.inPlay.map((item, i) => ({
+      ...cardLook(scene, states, item.uid, "table", i),
+      usesLeft: item.usesLeft,
+      exhausted: item.exhausted,
+    })),
+    hand: rogue.hand.map((uid, i) => ({
+      ...cardLook(scene, states, uid, "hand", i),
+      lifted: lifted === uid,
+    })),
+  };
+}
+
+/** The band for the rogue on screen; `ghost` is the card being dragged, if one is. */
+export function bandData(
+  scene: Scene,
+  rogue: RogueState | null,
+  ghost: { uid: Uid; x: number; y: number } | null = null,
+): BandData {
+  return {
+    row: rogue?.status === "active" ? rowData(scene, rogue, ghost?.uid ?? null) : null,
+    piles: pilesData(scene, rogue),
+    ghost: ghost ? { defId: scene.state.cards[ghost.uid]?.defId ?? "", ...ghost } : null,
+  };
+}
+
+/** What pressing, dragging or opening a card does, for the live game; none in isolation. */
+export type CardEvents = (
+  uid: Uid,
+) => Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "type" | "className" | "style">;
+
+/** Where a dragged item can be dropped: not here, here, or it's over here now. */
+export type DropState = "none" | "drop" | "over";
+
+/**
+ * A rogue's cards: those in play, a divider, then their hand, as one row. Each
+ * card has its place from its index (`--i`), so the row's layout comes from
+ * the window's width and the number of cards alone.
+ */
+export function RowView({
+  row,
+  drop = "none",
+  dragging = false,
+  slide,
+  handEvents,
+  inPlayEvents,
+  onUseAbility,
+}: {
+  row: RowData;
+  /** An item is being dragged: the cards in play are where it goes. */
+  drop?: DropState;
+  dragging?: boolean;
+  /** A hand-over is moving it (`HandOver.tsx`): sliding in, or sliding away, when it can't be used. */
+  slide?: "in" | "out" | undefined;
+  handEvents?: CardEvents;
+  inPlayEvents?: CardEvents;
+  onUseAbility?: () => void;
+}) {
+  const ability = row.ability;
+  const first = ability ? 1 : 0;
+  // The cards in play always have a place, empty or not: it's where an item goes.
+  const places = Math.max(1, first + row.inPlay.length);
+  const place = (i: number) => ({ "--i": i }) as React.CSSProperties;
+  return (
+    <div
+      className="r-row"
+      data-dragging={dragging}
+      data-slide={slide}
+      inert={slide === "out"}
+      style={{ "--k": places, "--n": places + row.hand.length } as React.CSSProperties}
+    >
+      <section
+        className="r-inplay"
+        data-drop={drop !== "none"}
+        data-over={drop === "over"}
+        aria-label={`${row.owner.name}'s cards in play`}
+      >
+        <h2 className="r-row-label">In play</h2>
+        <div className="r-row-cards">
+          {places > first + row.inPlay.length && <span className="r-inplay-empty" />}
+          {ability && (
+            <button
+              type="button"
+              className="r-card r-ability"
+              style={place(0)}
+              data-size="hand"
+              data-state={ability.ready ? "ready" : "blocked"}
+              data-cursor={ability.cursor}
+              aria-disabled={!ability.ready}
+              aria-label={`${ability.badge.name}'s ability`}
+              aria-description={ability.ready ?? ability.text}
+              onClick={() => ability.ready && onUseAbility?.()}
+            >
+              <span className="r-face" data-size="hand" data-class={ability.badge.classes[0]}>
+                <span className="r-face-art r-face-art-rogue">
+                  <RogueToken who={ability.badge} size="stage" />
+                </span>
+                <span className="r-face-head">
+                  <span className="r-face-name">{ability.badge.name}</span>
+                </span>
+                <span className="r-face-foot">
+                  <span className="r-face-line">
+                    <span className="r-face-type">Ability</span>
+                  </span>
+                </span>
+              </span>
+              <span className="r-card-peek" aria-hidden="true">
+                <span className="r-card-note">{ability.text}</span>
+              </span>
+            </button>
+          )}
+          {row.inPlay.map((card, i) => (
+            <button
+              type="button"
+              key={card.uid}
+              className="r-card"
+              style={place(first + i)}
+              data-uid={card.uid}
+              data-size="hand"
+              data-state={card.state}
+              data-exhausted={card.exhausted}
+              data-selected={card.selected}
+              data-cursor={card.cursor}
+              aria-label={card.name}
+              aria-description={card.description}
+              {...inPlayEvents?.(card.uid)}
+            >
+              <CardFace defId={card.defId} size="hand" item={card} />
+              <Peek defId={card.defId} note={card.note} />
+              <RefusalNote refusal={card.refusal} />
+            </button>
+          ))}
+        </div>
+      </section>
+      <span className="r-row-divider" aria-hidden="true" />
+      <section className="r-hand" aria-label={`${row.owner.name}'s hand`}>
+        <h2 className="r-row-label">
+          <RogueToken who={row.owner} />
+          {row.owner.name}'s hand
+        </h2>
+        <div className="r-row-cards">
+          {row.hand.map((card, i) => (
+            <button
+              type="button"
+              key={card.uid}
+              className="r-card"
+              style={place(places + i)}
+              data-uid={card.uid}
+              data-size="hand"
+              data-state={card.state}
+              data-lifted={card.lifted}
+              data-selected={card.selected}
+              data-cursor={card.cursor}
+              aria-label={card.name}
+              aria-description={card.description}
+              {...handEvents?.(card.uid)}
+            >
+              <CardFace defId={card.defId} size="hand" />
+              <Peek defId={card.defId} note={card.note} />
+              <RefusalNote refusal={card.refusal} />
+            </button>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export function BandView({
+  band,
+  drop = "none",
+  slide,
+  leaving,
+  handEvents,
+  inPlayEvents,
+  onUseAbility,
+  onDraw,
+  onPile,
+}: {
+  band: BandData;
+  drop?: DropState;
+  slide?: "in" | undefined;
+  /** During a hand-over, the row that was on screen, sliding away under the new one. */
+  leaving?: React.ReactNode;
+  handEvents?: CardEvents;
+  inPlayEvents?: CardEvents;
+  onUseAbility?: () => void;
+  /** The deck was pressed while it can be drawn from. */
+  onDraw?: () => void;
+  /** A pile's list was asked for: the discard pile itself, or the deck's Look tab. */
+  onPile?: (pile: "discard" | "deck") => void;
+}) {
+  return (
+    <>
+      <div className="r-band">
+        <PilesView piles={band.piles} onDraw={onDraw} onPile={onPile} />
+        {leaving}
+        {band.row && (
+          <RowView
+            key={band.row.owner.id}
+            row={band.row}
+            drop={drop}
+            dragging={band.ghost !== null}
+            slide={slide}
+            {...(handEvents ? { handEvents } : {})}
+            {...(inPlayEvents ? { inPlayEvents } : {})}
+            {...(onUseAbility ? { onUseAbility } : {})}
+          />
+        )}
+      </div>
+      {band.ghost && (
+        <div className="r-ghost" style={{ left: band.ghost.x, top: band.ghost.y }}>
+          <CardFace defId={band.ghost.defId} size="hand" />
+        </div>
+      )}
+    </>
+  );
+}

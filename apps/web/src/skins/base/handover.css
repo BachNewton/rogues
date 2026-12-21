@@ -1,24 +1,24 @@
-/* A hand-over: the hand that was on screen slides away, and the next rogue's slides in under their name. */
+/* A hand-over: the cards that were on screen slide away, and the next rogue's slide in under their name. */
 
 /*
- * Each part rests where its motion ends (the old hand gone, the label gone),
- * so a screen that shows no motion shows the new hand alone.
+ * Each part rests where its motion ends (the old row gone, the label gone), so
+ * a screen that shows no motion shows the new row alone.
  */
-.r-hand[data-slide="out"] {
+.r-row[data-slide="out"] {
   opacity: 0;
   transform: translateY(100%);
   pointer-events: none;
   animation: r-hand-out 200ms ease-in;
 }
-/* The new hand waits below the edge until the old one has gone. */
-.r-hand[data-slide="in"] {
+/* The new row waits below the edge until the old one has gone. */
+.r-row[data-slide="in"] {
   animation: r-hand-in 260ms ease-out 180ms backwards;
 }
-/* Whose hand it is now, across the top of the band as the hand arrives. It can't be pressed, and covers nothing for long. */
+/* Whose cards they are now, across the top of the band as the row arrives. It can't be pressed, and covers nothing for long. */
 .r-hud > .r-handover {
   left: 50%;
   translate: -50% 0;
-  bottom: calc(var(--r-band) - 34px);
+  bottom: calc(var(--r-band) - 20px);
   z-index: 21;
   padding: 6px 14px 6px 10px;
   display: flex;
@@ -60,5 +60,17 @@
   }
   100% {
     opacity: 0;
+  }
+}
+/* On the strip, the ring arrives on the rogue's step as their cards do. */
+@keyframes r-frame-arrive {
+  0% {
+    outline-offset: 10px;
+    outline-color: transparent;
+  }
+  35% {
+    outline-offset: 4px;
+    outline-color: var(--r-focus);
+    box-shadow: 0 0 0 6px var(--r-selected);
   }
 }

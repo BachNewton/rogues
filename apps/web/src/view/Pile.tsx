@@ -1,0 +1,241 @@
+/**
+ * The rogue on screen's two piles, at the ends of the band: the discard pile
+ * at the left, the deck at the right; and the viewer that lists a pile's
+ * cards. They are real places on screen, so a card has somewhere to come from
+ * and go to.
+ *
+ * - The deck shows its back and how many cards are left. Pressing it draws,
+ *   when the engine offers Draw, and it says so (with what it costs) while
+ *   it's hovered or focused; otherwise pressing it does nothing. A Look tab
+ *   beside it, not on it, lists the cards left in it.
+ * - The discard pile shows how many cards are in it; pressing it lists them.
+ *
+ * What's in a pile comes from the engine (`deckContents`, `discardPile`): a
+ * deck's cards are never listed in the order they will be drawn in.
+ *
+ * Pure views: they draw only their props, which `pilesData` and
+ * `pileViewerData` derive from a scene.
+ */
+import {
+  deckContents,
+  deckCount,
+  discardCount,
+  discardPile,
+  getCardDef,
+  type RogueState,
+  type Uid,
+} from "@rogues/engine";
+import cardBackUrl from "../assets/branding/card-back.svg";
+import { generalOptions } from "../game/options.ts";
+import type { PileName } from "../ui/store.ts";
+import { CardFace } from "./Card.tsx";
+import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
+import type { Scene } from "./scene.ts";
+
+export interface PilesData {
+  owner: RogueBadge | null;
+  discard: {
+    count: number;
+    /** Its list is open in the viewer. */
+    open: boolean;
+    /** The keyboard or gamepad cursor is on it. */
+    cursor: boolean;
+  };
+  deck: {
+    count: number;
+    /** What pressing it does now, as it says on hover and focus: "Draw · 1 action". Null while it can't be drawn from. */
+    draw: string | null;
+    cursor: boolean;
+    /** The Look tab: null for a deck this player may not look through (another player's rogue). */
+    look: { open: boolean; cursor: boolean } | null;
+  };
+}
+
+/** The piles of the rogue on screen; with no rogue, two empty places. */
+export function pilesData(scene: Scene, rogue: RogueState | null): PilesData {
+  const { state, ui, seats } = scene;
+  const at = ui.cursorVisible ? ui.cursor : null;
+  // Offered to this player, for the rogue on screen: the deck is theirs to draw from.
+  const draw = generalOptions(state.pending).find(
+    (o) => o.kind === "draw" && o.player === rogue?.id && seats.includes(o.player),
+  );
+  const cost = draw?.actionCost ?? 0;
+  return {
+    owner: rogue ? rogueBadge(rogue) : null,
+    discard: {
+      count: rogue ? discardCount(state, rogue.id) : 0,
+      open: ui.pileOpen === "discard",
+      cursor: at?.zone === "pile" && at.pile === "discard",
+    },
+    deck: {
+      count: rogue ? deckCount(state, rogue.id) : 0,
+      draw: draw
+        ? cost === 0
+          ? "Draw · free"
+          : `Draw · ${cost} action${cost === 1 ? "" : "s"}`
+        : null,
+      cursor: at?.zone === "pile" && at.pile === "deck",
+      // A rogue's deck is theirs to look through, and no one else's.
+      look:
+        rogue && seats.includes(rogue.id)
+          ? { open: ui.pileOpen === "deck", cursor: at?.zone === "look" }
+          : null,
+    },
+  };
+}
+
+function count(n: number): string {
+  return `${n} card${n === 1 ? "" : "s"}`;
+}
+
+/** Both piles, each at its end of the band. */
+export function PilesView({
+  piles,
+  onDraw,
+  onPile,
+}: {
+  piles: PilesData;
+  onDraw?: (() => void) | undefined;
+  onPile?: ((pile: PileName) => void) | undefined;
+}) {
+  const { discard, deck } = piles;
+  const whose = piles.owner ? `${piles.owner.name}'s ` : "";
+  return (
+    <>
+      <button
+        type="button"
+        className="r-pile"
+        data-pile="discard"
+        data-open={discard.open}
+        data-cursor={discard.cursor}
+        data-empty={discard.count === 0}
+        aria-expanded={discard.open}
+        aria-label={`${whose}discard pile: ${count(discard.count)}. Show them`}
+        onClick={() => onPile?.("discard")}
+      >
+        <span className="r-pile-count">{discard.count}</span>
+        <span className="r-pile-name">Discard</span>
+      </button>
+      <div className="r-deck">
+        {deck.look && (
+          <button
+            type="button"
+            className="r-pile-look"
+            data-open={deck.look.open}
+            data-cursor={deck.look.cursor}
+            aria-expanded={deck.look.open}
+            aria-label={`Look through ${whose}deck`}
+            onClick={() => onPile?.("deck")}
+          >
+            Look
+          </button>
+        )}
+        <button
+          type="button"
+          className="r-pile"
+          data-pile="deck"
+          data-cursor={deck.cursor}
+          data-empty={deck.count === 0}
+          data-ready={deck.draw !== null}
+          aria-disabled={deck.draw === null}
+          aria-label={`${whose}deck: ${count(deck.count)}${deck.draw ? `. ${deck.draw}` : ""}`}
+          onClick={() => deck.draw && onDraw?.()}
+        >
+          <img className="r-pile-back" src={cardBackUrl} alt="" draggable={false} />
+          <span className="r-pile-count">{deck.count}</span>
+          <span className="r-pile-name">Deck</span>
+          {deck.draw && <span className="r-pile-tip">{deck.draw}</span>}
+        </button>
+      </div>
+    </>
+  );
+}
+
+export interface PileViewerData {
+  pile: PileName;
+  owner: RogueBadge;
+  /** "deck" or "discard pile", after the owner's name. */
+  what: string;
+  /** How the cards are listed, and what that leaves out. */
+  note: string;
+  cards: { uid: Uid; defId: string }[];
+}
+
+/** The open pile's list, for the rogue on screen; null when none is open, or the pile isn't theirs to look through. */
+export function pileViewerData(scene: Scene, rogue: RogueState | null): PileViewerData | null {
+  const { state, ui, seats } = scene;
+  if (!rogue || !ui.pileOpen) return null;
+  const faces = (uids: Uid[]) => uids.map((uid) => ({ uid, defId: state.cards[uid]?.defId ?? "" }));
+  if (ui.pileOpen === "discard") {
+    return {
+      pile: "discard",
+      owner: rogueBadge(rogue),
+      what: "discard pile",
+      note: "Newest first.",
+      cards: faces(discardPile(state, rogue.id).reverse()),
+    };
+  }
+  if (!seats.includes(rogue.id)) return null;
+  // By name, so the list says nothing about the order the cards will be drawn in.
+  const byName = faces(deckContents(state, rogue.id)).sort((a, b) =>
+    getCardDef(a.defId).name.localeCompare(getCardDef(b.defId).name),
+  );
+  return {
+    pile: "deck",
+    owner: rogueBadge(rogue),
+    what: "deck",
+    note: "Sorted by name. The order they will be drawn in is hidden.",
+    cards: byName,
+  };
+}
+
+/**
+ * A pile's cards, listed over the map's free area, each shown large with its
+ * rules. Its header (whose pile, how many, how they're sorted, and Close)
+ * never scrolls; the cards do. Close, back, or pressing the pile again closes
+ * it.
+ */
+export function PileViewerView({
+  viewer,
+  hint = null,
+  onClose,
+}: {
+  viewer: PileViewerData;
+  /** The key or button that closes it. */
+  hint?: string | null;
+  onClose?: () => void;
+}) {
+  return (
+    <section
+      className="r-viewer r-panel"
+      data-pile={viewer.pile}
+      aria-label={`${viewer.owner.name}'s ${viewer.what}`}
+    >
+      <header className="r-viewer-head">
+        <h2 className="r-viewer-title">
+          <RogueName who={viewer.owner} />
+          's {viewer.what}
+          <span className="r-viewer-count">{count(viewer.cards.length)}</span>
+        </h2>
+        <span className="r-viewer-note">{viewer.note}</span>
+        <button type="button" className="r-button r-viewer-close" onClick={() => onClose?.()}>
+          Close
+          {hint && <span className="r-key">{hint}</span>}
+        </button>
+      </header>
+      <div className="r-viewer-scroll">
+        {viewer.cards.length === 0 ? (
+          <p className="r-viewer-empty">No cards.</p>
+        ) : (
+          <ul className="r-viewer-cards">
+            {viewer.cards.map((card) => (
+              <li key={card.uid}>
+                <CardFace defId={card.defId} size="large" />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}

@@ -1,7 +1,7 @@
 /**
  * The one place that decides which rogue is on screen, and that a hand-over is
- * happening: the screen was showing one rogue's hand and cards in play, and is
- * about to show another's. That happens to a player who holds several rogues
+ * happening: the band was showing one rogue's piles, hand and cards in play,
+ * and is about to show another's. That happens to a player who holds several rogues
  * (one's turn ends and the next one's begins, a window asks the other, they
  * bring another up) and to one who is watching. It is never silent: the
  * hand-over is put in the UI store, and `view/HandOver.tsx` presents it.
@@ -38,6 +38,8 @@ function settle(): void {
   if (to === from) return;
   useUi.setState({
     shownRogue: to,
+    // A pile's list is of the rogue who was on screen.
+    pileOpen: null,
     handOver:
       from && to
         ? { from, to, why: reason(state, to, ui.viewRogue), n: (ui.handOver?.n ?? 0) + 1 }

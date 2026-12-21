@@ -1,18 +1,20 @@
 /**
- * A card face, full-art: the card's icon fills the face, the name and cost sit
- * on a darkened top edge and the type (and, when large, the rules) on a darkened
- * bottom edge, with the class colour as the card's edge. One face, in these sizes:
- * "hand" (portrait, no rules), "large" (portrait, with rules: the card's menu and
- * the peek over a hovered card) and "tile" (landscape, for cards in play); plus
- * "thumb", the art alone, for a boost's row in the Resolution panel.
+ * A card face, full-art: the card's icon fills the face, the name sits on a
+ * darkened top edge and the cost and type (and, when large, the rules) on a
+ * darkened bottom edge, with the class colour as the card's edge. One face, in
+ * two sizes: "hand" (no rules: in hand, in play and on the "now" box's stage)
+ * and "large" (with rules: the card's menu, a pile's list and the peek over a
+ * hovered card); plus "thumb", the art alone, for a boost's row in the "now"
+ * box.
  */
 import { type CardDef, getCardDef, type InPlayCard } from "@rogues/engine";
 import { CLASS_NAMES } from "../game/describe.ts";
 import { cardIcon } from "./cardArt.ts";
 import { Glyph } from "./Glyph.tsx";
+import type { Area } from "./geometry.ts";
 import type { EnemyMarks } from "./Room.tsx";
 
-export type CardSize = "hand" | "large" | "tile";
+export type CardSize = "hand" | "large";
 
 /**
  * Where the long words in card names may break, with a hyphen, when a name is
@@ -88,7 +90,7 @@ function Uses({ left, of }: { left: number; of: number }) {
   );
 }
 
-/** A card's art alone, small: a boost in the Resolution panel. */
+/** A card's art alone, small: a boost in the "now" box. */
 export function CardThumb({ defId }: { defId: string }) {
   const def = getCardDef(defId);
   const cardClass = def.category === "player" ? def.cardClass : "neutral";
@@ -120,28 +122,8 @@ export function CardFace({
   const cardClass = def.category === "player" ? def.cardClass : "neutral";
   const cost = def.category === "player" ? def.cost : null;
 
-  if (size === "tile") {
-    const uses = def.category === "player" ? def.uses : null;
-    const showUses = item?.usesLeft != null && uses !== null;
-    return (
-      <span className="r-face" data-size="tile" data-class={cardClass}>
-        <Art def={def} />
-        <span className="r-face-body">
-          <span className="r-face-name">{breakableName(def.name)}</span>
-          {(showUses || item?.exhausted) && (
-            <span className="r-face-marks">
-              {showUses && <Uses left={item?.usesLeft ?? 0} of={uses ?? 0} />}
-              {item?.exhausted && (
-                <span className="r-face-recharge" title="Exhausted: readies at the next Refresh">
-                  <Glyph name="recharge" />
-                </span>
-              )}
-            </span>
-          )}
-        </span>
-      </span>
-    );
-  }
+  const uses = def.category === "player" ? def.uses : null;
+  const showUses = item?.usesLeft != null && uses !== null;
 
   return (
     <span className="r-face" data-size={size} data-class={cardClass}>
@@ -154,6 +136,16 @@ export function CardFace({
           {cost !== null && <span className="r-face-cost">{cost}</span>}
           <span className="r-face-type">{typeLine(def, size === "large")}</span>
         </span>
+        {(showUses || item?.exhausted) && (
+          <span className="r-face-marks">
+            {showUses && <Uses left={item?.usesLeft ?? 0} of={uses ?? 0} />}
+            {item?.exhausted && (
+              <span className="r-face-recharge" title="Exhausted: readies at the next Refresh">
+                <Glyph name="recharge" />
+              </span>
+            )}
+          </span>
+        )}
         {size === "large" && def.category === "enemy" && (
           <span className="r-face-stats">
             <Stat label="Defense" value={def.defense} />
@@ -196,33 +188,41 @@ function Stat({
 /**
  * An enemy's card shown large beside its token on the map, while the token is
  * hovered: its numbers, its health now and its rules. Drawn on screen, not on
- * the map, so it reads the same at any zoom.
+ * the map, so it reads the same at any zoom, and kept inside the map's free
+ * area where it fits there.
  */
 export function EnemyPeek({
   enemy,
   count,
   at,
-  viewport,
+  within,
 }: {
   enemy: EnemyMarks;
   /** How many identical enemies the token stands for. */
   count: number;
   /** The token's place on screen. */
   at: { left: number; top: number; right: number; bottom: number };
-  viewport: { width: number; height: number };
+  /** The part of the screen to keep inside: the map's free area. */
+  within: Area;
 }) {
   // The large face's size (190 × 266), as the skin sets it.
   const w = 190;
   const h = 266;
   const gap = 10;
-  // Beside the token, on whichever side has room, and kept on screen.
-  const left = at.right + gap + w <= viewport.width - 8 ? at.right + gap : at.left - gap - w;
+  // Beside the token, on whichever side has room, and kept inside the area.
+  const right = within.x + within.width;
+  const bottom = within.y + within.height;
+  const left = at.right + gap + w <= right - 8 ? at.right + gap : at.left - gap - w;
   const top = Math.max(
-    8,
-    Math.min(at.top + (at.bottom - at.top) / 2 - h / 2, viewport.height - h - 8),
+    within.y + 8,
+    Math.min(at.top + (at.bottom - at.top) / 2 - h / 2, bottom - h - 8),
   );
   return (
-    <span className="r-enemy-peek" style={{ left: Math.max(8, left), top }} aria-hidden="true">
+    <span
+      className="r-enemy-peek"
+      style={{ left: Math.max(within.x + 8, left), top }}
+      aria-hidden="true"
+    >
       <CardFace defId={enemy.defId} size="large" enemy={enemy} />
       {count > 1 && <span className="r-card-note">{count} of these here</span>}
     </span>

@@ -26,12 +26,22 @@
   justify-content: center;
   overflow: hidden;
 }
-/* Room for a card's peek: above a hand card, to the right of a tile. */
+/* Room for a card's peek, above a card in the band. */
 .r-isolate-frame[data-peek="above"] {
   padding-top: 380px;
 }
-.r-isolate-frame[data-peek="right"] {
-  padding-right: 260px;
+/* The strip and the band span the window, as in the game: their layouts come from its width. */
+.r-isolate-frame[data-component="Round"],
+.r-isolate-frame[data-component="Band"] {
+  width: 100%;
+  padding-left: 0;
+  padding-right: 0;
+  align-items: stretch;
+}
+/* Room under the strip for a rogue's menu. */
+.r-isolate-frame[data-component="Round"] {
+  min-height: 460px;
+  justify-content: flex-start;
 }
 /*
  * The caption: a sticky note across the top of the window, above the stage
@@ -89,21 +99,30 @@
   justify-content: center;
 }
 
+.r-isolate-frame[data-component="Round"] > .r-isolate-subject,
+.r-isolate-frame[data-component="Band"] > .r-isolate-subject {
+  display: block;
+}
+
 /* Each view places itself for the full screen; alone, it sits in the frame instead. */
 .r-isolate-subject > .r-room,
-.r-isolate-subject > .r-resolution,
-.r-isolate-subject > .r-hand,
-.r-isolate-subject > .r-corner,
-.r-isolate-subject > .r-status,
-.r-isolate-subject > .r-alarm,
-.r-isolate-subject .r-log-button,
-.r-isolate-subject .r-log,
-.r-isolate-subject > .r-party,
+.r-isolate-subject > .r-strip,
+.r-isolate-subject > .r-now,
+.r-isolate-subject > .r-band,
+.r-isolate-subject > .r-viewer,
 .r-isolate-subject > .r-rogue-menu,
 .r-isolate-subject > .r-rogue-peek {
   position: relative;
   inset: auto;
   translate: none;
+}
+.r-isolate-subject > .r-now {
+  width: var(--r-now-w);
+}
+/* A pile's list, at the size it has in a 1280 × 720 window. */
+.r-isolate-subject > .r-viewer {
+  width: 912px;
+  height: 420px;
 }
 
 .r-isolate-index {
@@ -136,13 +155,18 @@
   color: var(--r-focus);
 }
 
-/* The log alone: its button, and its panel under it at the height it has in a 720px window. */
+/* The log alone, at the width of its column: closed, the height it has in a 720px window; open, taller. */
 .r-isolate-log {
+  width: var(--r-now-w);
+  height: 132px;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
 }
-.r-isolate-log > .r-log {
-  height: 350px;
+.r-isolate-log:has(> .r-log[data-open="true"]) {
+  height: 420px;
+}
+/* The piles alone, each at its end of a short stretch of band. */
+.r-isolate-piles {
+  position: relative;
+  width: 420px;
+  height: calc(var(--r-pile-w) * 1.4 + 2 * var(--r-edge) + 40px);
 }

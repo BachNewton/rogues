@@ -1,4 +1,4 @@
-/* A card's face at every size (hand, large, tile, thumb), and an enemy's card beside its token. */
+/* A card's face at every size (hand, large, thumb), and an enemy's card beside its token. */
 
 /* ── Card faces ───────────────────────────────────────────────────────── */
 
@@ -6,7 +6,7 @@
  * Full-art: the art fills the face, the cost and name sit on a darkened top
  * edge, the type and rules on a darkened bottom edge, and the class colour is
  * the card's edge. The cost comes first, so it shows on every card when the hand
- * overlaps. Sizes: hand and large are portrait (5:7), tile is landscape.
+ * overlaps. Every face is portrait (5:7).
  */
 .r-face {
   position: relative;
@@ -184,36 +184,17 @@
   background: linear-gradient(transparent, var(--r-card-scrim-foot) 40px);
 }
 
-/* Landscape: the art on the left, the name and uses on the right. */
-.r-face[data-size="tile"] {
-  width: var(--tile-w, 122px);
-  height: var(--r-tile-h, 56px);
-  aspect-ratio: auto;
-  display: flex;
-  border-radius: var(--r-card-radius-sm);
-}
-.r-face[data-size="tile"] .r-face-art {
-  position: relative;
-  inset: auto;
-  flex: none;
-  width: 42px;
-  background: radial-gradient(
-    circle at 50% 50%,
-    color-mix(in srgb, var(--r-k) 95%, transparent),
-    color-mix(in srgb, var(--r-k) 40%, transparent) 60%,
-    var(--r-card-art-base) 100%
-  );
-}
-.r-face[data-size="tile"] .r-face-icon {
-  top: 50%;
-  width: 66%;
-}
-/* A rogue's own ability on the table: their token where a card's art would be. */
+/* A rogue's own ability among their cards in play: their token where a card's art would be. */
 .r-face-art-rogue {
   display: grid;
   place-items: center;
 }
-/* Art only, small: a boost in the Resolution panel. */
+.r-face-art-rogue > .r-rogue-token {
+  width: 46%;
+  height: auto;
+  aspect-ratio: 1;
+}
+/* Art only, small: a boost in the "now" box. */
 .r-face[data-size="thumb"] {
   width: 30px;
   aspect-ratio: 1;
@@ -223,43 +204,11 @@
   top: 50%;
   width: 70%;
 }
-.r-face-body {
-  flex: 1;
-  min-width: 0;
-  padding: 4px 6px 4px 7px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 3px;
-  font-size: 11px;
-  line-height: 12px;
-}
-/* A tile's name wraps between words, or where a long word has a hyphen (up to three lines fit), never cut off. */
-.r-face-body .r-face-name {
-  font-family: var(--r-font-heading);
-  hyphens: manual;
-}
-/* A tile's uses and recharge mark, in a row under the name. */
+/* A card in play's uses and recharge mark, in a row under its type. */
 .r-face-marks {
   display: flex;
   align-items: center;
   gap: 5px;
-}
-/* Past four cards in play, a tile is its art alone, with its uses under it: the name is in its peek. */
-.r-table[data-dense="true"] .r-face[data-size="tile"] {
-  flex-direction: column;
-}
-.r-table[data-dense="true"] .r-face[data-size="tile"] .r-face-art {
-  flex: 1;
-  width: auto;
-}
-.r-table[data-dense="true"] .r-face-body {
-  flex: none;
-  padding: 0 0 4px;
-  align-items: center;
-}
-.r-table[data-dense="true"] .r-face-body .r-face-name {
-  display: none;
 }
 .r-face-uses {
   display: flex;

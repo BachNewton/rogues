@@ -1,7 +1,8 @@
 /**
- * A rogue's menu, opened from their party frame: what the frame doesn't show
- * (their classes, stats and ability, and what each injury does), and what can
- * be done from it. Health, gear, status and turn stay on the frame alone. A pure view: it
+ * A rogue's menu, opened from their step in the round strip: what the step
+ * doesn't show (their classes, stats and ability, and what each injury does),
+ * and what can be done from it. Health, gear, status and turn stay on the step
+ * alone. A pure view: it
  * draws only its props, which `rogueMenuData` derives from a scene. Its head,
  * who the rogue is (`RogueDetailsView`), is also what their token's hover card
  * shows (`RoguePeek.tsx`).
@@ -63,7 +64,7 @@ export function StatsView({ stats }: { stats: Record<Stat, number> }) {
 /** Who a rogue is: what their menu's head and their token's hover card both show. */
 export interface RogueDetails {
   badge: RogueBadge;
-  /** Dead or escaped rogues are greyed, as on their frame. */
+  /** Dead or escaped rogues are greyed, as on their step. */
   status: "active" | "dead" | "escaped";
   title: string;
   /** "Mastermind / Brute". */
@@ -97,8 +98,6 @@ export function rogueDetails(state: GameState, r: RogueState): RogueDetails {
 }
 
 export interface RogueMenuData extends RogueDetails {
-  /** Its frame's place in the party, so the menu sits beside it. */
-  slot: number;
   /** Bringing this rogue on screen, for one the player holds: with the key that does it in one press ([ or ]), if one does. */
   switchTo: { key: string | null } | null;
   /** Centring the map on the rogue: they're on it. */
@@ -120,8 +119,7 @@ export function rogueMenuData(
   rogue: RogueId,
   viewed: RogueId | null,
 ): RogueMenuData | null {
-  const slot = state.rogues.findIndex((r) => r.id === rogue);
-  const r = state.rogues[slot];
+  const r = state.rogues.find((x) => x.id === rogue);
   if (!r) return null;
   let switchTo: RogueMenuData["switchTo"] = null;
   if (r.id !== viewed && canView(state, seats, r.id)) {
@@ -135,7 +133,7 @@ export function rogueMenuData(
     const key = !keyboard || from < 0 ? null : at(1) === r.id ? "]" : at(-1) === r.id ? "[" : null;
     switchTo = { key };
   }
-  return { ...rogueDetails(state, r), slot, switchTo, showOnMap: r.location !== null };
+  return { ...rogueDetails(state, r), switchTo, showOnMap: r.location !== null };
 }
 
 /**
@@ -175,7 +173,7 @@ export function RogueDetailsView({
   );
 }
 
-/** Beside the rogue's frame, in the party. */
+/** Under the rogue's step, in the round strip. */
 export function RogueMenuView({
   menu,
   focused = null,
@@ -195,7 +193,6 @@ export function RogueMenuView({
       data-status={menu.status}
       role="menu"
       aria-label={menu.badge.name}
-      style={{ "--slot": menu.slot } as React.CSSProperties}
     >
       <RogueDetailsView rogue={menu} />
       {menu.switchTo && (

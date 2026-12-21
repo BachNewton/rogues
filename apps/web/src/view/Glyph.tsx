@@ -173,8 +173,8 @@ const PATHS = {
       <path d="M9.5 12h12M17.5 8l4 4-4 4" {...STROKE} />
     </>
   ),
-  /** The rogue acting now. */
-  acting: <path d="M7 4.5v15L19.5 12Z" />,
+  /** The game menu, on a touch screen. */
+  menu: <path d="M4 6.5h16M4 12h16M4 17.5h16" {...STROKE} />,
 } as const;
 
 export type GlyphName = keyof typeof PATHS;

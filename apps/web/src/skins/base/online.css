@@ -3,10 +3,10 @@
 /* Only when something is known to be wrong. Top centre, between the round panel and the Alarm. */
 .r-online-banner {
   position: absolute;
-  z-index: 15;
+  z-index: 30;
   left: 50%;
   translate: -50% 0;
-  top: 12px;
+  top: calc(var(--r-strip-h) + 12px);
   max-width: min(420px, calc(100vw - 32px));
   box-sizing: border-box;
   padding: 6px 12px;

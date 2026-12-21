@@ -1,0 +1,340 @@
+/* The round, across the top: its number, then its steps, with a frame per rogue and the Alarm on the threat phase. */
+
+/*
+ * A bar the full width of the screen. Its steps run left to right in the order
+ * they happen, so what comes next is always to the right. It has one size
+ * whatever the round holds.
+ */
+.r-strip {
+  z-index: 18;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: var(--r-strip-h);
+  box-sizing: border-box;
+  padding: 10px var(--r-edge);
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  background: color-mix(in srgb, var(--r-panel-bg) 72%, var(--r-bg));
+  border-bottom: var(--r-panel-border);
+  font-size: 12px;
+}
+.r-round {
+  flex: none;
+  width: 58px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: none;
+  border: none;
+  text-align: left;
+}
+.r-round-label {
+  font-size: 11px;
+  color: var(--r-muted);
+}
+.r-round-n {
+  font-family: var(--r-font-heading);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+/* On a touch screen the round's number opens the game menu, and says so. */
+button.r-round {
+  position: relative;
+  cursor: pointer;
+}
+.r-round-menu {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  display: grid;
+  font-size: 18px;
+  color: var(--r-muted);
+}
+
+/* A step: plain while it's to come, lit while it's happening, quieter once it's done. */
+.r-step {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  border: var(--r-panel-border);
+  border-radius: var(--r-panel-radius);
+  background: var(--r-panel-bg);
+  color: var(--r-muted);
+  text-align: left;
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease;
+}
+.r-step[data-step="now"] {
+  background: var(--r-hover);
+  border-color: var(--r-fg);
+  box-shadow: 0 0 0 1px var(--r-fg);
+  color: var(--r-fg);
+}
+.r-step[data-step="done"] {
+  background: color-mix(in srgb, var(--r-panel-bg) 45%, var(--r-bg));
+}
+.r-step-name {
+  font-weight: 600;
+  color: var(--r-fg);
+}
+.r-step[data-step="done"] .r-step-name {
+  color: var(--r-muted);
+}
+.r-step-note {
+  font-size: 11px;
+  line-height: 1.25;
+}
+.r-step[data-kind="refresh"] {
+  flex: 0 1 176px;
+  min-width: 92px;
+}
+.r-step[data-kind="phaseEnd"] {
+  flex: 0 1 150px;
+  min-width: 88px;
+}
+
+/*
+ * A rogue's step is their frame: who they are and who plays them, then their
+ * health, gear and, while they act, a pip per action. Every rogue keeps their
+ * step for the whole game, so the strip never reorders.
+ */
+.r-step-slot {
+  position: relative;
+  flex: 1 1 250px;
+  min-width: 150px;
+  max-width: 250px;
+  display: flex;
+}
+.r-frame {
+  flex: 1;
+  gap: 6px;
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.r-frame:hover,
+.r-frame[data-open="true"] {
+  background: var(--r-hover);
+}
+.r-frame:focus-visible {
+  outline: 3px solid var(--r-focus);
+  outline-offset: 2px;
+}
+/* The rogue on screen, whose cards are in the band: a ring in the focus colour. */
+.r-frame[data-viewing="true"] {
+  outline: 2px solid var(--r-focus);
+  outline-offset: 1px;
+}
+/* A hand-over just brought them on screen: the ring arrives with a pulse. */
+.r-frame[data-arriving="true"] {
+  animation: r-frame-arrive 900ms ease-out;
+}
+.r-frame[data-status="dead"],
+.r-frame[data-status="escaped"] {
+  opacity: 0.62;
+}
+.r-frame[data-status="dead"] .r-rogue-token,
+.r-rogue-menu[data-status="dead"] .r-rogue-token {
+  background: var(--r-class-neutral);
+}
+.r-frame-head,
+.r-frame-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.r-frame-head {
+  height: 20px;
+  color: var(--r-fg);
+}
+.r-frame-head .r-rogue-name {
+  font-weight: 600;
+}
+.r-frame-head .r-rogue-token[data-size="inline"] {
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+}
+.r-frame-foot {
+  height: 14px;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--r-muted);
+}
+.r-frame-you {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--r-focus);
+  color: var(--r-on-focus);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 16px;
+}
+.r-frame-players {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11.5px;
+  color: var(--r-muted);
+}
+/* A seat nobody holds: no one can act for that rogue, so it reads as a warning. */
+.r-frame-open {
+  padding: 0 5px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--r-danger);
+  color: var(--r-danger);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 16px;
+}
+.r-frame-marks {
+  margin-left: auto;
+  display: flex;
+  gap: 5px;
+  font-size: 15px;
+  color: var(--r-muted);
+}
+.r-frame-mark {
+  display: grid;
+}
+.r-frame-mark[data-kind="injury"] {
+  color: var(--r-danger);
+}
+.r-frame-health,
+.r-frame-gear,
+.r-frame-out {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.r-frame-health {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.r-frame-heart {
+  display: grid;
+  font-size: 12px;
+}
+.r-frame-gear > .r-glyph {
+  font-size: 12px;
+}
+.r-frame-out > .r-glyph {
+  font-size: 13px;
+}
+/* The bar gives way first when the strip is crowded: the number beside it says the same. */
+.r-frame-bar {
+  flex: 0 1 auto;
+  width: 86px;
+  min-width: 24px;
+  display: flex;
+  gap: 2px;
+}
+.r-frame-seg {
+  flex: 1;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--r-meter-off);
+  box-shadow: inset 0 0 0 1px var(--r-link);
+}
+.r-frame-seg[data-on="true"] {
+  background: var(--r-meter-on);
+  box-shadow: none;
+}
+.r-frame-turn {
+  margin-left: auto;
+}
+.r-frame-turn > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--r-fg);
+}
+.r-frame-turn > .r-frame-done {
+  font-size: 14px;
+  color: var(--r-muted);
+}
+.r-frame[data-low="true"] .r-frame-heart,
+.r-rogue-peek[data-low="true"] .r-frame-heart {
+  color: var(--r-danger);
+}
+.r-frame[data-low="true"] .r-frame-seg[data-on="true"],
+.r-rogue-peek[data-low="true"] .r-frame-seg[data-on="true"] {
+  background: var(--r-danger);
+}
+.r-frame-pip {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 1px solid var(--r-muted);
+}
+.r-frame-pip[data-on="true"] {
+  border-color: var(--r-fg);
+  background: var(--r-fg);
+}
+
+/*
+ * The threat phase's step takes the room that's left: the Alarm and a count of
+ * the enemies, the Alarm's meter with its thresholds marked, and the phase's
+ * own steps, the one happening now underlined.
+ */
+.r-step[data-kind="threat"] {
+  flex: 1 1 300px;
+  min-width: 236px;
+  gap: 5px;
+}
+.r-threat-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  white-space: nowrap;
+}
+.r-meter {
+  display: flex;
+  gap: 2px;
+}
+.r-seg {
+  flex: 0 1 9px;
+  min-width: 4px;
+  height: 9px;
+  border: 1px solid var(--r-fg);
+  background: var(--r-meter-off);
+  box-sizing: border-box;
+}
+.r-seg[data-on="true"] {
+  background: var(--r-meter-on);
+}
+.r-seg[data-threshold="true"] {
+  outline: 1px solid var(--r-danger);
+  outline-offset: 1px;
+}
+.r-threat-steps {
+  display: flex;
+  gap: 10px;
+  font-size: 11px;
+  line-height: 13px;
+  white-space: nowrap;
+}
+.r-threat-step {
+  border-bottom: 2px solid transparent;
+}
+.r-threat-step[data-step="now"] {
+  color: var(--r-fg);
+  font-weight: 700;
+  border-bottom-color: var(--r-focus);
+}

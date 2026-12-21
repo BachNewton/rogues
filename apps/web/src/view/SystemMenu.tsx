@@ -2,9 +2,8 @@
 import { useState } from "react";
 import { AI_USE, ART, PEOPLE } from "../credits.ts";
 import { buildReport, downloadReport } from "../report/report.ts";
-import { type ReportKind, useUi } from "../ui/store.ts";
+import { type Device, type ReportKind, useUi } from "../ui/store.ts";
 import { clientAtOpen, runSystemItem, systemItems } from "../ui/systemMenu.ts";
-import { HINTS } from "./Hud.tsx";
 import { Players } from "./OnlineMenu.tsx";
 
 const KINDS: { id: ReportKind; label: string }[] = [
@@ -126,6 +125,14 @@ function Credits() {
   );
 }
 
+/** The key or button that opens and closes the game menu. */
+const MENU_HINT: Record<Device, string | null> = {
+  keyboard: "Esc",
+  mouse: "Esc",
+  touch: null,
+  gamepad: "Select",
+};
+
 const TITLES = {
   menu: "Menu",
   report: "Report a bug or give feedback",
@@ -137,7 +144,7 @@ export function SystemMenu() {
   const view = useUi((s) => s.system);
   const device = useUi((s) => s.device);
   if (!view) return null;
-  const key = HINTS[device].menu;
+  const key = MENU_HINT[device];
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the backdrop; Esc closes the menu through the global keyboard handler
     // biome-ignore lint/a11y/useKeyWithClickEvents: Esc closes the menu through the global keyboard handler

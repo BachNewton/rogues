@@ -20,45 +20,33 @@ body,
 
   /*
    * The HUD's fixed regions. Every part has a set place and size, so nothing
-   * moves when something else appears or goes, and nothing is measured.
+   * moves when something else appears or goes. What's left is the map's free
+   * area: under the strip, left of the "now" column, above the band.
    */
+  /* The round, across the top. */
+  --r-strip-h: 78px;
   /*
-   * The hand's band along the bottom, measured up from the window's bottom
-   * edge: room for a card raised as ready and selected. The side columns rise
-   * above it only when the hand reaches under them (below).
+   * The column at the right, under the strip: the "now" box, at one size
+   * whatever it shows, and the log under it. Its stage, at the box's top left,
+   * is a small card's size whatever it holds.
    */
-  --r-band: 236px;
-  /* The hand's side margins, and its cards' widths: full size, and the least they shrink to before they overlap. */
-  --r-hand-l: var(--r-edge);
-  --r-hand-r: var(--r-edge);
-  --r-card-max: 126px;
-  --r-card-min: 96px;
+  --r-now-w: 320px;
+  --r-now-h: 292px;
+  --r-stage-w: 84px;
   /*
-   * The left column: the party (a frame per rogue) at its top, under the round
-   * status; the rogue on screen's table (cards in play) at its foot.
+   * The band along the bottom, measured up from the window's bottom edge. Its
+   * cards are as large as the window's height allows (a taller window, larger
+   * cards), and shrink when a row has too many for its width, down to the
+   * least before they overlap. The band is a card tall, with room for its
+   * row's labels and for a ready card to rise.
    */
-  --r-left-w: 250px;
-  --r-frame-h: 48px;
-  --r-tile-h: 56px;
-  --r-table-h: calc(2 * var(--r-tile-h) + 6px);
-  --r-left-h: var(--r-table-h);
-  /* The right column: the turn controls alone (`--r-controls-h`, on the HUD). */
-  --r-right-w: 212px;
+  --r-card-max: clamp(96px, 13.5vh, 126px);
+  --r-card-min: 84px;
+  --r-band: calc(var(--r-edge) + var(--r-card-max) * 1.4 + 48px);
+  /* A pile at each end of the band, a little smaller than a card, and the deck's Look tab beside it. */
+  --r-pile-w: calc(var(--r-card-max) - 12px);
+  --r-look-w: 46px;
   --r-button-h: 44px;
-  /* Top left, the round status; top right, the Alarm, the log's button under it and the log's panel under that. */
-  --r-status-w: 420px;
-  --r-status-h: 46px;
-  --r-alarm-h: 60px;
-  --r-log-button-h: 36px;
-  --r-log-w: 340px;
-  /*
-   * The Resolution panel, bottom centre above the band: one size whatever it
-   * shows, tall enough for an encounter card at full size beside its test.
-   */
-  --r-res-w: 560px;
-  --r-res-h: 292px;
-  /* Its stage, the left column: a card at full size, whatever it holds. */
-  --r-res-stage-w: 190px;
 }
 
 .r-app button {

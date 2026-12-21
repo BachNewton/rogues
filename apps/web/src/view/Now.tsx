@@ -1,0 +1,857 @@
+/**
+ * The "now" box: the one fixed place, on the right under the round strip, that
+ * always says what is happening now and why. A test waiting for its roll, a
+ * reaction window with what opened it on stage, a choice, the result of the
+ * test just resolved; and when nothing is being resolved, whose turn it is and
+ * how many actions they have left. It is never empty, and never changes size.
+ *
+ * A pure view: it draws only its props, which `nowData` derives from a scene,
+ * and from nothing else, so anything that can make a scene (the live game, an
+ * example, a state part-way through an automatic step) can fill it. Every
+ * number comes from the engine (`testStatus`, the log), and so does the line
+ * that says why it matters (`promptNote`).
+ *
+ * Responses are played from the cards themselves, which light up where they
+ * are; the box offers only the decisions with no object: Roll, Pass, a
+ * choice's answers that aren't cards (a card answer is chosen on the card),
+ * Done, which puts a result away, and End turn. They are always at its bottom
+ * right, the default rightmost.
+ */
+import {
+  type CardState,
+  cardStates,
+  type EffectSource,
+  enemyNote,
+  type GameState,
+  getCardDef,
+  getRogueDef,
+  type Prompt,
+  printedText,
+  promptNote,
+  type SkillTest,
+  type TestResult,
+  type Trigger,
+  testStatus,
+  type Uid,
+} from "@rogues/engine";
+import {
+  location,
+  PHASE_NAMES,
+  percent,
+  rogueById,
+  shownSide,
+  signed,
+  termsText,
+  viewedRogue,
+} from "../game/describe.ts";
+import { describeEvent, effectLines } from "../game/events.ts";
+import { generalOptions } from "../game/options.ts";
+import { answersOnMap, type PanelEntry, panelEntries, sheetOption } from "../ui/menuModel.ts";
+import type { Device } from "../ui/store.ts";
+import { CardFace, CardThumb, Peek } from "./Card.tsx";
+import { Glyph, type GlyphName } from "./Glyph.tsx";
+import { type RogueBadge, RogueName, RogueToken, rogueBadge } from "./RogueBadge.tsx";
+import { type Scene, viewerOf } from "./scene.ts";
+
+const CONFIRM_HINT: Record<Device, string | null> = {
+  keyboard: "Enter",
+  mouse: "Enter",
+  touch: null,
+  gamepad: "A",
+};
+
+/** The key or button that ends the turn. */
+const END_TURN_HINT: Record<Device, string | null> = {
+  keyboard: "Space",
+  mouse: "Space",
+  touch: null,
+  gamepad: "Start",
+};
+
+// ── Data ─────────────────────────────────────────────────────────────────────
+
+/** A test's numbers, as `testStatus` gives them. */
+export interface TestNumbersData {
+  /** Changes with each roll, so the dice land again. */
+  rollKey: string;
+  target: number;
+  /** The terms added to the dice: "+ 3 Dexterity + 1 Good Luck Charm". */
+  sum: string;
+  dice: [number, number] | null;
+  total: number;
+  /** The least and the most the total can come to: the roll bar's ends. */
+  lowest: number;
+  highest: number;
+  /** After the roll: the outcome, and whether it's final (the engine logged it) or as it stands. */
+  outcome: { success: boolean; final: boolean } | null;
+  chance: number;
+}
+
+/** A boost added to the test: the card's art (or the rogue's token, for their own ability), its name and what it adds. */
+export interface BoostRow {
+  /** The card it came from, for the motion that flies a played card here. */
+  uid: Uid | null;
+  /** The card's def id, for its art. */
+  art: string | null;
+  /** The rogue, when it's their own ability. */
+  mark: RogueBadge | null;
+  label: string;
+  value: string;
+}
+
+/** What pressing one of the box's buttons does. */
+export type NowAction =
+  { kind: "entry"; entry: PanelEntry } | { kind: "done" } | { kind: "endTurn" };
+
+export interface NowButton {
+  key: string;
+  /** Its place among what the keyboard steps through (`panelEntries`), which also has the answers on the map; -1 for Done and End turn. */
+  index: number;
+  /** The option's kind, "view" for another rogue's hand, "done" or "endTurn". */
+  kind: string;
+  /** Roll and End turn: the box's main button. */
+  primary: boolean;
+  /** Highlighted for the keyboard and gamepad, with the cursor ring shown. */
+  focused: boolean;
+  /** The key that presses it: confirm on the highlighted button, End turn's own. */
+  hint: string | null;
+  /** Its words; null for another rogue's hand ("Lydia can respond") and for a rogue an answer picks. */
+  label: string | null;
+  /** The rogue an answer picks, or whose hand it shows. */
+  who: RogueBadge | null;
+  /** Another rogue's hand ("Lydia can respond"), rather than an answer. */
+  view: boolean;
+  action: NowAction;
+}
+
+/**
+ * What's on stage, at the box's top left, a small card's size whatever it
+ * holds: the card being resolved or that started the test (an encounter, an
+ * event, an item); a rogue (whose turn it is, or whose ability is resolving);
+ * a location whose ability is resolving; the dice of a basic action's test;
+ * or what started a window with no card (damage, a move, a new round).
+ */
+export type StagePiece =
+  | { kind: "card"; defId: string }
+  | { kind: "rogue"; who: RogueBadge }
+  | { kind: "location"; name: string; type: string }
+  | { kind: "dice"; dice: [number, number] | null; rollKey: string }
+  | { kind: "glyph"; glyph: GlyphName; big: string | null; danger: boolean };
+
+export interface NowData {
+  /** What it shows: a turn with nothing waiting, a test, its result, a window, a choice, or a game that isn't waiting on anyone. */
+  showing: "turn" | "test" | "result" | "window" | "choice" | "idle";
+  /** Its name for screen readers. */
+  label: string;
+  stage: StagePiece;
+  /** What this is, in small capitals, part by part: "Spider · Pick a lock · Cell Block A". */
+  kicker: string[];
+  /** The one thing to read: "2 actions left", "Need 8", "Success", a choice's question. */
+  title: string;
+  tone: "plain" | "success" | "failure";
+  /**
+   * What the thing being resolved says, when the player didn't choose it: an
+   * encounter card's text, a location's, a rogue's ability. Under the title;
+   * under a test's bar, when the title has the test's sum under it instead.
+   */
+  summary: string | null;
+  test: TestNumbersData | null;
+  boosts: BoostRow[];
+  /** What a resolved test did. */
+  effects: string[];
+  /** Why this matters, in the engine's words; null when it has nothing to add. */
+  why: string | null;
+  /** How to answer, when the answer is something to click elsewhere. */
+  hint: string | null;
+  buttons: NowButton[];
+}
+
+/** Where a dragged card is: not over the box, able to drop on it, or over it. */
+export type DropState = "none" | "drop" | "over";
+
+// ── Deriving it ──────────────────────────────────────────────────────────────
+
+/** A test's kicker: who, what and where. */
+function testKicker(state: GameState, test: SkillTest): string[] {
+  const who = rogueBadge(rogueById(state, test.rogue)).name;
+  const place = test.cell ? shownSide(location(state, test.cell)).name : null;
+  return [who, test.label, ...(place ? [place] : [])];
+}
+
+/**
+ * A test's numbers: what it needs, what it adds up to and its odds before the
+ * roll; the dice, the total and the outcome after it. `final` is the outcome the
+ * engine logged when the test resolved; without it, a rolled test's outcome is
+ * as it stands, and responses can still change it.
+ */
+function testNumbers(state: GameState, test: SkillTest, final?: TestResult): TestNumbersData {
+  const status = testStatus(state, test);
+  const result = final ?? status.result;
+  const dice = final?.dice ?? test.dice;
+  return {
+    rollKey: dice ? `${test.id}:${dice[0]}:${dice[1]}` : `${test.id}`,
+    target: status.target,
+    sum: termsText(status.terms),
+    dice,
+    total: result?.total ?? status.total,
+    lowest: status.lowest,
+    highest: status.highest,
+    outcome: result ? { success: result.success, final: final !== undefined } : null,
+    chance: status.chance,
+  };
+}
+
+function boostRows(state: GameState, test: SkillTest): BoostRow[] {
+  return test.boosts
+    .filter((b) => b.amount !== 0 || b.bonusDamage !== 0 || b.extraLocks !== 0)
+    .map((b) => {
+      const extras = [
+        b.amount !== 0 ? signed(b.amount).replace(" ", "") : null,
+        b.bonusDamage !== 0 ? `${signed(b.bonusDamage).replace(" ", "")} damage` : null,
+        b.extraLocks !== 0
+          ? `${signed(b.extraLocks).replace(" ", "")} lock${b.extraLocks === 1 ? "" : "s"}`
+          : null,
+      ].filter(Boolean);
+      const card = b.card !== null ? state.cards[b.card] : undefined;
+      return {
+        uid: b.card,
+        art: card?.defId ?? null,
+        mark:
+          b.card === null && b.rogueAbility ? rogueBadge(rogueById(state, b.rogueAbility)) : null,
+        label: b.label,
+        value: extras.join(" · "),
+      };
+    });
+}
+
+function cardPiece(state: GameState, uid: Uid): StagePiece {
+  return { kind: "card", defId: state.cards[uid]?.defId ?? "" };
+}
+
+function roguePiece(state: GameState, id: string): StagePiece {
+  return { kind: "rogue", who: rogueBadge(rogueById(state, id)) };
+}
+
+/** What an effect belongs to, as it shows on stage. */
+function sourcePiece(state: GameState, source: EffectSource): StagePiece {
+  switch (source.kind) {
+    case "card":
+      return cardPiece(state, source.card);
+    case "rogue":
+      return roguePiece(state, source.rogue);
+    case "location": {
+      const side = shownSide(location(state, source.cell));
+      return { kind: "location", name: side.name, type: side.type };
+    }
+  }
+}
+
+/** A test's stage: what started it, or its dice when a basic action did. */
+function testStage(state: GameState, test: SkillTest, dice: [number, number] | null): StagePiece {
+  if (test.source) return sourcePiece(state, test.source);
+  return { kind: "dice", dice, rollKey: dice ? `${test.id}:${dice[0]}:${dice[1]}` : `${test.id}` };
+}
+
+/** What a prompt belongs to: an encounter just drawn, else the effect asking, else the encounter being resolved. */
+function promptSource(state: GameState, prompt: Prompt): EffectSource | null {
+  const trigger = prompt.trigger;
+  if (trigger?.kind === "encounterDrawn") return { kind: "card", card: trigger.card };
+  const effect = state.effects.at(-1);
+  if (effect) return effect;
+  const encounter = state.resolving.at(-1);
+  return encounter === undefined ? null : { kind: "card", card: encounter };
+}
+
+/**
+ * What's on stage while a prompt waits: what it belongs to; else the test's
+ * own stage; else what started the window; else the rogue deciding.
+ */
+function promptStage(state: GameState, prompt: Prompt, test: SkillTest | null): StagePiece {
+  const trigger = prompt.trigger;
+  const source = promptSource(state, prompt);
+  if (source && (trigger?.kind === "encounterDrawn" || state.effects.length > 0)) {
+    return sourcePiece(state, source);
+  }
+  if (test) return testStage(state, test, test.dice);
+  if (source) return sourcePiece(state, source);
+  switch (trigger?.kind) {
+    case "wouldTakeDamage":
+      return { kind: "glyph", glyph: "damage", big: `−${trigger.amount}`, danger: true };
+    case "afterMove":
+      return { kind: "glyph", glyph: "move", big: null, danger: false };
+    case "startOfRound":
+      return { kind: "glyph", glyph: "round", big: String(state.round), danger: false };
+  }
+  return roguePiece(state, prompt.players[0] ?? state.activeRogue ?? "");
+}
+
+/** What a source is called, for a kicker. */
+function sourceName(state: GameState, source: EffectSource): string {
+  switch (source.kind) {
+    case "card": {
+      const card = state.cards[source.card];
+      return card ? getCardDef(card.defId).name : "A card";
+    }
+    case "rogue":
+      return `${rogueBadge(rogueById(state, source.rogue)).name}'s ability`;
+    case "location":
+      return shownSide(location(state, source.cell)).name;
+  }
+}
+
+/**
+ * What a source says, for the line under the title, when it's what is
+ * happening and the player didn't choose it: an encounter card's text, a
+ * location's printed card, a rogue's ability. A card the player played says
+ * nothing here: they chose it, and it's on stage.
+ */
+function sourceText(state: GameState, source: EffectSource): string | null {
+  switch (source.kind) {
+    case "card": {
+      const card = state.cards[source.card];
+      const def = card ? getCardDef(card.defId) : null;
+      if (!def || def.category === "player") return null;
+      return def.text || enemyNote(state, source.card);
+    }
+    case "rogue":
+      return getRogueDef(rogueById(state, source.rogue).defId).ability;
+    case "location":
+      return printedText(shownSide(location(state, source.cell)));
+  }
+}
+
+const DAMAGE_FROM: Record<string, string | null> = {
+  enemy: "From an enemy",
+  danger: "From a danger",
+  fatigue: "From fatigue",
+  other: null,
+};
+
+/** The kicker, title and summary of a window with no test: what opened it. */
+function windowHead(
+  state: GameState,
+  trigger: Trigger | undefined,
+): Pick<NowData, "kicker" | "title" | "summary"> {
+  const name = (id: string) => rogueBadge(rogueById(state, id)).name;
+  switch (trigger?.kind) {
+    case "encounterDrawn": {
+      const card = state.cards[trigger.card];
+      return {
+        kicker: [
+          ...(state.phase === "threat" ? ["Threat"] : []),
+          `${name(trigger.rogue)}'s encounter`,
+        ],
+        title: card ? getCardDef(card.defId).name : "A card",
+        summary: sourceText(state, { kind: "card", card: trigger.card }),
+      };
+    }
+    case "wouldTakeDamage":
+      return {
+        kicker: ["Damage incoming"],
+        title: `${trigger.amount} damage to ${name(trigger.rogue)}`,
+        summary: DAMAGE_FROM[trigger.source] ?? null,
+      };
+    case "afterMove": {
+      const rogue = rogueById(state, trigger.rogue);
+      const place = rogue.location ? shownSide(location(state, rogue.location)).name : null;
+      return {
+        kicker: ["After moving"],
+        title: `${name(trigger.rogue)} moved${place ? ` to ${place}` : ""}`,
+        summary: null,
+      };
+    }
+    case "startOfRound":
+      return {
+        kicker: [`Round ${state.round}`, "Refresh"],
+        title: "The round is starting",
+        summary: null,
+      };
+    default:
+      return { kicker: [], title: "", summary: null };
+  }
+}
+
+/** One plain line on how to respond, when the rogue on screen has a card lit up. */
+function hintFor(prompt: GameState["pending"], ready: CardState[], sheet: boolean): string | null {
+  if (prompt?.kind === "choice") {
+    const on = prompt.options;
+    if (on.some((o) => o.card !== undefined)) return "To choose, click a card that's lit up";
+    if (on.some((o) => o.cell !== undefined)) return "To choose, click a room that's ringed";
+    if (on.some((o) => o.enemy !== undefined)) return "To choose, click an enemy on the map";
+    return null;
+  }
+  if (!prompt || (ready.length === 0 && !sheet)) return null;
+  const what = ready.length === 0 ? "your ability" : sheet ? "a card or your ability" : "a card";
+  if (prompt.kind === "test") return `Boost before rolling: click ${what} that's lit up`;
+  if (prompt.kind === "window") return `To respond, click ${what} that's lit up`;
+  return null;
+}
+
+/** The rogue a panel entry names: whose hand it shows, or the rogue an answer picks. */
+function entryRogue(state: GameState, entry: PanelEntry): RogueBadge | null {
+  const id = entry.kind === "view" ? entry.rogue : entry.option.rogue;
+  return id ? rogueBadge(rogueById(state, id)) : null;
+}
+
+/** The buttons for what the keyboard steps through while a prompt waits; answers on the map are clicked there, so they get none. */
+function entryButtons(scene: Scene, viewed: string | null): NowButton[] {
+  const { state, ui, seats } = scene;
+  const confirm = CONFIRM_HINT[ui.device];
+  return panelEntries(state, viewed, seats).flatMap((entry, i) =>
+    entry.kind === "option" && answersOnMap(entry.option)
+      ? []
+      : [
+          {
+            key: entry.kind === "option" ? entry.option.id : `view:${entry.rogue}`,
+            index: i,
+            kind: entry.kind === "option" ? entry.option.kind : "view",
+            primary: entry.kind === "option" && entry.option.kind === "roll",
+            focused: i === ui.menuIndex && ui.cursorVisible,
+            hint: i === ui.menuIndex ? confirm : null,
+            label: entry.kind === "option" && !entry.option.rogue ? entry.option.label : null,
+            who: entryRogue(state, entry),
+            view: entry.kind === "view",
+            action: { kind: "entry", entry },
+          },
+        ],
+  );
+}
+
+const NOTHING: Pick<NowData, "tone" | "summary" | "test" | "boosts" | "effects" | "why" | "hint"> =
+  { tone: "plain", summary: null, test: null, boosts: [], effects: [], why: null, hint: null };
+
+/** A window, test or choice waiting for an answer. */
+function promptNow(scene: Scene, prompt: Prompt): NowData {
+  const { state } = scene;
+  const viewed = viewedRogue(state, viewerOf(scene));
+  const trigger = prompt.trigger;
+  const test =
+    trigger?.kind === "beforeTest" || trigger?.kind === "afterRoll" ? trigger.test : null;
+  const ready = viewed ? cardStates(state, viewed.id).filter((c) => c.status === "ready") : [];
+  const sheet = viewed !== null && sheetOption(state, viewed.id) !== null;
+  const source = promptSource(state, prompt);
+  const shared = {
+    ...NOTHING,
+    label: prompt.message,
+    stage: promptStage(state, prompt, test),
+    why: promptNote(state),
+    hint: hintFor(prompt, ready, sheet),
+    buttons: entryButtons(scene, viewed?.id ?? null),
+  };
+  if (prompt.kind === "choice") {
+    return {
+      ...shared,
+      showing: "choice",
+      kicker: source ? [sourceName(state, source)] : [],
+      title: prompt.message,
+      summary: source ? sourceText(state, source) : null,
+    };
+  }
+  if (test) {
+    const numbers = testNumbers(state, test);
+    const outcome = numbers.outcome;
+    return {
+      ...shared,
+      showing: prompt.kind === "test" ? "test" : "window",
+      summary: source ? sourceText(state, source) : null,
+      kicker: testKicker(state, test),
+      title: outcome ? (outcome.success ? "Succeeding" : "Failing") : `Need ${numbers.target}`,
+      tone: outcome ? (outcome.success ? "success" : "failure") : "plain",
+      test: numbers,
+      boosts: boostRows(state, test),
+    };
+  }
+  return { ...shared, showing: "window", ...windowHead(state, trigger) };
+}
+
+/** The result of the test the last answer resolved, until it's put away. */
+function resultNow(scene: Scene, result: NonNullable<Scene["lastResult"]>): NowData {
+  const { state, ui } = scene;
+  const numbers = testNumbers(state, result.test, result.result);
+  // With the cursor on something in the band, confirm acts on that instead.
+  const onBand = ui.cursor.zone !== "map";
+  return {
+    ...NOTHING,
+    showing: "result",
+    label: "Result",
+    stage: testStage(state, result.test, result.result.dice),
+    kicker: testKicker(state, result.test),
+    title: result.result.success ? "Success" : "Failure",
+    tone: result.result.success ? "success" : "failure",
+    test: numbers,
+    effects: effectLines(state, result.effects).slice(0, 3),
+    buttons: [
+      {
+        key: "done",
+        index: -1,
+        kind: "done",
+        primary: false,
+        focused: ui.cursorVisible && !onBand,
+        hint: onBand ? null : CONFIRM_HINT[ui.device],
+        label: "Done",
+        who: null,
+        view: false,
+        action: { kind: "done" },
+      },
+    ],
+  };
+}
+
+/** A rogue's turn with nothing waiting: whose it is, what they have left, and End turn for whoever plays them. */
+function turnNow(scene: Scene, prompt: Prompt): NowData {
+  const { state, ui, seats } = scene;
+  const rogue = rogueById(state, prompt.players[0] ?? state.activeRogue ?? "");
+  const badge = rogueBadge(rogue);
+  // Only for whoever plays the acting rogue: anyone else sees the turn, with nothing to press.
+  const endTurn = generalOptions(prompt).some(
+    (o) => o.kind === "endTurn" && seats.includes(o.player),
+  );
+  const left = rogue.actionsLeft;
+  return {
+    ...NOTHING,
+    showing: "turn",
+    label: `${badge.name}'s turn`,
+    stage: { kind: "rogue", who: badge },
+    kicker: [`${badge.name}'s turn`],
+    title: `${left} action${left === 1 ? "" : "s"} left`,
+    why: promptNote(state),
+    hint: endTurn ? "Act on a room, a card or the deck." : null,
+    buttons: endTurn
+      ? [
+          {
+            key: "endTurn",
+            index: -1,
+            kind: "endTurn",
+            primary: true,
+            focused: false,
+            hint: END_TURN_HINT[ui.device],
+            label: "End turn",
+            who: null,
+            view: false,
+            action: { kind: "endTurn" },
+          },
+        ]
+      : [],
+  };
+}
+
+/** Nobody is being asked anything: the game is over, or it's between two steps. It says where the game is, and the last thing that happened. */
+function idleNow({ state }: Scene): NowData {
+  const last = state.log.findLast((e) => describeEvent(state, e) !== null);
+  const phase = PHASE_NAMES[state.phase] ?? state.phase;
+  return {
+    ...NOTHING,
+    showing: "idle",
+    label: phase,
+    stage: { kind: "glyph", glyph: "round", big: String(state.round), danger: false },
+    kicker: state.result ? [] : [`Round ${state.round}`],
+    title: phase,
+    summary: last && !state.result ? describeEvent(state, last) : null,
+    buttons: [],
+  };
+}
+
+/**
+ * What the "now" box shows for a scene. The one function that fills it: a
+ * prompt waiting for an answer comes first, then a result not yet put away,
+ * then the turn, then a game that is waiting on no one.
+ */
+export function nowData(scene: Scene): NowData {
+  const { state, lastResult } = scene;
+  const prompt = state.pending;
+  if (prompt && prompt.kind !== "action") return promptNow(scene, prompt);
+  if (lastResult && !state.result) return resultNow(scene, lastResult);
+  if (prompt) return turnNow(scene, prompt);
+  return idleNow(scene);
+}
+
+// ── Pieces ───────────────────────────────────────────────────────────────────
+
+const PIPS: Record<number, number[]> = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8],
+};
+
+/** One die; `value` null: not rolled yet, a blank face. */
+function Die({
+  value,
+  index,
+  size = "small",
+}: {
+  value: number | null;
+  index: number;
+  size?: "small" | "large";
+}) {
+  return (
+    <span
+      className="r-die"
+      data-size={size}
+      data-blank={value === null}
+      role="img"
+      aria-label={value === null ? "Not rolled" : String(value)}
+      style={{ "--i": index } as React.CSSProperties}
+    >
+      {Array.from({ length: 9 }, (_, k) => k).map((k) => (
+        <span
+          key={k}
+          className="r-die-pip"
+          data-on={value !== null && (PIPS[value]?.includes(k) ?? false)}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** Where a total sits between the least and the most the test can come to, 0 to 1. */
+function along(test: TestNumbersData, value: number): number {
+  const span = test.highest - test.lowest;
+  return span <= 0 ? 1 : Math.min(1, Math.max(0, (value - test.lowest) / span));
+}
+
+/**
+ * A test's sum, under the title: "2d6 + 2 Dexterity" before the roll, and
+ * after it the dice's values, what's added and the total against the need.
+ * `diceOnStage`: the dice are drawn large on stage, so the sum names their
+ * values rather than drawing them again.
+ */
+function TestSum({ test, diceOnStage }: { test: TestNumbersData; diceOnStage: boolean }) {
+  const { dice } = test;
+  if (!dice) return <span className="r-now-summary">2d6 {test.sum}</span>;
+  return (
+    <span className="r-now-summary">
+      {diceOnStage ? (
+        `${dice[0]} + ${dice[1]} `
+      ) : (
+        <span className="r-dice" key={test.rollKey}>
+          <Die value={dice[0]} index={0} />
+          <Die value={dice[1]} index={1} />
+        </span>
+      )}
+      {test.sum} = <b>{test.total}</b> vs {test.target}
+    </span>
+  );
+}
+
+/**
+ * A test's chances, as a bar. Before the roll, the odds, with their number.
+ * After it, in the same place, the bar fills to the total, from the least the
+ * test can come to up to the most, with a mark where the need is.
+ */
+function TestBar({ test }: { test: TestNumbersData }) {
+  const { outcome } = test;
+  if (!outcome) {
+    return (
+      <div className="r-odds">
+        <span className="r-odds-bar" aria-hidden="true">
+          <span style={{ width: percent(test.chance) }} />
+        </span>
+        <span>{percent(test.chance)} chance to succeed</span>
+      </div>
+    );
+  }
+  return (
+    <div className="r-odds">
+      <span
+        className="r-roll-bar"
+        key={test.rollKey}
+        data-success={outcome.success}
+        aria-hidden="true"
+        style={
+          {
+            "--fill": along(test, test.total),
+            "--need": along(test, test.target),
+          } as React.CSSProperties
+        }
+      >
+        <span className="r-roll-fill" />
+        <span className="r-roll-need" />
+      </span>
+    </div>
+  );
+}
+
+function Boosts({ boosts }: { boosts: BoostRow[] }) {
+  if (boosts.length === 0) return null;
+  return (
+    <div className="r-boosts">
+      {boosts.map((b, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: boosts are append-only
+        <div key={i} className="r-boost" data-uid={b.uid ?? undefined}>
+          {b.art !== null && <CardThumb defId={b.art} />}
+          {b.mark && <RogueToken who={b.mark} size="thumb" />}
+          <span className="r-boost-name">{b.label}</span>
+          <span className="r-boost-value">{b.value}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The box's top left: what this is about, always in the same place and size. */
+function Stage({ piece }: { piece: StagePiece }) {
+  switch (piece.kind) {
+    case "card":
+      // The card small, and large beside the box while it's hovered or focused.
+      return (
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: focus shows the card large, as hovering does
+        <span className="r-now-card" tabIndex={0}>
+          <CardFace defId={piece.defId} size="hand" />
+          <Peek defId={piece.defId} note={null} />
+        </span>
+      );
+    case "rogue":
+      return (
+        <div className="r-stage-tile" data-kind="rogue">
+          <RogueToken who={piece.who} size="stage" />
+        </div>
+      );
+    case "location":
+      return (
+        <div className="r-stage-tile" data-kind="location">
+          <div className="r-stage-name">{piece.name}</div>
+          <div className="r-stage-sub">{piece.type}</div>
+        </div>
+      );
+    case "dice":
+      return (
+        <div className="r-stage-tile" data-kind="dice" key={piece.rollKey}>
+          <span className="r-dice">
+            <Die value={piece.dice?.[0] ?? null} index={0} size="large" />
+            <Die value={piece.dice?.[1] ?? null} index={1} size="large" />
+          </span>
+        </div>
+      );
+    case "glyph":
+      return (
+        <div className="r-stage-tile" data-kind="glyph" data-danger={piece.danger}>
+          <span className="r-stage-glyph">
+            <Glyph name={piece.glyph} />
+          </span>
+          {piece.big && <div className="r-stage-big">{piece.big}</div>}
+        </div>
+      );
+  }
+}
+
+function Buttons({
+  buttons,
+  onHover,
+  onPress,
+}: {
+  buttons: NowButton[];
+  onHover: ((index: number) => void) | undefined;
+  onPress: ((action: NowAction) => void) | undefined;
+}) {
+  // The first is the default (what Enter picks before anything is highlighted):
+  // drawn last, so it sits rightmost, at the box's corner.
+  const drawn = [...buttons].reverse();
+  return (
+    <div className="r-now-buttons">
+      {drawn.map((b) => (
+        <button
+          key={b.key}
+          type="button"
+          className="r-button r-now-button"
+          data-kind={b.kind}
+          data-primary={b.primary}
+          data-focused={b.focused}
+          onPointerEnter={() => b.index >= 0 && onHover?.(b.index)}
+          onClick={() => onPress?.(b.action)}
+        >
+          {b.view && b.who ? (
+            <>
+              <RogueName who={b.who} /> can respond
+            </>
+          ) : b.who ? (
+            <RogueName who={b.who} />
+          ) : (
+            b.label
+          )}
+          {b.hint && <span className="r-key">{b.hint}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ── The box ──────────────────────────────────────────────────────────────────
+
+/**
+ * Its head (the stage, and what this is) and its foot (the actions) never
+ * scroll: only what's between them does, and never sideways. A choice with
+ * more answers than fit scrolls within the foot, which starts at its bottom,
+ * so the default answer is always in view.
+ */
+export function NowView({
+  data,
+  drop = "none",
+  onHover,
+  onPress,
+}: {
+  data: NowData;
+  drop?: DropState;
+  /** The pointer is over a button the keyboard can step to: it becomes the highlighted one. */
+  onHover?: (index: number) => void;
+  onPress?: (action: NowAction) => void;
+}) {
+  return (
+    <section
+      className="r-now r-panel"
+      data-showing={data.showing}
+      data-drop={drop !== "none"}
+      data-over={drop === "over"}
+      aria-label={data.label}
+    >
+      <div className="r-now-head">
+        <div className="r-now-stage">
+          <Stage piece={data.stage} />
+        </div>
+        <div className="r-now-what">
+          {data.kicker.length > 0 && (
+            <div className="r-now-kicker">
+              {data.kicker.map((part) => (
+                <span key={part}>{part}</span>
+              ))}
+            </div>
+          )}
+          <div
+            className="r-now-title"
+            data-tone={data.tone}
+            role={data.test?.outcome ? "status" : undefined}
+          >
+            {data.title}
+          </div>
+          {data.test ? (
+            <TestSum test={data.test} diceOnStage={data.stage.kind === "dice"} />
+          ) : (
+            data.summary && <span className="r-now-summary">{data.summary}</span>
+          )}
+        </div>
+      </div>
+      <div className="r-now-scroll">
+        {data.test && <TestBar test={data.test} />}
+        <Boosts boosts={data.boosts} />
+        {data.effects.length > 0 && (
+          <div className="r-now-effects">
+            {data.effects.map((line) => (
+              <div key={line}>{line}</div>
+            ))}
+          </div>
+        )}
+        {data.why && <div className="r-now-why">{data.why}</div>}
+        {data.hint && <div className="r-now-hint">{data.hint}</div>}
+        {/* Last: it's there to refer to, and the card on stage shows it too. */}
+        {data.test && data.summary && <div className="r-now-text">{data.summary}</div>}
+      </div>
+      {data.buttons.length > 0 && (
+        <div className="r-now-foot">
+          <Buttons buttons={data.buttons} onHover={onHover} onPress={onPress} />
+        </div>
+      )}
+    </section>
+  );
+}

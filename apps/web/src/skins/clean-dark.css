@@ -177,13 +177,6 @@
 
 /* ── HUD ──────────────────────────────────────────────────────────────── */
 
-[data-skin="clean-dark"] .r-status,
-[data-skin="clean-dark"] .r-alarm {
-  padding: 10px 14px;
-}
-[data-skin="clean-dark"] .r-meter {
-  gap: 3px;
-}
 [data-skin="clean-dark"] .r-seg {
   border: none;
   border-radius: 2px;
@@ -240,13 +233,16 @@
 /* ── Menus, prompts and panels ────────────────────────────────────────── */
 
 [data-skin="clean-dark"] .r-menu,
-[data-skin="clean-dark"] .r-resolution,
+[data-skin="clean-dark"] .r-viewer,
 [data-skin="clean-dark"] .r-system,
 [data-skin="clean-dark"] .r-over-panel {
   border-radius: 12px;
   box-shadow:
     0 4px 12px rgba(0, 0, 0, 0.4),
     0 24px 56px rgba(0, 0, 0, 0.55);
+}
+[data-skin="clean-dark"] .r-now {
+  border-radius: 12px;
 }
 [data-skin="clean-dark"] .r-menu-head {
   padding-bottom: 10px;

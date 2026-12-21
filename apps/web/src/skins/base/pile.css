@@ -1,0 +1,217 @@
+/* The piles at the ends of the band (the discard pile, the deck and its Look tab), and the list of a pile's cards. */
+
+/* A pile: a card's shape, a little smaller than the cards beside it, with how many cards are in it. */
+.r-pile {
+  position: absolute;
+  bottom: var(--r-edge);
+  box-sizing: border-box;
+  width: var(--r-pile-w);
+  height: calc(var(--r-pile-w) * 1.4);
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: none;
+  border-radius: var(--r-card-radius);
+  background: none;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+.r-pile:hover {
+  transform: translateY(-4px);
+}
+.r-pile[data-cursor="true"],
+.r-pile:focus-visible {
+  outline: 3px solid var(--r-focus);
+  outline-offset: 3px;
+}
+.r-pile-count {
+  position: relative;
+  font-family: var(--r-font-heading);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+}
+.r-pile-name {
+  position: relative;
+  font-size: 11px;
+  color: var(--r-muted);
+}
+/* The discard pile, at the left end: an open place, face up. */
+.r-pile[data-pile="discard"] {
+  left: var(--r-edge);
+  border: 1px dashed var(--r-muted);
+  background: var(--r-panel-bg);
+}
+.r-pile[data-pile="discard"][data-open="true"] {
+  border-style: solid;
+  border-color: var(--r-fg);
+  background: var(--r-selected);
+}
+/* The deck, at the right end, with its Look tab beside it, not on it. */
+.r-deck {
+  position: absolute;
+  right: var(--r-edge);
+  bottom: var(--r-edge);
+  display: flex;
+  align-items: flex-start;
+}
+.r-deck > .r-pile {
+  position: relative;
+  bottom: auto;
+}
+.r-pile-back {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  box-shadow: var(--r-panel-shadow);
+}
+/* The count and its name read on the card back's art. */
+.r-pile[data-pile="deck"] > .r-pile-count,
+.r-pile[data-pile="deck"] > .r-pile-name {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--r-card-scrim);
+  color: var(--r-card-ink);
+}
+.r-pile[data-pile="deck"] > .r-pile-name {
+  padding: 1px 8px;
+  color: var(--r-card-ink-soft);
+}
+/* A deck that can't be drawn from now rests, as a card that can't be played does. */
+.r-pile[data-pile="deck"][data-ready="false"] {
+  cursor: default;
+}
+.r-pile[data-pile="deck"][data-ready="false"]:hover {
+  transform: none;
+}
+.r-pile[data-pile="deck"][data-ready="false"] > .r-pile-back {
+  filter: var(--r-card-dim);
+}
+/* What pressing the deck does, said while it's hovered or focused. */
+.r-pile-tip {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  display: none;
+  padding: 6px 10px;
+  white-space: nowrap;
+  background: var(--r-panel-bg);
+  border: var(--r-panel-border);
+  border-radius: var(--r-panel-radius);
+  box-shadow: var(--r-panel-shadow);
+  color: var(--r-fg);
+  font-size: 12.5px;
+  line-height: 16px;
+  pointer-events: none;
+}
+.r-pile:hover > .r-pile-tip,
+.r-pile:focus-visible > .r-pile-tip,
+.r-pile[data-cursor="true"] > .r-pile-tip {
+  display: block;
+}
+.r-pile-look {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--r-look-w);
+  height: 32px;
+  margin: 10px 0 0;
+  padding: 0;
+  border: var(--r-panel-border);
+  border-right: none;
+  border-radius: 8px 0 0 8px;
+  background: var(--r-panel-bg);
+  color: var(--r-fg);
+  font-size: 12px;
+  cursor: pointer;
+}
+.r-pile-look[data-cursor="true"],
+.r-pile-look:focus-visible {
+  outline: 3px solid var(--r-focus);
+  outline-offset: 3px;
+}
+.r-pile-look:hover {
+  background: var(--r-hover);
+}
+.r-pile-look[data-open="true"] {
+  background: var(--r-selected);
+}
+
+/*
+ * A pile's list: over the map's free area, between the strip and the band and
+ * left of the "now" column, so nothing of the HUD is covered. Its header never
+ * scrolls; the cards do.
+ */
+.r-viewer {
+  z-index: 19;
+  left: var(--r-edge);
+  top: calc(var(--r-strip-h) + 12px);
+  right: calc(var(--r-edge) + var(--r-now-w) + 12px);
+  bottom: calc(var(--r-band) + 12px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  animation: r-panel-in 180ms ease-out;
+}
+.r-viewer-head {
+  flex: none;
+  padding: 8px 10px 8px 14px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  border-bottom: var(--r-panel-border);
+}
+.r-viewer-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  font-family: var(--r-font-heading);
+  font-size: 16px;
+  white-space: nowrap;
+}
+.r-viewer-count {
+  margin-left: 10px;
+  font-family: var(--r-font);
+  font-size: 13px;
+  font-weight: normal;
+  color: var(--r-muted);
+}
+.r-viewer-note {
+  flex: 1;
+  color: var(--r-muted);
+}
+.r-viewer-close {
+  margin-left: auto;
+  min-height: 36px;
+}
+.r-viewer-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--r-link) transparent;
+  padding: 14px;
+}
+.r-viewer-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.r-viewer-cards > li {
+  display: block;
+}
+.r-viewer-empty {
+  margin: 0;
+  color: var(--r-muted);
+}

@@ -23,6 +23,8 @@ export function useScene(): Scene {
         handOver: s.handOver,
         refusal: s.refusal,
         dragging: s.dragging,
+        logOpen: s.logOpen,
+        pileOpen: s.pileOpen,
       }),
     ),
   );

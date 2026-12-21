@@ -44,7 +44,7 @@ export interface LogRound {
   sections: LogSection[];
 }
 
-/** Where damage came from, as the Resolution panel words it. */
+/** Where damage came from, as the "now" box words it. */
 const DAMAGE_FROM: Record<string, string> = {
   enemy: " from an enemy",
   danger: " from a danger",

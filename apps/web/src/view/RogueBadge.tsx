@@ -23,7 +23,7 @@ export function classColours(classes: readonly [CardClass, CardClass]): React.CS
 /**
  * A rogue's token, as on the map: a circle split in their two class colours,
  * with their initial. `inline` sits in a line of text; `thumb` takes a card
- * thumbnail's place; `stage` stands on the Resolution panel's stage.
+ * thumbnail's place; `stage` stands on the "now" box's stage, and in for a card's art.
  */
 export function RogueToken({
   who,

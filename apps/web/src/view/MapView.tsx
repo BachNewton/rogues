@@ -19,6 +19,7 @@ import {
   releaseCamera,
   zoomCamera,
 } from "../ui/camera.ts";
+import { freeArea } from "../ui/freeArea.ts";
 import { isModal } from "../ui/menuModel.ts";
 import { useUi } from "../ui/store.ts";
 import { EnemyPeek } from "./Card.tsx";
@@ -168,15 +169,16 @@ export function MapView() {
     return () => observer.disconnect();
   }, []);
 
-  // Fit the map on first show.
+  // Fit the map to its free area on first show, on the acting rogue, or whoever is being asked.
   useEffect(() => {
     if (placed || viewport.width === 0) return;
-    const rogue = state.rogues.find((r) => r.id === state.activeRogue);
+    const who = state.activeRogue ?? state.pending?.players[0];
+    const rogue = state.rogues.find((r) => r.id === who);
     const focus = rogue?.location
       ? cellCenter(rogue.location)
       : { x: world.width / 2, y: world.height / 2 };
-    focusCamera(focus, fitZoom(world, viewport));
-  }, [placed, viewport, world, state.activeRogue, state.rogues]);
+    focusCamera(focus, fitZoom(world, freeArea(viewport)));
+  }, [placed, viewport, world, state.activeRogue, state.pending, state.rogues]);
 
   // Follow the active rogue when the turn changes.
   const activeRogue = state.activeRogue;
@@ -298,13 +300,14 @@ export function MapView() {
           enemy={peek.piece.enemy}
           count={peek.piece.count}
           at={peek.at}
-          viewport={viewport}
+          within={freeArea(viewport)}
         />
       )}
       {peek?.piece.rogue && (
         <RoguePeekView
           peek={roguePeekData(scene, peek.piece.rogue)}
           at={peek.at}
+          within={freeArea(viewport)}
           viewport={viewport}
         />
       )}

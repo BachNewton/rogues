@@ -1,4 +1,4 @@
-/** The test an answer resolved, read from the events it logged: what the Resolution panel shows as the result. */
+/** The test an answer resolved, read from the events it logged: what the "now" box shows as the result. */
 import type { GameEvent, SkillTest, TestResult } from "@rogues/engine";
 
 /** A test the last answer resolved, as the engine logged it, and what followed it. */

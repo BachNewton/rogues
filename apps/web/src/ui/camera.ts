@@ -25,6 +25,7 @@ import {
   zoomToward,
 } from "../view/cameraMotion.ts";
 import { type Bounds, type Camera, clampCamera, focusOn, worldBounds } from "../view/geometry.ts";
+import { freeArea } from "./freeArea.ts";
 import { useUi } from "./store.ts";
 
 type Point = { x: number; y: number };
@@ -158,13 +159,15 @@ export function jumpCamera(camera: Camera): void {
 }
 
 /**
- * Shows a world point in the open part of the screen, at once. It keeps the
- * zoom the map has, or is easing toward; with none yet (the map's first
+ * Shows a world point in the middle of the map's free area, at once. It keeps
+ * the zoom the map has, or is easing toward; with none yet (the map's first
  * show), it needs `zoom`.
  */
 export function focusCamera(point: Point, zoom?: number): void {
   const z = zoom ?? current()?.zoomGoal;
-  if (z !== undefined) jumpCamera(focusOn(point, z));
+  if (z === undefined) return;
+  const { viewport } = useUi.getState();
+  jumpCamera(focusOn(point, z, viewport, freeArea(viewport)));
 }
 
 /** Pans by a distance in screen pixels, eased in: the keys, a gamepad's stick. */

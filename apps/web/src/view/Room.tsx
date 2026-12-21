@@ -39,7 +39,7 @@ export interface RoomPiece {
   hidden: boolean;
   /** The pending choice's answer that picks this piece, if one does: clicking it answers. */
   answer: Option | null;
-  /** The answer that is focused in the Resolution panel picks this piece. */
+  /** The answer that is focused in the "now" box picks this piece. */
   focused: boolean;
   /** An enemy's card and its health now, for the card shown large on hover. */
   enemy: EnemyMarks | null;
@@ -104,7 +104,7 @@ export interface RoomData {
   selected: boolean;
   /** The pending choice picks it, or a piece in it. */
   target: boolean;
-  /** The answer focused in the Resolution panel picks it, or a piece in it. */
+  /** The answer focused in the "now" box picks it, or a piece in it. */
   targetFocused: boolean;
   /** What's being resolved happens here. */
   spot: boolean;
@@ -116,7 +116,7 @@ export function choiceTargets(state: GameState) {
   const options = prompt?.kind === "choice" ? prompt.options : [];
   const cells = new Map<CellId, Option>();
   const enemies = new Map<number, Option>();
-  // A rogue is picked with the Resolution panel's button, not on the map: one control per answer.
+  // A rogue is picked with the "now" box's button, not on the map: one control per answer.
   for (const o of options) {
     if (o.cell !== undefined) cells.set(o.cell, o);
     if (o.enemy !== undefined) enemies.set(o.enemy, o);
@@ -428,7 +428,7 @@ export function Room({
           // A token with a card to show on hover (an enemy's, a rogue's) needs no tooltip.
           const peeks = onPeek !== undefined && (p.enemy !== null || p.rogue !== null);
           return (
-            // biome-ignore lint/a11y/noStaticElementInteractions: the choice's buttons in the Resolution panel answer it by keyboard
+            // biome-ignore lint/a11y/noStaticElementInteractions: the choice's buttons in the "now" box answer it by keyboard
             // biome-ignore lint/a11y/useKeyWithClickEvents: as above
             <span
               key={p.key}

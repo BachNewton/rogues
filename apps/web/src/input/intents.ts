@@ -8,12 +8,21 @@ import { canView, viewedRogue } from "../game/describe.ts";
 import { generalOptions } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
 import { focusCamera, panCamera, zoomCamera } from "../ui/camera.ts";
-import { cardUnder, isModal, openOptions, panelEntries, sheetOption } from "../ui/menuModel.ts";
+import { freeArea } from "../ui/freeArea.ts";
+import {
+  bandRing,
+  cardUnder,
+  isModal,
+  openOptions,
+  panelEntries,
+  sameCursor,
+  sheetOption,
+} from "../ui/menuModel.ts";
 import { runRogueAction } from "../ui/rogueActions.ts";
-import { useUi } from "../ui/store.ts";
+import { type Cursor, useUi } from "../ui/store.ts";
 import { openSystemMenu, runSystemItem, systemItems } from "../ui/systemMenu.ts";
 import { activateCard, openCardMenu } from "../view/cardActions.ts";
-import { cellCenter, cellInDirection } from "../view/geometry.ts";
+import { areaCentre, cellCenter, cellInDirection } from "../view/geometry.ts";
 import { rogueMenuActions, rogueMenuData } from "../view/RogueMenu.tsx";
 import { viewerOf } from "../view/scene.ts";
 import { runTitleItem, TITLE_ITEMS } from "../view/Title.tsx";
@@ -28,6 +37,7 @@ export type Intent =
   | { type: "pan"; dx: number; dy: number }
   /** Zooms the map by a factor, about the middle of the screen. */
   | { type: "zoom"; factor: number }
+  /** Steps the cursor along the band: the piles, the cards in play and in hand, the Look tab. */
   | { type: "hand"; delta: number }
   /** Brings the next or previous rogue the player holds on screen, in seat order. */
   | { type: "rogue"; delta: number }
@@ -111,6 +121,17 @@ export function dispatch(intent: Intent): void {
     if (intent.type === "back") ui.toggleDebug();
     return;
   }
+  // A pile's list is over the map: back closes it, and up and down scroll it.
+  if (ui.pileOpen) {
+    if (intent.type === "back") {
+      ui.togglePile(null);
+      return;
+    }
+    if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {
+      scrollPileList(intent.dir === "up" ? -1 : 1);
+      return;
+    }
+  }
   // The log stays open while the game is played: back closes it only once it
   // has nothing else to close or put away.
   const closeLog = () => {
@@ -126,18 +147,16 @@ export function dispatch(intent: Intent): void {
     return;
   }
   if (intent.type === "zoom") {
-    zoomCamera(intent.factor, { x: ui.viewport.width / 2, y: ui.viewport.height / 2 });
+    zoomCamera(intent.factor, areaCentre(freeArea(ui.viewport)));
     return;
   }
 
   const viewed = viewedRogue(state, viewerOf({ seats, ui }));
-  const hand = viewed?.hand ?? [];
-  const table = viewed?.inPlay ?? [];
   const cursor = ui.cursor;
   const cardAt = cardUnder(cursor, viewed);
   const sheet = viewed ? sheetOption(state, viewed.id) : null;
-  const ring = { hand: hand.length, table: table.length, sheet: sheet !== null };
-  const onRing = cardAt !== null || (cursor.zone === "sheet" && sheet !== null);
+  const ring = bandRing(state, viewed, viewed !== null && seats.includes(viewed.id));
+  const onRing = ring.some((at) => sameCursor(at, cursor));
 
   // A rogue's menu can be open whatever is waiting: back closes it, and the
   // arrows and Enter (d-pad and A) work its buttons, as in a room's menu.
@@ -177,7 +196,7 @@ export function dispatch(intent: Intent): void {
     return;
   }
 
-  // Q/E (LB/RB) step through the hand, then the table, then the sheet when it can be used, in one ring.
+  // Q/E (LB/RB) step along the band, left to right and round again.
   if (intent.type === "hand") {
     stepRing(intent.delta, ring);
     return;
@@ -187,7 +206,7 @@ export function dispatch(intent: Intent): void {
     return;
   }
 
-  // A window, test or choice is answered in the Resolution panel, or by playing a lit card.
+  // A window, test or choice is answered in the "now" box, or by playing a lit card.
   if (isModal(state)) {
     const entries = panelEntries(state, viewed?.id ?? null, seats);
     if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {
@@ -208,9 +227,11 @@ export function dispatch(intent: Intent): void {
         useGame.getState().choose(sheet);
         return;
       }
+      // A pile's list can be opened whatever is waiting: it only shows things.
+      if (onRing && confirmPile(cursor)) return;
       // A card under the cursor acts as a click on it does: a lit one is played, any
       // other refuses. While a test waits, though, Enter rolls whatever is focused,
-      // unless it's a lit card or another rogue's hand chosen in the panel.
+      // unless it's a lit card or another rogue's hand chosen in the "now" box.
       const roll = state.pending?.options.find((o) => o.kind === "roll");
       if (cardAt !== null && (!roll || stateOfCard(state, cardAt)?.status === "ready")) {
         activateCard(cardAt, cardElement(cardAt));
@@ -270,7 +291,7 @@ export function dispatch(intent: Intent): void {
   }
 
   if (intent.type === "move") {
-    if (cardAt !== null || cursor.zone === "sheet") {
+    if (onRing) {
       if (intent.dir === "up") {
         leaveCards(viewed?.location);
         return;
@@ -285,20 +306,32 @@ export function dispatch(intent: Intent): void {
     }
     const cells = state.locations.map((l) => l.cell);
     const next = cellInDirection(cells, cursor.cell, intent.dir);
-    if (next === cursor.cell && intent.dir === "down" && hand.length > 0) {
-      ui.setCursor({ zone: "hand", index: 0 });
+    // Down from the map's lowest room steps onto the band.
+    if (next === cursor.cell && intent.dir === "down") {
+      stepRing(1, ring);
       return;
     }
     ui.setCursor({ zone: "map", cell: next });
     focusCamera(cellCenter(next));
     return;
   }
-  // A finished test's result in the Resolution panel: confirm picks its Done, the
-  // panel's default action, unless the cursor is on a card; back reaches Done too.
+  // A finished test's result in the "now" box: confirm picks its Done, the box's
+  // default action, unless the cursor is on something in the band; back reaches Done too.
   const result = useGame.getState().lastResult;
   if (intent.type === "confirm") {
     if (cardAt !== null) {
       activateCard(cardAt, cardElement(cardAt));
+      return;
+    }
+    if (cursor.zone === "sheet" && sheet) {
+      useGame.getState().choose(sheet);
+      return;
+    }
+    if (onRing && confirmPile(cursor)) return;
+    // The deck draws, when the engine offers it; otherwise pressing it does nothing.
+    if (onRing && cursor.zone === "pile") {
+      const draw = general.find((o) => o.kind === "draw");
+      if (draw) useGame.getState().choose(draw);
       return;
     }
     if (result) {
@@ -318,35 +351,41 @@ function cardElement(uid: Uid): Element | null {
   return document.querySelector(`.r-card[data-uid="${uid}"]`);
 }
 
-/**
- * Moves the cursor along the ring of the rogue's things: the hand, then the
- * table, then the sheet when its ability can be used. From off the ring, it
- * enters at the start (or the end, going back).
- */
-function stepRing(delta: number, ring: { hand: number; table: number; sheet: boolean }): void {
+/** Confirm on the discard pile or the deck's Look tab: opens that pile's list, or closes it. False for anything else. */
+function confirmPile(cursor: Cursor): boolean {
   const ui = useUi.getState();
-  const count = ring.hand + ring.table + (ring.sheet ? 1 : 0);
-  if (count === 0) return;
-  const cursor = ui.cursor;
-  const at =
-    cursor.zone === "hand"
-      ? cursor.index
-      : cursor.zone === "table"
-        ? ring.hand + cursor.index
-        : cursor.zone === "sheet" && ring.sheet
-          ? ring.hand + ring.table
-          : -1;
-  const next = at < 0 ? (delta > 0 ? 0 : count - 1) : (at + delta + count) % count;
-  ui.setCursor(
-    next < ring.hand
-      ? { zone: "hand", index: next }
-      : next < ring.hand + ring.table
-        ? { zone: "table", index: next - ring.hand }
-        : { zone: "sheet" },
-  );
+  if (cursor.zone === "look") ui.togglePile("deck");
+  else if (cursor.zone === "pile" && cursor.pile === "discard") ui.togglePile("discard");
+  else return false;
+  return true;
 }
 
-/** Takes the cursor off the cards, back to the map at the rogue's room. */
+/** Scrolls the open pile's list by most of what's in view. */
+function scrollPileList(direction: number): void {
+  const list = document.querySelector?.(".r-viewer-scroll");
+  list?.scrollBy({ top: direction * list.clientHeight * 0.8, behavior: "smooth" });
+}
+
+/**
+ * Moves the cursor along the band (`bandRing`), round and round. From off the
+ * band it steps onto the hand: its first card, or its last going back; onto
+ * the deck when the hand is empty.
+ */
+function stepRing(delta: number, ring: Cursor[]): void {
+  const ui = useUi.getState();
+  const at = ring.findIndex((c) => sameCursor(c, ui.cursor));
+  if (at >= 0) {
+    const next = ring[(at + delta + ring.length) % ring.length];
+    if (next) ui.setCursor(next);
+    return;
+  }
+  const hand = ring.filter((c) => c.zone === "hand");
+  const enter =
+    (delta > 0 ? hand[0] : hand.at(-1)) ?? ring.find((c) => c.zone === "pile" && c.pile === "deck");
+  if (enter) ui.setCursor(enter);
+}
+
+/** Takes the cursor off the band, back to the map at the rogue's room. */
 function leaveCards(cell: CellId | null | undefined): void {
   const state = useGame.getState().state;
   useUi.getState().setCursor({ zone: "map", cell: cell ?? state.locations[0]?.cell ?? "B1" });

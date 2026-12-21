@@ -11,12 +11,38 @@ export function cardUnder(cursor: Cursor, rogue: RogueState | null): Uid | null 
   return null;
 }
 
-/** A row of the Resolution panel: an answer to the prompt, or another asked rogue's hand to look at. */
+/**
+ * What the band holds for the keyboard and gamepad cursor, left to right as
+ * it's drawn: the discard pile, the rogue's own ability when it can be used
+ * (`sheet`), their cards in play, their hand, the deck, and its Look tab when
+ * the deck is theirs to look through (`held`).
+ */
+export function bandRing(state: GameState, rogue: RogueState | null, held: boolean): Cursor[] {
+  return [
+    { zone: "pile", pile: "discard" },
+    ...(rogue && sheetOption(state, rogue.id) ? [{ zone: "sheet" } as const] : []),
+    ...(rogue?.inPlay ?? []).map((_, index): Cursor => ({ zone: "table", index })),
+    ...(rogue?.hand ?? []).map((_, index): Cursor => ({ zone: "hand", index })),
+    { zone: "pile", pile: "deck" },
+    ...(held ? [{ zone: "look" } as const] : []),
+  ];
+}
+
+/** Whether two cursors are on the same thing. */
+export function sameCursor(a: Cursor, b: Cursor): boolean {
+  if (a.zone !== b.zone) return false;
+  if (a.zone === "map") return a.cell === (b as typeof a).cell;
+  if (a.zone === "hand" || a.zone === "table") return a.index === (b as typeof a).index;
+  if (a.zone === "pile") return a.pile === (b as typeof a).pile;
+  return true;
+}
+
+/** A button of the "now" box: an answer to the prompt, or another asked rogue's hand to look at. */
 export type PanelEntry = { kind: "option"; option: Option } | { kind: "view"; rogue: RogueId };
 
 /**
  * The answers a choice picks on the map: a room or an enemy, ringed where it
- * is and answered by clicking it. They have no button in the panel. A rogue is
+ * is and answered by clicking it. They have no button in the "now" box. A rogue is
  * picked with a button, their token and name.
  */
 export function answersOnMap(option: Option): boolean {
@@ -25,7 +51,7 @@ export function answersOnMap(option: Option): boolean {
 
 /**
  * What the keyboard and gamepad step through while a window, test or choice is
- * pending, in order; the Resolution panel draws as buttons those that aren't
+ * pending, in order; the "now" box draws as buttons those that aren't
  * on the map (`answersOnMap`). A choice offers its answers, except those that
  * pick a card: a card is chosen from the card itself, lit where it is
  * (`choiceFor`). A test offers Roll, a window the viewed rogue's
@@ -85,7 +111,7 @@ export function cardMenuOptions(state: GameState, uid: Uid): Option[] {
   return cardOptions(state.pending, uid).filter((o) => o.id !== direct?.id);
 }
 
-/** Whether a window, test or choice is waiting: the Resolution panel takes the input. */
+/** Whether a window, test or choice is waiting: answering it takes the input. */
 export function isModal(state: GameState): boolean {
   return state.pending !== null && state.pending.kind !== "action";
 }

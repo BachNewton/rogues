@@ -1,0 +1,406 @@
+/* The column at the right, under the strip, and the "now" box at its top: its stage, what it says, a test's bars and dice, boosts and buttons. */
+
+/*
+ * The column: the "now" box, then the log in what's left of the height. It
+ * sits over the map's right edge and nothing of the HUD, between the strip
+ * and the band.
+ */
+.r-side {
+  z-index: 18;
+  right: var(--r-edge);
+  top: calc(var(--r-strip-h) + 12px);
+  bottom: calc(var(--r-band) + 12px);
+  width: var(--r-now-w);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.r-side > * {
+  pointer-events: auto;
+}
+
+/*
+ * The "now" box: what is happening now, and why. It has one place and one size
+ * whatever it shows, and is never empty, so nothing in it moves as it changes:
+ * the stage at its top left, what this is beside it, the actions at its bottom
+ * right. It is the loudest thing on screen: a light edge, like the step that
+ * is lit in the strip.
+ */
+.r-now {
+  flex: none;
+  height: var(--r-now-h);
+  max-height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-color: var(--r-fg);
+  box-shadow:
+    0 0 0 1px var(--r-fg),
+    var(--r-panel-shadow);
+  font-size: 13px;
+}
+.r-now[data-drop="true"] {
+  outline: 3px dashed var(--r-focus);
+  outline-offset: 4px;
+}
+.r-now[data-over="true"] {
+  outline-style: solid;
+}
+/* As in the game menu: the head and the foot never scroll; only what's between them does, and never sideways. */
+.r-now-head {
+  flex: none;
+  display: flex;
+  gap: 12px;
+}
+.r-now-stage {
+  flex: none;
+  width: var(--r-stage-w);
+  height: calc(var(--r-stage-w) * 1.4);
+}
+/* A card on stage: small, and shown large beside the box while it's hovered or focused. */
+.r-now-card {
+  --card-w: var(--r-stage-w);
+  position: relative;
+  display: block;
+  border-radius: var(--r-card-radius);
+}
+/* At this size the face keeps its name and its cost; its type is in the large view. */
+.r-now-card > .r-face[data-size="hand"] > .r-face-head {
+  padding: 7px 7px 14px;
+  font-size: 11px;
+  line-height: 13px;
+}
+.r-now-card > .r-face[data-size="hand"] > .r-face-foot {
+  padding: 14px 7px 7px;
+}
+.r-now-card > .r-face[data-size="hand"] .r-face-type {
+  display: none;
+}
+.r-now-card:focus-visible {
+  outline: 3px solid var(--r-focus);
+  outline-offset: 2px;
+}
+.r-now-card > .r-card-peek {
+  left: auto;
+  right: calc(100% + 26px);
+  top: -12px;
+  bottom: auto;
+  transform: none;
+}
+.r-now-card:hover > .r-card-peek,
+.r-now-card:focus-visible > .r-card-peek {
+  display: flex;
+}
+/*
+ * What stands on stage when it isn't a card (a rogue, a location, a basic
+ * test's dice, incoming damage): a card-sized tile, so the stage never changes
+ * size.
+ */
+.r-stage-tile {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px;
+  text-align: center;
+  border: var(--r-panel-border);
+  border-radius: var(--r-card-radius);
+  background: var(--r-bg);
+}
+.r-stage-name {
+  font-family: var(--r-font-heading);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 14px;
+}
+.r-stage-sub {
+  font-size: 10.5px;
+  color: var(--r-muted);
+}
+.r-stage-tile[data-danger="true"] {
+  color: var(--r-danger);
+}
+.r-stage-glyph .r-glyph {
+  width: 36px;
+  height: 36px;
+}
+.r-stage-big {
+  font-family: var(--r-font-heading);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* What this is: a line in small capitals, the one thing to read, and a line under it. */
+.r-now-what {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.r-now-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--r-muted);
+}
+/* The separator trails its part, so a line that wraps never starts with one. */
+.r-now-kicker > :not(:last-child)::after {
+  content: "·";
+  margin-left: 6px;
+}
+.r-now-title {
+  font-family: var(--r-font-heading);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+/* A test's outcome, in its colour. While responses can still change it, it's an outline. */
+.r-now-title[data-tone="success"],
+.r-now-title[data-tone="failure"] {
+  align-self: flex-start;
+  padding: 2px 12px;
+  border-radius: 999px;
+  color: var(--r-on-outcome);
+  background: var(--r-failure);
+  animation: r-settle 260ms 120ms ease-out backwards;
+}
+.r-now-title[data-tone="success"] {
+  background: var(--r-success);
+}
+.r-now[data-showing="window"] .r-now-title[data-tone] {
+  color: var(--r-fg);
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--r-failure);
+  animation: none;
+}
+.r-now[data-showing="window"] .r-now-title[data-tone="success"] {
+  box-shadow: inset 0 0 0 2px var(--r-success);
+}
+.r-now-summary {
+  font-size: 12px;
+  line-height: 1.35;
+}
+/* A test's dice, small, in its sum, when something else is on stage. */
+.r-now-summary > .r-dice {
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.r-now-scroll,
+.r-now-foot {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--r-link) transparent;
+  /*
+   * The scroll areas clip what spills over their edge, and a focus or cursor
+   * ring sits 4px outside its control: pad them by that much, and take it back
+   * with a negative margin, so rings show whole and nothing moves.
+   */
+  padding: 4px;
+  margin: -4px;
+}
+.r-now-scroll {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/*
+ * The foot takes what the rest leaves it, at least one row of buttons. A
+ * choice with more answers than fit scrolls here, anchored at the bottom, so
+ * the default answer at the bottom right is always in view.
+ */
+.r-now-foot {
+  flex: 0 1 auto;
+  min-height: var(--r-button-h);
+  display: flex;
+  flex-direction: column-reverse;
+}
+.r-now-text,
+.r-now-why,
+.r-now-hint,
+.r-now-effects {
+  font-size: 12px;
+  line-height: 1.35;
+}
+.r-now-text,
+.r-now-hint {
+  color: var(--r-muted);
+}
+.r-now-effects {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: r-row-in 200ms 120ms ease-out backwards;
+}
+
+/* A test's chances, as a bar with their number; after the roll, in the same place, how far the total got. */
+.r-odds {
+  flex: none;
+  min-height: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+.r-odds-bar,
+.r-roll-bar {
+  flex: 1 1 110px;
+  min-width: 72px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--r-meter-off);
+  box-shadow: inset 0 0 0 1px var(--r-muted);
+}
+.r-odds-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--r-focus);
+  transition: width 200ms ease-out;
+}
+/*
+ * After the roll, the bar fills to the total, from the least the test can come
+ * to up to the most, with a mark where the need is.
+ */
+.r-roll-bar {
+  position: relative;
+  overflow: visible;
+}
+.r-roll-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--fill) * 100%);
+  border-radius: 4px;
+  background: var(--r-failure);
+  transform-origin: left;
+  animation: r-roll-fill 360ms 200ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+.r-roll-bar[data-success="true"] .r-roll-fill {
+  background: var(--r-success);
+}
+.r-roll-need {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  left: calc(var(--need) * 100%);
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--r-fg);
+}
+
+.r-dice {
+  display: inline-flex;
+  gap: 4px;
+}
+.r-die {
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  padding: 3px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  place-items: center;
+  border-radius: 5px;
+  background: var(--r-die-bg);
+  box-shadow: inset 0 0 0 1px var(--r-muted);
+  animation: r-die-land 240ms calc(var(--i, 0) * 50ms) cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+.r-die-pip {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+}
+/* On stage, for a basic action's test: larger, and blank until rolled. */
+.r-stage-tile .r-dice {
+  gap: 6px;
+}
+.r-die[data-size="large"] {
+  width: 32px;
+  height: 32px;
+  padding: 5px;
+  border-radius: 7px;
+}
+.r-die[data-size="large"] .r-die-pip {
+  width: 6px;
+  height: 6px;
+}
+.r-die[data-blank="true"] {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--r-muted);
+  animation: none;
+}
+.r-die-pip[data-on="true"] {
+  background: var(--r-die-pip);
+}
+
+/* Boosts added to the test, one small row each. */
+.r-boosts {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.r-boost {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  animation: r-row-in 180ms ease-out;
+}
+.r-boost .r-face[data-size="thumb"],
+.r-boost .r-rogue-token[data-size="thumb"] {
+  width: 24px;
+  height: 24px;
+}
+.r-boost-name {
+  flex: 1;
+}
+.r-boost-value {
+  font-family: var(--r-font-heading);
+  white-space: nowrap;
+}
+/* The actions: always at the box's bottom right, the default one rightmost. */
+.r-now-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.r-now-button {
+  white-space: nowrap;
+}
+.r-now-button[data-primary="true"] {
+  min-width: 108px;
+  justify-content: center;
+  background: var(--r-focus);
+  color: var(--r-on-focus);
+  border-color: transparent;
+}
+.r-now-button[data-primary="true"]:hover {
+  background: var(--r-focus);
+  filter: brightness(1.1);
+}
+.r-now-button[data-primary="true"] .r-key {
+  color: inherit;
+  background: none;
+  border: 1px solid currentColor;
+}

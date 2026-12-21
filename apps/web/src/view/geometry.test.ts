@@ -3,6 +3,8 @@ import {
   type Camera,
   cellInDirection,
   clampCamera,
+  fitZoom,
+  focusOn,
   MAX_ZOOM,
   panBy,
   toScreen,
@@ -34,6 +36,24 @@ describe("camera", () => {
       y: 800,
       zoom: MAX_ZOOM,
     });
+  });
+});
+
+describe("the free area", () => {
+  const screen = { width: 1280, height: 720 };
+  const free = { x: 0, y: 78, width: 932, height: 448 };
+
+  it("shows a focused point at its middle, not the screen's", () => {
+    const point = { x: 700, y: 500 };
+    const at = toScreen(focusOn(point, 0.7, screen, free), screen, point);
+    expect(at.x).toBeCloseTo(466);
+    expect(at.y).toBeCloseTo(78 + 224);
+  });
+
+  it("fits the map no further out than a room's text reads", () => {
+    expect(fitZoom({ width: 1552, height: 1546 }, free)).toBe(0.7);
+    expect(fitZoom({ width: 624, height: 484 }, free)).toBeCloseTo(448 / 484);
+    expect(fitZoom({ width: 300, height: 200 }, free)).toBe(1);
   });
 });
 

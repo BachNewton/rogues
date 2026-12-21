@@ -3,10 +3,11 @@ import { getCardDef, type Option, previewOption } from "@rogues/engine";
 import { reasonLine, stateOfCard } from "../game/cardStatus.ts";
 import { cardDef, location, percent, shownSide } from "../game/describe.ts";
 import { useGame } from "../game/store.ts";
+import { freeArea } from "../ui/freeArea.ts";
 import { openOptions } from "../ui/menuModel.ts";
 import { useUi } from "../ui/store.ts";
 import { CardFace } from "./Card.tsx";
-import { CELL_W, cellPos, toScreen } from "./geometry.ts";
+import { type Area, CELL_W, cellPos, toScreen } from "./geometry.ts";
 
 export function OptionRow({ option, index }: { option: Option; index: number }) {
   const state = useGame((s) => s.state);
@@ -36,16 +37,25 @@ export function OptionRow({ option, index }: { option: Option; index: number }) 
   );
 }
 
-/** Beside the location, kept on screen: a menu taller than the room below it scrolls. */
 /** A menu's width, as `.r-menu` sets it in the skin layer. */
 const MENU_W = 340;
+/** The least height a room's menu is given before it gives up keeping clear of the band. */
+const MENU_MIN_H = 220;
 
-function place(x: number, y: number, viewport: { width: number; height: number }) {
-  const top = Math.max(8, Math.min(y, viewport.height - 320));
+/**
+ * A room's menu: beside the room, on whichever side the map's free area has
+ * room, and inside that area, so it covers neither the "now" box nor the
+ * band. A menu taller than the room left for it scrolls.
+ */
+function place(room: { left: number; right: number; top: number }, free: Area) {
+  const right = free.x + free.width;
+  const bottom = free.y + free.height;
+  const beside = room.right + 12 + MENU_W <= right - 8 ? room.right + 12 : room.left - 12 - MENU_W;
+  const top = Math.max(free.y + 8, Math.min(room.top - 10, bottom - MENU_MIN_H));
   return {
-    left: Math.max(8, Math.min(x, viewport.width - MENU_W - 8)),
+    left: Math.max(free.x + 8, Math.min(beside, right - MENU_W - 8)),
     top,
-    maxHeight: viewport.height - top - 8,
+    maxHeight: Math.max(MENU_MIN_H, bottom - top - 8),
   };
 }
 
@@ -55,7 +65,7 @@ export function ContextMenu() {
   const camera = useUi((s) => s.camera);
   const viewport = useUi((s) => s.viewport);
   const detailMode = useUi((s) => s.detailMode);
-  // A rogue's menu sits beside their party frame, drawn with the party (`Hud.tsx`).
+  // A rogue's menu sits under their step in the round strip, drawn with it (`Hud.tsx`).
   if (!menu || menu.kind === "rogue") return null;
   if (!camera || (state.pending && state.pending.kind !== "action")) return null;
   const options = openOptions(state, menu);
@@ -64,7 +74,12 @@ export function ContextMenu() {
     const l = location(state, menu.cell);
     const side = shownSide(l);
     const p = cellPos(menu.cell);
-    const at = toScreen(camera, viewport, { x: p.x + CELL_W + 12, y: p.y - 10 });
+    const corner = toScreen(camera, viewport, p);
+    const room = {
+      left: corner.x,
+      right: toScreen(camera, viewport, { x: p.x + CELL_W, y: p.y }).x,
+      top: corner.y,
+    };
     const enemies = state.enemies.filter((e) => e.location === menu.cell);
     const faceDown = !(l.revealed || l.back === null);
     // The room itself shows its locks, Defense and whether it's explored, so
@@ -73,7 +88,7 @@ export function ContextMenu() {
     const text = faceDown ? null : side.text;
     if (!text && enemies.length === 0 && options.length === 0) return null;
     return (
-      <div className="r-menu r-panel" style={place(at.x, at.y, viewport)} role="menu">
+      <div className="r-menu r-panel" style={place(room, freeArea(viewport))} role="menu">
         <div className="r-menu-head">
           <span className="r-menu-title">{side.name}</span>
           {text && <span className="r-menu-text">{text}</span>}
@@ -95,16 +110,21 @@ export function ContextMenu() {
     );
   }
 
-  // Its uses and whether it's exhausted show on its tile, so they aren't repeated here.
+  // Its uses and whether it's exhausted show on the card itself, so they aren't repeated here.
   const card = stateOfCard(state, menu.uid);
   // Why it can't be played or used now; in detail mode, also why it can.
   const reason =
     card && (card.status !== "ready" || detailMode) ? reasonLine(card, detailMode) : null;
+  // Above the band, in the middle of the map's free area.
+  const free = freeArea(viewport);
   return (
     <div
       className="r-menu r-panel"
       data-kind="card"
-      style={{ left: Math.max(8, viewport.width / 2 - MENU_W / 2) }}
+      style={{
+        left: Math.max(8, free.x + free.width / 2 - MENU_W / 2),
+        maxHeight: Math.max(MENU_MIN_H, free.height - 16),
+      }}
       role="menu"
     >
       <div className="r-menu-head">

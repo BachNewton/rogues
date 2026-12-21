@@ -26,7 +26,7 @@ describe("acting on cards", () => {
   });
 });
 
-describe("the Resolution panel", () => {
+describe("the now box's buttons", () => {
   it("offers only Roll while a test waits", () => {
     const game = start();
     game.choose("spider", "pickLock:B1");

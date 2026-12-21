@@ -5,17 +5,15 @@
 
 import type { ReactNode } from "react";
 import { rogueById, viewedRogue } from "../game/describe.ts";
-import { generalOptions } from "../game/options.ts";
-import { CornerView, tableData } from "../view/Corner.tsx";
+import { BandView, bandData } from "../view/Band.tsx";
 import { CELL_H, CELL_W } from "../view/geometry.ts";
-import { HandView, handData } from "../view/Hand.tsx";
-import { LOG_HINT, LogButtonView, LogView, logData } from "../view/Log.tsx";
-import { PartyView, partyData } from "../view/Party.tsx";
-import { ResolutionView, resolutionData } from "../view/Resolution.tsx";
+import { LOG_HINT, LogView, logData } from "../view/Log.tsx";
+import { NowView, nowData } from "../view/Now.tsx";
+import { PilesView, PileViewerView, pilesData, pileViewerData } from "../view/Pile.tsx";
 import { RogueMenuView, rogueMenuData } from "../view/RogueMenu.tsx";
 import { RoguePeekView, roguePeekData } from "../view/RoguePeek.tsx";
 import { Room, roomData } from "../view/Room.tsx";
-import { AlarmView, alarmData, StatusView, statusData } from "../view/Status.tsx";
+import { RoundView, roundData } from "../view/Round.tsx";
 import { type Scene, viewerOf } from "../view/scene.ts";
 import type { ComponentName, Example } from "./examples.ts";
 
@@ -30,11 +28,11 @@ export interface IsolatedComponent {
   /** Why this example can't be drawn, if it can't: the test fails on it. */
   problem(scene: Scene, example: Example): string | null;
   render(scene: Scene, example: Example): ReactNode;
-  /** Where a peek shows outside it, so the frame leaves room: above (hand) or to the right (table). */
-  peek?(scene: Scene): "above" | "right" | null;
+  /** Where a peek shows outside it, so the frame leaves room: above a card in the band. */
+  peek?(scene: Scene): "above" | null;
 }
 
-/** The rogue whose hand or column an example shows: its `rogue`, else the rogue on screen. */
+/** The rogue whose cards and piles an example shows: its `rogue`, else the rogue on screen. */
 function subject(scene: Scene, example: Example) {
   return example.rogue
     ? rogueById(scene.state, example.rogue)
@@ -55,79 +53,72 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
       <Room room={roomData(scene, example.cell ?? "")} style={{ width: CELL_W, height: CELL_H }} />
     ),
   },
-  ResolutionPanel: {
-    about: "Whatever is being resolved: a test, a window, a choice, a result",
-    viewport: { width: 1280, height: 600 },
-    problem: (scene) => (resolutionData(scene) ? null : "Nothing is resolving: no panel"),
-    render: (scene) => <ResolutionView data={resolutionData(scene)} />,
-  },
-  Hand: {
-    about: "The rogue on screen's hand, each card in its state",
-    viewport: { width: 1280, height: 640 },
-    problem: (scene, example) => {
-      const rogue = subject(scene, example);
-      return rogue?.status === "active" ? null : "No active rogue to show";
-    },
-    render: (scene, example) => {
-      const rogue = subject(scene, example);
-      return rogue && <HandView hand={handData(scene, rogue)} />;
-    },
-    peek: ({ ui }) => (ui.cursorVisible && ui.cursor.zone === "hand" ? "above" : null),
-  },
-  Corner: {
-    about: "The foot of the left column: the rogue's cards in play, and Falo's ability",
-    viewport: { width: 800, height: 560 },
-    problem: (scene, example) => (subject(scene, example) ? null : "No rogue to show"),
-    render: (scene, example) => {
-      const rogue = subject(scene, example);
-      return rogue && <CornerView table={tableData(scene, rogue)} />;
-    },
-    peek: ({ ui }) => (ui.cursorVisible && ui.cursor.zone === "table" ? "right" : null),
-  },
-  Status: {
-    about: "The round and the phase",
-    viewport: { width: 720, height: 520 },
+  Round: {
+    about: "The round across the top: its steps, a frame per rogue, the Alarm and the enemies",
+    viewport: { width: 1280, height: 520 },
     problem: () => null,
-    render: (scene) => (
-      <StatusView
-        status={statusData(scene)}
-        endTurn={{
-          hint: "Space",
-          // Lit when the engine offers it; pressing it does nothing here.
-          onPress: generalOptions(scene.state.pending).some((o) => o.kind === "endTurn")
-            ? () => {}
-            : null,
-        }}
-      />
-    ),
+    render: (scene, example) => {
+      const viewed = subject(scene, example)?.id ?? null;
+      const open = scene.ui.menu?.kind === "rogue" ? scene.ui.menu.rogue : null;
+      const menu = open ? rogueMenuData(scene, open, viewed) : null;
+      return (
+        <RoundView
+          round={roundData(scene, viewed)}
+          menu={open && menu ? { rogue: open, view: <RogueMenuView menu={menu} /> } : null}
+        />
+      );
+    },
   },
-  Alarm: {
-    about: "The Alarm meter with its thresholds",
-    viewport: { width: 720, height: 520 },
+  Now: {
+    about: 'The "now" box: a turn, a test, its result, a window, a choice',
+    viewport: { width: 720, height: 560 },
     problem: () => null,
-    render: (scene) => <AlarmView alarm={alarmData(scene)} />,
+    render: (scene) => <NowView data={nowData(scene)} />,
   },
   Log: {
-    about: "The log's button, and its panel open: rounds, phases and turns, with each test's sum",
-    viewport: { width: 720, height: 560 },
+    about: "Before: the newest lines, and the whole log opened in place",
+    viewport: { width: 720, height: 600 },
     problem: () => null,
     render: (scene) => (
       <div className="r-isolate-log">
-        <LogButtonView open hint={LOG_HINT[scene.ui.device]} />
-        <LogView log={logData(scene.state)} open />
+        <LogView
+          log={logData(scene.state)}
+          open={scene.ui.logOpen}
+          hint={LOG_HINT[scene.ui.device]}
+        />
       </div>
     ),
   },
-  Party: {
-    about: "A frame per rogue, in seat order: health, gear, status, whose turn",
+  Band: {
+    about: "The band: the piles, the rogue's cards in play and their hand, each card in its state",
+    viewport: { width: 1280, height: 640 },
+    problem: (scene, example) => (subject(scene, example) ? null : "No rogue to show"),
+    render: (scene, example) => <BandView band={bandData(scene, subject(scene, example))} />,
+    peek: ({ ui }) => (ui.cursorVisible && ui.cursor.zone !== "map" ? "above" : null),
+  },
+  Piles: {
+    about: "The discard pile and the deck, with its Look tab",
     viewport: { width: 720, height: 520 },
-    problem: () => null,
+    problem: (scene, example) => (subject(scene, example) ? null : "No rogue to show"),
     render: (scene, example) => (
-      <PartyView party={partyData(scene, subject(scene, example)?.id ?? null)} />
+      <div className="r-isolate-piles">
+        <PilesView piles={pilesData(scene, subject(scene, example))} />
+      </div>
     ),
   },
+  PileViewer: {
+    about: "A pile's cards, listed: the deck sorted by name, the discard pile newest first",
+    viewport: { width: 1280, height: 720 },
+    problem: (scene, example) =>
+      pileViewerData(scene, subject(scene, example)) ? null : "No pile's list is open",
+    render: (scene, example) => {
+      const viewer = pileViewerData(scene, subject(scene, example));
+      return viewer && <PileViewerView viewer={viewer} hint="Backspace" />;
+    },
+  },
   RogueMenu: {
-    about: "A rogue's menu, from their party frame: stats, ability, injuries, switching",
+    about:
+      "A rogue's menu, from their step in the round strip: stats, ability, injuries, switching",
     viewport: { width: 720, height: 600 },
     problem: ({ ui }) => (ui.menu?.kind === "rogue" ? null : "No rogue's menu open"),
     render: (scene, example) => {

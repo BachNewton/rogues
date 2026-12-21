@@ -127,13 +127,13 @@
   outline-offset: 2px;
 }
 
-/* Dev only: the report a game was loaded from. Top centre, between the round panel and the Alarm. */
+/* Dev only: the report a game was loaded from. Top centre, under the round strip. */
 .r-report-banner {
   position: absolute;
   z-index: 16;
   left: 50%;
   translate: -50% 0;
-  top: 12px;
+  top: calc(var(--r-strip-h) + 12px);
   width: min(340px, calc(100vw - 32px));
   max-height: calc(100vh - 360px);
   min-height: 0;

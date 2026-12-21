@@ -32,10 +32,9 @@
   font-size: 13px;
   line-height: 17px;
 }
-/* A card's menu sits above the hand, with the card large in its head. */
+/* A card's menu sits above the band, in the map's free area, with the card large in its head. */
 .r-menu[data-kind="card"] {
-  bottom: calc(var(--r-band) + 4px);
-  max-height: calc(100vh - var(--r-band) - 16px);
+  bottom: calc(var(--r-band) + 8px);
 }
 .r-menu-head > .r-face[data-size="large"] {
   align-self: center;

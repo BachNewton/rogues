@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useGame } from "../game/store.ts";
-import { cellCenter, HUD_BIAS } from "../view/geometry.ts";
+import { cellCenter } from "../view/geometry.ts";
 import {
   attachMapLayer,
   cameraMoving,
@@ -173,7 +173,8 @@ describe("the map's camera", () => {
     jumpCamera({ x: 700, y: 500, zoom: 0.7 });
     focusCamera(cellCenter("B2"));
     const at = cellCenter("B2");
-    expect(useUi.getState().camera).toEqual({ x: at.x, y: at.y + HUD_BIAS / 0.7, zoom: 0.7 });
+    // With no HUD drawn, the free area is the whole viewport.
+    expect(useUi.getState().camera).toEqual({ x: at.x, y: at.y, zoom: 0.7 });
     expect(frames.waiting()).toBe(0);
     jumpCamera({ x: -500, y: 99999, zoom: 1 });
     const { locations } = useGame.getState().state;

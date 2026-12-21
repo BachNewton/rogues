@@ -81,8 +81,8 @@ export function describeEvent(state: GameState, e: GameEvent): string | null {
 }
 
 /**
- * What a resolved test did, from the events logged after it, for the Resolution
- * panel: "A lock is removed. Front Office: 1 lock left."
+ * What a resolved test did, from the events logged after it, for the "now"
+ * box: "A lock is removed. Front Office: 1 lock left."
  */
 export function effectLines(state: GameState, events: GameEvent[]): string[] {
   return events.flatMap((e) => {

@@ -23,6 +23,8 @@ export type SceneUi = Pick<
   | "handOver"
   | "refusal"
   | "dragging"
+  | "logOpen"
+  | "pileOpen"
 >;
 
 /** Someone else in the game's room who has chosen seats or to spectate. */
@@ -65,4 +67,6 @@ export const RESTING_UI: SceneUi = {
   handOver: null,
   refusal: null,
   dragging: null,
+  logOpen: false,
+  pileOpen: null,
 };

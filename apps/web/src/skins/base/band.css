@@ -1,0 +1,127 @@
+/* The band along the bottom: its row of cards (in play, a divider, the hand), and how the row is laid out from the window's width. */
+
+/*
+ * The band has the full width of the screen. The map runs on behind it, and
+ * fades out under it, so the cards and their labels always read.
+ */
+.r-band {
+  z-index: 19;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--r-band);
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--r-bg) 95%, transparent) 34%
+  );
+}
+.r-band > * {
+  pointer-events: auto;
+}
+
+/*
+ * The row: the rogue's cards in play, a divider, then their hand, between the
+ * two piles. Its cards are full size when they fit; when they don't, they
+ * shrink to --r-card-min, and only then overlap, each covering the right of
+ * the one before, so every card's name shows. It's centred between the piles,
+ * and stays within a centred 16:9 area, so on ultra-wide screens it doesn't
+ * drift to the edges. Every number here comes from the window's size and the
+ * number of cards (`--n`, of which `--k` are in play), never from measuring
+ * anything on screen.
+ */
+.r-row {
+  --gap: 8px;
+  /* The divider and the space either side of it. */
+  --div: 25px;
+  --side-l: calc(var(--r-edge) + var(--r-pile-w) + 16px);
+  --side-r: calc(var(--r-edge) + var(--r-pile-w) + var(--r-look-w) + 16px);
+  --avail: min(100vw - var(--side-l) - var(--side-r), 100vh * 16 / 9 - 2 * var(--r-edge));
+  /* The cards' width: full size if they fit, else shrunk to fit, but no smaller than the minimum. */
+  --c: clamp(
+    var(--r-card-min),
+    (var(--avail) - var(--div) - (var(--n) - 2) * var(--gap)) /
+    var(--n),
+    var(--r-card-max)
+  );
+  /* From one card's left edge to the next in its group: a gap, or less than a card's width when they overlap. */
+  --step: min(
+    var(--c) +
+    var(--gap),
+    (var(--avail) - var(--div) - 2 * var(--c)) /
+    max(1, var(--n) - 2)
+  );
+  --w: calc(2 * var(--c) + (var(--n) - 2) * var(--step) + var(--div));
+  --row-x: calc(var(--side-l) + max(0px, (100vw - var(--side-l) - var(--side-r) - var(--w)) / 2));
+  --card-w: var(--c);
+  position: absolute;
+  left: var(--row-x);
+  bottom: var(--r-edge);
+  display: flex;
+  align-items: flex-end;
+}
+.r-inplay,
+.r-hand {
+  flex: none;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  /* Room for a ready card to rise under its label. */
+  gap: 12px;
+}
+/* A label takes no width, so a group is exactly as wide as its cards. */
+.r-row-label {
+  width: 0;
+  height: 14px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-family: var(--r-font);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--r-muted);
+}
+/* The hand's label names whose it is, with their token. */
+.r-hand > .r-row-label {
+  color: var(--r-fg);
+}
+.r-row-label .r-rogue-token[data-size="inline"] {
+  width: 14px;
+  height: 14px;
+  font-size: 8px;
+}
+.r-row-cards {
+  height: calc(var(--c) * 1.4);
+  display: flex;
+  align-items: flex-end;
+}
+.r-row-divider {
+  flex: none;
+  width: 1px;
+  height: calc(var(--c) * 1.4 + 26px);
+  margin: 0 12px;
+  background: var(--r-link);
+}
+/* With nothing in play, the place is still there: it's where an item goes. */
+.r-inplay-empty {
+  box-sizing: border-box;
+  width: var(--c);
+  height: calc(var(--c) * 1.4);
+  border: 1px dashed var(--r-link);
+  border-radius: var(--r-card-radius);
+}
+/* While an item is dragged, the cards in play are where it goes. */
+.r-inplay[data-drop="true"] > .r-row-cards {
+  outline: 3px dashed var(--r-focus);
+  outline-offset: 6px;
+  border-radius: var(--r-card-radius);
+}
+.r-inplay[data-over="true"] > .r-row-cards {
+  outline-style: solid;
+}
