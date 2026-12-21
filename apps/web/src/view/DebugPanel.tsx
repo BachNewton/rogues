@@ -1,6 +1,7 @@
 /** The debug menu (~): direct changes to the game, recorded so the game still replays. */
 import { allCardDefs, type DebugChange } from "@rogues/engine";
 import { useState } from "react";
+import { buildLabel } from "../build.ts";
 import { useGame } from "../game/store.ts";
 import { SKINS } from "../skins/index.ts";
 import { useUi } from "../ui/store.ts";
@@ -43,6 +44,7 @@ export function DebugPanel() {
           Close <span className="r-key">~</span>
         </button>
       </div>
+      <span className="r-muted r-build">{buildLabel()}</span>
       {error && <div style={{ color: "var(--r-danger)" }}>{error}</div>}
       <div className="r-field">
         <button

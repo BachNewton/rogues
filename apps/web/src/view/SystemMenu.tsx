@@ -1,6 +1,5 @@
 /** The game menu (Esc): sits over everything, including a pending prompt, which waits underneath. */
 import { useState } from "react";
-import { buildLabel } from "../build.ts";
 import { AI_USE, ART, PEOPLE } from "../credits.ts";
 import { buildReport, downloadReport } from "../report/report.ts";
 import { type ReportKind, useUi } from "../ui/store.ts";
@@ -181,7 +180,6 @@ export function SystemMenu() {
             <MenuList />
           )}
         </div>
-        {view === "menu" && <div className="r-system-foot r-muted r-build">{buildLabel()}</div>}
       </div>
     </div>
   );

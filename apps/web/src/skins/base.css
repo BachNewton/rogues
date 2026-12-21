@@ -1576,10 +1576,8 @@ body,
   padding: 8px 12px 0;
   border-top: var(--r-panel-border);
 }
-/* Which build is running, at the foot of the main menu list. */
+/* Which build is running, at the top of the debug panel. */
 .r-build {
-  padding-bottom: 8px;
-  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .r-system-form {
