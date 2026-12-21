@@ -12,6 +12,7 @@ import { cardUnder, isModal, openOptions, panelEntries, sheetOption } from "../u
 import { runRogueAction } from "../ui/rogueActions.ts";
 import { useUi } from "../ui/store.ts";
 import { openSystemMenu, runSystemItem, systemItems } from "../ui/systemMenu.ts";
+import { startTeam, teamChoices, toggleTeamRogue } from "../ui/team.ts";
 import { activateCard, openCardMenu } from "../view/cardActions.ts";
 import { cellCenter, cellInDirection } from "../view/geometry.ts";
 import { rogueMenuActions, rogueMenuData } from "../view/RogueMenu.tsx";
@@ -64,13 +65,47 @@ function dispatchSystem(intent: Intent): void {
   }
 }
 
-/** The title screen: no game is on screen, so no intent reaches one. Back and Esc leave the list of games. */
-function dispatchTitle(intent: Intent): void {
+/**
+ * Choosing the team: left and right step through the rogues, down goes to
+ * Start and up comes back to the rogue it left; confirm adds the rogue under
+ * the cursor or takes them out, or presses Start.
+ */
+function dispatchTeam(intent: Intent): void {
   const ui = useUi.getState();
-  if (ui.title === "join") {
-    if (intent.type === "back" || intent.type === "systemMenu") ui.setTitle("menu");
+  const choices = teamChoices();
+  const start = choices.length;
+  const at = ui.titleIndex;
+  if (intent.type === "move") {
+    if (at === start) {
+      if (intent.dir === "up") ui.setTitleIndex(ui.teamTile);
+    } else if (intent.dir === "down") {
+      ui.setTeamTile(at);
+      ui.setTitleIndex(start);
+    } else if (intent.dir === "left" || intent.dir === "right") {
+      const step = intent.dir === "left" ? -1 : 1;
+      ui.setTitleIndex((at + step + start) % start);
+    }
     return;
   }
+  if (intent.type === "confirm") {
+    const rogue = choices[at];
+    if (rogue) toggleTeamRogue(rogue);
+    else startTeam();
+  }
+}
+
+/** The title screen: no game is on screen, so no intent reaches one. Back and Esc leave the team or the list of games. */
+function dispatchTitle(intent: Intent): void {
+  const ui = useUi.getState();
+  if (ui.title !== "menu" && (intent.type === "back" || intent.type === "systemMenu")) {
+    ui.setTitle("menu");
+    return;
+  }
+  if (ui.title === "team") {
+    dispatchTeam(intent);
+    return;
+  }
+  if (ui.title === "join") return;
   if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {
     const step = intent.dir === "up" ? -1 : 1;
     ui.setTitleIndex((ui.titleIndex + step + TITLE_ITEMS.length) % TITLE_ITEMS.length);

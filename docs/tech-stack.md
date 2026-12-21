@@ -426,8 +426,8 @@ as it was.
   listing keep working across builds: a connection or a listing in a shape the
   room doesn't know reads as a player holding no seats.
 - **Undo and debug commands** work for everyone in the room: they're playtesting
-  tools. Undo and a new game rewrite the room's log, and every client takes the
-  new one.
+  tools. Undo and a new game (with the same rogues, in the same seats) rewrite
+  the room's log, and every client takes the new one.
 
 `pnpm dev` runs the Worker and its Durable Objects locally with Wrangler
 (`vite.config.ts`), and Vite sends `/api` to it. Rooms persist in

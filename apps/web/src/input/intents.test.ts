@@ -104,3 +104,42 @@ describe("the log, open while the game is played", () => {
     expect(useGame.getState().state.pending?.kind).toBe("test");
   });
 });
+
+describe("choosing the team", () => {
+  beforeEach(() => {
+    useGame.setState({ source: "none" });
+    useUi.setState({ title: "team", team: [], titleIndex: 0, teamTile: 0, cursorVisible: true });
+  });
+
+  it("adds the rogue under the cursor, in the order chosen, and takes them out again", () => {
+    dispatch({ type: "confirm" });
+    dispatch({ type: "move", dir: "right" });
+    dispatch({ type: "move", dir: "right" });
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().team).toEqual(["spider", "zara"]);
+    dispatch({ type: "move", dir: "left" });
+    dispatch({ type: "move", dir: "left" });
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().team).toEqual(["zara"]);
+  });
+
+  it("goes down to Start and back up to the rogue it left", () => {
+    dispatch({ type: "move", dir: "left" });
+    expect(useUi.getState().titleIndex).toBe(3);
+    dispatch({ type: "move", dir: "down" });
+    expect(useUi.getState().titleIndex).toBe(4);
+    dispatch({ type: "move", dir: "right" });
+    expect(useUi.getState().titleIndex).toBe(4);
+    dispatch({ type: "move", dir: "up" });
+    expect(useUi.getState().titleIndex).toBe(3);
+  });
+
+  it("doesn't start with no rogue chosen, and back returns to the title's choices", () => {
+    useUi.setState({ titleIndex: 4 });
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().title).toBe("team");
+    expect(useUi.getState().titleNotice).toBeNull();
+    dispatch({ type: "back" });
+    expect(useUi.getState().title).toBe("menu");
+  });
+});

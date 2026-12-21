@@ -10,7 +10,7 @@ decides a rule itself.
   and zoomed, with a line between each pair of connected rooms. Everything else is
   a HUD layer on top of it.
 - **Show only what matters now.** The HUD carries the active rogue, the Alarm, the
-  hand and whatever the engine is asking. Anything else (the other rogue's hand,
+  hand and whatever the engine is asking. Anything else (other rogues' hands,
   card rules text, discard piles, the log) is one press away, not on screen.
   What the engine handles and the player never needs for a decision isn't shown at
   all: setup text such as "Rogues start here", or a line saying there's nothing to
@@ -706,16 +706,18 @@ brand's own screen, not a menu: the mark, large and lit from behind, over the
 wordmark, a short gold rule and the game's line, on the card back's lattice
 fading into the dark, inside a fine gold frame. Under the brand are its two
 choices; up and down move between them and confirm picks one. The mark appears
-once.
+once. Beside the team picker or the list of games, the brand steps back:
+smaller, without its line.
 
 At the foot is who made the game, set as a colophon: the designer, the engineer
 and the studio, each role in small capitals over the name, with a thin rule
 between them. The names are the people in
 `apps/web/src/credits.ts`.
 
-- **New game** makes a game and goes to it, with its maker holding every rogue.
-  A game is always in a room: one player holding every rogue is how it's played
-  alone, and a friend who joins takes the rogues they'll play.
+- **New game** opens the **team picker**, to choose the game's rogues. Start
+  makes the game and goes to it, with its maker holding every rogue. A game is
+  always in a room: one player holding every rogue is how it's played alone,
+  and a friend who joins takes the rogues they'll play.
 - **Join a game** lists the games to join, each on two lines: its room code and
   rogues, then its round, when it was last played, who is in it and which
   rogues nobody plays ("Alex as Spider · Lydia open", "Sarah spectating", "Tom
@@ -723,6 +725,33 @@ between them. The names are the people in
   scrolls inside the panel. **Refresh** empties the list while it reloads, then
   shows the time it was updated, so a press always visibly does something.
   Picking a game goes to it. **Back** returns to the two choices.
+
+**The team picker** (`view/TeamPicker.tsx`) is a panel under the brand, with
+**Back** in its header and **Start** at its bottom right. A game has one to four
+rogues, any of them, each at most once, so the picker has a tile per rogue, side
+by side (two by two in a window under about 920px wide), and pressing a tile
+adds that rogue to the team or takes them out. Each tile shows what there is to
+choose by, all from the engine's content: the rogue's token, name and title,
+their two classes in their class colours, their health (a heart and the
+number), their four stats as on their menu, and their ability. A rogue in the
+team has a ring in the focus colour on the selected background and a filled
+tick in the tile's corner; one out of it has an empty ring there. Start is
+disabled until at least one rogue is chosen.
+
+The order rogues are chosen in is their seat order, but the picker shows no
+order: turn order is still an open question for the designer. The picker opens
+on the last team started on this device (`ui/team.ts`), so starting the same
+team again is one press; on a device that has never started a game, nothing is
+chosen. Restarting a game (the game-over screen's New game, or the debug menu's)
+keeps its rogues and their seats.
+
+- **Keyboard and mouse:** click a tile, Start or Back. The arrow keys move a
+  cursor: left and right step through the rogues, down goes to Start and up
+  comes back to the rogue it left; Enter presses whatever the cursor is on, and
+  Backspace or Esc goes back to the title's choices.
+- **Touch:** tap a tile, Start or Back.
+- **Gamepad:** the d-pad or left stick moves the cursor as the arrow keys do; A
+  presses, B goes back.
 
 Going to a game puts its room code in the address, so a reload returns to it
 and the address is the invite; the browser's Back returns to the title screen.
@@ -876,6 +905,13 @@ canvas, at desktop, phone and ultra-wide sizes:
   something resolves.
 
 ## Ideas to explore later
+
+- **A lobby before the game.** New game would open the room first, before
+  there is a game in it: players gather there, each picks the rogue they'll
+  play, and the game starts once the team is set, rather than its maker
+  choosing every rogue and the others taking seats afterwards. The room needs a
+  pre-game state for it: the players and their picks, but no setup or command
+  log yet.
 
 - **Diegetic controls.** Pass, End turn and Roll are buttons. Each could become
   an object in the game's world instead:

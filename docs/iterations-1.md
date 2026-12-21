@@ -250,6 +250,31 @@ play at the Front Office without revealing it. Open questions for the designer:
 nothing happens if he's already in play; he doesn't return if defeated; Alarm
 20 stays unwritten.
 
+## Next steps
+
+### Choosing the rogues at the start of a game
+
+**Problem:** The designer's next step: add Zara and Falo, and start a game by
+choosing whether to play Spider + Lydia or Zara + Falo.
+
+**Intent:** Every rogue is playable, so the team is the players' choice. The
+designer confirmed that pairings aren't fixed: a game has one, two, three or
+four rogues, any of the four, each at most once, and how many players hold
+them is up to the players. Balancing by player count comes later.
+
+**Root cause:** Zara and Falo were already in the engine, but a new game always
+started Spider + Lydia: nothing let players choose.
+
+**Resolution:** Done. New game on the title screen opens a team picker: a tile
+per rogue with their token, name, title, classes, health, stats and ability,
+pressed to add them to the team or take them out, and Start once one or more
+are chosen. It opens on the last team started on that device. The room is made
+with that team, its maker holding every rogue, and the order they were chosen in
+is their seat order. Restarting from the game-over screen or the debug menu
+keeps the team. The engine refuses a game with no rogue or a rogue twice, and
+the full-game tests play whole games with one to four rogues. Turn order stays
+seat order until the designer confirms it (an open question in `rules.md`).
+
 ## Tooling
 
 
@@ -278,10 +303,6 @@ Where the first round of feedback stands, and what's left of it.
   (right-click, F or long press). A Scrap button conflicts with "act on the thing
   itself"; dragging a card onto your gear is listed as an idea in `ui.md`. Needs
   a decision with the designer.
-- **Next step: choosing a team.** Zara and Falo are in the engine, but the game
-  always starts Spider + Lydia: the new-game menu with a team choice isn't built
-  (it moves out of the debug menu into the game menu). Waiting on the designer:
-  any two rogues, or only the designed pairs (Spider + Lydia, Zara + Falo)?
 - **Design task: hiding, moving and enemies.** Discussed: stealth works as a
   shield for one threat phase rather than a way past guards; moving ends hiding;
   walking away beats hiding; hiding is all or nothing and goes stale; you can't

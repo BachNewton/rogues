@@ -18,8 +18,10 @@ holds:
 
 ## Overview
 
-Two-player cooperative. Each player controls one rogue with a 30-card deck. The
-first scenario, **Jailbreak**, is a linear escape that doubles as a tutorial.
+Cooperative. A game has one to four rogues, any of the four, each at most once,
+and each with a 30-card deck. Players hold the rogues in any split: one player
+can play them all, or several players can share them. The first scenario,
+**Jailbreak**, is a linear escape that doubles as a tutorial.
 
 ## Rogues
 
@@ -34,19 +36,21 @@ Each rogue has:
 
 ## Setup
 
-- Each player shuffles their deck and draws 5 cards.
-- **Hands are hidden:** a player's hand isn't visible to the other players. Cards
-  in play are face up for everyone.
-- Each player starts with 5 **gear**, the resource spent to play cards (a card's
+- The players choose the rogues: one to four of them, each at most once. The
+  order they're chosen in is their seat order.
+- Each rogue's deck is shuffled, and they draw 5 cards.
+- **Hands are hidden:** a rogue's hand is seen only by the players who hold that
+  rogue. Cards in play are face up for everyone.
+- Each rogue starts with 5 **gear**, the resource spent to play cards (a card's
   cost is the number in its top-right corner).
 - The scenario provides objectives, a map, alarm thresholds and an encounter deck.
 
 ## Round structure
 
-1. **Refresh** — each player draws a card, gains 1 gear, and readies exhausted items.
+1. **Refresh** — each rogue draws a card, gains 1 gear, and readies exhausted items.
    This happens in the first round too.
-2. **Player turns** — each player takes a turn of four actions.
-3. **End of the player phase** — once every player has taken their turn, effects
+2. **Player turns** — each rogue takes a turn of four actions.
+3. **End of the player phase** — once every rogue has taken their turn, effects
    that say "at the end of the player phase" resolve, such as Grasping Shadows
    attached to a location.
 4. **Threat phase** — enemies move and attack, the Alarm rises by 1, and each rogue
@@ -137,7 +141,7 @@ Keywords:
   **Adjacent** means connected: locations that sit side by side on the grid but
   don't connect are not adjacent.
 - A location's **Defense** (bottom-right scroll) is the target for picking its locks.
-- Lock counts written **NP** mean N locks per player.
+- Lock counts written **NP** mean N locks per rogue.
 - Locks stop rogues, not enemies.
 - Some locations start **unrevealed** (face down). An unrevealed location turns
   face up when a rogue enters it, and its **On Reveal** text then resolves.
@@ -180,8 +184,8 @@ designer's confirmation.
 - **Stolen Uniform** and **Barlo** can be used any time during your own turn.
 - **Skillful, Finesse and Brute Force** are played before the roll, on your own
   test.
-- **Reaction windows:** both rogues may respond, in any order, and the window
-  stays open until both have passed since the last card was played.
+- **Reaction windows:** every rogue may respond, in any order, and the window
+  stays open until each has passed since the last card was played.
 - **Before the roll**, the moment belongs to the testing rogue: once they roll,
   other rogues can no longer respond to that test before the roll, even if they
   hadn't passed. (No card in Jailbreak lets another rogue respond before someone

@@ -301,9 +301,9 @@ export function joinOnline(room: RoomCode, held: Held | null = savedHeld(room)):
   connect();
 }
 
-/** Makes a room for a new game and joins it, holding every rogue. */
-export async function hostOnline(): Promise<RoomCode> {
-  const game = new Game(freshSetup());
+/** Makes a room for a new game with these rogues, in seat order, and joins it, holding every one. */
+export async function hostOnline(rogues: readonly RogueId[]): Promise<RoomCode> {
+  const game = new Game(freshSetup(rogues));
   const room = await hostRoom({ ...toReplay(game), status: statusOf(game) });
   joinOnline(room, { seats: game.state.rogues.map((r) => r.id), chosen: true });
   return room;

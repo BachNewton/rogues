@@ -7,6 +7,7 @@
  * rogue.
  */
 import {
+  allRogueDefs,
   type Command,
   type DebugChange,
   Game,
@@ -46,6 +47,7 @@ export interface GameStore {
   choose(option: Option): void;
   debug(change: DebugChange): void;
   undo(): void;
+  /** Starts over in the same room with the same rogues, in the same seats. */
   newGame(seed?: number): void;
   /**
    * Leaves any room and shows a game rebuilt from a replay, as far as this
@@ -111,8 +113,9 @@ function randomSeed(): number {
   return Math.floor(Math.random() * 2 ** 31);
 }
 
-export function freshSetup(seed = randomSeed()): GameSetup {
-  return { seed, rogues: ["spider", "lydia"] };
+/** A new game's setup: these rogues, in seat order, on a random seed unless one is given. */
+export function freshSetup(rogues: readonly RogueId[], seed = randomSeed()): GameSetup {
+  return { seed, rogues: [...rogues] };
 }
 
 export const useGame = create<GameStore>((set, get) => {
@@ -120,7 +123,7 @@ export const useGame = create<GameStore>((set, get) => {
     set({ game, ...snapshot(game), error: null, lastResult });
   };
   // Stands in until a room's game arrives; the title screen shows none of it.
-  const initial = new Game(freshSetup());
+  const initial = new Game(freshSetup(allRogueDefs().map((r) => r.id)));
   return {
     game: initial,
     ...snapshot(initial),
@@ -163,7 +166,7 @@ export const useGame = create<GameStore>((set, get) => {
     },
     newGame(seed) {
       if (!link.ready()) return;
-      const fresh = new Game(freshSetup(seed));
+      const fresh = new Game(freshSetup(get().game.setup.rogues, seed));
       link.replaced(fresh, get().game.commands.length);
       commit(fresh);
     },

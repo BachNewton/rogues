@@ -33,7 +33,7 @@ const STAT_NAMES: Record<Stat, string> = {
 const STAT_PIPS = 4;
 
 /** A class's name for people: "mastermind" → "Mastermind". */
-function className(c: string): string {
+export function classLabel(c: string): string {
   return c[0]?.toUpperCase() + c.slice(1);
 }
 
@@ -80,7 +80,7 @@ export function rogueDetails(state: GameState, r: RogueState): RogueDetails {
     badge: rogueBadge(r),
     status: r.status,
     title: def.title,
-    classes: def.classes.map(className).join(" / "),
+    classes: def.classes.map(classLabel).join(" / "),
     stats: def.stats,
     ability: def.ability,
     injuries:
