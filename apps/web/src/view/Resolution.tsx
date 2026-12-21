@@ -21,6 +21,7 @@ import {
   getCardDef,
   getRogueDef,
   type Prompt,
+  printedText,
   type SkillTest,
   type TestResult,
   type Trigger,
@@ -273,7 +274,8 @@ function sourcePiece(state: GameState, source: EffectSource): StagePiece {
       return roguePiece(state, source.rogue, true);
     case "location": {
       const side = shownSide(location(state, source.cell));
-      return { kind: "location", name: side.name, type: side.type, text: side.text };
+      // The whole card while it acts: its On Reveal is what's happening now.
+      return { kind: "location", name: side.name, type: side.type, text: printedText(side) };
     }
   }
 }

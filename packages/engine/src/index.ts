@@ -13,6 +13,7 @@ export {
   getLocationDef,
   getRogueDef,
   getScenario,
+  printedText,
 } from "./content/registry.ts";
 export type * from "./defs.ts";
 export type { DebugChange } from "./engine/debug.ts";

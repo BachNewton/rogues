@@ -14,6 +14,7 @@ import {
   getRogueDef,
   type Option,
 } from "@rogues/engine";
+import { useLayoutEffect, useRef } from "react";
 import { location, shownSide } from "../game/describe.ts";
 import { cellOptions } from "../game/options.ts";
 import { cardIcon, locationArt } from "./cardArt.ts";
@@ -39,6 +40,15 @@ export interface RoomPiece {
   answer: Option | null;
   /** The answer that is focused in the Resolution panel picks this piece. */
   focused: boolean;
+  /** An enemy's card and its health now, for the card shown large on hover. */
+  enemy: EnemyMarks | null;
+}
+
+/** What an enemy's card shows beyond its printed face: its card, and its health now. */
+export interface EnemyMarks {
+  defId: string;
+  health: number;
+  maxHealth: number;
 }
 
 /** A card attached to a room (Grasping Shadows): a danger to anyone there. Copies of one card share an entry. */
@@ -153,6 +163,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         hidden: r.hidden,
         answer,
         focused: answer !== null && answer === focusedTarget,
+        enemy: null,
       };
     }),
     ...(rogues.length + enemies.length > FULL_ROW
@@ -172,6 +183,14 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         hidden: false,
         answer,
         focused: answer !== null && answer === focusedTarget,
+        enemy:
+          def.category === "enemy"
+            ? {
+                defId: def.id,
+                health: def.health(state) - e.damage,
+                maxHealth: def.health(state),
+              }
+            : null,
       };
     }),
   ];
@@ -279,11 +298,38 @@ function pieceName(p: RoomPiece): string {
   return p.count > 1 ? `${p.count} × ${p.name}` : p.hidden ? `${p.name} (hidden)` : p.name;
 }
 
+/** How long a room takes to turn face up. */
+const FLIP_MS = 840;
+
+/**
+ * Turns the room over when it's revealed: the face swings in from edge-on, as a
+ * card turned over on the table. Only on the change, not when a room is already
+ * face up as it first draws, nor when it goes face down (an undo). Short, so it
+ * never holds up play, and the face is readable as it lands.
+ */
+function useFlipOnReveal(ref: React.RefObject<HTMLElement | null>, faceUp: boolean): void {
+  const was = useRef(faceUp);
+  useLayoutEffect(() => {
+    const turned = faceUp && !was.current;
+    was.current = faceUp;
+    if (!turned) return;
+    ref.current?.animate(
+      [
+        { transform: "perspective(900px) rotateY(90deg)" },
+        { transform: "perspective(900px) rotateY(-8deg)", offset: 0.75 },
+        { transform: "perspective(900px) rotateY(0deg)" },
+      ],
+      { duration: FLIP_MS, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" },
+    );
+  }, [faceUp, ref]);
+}
+
 export function Room({
   room,
   style,
   onClick,
   onAnswer,
+  onPeek,
 }: {
   room: RoomData;
   /** Where it sits and its size: the map's. */
@@ -291,6 +337,8 @@ export function Room({
   onClick?: () => void;
   /** Answers the pending prompt: a piece a choice picks, or one of the room's own actions. */
   onAnswer?: (answer: Option) => void;
+  /** The pointer came onto an enemy's token (its place on screen), or left it (null). */
+  onPeek?: (peek: { piece: RoomPiece; at: DOMRect } | null) => void;
 }) {
   /** A piece the pending choice picks, or an action that can be taken, answers; any other click goes to the room. */
   const answerWith = (answer: Option | null) => (e: React.MouseEvent) => {
@@ -298,8 +346,11 @@ export function Room({
     e.stopPropagation();
     onAnswer?.(answer);
   };
+  const ref = useRef<HTMLButtonElement>(null);
+  useFlipOnReveal(ref, room.faceUp);
   return (
     <button
+      ref={ref}
       type="button"
       className="r-room"
       style={style}
@@ -382,7 +433,13 @@ export function Room({
             data-target={p.answer !== null}
             data-target-focused={p.focused}
             onClick={answerWith(p.answer)}
-            title={pieceName(p)}
+            onPointerEnter={
+              p.enemy && onPeek
+                ? (e) => onPeek({ piece: p, at: e.currentTarget.getBoundingClientRect() })
+                : undefined
+            }
+            onPointerLeave={p.enemy && onPeek ? () => onPeek(null) : undefined}
+            title={p.enemy && onPeek ? undefined : pieceName(p)}
             style={p.classes ? classColours(p.classes) : undefined}
           >
             {p.icon ? (

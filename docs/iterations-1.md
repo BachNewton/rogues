@@ -294,15 +294,16 @@ Where the first round of feedback stands, and what's left of it.
 - **1. Encumbered:** the Resolution panel and click-to-roll now show the result.
   The engine test for the no-items case was never written.
 - **5, 6, 10:** done; each left open questions in `docs/rules.md`.
-- **Rooms:** Cell Block A prints its setup sentence ("Rogues start here"), which needs the
-  engine to keep setup text apart from play text; the room's action appears twice
-  (in its text and as an action pill).
+- **Rooms:** the room's action appears twice (in its text and as an action pill).
 - **Questions for the designer** have built up in `docs/rules.md` (Open
   questions), plus: a hand-size limit; whether "any order" actions are worth
   testing (the message about it was sent); the radar chart (they found it
   confusing; stats as icons with pips is the alternative).
 
 **Our own follow-ups**
+
+- **Hotseat hand-over:** how the last turn ended is easy to miss in hotseat; an
+  idea in `ui.md`.
 
 - **A summary for the designer:** how we understood each item, our process, and
   the open questions, written for them as designer and product owner.

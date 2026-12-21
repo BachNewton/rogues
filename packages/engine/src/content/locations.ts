@@ -54,7 +54,8 @@ const ROOMS: LocationDef[] = [
     side: "front",
     defense: 8,
     locks: { count: 2, perRogue: true },
-    text: "Rogues start here. As an action, draw a card and gain 1 gear. (Limit once each per round.)",
+    setupText: "Rogues start here.",
+    text: "As an action, draw a card and gain 1 gear. (Limit once each per round.)",
     actions: [
       {
         id: "scrounge",
@@ -156,7 +157,9 @@ const ROOMS: LocationDef[] = [
     side: "front",
     defense: 10,
     locks: null,
-    text: "On Reveal: If Alarm is 9 or lower, put Varick into play here. If he is already in play at another location, move him here.",
+    revealText:
+      "If Alarm is 9 or lower, put Varick into play here. If he is already in play at another location, move him here.",
+    text: "",
     *onReveal({ state, cell }) {
       if (state.alarm > 9) return;
       const inPlay = state.enemies.find((e) => e.defId === "varick");
@@ -177,7 +180,9 @@ const ROOMS: LocationDef[] = [
     side: "front",
     defense: null,
     locks: null,
-    text: "On Reveal: Move all Imperial Guards to this location. If there are none, search the encounter deck and discard pile for two to play here. As an action: While you are Hidden or there are no guards here, gain 3 gear and 1 XP. (Group limit once per game.)",
+    revealText:
+      "Move all Imperial Guards to this location. If there are none, search the encounter deck and discard pile for two to play here.",
+    text: "As an action: While you are Hidden or there are no guards here, gain 3 gear and 1 XP. (Group limit once per game.)",
     *onReveal({ state, cell }) {
       const guards = state.enemies.filter((e) => e.defId === "imperial-guard");
       if (guards.length > 0) {
@@ -245,7 +250,8 @@ const PASSAGES: LocationDef[] = [
     side: "front",
     defense: 8,
     locks: null,
-    text: "On Reveal: Search the encounter deck for an Imperial Guard and put them at this location.",
+    revealText: "Search the encounter deck for an Imperial Guard and put them at this location.",
+    text: "",
     *onReveal({ state, cell }) {
       const uid = state.encounterDeck.find((u) => state.cards[u]?.defId === "imperial-guard");
       if (uid === undefined) return;
@@ -280,7 +286,8 @@ const PASSAGES: LocationDef[] = [
     side: "front",
     defense: 8,
     locks: null,
-    text: "On Reveal: Place 1P locks on this location.",
+    revealText: "Place 1P locks on this location.",
+    text: "",
     *onReveal({ state, cell }) {
       addLocks(state, cell, state.startingRogues);
     },

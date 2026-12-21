@@ -1,9 +1,10 @@
 /** The full-screen map: rooms, corridors and pieces, panned and zoomed by every input. */
 import { type CellId, connections, type Option } from "@rogues/engine";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useGame } from "../game/store.ts";
 import { isModal } from "../ui/menuModel.ts";
 import { useUi } from "../ui/store.ts";
+import { EnemyPeek } from "./Card.tsx";
 import {
   type Bounds,
   CELL_H,
@@ -16,7 +17,7 @@ import {
   worldBounds,
   zoomAt,
 } from "./geometry.ts";
-import { choiceTargets, Room, roomData } from "./Room.tsx";
+import { choiceTargets, Room, type RoomPiece, roomData } from "./Room.tsx";
 import { useScene } from "./useScene.ts";
 
 const DRAG_THRESHOLD = 6;
@@ -65,6 +66,11 @@ export function MapView() {
   const viewport = useUi((s) => s.viewport);
   const dropping = useUi((s) => s.dragging?.zone === "play");
   const ref = useRef<HTMLDivElement>(null);
+  // The enemy token under the pointer, and where it is on screen.
+  const [peek, setPeek] = useState<{ piece: RoomPiece; at: DOMRect } | null>(null);
+  // It's placed by where the token was, so it goes when the map moves under it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: clears on any camera change
+  useEffect(() => setPeek(null), [camera]);
   const drag = useRef<{
     pointers: Map<number, { x: number; y: number }>;
     start: { x: number; y: number } | null;
@@ -111,6 +117,7 @@ export function MapView() {
   const transform = `translate(${viewport.width / 2 - camera.x * camera.zoom}px, ${viewport.height / 2 - camera.y * camera.zoom}px) scale(${camera.zoom})`;
 
   const onPointerDown = (e: React.PointerEvent) => {
+    setPeek(null);
     useUi.getState().setDevice(e.pointerType === "touch" ? "touch" : "mouse");
     drag.current.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     drag.current.start = { x: e.clientX, y: e.clientY };
@@ -230,10 +237,19 @@ export function MapView() {
               style={{ left: p.x, top: p.y, width: CELL_W, height: CELL_H }}
               onClick={() => openCell(l.cell)}
               onAnswer={answerPiece}
+              onPeek={setPeek}
             />
           );
         })}
       </div>
+      {peek?.piece.enemy && (
+        <EnemyPeek
+          enemy={peek.piece.enemy}
+          count={peek.piece.count}
+          at={peek.at}
+          viewport={viewport}
+        />
+      )}
     </div>
   );
 }

@@ -90,7 +90,7 @@ side columns' height, which follows the number of cards in hand (below).
 | Round, phase, active rogue, actions left, End turn | Top left, on one line (420 × 46px) | Top, full width |
 | Recent (the last few events) | Top left, under the round status (300px wide) | Hidden |
 | Alarm meter with its thresholds | Top right | Under the round line |
-| Hand | The band along the bottom (236px tall), the full width of the window less 16px margins; cards rest 26px above the bottom edge | Bottom, full width, above the turn controls |
+| Hand | The band along the bottom (236px tall), the full width of the window less 16px margins; cards rest 16px above the bottom edge, as the side columns do | Bottom, full width, above the turn controls |
 | Active rogue's cards in play (the table) | Left column, at the bottom beside the hand, or above the band: 250 × 118px | Above the character sheet |
 | Active rogue: health, gear, stats, ability | Left column, under the table: 250 × 172px | A row above the hand |
 | Other rogues | Right column, above the turn controls: 212 × 36px each | Top right, under the Alarm |
@@ -148,7 +148,13 @@ nothing appears or disappears with zoom.
 - **Face down**, a room shows its card's back: the back's art, much darker,
   under a faint lattice and an inset frame like a card back, with the back's
   name ("Passage", "Prison Cell") where a revealed room has its own, so nothing
-  moves when it's revealed.
+  moves when it's revealed. Revealed, it turns over like a card: its face swings
+  in from edge-on in about 0.8s.
+- **Text a room shows** is what matters in play: its rules and actions. What
+  the engine does on its own, with nothing for a player to decide, isn't shown
+  once it's done: a scenario's setup ("Rogues start here") and a room's On
+  Reveal. The engine keeps those apart (`setupText`, `revealText`), and the
+  Resolution panel shows the whole printed card while its On Reveal resolves.
 - **Locks and Defense** are one badge: a padlock with the room's Defense on it,
   the number to beat to pick each lock, then a mark per lock (up to fourteen,
   then the rest as a count). An unlocked room shows a dimmed shield with its
@@ -162,8 +168,12 @@ nothing appears or disappears with zoom.
   border.
 - **Pieces** are tokens of one size: a rogue's initial on its two class colours
   (dashed and faded when hidden), an enemy's card icon on the enemy colour, a
-  unique enemy (Varick) ringed in its own colour. Hovering or focusing a token
-  names it. When they don't all fit in the room's row at full size (seven), the
+  unique enemy (Varick) ringed in its own colour. Hovering a rogue's token names
+  it. Hovering an enemy's token shows its card large beside it, on screen rather
+  than on the map so it reads the same at any zoom: its Defense, Awareness,
+  Damage, its health now (red when it's hurt) and its rules, with "N of these
+  here" under a stacked token. The room's menu lists the same numbers, for
+  keyboard, gamepad and touch, which have no hover. When they don't all fit in the room's row at full size (seven), the
   room makes room in this order, as the hand does: identical enemies (same card,
   same damage) share one token with a count; then every token shrinks together
   (eight to a row); then they overlap. In Jailbreak the first two always
@@ -242,18 +252,17 @@ answer is reached through the hand (Q and E, LB and RB).
 The engine knows at every moment which cards can be played; the hand shows it,
 so a player never has to guess.
 
-Each card in hand is in one of three states:
+The engine gives each card one of three states, and the hand shows two of them
+alike, since to a player a card either can be played now or can't:
 
-- **Ready:** it can be played now. It sits a little higher than the rest, with a
-  ring in the focus colour.
-- **Waiting:** a Fast card whose moment hasn't come. It sits at rest, neither
-  raised nor dimmed, with no marker: a player who wonders why they can't play it
-  hovers or focuses it, and the words ("Waits for an attack") show under the card
-  shown large, as they do in the card's description for screen readers. It
-  becomes ready when that moment comes.
-- **Blocked:** it can't be played. It sits lower and darker. Hovering or focusing
-  it shows the reason in one plain line: "Needs 2 gear", "No wounded rogue
-  here", "Not your turn".
+- **Ready:** it can be played now. It sits a little higher than the rest; its
+  class-coloured edge is ring enough, so it gets no other.
+- **Waiting** (a Fast card whose moment hasn't come) and **blocked** (it can't be
+  played): it rests, dimmed, with no marker. A player who wonders why hovers or
+  focuses it, and the reason shows under the card shown large, in one plain line:
+  "Waits for the start of the round", "Needs 2 gear", "No wounded rogue here",
+  "Not your turn". The same words are the card's description for screen readers.
+  A waiting card becomes ready when its moment comes.
 
 Hovering or focusing a card (the mouse, Tab, or the Q/E and LB/RB cursor) shows
 it large above the hand, with its rules, and under it the reason it's waiting or
@@ -276,8 +285,8 @@ just above the character sheet, with the card's art on the left and its name
 (wrapped onto up to three lines) and uses (as pips) on the right. Past four
 cards in play, a tile shows its art and pips alone, and its name is in its large
 view. They take the same states, from the engine's states for their abilities:
-a ready item gets the same ring as a ready card in hand, and a blocked one is
-darker. An exhausted card stays upright, dimmed, with a small recharge mark
+a ready item, which can't rise as a card in hand does, gets a ring in the focus
+colour and a glow, and a blocked one is darker. An exhausted card stays upright, dimmed, with a small recharge mark
 beside its pips. Hovering or focusing a tile shows the card large beside the
 column, level with the foot of the character sheet.
 
@@ -637,6 +646,12 @@ canvas, at desktop, phone and ultra-wide sizes:
   The Menu stays a button: it's about the program, not the game. Each object needs
   to show it can be used (hover, focus, a tooltip), and keyboard and gamepad keep a
   direct key for each.
+- **A hand-over between hotseat turns.** Ending a turn flips straight to the
+  next rogue, so how the last turn ended is easy to miss: only a few lines in
+  Recent show it. A short hand-over moment could fix that: the Resolution panel
+  says "Spider's turn is over" with what changed during it (moves, locks picked,
+  damage taken, the Alarm), and the next player dismisses it to start their
+  turn. Online it isn't needed, since each player watches the others' turns.
 - **Butter-smooth map panning and zooming.** Today every pointer move during a
   drag sets the camera in the UI store, which re-renders the whole map (every
   room and connection line, and the menus that follow the camera) just to change

@@ -10,6 +10,7 @@ import { type CardDef, getCardDef, type InPlayCard } from "@rogues/engine";
 import { CLASS_NAMES } from "../game/describe.ts";
 import { cardIcon } from "./cardArt.ts";
 import { Glyph } from "./Glyph.tsx";
+import type { EnemyMarks } from "./Room.tsx";
 
 export type CardSize = "hand" | "large" | "tile";
 
@@ -105,12 +106,15 @@ export function CardFace({
   defId,
   size,
   item,
+  enemy,
 }: {
   /** The card's definition id (`state.cards[uid].defId`). */
   defId: string;
   size: CardSize;
   /** For a card in play: its uses and whether it's exhausted. */
   item?: ItemMarks;
+  /** For an enemy in play: its health now, shown with its numbers when large. */
+  enemy?: EnemyMarks;
 }) {
   const def = getCardDef(defId);
   const cardClass = def.category === "player" ? def.cardClass : "neutral";
@@ -150,8 +154,77 @@ export function CardFace({
           {cost !== null && <span className="r-face-cost">{cost}</span>}
           <span className="r-face-type">{typeLine(def, size === "large")}</span>
         </span>
-        {size === "large" && <span className="r-face-rules">{rulesText(def)}</span>}
+        {size === "large" && def.category === "enemy" && (
+          <span className="r-face-stats">
+            <Stat label="Defense" value={def.defense} />
+            <Stat label="Awareness" value={def.awareness} />
+            <Stat label="Damage" value={def.damage} />
+            <Stat
+              label="Health"
+              value={enemy ? `${enemy.health}/${enemy.maxHealth}` : null}
+              hurt={enemy !== undefined && enemy.health < enemy.maxHealth}
+            />
+          </span>
+        )}
+        {size === "large" && rulesText(def) && (
+          <span className="r-face-rules">{rulesText(def)}</span>
+        )}
       </span>
+    </span>
+  );
+}
+
+/** One of an enemy's numbers, large, over its name. Health needs the game, so a bare face has none. */
+function Stat({
+  label,
+  value,
+  hurt = false,
+}: {
+  label: string;
+  value: number | string | null;
+  hurt?: boolean;
+}) {
+  if (value === null) return null;
+  return (
+    <span className="r-face-stat" data-hurt={hurt}>
+      <span className="r-face-stat-value">{value}</span>
+      <span className="r-face-stat-label">{label}</span>
+    </span>
+  );
+}
+
+/**
+ * An enemy's card shown large beside its token on the map, while the token is
+ * hovered: its numbers, its health now and its rules. Drawn on screen, not on
+ * the map, so it reads the same at any zoom.
+ */
+export function EnemyPeek({
+  enemy,
+  count,
+  at,
+  viewport,
+}: {
+  enemy: EnemyMarks;
+  /** How many identical enemies the token stands for. */
+  count: number;
+  /** The token's place on screen. */
+  at: { left: number; top: number; right: number; bottom: number };
+  viewport: { width: number; height: number };
+}) {
+  // The large face's size (190 × 266), as the skin sets it.
+  const w = 190;
+  const h = 266;
+  const gap = 10;
+  // Beside the token, on whichever side has room, and kept on screen.
+  const left = at.right + gap + w <= viewport.width - 8 ? at.right + gap : at.left - gap - w;
+  const top = Math.max(
+    8,
+    Math.min(at.top + (at.bottom - at.top) / 2 - h / 2, viewport.height - h - 8),
+  );
+  return (
+    <span className="r-enemy-peek" style={{ left: Math.max(8, left), top }} aria-hidden="true">
+      <CardFace defId={enemy.defId} size="large" enemy={enemy} />
+      {count > 1 && <span className="r-card-note">{count} of these here</span>}
     </span>
   );
 }

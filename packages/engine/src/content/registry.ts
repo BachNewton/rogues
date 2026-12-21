@@ -51,6 +51,13 @@ export function allCardDefs(): CardDef[] {
   return [...PLAYER_CARDS, ...ENCOUNTER_CARDS];
 }
 
+/** A location's text as printed: setup, then "On Reveal:", then its play text. */
+export function printedText(def: LocationDef): string {
+  return [def.setupText, def.revealText && `On Reveal: ${def.revealText}`, def.text]
+    .filter(Boolean)
+    .join(" ");
+}
+
 export function allLocationDefs(): LocationDef[] {
   return [...LOCATIONS];
 }

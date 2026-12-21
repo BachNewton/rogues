@@ -200,7 +200,16 @@ export interface LocationDef {
   defense: number | null;
   /** Locks printed on the card: a count, per rogue when perRogue. */
   locks: { count: number; perRogue: boolean } | null;
+  /**
+   * What the card says that matters in play: its rules and actions. The parts
+   * the engine carries out on its own, with no decision for a player, are kept
+   * apart (setupText, revealText); printedText joins them back.
+   */
   text: string;
+  /** Setup the scenario does ("Rogues start here."). */
+  setupText?: string;
+  /** What happens as it's revealed, printed after "On Reveal:". */
+  revealText?: string;
   noHideAction?: boolean;
   onReveal?(ctx: LocationContext): Gen;
   /** When a rogue enters, unless the location has lost this ability ("onEnter" in disabled). */
