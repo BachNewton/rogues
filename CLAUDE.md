@@ -9,32 +9,43 @@ tell which role you are working for, ask.
 
 | Path | Owner | How a change lands |
 |---|---|---|
-| `material/` | the designer | Any change, merged without review |
+| `design/` | the designer | Any change, merged without review |
 | Everything else, `docs/` included | the engineer | A pull request the engineer approves |
 
 [.github/CODEOWNERS](.github/CODEOWNERS) enforces this on `main` and the
 `iterations-*` branches: the designer's changes there go through a pull request,
 and the engineer, as admin, can push directly.
 
-- **`material/` is where the design starts.** It holds the designer's original
-  files, their notes and feedback, their answers to questions, and any document
-  of their own, in any format and layout they like.
-- **`docs/` is the game as the code implements it**: the engineer's reading of
-  `material/`, kept in step with the code. It changes together with the code.
+The two sides talk through paired files. The designer writes in `design/`; the
+engineer answers in `docs/` and the code:
 
-**Working with the designer:** write in `material/`. To change a rule or a card,
-change it there or describe the change in a notes file; the engineer carries it
-into `docs/` and the code. Answer open questions there too. A change outside
-`material/` (a fix to `docs/`, code) is a pull request for the engineer to review.
+| The designer writes | The engineer answers in |
+|---|---|
+| `design/material/`: the game as designed (rules, cards, locations, rogues, print files) | `docs/rules.md` and `docs/content.md`, the game as the code implements it, and the code |
+| `design/feedback/iterations-N.md`: one playtest round's bugs, change requests and answers to questions | `docs/iterations-N.md`: each item's intent, cause, resolution and status |
+| `design/ideas/`: designs not ready to build (scenarios, rogues, mechanics) | nothing yet: read for what's coming |
 
-**Working with the engineer:** read `material/`, never edit it. When it changes,
-bring `docs/` and the code in line with it.
+Questions for the designer go in the **Open questions** of `docs/rules.md` and in
+the round's `docs/iterations-N.md`. The designer answers them in their current
+feedback file.
+
+**Working with the designer:** write only in `design/`, in any format the designer
+likes (Markdown is easiest for agents and diffs). To change a rule or a card, edit
+`design/material/` or ask for it in the feedback file; the engineer carries it into
+`docs/` and the code. Draft new content in `design/ideas/` and move it to
+`design/material/` when it's ready to build. A change outside `design/` is a pull
+request for the engineer to review.
+
+**Working with the engineer:** read `design/`, never edit it. Work through a
+feedback file in its paired `docs/iterations-N.md`. When `design/material/`
+changes, bring `docs/` and the code in line. Don't build from `design/ideas/`, but
+tell the designer early when an idea would be hard to build.
 
 ## Where the truth lives
 
 - [docs/rules.md](docs/rules.md): the rules the engine implements.
 - [docs/content.md](docs/content.md): every card, deck, location and the
-  Jailbreak map, transcribed from `material/`.
+  Jailbreak map, transcribed from `design/material/`.
 - [docs/tech-stack.md](docs/tech-stack.md): stack, engine design, milestones.
 - [docs/ui.md](docs/ui.md): layouts, controls and skins.
 

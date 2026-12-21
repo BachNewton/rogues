@@ -89,7 +89,7 @@ How the digital prototype is built. The rules it implements are in
 ```
 rogues/
   docs/             rules, content, this plan
-  material/         the designer's folder (the engineer only reads it)
+  design/           the designer's folder (the engineer only reads it)
   packages/
     engine/         rules engine + all game content, pure TS, no DOM
   apps/
@@ -207,7 +207,7 @@ report is one JSON file:
   the client saves to localStorage, so the game rebuilds exactly.
 - `build` is stamped into every build by `apps/web/vite.config.ts`: the git
   commit, and whether the working tree had uncommitted changes that could reach
-  the build (docs, `material/`, `reports/` and Markdown don't count).
+  the build (docs, `design/`, `reports/` and Markdown don't count).
 - `client` is what the screen showed when the game menu was opened: the open
   card or location menu, the pending prompt, the panels, the last refused
   command and the last lines of the log.

@@ -1,6 +1,7 @@
 # Rogues — Prototype Content
 
-Every card in the first playable, transcribed from the print files in `material/`.
+Every card in the first playable, transcribed from the print files in
+`design/material/cards/`.
 Rules are in [rules.md](rules.md).
 
 Notation: **Cost** is the gear cost (top right). **Uses** is the number in an

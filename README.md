@@ -7,7 +7,7 @@ Live: https://rogues.shipwright-studios.workers.dev
 - [docs/rules.md](docs/rules.md): the rules the engine implements
 - [docs/content.md](docs/content.md): every card, deck and location
 - [docs/tech-stack.md](docs/tech-stack.md): how it is built
-- `material/`: the designer's folder: their source files, notes and feedback
+- `design/`: the designer's folder: the game as designed, feedback and ideas
 
 ## Layout
 

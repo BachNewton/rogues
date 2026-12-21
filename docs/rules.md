@@ -3,7 +3,8 @@
 The rules the digital prototype implements. Card text lives in
 [content.md](content.md); this file covers the system the cards plug into.
 
-Source material is in `material/`. Where sources disagree, this precedence holds:
+Source material is in `design/material/`. Where sources disagree, this precedence
+holds:
 
 - Round structure: *Rogues Game Documentation* is the source of truth.
 - Character stats: *Rogues PCs Print* wins over the *Rogues PCs* spreadsheet.

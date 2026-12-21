@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!material", "!**/*.md", "!apps/web/src/assets/card-icons"]
+    "includes": ["**", "!design", "!**/*.md", "!apps/web/src/assets/card-icons"]
   },
   "formatter": {
     "enabled": true,

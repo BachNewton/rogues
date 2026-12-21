@@ -1,7 +1,7 @@
 # Prototype Iterations 1
 
 Working through the designer's notes in
-[material/Rogue Prototype Bugs and Iterations 1.md](../material/Rogue%20Prototype%20Bugs%20and%20Iterations%201.md),
+[design/feedback/iterations-1.md](../design/feedback/iterations-1.md),
 one at a time. Each entry records:
 
 - **Problem:** the bug or request, as the designer stated it.

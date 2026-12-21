@@ -25,7 +25,7 @@ export function git(...args: string[]): string | null {
 
 /**
  * Uncommitted changes that could reach a build, one `git status --porcelain`
- * line each. Docs, the designer's material, reports and Markdown don't count.
+ * line each. Docs, the designer's folder, reports and Markdown don't count.
  * Null when git can't tell.
  */
 export function uncommittedChanges(): string[] | null {
@@ -35,7 +35,7 @@ export function uncommittedChanges(): string[] | null {
     "--",
     ".",
     ":(exclude)docs",
-    ":(exclude)material",
+    ":(exclude)design",
     ":(exclude)reports",
     ":(exclude,glob)**/*.md",
   );
