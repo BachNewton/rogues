@@ -1,27 +1,25 @@
 /** The game menu (Esc): what it lists, and opening it. */
 
-import { hostOnline } from "../net/online.ts";
+import { useOnline } from "../net/online.ts";
 import type { ClientContext } from "../report/format.ts";
 import { captureClient } from "../report/report.ts";
+import { leaveGame } from "./rooms.ts";
 import { useUi } from "./store.ts";
 
-export const SYSTEM_ITEMS = [
-  { id: "multiplayer", label: "Multiplayer" },
+const ITEMS = [
+  { id: "players", label: "Players and seats" },
   { id: "report", label: "Report a bug or give feedback" },
   { id: "credits", label: "Credits" },
+  { id: "leave", label: "Leave game" },
 ] as const;
 
-export type SystemItemId = (typeof SYSTEM_ITEMS)[number]["id"];
+export type SystemItem = (typeof ITEMS)[number];
+export type SystemItemId = SystemItem["id"];
 
-/** Hosts the game on screen online, then asks for a seat. */
-export async function host(): Promise<void> {
-  useUi.getState().setSystemNotice("Hosting…");
-  try {
-    await hostOnline();
-    useUi.getState().setSystem("seat");
-  } catch (e) {
-    useUi.getState().setSystemNotice(e instanceof Error ? e.message : String(e));
-  }
+/** What the menu lists now. A game with no room has no players, and nothing to leave. */
+export function systemItems(): readonly SystemItem[] {
+  if (useOnline.getState().room) return ITEMS;
+  return ITEMS.filter((item) => item.id === "report" || item.id === "credits");
 }
 
 let openedOver: ClientContext | null = null;
@@ -38,5 +36,6 @@ export function clientAtOpen(): ClientContext {
 }
 
 export function runSystemItem(id: SystemItemId): void {
-  useUi.getState().setSystem(id);
+  if (id === "leave") leaveGame();
+  else useUi.getState().setSystem(id);
 }

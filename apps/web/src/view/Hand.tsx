@@ -107,12 +107,23 @@ export type CardEvents = (
   uid: Uid,
 ) => Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "type" | "className" | "style">;
 
-export function HandView({ hand, cardEvents }: { hand: HandData; cardEvents?: CardEvents }) {
+export function HandView({
+  hand,
+  cardEvents,
+  slide,
+}: {
+  hand: HandData;
+  cardEvents?: CardEvents;
+  /** A hand-over is moving it (`HandOver.tsx`): sliding in, or sliding away, when it can't be used. */
+  slide?: "in" | "out" | undefined;
+}) {
   return (
     <>
       <section
         className="r-hand"
         data-dragging={hand.ghost !== null}
+        data-slide={slide}
+        inert={slide === "out"}
         aria-label={`${hand.owner}'s hand`}
         style={{ "--n": Math.max(1, hand.cards.length) } as React.CSSProperties}
       >

@@ -1,9 +1,10 @@
 /**
  * The game store: the running engine Game, a React-safe snapshot of its state,
- * and the commands that change it. A local hotseat game is saved to localStorage
- * as its replay (setup plus command list), and restored by replaying it. An
- * online game lives in its room instead: a link (`net/online.ts`) sends every
- * change there and brings in everyone else's.
+ * and the commands that change it. A game lives in its room: a link
+ * (`net/online.ts`) sends every change there and brings in everyone else's.
+ * Nothing is saved on the device. A game with no room (a bug report loaded in
+ * dev, a test) is detached: its changes go nowhere, and its viewer plays every
+ * rogue.
  */
 import {
   type Command,
@@ -14,18 +15,24 @@ import {
   type Option,
   type Rebuilt,
   type Replay,
+  type RogueId,
   rebuildGame,
   toReplay,
 } from "@rogues/engine";
 import { create } from "zustand";
 import { type LastResult, resultIn } from "./lastResult.ts";
 
-const SAVE_KEY = "rogues.save.v1";
-
 export interface GameStore {
   game: Game;
-  /** Deep copy of the engine state after the last change. */
+  /**
+   * Deep copy of the engine state after the last change, offering only what
+   * this player may do: the options of the rogues they hold (`seats`).
+   */
   state: GameState;
+  /** The rogues this player acts for: the seats they hold in the room; every rogue of a detached game. */
+  seats: readonly RogueId[];
+  /** Where the game on screen came from: a room, a replay loaded with no room, or none yet (the title screen). */
+  source: "none" | "room" | "replay";
   /** Set when a command was refused; cleared by the next change. */
   error: string | null;
   /**
@@ -41,17 +48,16 @@ export interface GameStore {
   undo(): void;
   newGame(seed?: number): void;
   /**
-   * Replaces the game with one rebuilt from a replay, as far as this engine
-   * accepts its commands, and says where it diverged if it did.
+   * Leaves any room and shows a game rebuilt from a replay, as far as this
+   * engine accepts its commands, detached. Says where it diverged if it did.
    */
   loadReplay(replay: Replay): Pick<Rebuilt, "applied" | "divergence">;
   exportLog(): string;
 }
 
 /**
- * The online room a game is played in. Every change is applied here first, so it
- * shows at once, and then handed to the link to send. Nothing is saved locally
- * while a link is set: the room holds the game.
+ * Where a game's changes go. Every change is applied here first, so it shows
+ * at once, and then handed to the link.
  */
 export interface GameLink {
   /** Whether a change can be made now: false while offline or catching up. */
@@ -64,26 +70,41 @@ export interface GameLink {
   replaced(game: Game, n: number): void;
   /** Leaves the room for good, as `loadReplay` does. */
   leave(): void;
-  /** Narrows a fresh snapshot to what this player may do: only their seat's options. */
-  view(state: GameState): GameState;
+  /** The rogues of `state` this player acts for. */
+  seats(state: GameState): readonly RogueId[];
 }
 
-let link: GameLink | null = null;
+/** No room: changes go nowhere, and the viewer plays every rogue. */
+const DETACHED: GameLink = {
+  ready: () => true,
+  sent() {},
+  undone() {},
+  replaced() {},
+  leave() {},
+  seats: (state) => state.rogues.map((r) => r.id),
+};
 
-/** The state the UI shows: online, narrowed to the player's seat by the link. */
-function snapshot(game: Game): GameState {
+let link: GameLink = DETACHED;
+
+/** The state the UI shows, and the seats it is narrowed to: a player is offered only their own rogues' options. */
+function snapshot(game: Game): Pick<GameStore, "state" | "seats"> {
   const state = game.snapshot();
-  return link ? link.view(state) : state;
+  const seats = link.seats(state);
+  if (state.pending) {
+    state.pending.options = state.pending.options.filter((o) => seats.includes(o.player));
+  }
+  return { state, seats };
 }
 
-/** Recomputes the state the UI shows, after something the link narrows it by (the seat) changed. */
+/** Recomputes the state the UI shows, after the seats this player holds changed. */
 export function refreshView(): void {
-  useGame.setState((s) => ({ state: snapshot(s.game) }));
+  useGame.setState((s) => snapshot(s.game));
 }
 
-/** Connects the game to an online room, or back to the local save with null. */
+/** Plays in a room from now on, through its link; null leaves it, for the title screen. */
 export function setGameLink(next: GameLink | null): void {
-  link = next;
+  link = next ?? DETACHED;
+  useGame.setState((s) => ({ ...snapshot(s.game), source: next ? "room" : "none" }));
 }
 
 function randomSeed(): number {
@@ -94,58 +115,36 @@ export function freshSetup(seed = randomSeed()): GameSetup {
   return { seed, rogues: ["spider", "lydia"] };
 }
 
-function save(game: Game): void {
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(toReplay(game)));
-  } catch {
-    // Storage full or unavailable: the game still plays, it just won't resume.
-  }
-}
-
-/** The local hotseat game from localStorage, or a fresh one. */
-export function loadLocal(): Game {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) {
-      const saved = JSON.parse(raw) as Replay;
-      return Game.replay(saved.setup, saved.commands);
-    }
-  } catch {
-    // A save from an older engine may no longer replay: start fresh.
-  }
-  return new Game(freshSetup());
-}
-
 export const useGame = create<GameStore>((set, get) => {
   const commit = (game: Game, lastResult: LastResult | null = null) => {
-    if (!link) save(game);
-    set({ game, state: snapshot(game), error: null, lastResult });
+    set({ game, ...snapshot(game), error: null, lastResult });
   };
-  const initial = loadLocal();
-  save(initial);
+  // Stands in until a room's game arrives; the title screen shows none of it.
+  const initial = new Game(freshSetup());
   return {
     game: initial,
-    state: initial.snapshot(),
+    ...snapshot(initial),
+    source: "none",
     error: null,
     lastResult: null,
     choose(option) {
-      if (link && !link.ready()) return;
+      if (!link.ready()) return;
       const { game } = get();
       const from = game.state.log.length;
       try {
         game.choose(option.player, option.id);
-        link?.sent(game, game.commands.at(-1) as Command);
+        link.sent(game, game.commands.at(-1) as Command);
         commit(game, resultIn(game.state.log.slice(from)));
       } catch (e) {
         set({ error: e instanceof Error ? e.message : String(e) });
       }
     },
     debug(change) {
-      if (link && !link.ready()) return;
+      if (!link.ready()) return;
       const { game } = get();
       try {
         game.debug(change);
-        link?.sent(game, game.commands.at(-1) as Command);
+        link.sent(game, game.commands.at(-1) as Command);
         commit(game, get().lastResult);
       } catch (e) {
         set({ error: e instanceof Error ? e.message : String(e) });
@@ -155,23 +154,25 @@ export const useGame = create<GameStore>((set, get) => {
       if (get().lastResult) set({ lastResult: null });
     },
     undo() {
-      if (link && !link.ready()) return;
+      if (!link.ready()) return;
       const { game } = get();
       if (game.commands.length === 0) return;
       const undone = Game.replay(game.setup, game.commands.slice(0, -1));
-      link?.undone(undone, game.commands.length);
+      link.undone(undone, game.commands.length);
       commit(undone);
     },
     newGame(seed) {
-      if (link && !link.ready()) return;
+      if (!link.ready()) return;
       const fresh = new Game(freshSetup(seed));
-      link?.replaced(fresh, get().game.commands.length);
+      link.replaced(fresh, get().game.commands.length);
       commit(fresh);
     },
     loadReplay(replay) {
-      link?.leave();
+      link.leave();
+      link = DETACHED;
       const { game, applied, divergence } = rebuildGame(replay);
       commit(game);
+      set({ source: "replay" });
       return { applied, divergence };
     },
     exportLog() {
@@ -181,9 +182,9 @@ export const useGame = create<GameStore>((set, get) => {
 });
 
 /**
- * Shows a game the link brought in from the room. Not saved: the room holds it.
- * `lastResult` is the test the latest command resolved, when it resolved one.
+ * Shows a game the link brought in from the room. `lastResult` is the test the
+ * latest command resolved, when it resolved one.
  */
 export function showGame(game: Game, lastResult: LastResult | null): void {
-  useGame.setState({ game, state: snapshot(game), error: null, lastResult });
+  useGame.setState({ game, ...snapshot(game), error: null, lastResult });
 }

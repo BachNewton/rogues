@@ -9,8 +9,8 @@
  * `&width=` and `&height=` (a fixed frame, in pixels).
  *
  * The dev server sends any `/?render` request here (`vite.config.ts`), so the
- * game, its stores and the player's saved game are never loaded. Nothing here
- * reaches a production build.
+ * game and its stores are never loaded, and no room is made or joined. Nothing
+ * here reaches a production build.
  */
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

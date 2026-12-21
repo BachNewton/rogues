@@ -108,6 +108,9 @@
 .r-log-line[data-fresh="true"] {
   animation: r-fresh 1600ms ease-out;
 }
+.r-log-times {
+  color: var(--r-muted);
+}
 /* A test: who, what and where, then its sum against what it needed and how it came out. */
 .r-log-test {
   display: flex;

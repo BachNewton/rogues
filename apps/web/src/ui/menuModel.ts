@@ -30,24 +30,22 @@ export function answersOnMap(option: Option): boolean {
  * pick a card: a card is chosen from the card itself, lit where it is
  * (`choiceFor`). A test offers Roll, a window the viewed rogue's
  * Pass: their responses are played from the cards themselves. Any other rogue
- * asked follows, to switch the hand on screen to theirs, unless the player is
- * `seated` online, where the hand on screen is always their own seat's.
+ * asked that the player holds (`held`) follows, to switch the hand on screen
+ * to theirs.
  */
 export function panelEntries(
   state: GameState,
   viewed: RogueId | null,
-  seated = false,
+  held: readonly RogueId[],
 ): PanelEntry[] {
   const prompt = state.pending;
   if (!prompt || prompt.kind === "action") return [];
   const option = (o: Option): PanelEntry => ({ kind: "option", option: o });
   if (prompt.kind === "choice")
     return prompt.options.filter((o) => o.card === undefined).map(option);
-  const others = seated
-    ? []
-    : prompt.players
-        .filter((id) => id !== viewed)
-        .map((rogue): PanelEntry => ({ kind: "view", rogue }));
+  const others = prompt.players
+    .filter((id) => id !== viewed && held.includes(id))
+    .map((rogue): PanelEntry => ({ kind: "view", rogue }));
   const main =
     prompt.kind === "test"
       ? prompt.options.find((o) => o.kind === "roll")

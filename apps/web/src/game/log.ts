@@ -2,7 +2,8 @@
  * The log as a player reads it back: every event the engine logged, grouped
  * under its round and, within the round, under the phase or the rogue's turn
  * it happened in, with who, where and, for a test, its sum against what it
- * needed. Every number is the engine's (the events, `resolvedTestTerms`).
+ * needed. Every number is the engine's (the events, `resolvedTestTerms`); the
+ * one count made here is of lines that repeat.
  */
 import { type GameEvent, type GameState, type RogueId, resolvedTestTerms } from "@rogues/engine";
 import {
@@ -17,9 +18,11 @@ import {
 import { describeEvent } from "./events.ts";
 
 export interface LogLine {
-  /** The event's place in the engine's log. */
+  /** The event's place in the engine's log; the last one's, for a line that stands for several. */
   index: number;
   text: string;
+  /** How many events in a row said exactly this (five cards drawn one after another): shown once, with the count. */
+  times: number;
   /** For a test: its sum against the target, and how it came out. */
   test?: { sum: string; success: boolean };
 }
@@ -48,8 +51,16 @@ const DAMAGE_FROM: Record<string, string> = {
   fatigue: " from fatigue",
 };
 
-/** One event's line; null for an event that only shapes the log (a round, a phase, a turn) or isn't worth a line. */
-function lineFor(state: GameState, e: GameEvent): Omit<LogLine, "index"> | null {
+/**
+ * One event's line; null for an event that only shapes the log (a round, a
+ * phase, a turn) or isn't worth a line. `before` is the event logged just
+ * before it: the engine logs why a card moves (it was played) ahead of the move.
+ */
+function lineFor(
+  state: GameState,
+  e: GameEvent,
+  before: GameEvent | undefined,
+): Omit<LogLine, "index" | "times"> | null {
   const who = (id: string) => rogueName(rogueById(state, id));
   const place = (cell: string) => shownSide(location(state, cell)).name;
   switch (e.type) {
@@ -80,11 +91,22 @@ function lineFor(state: GameState, e: GameEvent): Omit<LogLine, "index"> | null 
       return { text: `${who(e.rogue)} is no longer hidden` };
     case "enemyDamaged":
       return { text: `${cardDef(state, e.enemy).name} took ${e.amount} damage` };
-    default: {
-      const text = describeEvent(state, e);
-      return text === null ? null : { text };
+    case "cardMoved": {
+      // A draw: which card is the drawing rogue's to know, so it isn't named.
+      if (e.from.kind === "deck" && e.to.kind === "hand") {
+        return { text: `${who(e.to.rogue)} drew a card` };
+      }
+      // A discard, unless the event before says why the card went there (it was played).
+      if (e.to.kind === "discard") {
+        if (before?.type === "played" && before.card === e.card) return null;
+        const name = state.cards[e.card] ? cardDef(state, e.card).name : "a card";
+        return { text: `${who(e.to.rogue)} discarded ${name}` };
+      }
+      break;
     }
   }
+  const text = describeEvent(state, e);
+  return text === null ? null : { text };
 }
 
 /**
@@ -112,8 +134,15 @@ export function logRounds(state: GameState): LogRound[] {
     if (e.type === "roundStarted") open(`round:${e.round}`, `Round ${e.round}`);
     else if (e.type === "phase") begin(PHASE_NAMES[e.phase] ?? e.phase, null, index);
     else if (e.type === "turnStarted") begin(null, e.rogue, index);
-    const line = lineFor(state, e);
-    if (line) (section ?? begin(null, null, index)).lines.push({ index, ...line });
+    const line = lineFor(state, e, state.log[index - 1]);
+    if (!line) return;
+    const { lines } = section ?? begin(null, null, index);
+    const last = lines.at(-1);
+    // The same thing said again straight after (cards drawn one after another) is one line, counted.
+    if (last && !last.test && !line.test && last.text === line.text && last.index === index - 1) {
+      last.index = index;
+      last.times += 1;
+    } else lines.push({ index, times: 1, ...line });
   });
   for (const r of rounds) {
     r.sections = r.sections.filter((s) => s.rogue !== null || s.lines.length > 0);

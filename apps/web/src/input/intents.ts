@@ -7,15 +7,16 @@ import { stateOfCard } from "../game/cardStatus.ts";
 import { canView, viewedRogue } from "../game/describe.ts";
 import { generalOptions } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
-import { useOnline } from "../net/online.ts";
 import { focusCamera, panCamera, zoomCamera } from "../ui/camera.ts";
 import { cardUnder, isModal, openOptions, panelEntries, sheetOption } from "../ui/menuModel.ts";
 import { runRogueAction } from "../ui/rogueActions.ts";
 import { useUi } from "../ui/store.ts";
-import { openSystemMenu, runSystemItem, SYSTEM_ITEMS } from "../ui/systemMenu.ts";
+import { openSystemMenu, runSystemItem, systemItems } from "../ui/systemMenu.ts";
 import { activateCard, openCardMenu } from "../view/cardActions.ts";
 import { cellCenter, cellInDirection } from "../view/geometry.ts";
 import { rogueMenuActions, rogueMenuData } from "../view/RogueMenu.tsx";
+import { viewerOf } from "../view/scene.ts";
+import { runTitleItem, TITLE_ITEMS } from "../view/Title.tsx";
 
 export type Direction = "up" | "down" | "left" | "right";
 
@@ -28,7 +29,7 @@ export type Intent =
   /** Zooms the map by a factor, about the middle of the screen. */
   | { type: "zoom"; factor: number }
   | { type: "hand"; delta: number }
-  /** Brings the next or previous rogue on screen, in seat order (hotseat only). */
+  /** Brings the next or previous rogue the player holds on screen, in seat order. */
   | { type: "rogue"; delta: number }
   | { type: "endTurn" }
   | { type: "draw" }
@@ -51,21 +52,44 @@ function dispatchSystem(intent: Intent): void {
     return;
   }
   if (ui.system !== "menu") return;
+  const items = systemItems();
   if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {
     const step = intent.dir === "up" ? -1 : 1;
-    ui.setSystemIndex((ui.systemIndex + step + SYSTEM_ITEMS.length) % SYSTEM_ITEMS.length);
+    ui.setSystemIndex((ui.systemIndex + step + items.length) % items.length);
     return;
   }
   if (intent.type === "confirm") {
-    const item = SYSTEM_ITEMS[ui.systemIndex];
+    const item = items[ui.systemIndex];
     if (item) runSystemItem(item.id);
+  }
+}
+
+/** The title screen: no game is on screen, so no intent reaches one. Back and Esc leave the list of games. */
+function dispatchTitle(intent: Intent): void {
+  const ui = useUi.getState();
+  if (ui.title === "join") {
+    if (intent.type === "back" || intent.type === "systemMenu") ui.setTitle("menu");
+    return;
+  }
+  if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {
+    const step = intent.dir === "up" ? -1 : 1;
+    ui.setTitleIndex((ui.titleIndex + step + TITLE_ITEMS.length) % TITLE_ITEMS.length);
+    return;
+  }
+  if (intent.type === "confirm") {
+    const item = TITLE_ITEMS[ui.titleIndex];
+    if (item) runTitleItem(item.id);
   }
 }
 
 export function dispatch(intent: Intent): void {
   const ui = useUi.getState();
-  const { state } = useGame.getState();
+  const { state, seats, source } = useGame.getState();
 
+  if (source === "none") {
+    dispatchTitle(intent);
+    return;
+  }
   if (intent.type === "systemMenu") {
     if (ui.system) ui.setSystem(null);
     else openSystemMenu();
@@ -106,7 +130,7 @@ export function dispatch(intent: Intent): void {
     return;
   }
 
-  const viewed = viewedRogue(state, ui.viewRogue, useOnline.getState().seat);
+  const viewed = viewedRogue(state, viewerOf({ seats, ui }));
   const hand = viewed?.hand ?? [];
   const table = viewed?.inPlay ?? [];
   const cursor = ui.cursor;
@@ -123,8 +147,7 @@ export function dispatch(intent: Intent): void {
       ui.closeMenu();
       return;
     }
-    const online = useOnline.getState().room ? { players: [] } : null;
-    const scene = { state, lastResult: null, ui, seat: useOnline.getState().seat, online };
+    const scene = { state, lastResult: null, ui, seats, online: null };
     const menu = rogueMenuData(scene, rogue, viewed?.id ?? null);
     const actions = menu ? rogueMenuActions(menu) : [];
     if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {
@@ -143,11 +166,11 @@ export function dispatch(intent: Intent): void {
     }
   }
 
-  // [ and ] step through the rogues a hotseat player can bring on screen now. Online, a player is their seat.
+  // [ and ] step through the rogues the player holds that can come on screen now.
   if (intent.type === "rogue") {
-    if (useOnline.getState().room || !viewed) return;
+    if (!viewed) return;
     const ids = state.rogues
-      .filter((r) => r.id === viewed.id || canView(state, r.id))
+      .filter((r) => r.id === viewed.id || canView(state, seats, r.id))
       .map((r) => r.id);
     const next = ids[(ids.indexOf(viewed.id) + intent.delta + ids.length) % ids.length];
     if (next && next !== viewed.id) ui.setViewRogue(next);
@@ -166,7 +189,7 @@ export function dispatch(intent: Intent): void {
 
   // A window, test or choice is answered in the Resolution panel, or by playing a lit card.
   if (isModal(state)) {
-    const entries = panelEntries(state, viewed?.id ?? null, useOnline.getState().seat !== null);
+    const entries = panelEntries(state, viewed?.id ?? null, seats);
     if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {
       if (onRing) leaveCards(viewed?.location);
       if (entries.length > 0) {

@@ -83,12 +83,23 @@ export function enemyName(state: GameState, uid: Uid): string {
   return cardDef(state, uid).name;
 }
 
+/** Who is looking at the game, for deciding which rogue their screen shows. */
+export interface Viewer {
+  /** The rogues they hold. None: they are watching. */
+  held: readonly string[];
+  /** A rogue they asked to see (`[` and `]`, Switch, the panel's "can respond"); null: none. */
+  picked: string | null;
+  /** The rogue their screen showed last; null: none yet. */
+  last: string | null;
+}
+
 /**
- * Whether a hotseat player can bring this rogue on screen now. Any rogue still
- * in the game, except while a window, test or choice waits: then only the
- * rogues it asks, since only they can answer it.
+ * Whether a player can bring this rogue on screen now: one they hold who is
+ * still in the game, except while a window, test or choice waits, when only
+ * the rogues it asks can be, since only they can answer it.
  */
-export function canView(state: GameState, rogue: string): boolean {
+export function canView(state: GameState, held: readonly string[], rogue: string): boolean {
+  if (!held.includes(rogue)) return false;
   const r = state.rogues.find((x) => x.id === rogue);
   if (r?.status !== "active") return false;
   const prompt = state.pending;
@@ -96,33 +107,31 @@ export function canView(state: GameState, rogue: string): boolean {
 }
 
 /**
- * The rogue whose hand and table are on screen. Online, the rogue this player
- * sits as (`seat`), always: a player never sees another seat's hand. Otherwise
- * the one picked (`picked`: a party frame, [ and ], or the panel's "can
- * respond") while `canView` allows it; else, while a window, test or choice
- * waits, the tester, else the active rogue if it's asked, else the first asked;
- * and the active rogue the rest of the time.
+ * The rogue whose hand and cards in play are on screen: always one the player
+ * holds. In order: the one they picked, while `canView` allows it; one a
+ * window, test or choice asks (the tester, else the active rogue, else the
+ * first asked); the active rogue; the one shown last. A player who holds none
+ * watches whoever is asked, else whoever acts.
  */
-export function viewedRogue(
-  state: GameState,
-  picked: string | null,
-  seat: string | null = null,
-): RogueState | null {
+export function viewedRogue(state: GameState, { held, picked, last }: Viewer): RogueState | null {
   const prompt = state.pending;
   const byId = (id: string | null | undefined) =>
     id ? (state.rogues.find((r) => r.id === id) ?? null) : null;
-  const seated = byId(seat);
-  if (seated) return seated;
-  if (picked && canView(state, picked)) return byId(picked);
+  const watching = held.length === 0;
+  const theirs = (id: string) => watching || held.includes(id);
+  if (picked && canView(state, held, picked)) return byId(picked);
   if (prompt && prompt.kind !== "action") {
-    if (prompt.kind !== "test" && state.activeRogue && prompt.players.includes(state.activeRogue))
-      return byId(state.activeRogue);
-    return byId(prompt.players[0]);
+    const asked = prompt.players.filter(theirs);
+    const active = state.activeRogue;
+    if (prompt.kind !== "test" && active && asked.includes(active)) return byId(active);
+    if (asked[0]) return byId(asked[0]);
   }
+  if (state.activeRogue && theirs(state.activeRogue)) return byId(state.activeRogue);
+  if (watching) {
+    return focusRogue(state) ?? state.rogues.find((r) => r.status === "active") ?? null;
+  }
+  const mine = state.rogues.filter((r) => held.includes(r.id));
   return (
-    byId(state.activeRogue) ??
-    focusRogue(state) ??
-    state.rogues.find((r) => r.status === "active") ??
-    null
+    mine.find((r) => r.id === last) ?? mine.find((r) => r.status === "active") ?? mine[0] ?? null
   );
 }

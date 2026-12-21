@@ -77,7 +77,10 @@ export function LogButtonView({
 function Line({ line, fresh }: { line: LogLine; fresh: boolean }) {
   return (
     <li className="r-log-line" data-fresh={fresh} data-kind={line.test ? "test" : undefined}>
-      <span>{line.text}</span>
+      <span>
+        {line.text}
+        {line.times > 1 && <span className="r-log-times"> ×{line.times}</span>}
+      </span>
       {line.test && (
         <span className="r-log-test">
           <span>{line.test.sum}</span>

@@ -50,7 +50,7 @@ import type { Device } from "../ui/store.ts";
 import { CardFace, CardThumb } from "./Card.tsx";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
 import { type RogueBadge, RogueName, RogueToken, rogueBadge } from "./RogueBadge.tsx";
-import type { Scene } from "./scene.ts";
+import { type Scene, viewerOf } from "./scene.ts";
 
 const CONFIRM_HINT: Record<Device, string | null> = {
   keyboard: "Enter",
@@ -352,10 +352,11 @@ function entryRogue(state: GameState, entry: PanelEntry): RogueBadge | null {
 }
 
 /** What the panel shows for a scene; null when nothing is resolving and it isn't there. */
-export function resolutionData({ state, lastResult, ui, seat }: Scene): ResolutionData | null {
+export function resolutionData(scene: Scene): ResolutionData | null {
+  const { state, lastResult, ui, seats } = scene;
   const prompt = state.pending;
   if (prompt && prompt.kind !== "action") {
-    const viewed = viewedRogue(state, ui.viewRogue, seat);
+    const viewed = viewedRogue(state, viewerOf(scene));
     const trigger = prompt.trigger;
     const test =
       trigger?.kind === "beforeTest" || trigger?.kind === "afterRoll" ? trigger.test : null;
@@ -376,7 +377,7 @@ export function resolutionData({ state, lastResult, ui, seat }: Scene): Resoluti
       boosts: test ? boostRows(state, test) : [],
       hint: hintFor(prompt, ready, sheet),
       // Answers on the map are clicked there, so they get no button.
-      buttons: panelEntries(state, viewed?.id ?? null, seat !== null).flatMap((entry, i) =>
+      buttons: panelEntries(state, viewed?.id ?? null, seats).flatMap((entry, i) =>
         entry.kind === "option" && answersOnMap(entry.option)
           ? []
           : [
@@ -398,7 +399,7 @@ export function resolutionData({ state, lastResult, ui, seat }: Scene): Resoluti
   }
   // A result stays until it's put away or the next answer, unless a menu is open over its place.
   if (lastResult && !ui.menu && !state.result) {
-    const onCard = cardUnder(ui.cursor, viewedRogue(state, ui.viewRogue, seat)) !== null;
+    const onCard = cardUnder(ui.cursor, viewedRogue(state, viewerOf(scene))) !== null;
     return {
       showing: "result",
       label: "Result",

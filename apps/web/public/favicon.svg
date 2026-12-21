@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Rogues">
+<title>Rogues</title>
+<path d="M16,0 Q22.09,9.28 30.5,16 Q22.09,22.72 16,32 Q9.91,22.72 1.5,16 Q9.91,9.28 16,0 Z" fill="#d49b17"/>
+<circle cx="16" cy="12.8" r="4.2" fill="#0d1116"/>
+<path d="M14,14.8 L18,14.8 L20.2,22.2 L11.8,22.2 Z" fill="#0d1116"/>
+</svg>

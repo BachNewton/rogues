@@ -1,10 +1,11 @@
 /** Enemies: spawning, damage, defeat, and the threat phase's movement and attacks. */
 import type { CellId, EnemyState, GameState, RogueState, Uid } from "../types.ts";
-import { dealDamage, removeFrom, toDiscard } from "./effects.ts";
+import { dealDamage, toDiscard } from "./effects.ts";
 import { confirm, type Gen } from "./prompt.ts";
 import {
   activeRogues,
   enemyDef,
+  getEnemy,
   isHiddenFrom,
   log,
   nearest,
@@ -12,14 +13,12 @@ import {
   pickRandom,
   stepToward,
 } from "./state.ts";
+import { findIn, moveCard, SET_ASIDE } from "./zones.ts";
 
+/** Puts an enemy card into play at a cell, from wherever it is. */
 export function spawnEnemy(state: GameState, uid: Uid, cell: CellId): EnemyState {
-  const card = state.cards[uid];
-  if (!card) throw new Error(`No card ${uid}`);
-  const enemy: EnemyState = { uid, defId: card.defId, location: cell, damage: 0 };
-  state.enemies.push(enemy);
-  log(state, { type: "enemySpawned", enemy: uid, cell });
-  return enemy;
+  moveCard(state, uid, { kind: "enemies", cell });
+  return getEnemy(state, uid);
 }
 
 /** Puts a set-aside enemy into play. Null if it isn't set aside: already in play, or gone for good. */
@@ -28,9 +27,8 @@ export function spawnFromSetAside(
   defId: string,
   cell: CellId,
 ): EnemyState | null {
-  const uid = state.setAside.find((u) => state.cards[u]?.defId === defId);
-  if (uid === undefined) return null;
-  state.setAside = state.setAside.filter((u) => u !== uid);
+  const uid = findIn(state, SET_ASIDE, defId);
+  if (uid === null) return null;
   return spawnEnemy(state, uid, cell);
 }
 
@@ -39,8 +37,7 @@ export function enemyHealth(state: GameState, enemy: EnemyState): number {
 }
 
 function leavePlay(state: GameState, enemy: EnemyState): void {
-  removeFrom(state.enemies, enemy);
-  toDiscard(state, enemy.uid);
+  toDiscard(state, enemy.uid, { kind: "enemies", cell: enemy.location });
   for (const rogue of state.rogues) {
     rogue.hiddenFrom = rogue.hiddenFrom.filter((uid) => uid !== enemy.uid);
   }
@@ -48,8 +45,8 @@ function leavePlay(state: GameState, enemy: EnemyState): void {
 
 /** Discards an enemy without defeating it (They Went That Way). */
 export function discardEnemy(state: GameState, enemy: EnemyState): void {
-  leavePlay(state, enemy);
   log(state, { type: "enemyDiscarded", enemy: enemy.uid });
+  leavePlay(state, enemy);
 }
 
 /**
@@ -72,8 +69,8 @@ export function* damageEnemy(
     : true;
   if (killed && def.traits.includes("Human")) state.humansKilled++;
   state.defeated.push(enemy.uid);
-  leavePlay(state, enemy);
   log(state, { type: "enemyDefeated", enemy: enemy.uid, killed });
+  leavePlay(state, enemy);
   return true;
 }
 

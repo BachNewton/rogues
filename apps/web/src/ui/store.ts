@@ -24,7 +24,23 @@ export type Cursor =
 /** Where a dragged card can be dropped: on the table (an item), or on the map or panel (anything else). */
 export type DropZone = "table" | "play";
 /** The game menu (Esc): its list of items, or a screen inside it. */
-export type SystemView = "menu" | "report" | "credits" | "multiplayer" | "join" | "seat" | null;
+export type SystemView = "menu" | "report" | "credits" | "players" | null;
+/** The title screen: its two choices, or the list of games to join. */
+export type TitleView = "menu" | "join";
+
+/**
+ * The rogue on screen just changed from one rogue to another, and the screen
+ * is showing the player that it did. `ui/handOver.ts` decides it;
+ * `view/HandOver.tsx` presents it, and ends it.
+ */
+export interface HandOver {
+  from: RogueId;
+  to: RogueId;
+  /** Why `to` is on screen: their turn began, a window, test or choice asks them, or the player brought them up. */
+  why: "turn" | "asked" | "shown";
+  /** Counts hand-overs, so each one's presentation starts afresh. */
+  n: number;
+}
 export type ReportKind = "bug" | "feedback";
 
 /** A bug report loaded for replay (dev only), shown in a banner beside the rebuilt game. */
@@ -62,10 +78,13 @@ export interface UiStore {
   debugOpen: boolean;
   logOpen: boolean;
   /**
-   * The rogue whose hand and table are on screen while a prompt asks several:
-   * picked in the panel. Cleared by every answer.
+   * A rogue the player asked to see, of those they hold: `[` and `]`, Switch in
+   * their menu, or the panel's "can respond". Cleared when the prompt changes.
    */
   viewRogue: RogueId | null;
+  /** The rogue on screen, as last decided (`ui/handOver.ts`); null before the first game. */
+  shownRogue: RogueId | null;
+  handOver: HandOver | null;
   /** A card that just refused to be played, with the reason it showed. */
   refusal: { uid: Uid; text: string; at: number } | null;
   /** The card being dragged, and where it can go; `over` while it's over a place it can go. */
@@ -76,6 +95,11 @@ export interface UiStore {
   system: SystemView;
   /** Highlighted item in the game menu, for keyboard and gamepad. */
   systemIndex: number;
+  title: TitleView;
+  /** Highlighted choice on the title screen, for keyboard and gamepad. */
+  titleIndex: number;
+  /** A line shown on the title screen, such as why a game couldn't be made. */
+  titleNotice: string | null;
   /** A line shown in the game menu, such as why a report didn't load. */
   systemNotice: string | null;
   /** The report being written; kept when the menu closes so nothing typed is lost. */
@@ -97,6 +121,11 @@ export interface UiStore {
   setSystem(view: SystemView): void;
   setSystemIndex(index: number): void;
   setSystemNotice(notice: string | null): void;
+  setTitle(view: TitleView): void;
+  setTitleIndex(index: number): void;
+  setTitleNotice(notice: string | null): void;
+  /** Ends the hand-over numbered `n`, once it has been presented; a later one is left alone. */
+  endHandOver(n: number): void;
   setReportDraft(draft: Partial<{ kind: ReportKind; text: string }>): void;
   setLoadedReport(report: LoadedReport | null): void;
 }
@@ -112,6 +141,8 @@ export const useUi = create<UiStore>((set) => ({
   debugOpen: false,
   logOpen: false,
   viewRogue: null,
+  shownRogue: null,
+  handOver: null,
   refusal: null,
   dragging: null,
   skin: DEFAULT_SKIN,
@@ -119,6 +150,9 @@ export const useUi = create<UiStore>((set) => ({
   system: null,
   systemIndex: 0,
   systemNotice: null,
+  title: "menu",
+  titleIndex: 0,
+  titleNotice: null,
   reportDraft: { kind: "bug", text: "" },
   loadedReport: null,
   setViewport: (viewport) => set({ viewport }),
@@ -143,6 +177,10 @@ export const useUi = create<UiStore>((set) => ({
   setSystem: (system) => set({ system, systemIndex: 0, systemNotice: null }),
   setSystemIndex: (systemIndex) => set({ systemIndex }),
   setSystemNotice: (systemNotice) => set({ systemNotice }),
+  setTitle: (title) => set({ title, titleIndex: 0, titleNotice: null }),
+  setTitleIndex: (titleIndex) => set({ titleIndex }),
+  setTitleNotice: (titleNotice) => set({ titleNotice }),
+  endHandOver: (n) => set((s) => (s.handOver?.n === n ? { handOver: null } : s)),
   setReportDraft: (draft) => set((s) => ({ reportDraft: { ...s.reportDraft, ...draft } })),
   setLoadedReport: (loadedReport) => set({ loadedReport }),
 }));

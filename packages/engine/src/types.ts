@@ -29,6 +29,43 @@ export interface CardInstance {
   scenario?: true;
 }
 
+/**
+ * A place a card can be. Every card is in exactly one zone from the moment it is
+ * created, and only `moveCard` (`engine/zones.ts`) takes it from one to another.
+ *
+ * The state keeps each zone's cards as an array (`RogueState.deck`,
+ * `GameState.encounterDiscard`, …), in the order they arrived: the last card of
+ * a deck is its top, the last card of a discard pile the newest.
+ */
+export type Zone =
+  /** A rogue's draw pile, face down. */
+  | { kind: "deck"; rogue: RogueId }
+  | { kind: "hand"; rogue: RogueId }
+  | { kind: "discard"; rogue: RogueId }
+  /** In front of a rogue: their items, and the injuries on them. */
+  | { kind: "inPlay"; rogue: RogueId }
+  /** The encounter draw pile, face down. */
+  | { kind: "encounterDeck" }
+  | { kind: "encounterDiscard" }
+  /** The encounter card being resolved: drawn, and not landed anywhere yet. */
+  | { kind: "resolving" }
+  /** Scenario cards out of play until something brings them in (Varick). */
+  | { kind: "setAside" }
+  /**
+   * An enemy on the map. `cell` is where it stands as the card moves; an enemy
+   * walking from one cell to another stays in this zone (`enemyMoved`).
+   */
+  | { kind: "enemies"; cell: CellId }
+  /** Attached to a location (Grasping Shadows). */
+  | { kind: "attached"; cell: CellId }
+  /**
+   * Out of the game for good: kept with the rogue who owns it (Cool Head), or
+   * with no rogue for a scenario card (a defeated Varick).
+   */
+  | { kind: "removed"; rogue: RogueId | null };
+
+export type ZoneKind = Zone["kind"];
+
 export interface InPlayCard {
   uid: Uid;
   exhausted: boolean;
@@ -217,7 +254,33 @@ export type GameEvent =
   | { type: "roundStarted"; round: number }
   | { type: "turnStarted"; rogue: RogueId }
   | { type: "phase"; phase: GameState["phase"] }
-  | { type: "drew"; rogue: RogueId; count: number }
+  /**
+   * A card changed zone. Every change of zone logs exactly one of these and
+   * nothing else changes a zone, so the moves of a game, applied in order to
+   * its opening (every card in its owner's deck, the encounter deck or set
+   * aside), give where each card is. The first moves of every game are the
+   * opening hands being dealt.
+   *
+   * A move says where, not why. When an event says why (`played`,
+   * `encounterDrawn`, `encounterCancelled`, `enemyDefeated`, `enemyDiscarded`),
+   * it is logged just before the move it explains. The rest are read from the
+   * zones: deck to hand is a draw, anything to a discard pile with no such
+   * event before it is a discard, anything to `enemies` is an enemy appearing
+   * at that cell.
+   *
+   * The event names the card whoever is looking, because clients hold the whole
+   * game. A UI must show the move face down, and never name the card, to a
+   * seat that sees its face at neither end (`seesZone` in `view.ts`): a card
+   * going between another rogue's deck and their hand, which is their every
+   * draw, their opening hand and a card they search their deck for. A card
+   * turns face up as it reaches a zone the seat sees: a discard pile, in play,
+   * `resolving`, the map. `viewFor` hides the card in the moves a seat may not see.
+   */
+  | { type: "cardMoved"; card: Uid; from: Zone; to: Zone }
+  /** A deck was shuffled: a rogue's, or the encounter deck. */
+  | { type: "shuffled"; zone: Zone }
+  /** A card that was not part of the game came into it, in this zone (a debug copy). */
+  | { type: "cardCreated"; card: Uid; zone: Zone }
   | { type: "fatigue"; rogue: RogueId }
   | { type: "gear"; rogue: RogueId; amount: number }
   | { type: "moved"; rogue: RogueId; from: CellId; to: CellId }
@@ -230,7 +293,6 @@ export type GameEvent =
   | { type: "testResolved"; test: SkillTest; result: TestResult }
   | { type: "played"; rogue: RogueId; card: Uid }
   | { type: "ability"; rogue: RogueId; card: Uid; ability: string }
-  | { type: "discarded"; rogue: RogueId; card: Uid }
   | { type: "damage"; rogue: RogueId; amount: number; source: string }
   | { type: "damagePrevented"; rogue: RogueId }
   | { type: "healed"; rogue: RogueId; amount: number }
@@ -240,7 +302,6 @@ export type GameEvent =
   | { type: "alarmThreshold"; level: number }
   | { type: "encounterDrawn"; rogue: RogueId; card: Uid }
   | { type: "encounterCancelled"; rogue: RogueId; card: Uid }
-  | { type: "enemySpawned"; enemy: Uid; cell: CellId }
   | { type: "enemyMoved"; enemy: Uid; from: CellId; to: CellId }
   | { type: "enemyAttacked"; enemy: Uid; rogue: RogueId }
   | { type: "enemyDamaged"; enemy: Uid; amount: number }

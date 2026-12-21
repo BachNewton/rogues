@@ -6,6 +6,7 @@
  * has a function that turns a scene into its props, so both draw the same way.
  */
 import type { GameState } from "@rogues/engine";
+import type { Viewer } from "../game/describe.ts";
 import type { LastResult } from "../game/lastResult.ts";
 import type { UiStore } from "../ui/store.ts";
 
@@ -18,26 +19,37 @@ export type SceneUi = Pick<
   | "device"
   | "detailMode"
   | "viewRogue"
+  | "shownRogue"
+  | "handOver"
   | "refusal"
   | "dragging"
 >;
 
-/** Someone in an online game's room who has chosen a seat or to spectate. */
+/** Someone else in the game's room who has chosen seats or to spectate. */
 export interface ScenePlayer {
   /** The name they gave; "" until they give one. */
   name: string;
-  /** The rogue they play; null while spectating. */
-  seat: string | null;
+  /** The rogues they play; none while spectating. */
+  seats: readonly string[];
 }
 
 export interface Scene {
   state: GameState;
   lastResult: LastResult | null;
   ui: SceneUi;
-  /** The rogue this player sits as in an online game; null in hotseat or while watching. */
-  seat: string | null;
-  /** The online game's room, with who is in it; null for a local hotseat game. */
+  /** The rogues this player holds and acts for; none while watching. Every rogue, in a game with no room. */
+  seats: readonly string[];
+  /**
+   * The game's room, with who else is in it, so each rogue's frame can say who
+   * plays them; null when that isn't known (a game with no room, a room that
+   * can't be reached).
+   */
   online: { players: ScenePlayer[] } | null;
+}
+
+/** Who a scene's player is, for `viewedRogue`: what they hold, picked and saw last. */
+export function viewerOf({ seats, ui }: Pick<Scene, "seats" | "ui">): Viewer {
+  return { held: seats, picked: ui.viewRogue, last: ui.shownRogue };
 }
 
 /** The UI as a page load starts it: nothing open, mouse, no cursor ring. */
@@ -49,6 +61,8 @@ export const RESTING_UI: SceneUi = {
   device: "mouse",
   detailMode: false,
   viewRogue: null,
+  shownRogue: null,
+  handOver: null,
   refusal: null,
   dragging: null,
 };

@@ -16,7 +16,7 @@ import { RogueMenuView, rogueMenuData } from "../view/RogueMenu.tsx";
 import { RoguePeekView, roguePeekData } from "../view/RoguePeek.tsx";
 import { Room, roomData } from "../view/Room.tsx";
 import { AlarmView, alarmData, StatusView, statusData } from "../view/Status.tsx";
-import type { Scene } from "../view/scene.ts";
+import { type Scene, viewerOf } from "../view/scene.ts";
 import type { ComponentName, Example } from "./examples.ts";
 
 export interface IsolatedComponent {
@@ -35,8 +35,10 @@ export interface IsolatedComponent {
 }
 
 /** The rogue whose hand or column an example shows: its `rogue`, else the rogue on screen. */
-function subject({ state, ui, seat }: Scene, example: Example) {
-  return example.rogue ? rogueById(state, example.rogue) : viewedRogue(state, ui.viewRogue, seat);
+function subject(scene: Scene, example: Example) {
+  return example.rogue
+    ? rogueById(scene.state, example.rogue)
+    : viewedRogue(scene.state, viewerOf(scene));
 }
 
 export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {

@@ -1,0 +1,15 @@
+The Rogues mark: a keyhole cut from a gold, hollow-sided pip, the game's own suit.
+Drawn for this project, with no third-party shapes or fonts.
+
+mark.svg          the mark alone
+card-back.svg     the back of every card in a rogue's deck (5:7, drawn at 375 x 523)
+link-preview.svg  the image shown when the game's address is shared (1200 x 630)
+
+Served from apps/web/public/:
+favicon.svg       the mark as a browser-tab icon
+favicon.png       favicon.svg at 64 x 64, for browsers that take no SVG icon
+og.png            link-preview.svg at 1200 x 630; link previews don't take SVG
+
+After changing link-preview.svg or favicon.svg, render its PNG again with any
+headless Chromium (--screenshot, at the sizes above, favicon.png on a transparent
+background).

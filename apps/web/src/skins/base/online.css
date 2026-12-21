@@ -1,6 +1,6 @@
-/* Online play: the connection banner, and the lists of games and options on the online screens. */
+/* A game's room: the banner when it can't be reached, the list of games, and who plays which rogue. */
 
-/* Online, only when something is known to be wrong. Top centre, between the round panel and the Alarm. */
+/* Only when something is known to be wrong. Top centre, between the round panel and the Alarm. */
 .r-online-banner {
   position: absolute;
   z-index: 15;
@@ -45,6 +45,42 @@
 .r-online-detail {
   font-size: 12px;
   color: var(--r-muted);
+}
+/* Who plays which rogue: the room's code with its invite link, then a toggle per rogue. */
+.r-seat-room {
+  justify-content: space-between;
+}
+.r-seat-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* A box, ticked while the player holds the seat. */
+.r-seat-check {
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border: var(--r-panel-border);
+  border-radius: 4px;
+  font-size: 14px;
+}
+.r-seat-check[data-on="true"] {
+  border-color: var(--r-focus);
+  background: var(--r-focus);
+  color: var(--r-on-focus);
+}
+.r-seat:focus-visible {
+  outline: 3px solid var(--r-focus);
+  outline-offset: -3px;
+}
+.r-seat-foot {
+  justify-content: flex-end;
+}
+.r-seat-foot > .r-button[aria-pressed="true"] {
+  background: var(--r-selected);
+  border-color: var(--r-focus);
 }
 .r-option:disabled {
   cursor: default;

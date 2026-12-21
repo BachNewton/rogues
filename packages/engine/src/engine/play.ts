@@ -1,9 +1,10 @@
 /** Playing cards from hand and using cards in play. */
 import type { ItemAbility, ItemContext } from "../defs.ts";
 import type { EffectSource, GameState, InPlayCard, RogueState, Trigger, Uid } from "../types.ts";
-import { discardFromPlay, playCost, removeFrom, toDiscard } from "./effects.ts";
+import { discardFromPlay, playCost, toDiscard } from "./effects.ts";
 import type { Gen } from "./prompt.ts";
 import { log, playerDefOf } from "./state.ts";
+import { handOf, inPlayOf, moveCard } from "./zones.ts";
 
 export function canAfford(state: GameState, rogue: RogueState, uid: Uid): boolean {
   return rogue.gear >= playCost(state, rogue, uid);
@@ -16,7 +17,6 @@ function payFor(state: GameState, rogue: RogueState, uid: Uid): void {
   if (cost > 0) log(state, { type: "gear", rogue: rogue.id, amount: -cost });
 }
 
-/** Plays an event from hand: pays, discards it, then resolves it. */
 /**
  * Runs an effect's rule with it on the stack of effects being resolved, so
  * whatever it asks, and any test it starts, belong to it.
@@ -38,6 +38,7 @@ export function currentSource(state: GameState): EffectSource | null {
   return encounter === undefined ? null : { kind: "card", card: encounter };
 }
 
+/** Plays an event from hand: pays, discards it, then resolves it. */
 export function* playEvent(
   state: GameState,
   rogue: RogueState,
@@ -47,9 +48,8 @@ export function* playEvent(
   const def = playerDefOf(state, uid);
   payFor(state, rogue, uid);
   rogue.eventsPlayedThisRound++;
-  removeFrom(rogue.hand, uid);
-  toDiscard(state, uid);
   log(state, { type: "played", rogue: rogue.id, card: uid });
+  toDiscard(state, uid, handOf(rogue.id));
   const ctx = { state, rogue, uid };
   const source: EffectSource = { kind: "card", card: uid };
   if (def.fast) yield* resolvingEffect(state, source, def.fast.resolve(ctx, trigger));
@@ -58,11 +58,9 @@ export function* playEvent(
 
 /** Puts an item from hand into play. */
 export function playItem(state: GameState, rogue: RogueState, uid: Uid): void {
-  const def = playerDefOf(state, uid);
   payFor(state, rogue, uid);
-  removeFrom(rogue.hand, uid);
-  rogue.inPlay.push({ uid, exhausted: false, usesLeft: def.uses });
   log(state, { type: "played", rogue: rogue.id, card: uid });
+  moveCard(state, uid, inPlayOf(rogue.id), handOf(rogue.id));
 }
 
 export function findAbility(state: GameState, uid: Uid, abilityId: string): ItemAbility {

@@ -4,19 +4,25 @@ import { showGame, useGame } from "../game/store.ts";
 import { useUi } from "../ui/store.ts";
 import { dispatch } from "./intents.ts";
 
-// The online link listens for the browser's network events as it loads.
+// The online link, which the game menu's items reach, listens for the browser's network events as it loads.
 vi.hoisted(() => {
   const listens = { addEventListener() {} };
   vi.stubGlobal("window", listens);
   vi.stubGlobal("document", listens);
 });
 
-/** A game whose last answer resolved a test: its result is in the Resolution panel. */
-function withResult(): void {
-  const example = findExample("ResolutionPanel", "success");
+/** Puts an example's game on screen, as one in play: the player holds every rogue. */
+function show(name: string): void {
+  const example = findExample("ResolutionPanel", name);
   if (!example) throw new Error("No example");
   const { game, scene } = runExample(example);
   showGame(game, scene.lastResult);
+  useGame.setState({ source: "replay" });
+}
+
+/** A game whose last answer resolved a test: its result is in the Resolution panel. */
+function withResult(): void {
+  show("success");
 }
 
 describe("a finished test's result", () => {
@@ -88,9 +94,7 @@ describe("the log, open while the game is played", () => {
   });
 
   it("is closed by back while a test waits, once the cursor is off the cards", () => {
-    const example = findExample("ResolutionPanel", "test");
-    if (!example) throw new Error("No example");
-    showGame(runExample(example).game, null);
+    show("test");
     useUi.setState({ logOpen: true, cursor: { zone: "hand", index: 0 } });
     dispatch({ type: "back" });
     expect(useUi.getState().cursor.zone).toBe("map");
