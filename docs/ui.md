@@ -488,6 +488,23 @@ The framed and full-art versions are compared on the
 [Resolution panel UX mock](https://claude.ai/artifact/4xUEM1RpuAPqCFPqdcamFU)
 canvas.
 
+## Branding
+
+The game's mark is a keyhole cut from a gold pip with hollow sides: a suit of
+the game's own. Its gold is the Grifter's class colour. Every form of it comes
+from one drawing, in `apps/web/src/assets/branding/` (`sources.txt` there lists
+each file and how the PNGs are rendered):
+
+- **The browser tab** (`apps/web/public/favicon.svg`, with a PNG for browsers
+  that take no SVG icon): the pip and its keyhole alone, with no tile behind
+  them, so it reads on dark and light tabs.
+- **Link previews** (`apps/web/public/og.png`, rendered from
+  `link-preview.svg`): the mark beside the wordmark and "A cooperative heist
+  card game". `apps/web/index.html` names it by the live site's address.
+- **The back of every card in a rogue's deck** (`card-back.svg`): one upright
+  mark in a frame of its own shape, on a gold lattice. *Planned:* the deck pile
+  shows it.
+
 ## Icons
 
 Icons come from [game-icons.net](https://game-icons.net) (CC BY 3.0: free, with
