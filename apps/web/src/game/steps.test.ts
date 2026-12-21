@@ -81,8 +81,8 @@ describe("playing the rules' own steps back", () => {
     vi.useRealTimers();
   });
 
-  it("passes a timed step sooner at a faster animation speed, and still holds the ones that wait", () => {
-    useSettings.getState().setAnimationSpeed(3);
+  it("passes a timed step sooner at a faster game speed, and still holds the ones that wait", () => {
+    useSettings.getState().setGameSpeed(3);
     choose("endTurn");
     choose("endTurn");
     expect(kind()).toBe("phaseEnd");
@@ -93,7 +93,7 @@ describe("playing the rules' own steps back", () => {
     expect(kind()).toBe("enemyMoved");
     vi.advanceTimersByTime(60_000);
     expect(kind()).toBe("enemyMoved");
-    useSettings.getState().setAnimationSpeed(1);
+    useSettings.getState().setGameSpeed(1);
   });
 
   it("shows each step in turn: passing ones by themselves, the rest when the player moves on", () => {

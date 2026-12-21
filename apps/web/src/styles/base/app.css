@@ -10,7 +10,7 @@ body,
 
 .r-app {
   /*
-   * Animation speed, the player's setting, which the app writes here
+   * Game speed, the player's setting, which the app writes here
    * (`ui/settings.ts`). --r-ms is one millisecond of animation at that speed:
    * every transition and animation in the stylesheets lasts a number of them,
    * and none names a time any other way.
@@ -45,12 +45,12 @@ body,
    * The band along the bottom, measured up from the window's bottom edge. Its
    * cards are as large as the window's height allows (a taller window, larger
    * cards), and shrink when a row has too many for its width, down to the
-   * least before they overlap. The band is a card tall, with room for its
-   * row's labels and for a ready card to rise.
+   * least before they overlap. The band is a card tall, with room above for
+   * a ready card to rise and for the cost at its corner, and no more.
    */
   --r-card-max: clamp(96px, 13.5vh, 126px);
   --r-card-min: 84px;
-  --r-band: calc(var(--r-edge) + var(--r-card-max) * 1.4 + 58px);
+  --r-band: calc(var(--r-edge) + var(--r-card-max) * 1.4 + 26px);
   /* A pile at each end of the band, a little smaller than a card, and the deck's Look tab beside it. */
   --r-pile-w: calc(var(--r-card-max) - 12px);
   --r-look-w: 46px;

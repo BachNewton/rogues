@@ -37,7 +37,7 @@ export function openReport(): void {
 }
 
 /** The settings a player can change, in the order the Settings screen lists them. */
-export const SETTINGS = ["animationSpeed"] as const;
+export const SETTINGS = ["gameSpeed"] as const;
 
 let openedOver: ClientContext | null = null;
 

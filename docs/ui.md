@@ -82,8 +82,8 @@ decides a rule itself.
   never there only for style. It reinforces and adds to what is happening on
   screen. It's tuned to be satisfying, and balanced so that a new player can
   follow what happened and an experienced player isn't slowed down by it. The
-  player sets its speed (Settings, in the game menu), and everything that
-  moves follows that one setting. It's part of the game, so it doesn't turn
+  player sets the game's speed (Settings, in the game menu), one setting for
+  animation and pacing together, and everything that moves follows it. It's part of the game, so it doesn't turn
   off with the system's reduce-motion setting.
 
 ## Screen layout
@@ -166,8 +166,12 @@ steps, and with four rogues their steps narrow, the health bar giving way
 first.
 
 **The band** (`view/Band.tsx`) holds one rogue's things, the rogue on screen's,
-left to right: their discard pile; their cards in play, under **In play**; a
-divider; their hand, under their token and "Spider's hand"; and their deck.
+left to right: their discard pile; their cards in play; a divider, which
+carries that rogue's token; their hand; and their deck. Nothing is written
+over the row, so the band is only as tall as its cards need, with room above
+them for a ready card to rise and for the cost at its corner. Whose cards
+they are shows in the token on the divider, in the ringed frame in the strip,
+and in the hand-over when the rogue on screen changes.
 The cards in play and the hand are one row of card faces, and its layout comes
 from the window's size and the number of cards alone:
 
@@ -187,7 +191,7 @@ from the window's size and the number of cards alone:
 - The row is centred between the piles.
 
 The cards in play always have a place, even when there are none: an empty
-outline, which is where an item goes. At 1280 × 720, nine places fit at full
+outline that says **In play**, which is where an item goes. At 1280 × 720, nine places fit at full
 size (that place and eight cards, say) and ten before they overlap; at 1920 ×
 1080, eleven and seventeen.
 
@@ -1044,7 +1048,8 @@ reopens it to choose differently.
   does. They are kept on the device, like the player's name, and never sent
   to the room, so each player has the game their own way. Up and down step
   through them, and left and right change the one highlighted.
-  - **Animation speed**: a slider from 0.5× to 3× in steps of a quarter, 1×
+  - **Game speed**: one slider for animation and pacing together, from 0.5×
+    to 3× in steps of a quarter, 1×
     as designed, with its value beside its name ("1.5×") and **Slower** and
     **Faster** at its ends. Dragging changes it, as do left and right. It
     takes effect at once: under the slider a small card goes back and forth
@@ -1116,7 +1121,7 @@ without touching layout or logic.
 - **The look** is `apps/web/src/styles/look.css`: it sets every token and how
   each part looks. Colours, fonts, borders and shadows live there and nowhere
   else, and a change to how the game looks is a change to that file.
-- **Every duration goes through the animation speed.** A stylesheet never
+- **Every duration goes through the game speed.** A stylesheet never
   names a time: a transition or animation lasts a number of `--r-ms`, one
   millisecond of animation at the player's speed (`calc(200 * var(--r-ms))`),
   which `.r-app` sets from `--r-speed`, the setting. A script's animation, and

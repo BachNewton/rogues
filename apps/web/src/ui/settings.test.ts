@@ -33,11 +33,11 @@ function argumentsFrom(text: string, start: number): string[] {
   return args;
 }
 
-afterEach(() => useSettings.getState().setAnimationSpeed(SPEED.normal));
+afterEach(() => useSettings.getState().setGameSpeed(SPEED.normal));
 
-describe("animation speed", () => {
+describe("game speed", () => {
   it("starts as designed, and reads as the player would say it", () => {
-    expect(useSettings.getState().animationSpeed).toBe(1);
+    expect(useSettings.getState().gameSpeed).toBe(1);
     expect(speedLabel(1)).toBe("1×");
     expect(speedLabel(1.25)).toBe("1.25×");
   });
@@ -51,20 +51,20 @@ describe("animation speed", () => {
   });
 
   it("moves a step at a time and stops at either end", () => {
-    const { stepAnimationSpeed } = useSettings.getState();
-    stepAnimationSpeed(1);
-    expect(useSettings.getState().animationSpeed).toBe(1.25);
-    stepAnimationSpeed(20);
-    expect(useSettings.getState().animationSpeed).toBe(3);
-    stepAnimationSpeed(-20);
-    expect(useSettings.getState().animationSpeed).toBe(0.5);
+    const { stepGameSpeed } = useSettings.getState();
+    stepGameSpeed(1);
+    expect(useSettings.getState().gameSpeed).toBe(1.25);
+    stepGameSpeed(20);
+    expect(useSettings.getState().gameSpeed).toBe(3);
+    stepGameSpeed(-20);
+    expect(useSettings.getState().gameSpeed).toBe(0.5);
   });
 
   it("scales a duration: twice the speed, half the time", () => {
     expect(scaled(400)).toBe(400);
-    useSettings.getState().setAnimationSpeed(2);
+    useSettings.getState().setGameSpeed(2);
     expect(scaled(400)).toBe(200);
-    useSettings.getState().setAnimationSpeed(0.5);
+    useSettings.getState().setGameSpeed(0.5);
     expect(scaled(400)).toBe(800);
   });
 });

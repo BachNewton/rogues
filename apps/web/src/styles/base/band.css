@@ -67,55 +67,47 @@
   flex: none;
   margin: 0;
   display: flex;
-  flex-direction: column;
-  /* Room under the label for a ready card to rise, with the cost at its corner. */
-  gap: 22px;
-}
-/* A label takes no width, so a group is exactly as wide as its cards. */
-.r-row-label {
-  width: 0;
-  height: 14px;
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-  font-family: var(--r-font);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 14px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--r-muted);
-}
-/* The hand's label names whose it is, with their token. */
-.r-hand > .r-row-label {
-  color: var(--r-fg);
-}
-.r-row-label .r-rogue-token[data-size="inline"] {
-  width: 14px;
-  height: 14px;
-  font-size: 8px;
 }
 .r-row-cards {
   height: calc(var(--c) * 1.4);
   display: flex;
   align-items: flex-end;
 }
+/*
+ * The divider between the cards in play and the hand. It carries the token of
+ * the rogue whose cards these are, which is all the row says about itself.
+ */
 .r-row-divider {
+  position: relative;
   flex: none;
   width: 1px;
-  height: calc(var(--c) * 1.4 + 36px);
+  height: calc(var(--c) * 1.4 + 12px);
   margin: 0 12px;
   background: var(--r-link);
 }
-/* With nothing in play, the place is still there: it's where an item goes. */
+.r-row-divider > .r-rogue-token[data-size="inline"] {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+}
+/* With nothing in play, the place is still there, and says what it is: it's where an item goes. */
 .r-inplay-empty {
   box-sizing: border-box;
   width: var(--c);
   height: calc(var(--c) * 1.4);
+  display: grid;
+  place-items: center;
   border: 1px dashed var(--r-link);
   border-radius: var(--r-card-radius);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--r-muted);
 }
 /* While an item is dragged, the cards in play are where it goes. */
 .r-inplay[data-drop="true"] > .r-row-cards {

@@ -368,7 +368,7 @@ describe("the game menu", () => {
   });
   afterEach(() => {
     useUi.getState().setSystem(null);
-    useSettings.getState().setAnimationSpeed(1);
+    useSettings.getState().setGameSpeed(1);
   });
 
   it("lists Settings and Credits for a game with no room, and no report item", () => {
@@ -388,14 +388,14 @@ describe("the game menu", () => {
     expect(useUi.getState().system).toBe("report");
   });
 
-  it("opens Settings, where left and right change the animation speed a step at a time", () => {
+  it("opens Settings, where left and right change the game speed a step at a time", () => {
     dispatch({ type: "confirm" });
     expect(useUi.getState().system).toBe("settings");
     dispatch({ type: "move", dir: "right" });
     dispatch({ type: "move", dir: "right" });
-    expect(useSettings.getState().animationSpeed).toBe(1.5);
+    expect(useSettings.getState().gameSpeed).toBe(1.5);
     dispatch({ type: "move", dir: "left" });
-    expect(useSettings.getState().animationSpeed).toBe(1.25);
+    expect(useSettings.getState().gameSpeed).toBe(1.25);
     // Confirm does nothing there, and back closes the menu.
     dispatch({ type: "confirm" });
     expect(useUi.getState().system).toBe("settings");

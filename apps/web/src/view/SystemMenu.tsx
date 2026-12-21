@@ -43,20 +43,20 @@ function MenuList() {
 }
 
 /**
- * Animation speed: a slider, its value as the player reads it, and a sample
+ * Game speed: a slider, its value as the player reads it, and a sample
  * that moves at the speed chosen, so it can be judged without leaving the menu.
  * Dragging changes it; so do left and right while it's highlighted.
  */
-function AnimationSpeed({ focused }: { focused: boolean }) {
-  const speed = useSettings((s) => s.animationSpeed);
+function GameSpeed({ focused }: { focused: boolean }) {
+  const speed = useSettings((s) => s.gameSpeed);
   return (
     <div className="r-setting" data-focused={focused}>
-      <label className="r-setting-name" htmlFor="setting-animation-speed">
-        Animation speed
+      <label className="r-setting-name" htmlFor="setting-game-speed">
+        Game speed
       </label>
       <span className="r-setting-value">{speedLabel(speed)}</span>
       <input
-        id="setting-animation-speed"
+        id="setting-game-speed"
         className="r-slider"
         type="range"
         min={SPEED.min}
@@ -64,7 +64,7 @@ function AnimationSpeed({ focused }: { focused: boolean }) {
         step={SPEED.step}
         value={speed}
         aria-valuetext={speedLabel(speed)}
-        onChange={(e) => useSettings.getState().setAnimationSpeed(Number(e.target.value))}
+        onChange={(e) => useSettings.getState().setGameSpeed(Number(e.target.value))}
         // The arrow keys reach it as intents, like every other control: not twice.
         onKeyDown={(e) => {
           if (e.key.startsWith("Arrow")) e.preventDefault();
@@ -78,7 +78,8 @@ function AnimationSpeed({ focused }: { focused: boolean }) {
         <span className="r-setting-sample-card" />
       </span>
       <span className="r-muted r-setting-note">
-        How fast everything in the game moves. A step that waits for you still waits.
+        How fast the game goes: its animation, and the steps that pass by themselves. A step that
+        waits for you still waits.
       </span>
     </div>
   );
@@ -91,7 +92,7 @@ function Settings() {
   return (
     <div className="r-system-form r-settings">
       {SETTINGS.map((id, i) => (
-        <AnimationSpeed key={id} focused={cursorVisible && index === i} />
+        <GameSpeed key={id} focused={cursorVisible && index === i} />
       ))}
     </div>
   );

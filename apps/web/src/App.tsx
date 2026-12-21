@@ -15,7 +15,7 @@ import { Title } from "./view/Title.tsx";
 export function App() {
   // No game yet: the page's address names no room.
   const title = useGame((s) => s.source === "none");
-  const speed = useSettings((s) => s.animationSpeed);
+  const speed = useSettings((s) => s.gameSpeed);
   useKeyboard();
   useGamepad();
   return (

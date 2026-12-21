@@ -16,7 +16,7 @@
     --r-pile-w: 52px;
     --r-look-w: 40px;
     /* The piles sit above the row, which has the whole width. */
-    --r-band: calc(var(--r-edge) + var(--r-card-max) * 1.4 + var(--r-pile-w) * 1.4 + 58px);
+    --r-band: calc(var(--r-edge) + var(--r-card-max) * 1.4 + var(--r-pile-w) * 1.4 + 42px);
   }
   .r-row {
     --side-l: var(--r-edge);
@@ -24,7 +24,7 @@
   }
   .r-pile[data-pile="discard"],
   .r-deck {
-    bottom: calc(var(--r-edge) + var(--r-card-max) * 1.4 + 44px);
+    bottom: calc(var(--r-edge) + var(--r-card-max) * 1.4 + 28px);
   }
   .r-pile-count {
     font-size: 18px;
@@ -95,7 +95,6 @@
     --r-card-max: 72px;
     --r-card-min: 56px;
     --r-look-w: 40px;
-    /* The row has no labels here, so the band is lower. */
     --r-band: calc(var(--r-edge) + var(--r-card-max) * 1.4 + 20px);
   }
   .r-now {
@@ -138,9 +137,6 @@
     display: none;
   }
   .r-row .r-face-type {
-    display: none;
-  }
-  .r-row-label {
     display: none;
   }
   .r-menu[data-kind="card"] {

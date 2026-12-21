@@ -78,8 +78,8 @@ function dispatchSystem(intent: Intent): void {
     if (intent.dir === "up" || intent.dir === "down") {
       const step = intent.dir === "up" ? -1 : 1;
       ui.setSystemIndex((ui.systemIndex + step + SETTINGS.length) % SETTINGS.length);
-    } else if (SETTINGS[ui.systemIndex] === "animationSpeed") {
-      useSettings.getState().stepAnimationSpeed(intent.dir === "left" ? -1 : 1);
+    } else if (SETTINGS[ui.systemIndex] === "gameSpeed") {
+      useSettings.getState().stepGameSpeed(intent.dir === "left" ? -1 : 1);
     }
     useUi.setState({ cursorVisible: true });
     return;

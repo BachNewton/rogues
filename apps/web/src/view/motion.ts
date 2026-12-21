@@ -4,7 +4,7 @@
  * and never needed to follow the game: the screen is already in its new state
  * underneath, and the copy only travels over it. Part of the game, so it runs
  * whatever the system's reduce-motion setting. Every duration here is as
- * designed, and is played at the player's animation speed (`scaled`).
+ * designed, and is played at the player's game speed (`scaled`).
  */
 import { scaled } from "../ui/settings.ts";
 

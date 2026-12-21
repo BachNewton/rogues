@@ -1,7 +1,8 @@
 /**
  * The band along the bottom, the full width of the screen: the discard pile at
- * its left end, then the rogue on screen's cards in play, a divider, their
- * hand, and their deck at its right end. Cards in play and cards in hand are
+ * its left end, then the rogue on screen's cards in play, a divider that
+ * carries their token, their hand, and their deck at its right end. Nothing is
+ * written over the row: the band is only as tall as its cards need. Cards in play and cards in hand are
  * one row of card faces, each in its state from the engine (ready, waiting or
  * blocked); playing an item moves it across the divider.
  *
@@ -237,9 +238,8 @@ export function RowView({
         data-over={drop === "over"}
         aria-label={`${row.owner.name}'s cards in play`}
       >
-        <h2 className="r-row-label">In play</h2>
         <div className="r-row-cards">
-          {places > first + row.inPlay.length && <span className="r-inplay-empty" />}
+          {places > first + row.inPlay.length && <span className="r-inplay-empty">In play</span>}
           {ability && (
             <button
               type="button"
@@ -294,12 +294,10 @@ export function RowView({
           ))}
         </div>
       </section>
-      <span className="r-row-divider" aria-hidden="true" />
+      <span className="r-row-divider" title={`${row.owner.name}'s hand`} aria-hidden="true">
+        <RogueToken who={row.owner} />
+      </span>
       <section className="r-hand" aria-label={`${row.owner.name}'s hand`}>
-        <h2 className="r-row-label">
-          <RogueToken who={row.owner} />
-          {row.owner.name}'s hand
-        </h2>
         <div className="r-row-cards">
           {row.hand.map((card, i) => (
             <button
