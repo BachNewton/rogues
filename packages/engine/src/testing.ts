@@ -72,9 +72,11 @@ export const FIXED_POOLS: Record<string, string[]> = {
 export interface TestSetup extends Partial<Omit<GameSetup, "arrange">> {
   decks?: Record<string, string[]>;
   encounters?: string[];
+  /** Pools to arrange in place of the fixed map's. */
+  pools?: Record<string, string[]>;
 }
 
-/** A game with quiet opening hands and a fixed map: Spider + Lydia unless `rogues` says otherwise. */
+/** A game with quiet opening hands and a fixed map: Spider + Lydia unless `rogues` says otherwise, the fixed pools unless `pools` does. */
 export function newGame(setup: TestSetup = {}): Game {
   return new Game({
     seed: setup.seed ?? 1,
@@ -82,7 +84,7 @@ export function newGame(setup: TestSetup = {}): Game {
     dice: setup.dice ?? [],
     arrange: {
       decks: { ...QUIET_DECKS, ...setup.decks },
-      pools: FIXED_POOLS,
+      pools: { ...FIXED_POOLS, ...setup.pools },
       ...(setup.encounters ? { encounters: setup.encounters } : {}),
     },
   });

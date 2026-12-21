@@ -67,7 +67,8 @@ export const JAILBREAK: ScenarioDef = {
     ["encumbered", 2],
     ["sprained-ankle", 2],
   ],
-  setAside: ["varick"],
+  // Varick, and an Imperial Guard for each Patrol Route to bring in.
+  setAside: ["varick", "imperial-guard", "imperial-guard"],
   alarmThresholds: [
     {
       level: 10,

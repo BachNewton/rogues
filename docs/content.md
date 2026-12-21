@@ -124,12 +124,17 @@ Alarm thresholds:
 | 10 | A | Put Varick into play in the Front Office. |
 | 20 | B | Not written yet. |
 
-### Set-aside enemy
+### Set-aside enemies
 
-Varick starts out of play, not in the encounter deck. He comes in one of two
-ways: revealing the Front Office while the Alarm is 9 or lower puts him into play
-there, and if he isn't in play by the time the Alarm reaches 10, that puts him into
-play in the Front Office. Once defeated, he is removed from the game.
+These start out of play, not in the encounter deck. Once one leaves play,
+defeated or discarded, it is removed from the game.
+
+- **Varick** comes in one of two ways: revealing the Front Office while the Alarm
+  is 9 or lower puts him into play there, and if he isn't in play by the time the
+  Alarm reaches 10, that puts him into play in the Front Office.
+- **Two Imperial Guards**, one for each Patrol Route among the passages: revealing
+  a Patrol Route puts one into play there. They are the same card as the encounter
+  deck's three, but never join that deck.
 
 | Enemy | Traits | Defense | Awareness | Damage | Health | Text |
 |---|---|---|---|---|---|---|
@@ -205,7 +210,7 @@ Two copies of each; six are drawn and placed face down in the six Hallway cells.
 | Passage | Defense | Text |
 |---|---|---|
 | Empty Hall | 8 | You can't take the **Hide** action at this location. |
-| Patrol Route | 8 | **On Reveal:** Search the encounter deck for an **Imperial Guard** and put them at this location. |
+| Patrol Route | 8 | **On Reveal:** Put an **Imperial Guard** into play at this location. *(Our wording; see Set-aside enemies.)* |
 | Trapped Hallway | 8 | When a player enters this location, test 8 **Agility**. If you fail, raise the Alarm level and this location loses this ability. |
 | Sudden Portcullis | 8 | **On Reveal:** Place 1P locks on this location. |
 

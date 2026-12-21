@@ -248,7 +248,8 @@ designer's confirmation.
 - A rogue hidden from one enemy (Spycraft, They Went That Way) counts as
   **hidden** for Varick's pin and the Sonoscope when that enemy is the only one there.
 - A **set-aside enemy** that leaves play is removed from the game rather than
-  discarded (see Enemies), so a defeated Varick can't come back as an encounter.
+  discarded (see Enemies), so a defeated Varick can't come back as an encounter,
+  and a Patrol Route's guard never joins the encounter deck.
 - **Varick's pin** stops picking locks, not other ways of removing them. Smash in
   the Door and Spycraft can remove locks at Varick's location, including from his
   location itself.
@@ -262,6 +263,16 @@ designer's confirmation.
 - **Front Office:** the Alarm 9-or-lower condition also applies to moving Varick
   there if he's already in play.
 - **Barracks:** "no guards here" means no Imperial Guards.
+- **Patrol Route's text** is ours: "On Reveal: Put an Imperial Guard into play at
+  this location." Jailbreak sets aside an Imperial Guard for each Patrol Route, so
+  a reveal always brings one, and never searches or shuffles the encounter deck.
+- **A Patrol Route's guard** is removed from the game when it is defeated or
+  discarded, like any set-aside enemy, rather than going to the encounter discard
+  pile and from there into the encounter deck.
+- **Barracks' search** ("search the encounter deck and discard pile for two")
+  still takes two of the encounter deck's three guards and shuffles the deck
+  after, and never takes a Patrol Route's set-aside guard. Should it bring its two
+  in from outside the deck instead, as Patrol Route does?
 
 **Decks and discard piles**
 
