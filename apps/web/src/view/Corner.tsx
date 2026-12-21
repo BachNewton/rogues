@@ -9,7 +9,7 @@ import { rogueName } from "../game/describe.ts";
 import { sheetOption } from "../ui/menuModel.ts";
 import { CardFace, Peek, RefusalNote } from "./Card.tsx";
 import { type CardEvents, type CardLook, cardLook } from "./Hand.tsx";
-import { Swatches } from "./RogueBadge.tsx";
+import { type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
 
 /** Up to this many cards in play show as full tiles, two to a row; more show as their art alone. */
@@ -79,7 +79,14 @@ export function TableView({ table, cardEvents }: { table: TableData; cardEvents?
   );
 }
 
+/** A class's name for people: "mastermind" → "Mastermind". */
+function className(c: string): string {
+  return c[0]?.toUpperCase() + c.slice(1);
+}
+
 export interface SheetData {
+  /** The rogue as the HUD names them: token, then name. */
+  badge: RogueBadge;
   name: string;
   title: string;
   classes: ReturnType<typeof getRogueDef>["classes"];
@@ -98,6 +105,7 @@ export interface SheetData {
 export function sheetData({ state, ui }: Scene, rogue: RogueState): SheetData {
   const def = getRogueDef(rogue.defId);
   return {
+    badge: rogueBadge(rogue),
     name: def.name,
     title: def.title,
     classes: def.classes,
@@ -128,8 +136,11 @@ export function SheetView({ sheet, onUse }: { sheet: SheetData; onUse?: () => vo
       title={sheet.ready ?? undefined}
       onClick={() => sheet.ready && onUse?.()}
     >
-      <span className="r-sheet-name">
-        {sheet.name}, {sheet.title} <Swatches classes={sheet.classes} titled />
+      <span className="r-sheet-name" title={sheet.classes.map(className).join(" / ")}>
+        <span className="r-rogue-name">
+          <RogueToken who={sheet.badge} />
+          {`${sheet.name}, ${sheet.title}`}
+        </span>
       </span>
       <span>
         Health {sheet.health}/{sheet.maxHealth} · Gear {sheet.gear}

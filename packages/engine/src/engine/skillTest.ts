@@ -16,6 +16,7 @@ import type {
   Trigger,
   Uid,
 } from "../types.ts";
+import { currentSource } from "./play.ts";
 import type { Gen } from "./prompt.ts";
 import { log, rogueDef, rollDie } from "./state.ts";
 import { openWindow, reactionOptions, respond } from "./windows.ts";
@@ -59,6 +60,7 @@ export function newTest(state: GameState, rogue: RogueState, spec: TestSpec): Sk
     cell: spec.cell ?? rogue.location,
     enemy: spec.enemy ?? null,
     boosts,
+    source: currentSource(state),
   };
 }
 

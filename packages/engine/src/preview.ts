@@ -87,6 +87,9 @@ export interface TestStatus {
   modifier: number;
   /** Dice plus modifier; the modifier alone before the roll. */
   total: number;
+  /** The least and the most the dice plus modifier can come to. */
+  lowest: number;
+  highest: number;
   /** Chance of success before the roll; 1 or 0 once rolled, as the result stands. */
   chance: number;
   /** The outcome as it stands, once rolled. */
@@ -127,6 +130,8 @@ export function testStatus(state: GameState, test: SkillTest): TestStatus {
     terms,
     modifier,
     total: testTotal(state, rogue, test),
+    lowest: 2 + modifier,
+    highest: 12 + modifier,
     chance: result ? (result.success ? 1 : 0) : successChance(modifier, test.target),
     result,
   };

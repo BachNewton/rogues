@@ -107,7 +107,19 @@ export interface SkillTest {
   enemy: Uid | null;
   /** Where `bonus`, `bonusDamage` and `extraLocks` came from, in the order they were added. */
   boosts: TestBoost[];
+  /**
+   * What started the test: the effect resolving when it began (a card, a rogue's
+   * or a location's ability), else the encounter card being resolved; null for
+   * a basic action.
+   */
+  source: EffectSource | null;
 }
+
+/** What an effect being resolved belongs to: a card (a player's or an encounter), a rogue's own ability, or a location's. */
+export type EffectSource =
+  | { kind: "card"; card: Uid }
+  | { kind: "rogue"; rogue: RogueId }
+  | { kind: "location"; cell: CellId };
 
 /** One source of a test's bonuses: the card that started the test, or a boost added to it. */
 export interface TestBoost {
@@ -262,6 +274,12 @@ export interface GameState {
   encounterDiscard: Uid[];
   /** The encounter card being resolved, from the moment it is drawn until it lands somewhere. */
   resolving: Uid[];
+  /**
+   * The effects being resolved now, innermost last: an event played, an item's
+   * ability, a rogue's or a location's ability. Whatever a prompt asks belongs
+   * to the last one. Encounter cards are in `resolving` instead.
+   */
+  effects: EffectSource[];
   /** Scenario cards out of play until something brings them in (Varick). */
   setAside: Uid[];
   enemies: EnemyState[];

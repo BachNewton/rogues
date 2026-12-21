@@ -975,6 +975,18 @@ describe("replay and views", () => {
   });
 });
 
+describe("discardCard", () => {
+  it("puts a card on a discard pile, which Cool Head can shuffle back", () => {
+    const game = newGame();
+    game.debug({ op: "discardCard", rogue: "spider", defId: "skillful" });
+    const discard = rogue(game, "spider").discard;
+    expect(discard.map((uid) => game.state.cards[uid]?.defId)).toEqual(["skillful"]);
+    game.debug({ op: "giveCard", rogue: "spider", defId: "cool-head" });
+    game.choose("spider", `play:${inHand(game, "spider", "cool-head")}`);
+    expect(optionIds(game)).toEqual([`choice:${discard[0]}`, "choice:done"]);
+  });
+});
+
 describe("injuries", () => {
   it("giveInjury puts an injury into play, and First Aid treats it on an ally", () => {
     const game = newGame();

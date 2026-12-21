@@ -10,7 +10,14 @@ import {
   lockTargets,
   moveRogue,
 } from "./effects.ts";
-import { canAfford, canUseAbility, playEvent, playItem, useAbility } from "./play.ts";
+import {
+  canAfford,
+  canUseAbility,
+  playEvent,
+  playItem,
+  resolvingEffect,
+  useAbility,
+} from "./play.ts";
 import type { Gen } from "./prompt.ts";
 import { attackTargets, attemptAttack, attemptHide, attemptPickLock, hideTarget } from "./rules.ts";
 import {
@@ -218,7 +225,11 @@ export function* performTurnOption(state: GameState, rogue: RogueState, option: 
       if (locationAction.limit === "rogueRound") rogue.usedThisRound.push(key);
       if (locationAction.limit === "rogueGame") rogue.usedThisGame.push(key);
       if (locationAction.limit === "groupGame") state.usedByGroup.push(key);
-      yield* locationAction.resolve({ state, rogue, cell });
+      yield* resolvingEffect(
+        state,
+        { kind: "location", cell },
+        locationAction.resolve({ state, rogue, cell }),
+      );
       return;
     }
     default:

@@ -48,6 +48,14 @@ body,
   --r-status-h: 60px;
   --r-recent-w: 300px;
   --r-recent-h: 168px;
+  /*
+   * The Resolution panel, bottom centre above the band: one size whatever it
+   * shows, tall enough for an encounter card at full size beside its test.
+   */
+  --r-res-w: 560px;
+  --r-res-h: 292px;
+  /* Its stage, the left column: a card at full size, whatever it holds. */
+  --r-res-stage-w: 190px;
 }
 
 .r-app button {
@@ -77,13 +85,29 @@ body,
   --r-on: var(--r-on-neutral);
 }
 
-.r-swatch {
-  display: inline-block;
-  width: 0.7em;
-  height: 0.7em;
-  background: var(--r-k);
-  border: 1px solid var(--r-fg);
-  vertical-align: -0.05em;
+/* A rogue wherever the HUD names them: their map token, then their name. */
+.r-rogue-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.r-rogue-token[data-size="inline"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+}
+.r-rogue-token[data-size="stage"] {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  font-size: 40px;
+}
+.r-rogue-token[data-size="thumb"] {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  font-size: 13px;
 }
 
 /* ── Panels and buttons ───────────────────────────────────────────────── */
@@ -1068,10 +1092,12 @@ body,
 /* ── The Resolution panel ─────────────────────────────────────────────── */
 
 /*
- * Whatever is being resolved, bottom centre above the hand's band, sized to its
- * content: a test, a window with its trigger on stage, a choice, or a result.
- * It never covers the hand, nor the columns either side (their cards and sheet
- * can be what answers it), and appears only while something is resolving.
+ * Whatever is being resolved, bottom centre above the hand's band: a test, a
+ * window with its trigger on stage, a choice, or a result. It has one size
+ * whatever it shows, so nothing in it moves as it changes, and its actions are
+ * always at its bottom right. It never covers the hand, nor the columns either
+ * side (their cards and sheet can be what answers it), and appears only while
+ * something is resolving.
  */
 .r-resolution {
   position: absolute;
@@ -1080,17 +1106,18 @@ body,
   translate: -50% 0;
   /* Clear of the band even as it rises in (r-panel-in starts it 10px lower). */
   bottom: calc(var(--r-band) + 12px);
-  width: max-content;
-  min-width: 300px;
-  max-width: min(
-    600px,
+  width: min(
+    var(--r-res-w),
     100vw -
     2 *
     (var(--r-edge) + max(var(--r-left-w), var(--r-right-w)) + 12px)
   );
+  height: var(--r-res-h);
   max-height: calc(100vh - var(--r-band) - 24px);
-  overflow: hidden auto;
+  overflow: hidden;
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   padding: 12px 14px;
   font-size: 14px;
   animation: r-panel-in 180ms ease-out;
@@ -1100,19 +1127,104 @@ body,
   outline-offset: 4px;
 }
 .r-res-body {
+  flex: 1;
+  min-height: 0;
   display: flex;
   gap: 14px;
-  align-items: flex-start;
 }
 .r-res-stage {
   flex: none;
+  align-self: flex-start;
+  width: var(--r-res-stage-w);
+}
+/*
+ * What stands on stage when it isn't a card (a rogue's or a location's
+ * ability, a basic test's dice, incoming damage): a card-sized tile, so the
+ * stage never changes size.
+ */
+.r-stage-tile {
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 14px;
+  text-align: center;
+  border: var(--r-panel-border);
+  border-radius: var(--r-card-radius-lg);
+  background: var(--r-bg);
+}
+.r-stage-name {
+  font-family: var(--r-font-heading);
+  font-size: 16px;
+  line-height: 20px;
+}
+.r-stage-sub {
+  font-size: 12px;
+  color: var(--r-muted);
+}
+.r-stage-text {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.r-stage-tile[data-danger="true"] {
+  color: var(--r-danger);
+}
+.r-stage-glyph .r-glyph {
+  width: 72px;
+  height: 72px;
+}
+.r-stage-big {
+  font-family: var(--r-font-heading);
+  font-size: 40px;
+  line-height: 1;
+}
+.r-stage-tile .r-dice {
+  gap: 14px;
 }
 .r-res-main {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+/*
+ * As in the game menu: the header (what's resolving) and the footer (the
+ * actions) never scroll; only what's between them does, and never sideways.
+ */
+.r-res-head {
+  flex: none;
+}
+.r-res-scroll,
+.r-res-foot {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--r-link) transparent;
+}
+.r-res-scroll {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/*
+ * The footer takes what the content leaves it, at least one row of buttons. A
+ * choice with more answers than fit scrolls here, anchored at the bottom, so
+ * the default answer at the bottom right is always in view.
+ */
+.r-res-foot {
+  flex: 0 1 auto;
+  min-height: var(--r-button-h);
+  display: flex;
+  flex-direction: column-reverse;
 }
 .r-res-title {
   font-family: var(--r-font-heading);
@@ -1123,15 +1235,11 @@ body,
   align-items: center;
   gap: 0 8px;
 }
-.r-res-sep::before {
+/* The separator trails its part, so a title that wraps never starts a line with one. */
+.r-res-title > :not(:last-child)::after {
   content: "·";
-  margin-right: 8px;
+  margin-left: 8px;
   color: var(--r-muted);
-}
-.r-res-who {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
 }
 .r-res-stage-line {
   display: flex;
@@ -1152,10 +1260,16 @@ body,
   color: var(--r-danger);
 }
 
-/* A test: what it needs, the sum, and the odds or the outcome. */
+/*
+ * A test: what it needs, the sum, and the odds or the outcome. Each row is as
+ * tall from the start as the most either side of the roll puts in it (the sum
+ * on two lines once the dice add their values; the odds' words on two lines,
+ * taller than the outcome), so nothing moves when the dice land.
+ */
 .r-res-test {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(38px, auto) minmax(36px, auto);
   grid-template-areas:
     "need sum"
     "need odds";
@@ -1193,15 +1307,26 @@ body,
 .r-outcome {
   grid-area: odds;
 }
+/* Both rows may be narrower than their words, so they wrap instead of running past the panel's edge. */
+.r-res-sum,
+.r-odds {
+  min-width: 0;
+}
 .r-odds {
   display: flex;
   align-items: center;
   gap: 10px;
   font-size: 13px;
 }
-.r-odds-bar {
-  flex: none;
-  width: 120px;
+/* When the panel is narrow (beside an encounter card), the bar gives way first; only then do the words wrap. */
+.r-odds > :not(.r-odds-bar, .r-roll-bar) {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.r-odds-bar,
+.r-roll-bar {
+  flex: 0 100 110px;
+  min-width: 72px;
   height: 8px;
   overflow: hidden;
   border-radius: 4px;
@@ -1213,6 +1338,36 @@ body,
   height: 100%;
   background: var(--r-focus);
   transition: width 200ms ease-out;
+}
+/*
+ * After the roll, the bar in the odds bar's place fills to the total, from the
+ * least the test can come to up to the most, with a mark where the need is.
+ */
+.r-roll-bar {
+  position: relative;
+  overflow: visible;
+}
+.r-roll-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--fill) * 100%);
+  border-radius: 4px;
+  background: var(--r-failure);
+  transform-origin: left;
+  animation: r-roll-fill 360ms 200ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+.r-roll-bar[data-success="true"] .r-roll-fill {
+  background: var(--r-success);
+}
+.r-roll-need {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  left: calc(var(--need) * 100%);
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--r-fg);
 }
 .r-outcome {
   justify-self: start;
@@ -1265,6 +1420,22 @@ body,
   height: 5px;
   border-radius: 50%;
 }
+/* On stage, for a basic action's test: large, and blank until rolled. */
+.r-die[data-size="large"] {
+  width: 64px;
+  height: 64px;
+  padding: 11px;
+  border-radius: 12px;
+}
+.r-die[data-size="large"] .r-die-pip {
+  width: 11px;
+  height: 11px;
+}
+.r-die[data-blank="true"] {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--r-muted);
+  animation: none;
+}
 .r-die-pip[data-on="true"] {
   background: var(--r-die-pip);
 }
@@ -1281,23 +1452,6 @@ body,
   gap: 8px;
   font-size: 13px;
   animation: r-row-in 180ms ease-out;
-}
-/* A rogue's own ability in a boost row: the rogue's token colours, thumbnail-sized. */
-.r-rogue-mark {
-  flex: none;
-  width: 30px;
-  height: 30px;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--r-card-radius-sm);
-  background: linear-gradient(90deg, var(--r-k1) 50%, var(--r-k2) 50%);
-  color: #fff;
-  font-size: 13px;
-  text-shadow:
-    0 0 2px #000,
-    0 0 2px #000;
 }
 .r-boost-name {
   flex: 1;
@@ -1316,9 +1470,11 @@ body,
   gap: 2px;
   animation: r-row-in 200ms 120ms ease-out backwards;
 }
+/* The actions: always at the panel's bottom right, the default one rightmost. */
 .r-res-buttons {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
 }
 .r-res-button {
@@ -1415,6 +1571,11 @@ body,
   from {
     opacity: 0;
     transform: translateY(-4px);
+  }
+}
+@keyframes r-roll-fill {
+  from {
+    transform: scaleX(0);
   }
 }
 @keyframes r-die-land {
@@ -1780,7 +1941,8 @@ body,
   }
   .r-resolution {
     z-index: 21;
-    max-width: min(600px, 100vw - 2 * var(--r-edge));
+    width: min(var(--r-res-w), 100vw - 2 * var(--r-edge));
+    height: auto;
   }
   .r-hand .r-face-foot {
     display: none;
@@ -1871,7 +2033,8 @@ body,
     gap: 6px;
   }
   .r-resolution {
-    max-width: min(600px, 100vw - 2 * var(--r-edge));
+    width: min(var(--r-res-w), 100vw - 2 * var(--r-edge));
+    height: auto;
   }
   .r-key {
     display: none;

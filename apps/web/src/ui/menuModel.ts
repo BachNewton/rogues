@@ -8,8 +8,20 @@ import type { Menu } from "./store.ts";
 export type PanelEntry = { kind: "option"; option: Option } | { kind: "view"; rogue: RogueId };
 
 /**
- * The Resolution panel's buttons while a window, test or choice is pending. A
- * choice offers its answers. A test offers Roll, a window the viewed rogue's
+ * The answers a choice picks on the map: a room or an enemy, ringed where it
+ * is and answered by clicking it. They have no button in the panel. A rogue is
+ * picked with a button, their token and name.
+ */
+export function answersOnMap(option: Option): boolean {
+  return option.cell !== undefined || option.enemy !== undefined;
+}
+
+/**
+ * What the keyboard and gamepad step through while a window, test or choice is
+ * pending, in order; the Resolution panel draws as buttons those that aren't
+ * on the map (`answersOnMap`). A choice offers its answers, except those that
+ * pick a card: a card is chosen from the card itself, lit where it is
+ * (`choiceFor`). A test offers Roll, a window the viewed rogue's
  * Pass: their responses are played from the cards themselves. Any other rogue
  * asked follows, to switch the hand on screen to theirs, unless the player is
  * `seated` online, where the hand on screen is always their own seat's.
@@ -22,7 +34,8 @@ export function panelEntries(
   const prompt = state.pending;
   if (!prompt || prompt.kind === "action") return [];
   const option = (o: Option): PanelEntry => ({ kind: "option", option: o });
-  if (prompt.kind === "choice") return prompt.options.map(option);
+  if (prompt.kind === "choice")
+    return prompt.options.filter((o) => o.card === undefined).map(option);
   const others = seated
     ? []
     : prompt.players

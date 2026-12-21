@@ -22,6 +22,8 @@ export type DebugChange =
   | { op: "placeRogue"; rogue: RogueId; cell: CellId }
   /** Puts a card in a rogue's hand: from their deck or discard pile if they have one, otherwise a new copy. */
   | { op: "giveCard"; rogue: RogueId; defId: string }
+  /** Puts a card on top of a rogue's discard pile: from their deck or hand if they have one, otherwise a new copy. */
+  | { op: "discardCard"; rogue: RogueId; defId: string }
   /** Puts an injury into play on a rogue: from the encounter deck or discard pile, otherwise a new copy. */
   | { op: "giveInjury"; rogue: RogueId; defId: string }
   /** Puts an enemy into play: from the encounter deck, discard pile or set-aside cards, otherwise a new copy. */
@@ -72,6 +74,15 @@ export function applyDebug(state: GameState, change: DebugChange): void {
         takeFrom(state, rogue.discard, change.defId) ??
         newCard(state, change.defId, rogue.id);
       rogue.hand.push(uid);
+      return;
+    }
+    case "discardCard": {
+      const rogue = getRogue(state, change.rogue);
+      const uid =
+        takeFrom(state, rogue.deck, change.defId) ??
+        takeFrom(state, rogue.hand, change.defId) ??
+        newCard(state, change.defId, rogue.id);
+      rogue.discard.push(uid);
       return;
     }
     case "giveInjury": {
