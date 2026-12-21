@@ -93,7 +93,9 @@ export type TurnState = "acting" | "waiting" | "done" | "out";
 export function turnState(state: GameState, rogue: RogueId): TurnState {
   const seat = state.rogues.findIndex((r) => r.id === rogue);
   if (state.rogues[seat]?.status !== "active") return "out";
-  if (state.phase === "setup" || state.phase === "refresh") return "waiting";
+  if (state.phase === "setup" || state.phase === "openingHands" || state.phase === "refresh") {
+    return "waiting";
+  }
   if (state.phase !== "turns") return "done";
   if (state.activeRogue === rogue) return "acting";
   const active = state.rogues.findIndex((r) => r.id === state.activeRogue);

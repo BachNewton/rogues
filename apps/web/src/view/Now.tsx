@@ -27,13 +27,13 @@ import {
   getCardDef,
   getRogueDef,
   getScenario,
+  type Option,
   type Prompt,
   printedText,
   promptNote,
   type SkillTest,
   stepNote,
   type TestResult,
-  type Trigger,
   testStatus,
   type Uid,
 } from "@rogues/engine";
@@ -53,7 +53,13 @@ import { effectLines } from "../game/log.ts";
 import { generalOptions } from "../game/options.ts";
 import { refreshNote } from "../game/round.ts";
 import { type StepShown, stepKind } from "../game/steps.ts";
-import { answersOnMap, type PanelEntry, panelEntries, sheetOption } from "../ui/menuModel.ts";
+import {
+  answersOnMap,
+  marksFor,
+  type PanelEntry,
+  panelEntries,
+  sheetOption,
+} from "../ui/menuModel.ts";
 import type { Device } from "../ui/store.ts";
 import { CardFace, CardThumb, Peek } from "./Card.tsx";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
@@ -120,13 +126,13 @@ export interface NowButton {
   index: number;
   /** The option's kind, "view" for another rogue's hand, "done" or "endTurn". */
   kind: string;
-  /** Roll and End turn: the box's main button. */
+  /** Roll, Replace and End turn: the box's main button. */
   primary: boolean;
   /** Highlighted for the keyboard and gamepad, with the cursor ring shown. */
   focused: boolean;
   /** The key that presses it: confirm on the highlighted button, End turn's own. */
   hint: string | null;
-  /** Its words; null for another rogue's hand ("Lydia can respond") and for a rogue an answer picks. */
+  /** Its words; for another rogue's hand, what follows their name ("can respond"); null for a rogue an answer picks. */
   label: string | null;
   /** The rogue an answer picks, or whose hand it shows. */
   who: RogueBadge | null;
@@ -150,8 +156,8 @@ export type StagePiece =
   | { kind: "glyph"; glyph: GlyphName; big: string | null; danger: boolean };
 
 export interface NowData {
-  /** What it shows: a turn with nothing waiting, a test, its result, a window, a choice, a step the rules played on their own, or a game that isn't waiting on anyone. */
-  showing: "turn" | "test" | "result" | "window" | "choice" | "step" | "idle";
+  /** What it shows: a turn with nothing waiting, a test, its result, a window, a choice, the opening hands, a step the rules played on their own, or a game that isn't waiting on anyone. */
+  showing: "turn" | "test" | "result" | "window" | "choice" | "opening" | "step" | "idle";
   /** Its name for screen readers. */
   label: string;
   stage: StagePiece;
@@ -397,10 +403,18 @@ function entryRogue(state: GameState, entry: PanelEntry): RogueBadge | null {
   return id ? rogueBadge(rogueById(state, id)) : null;
 }
 
+/** What an answer's button says. Replace says how many cards are marked for it: "Replace: 2", or "Keep hand" with none. */
+function optionLabel(option: Option, marked: readonly Uid[]): string {
+  if (!option.pick) return option.label;
+  const n = marksFor(option, marked).length;
+  return n === 0 ? "Keep hand" : `${option.label}: ${n}`;
+}
+
 /** The buttons for what the keyboard steps through while a prompt waits; answers on the map are clicked there, so they get none. */
 function entryButtons(scene: Scene, viewed: string | null): NowButton[] {
   const { state, ui, seats } = scene;
   const confirm = CONFIRM_HINT[ui.device];
+  const main = (option: Option) => option.kind === "roll" || option.kind === "replace";
   return panelEntries(state, viewed, seats).flatMap((entry, i) =>
     entry.kind === "option" && answersOnMap(entry.option)
       ? []
@@ -409,10 +423,17 @@ function entryButtons(scene: Scene, viewed: string | null): NowButton[] {
             key: entry.kind === "option" ? entry.option.id : `view:${entry.rogue}`,
             index: i,
             kind: entry.kind === "option" ? entry.option.kind : "view",
-            primary: entry.kind === "option" && entry.option.kind === "roll",
+            primary: entry.kind === "option" && main(entry.option),
             focused: i === ui.menuIndex && ui.cursorVisible,
             hint: i === ui.menuIndex ? confirm : null,
-            label: entry.kind === "option" && !entry.option.rogue ? entry.option.label : null,
+            label:
+              entry.kind === "view"
+                ? state.pending?.kind === "mulligan"
+                  ? "is still choosing"
+                  : "can respond"
+                : entry.option.rogue
+                  ? null
+                  : optionLabel(entry.option, ui.marked),
             who: entryRogue(state, entry),
             view: entry.kind === "view",
             action: { kind: "entry", entry },
@@ -424,9 +445,58 @@ function entryButtons(scene: Scene, viewed: string | null): NowButton[] {
 const NOTHING: Pick<NowData, "tone" | "summary" | "test" | "boosts" | "effects" | "why" | "hint"> =
   { tone: "plain", summary: null, test: null, boosts: [], effects: [], why: null, hint: null };
 
+/** Names as a sentence lists them: "Lydia", "Lydia and Zara", "Lydia, Zara and Falo". */
+function listed(names: string[]): string {
+  const last = names.at(-1) ?? "";
+  return names.length < 2 ? last : `${names.slice(0, -1).join(", ")} and ${last}`;
+}
+
+/**
+ * The opening hands. For a rogue still to settle theirs: the question, how
+ * many cards are marked, and the one button that answers with them. For one
+ * who has, or a player watching: who is still choosing.
+ */
+function openingNow(scene: Scene, prompt: Prompt): NowData {
+  const { state, ui } = scene;
+  const viewed = viewedRogue(state, viewerOf(scene));
+  const name = (id: string) => rogueBadge(rogueById(state, id)).name;
+  const option = prompt.options.find((o) => o.kind === "replace" && o.player === viewed?.id);
+  const swap = (big: string | null): StagePiece => ({
+    kind: "glyph",
+    glyph: "swap",
+    big,
+    danger: false,
+  });
+  const base = {
+    ...NOTHING,
+    showing: "opening" as const,
+    label: prompt.message,
+    buttons: entryButtons(scene, viewed?.id ?? null),
+  };
+  if (!viewed || !option) {
+    return {
+      ...base,
+      stage: swap(null),
+      kicker: ["Opening hands"],
+      title: `Waiting for ${listed(prompt.players.map(name))}`,
+      summary: "The first turn begins once every hand is settled.",
+    };
+  }
+  return {
+    ...base,
+    stage: swap(String(marksFor(option, ui.marked).length)),
+    kicker: [`${name(viewed.id)}'s opening hand`],
+    title: prompt.message,
+    // How to answer sits under the question, where there is always room for it.
+    summary: "Click a card to mark it, and again to unmark it.",
+    why: promptNote(state),
+  };
+}
+
 /** A window, test or choice waiting for an answer. */
 function promptNow(scene: Scene, prompt: Prompt): NowData {
   const { state } = scene;
+  if (prompt.kind === "mulligan") return openingNow(scene, prompt);
   const viewed = viewedRogue(state, viewerOf(scene));
   const trigger = prompt.trigger;
   const test =
@@ -682,6 +752,23 @@ function stepNow(scene: Scene, step: StepShown): NowData {
         effects: reached ? after(reached) : [],
       };
     }
+    case "handReplaced": {
+      const replaced = events.find((e) => e.type === "handReplaced");
+      if (replaced?.type !== "handReplaced") break;
+      const cards = `${replaced.count} card${replaced.count === 1 ? "" : "s"}`;
+      const title = `${who(replaced.rogue)} replaced ${cards}`;
+      return {
+        ...base,
+        label: title,
+        stage: { kind: "glyph", glyph: "swap", big: String(replaced.count), danger: false },
+        kicker: [`${who(replaced.rogue)}'s opening hand`],
+        title,
+        summary:
+          replaced.count === 1
+            ? "The new card is outlined in the hand."
+            : "The new cards are outlined in the hand.",
+      };
+    }
     case "refresh":
       return {
         ...base,
@@ -928,7 +1015,7 @@ function Buttons({
         >
           {b.view && b.who ? (
             <>
-              <RogueName who={b.who} /> can respond
+              <RogueName who={b.who} /> {b.label}
             </>
           ) : b.who ? (
             <RogueName who={b.who} />

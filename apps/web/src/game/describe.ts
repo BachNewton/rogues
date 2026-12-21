@@ -52,6 +52,7 @@ export const CLASS_NAMES: Record<CardClass, string> = {
 /** A phase's name for people. */
 export const PHASE_NAMES: Record<string, string> = {
   setup: "Setup",
+  openingHands: "Opening hands",
   refresh: "Refresh",
   turns: "Turns",
   endOfPlayerPhase: "End of player phase",

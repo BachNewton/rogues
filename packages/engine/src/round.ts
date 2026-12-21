@@ -1,6 +1,6 @@
 /**
- * Where a round stands, for a UI that lays the round out as steps: Refresh,
- * each rogue's turn in seat order (`turnState` in `preview.ts`), the end of the
+ * Where a round stands, for a UI that lays the round out as steps: Refresh
+ * (in round 1, the opening hands), each rogue's turn in seat order (`turnState` in `preview.ts`), the end of the
  * player phase, and the threat phase with its own steps. Lives in the engine so
  * the client never works out the order of play.
  */
@@ -12,7 +12,10 @@ export type StepStatus = "done" | "now" | "next";
 
 export interface RoundProgress {
   round: number;
+  /** The round's first step: Refresh, or in round 1 the opening hands (`opening`). */
   refresh: StepStatus;
+  /** Whether this round begins with the opening hands, not a Refresh: round 1. */
+  opening: boolean;
   /** The end of the player phase, once every rogue has had a turn. */
   phaseEnd: StepStatus;
   threat: StepStatus;
@@ -20,7 +23,13 @@ export interface RoundProgress {
   threatSteps: { id: ThreatStep; label: string; status: StepStatus }[];
 }
 
-const PHASES: GameState["phase"][] = ["refresh", "turns", "endOfPlayerPhase", "threat"];
+/** The round's steps in order, and the phases each one is. */
+const PHASES: GameState["phase"][][] = [
+  ["refresh", "openingHands"],
+  ["turns"],
+  ["endOfPlayerPhase"],
+  ["threat"],
+];
 
 const THREAT_STEPS: { id: ThreatStep; label: string }[] = [
   { id: "move", label: "Move" },
@@ -46,13 +55,17 @@ function threatStepNow(state: GameState): ThreatStep | null {
 
 /** Where the round stands. A game that is over has every step done. */
 export function roundProgress(state: GameState): RoundProgress {
-  const now = state.phase === "over" ? PHASES.length : PHASES.indexOf(state.phase);
+  const now =
+    state.phase === "over"
+      ? PHASES.length
+      : PHASES.findIndex((phases) => phases.includes(state.phase));
   const threat = status(3, now);
   const step = threatStepNow(state);
   const stepNow = step === null ? -1 : THREAT_STEPS.findIndex((s) => s.id === step);
   return {
     round: state.round,
     refresh: status(0, now),
+    opening: state.round <= 1,
     phaseEnd: status(2, now),
     threat,
     threatSteps: THREAT_STEPS.map((s, i) => ({

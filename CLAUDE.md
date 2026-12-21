@@ -79,7 +79,8 @@ dependency build scripts it has been told to allow (`allowBuilds` in
 
 - Rules are generator functions that `yield` a prompt when they need a player's
   answer (`engine/prompt.ts`). The `Game` driver (`game.ts`) stores the prompt in
-  `state.pending` and accepts only one of its options.
+  `state.pending` and accepts only one of its options. An option with `pick`
+  is answered with any number of the cards it lists, as one command.
 - A game is its setup plus its command list. All randomness comes from the RNG in
   the state (`randomInt`, `rollDie`, `shuffle` in `engine/state.ts`), never
   `Math.random`, so replaying the commands rebuilds the game exactly.

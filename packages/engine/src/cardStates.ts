@@ -74,6 +74,7 @@ const WAITS_FOR: Record<TriggerKind, string> = {
 
 const PHASE_NAMES: Record<GameState["phase"], string> = {
   setup: "setup",
+  openingHands: "opening hands",
   refresh: "Refresh",
   turns: "player turns",
   endOfPlayerPhase: "end of the player phase",

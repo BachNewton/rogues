@@ -91,6 +91,11 @@ export interface UiStore {
   /** The rogue on screen, as last decided (`ui/handOver.ts`); null before the first game. */
   shownRogue: RogueId | null;
   handOver: HandOver | null;
+  /**
+   * The cards of an opening hand marked to be replaced. They are only marks
+   * until Replace sends them: the game hears of none of it before then.
+   */
+  marked: Uid[];
   /** A card that just refused to be played, with the reason it showed. */
   refusal: { uid: Uid; text: string; at: number } | null;
   /** The card being dragged, and where it can go; `over` while it's over a place it can go. */
@@ -121,6 +126,9 @@ export interface UiStore {
   /** Opens a pile's viewer, or closes it if it's the one open; null closes whichever is. */
   togglePile(pile: PileName | null): void;
   setViewRogue(rogue: RogueId | null): void;
+  /** Marks a card of an opening hand to be replaced, or takes its mark off. */
+  toggleMark(uid: Uid): void;
+  clearMarks(): void;
   refuse(uid: Uid, text: string): void;
   setDragging(dragging: UiStore["dragging"]): void;
   toggleDetailMode(): void;
@@ -150,6 +158,7 @@ export const useUi = create<UiStore>((set) => ({
   viewRogue: null,
   shownRogue: null,
   handOver: null,
+  marked: [],
   refusal: null,
   dragging: null,
   detailMode: false,
@@ -177,6 +186,11 @@ export const useUi = create<UiStore>((set) => ({
   togglePile: (pile) =>
     set((s) => ({ pileOpen: pile === null || s.pileOpen === pile ? null : pile })),
   setViewRogue: (viewRogue) => set({ viewRogue, menuIndex: 0 }),
+  toggleMark: (uid) =>
+    set((s) => ({
+      marked: s.marked.includes(uid) ? s.marked.filter((u) => u !== uid) : [...s.marked, uid],
+    })),
+  clearMarks: () => set((s) => (s.marked.length === 0 ? s : { marked: [] })),
   refuse: (uid, text) => set({ refusal: { uid, text, at: Date.now() } }),
   setDragging: (dragging) => set({ dragging }),
   toggleDetailMode: () => set((s) => ({ detailMode: !s.detailMode })),

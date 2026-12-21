@@ -55,9 +55,10 @@ export function answersOnMap(option: Option): boolean {
  * on the map (`answersOnMap`). A choice offers its answers, except those that
  * pick a card: a card is chosen from the card itself, lit where it is
  * (`choiceFor`). A test offers Roll, a window the viewed rogue's
- * Pass: their responses are played from the cards themselves. Any other rogue
- * asked that the player holds (`held`) follows, to switch the hand on screen
- * to theirs.
+ * Pass: their responses are played from the cards themselves. The opening
+ * hands offer the viewed rogue's Replace: the cards it replaces are marked on
+ * the cards themselves. Any other rogue asked that the player holds (`held`)
+ * follows, to switch the hand on screen to theirs.
  */
 export function panelEntries(
   state: GameState,
@@ -75,7 +76,9 @@ export function panelEntries(
   const main =
     prompt.kind === "test"
       ? prompt.options.find((o) => o.kind === "roll")
-      : prompt.options.find((o) => o.kind === "pass" && o.player === viewed);
+      : prompt.kind === "mulligan"
+        ? prompt.options.find((o) => o.kind === "replace" && o.player === viewed)
+        : prompt.options.find((o) => o.kind === "pass" && o.player === viewed);
   return [...(main ? [option(main)] : []), ...others];
 }
 
@@ -84,6 +87,20 @@ export function choiceFor(state: GameState, uid: Uid): Option | null {
   const prompt = state.pending;
   if (prompt?.kind !== "choice") return null;
   return prompt.options.find((o) => o.card === uid) ?? null;
+}
+
+/**
+ * The answer a card can be marked for: the pending prompt's option that is
+ * answered with cards and may be answered with this one (Replace, for a card
+ * of an opening hand). Clicking the card marks it, and again takes the mark off.
+ */
+export function markOption(state: GameState, uid: Uid): Option | null {
+  return state.pending?.options.find((o) => o.pick?.includes(uid)) ?? null;
+}
+
+/** The cards an option answered with cards would be answered with now: those marked, of the ones it takes. */
+export function marksFor(option: Option, marked: readonly Uid[]): Uid[] {
+  return (option.pick ?? []).filter((uid) => marked.includes(uid));
 }
 
 /** The rogue's own ability, when the pending prompt offers it (Falo's, before a test): chosen on their sheet. */

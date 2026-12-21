@@ -43,6 +43,7 @@ export type StepKind =
   | "phaseEnd"
   | "noMove"
   | "noAttack"
+  | "handReplaced"
   | "other";
 
 function has(events: readonly GameEvent[], type: GameEvent["type"]): boolean {
@@ -50,6 +51,7 @@ function has(events: readonly GameEvent[], type: GameEvent["type"]): boolean {
 }
 
 export function stepKind(events: readonly GameEvent[]): StepKind {
+  if (has(events, "handReplaced")) return "handReplaced";
   if (has(events, "testResolved")) return "result";
   if (has(events, "encounterResolved")) return "encounter";
   if (has(events, "enemyAttacked")) return "enemyAttacked";
@@ -90,6 +92,17 @@ function quiet(e: GameEvent): boolean {
     default:
       return false;
   }
+}
+
+/**
+ * Whether a step is one this player is shown, holding `seats`. A rogue's new
+ * opening hand is a step only for whoever holds that rogue: it is their hand
+ * that changed. Everyone else reads it from that rogue's frame and the log,
+ * and goes on choosing their own.
+ */
+export function stepIsFor(events: readonly GameEvent[], seats: readonly string[]): boolean {
+  const replaced = events.find((e) => e.type === "handReplaced");
+  return replaced?.type !== "handReplaced" || seats.includes(replaced.rogue);
 }
 
 /** Whether a step holds until the player acknowledges it. */

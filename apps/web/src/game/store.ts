@@ -27,10 +27,11 @@ import {
   type RogueId,
   rebuildGame,
   toReplay,
+  type Uid,
 } from "@rogues/engine";
 import { create } from "zustand";
 import { type LastResult, resultIn } from "./lastResult.ts";
-import { type StepShown, stepHolds, stepTime } from "./steps.ts";
+import { type StepShown, stepHolds, stepIsFor, stepTime } from "./steps.ts";
 
 export interface GameStore {
   game: Game;
@@ -59,7 +60,8 @@ export interface GameStore {
   dismissResult(): void;
   /** Moves on from the step on screen to the next: the player's acknowledgment, and what its timer does. */
   advance(): void;
-  choose(option: Option): void;
+  /** Answers the prompt. `cards` is for an option answered with cards: the ones this answer names. */
+  choose(option: Option, cards?: readonly Uid[]): void;
   debug(change: DebugChange): void;
   undo(): void;
   newGame(seed?: number): void;
@@ -161,11 +163,13 @@ function showNow(game: Game, lastResult: LastResult | null): void {
  * skipped.
  */
 function showPlayed(game: Game, from: number): void {
-  const steps = game.beats.map((beat): Shown => {
+  const seats = link.seats(game.state);
+  const steps = game.beats.flatMap((beat): Shown[] => {
     // What the step did: everything since it began, which may be before a prompt it asked on the way.
     const events = beat.state.log.slice(beat.from);
+    if (!stepIsFor(events, seats)) return [];
     const step = { n: ++stepsShown, events, hold: stepHolds(events), ms: stepTime(events) };
-    return { state: beat.state, step, lastResult: null };
+    return [{ state: beat.state, step, lastResult: null }];
   });
   // What came after the last step is the game as it stands: a test resolved since is its result.
   const at = game.beats.at(-1)?.state.log.length ?? from;
@@ -212,13 +216,13 @@ export const useGame = create<GameStore>((set, get) => {
     source: "none",
     error: null,
     lastResult: null,
-    choose(option) {
+    choose(option, cards) {
       if (!link.ready()) return;
       const { game } = get();
       const from = game.state.log.length;
       try {
         game.record = true;
-        game.choose(option.player, option.id);
+        game.choose(option.player, option.id, cards);
         link.sent(game, game.commands.at(-1) as Command);
         showPlayed(game, from);
       } catch (e) {

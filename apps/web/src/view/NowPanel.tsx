@@ -6,6 +6,7 @@ import { generalOptions } from "../game/options.ts";
 import { PLAYBACK_GUARD_MS } from "../game/steps.ts";
 import { sincePlayback, useGame } from "../game/store.ts";
 import { useUi } from "../ui/store.ts";
+import { answerOption } from "./cardActions.ts";
 import { NowView, nowData } from "./Now.tsx";
 import type { Scene } from "./scene.ts";
 
@@ -29,7 +30,7 @@ export function NowPanel({ scene }: { scene: Scene }) {
           const option = generalOptions(game.state.pending).find((o) => o.kind === "endTurn");
           if (option) game.choose(option);
         } else if (action.entry.kind === "view") useUi.getState().setViewRogue(action.entry.rogue);
-        else game.choose(action.entry.option);
+        else answerOption(action.entry.option);
       }}
     />
   );

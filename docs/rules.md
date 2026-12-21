@@ -30,6 +30,11 @@ Each rogue has:
 ## Setup
 
 - Each player shuffles their deck and draws 5 cards.
+- **Opening hands:** before the first turn, each player may replace any number
+  of the cards in their hand, once. They choose the cards, draw that many from
+  their deck, and only then shuffle the cards they gave up into it, so a card
+  given up can't be its own replacement. A player who likes their hand keeps
+  it.
 - **Hands are hidden:** a player's hand isn't visible to the other players. Cards
   in play are face up for everyone.
 - Each player starts with 5 **gear**, the resource spent to play cards (a card's
@@ -39,7 +44,8 @@ Each rogue has:
 ## Round structure
 
 1. **Refresh** — each player draws a card, gains 1 gear, and readies exhausted items.
-   This happens in the first round too.
+   Round 1 has no Refresh: it begins with the opening hands (see Setup), and
+   nobody draws or gains gear before the first turn.
 2. **Player turns** — each player takes a turn of four actions.
 3. **End of the player phase** — once every player has taken their turn, effects
    that say "at the end of the player phase" resolve, such as Grasping Shadows
@@ -168,6 +174,9 @@ designer's confirmation.
 
 **Timing**
 
+- **Opening hands** are settled by every player at the same time, in any
+  order, each without waiting for the others. Should they go one after
+  another in seat order instead?
 - **Turn order** is fixed seat order: the order the rogues were picked in.
 - **Masterstroke** is played at the start of the round, before the Refresh draws.
 - **Quick** ("Fast. Move to an adjacent location") can be played any time during

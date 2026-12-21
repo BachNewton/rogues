@@ -17,6 +17,10 @@ export function describeEvent(state: GameState, e: GameEvent): string | null {
       return `Round ${e.round}`;
     case "turnStarted":
       return `${who(e.rogue)}'s turn`;
+    case "handReplaced":
+      return e.count === 0
+        ? `${who(e.rogue)} kept their hand`
+        : `${who(e.rogue)} replaced ${e.count} card${e.count === 1 ? "" : "s"}`;
     case "moved":
       return `${who(e.rogue)} moved to ${place(e.to)}`;
     case "revealed":

@@ -11,11 +11,14 @@ import { runGame } from "./engine/flow.ts";
 import type { Gen } from "./engine/prompt.ts";
 import { createState, type GameSetup } from "./engine/setup.ts";
 import { recordingBeats } from "./engine/state.ts";
-import type { GameState, Option, RogueId } from "./types.ts";
+import type { GameState, Option, RogueId, Uid } from "./types.ts";
 
 export type Command =
-  /** Answer the pending prompt. */
-  | { type: "choose"; player: RogueId; option: string }
+  /**
+   * Answer the pending prompt. `cards` is for an option answered with cards
+   * (`pick`): the ones this answer names, none when it's left out.
+   */
+  | { type: "choose"; player: RogueId; option: string; cards?: Uid[] }
   /** Edit the state directly, for tests and playtesting. */
   | { type: "debug"; change: DebugChange };
 
@@ -79,13 +82,21 @@ export class Game {
     if (!option) {
       throw new Error(`${command.player} can't choose "${command.option}" now`);
     }
+    const picked = pickedCards(option, command.cards);
     this.commands.push(command);
-    this.resume(option);
+    this.resume(picked ? { ...option, picked } : option);
   }
 
-  /** Shorthand for submitting a choose command. */
-  choose(player: RogueId, option: string): void {
-    this.submit({ type: "choose", player, option });
+  /** Shorthand for submitting a choose command. `cards` is for an option answered with cards. */
+  choose(player: RogueId, option: string, cards?: readonly Uid[]): void {
+    this.submit({ type: "choose", player, option, ...(cards ? { cards: [...cards] } : {}) });
+  }
+
+  /** Settles the opening hands with every rogue still deciding keeping theirs. For tests and arranged setups. */
+  keepHands(): void {
+    while (this.state.pending?.kind === "mulligan") {
+      this.choose(this.state.pending.players[0] as RogueId, "replace");
+    }
   }
 
   /** Shorthand for submitting a debug command. */
@@ -110,4 +121,18 @@ export class Game {
     this.beats = beats;
     this.state.pending = step.done ? null : step.value;
   }
+}
+
+/** The cards an answer names, for an option answered with cards; null for any other. Throws if the answer names a card it can't. */
+function pickedCards(option: Option, cards: readonly Uid[] | undefined): Uid[] | null {
+  if (!option.pick) {
+    if (cards !== undefined) throw new Error(`"${option.id}" isn't answered with cards`);
+    return null;
+  }
+  const picked = cards ?? [];
+  const allowed = new Set(option.pick);
+  if (new Set(picked).size !== picked.length || picked.some((uid) => !allowed.has(uid))) {
+    throw new Error(`${option.player} can't answer "${option.id}" with those cards`);
+  }
+  return [...picked];
 }

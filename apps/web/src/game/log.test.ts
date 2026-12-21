@@ -30,17 +30,14 @@ function log(name: string) {
 }
 
 describe("the log", () => {
-  it("starts with the opening hands, then round 1: its refresh and the first rogue's turn, empty until they act", () => {
+  it("starts with the hands dealt, then round 1: the opening hands settled and the first rogue's turn, empty until they act", () => {
     const { rounds, read } = log("start");
     expect(rounds.map((r) => r.title)).toEqual(["Setup", "Round 1"]);
     expect(read("Setup")).toEqual([
       { title: null, lines: ["Spider drew a card ×5", "Lydia drew a card ×5"] },
     ]);
     expect(read("Round 1")).toEqual([
-      {
-        title: "Refresh",
-        lines: ["Spider drew a card", "Spider: +1 gear", "Lydia drew a card", "Lydia: +1 gear"],
-      },
+      { title: "Opening hands", lines: ["Spider kept their hand", "Lydia kept their hand"] },
       { title: "spider's turn", lines: [] },
     ]);
   });
@@ -67,7 +64,7 @@ describe("the log", () => {
     expect(rounds.map((r) => r.title)).toEqual(["Setup", "Round 1", "Round 2"]);
     const first = read("Round 1");
     expect(first.map((s) => s.title)).toEqual([
-      "Refresh",
+      "Opening hands",
       "spider's turn",
       "lydia's turn",
       "Threat phase",

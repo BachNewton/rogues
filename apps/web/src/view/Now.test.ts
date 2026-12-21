@@ -65,3 +65,57 @@ describe("a finished test's result", () => {
     expect(data.buttons[0]).toMatchObject({ kind: "done", hint: null, focused: false });
   });
 });
+
+describe("the opening hands", () => {
+  it("ask the rogue on screen which cards to replace, with one button that keeps the hand while none is marked", () => {
+    const { data, html } = box("opening");
+    expect(data).toMatchObject({
+      showing: "opening",
+      kicker: ["Spider's opening hand"],
+      title: "Choose cards to replace",
+      stage: { kind: "glyph", glyph: "swap", big: "0" },
+      summary: "Click a card to mark it, and again to unmark it.",
+    });
+    expect(data.why).toMatch(/^Replacements are drawn before/);
+    const [replace, other] = data.buttons;
+    expect(replace).toMatchObject({ kind: "replace", label: "Keep hand", primary: true });
+    // The player holds Lydia too: her hand is a button away.
+    expect(other).toMatchObject({ view: true, label: "is still choosing" });
+    expect(buttons(html).some((b) => b.includes("is still choosing"))).toBe(true);
+  });
+
+  it("count the cards marked, on the stage and on the button that replaces them", () => {
+    const { data } = box("opening-marked");
+    expect(data.stage).toMatchObject({ glyph: "swap", big: "2" });
+    expect(data.buttons[0]).toMatchObject({ label: "Replace: 2", primary: true });
+  });
+
+  it("turn to the next hand a player holds once one is settled", () => {
+    const { data } = box("opening-other-hand");
+    expect(data.kicker).toEqual(["Lydia's opening hand"]);
+    expect(data.buttons.map((b) => b.label)).toEqual(["Keep hand"]);
+  });
+
+  it("say who is still choosing to a player whose hand is settled, with nothing to press", () => {
+    const { data } = box("opening-waiting");
+    expect(data).toMatchObject({
+      showing: "opening",
+      kicker: ["Opening hands"],
+      title: "Waiting for Spider",
+      hint: null,
+    });
+    expect(data.buttons).toEqual([]);
+  });
+
+  it("show a replaced hand as a step that waits for the player, with where the cards went", () => {
+    const { data } = box("step-hand-replaced");
+    expect(data).toMatchObject({
+      showing: "step",
+      kicker: ["Spider's opening hand"],
+      title: "Spider replaced 2 cards",
+      stage: { glyph: "swap", big: "2" },
+      why: "The cards given up are somewhere in the deck's 25 cards.",
+    });
+    expect(data.buttons.map((b) => b.label)).toEqual(["Continue"]);
+  });
+});

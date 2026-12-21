@@ -1,6 +1,7 @@
 /**
  * The round, across the top of the screen: the round's number, then its steps
- * left to right in the order they happen. Refresh; a step per rogue in seat
+ * left to right in the order they happen. Refresh (in round 1, the opening
+ * hands in its place); a step per rogue in seat
  * order, which is that rogue's frame (`Party.tsx`); the end of the player
  * phase; and the threat phase, which carries the Alarm, a count of the
  * enemies and its own steps. The step happening now is lit, finished steps are
@@ -19,7 +20,7 @@ import {
 } from "@rogues/engine";
 import type { ReactNode } from "react";
 import { useRef } from "react";
-import { phaseEndNote, refreshNote } from "../game/round.ts";
+import { openingNote, phaseEndNote, refreshNote } from "../game/round.ts";
 import { Glyph } from "./Glyph.tsx";
 import { FrameView, type PartyMember, partyData } from "./Party.tsx";
 import type { Scene } from "./scene.ts";
@@ -32,7 +33,8 @@ export interface AlarmData {
 
 export interface RoundData {
   round: number;
-  refresh: { status: StepStatus; note: string | null };
+  /** The round's first step: Refresh, or in round 1 the opening hands. */
+  refresh: { name: string; status: StepStatus; note: string | null };
   /** Every rogue, in seat order: their turn's step. */
   rogues: PartyMember[];
   phaseEnd: { status: StepStatus; note: string | null };
@@ -51,10 +53,13 @@ export function roundData(scene: Scene, viewed: RogueId | null): RoundData {
   const progress = roundProgress(state);
   return {
     round: progress.round,
-    refresh: {
-      status: progress.refresh,
-      note: progress.refresh === "done" ? refreshNote(state) : null,
-    },
+    refresh: progress.opening
+      ? { name: "Opening hands", status: progress.refresh, note: openingNote(state) }
+      : {
+          name: "Refresh",
+          status: progress.refresh,
+          note: progress.refresh === "done" ? refreshNote(state) : null,
+        },
     rogues: partyData(scene, viewed),
     phaseEnd: {
       status: progress.phaseEnd,
@@ -160,7 +165,7 @@ export function RoundView({
       ) : (
         <div className="r-round">{number}</div>
       )}
-      <PlainStep kind="refresh" name="Refresh" step={round.refresh} />
+      <PlainStep kind="refresh" name={round.refresh.name} step={round.refresh} />
       {round.rogues.map((m) => (
         <div key={m.id} className="r-step-slot">
           <FrameView m={m} {...(onSelect ? { onSelect } : {})} />

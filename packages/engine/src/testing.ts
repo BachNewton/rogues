@@ -6,7 +6,7 @@ import { Game } from "./game.ts";
 import { nextRandom } from "./random.ts";
 import type { GameState, Option, Prompt, RogueId, Uid, Zone } from "./types.ts";
 
-/** Opening hands (plus the first refresh draws) with no Fast cards, so no reaction windows open unasked. */
+/** Opening hands (and the draws after them) with no Fast cards, so no reaction windows open unasked. */
 export const QUIET_DECKS: Record<string, string[]> = {
   spider: [
     "crowbar",
@@ -72,10 +72,22 @@ export const FIXED_POOLS: Record<string, string[]> = {
 export interface TestSetup extends Partial<Omit<GameSetup, "arrange">> {
   decks?: Record<string, string[]>;
   encounters?: string[];
+  /** Leave the opening hands to be settled: the game starts at that prompt, not at the first turn. */
+  opening?: boolean;
 }
 
-/** A game with quiet opening hands and a fixed map: Spider + Lydia unless `rogues` says otherwise. */
+/**
+ * A game with quiet opening hands and a fixed map: Spider + Lydia unless
+ * `rogues` says otherwise. Every rogue keeps their hand, so it starts at the
+ * first turn, unless `opening` is set.
+ */
 export function newGame(setup: TestSetup = {}): Game {
+  const game = startGame(setup);
+  if (!setup.opening) game.keepHands();
+  return game;
+}
+
+function startGame(setup: TestSetup): Game {
   return new Game({
     seed: setup.seed ?? 1,
     rogues: setup.rogues ?? ["spider", "lydia"],
@@ -209,6 +221,12 @@ export function checkMoves(state: GameState): string | null {
 }
 
 /** Picks a random option, avoiding ending the turn early most of the time. */
+/** Answers the prompt with an option as a bot does: one answered with cards gets some of them, picked with `random` (none without it). */
+export function answer(game: Game, option: Option, random?: () => number): void {
+  const cards = option.pick?.filter(() => random !== undefined && random() < 0.4);
+  game.choose(option.player, option.id, cards);
+}
+
 export function randomOption(prompt: Prompt, random: () => number): Option {
   const options = prompt.options;
   const nonEnd = options.filter((o) => o.kind !== "endTurn");

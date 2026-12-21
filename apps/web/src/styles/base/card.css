@@ -54,6 +54,45 @@
     var(--r-card-ready-glow);
 }
 
+/*
+ * An opening hand: every card can be marked, so all rise. A card marked to be
+ * replaced sinks back, dimmed, under its mark. A replacement just drawn stands
+ * out from the cards that were kept, raised and outlined, until the player
+ * moves on.
+ */
+.r-hand .r-card[data-marked="true"] {
+  translate: 0 4px;
+}
+.r-hand .r-card[data-marked="true"] > .r-face {
+  filter: var(--r-card-dim);
+}
+.r-card-mark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.r-card-mark > .r-glyph {
+  box-sizing: border-box;
+  width: 46%;
+  height: auto;
+  aspect-ratio: 1;
+  padding: 7px;
+  border-radius: 50%;
+  background: var(--r-focus);
+  color: var(--r-on-focus);
+  box-shadow: var(--r-panel-shadow);
+}
+.r-hand .r-card[data-fresh="true"] {
+  translate: 0 -10px;
+}
+.r-hand .r-card[data-fresh="true"] > .r-face {
+  filter: none;
+  outline: 2px solid var(--r-focus);
+  outline-offset: 3px;
+}
+
 /* The card shown large, with its rules and its state's reason, while the card is hovered or focused. */
 .r-card-peek {
   position: absolute;

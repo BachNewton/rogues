@@ -170,11 +170,25 @@ front.
 - **Prompts are the legal moves.** Every prompt lists exactly the options its
   players may choose, with who may choose each. The UI's action menu on a map
   location is built from the current prompt's options, so the client never
-  re-implements a rule. A prompt is one of four kinds: `action` (the active
+  re-implements a rule. A prompt is one of five kinds: `action` (the active
   rogue's turn), `window` (a chance to react), `test` (a skill test waiting for
-  its roll) and `choice` (a card or rule needs an answer). A choice's answers
-  name the map cell, enemy, rogue or card each one picks, when it picks one, so
-  the UI can offer the answer on that thing.
+  its roll), `choice` (a card or rule needs an answer) and `mulligan` (the
+  opening hands). A choice's answers name the map cell, enemy, rogue or card
+  each one picks, when it picks one, so the UI can offer the answer on that
+  thing.
+- **An answer can carry cards.** An option with `pick` is answered with any
+  number of the cards it lists, none included, as one command (`cards` in the
+  command; the rule receives them as `picked`). The driver refuses a card the
+  option doesn't list and a card named twice. Which cards a player has in mind
+  before answering is the UI's business: the game hears only the answer.
+- **The opening hands.** Round 1 begins with a `mulligan` prompt in place of a
+  Refresh (`engine/openingHands.ts`, phase `openingHands`). It asks every rogue
+  at once and stays open until each has answered its `replace` option, in any
+  order, with the cards of their hand to give up. For each answer the rule logs
+  `handReplaced`, draws that many cards, moves the cards given up into the deck
+  (in hand order, so the same set always makes the same game) and shuffles it.
+  A hand that changed ends in a beat. `Game.keepHands()` answers for every rogue
+  still deciding with no cards, for tests and arranged setups.
 - **Reaction windows.** At each timing point (start of round, after a roll,
   damage incoming, encounter drawn, after moving) every rogue with something
   playable may respond. The window closes once each of them has passed since the
@@ -196,15 +210,17 @@ front.
   the total, the odds before the roll and the outcome after it. The client
   shows these numbers; it never adds them up itself.
 - **The round as steps.** `roundProgress(state)` (`round.ts`) lays the round
-  out for a UI: Refresh, the end of the player phase and the threat phase,
-  each done, now or still to come, and the threat phase's own steps (Move,
+  out for a UI: Refresh (`opening` says when it is the opening hands in its
+  place: round 1), the end of the player phase and the threat phase, each
+  done, now or still to come, and the threat phase's own steps (Move,
   Attack, Alarm, Encounters), which the engine logs as it reaches each
   (`threatStep`). With `turnState` for each rogue's turn, that is the whole
   order of play; `threatSummary(state)` counts the enemies in one line. The
   client never works out what comes next.
 - **Beats: the steps the rules play on their own.** Between one prompt and the
   next the rules may do several things with nobody asked. They mark the end
-  of each with `beat(state, from)` (`engine/state.ts`): after Refresh, after
+  of each with `beat(state, from)` (`engine/state.ts`): after a rogue replaces
+  cards of their opening hand, after Refresh, after
   the end of the player phase, after each enemy's move and each attack (or
   once for a step in which nothing moves or attacks), after the Alarm rises,
   and after each encounter card is resolved (`encounterResolved` names the
@@ -395,7 +411,9 @@ as it was.
   `game/steps.ts`). The store's `state` is what the screen shows, which can
   be behind `game`, the game as it stands. Acknowledging never leaves the
   device, so one player holds nobody else up; commands that arrive meanwhile
-  are applied to the game and their steps join the end of the queue. A game
+  are applied to the game and their steps join the end of the queue. A step
+  that is one player's news only (a rogue's new opening hand, for whoever
+  holds that rogue) is shown to them alone (`stepIsFor`). A game
   rebuilt from the room's log, an undo, a new game and a debug change show as
   they stand, with nothing played back.
 - **Races.** Each command carries `n`, the length of the log it was made against,

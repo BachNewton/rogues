@@ -22,7 +22,7 @@ import {
 import { runRogueAction } from "../ui/rogueActions.ts";
 import { type Cursor, useUi } from "../ui/store.ts";
 import { openSystemMenu, runSystemItem, systemItems } from "../ui/systemMenu.ts";
-import { activateCard, openCardMenu } from "../view/cardActions.ts";
+import { activateCard, answerOption, openCardMenu } from "../view/cardActions.ts";
 import { areaCentre, cellCenter, cellInDirection } from "../view/geometry.ts";
 import { rogueMenuActions, rogueMenuData } from "../view/RogueMenu.tsx";
 import { viewerOf } from "../view/scene.ts";
@@ -253,7 +253,7 @@ export function dispatch(intent: Intent): void {
       const focused = entries[ui.menuIndex];
       if (focused?.kind === "view") ui.setViewRogue(focused.rogue);
       else if (roll) useGame.getState().choose(roll);
-      else if (focused) useGame.getState().choose(focused.option);
+      else if (focused) answerOption(focused.option);
       return;
     }
     // Back leaves the cards, and never passes: Pass is a button of its own.

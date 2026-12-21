@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { roundData } from "../view/Round.tsx";
-import { phaseEndNote, refreshNote } from "./round.ts";
+import { openingNote, phaseEndNote, refreshNote } from "./round.ts";
 
 function round(name: string) {
   const example = findExample("Round", name);
@@ -12,9 +12,36 @@ function round(name: string) {
 
 describe("what a finished step of the round did", () => {
   it("says what Refresh gave every rogue", () => {
-    const { state, data } = round("start");
+    const { state, data } = round("round-two");
     expect(refreshNote(state)).toBe("Drew a card, +1 gear");
-    expect(data.refresh).toEqual({ status: "done", note: "Drew a card, +1 gear" });
+    expect(data.refresh).toEqual({
+      name: "Refresh",
+      status: "done",
+      note: "Drew a card, +1 gear",
+    });
+  });
+
+  it("begins round 1 with the opening hands in Refresh's place, and says how they went", () => {
+    const choosing = round("opening");
+    expect(openingNote(choosing.state)).toBe("2 choosing");
+    expect(choosing.data.refresh).toEqual({
+      name: "Opening hands",
+      status: "now",
+      note: "2 choosing",
+    });
+    expect(choosing.data.rogues.map((r) => r.opening)).toEqual(["choosing", "choosing"]);
+
+    const one = round("opening-one-ready");
+    expect(one.data.refresh.note).toBe("1 choosing");
+    expect(one.data.rogues.map((r) => r.opening)).toEqual(["ready", "choosing"]);
+
+    const kept = round("start");
+    expect(kept.data.refresh).toEqual({
+      name: "Opening hands",
+      status: "done",
+      note: "Hands kept",
+    });
+    expect(kept.data.rogues.map((r) => r.opening)).toEqual([null, null]);
   });
 
   it("says nothing for a step still to come", () => {

@@ -28,7 +28,12 @@ function checkCommand(value: unknown, index: number): Command {
     if (typeof value.player !== "string" || typeof value.option !== "string") {
       throw new Error(`${where} needs a player and an option`);
     }
-    return { type: "choose", player: value.player, option: value.option };
+    const { cards } = value;
+    if (cards === undefined) return { type: "choose", player: value.player, option: value.option };
+    if (!Array.isArray(cards) || cards.some((card) => !Number.isInteger(card))) {
+      throw new Error(`${where}'s cards aren't a list of cards`);
+    }
+    return { type: "choose", player: value.player, option: value.option, cards };
   }
   if (value.type === "debug") {
     if (!isObject(value.change) || typeof value.change.op !== "string") {

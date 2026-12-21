@@ -5,6 +5,7 @@ import { canView, type Viewer, viewedRogue } from "./describe.ts";
 /** A game on Spider's turn, past the start-of-round window. */
 function spidersTurn(): Game {
   const game = new Game({ seed: 3, rogues: ["spider", "lydia"] });
+  game.keepHands();
   while (game.state.pending?.kind !== "action") {
     const pass = game.state.pending?.options.find((o) => o.kind === "pass");
     if (!pass) throw new Error("expected a window to pass");
@@ -47,6 +48,7 @@ describe("the rogue on screen", () => {
 
   it("stays on the one shown last while nothing asks or acts for the player", () => {
     const game = new Game({ seed: 3, rogues: ["spider", "lydia", "zara", "falo"] });
+    game.keepHands();
     while (game.state.pending?.kind !== "action") {
       const pass = game.state.pending?.options.find((o) => o.kind === "pass");
       if (!pass) throw new Error("expected a window to pass");

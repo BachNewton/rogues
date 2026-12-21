@@ -212,6 +212,8 @@ export type OptionKind =
   /** The testing rogue rolls the dice, closing the test prompt. */
   | "roll"
   | "choice"
+  /** Replace cards of the opening hand: answered with any number of the cards in `pick`. */
+  | "replace"
   /** Not offered to players: the driver sends it after a debug change so the prompt is rebuilt. */
   | "refresh";
 
@@ -233,6 +235,14 @@ export interface Option {
   ability?: string;
   rogue?: RogueId;
   value?: string;
+  /**
+   * Set on an option that is answered with cards: the ones it may be answered
+   * with. The answer names any number of them, none included (`cards` in the
+   * command), and takes effect all at once.
+   */
+  pick?: Uid[];
+  /** On the answer a rule receives for an option with `pick`: the cards the answer named. */
+  picked?: Uid[];
 }
 
 export interface Prompt {
@@ -240,8 +250,10 @@ export interface Prompt {
    * "action": the active rogue's turn. "window": a chance to react. "choice": a card
    * or rule needs an answer. "test": a skill test waiting for its roll; the testing
    * rogue may add boosts first, and other rogues may respond, until the tester rolls.
+   * "mulligan": the opening hands. Every rogue still deciding may answer, in any
+   * order, each with the cards of their hand to replace.
    */
-  kind: "action" | "window" | "choice" | "test";
+  kind: "action" | "window" | "choice" | "test" | "mulligan";
   /** The rogues who may answer. */
   players: RogueId[];
   message: string;
@@ -256,6 +268,12 @@ export type ThreatStep = "move" | "attack" | "alarm" | "encounters";
 export type GameEvent =
   | { type: "roundStarted"; round: number }
   | { type: "turnStarted"; rogue: RogueId }
+  /**
+   * A rogue settled their opening hand, replacing `count` of its cards (0: they
+   * kept it). The moves that follow are the replacements drawn, then the cards
+   * given up going into the deck.
+   */
+  | { type: "handReplaced"; rogue: RogueId; count: number }
   | { type: "phase"; phase: GameState["phase"] }
   /** The threat phase reached one of its steps. They come in this order, every round. */
   | { type: "threatStep"; step: ThreatStep }
@@ -336,7 +354,8 @@ export interface GameState {
   /** Dice values to use before the RNG, for tests and the debug panel. */
   forcedDice: number[];
   round: number;
-  phase: "setup" | "refresh" | "turns" | "endOfPlayerPhase" | "threat" | "over";
+  /** "openingHands" is how round 1 begins, in place of a Refresh. */
+  phase: "setup" | "openingHands" | "refresh" | "turns" | "endOfPlayerPhase" | "threat" | "over";
   activeRogue: RogueId | null;
   /** Seat order. */
   rogues: RogueState[];

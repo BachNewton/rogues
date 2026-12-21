@@ -135,7 +135,8 @@ browser has nothing to blend while the map moves under them.
 order it happens, so what comes next is always to the right:
 
 - the round's number;
-- **Refresh**;
+- **Refresh**; in round 1 **Opening hands**, which takes its place (see
+  [The opening hands](#the-opening-hands));
 - a step per rogue, in seat order, which is that rogue's frame (see
   [Rogues on screen](#rogues-on-screen));
 - **Phase end**, the end of the player phase;
@@ -146,8 +147,8 @@ order it happens, so what comes next is always to the right:
 
 The step happening now is lit: a light edge on a raised background, and in the
 threat phase its own step is underlined. A finished step is quieter, and says
-what it did where that fits ("Drew a card, +1 gear", "Nothing to resolve"). A
-step still to come is plain. The order of play and where it stands come from
+what it did where that fits ("Drew a card, +1 gear", "2 cards replaced",
+"Nothing to resolve"). A step still to come is plain. The order of play and where it stands come from
 the engine (`roundProgress`, `turnState`, `threatSummary`); what a finished
 step did is read back from the log (`game/round.ts`). Steps keep their widths:
 on a wide screen the strip has room to spare at its right, and with four
@@ -315,6 +316,8 @@ the device that was used last.
 | Zoom | Wheel, + and − | Pinch | Triggers |
 | Play a card, use an item, add a boost | Click it, or drag it where it goes; Enter on it | Tap it, or drag it | A on it |
 | A card's menu (scrap it, or choose between its uses) | Right-click it; F on it | Long press | R3 on it |
+| Mark a card of the opening hand, or unmark it | Click it; Enter on it | Tap it | A on it |
+| Replace the cards marked, or keep the hand | The Replace button (Enter while no card is under the cursor) | Replace button | A on the Replace button |
 | Roll a test | Enter, whatever is focused, or the Roll button | Roll button | A, or the Roll button |
 | Pass a window | The Pass button (Enter while it's focused) | Pass button | A on the Pass button |
 | Put a result away | The Done button, Enter or Backspace | Done button | A or B, or the Done button |
@@ -523,6 +526,8 @@ precedence:
 - **A step the rules played on their own** (see
   [The rules' own steps](#the-rules-own-steps)): what happened, with one
   action, **Continue**, that moves on.
+- **The opening hands** (see [The opening hands](#the-opening-hands)): the
+  question, how many cards are marked, and **Replace**.
 - **A test** (before the roll): who, what and where in small capitals, **Need
   8**, the sum ("2d6 + 2 Dexterity + 1 Good Luck Charm"), an odds bar with "72%
   chance to succeed", and **Roll**, with its key. The cards that can boost the
@@ -534,8 +539,8 @@ precedence:
   sum and odds update.
 - **A window** shows what opened it on stage: the encounter card drawn, with
   its text; the dice of a roll, with the outcome as it stands, outlined
-  ("Failing"); the damage about to land; the move just made; the round
-  starting. Its responses light up where they are, and the box offers only
+  ("Failing"); the damage about to land; the move just made. Its responses
+  light up where they are, and the box offers only
   **Pass**. When another rogue the player holds can respond too, the box names
   them ("Lydia can respond"), and choosing that brings their cards on screen.
   The rogue asked first is on screen (the tester, or the active rogue), and
@@ -579,6 +584,48 @@ happened, has a dashed ring on the map.
 Motion, all short: a boost's row slides in, the dice tumble and land, the roll
 bar fills to the total, and the outcome settles.
 
+### The opening hands
+
+A game opens on the opening hands: round 1's first step, where Refresh is in
+every other round. Each rogue may replace any of the five cards they were
+dealt, once. Every rogue's hand is settled at the same time, each by whoever
+holds that rogue, and the first turn begins when all are.
+
+- **The cards are marked where they are**, in the band's hand. Every card of
+  the hand is lit; clicking one marks it to be replaced, and clicking it again
+  takes the mark off. A marked card sinks back, dimmed, under a round badge
+  with two arrows, and says "Marked: it will be replaced" when hovered or
+  focused. Marks are only marks: nothing is sent until Replace, and nobody
+  else sees them.
+- **The "now" box asks the question**: "Spider's opening hand" in small
+  capitals, **Choose cards to replace**, and under it how ("Click a card to
+  mark it, and again to unmark it."). On stage, the two arrows and the number
+  of cards marked. The engine's line says what will happen ("Replacements are
+  drawn before the cards given up are shuffled into the deck.").
+- **One button answers**, the box's main one: **Replace: 2**, counting the
+  cards marked, and **Keep hand** when none is. There is no other way to
+  settle a hand, and no time limit.
+- **What Replace does is shown**: the marked cards leave the hand for the
+  deck, the deck shakes as it's shuffled, and a card comes from the deck to
+  each place. The new hand is then a step that holds (see
+  [The rules' own steps](#the-rules-own-steps)): "Spider replaced 2 cards",
+  the new cards raised and outlined among the dimmed ones that were kept, and
+  the engine's line on where the others went ("The cards given up are
+  somewhere in the deck's 25 cards."). **Continue** moves on. A hand that was
+  kept has no such step.
+- **Each rogue's frame says where they are**: **Choosing** until their hand is
+  settled, then **Ready**. The strip's step counts those still choosing ("1
+  choosing"), and once all are ready says how it went ("2 cards replaced",
+  "Hands kept").
+- **A player who holds several rogues** settles them one at a time. The box
+  names the others still to do ("Lydia is still choosing"), which brings that
+  hand on screen; once one is settled the next comes on by itself.
+- **A player whose rogues are all ready**, or who is watching, sees who the
+  game is waiting for ("Waiting for Lydia", "The first turn begins once every
+  hand is settled."). Another player's replacement is no step on this screen:
+  their frame turns to Ready and the log says how many cards they replaced,
+  never which.
+
 ### The rules' own steps
 
 Between one decision and the next the rules often do several things on their
@@ -615,6 +662,8 @@ change what they decide:
   **Done**. Every encounter card is shown, whether or not anyone could answer
   it: one that asks nothing still holds, after it has taken effect;
 - the Alarm reaches a threshold, with what that set off;
+- a rogue this player holds replaced cards of their opening hand: the new
+  cards stand out in the hand (see [The opening hands](#the-opening-hands));
 - anything else that isn't on the passing list: damage, a death, locks.
 
 The engine says where each step ends and what happened in it (see

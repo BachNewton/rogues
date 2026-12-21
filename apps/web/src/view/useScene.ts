@@ -22,6 +22,7 @@ export function useScene(): Scene {
         viewRogue: s.viewRogue,
         shownRogue: s.shownRogue,
         handOver: s.handOver,
+        marked: s.marked,
         refusal: s.refusal,
         dragging: s.dragging,
         logOpen: s.logOpen,

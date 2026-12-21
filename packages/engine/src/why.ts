@@ -135,6 +135,8 @@ export function promptNote(state: GameState): string | null {
       return trigger?.kind === "beforeTest" ? stakes(state, trigger.test) : null;
     case "window":
       return trigger ? windowNote(state, trigger) : null;
+    case "mulligan":
+      return "Replacements are drawn before the cards given up are shuffled into the deck.";
     default:
       return null;
   }
@@ -148,6 +150,13 @@ export function promptNote(state: GameState): string | null {
 export function stepNote(state: GameState, events: readonly GameEvent[]): string | null {
   const last = <T extends GameEvent["type"]>(type: T) =>
     events.findLast((e): e is Extract<GameEvent, { type: T }> => e.type === type);
+
+  const replaced = last("handReplaced");
+  if (replaced) {
+    const deck = state.rogues.find((r) => r.id === replaced.rogue)?.deck.length ?? 0;
+    const gone = replaced.count === 1 ? "The card given up is" : "The cards given up are";
+    return `${gone} somewhere in the deck's ${deck} cards.`;
+  }
 
   const damage = last("damage");
   if (damage) {

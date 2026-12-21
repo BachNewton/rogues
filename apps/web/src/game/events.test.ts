@@ -12,6 +12,7 @@ function linesFor(game: Game, act: () => void): (string | null)[] {
 describe("log lines", () => {
   it("says an enemy appeared, from the move that put it on the map", () => {
     const game = new Game({ seed: 3, rogues: ["spider", "lydia"] });
+    game.keepHands();
     const lines = linesFor(game, () =>
       game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
     );
@@ -20,6 +21,7 @@ describe("log lines", () => {
 
   it("says nothing for a card's other moves: the opening deal, draws and discards", () => {
     const game = new Game({ seed: 3, rogues: ["spider", "lydia"] });
+    game.keepHands();
     const moves = game.state.log.filter(
       (e): e is Extract<GameEvent, { type: "cardMoved" }> => e.type === "cardMoved",
     );

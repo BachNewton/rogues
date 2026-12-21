@@ -1,5 +1,5 @@
 import { Game } from "@rogues/engine";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { showGame, useGame } from "../game/store.ts";
 import { useUi } from "../ui/store.ts";
@@ -7,7 +7,7 @@ import { dispatch } from "./intents.ts";
 
 // The online link, which the game menu's items reach, listens for the browser's network events as it loads.
 vi.hoisted(() => {
-  const listens = { addEventListener() {} };
+  const listens = { addEventListener() {}, querySelector: () => null };
   vi.stubGlobal("window", listens);
   vi.stubGlobal("document", listens);
 });
@@ -176,6 +176,7 @@ describe("a step the rules played, on screen", () => {
     const example = findExample("Now", "step-encounter");
     if (!example) throw new Error("No example");
     const game = new Game(example.setup);
+    game.keepHands();
     showGame(game, null);
     useGame.setState({ source: "replay" });
     for (const id of ["endTurn", "endTurn"]) {
@@ -221,5 +222,67 @@ describe("a step the rules played, on screen", () => {
     dispatch({ type: "confirm" });
     expect(useUi.getState().menu).toEqual({ kind: "cell", cell: "B1" });
     vi.useRealTimers();
+  });
+});
+
+describe("an opening hand", () => {
+  let later = 0;
+  const hand = () => useGame.getState().state.rogues[0]?.hand ?? [];
+  const spider = () => useGame.getState().game.state.rogues[0];
+
+  beforeEach(() => {
+    // Well clear of any step an earlier test moved on from: a press just after one answers nothing.
+    later += 60_000;
+    vi.useFakeTimers({ now: Date.now() + later });
+    show("opening");
+    useUi.setState({ menu: null, marked: [], menuIndex: 0, cursor: { zone: "hand", index: 1 } });
+    useUi.setState({ cursorVisible: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("marks the card under the cursor on confirm, and unmarks it on the next, sending nothing", () => {
+    const [, second] = hand();
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().marked).toEqual([second]);
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().marked).toEqual([]);
+    expect(useGame.getState().game.commands).toHaveLength(0);
+  });
+
+  it("is replaced by the box's button with the cards marked, which then come off, and the new hand holds until moved on from", () => {
+    const [first, second] = hand();
+    dispatch({ type: "confirm" });
+    dispatch({ type: "hand", delta: -1 });
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().marked).toEqual([second, first]);
+    // Back leaves the cards for the box's button.
+    dispatch({ type: "back" });
+    dispatch({ type: "confirm" });
+    expect(useGame.getState().game.commands).toEqual([
+      { type: "choose", player: "spider", option: "replace", cards: [first, second] },
+    ]);
+    expect(useUi.getState().marked).toEqual([]);
+    expect(spider()?.hand).not.toContain(first);
+    expect(spider()?.deck).toContain(second);
+    // Spider's new hand is a step of its own, on screen until the player has seen it.
+    const { step, state } = useGame.getState();
+    expect(step?.hold).toBe(true);
+    expect(step?.events[0]).toEqual({ type: "handReplaced", rogue: "spider", count: 2 });
+    expect(state.pending).toBeNull();
+    dispatch({ type: "confirm" });
+    expect(useGame.getState().step).toBeNull();
+    expect(useGame.getState().state.pending?.players).toEqual(["lydia"]);
+  });
+
+  it("is kept by the button with nothing marked, with no step to move on from", () => {
+    dispatch({ type: "back" });
+    dispatch({ type: "confirm" });
+    expect(useGame.getState().game.commands).toEqual([
+      { type: "choose", player: "spider", option: "replace", cards: [] },
+    ]);
+    expect(useGame.getState().step).toBeNull();
+    expect(useGame.getState().state.pending?.players).toEqual(["lydia"]);
   });
 });

@@ -10,7 +10,7 @@ import {
 } from "./menuModel.ts";
 
 function start() {
-  return new Game({
+  const game = new Game({
     seed: 3,
     rogues: ["spider", "lydia"],
     arrange: {
@@ -18,6 +18,8 @@ function start() {
       pools: { cells: ["barlos-cell", "holding-cells"] },
     },
   });
+  game.keepHands();
+  return game;
 }
 
 const BOTH = ["spider", "lydia"];
@@ -100,6 +102,7 @@ describe("the now box's buttons", () => {
 describe("a rogue's own ability", () => {
   it("is chosen on Falo's sheet, then the card to discard is chosen on the card", () => {
     const game = new Game({ seed: 3, rogues: ["falo", "lydia"] });
+    game.keepHands();
     const lock = game.state.pending?.options.find((o) => o.kind === "pickLock");
     if (!lock) throw new Error("no lock to pick");
     game.choose("falo", lock.id);

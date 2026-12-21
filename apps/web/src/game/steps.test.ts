@@ -1,7 +1,7 @@
 import { Game, toReplay } from "@rogues/engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
-import { PLAYBACK_GUARD_MS, stepCell, stepKind } from "./steps.ts";
+import { PLAYBACK_GUARD_MS, stepCell, stepHolds, stepIsFor, stepKind } from "./steps.ts";
 import { showCommand, sincePlayback, useGame } from "./store.ts";
 
 function step(name: string) {
@@ -57,6 +57,7 @@ describe("playing the rules' own steps back", () => {
         encounters: ["heightened-security", "imperial-guard"],
       },
     });
+    game.keepHands();
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" });
     useGame.getState().loadReplay(toReplay(game));
   }
@@ -160,5 +161,19 @@ describe("playing the rules' own steps back", () => {
     // On a turn, nothing follows the roll: the result is the game as it stands.
     expect(useGame.getState().step).toBeNull();
     expect(useGame.getState().lastResult?.result.success).toBe(true);
+  });
+});
+
+describe("whose step it is", () => {
+  it("shows a rogue's new opening hand only to whoever holds that rogue", () => {
+    const replaced = [{ type: "handReplaced", rogue: "spider", count: 2 } as const];
+    expect(stepIsFor(replaced, ["spider", "lydia"])).toBe(true);
+    expect(stepIsFor(replaced, ["lydia"])).toBe(false);
+    expect(stepIsFor(replaced, [])).toBe(false);
+    expect(stepHolds(replaced)).toBe(true);
+  });
+
+  it("shows every other step to everyone, a player watching included", () => {
+    expect(stepIsFor([{ type: "roundStarted", round: 2 }], [])).toBe(true);
   });
 });

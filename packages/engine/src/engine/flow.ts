@@ -1,10 +1,15 @@
-/** The shape of a game: rounds of refresh, player turns, the end of the player phase and the threat phase, until it ends. */
+/**
+ * The shape of a game: rounds of refresh, player turns, the end of the player
+ * phase and the threat phase, until it ends. Round 1 has no refresh: it begins
+ * with the opening hands.
+ */
 import { getScenario } from "../content/registry.ts";
 import type { GameState, RogueState } from "../types.ts";
 import { performTurnOption, turnOptions } from "./actions.ts";
 import { drawCards, gainGear, raiseAlarm, unhide } from "./effects.ts";
 import { drawEncounter } from "./encounters.ts";
 import { enemiesMoveAndAttack } from "./enemies.ts";
+import { openingHands } from "./openingHands.ts";
 import type { Gen } from "./prompt.ts";
 import { activeRogues, beat, dangerDefOf, defOf, isOver, log, rogueDef } from "./state.ts";
 import { openWindow } from "./windows.ts";
@@ -21,8 +26,10 @@ function* playRound(state: GameState): Gen {
   state.round++;
   log(state, { type: "roundStarted", round: state.round });
 
-  // Refresh
-  setPhase(state, "refresh");
+  // Refresh; in round 1, the opening hands in its place
+  const opening = state.round === 1;
+  setPhase(state, opening ? "openingHands" : "refresh");
+  if (opening) yield* openingHands(state);
   state.roundTestBonus = 0;
   for (const rogue of activeRogues(state)) {
     unhide(state, rogue);
@@ -30,14 +37,16 @@ function* playRound(state: GameState): Gen {
     rogue.usedThisRound = [];
   }
   yield* openWindow(state, { kind: "startOfRound" });
-  for (const rogue of activeRogues(state)) {
-    yield* drawCards(state, rogue, 1);
-    if (rogue.status !== "active") continue;
-    gainGear(state, rogue, 1);
-    for (const item of rogue.inPlay) item.exhausted = false;
+  if (!opening) {
+    for (const rogue of activeRogues(state)) {
+      yield* drawCards(state, rogue, 1);
+      if (rogue.status !== "active") continue;
+      gainGear(state, rogue, 1);
+      for (const item of rogue.inPlay) item.exhausted = false;
+    }
+    if (isOver(state)) return;
+    beat(state, from);
   }
-  if (isOver(state)) return;
-  beat(state, from);
 
   // Player turns, in seat order
   setPhase(state, "turns");

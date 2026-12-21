@@ -22,6 +22,7 @@ export type SceneUi = Pick<
   | "viewRogue"
   | "shownRogue"
   | "handOver"
+  | "marked"
   | "refusal"
   | "dragging"
   | "logOpen"
@@ -69,6 +70,7 @@ export const RESTING_UI: SceneUi = {
   viewRogue: null,
   shownRogue: null,
   handOver: null,
+  marked: [],
   refusal: null,
   dragging: null,
   logOpen: false,

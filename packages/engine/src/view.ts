@@ -39,7 +39,8 @@ export function seesMove(move: { from: Zone; to: Zone }, viewer: RogueId): boole
  * hands, set-aside cards, the face-up side of unrevealed locations, and the
  * card in every logged move the viewer saw face down. Another rogue's options
  * in a pending prompt that name a card are removed too, since they'd show
- * what's in that rogue's hand.
+ * what's in that rogue's hand, and the cards another rogue's option may be
+ * answered with are hidden.
  *
  * The viewer's own deck holds its cards in `deckContents` order, not the order
  * they will be drawn in.
@@ -63,6 +64,9 @@ export function viewFor(state: GameState, player: RogueId): GameState {
     view.pending.options = view.pending.options.filter(
       (o) => o.player === player || o.card === undefined,
     );
+    for (const option of view.pending.options) {
+      if (option.player !== player && option.pick) option.pick = option.pick.map(() => HIDDEN_CARD);
+    }
   }
   for (const location of view.locations) {
     if (!location.revealed) location.front = "";

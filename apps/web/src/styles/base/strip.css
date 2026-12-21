@@ -267,6 +267,13 @@ button.r-round {
   font-size: 14px;
   color: var(--r-muted);
 }
+/* The opening hands: whether this rogue is still choosing cards to replace, or has settled their hand. */
+.r-frame-turn > .r-frame-opening {
+  font-weight: 600;
+}
+.r-frame-turn > .r-frame-opening[data-opening="ready"] {
+  color: var(--r-muted);
+}
 .r-frame[data-low="true"] .r-frame-heart,
 .r-rogue-peek[data-low="true"] .r-frame-heart {
   color: var(--r-danger);

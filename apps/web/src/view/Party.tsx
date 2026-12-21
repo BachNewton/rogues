@@ -5,6 +5,7 @@
  * `partyData` derives from a scene.
  */
 import {
+  type GameState,
   getCardDef,
   injuriesOf,
   type RogueId,
@@ -33,6 +34,11 @@ export interface PartyMember extends RogueBadge {
   injuries: string[];
   withBarlo: boolean;
   turn: TurnState;
+  /**
+   * While the opening hands are being settled: whether this rogue is still
+   * choosing cards to replace, or has settled theirs. Null at any other time.
+   */
+  opening: "choosing" | "ready" | null;
   actionsLeft: number;
   /** This rogue's hand and cards in play are on screen. */
   viewing: boolean;
@@ -63,9 +69,16 @@ function seatOf(
   return { you: mine && !alone, players, vacant: !mine && players.length === 0 };
 }
 
+/** The rogues who have settled their opening hand, while the opening hands are what the round is at; null at any other time. */
+function settledHands(state: GameState): Set<RogueId> | null {
+  if (state.phase !== "openingHands") return null;
+  return new Set(state.log.flatMap((e) => (e.type === "handReplaced" ? [e.rogue] : [])));
+}
+
 /** Every rogue, in seat order. */
 export function partyData(scene: Scene, viewed: RogueId | null): PartyMember[] {
   const { state } = scene;
+  const settled = settledHands(state);
   return state.rogues.map((r) => ({
     ...rogueBadge(r),
     status: r.status,
@@ -79,6 +92,7 @@ export function partyData(scene: Scene, viewed: RogueId | null): PartyMember[] {
     }),
     withBarlo: r.withBarlo,
     turn: turnState(state, r.id),
+    opening: settled === null ? null : settled.has(r.id) ? "ready" : "choosing",
     actionsLeft: r.actionsLeft,
     viewing: r.id === viewed,
     arriving: scene.ui.handOver?.to === r.id,
@@ -93,8 +107,10 @@ function describe(m: PartyMember): string {
   if (m.status === "dead") bits.push("dead");
   else if (m.status === "escaped") bits.push("escaped");
   else {
-    if (m.turn === "acting") bits.push(`acting, ${m.actionsLeft} of ${ACTIONS} actions left`);
-    else bits.push(m.turn === "done" ? "turn done" : "waiting");
+    if (m.opening) bits.push(OPENING[m.opening].said);
+    else if (m.turn === "acting") {
+      bits.push(`acting, ${m.actionsLeft} of ${ACTIONS} actions left`);
+    } else bits.push(m.turn === "done" ? "turn done" : "waiting");
     bits.push(`${m.health} of ${m.maxHealth} health`, `${m.gear} gear`);
     if (m.hidden) bits.push("hidden");
     bits.push(...m.injuries);
@@ -131,6 +147,12 @@ export function VitalsView({ m }: { m: Pick<PartyMember, "health" | "maxHealth" 
     </>
   );
 }
+/** What a frame says of a rogue's opening hand: on the frame, and in full. */
+const OPENING = {
+  choosing: { label: "Choosing", said: "choosing cards to replace" },
+  ready: { label: "Ready", said: "opening hand settled" },
+} as const;
+
 /** What an open seat's frame says in full. */
 const OPEN_SEAT = "no player: nobody can act for them until someone takes this seat";
 
@@ -218,6 +240,11 @@ export function FrameView({
           <VitalsView m={m} />
         )}
         <span className="r-frame-turn">
+          {m.opening && (
+            <span className="r-frame-opening" data-opening={m.opening}>
+              {OPENING[m.opening].label}
+            </span>
+          )}
           {m.turn === "acting" && (
             <span title={`Acting: ${m.actionsLeft} of ${ACTIONS} actions left`}>
               {Array.from({ length: ACTIONS }, (_, i) => (

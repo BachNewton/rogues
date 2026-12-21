@@ -25,6 +25,22 @@ function phaseEvents(state: GameState, phase: GameState["phase"]): GameEvent[] {
   return to < 0 ? rest : rest.slice(0, to);
 }
 
+/**
+ * What the opening hands came to, once every rogue has settled theirs: "3
+ * cards replaced", "Hands kept". While some are still choosing, how many.
+ */
+export function openingNote(state: GameState): string | null {
+  const settled = phaseEvents(state, "openingHands").filter((e) => e.type === "handReplaced");
+  const rogues = state.rogues.filter((r) => r.status === "active").length;
+  if (state.phase === "openingHands" && settled.length < rogues) {
+    return `${rogues - settled.length} choosing`;
+  }
+  if (settled.length === 0) return null;
+  const replaced = settled.reduce((sum, e) => sum + (e.type === "handReplaced" ? e.count : 0), 0);
+  if (replaced === 0) return settled.length === 1 ? "Hand kept" : "Hands kept";
+  return `${replaced} card${replaced === 1 ? "" : "s"} replaced`;
+}
+
 /** What Refresh did: "Drew a card, +1 gear". Null when it did nothing. */
 export function refreshNote(state: GameState): string | null {
   const events = phaseEvents(state, "refresh");

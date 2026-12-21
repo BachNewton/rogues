@@ -7,7 +7,14 @@
 import { describe, expect, it } from "vitest";
 import { cardStates } from "./cardStates.ts";
 import { Game } from "./game.ts";
-import { checkMoves, exitBotChoice, misplacedCard, randomOption, randomSource } from "./testing.ts";
+import {
+  answer,
+  checkMoves,
+  exitBotChoice,
+  misplacedCard,
+  randomOption,
+  randomSource,
+} from "./testing.ts";
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => i + 1);
 /** The rogues each batch of games is played with, in seat order. */
@@ -29,8 +36,7 @@ function playRandomGame(seed: number, rogues: string[]): Game {
   for (let step = 0; step < MAX_STEPS && !game.over; step++) {
     const prompt = game.state.pending;
     if (!prompt) break;
-    const option = randomOption(prompt, random);
-    game.choose(option.player, option.id);
+    answer(game, randomOption(prompt, random), random);
 
     if (step % 25 === 0) {
       checkCards(game, seed);
@@ -91,8 +97,7 @@ function playToExit(seed: number, rogues: string[]): Game {
   for (let step = 0; step < MAX_STEPS && !game.over; step++) {
     const prompt = game.state.pending;
     if (!prompt) break;
-    const option = exitBotChoice(game, prompt);
-    game.choose(option.player, option.id);
+    answer(game, exitBotChoice(game, prompt));
   }
   checkCards(game, seed);
   return game;

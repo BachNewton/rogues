@@ -17,8 +17,9 @@ import {
   type Uid,
 } from "@rogues/engine";
 import { reasonLine, statesByCard } from "../game/cardStatus.ts";
-import { choiceFor, sheetOption } from "../ui/menuModel.ts";
+import { choiceFor, markOption, sheetOption } from "../ui/menuModel.ts";
 import { CardFace, Peek, type Refusal, RefusalNote } from "./Card.tsx";
+import { Glyph } from "./Glyph.tsx";
 import { type PilesData, PilesView, pilesData } from "./Pile.tsx";
 import { type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
@@ -28,7 +29,11 @@ export interface CardLook {
   uid: Uid;
   defId: string;
   name: string;
-  /** From the engine's card states; ready too when the pending choice picks it. Undefined for a card with no state. */
+  /**
+   * From the engine's card states; ready too when the pending choice picks it,
+   * or when it can be marked (a card of an opening hand). Undefined for a card
+   * with no state.
+   */
   state: CardStatus["status"] | undefined;
   /** The card's reason line, its description for screen readers. */
   description: string | undefined;
@@ -45,6 +50,13 @@ export interface CardLook {
 export interface HandCard extends CardLook {
   /** It's being dragged. */
   lifted: boolean;
+  /**
+   * For a card of an opening hand still to be settled: whether it's marked to
+   * be replaced. Null for any other card.
+   */
+  marked: boolean | null;
+  /** It just came into the hand, in the step on screen: a replacement for a card given up. */
+  fresh: boolean;
 }
 
 export interface InPlayCard extends CardLook {
@@ -96,13 +108,16 @@ function cardLook(
 ): CardLook {
   const card = states.get(uid);
   const defId = state.cards[uid]?.defId ?? "";
+  // A card that can be marked says that, not why it can't be played yet.
+  const marking = markOption(state, uid) !== null;
+  const mark = ui.marked.includes(uid) ? MARKED : UNMARKED;
   return {
     uid,
     defId,
     name: defId ? getCardDef(defId).name : "",
-    state: choiceFor(state, uid) ? "ready" : card?.status,
-    description: card ? reasonLine(card, ui.detailMode) : undefined,
-    note: noteFor(card, ui.detailMode),
+    state: choiceFor(state, uid) || marking ? "ready" : card?.status,
+    description: marking ? mark : card ? reasonLine(card, ui.detailMode) : undefined,
+    note: marking ? (ui.marked.includes(uid) ? mark : null) : noteFor(card, ui.detailMode),
     selected: ui.menu?.kind === "card" && ui.menu.uid === uid,
     cursor:
       ui.cursorVisible &&
@@ -113,9 +128,25 @@ function cardLook(
   };
 }
 
+/** What a card of an opening hand says of itself, marked and not. */
+const MARKED = "Marked: it will be replaced";
+const UNMARKED = "Click to mark it to be replaced";
+
+/** The cards a step brought into a hand: the replacements for cards given up. */
+function drawnIn(scene: Scene): Set<Uid> {
+  const events = scene.step?.events ?? [];
+  if (!events.some((e) => e.type === "handReplaced")) return new Set();
+  return new Set(
+    events.flatMap((e) =>
+      e.type === "cardMoved" && e.from.kind === "deck" && e.to.kind === "hand" ? [e.card] : [],
+    ),
+  );
+}
+
 /** A rogue's cards in play and in hand; `lifted` is the card being dragged, if one is. */
 export function rowData(scene: Scene, rogue: RogueState, lifted: Uid | null = null): RowData {
   const { state, ui } = scene;
+  const fresh = drawnIn(scene);
   const states = statesByCard(state, rogue.id);
   const def = getRogueDef(rogue.defId);
   return {
@@ -136,6 +167,8 @@ export function rowData(scene: Scene, rogue: RogueState, lifted: Uid | null = nu
     hand: rogue.hand.map((uid, i) => ({
       ...cardLook(scene, states, uid, "hand", i),
       lifted: lifted === uid,
+      marked: markOption(state, uid) ? ui.marked.includes(uid) : null,
+      fresh: fresh.has(uid),
     })),
   };
 }
@@ -280,11 +313,19 @@ export function RowView({
               data-lifted={card.lifted}
               data-selected={card.selected}
               data-cursor={card.cursor}
+              data-marked={card.marked ?? undefined}
+              data-fresh={card.fresh || undefined}
               aria-label={card.name}
               aria-description={card.description}
+              aria-pressed={card.marked ?? undefined}
               {...handEvents?.(card.uid)}
             >
               <CardFace defId={card.defId} size="hand" />
+              {card.marked && (
+                <span className="r-card-mark" aria-hidden="true">
+                  <Glyph name="swap" />
+                </span>
+              )}
               <Peek defId={card.defId} note={card.note} />
               <RefusalNote refusal={card.refusal} />
             </button>

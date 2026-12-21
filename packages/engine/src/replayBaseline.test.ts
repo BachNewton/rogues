@@ -13,6 +13,7 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "./game.ts";
 import {
+  answer,
   endTurn,
   exitBotChoice,
   fingerprint,
@@ -54,8 +55,8 @@ function play(bot: (typeof BOTS)[number], rogues: string[], seed: number): Playe
   for (let step = 0; step < MAX_STEPS && !game.over; step++) {
     const prompt = game.state.pending;
     if (!prompt) break;
-    const option = bot === "random" ? randomOption(prompt, random) : exitBotChoice(game, prompt);
-    game.choose(option.player, option.id);
+    if (bot === "random") answer(game, randomOption(prompt, random), random);
+    else answer(game, exitBotChoice(game, prompt));
     if (game.commands.length % EVERY === 0) states.push(stateFingerprint(game.state));
   }
   return {
@@ -105,8 +106,7 @@ describe("replay baseline: debug commands", () => {
     for (let step = 0; step < 400 && !game.over; step++) {
       const prompt = game.state.pending;
       if (!prompt) break;
-      const option = randomOption(prompt, random);
-      game.choose(option.player, option.id);
+      answer(game, randomOption(prompt, random), random);
       if (step % EVERY === 0) states.push(stateFingerprint(game.state));
     }
     expect({

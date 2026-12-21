@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { activeCells, cardOptions, cellOptions, generalOptions } from "./options.ts";
 
 function start() {
-  return new Game({
+  const game = new Game({
     seed: 3,
     rogues: ["spider", "lydia"],
     arrange: {
@@ -20,6 +20,8 @@ function start() {
       pools: { cells: ["barlos-cell", "holding-cells"] },
     },
   });
+  game.keepHands();
+  return game;
 }
 
 describe("option grouping", () => {

@@ -6,7 +6,7 @@
  * whatever the system's reduce-motion setting.
  */
 
-const FLY_MS = 220;
+export const FLY_MS = 220;
 
 /**
  * A place a flying copy can land, found by selector once the change has rendered.
@@ -179,4 +179,18 @@ export function arriveFrom(
     .finished.then(land, land);
   // A page that isn't being painted may never finish the animation: the target still appears.
   setTimeout(land, MOVE_MS + 200);
+}
+
+/** A pile being shuffled: it shakes from side to side, once whatever is flying to it (`after` of them, in milliseconds) has landed. */
+export function riffle(pile: Element | null | undefined, after = 0): void {
+  pile?.animate(
+    [
+      { transform: "none" },
+      { transform: "translateX(-5px) rotate(-4deg)" },
+      { transform: "translateX(5px) rotate(4deg)" },
+      { transform: "translateX(-3px) rotate(-2deg)" },
+      { transform: "none" },
+    ],
+    { duration: 420, delay: after, easing: "ease-in-out" },
+  );
 }

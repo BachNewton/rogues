@@ -49,6 +49,8 @@ export interface Example {
    * then. Unset, the game as the steps left it.
    */
   step?: StepKind;
+  /** Starts at the opening hands, for the steps to settle. Unset, every rogue has kept theirs and the first turn has begun. */
+  opening?: boolean;
 }
 
 // ── Running an example ───────────────────────────────────────────────────────
@@ -56,6 +58,7 @@ export interface Example {
 /** Runs an example's steps through the engine, as the game store would, into a scene. Throws at a refused step. */
 export function runExample(example: Example): { game: Game; scene: Scene } {
   const game = new Game(example.setup);
+  if (!example.opening) game.keepHands();
   game.record = true;
   let lastResult: LastResult | null = null;
   let from = 0;
@@ -192,12 +195,30 @@ const ability =
   (game) =>
     pendingOption(game, player, "use their ability", (o) => o.kind === "rogueAbility");
 
+/** Settles a rogue's opening hand, replacing these cards of it (none: they keep it). */
+const replace =
+  (player: RogueId, ...defIds: string[]): Step =>
+  (game) => ({
+    type: "choose",
+    player,
+    option: "replace",
+    cards: defIds.map((defId) => uidOf(game, player, defId, "hand")),
+  });
+
+/** These cards of a rogue's opening hand, marked to be replaced. */
+function marks(rogue: RogueId, ...defIds: string[]) {
+  return (state: GameState): Partial<SceneUi> => {
+    const hand = state.rogues.find((r) => r.id === rogue)?.hand ?? [];
+    return { marked: hand.filter((uid) => defIds.includes(state.cards[uid]?.defId ?? "")) };
+  };
+}
+
 const give = (rogue: RogueId, ...defIds: string[]): Step[] =>
   defIds.map((defId) => debug({ op: "giveCard", rogue, defId }));
 
 // ── Setups ───────────────────────────────────────────────────────────────────
 
-/** Opening hands (and the first refresh's draws) with no Fast cards, so no window opens unasked. */
+/** Opening hands (and the draws after them) with no Fast cards, so no window opens unasked. */
 const QUIET_DECKS: Record<string, string[]> = {
   spider: [
     "crowbar",
@@ -571,14 +592,22 @@ const ROOM: Example[] = [
     name: "choice-target",
     about: 'Smash in the Door: "Smash which door?" picks this room',
     setup: quiet(),
-    steps: [debug({ op: "setLocks", cell: "B2", locks: 2 }), play("spider", "smash-in-the-door")],
+    steps: [
+      ...give("spider", "smash-in-the-door"),
+      debug({ op: "setLocks", cell: "B2", locks: 2 }),
+      play("spider", "smash-in-the-door"),
+    ],
     cell: "B2",
   },
   {
     name: "choice-target-focused",
     about: "The same, with the keyboard cursor on this room's answer",
     setup: quiet(),
-    steps: [debug({ op: "setLocks", cell: "B2", locks: 2 }), play("spider", "smash-in-the-door")],
+    steps: [
+      ...give("spider", "smash-in-the-door"),
+      debug({ op: "setLocks", cell: "B2", locks: 2 }),
+      play("spider", "smash-in-the-door"),
+    ],
     ui: (state) => ({
       menuIndex: state.pending?.options.findIndex((o) => o.cell === "B2") ?? 0,
       cursorVisible: true,
@@ -612,6 +641,44 @@ const ROOM: Example[] = [
 // ── The "now" box ────────────────────────────────────────────────────────────
 
 const NOW: Example[] = [
+  {
+    name: "opening",
+    about: "The opening hands: Spider's, with nothing marked, so the button keeps the hand",
+    setup: quiet(),
+    steps: [],
+    opening: true,
+  },
+  {
+    name: "opening-marked",
+    about: "The opening hands: two of Spider's cards marked to be replaced",
+    setup: quiet(),
+    steps: [],
+    opening: true,
+    ui: marks("spider", "shiv", "hidden-cache"),
+  },
+  {
+    name: "opening-other-hand",
+    about: "The opening hands, holding both rogues: Spider's is settled, Lydia's is next",
+    setup: quiet(),
+    steps: [replace("spider")],
+    opening: true,
+  },
+  {
+    name: "opening-waiting",
+    about: "The opening hands, settled by this player (Lydia): waiting for Spider's",
+    setup: quiet(),
+    steps: [replace("lydia", "shiv")],
+    opening: true,
+    online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
+  },
+  {
+    name: "step-hand-replaced",
+    about: "A step that holds: Spider's two replacements are in, the cards given up shuffled away",
+    setup: quiet(),
+    steps: [replace("spider", "shiv", "hidden-cache")],
+    opening: true,
+    step: "handReplaced",
+  },
   {
     name: "turn",
     about: "Nothing waiting: Spider's turn, with End turn",
@@ -962,6 +1029,29 @@ const NOW: Example[] = [
 
 const BAND: Example[] = [
   {
+    name: "opening",
+    about: "Spider's opening hand: every card can be marked",
+    setup: quiet(),
+    steps: [],
+    opening: true,
+  },
+  {
+    name: "opening-marked",
+    about: "Spider's opening hand with two cards marked to be replaced",
+    setup: quiet(),
+    steps: [],
+    opening: true,
+    ui: marks("spider", "shiv", "hidden-cache"),
+  },
+  {
+    name: "opening-replaced",
+    about: "Spider's hand after replacing two cards: the new ones outlined",
+    setup: quiet(),
+    steps: [replace("spider", "shiv", "hidden-cache")],
+    opening: true,
+    step: "handReplaced",
+  },
+  {
     name: "ready",
     about: "Spider's opening hand on his turn: every card ready",
     setup: quiet(),
@@ -1283,7 +1373,28 @@ const LOG: Example[] = [
 ];
 
 const ROUND: Example[] = [
+  {
+    name: "opening",
+    about: "Round 1 begins with the opening hands: both rogues choosing",
+    setup: quiet(),
+    steps: [],
+    opening: true,
+  },
+  {
+    name: "opening-one-ready",
+    about: "The opening hands: Spider has settled theirs, Lydia is still choosing",
+    setup: quiet(),
+    steps: [replace("spider", "shiv")],
+    opening: true,
+    online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
+  },
   { name: "start", about: "Round 1, Spider's turn, Alarm 0", setup: quiet(), steps: [] },
+  {
+    name: "round-two",
+    about: "Round 2, after its Refresh",
+    setup: quiet({ encounters: ["heightened-security", "heightened-security"] }),
+    steps: [...endRound(["spider", "lydia"])],
+  },
   {
     name: "alarm-rising",
     about: "Alarm 7, and a guard two rooms away",

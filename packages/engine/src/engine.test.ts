@@ -38,14 +38,14 @@ import type { GameEvent } from "./types.ts";
 import { HIDDEN_CARD, seesMove, viewFor } from "./view.ts";
 
 describe("setup", () => {
-  it("deals 30-card decks, opening hands and gear, then refreshes into round 1", () => {
+  it("deals 30-card decks, opening hands and gear, and starts round 1 with no Refresh", () => {
     const game = newGame();
     for (const id of ["spider", "lydia"]) {
       const r = rogue(game, id);
       expect(r.deck.length + r.hand.length).toBe(30);
-      // 5 opening cards + the round 1 refresh draw; 5 gear + 1.
-      expect(r.hand).toHaveLength(6);
-      expect(r.gear).toBe(6);
+      // Round 1 has no Refresh: no draw, no gear.
+      expect(r.hand).toHaveLength(5);
+      expect(r.gear).toBe(5);
       expect(r.location).toBe("B1");
     }
     expect(game.state.round).toBe(1);
@@ -97,8 +97,8 @@ describe("setup", () => {
       const r = rogue(game, id);
       expect(r.health).toBe(health);
       expect(r.maxHealth).toBe(health);
-      expect(r.hand).toHaveLength(6);
-      expect(r.gear).toBe(6);
+      expect(r.hand).toHaveLength(5);
+      expect(r.gear).toBe(5);
       expect(r.location).toBe("B1");
     }
     expect(locks(game, "B1")).toBe(4);
@@ -205,9 +205,9 @@ describe("skill tests and basic actions", () => {
     const game = newGame();
     const shiv = inHand(game, "spider", "shiv");
     game.choose("spider", `scrap:${shiv}`);
-    expect(rogue(game, "spider").gear).toBe(8);
+    expect(rogue(game, "spider").gear).toBe(7);
     game.choose("spider", "draw");
-    expect(rogue(game, "spider").hand).toHaveLength(6);
+    expect(rogue(game, "spider").hand).toHaveLength(5);
     expect(rogue(game, "spider").actionsLeft).toBe(2);
   });
 
@@ -223,7 +223,7 @@ describe("skill tests and basic actions", () => {
     game.choose("spider", `play:${inHand(game, "spider", "lockpicks")}`);
     const lockpicks = rogue(game, "spider").inPlay[0];
     expect(lockpicks?.usesLeft).toBe(4);
-    expect(rogue(game, "spider").gear).toBe(4);
+    expect(rogue(game, "spider").gear).toBe(3);
     game.debug({ op: "forceDice", values: [2, 2] }); // 4 + Dex 2 + 2 = 8
     game.choose("spider", `ability:${lockpicks?.uid}:pick`);
     expect(optionIds(game)).toEqual(["choice:B1", "choice:B2"]);
@@ -237,12 +237,13 @@ describe("skill tests and basic actions", () => {
 describe("rogue abilities", () => {
   it("Spider: the first event each round costs 1 less", () => {
     const game = newGame();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "smash-in-the-door" });
     game.debug({ op: "setLocks", cell: "B2", locks: 2 });
     game.choose("spider", `play:${inHand(game, "spider", "hidden-cache")}`); // costs 0
-    expect(rogue(game, "spider").gear).toBe(10);
+    expect(rogue(game, "spider").gear).toBe(9);
     game.choose("spider", `play:${inHand(game, "spider", "smash-in-the-door")}`); // full 4
     game.choose("spider", "choice:B2");
-    expect(rogue(game, "spider").gear).toBe(6);
+    expect(rogue(game, "spider").gear).toBe(5);
     expect(locks(game, "B2")).toBe(0);
   });
 
@@ -372,16 +373,18 @@ describe("rogue abilities", () => {
 describe("Smash in the Door", () => {
   it("removes two locks from your own location", () => {
     const game = newGame();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "smash-in-the-door" });
     game.debug({ op: "setLocks", cell: "B2", locks: 2 });
     game.choose("spider", `play:${inHand(game, "spider", "smash-in-the-door")}`);
     expect(optionIds(game)).toEqual(["choice:B1", "choice:B2"]);
     game.choose("spider", "choice:B1");
     expect(locks(game, "B1")).toBe(2); // Cell Block A, 2P: 4 - 2
-    expect(rogue(game, "spider").gear).toBe(3); // Spider's discount: 4 - 1
+    expect(rogue(game, "spider").gear).toBe(2); // Spider's discount: 4 - 1
   });
 
   it("removes two locks from an adjacent location", () => {
     const game = newGame();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "smash-in-the-door" });
     game.debug({ op: "placeRogue", rogue: "spider", cell: "A2" }); // A2 has no locks; A1 has 2
     game.debug({ op: "setLocks", cell: "B2", locks: 3 });
     game.choose("spider", `play:${inHand(game, "spider", "smash-in-the-door")}`);
@@ -392,6 +395,7 @@ describe("Smash in the Door", () => {
 
   it("can't be played when neither your location nor a neighbour has locks", () => {
     const game = newGame();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "smash-in-the-door" });
     game.debug({ op: "setLocks", cell: "B1", locks: 0 }); // A1 and C1 keep theirs but don't connect to B1
     const smash = inHand(game, "spider", "smash-in-the-door");
     expect(optionIds(game, "spider")).not.toContain(`play:${smash}`);
@@ -399,6 +403,7 @@ describe("Smash in the Door", () => {
 
   it("isn't picking a lock, so Varick doesn't stop it", () => {
     const game = newGame();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "smash-in-the-door" });
     game.debug({ op: "spawnEnemy", defId: "varick", cell: "B1" });
     game.debug({ op: "setLocks", cell: "B2", locks: 2 });
     expect(optionIds(game, "spider").some((id) => id.startsWith("pickLock:"))).toBe(false);
@@ -454,7 +459,7 @@ describe("reaction windows", () => {
     expect(locks(game, "B1")).toBe(4);
     roll(game);
     expect(locks(game, "B1")).toBe(3);
-    expect(rogue(game, "spider").gear).toBe(6); // Spider's discount: 1 - 1
+    expect(rogue(game, "spider").gear).toBe(5); // Spider's discount: 1 - 1
   });
 
   it("Good Luck Charm: used before the roll, +1 to a lock test", () => {
@@ -937,22 +942,23 @@ describe("replay and views", () => {
 
   it("stops where a replay diverges, saying which command and what was offered instead", () => {
     const game = newGame();
+    // Both rogues kept their hands: two commands before the first turn.
     game.choose("spider", "draw");
     game.choose("spider", "draw");
     const replay = toReplay(game);
     const bad = { type: "choose", player: "spider", option: "nonsense" } as const;
-    replay.commands.splice(1, 0, bad);
-    const partial = Game.replay(game.setup, game.commands.slice(0, 1));
+    replay.commands.splice(3, 0, bad);
+    const partial = Game.replay(game.setup, game.commands.slice(0, 3));
     const { game: rebuilt, applied, divergence } = rebuildGame(replay);
-    expect(applied).toBe(1);
+    expect(applied).toBe(3);
     expect(rebuilt.snapshot()).toEqual(partial.snapshot());
-    expect(divergence?.at).toBe(2);
-    expect(divergence?.total).toBe(3);
+    expect(divergence?.at).toBe(4);
+    expect(divergence?.total).toBe(5);
     expect(divergence?.command).toEqual(bad);
     expect(divergence?.error).toMatch(/nonsense/);
     expect(divergence?.offered?.kind).toBe("action");
     expect(divergence?.offered?.options.map((o) => o.id)).toContain("draw");
-    expect(divergence?.message).toMatch(/^Replay diverged at command 2 of 3: /);
+    expect(divergence?.message).toMatch(/^Replay diverged at command 4 of 5: /);
   });
 
   it("rejects data that isn't a replay", () => {
@@ -1408,6 +1414,7 @@ describe("card states", () => {
 
   it("blocked, notEnoughGear: says what it costs, discount included, and what the rogue has", () => {
     const game = newGame();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "smash-in-the-door" });
     game.debug({ op: "setGear", rogue: "spider", value: 1 });
     const crowbar = inHand(game, "spider", "crowbar");
     expect(stateOf(game, "spider", crowbar)).toMatchObject({

@@ -1,15 +1,16 @@
 /**
  * Acting on a card itself: clicking, tapping, confirming on it or dropping it
  * where it can go. A ready card does its one thing (plays, is used, or is added
- * to the test); one with several things to do opens its menu; any other card
- * refuses, with the reason the engine gives.
+ * to the test); one with several things to do opens its menu; a card of an
+ * opening hand is marked to be replaced, or unmarked; any other card refuses,
+ * with the reason the engine gives.
  */
-import { getCardDef, type Uid } from "@rogues/engine";
+import { getCardDef, type Option, type Uid } from "@rogues/engine";
 import { reasonLine, stateOfCard } from "../game/cardStatus.ts";
 import { useGame } from "../game/store.ts";
-import { directOption, isModal } from "../ui/menuModel.ts";
+import { directOption, isModal, markOption, marksFor } from "../ui/menuModel.ts";
 import { type DropZone, useUi } from "../ui/store.ts";
-import { flyFrom } from "./motion.ts";
+import { FLY_MS, flyFrom, riffle } from "./motion.ts";
 
 /** Where a ready card goes when it's played: an item or ally among the cards in play, anything else onto the map or the "now" box. */
 export function dropZoneFor(uid: Uid): DropZone | null {
@@ -29,6 +30,11 @@ export function dropZoneFor(uid: Uid): DropZone | null {
 export function activateCard(uid: Uid, el?: Element | null): void {
   const { state } = useGame.getState();
   const ui = useUi.getState();
+  // A mark commits to nothing: only the answer it is marked for does.
+  if (markOption(state, uid)) {
+    ui.toggleMark(uid);
+    return;
+  }
   const option = directOption(state, uid);
   if (option) {
     ui.closeMenu();
@@ -55,6 +61,32 @@ export function activateCard(uid: Uid, el?: Element | null): void {
     return;
   }
   if (card) ui.refuse(uid, reasonLine(card, ui.detailMode));
+}
+
+/**
+ * Answers the prompt with one of its options, as its button in the "now" box
+ * does. An option answered with cards (Replace) takes the ones marked for it,
+ * which leave the hand for the deck.
+ */
+export function answerOption(option: Option): void {
+  const game = useGame.getState();
+  if (!option.pick) {
+    game.choose(option);
+    return;
+  }
+  const ui = useUi.getState();
+  const cards = marksFor(option, ui.marked);
+  for (const uid of cards) {
+    flyFrom(document.querySelector(`.r-hand .r-card[data-uid="${uid}"] > .r-face`), [
+      { selector: '.r-pile[data-pile="deck"]', fade: true },
+    ]);
+  }
+  // The deck is shuffled once they are in it.
+  if (cards.length > 0) {
+    riffle(document.querySelector('.r-pile[data-pile="deck"] > .r-pile-back'), FLY_MS);
+  }
+  ui.clearMarks();
+  game.choose(option, cards);
 }
 
 /** Opens a card's menu: what it is, and everything else it can do now (such as scrapping it). */
