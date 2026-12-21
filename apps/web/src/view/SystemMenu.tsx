@@ -43,9 +43,9 @@ function MenuList() {
 }
 
 /**
- * Game speed: a slider, its value as the player reads it, and a sample
- * that moves at the speed chosen, so it can be judged without leaving the menu.
- * Dragging changes it; so do left and right while it's highlighted.
+ * Game speed: the one slider for how fast the game goes, animation and pacing
+ * together, with its value as the player reads it. Dragging changes it; so do
+ * left and right while it's highlighted.
  */
 function GameSpeed({ focused }: { focused: boolean }) {
   const speed = useSettings((s) => s.gameSpeed);
@@ -73,9 +73,6 @@ function GameSpeed({ focused }: { focused: boolean }) {
       <span className="r-setting-ends" aria-hidden="true">
         <span>Slower</span>
         <span>Faster</span>
-      </span>
-      <span className="r-setting-sample" aria-hidden="true">
-        <span className="r-setting-sample-card" />
       </span>
       <span className="r-muted r-setting-note">
         How fast the game goes: its animation, and the steps that pass by themselves. A step that

@@ -1051,10 +1051,9 @@ reopens it to choose differently.
   - **Game speed**: one slider for animation and pacing together, from 0.5×
     to 3× in steps of a quarter, 1×
     as designed, with its value beside its name ("1.5×") and **Slower** and
-    **Faster** at its ends. Dragging changes it, as do left and right. It
-    takes effect at once: under the slider a small card goes back and forth
-    at the speed chosen, so it can be judged without leaving the menu. It sets
-    the speed of everything that moves: hovers and highlights, cards flying,
+    **Faster** at its ends. Dragging changes it, as do left and right, and it
+    takes effect at once. It is the only speed control there is. It sets the
+    speed of everything that moves: hovers and highlights, cards flying,
     the hand-over, a room turning over, the dice, panels opening, and how long
     a step that passes on a timer stays on screen. A step that waits for the
     player still waits, whatever the speed.

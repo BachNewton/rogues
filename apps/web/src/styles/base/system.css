@@ -163,29 +163,6 @@
   grid-column: 1 / -1;
   font-size: 12.5px;
 }
-/* A small card going back and forth at the speed chosen. */
-.r-setting-sample {
-  grid-column: 1 / -1;
-  position: relative;
-  height: 34px;
-  border-radius: var(--r-panel-radius);
-  background: var(--r-hover);
-}
-.r-setting-sample-card {
-  position: absolute;
-  left: 5px;
-  top: 5px;
-  width: 17px;
-  height: 24px;
-  border-radius: 4px;
-  background: var(--r-focus);
-  animation: r-setting-sample calc(900 * var(--r-ms)) ease-in-out infinite alternate;
-}
-@keyframes r-setting-sample {
-  to {
-    left: calc(100% - 22px);
-  }
-}
 .r-textarea,
 .r-input {
   font: inherit;
