@@ -694,8 +694,8 @@ With no room in its address, the page opens on the title screen: the game's
 name over two choices. Up and down move between them and confirm picks one.
 Under the panel is who made the game: its designer, its engineer and the
 studio, each role in small capitals over the name, with the game's pip between
-them. The names are the people in `apps/web/src/credits.ts`, which the game
-menu's Credits lists in full.
+them. The names are the people in
+`apps/web/src/credits.ts`.
 
 - **New game** makes a game and goes to it, with its maker holding every rogue.
   A game is always in a room: one player holding every rogue is how it's played
@@ -753,9 +753,10 @@ reopens it to choose differently.
   `rogues-report-<YYYY-MM-DD-HHmm>.json` to the player's computer, which they
   send to the engineer. There is no server: the file is made in the browser.
   The text stays as a draft if the menu is closed before saving.
-- **Credits.** Who made the game, how AI was used, and every artist whose work
-  ships with it (icons, illustrations, fonts, sounds), with the licence. Entries
-  live in `apps/web/src/credits.ts`.
+- **Credits.** How AI was used, and every artist whose work ships with the
+  game (icons, illustrations, fonts, sounds), with the licence. Who made the
+  game is on the title screen, so it isn't repeated here. Entries live in
+  `apps/web/src/credits.ts`.
 - **Leave game.** Back to the title screen. The game stays in its room.
 
 A game with no room (a bug report loaded in dev) has neither Players and seats

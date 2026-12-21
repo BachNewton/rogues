@@ -4,6 +4,7 @@
  * music) gets an entry in ART.
  */
 
+/** Shown on the title screen. The Credits screen is for AI use and third-party work. */
 export const PEOPLE = [
   { role: "Game design", name: "Dice Rule" },
   { role: "Engineering", name: "Kyle Hutchinson" },
