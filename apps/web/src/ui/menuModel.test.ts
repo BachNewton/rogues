@@ -1,6 +1,13 @@
 import { Game } from "@rogues/engine";
 import { describe, expect, it } from "vitest";
-import { cardMenuOptions, directOption, panelEntries, sheetOption } from "./menuModel.ts";
+import {
+  bandRing,
+  cardMenuOptions,
+  directOption,
+  panelEntries,
+  sameCursor,
+  sheetOption,
+} from "./menuModel.ts";
 
 function start() {
   return new Game({
@@ -23,6 +30,41 @@ describe("acting on cards", () => {
     ) as number;
     expect(directOption(game.state, uid)?.id).toBe(`play:${uid}`);
     expect(cardMenuOptions(game.state, uid).map((o) => o.kind)).toEqual(["scrap"]);
+  });
+});
+
+describe("the band, for the cursor", () => {
+  it("runs left to right as it's drawn: discard pile, cards in play, hand, deck, Look", () => {
+    const game = start();
+    const spider = game.state.rogues[0] ?? null;
+    const uid = spider?.hand.find((u) => game.state.cards[u]?.defId === "lockpicks") as number;
+    game.choose("spider", `play:${uid}`);
+    const now = game.state.rogues[0] ?? null;
+    const ring = bandRing(game.state, now, true);
+    expect(ring.map((c) => c.zone)).toEqual([
+      "pile",
+      "table",
+      ...(now?.hand ?? []).map(() => "hand"),
+      "pile",
+      "look",
+    ]);
+    expect(ring[0]).toEqual({ zone: "pile", pile: "discard" });
+    expect(ring.at(-2)).toEqual({ zone: "pile", pile: "deck" });
+  });
+
+  it("has no Look tab for a deck that isn't the player's to look through", () => {
+    const game = start();
+    const ring = bandRing(game.state, game.state.rogues[0] ?? null, false);
+    expect(ring.some((c) => c.zone === "look")).toBe(false);
+  });
+
+  it("tells two cursors on the same thing from two on different things", () => {
+    expect(sameCursor({ zone: "hand", index: 1 }, { zone: "hand", index: 1 })).toBe(true);
+    expect(sameCursor({ zone: "hand", index: 1 }, { zone: "table", index: 1 })).toBe(false);
+    expect(sameCursor({ zone: "pile", pile: "deck" }, { zone: "pile", pile: "discard" })).toBe(
+      false,
+    );
+    expect(sameCursor({ zone: "look" }, { zone: "look" })).toBe(true);
   });
 });
 

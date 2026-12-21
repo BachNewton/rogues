@@ -820,7 +820,7 @@ export function NowView({
           )}
           <div
             className="r-now-title"
-            data-tone={data.tone}
+            data-tone={data.tone === "plain" ? undefined : data.tone}
             role={data.test?.outcome ? "status" : undefined}
           >
             {data.title}

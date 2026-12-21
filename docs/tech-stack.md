@@ -195,6 +195,19 @@ front.
   terms added to the dice (each stat, each boost, the round bonus), their sum,
   the total, the odds before the roll and the outcome after it. The client
   shows these numbers; it never adds them up itself.
+- **The round as steps.** `roundProgress(state)` (`round.ts`) lays the round
+  out for a UI: Refresh, the end of the player phase and the threat phase,
+  each done, now or still to come, and the threat phase's own steps (Move,
+  Attack, Alarm, Encounters), which the engine logs as it reaches each
+  (`threatStep`). With `turnState` for each rogue's turn, that is the whole
+  order of play; `threatSummary(state)` counts the enemies in one line. The
+  client never works out what comes next.
+- **Why a prompt matters.** `promptNote(state)` (`why.ts`) says in one plain
+  line why the pending prompt matters, or null when it has nothing to add: what
+  a test's success does, how a roll stands while it can still be changed, what
+  incoming damage would leave, where a drawn enemy appears, an enemy standing
+  over the acting rogue. `enemyNote` says what an enemy does in the threat
+  phase. They are worded in the engine, as card states are.
 - **Card states.** `cardStates(state, rogue)` (`cardStates.ts`) gives the state
   of every card in a rogue's hand and of every ability of their cards in play:
   `ready` (an option for it is in the pending prompt), `waiting` (a Fast card or
@@ -314,8 +327,8 @@ other opens the URL and takes a screenshot.
 
 ## Views in isolation
 
-Each part of the HUD (a room, the Resolution panel, the hand, the left column,
-status, the Alarm, the log, the other rogues) is a pure view in `apps/web/src/view/`:
+Each part of the HUD (a room, the round strip, the "now" box, the log, the band,
+the piles, a pile's list, a rogue's menu) is a pure view in `apps/web/src/view/`:
 it draws only its props, which a function beside it derives from a *scene* (the
 game state, the last result, and UI state such as the cursor or an open menu).
 The live game builds the scene from its stores; a thin wrapper passes the
@@ -386,7 +399,7 @@ as it was.
   on a tablet and a laptop holds their rogues on both, and the game takes
   whichever acts first. A player who means to leave a rogue to a friend lets go
   of it themselves. A rogue nobody holds has nobody to act for them, and their
-  party frame says so. Making a game seats its maker as every rogue. Anyone
+  step in the round strip says so. Making a game seats its maker as every rogue. Anyone
   else starts with none, and others see them as choosing a seat until they
   take one or choose to watch (`chosen` in the protocol).
 - **A tab keeps its seats.** A tab remembers what it held in each room for its
@@ -398,9 +411,8 @@ as it was.
   plays whom. A name is optional: a player without one is "Someone".
 - **A player acts for the rogues they hold.** The game state the UI gets offers
   only those rogues' options (`snapshot` in `game/store.ts`, from the link's
-  `seats` in `net/online.ts`), so the map, the cards, the turn controls, the
-  Resolution panel and the keyboard all follow them, and a player who holds none
-  can't act.
+  `seats` in `net/online.ts`), so the map, the cards, the deck, the "now" box
+  and the keyboard all follow them, and a player who holds none can't act.
 - **The rogue on screen** is always one the player holds: the one a window, test
   or choice asks, else the one acting, else the one shown last (`viewedRogue` in
   `game/describe.ts`). A player who holds none watches whoever is asked or

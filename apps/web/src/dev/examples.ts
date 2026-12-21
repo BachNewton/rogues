@@ -1023,6 +1023,7 @@ const BAND: Example[] = [
         "spycraft",
       ),
     ],
+    rogue: "spider",
   },
   {
     name: "deck-cursor",

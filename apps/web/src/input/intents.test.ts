@@ -104,3 +104,67 @@ describe("the log, open while the game is played", () => {
     expect(useGame.getState().state.pending?.kind).toBe("test");
   });
 });
+
+describe("the band, by keyboard and gamepad", () => {
+  beforeEach(() => {
+    show("turn");
+    useUi.setState({
+      menu: null,
+      logOpen: false,
+      pileOpen: null,
+      cursor: { zone: "map", cell: "B1" },
+      cursorVisible: true,
+    });
+  });
+
+  it("is stepped along as one row: onto the hand first, then past its ends to the piles", () => {
+    dispatch({ type: "hand", delta: 1 });
+    expect(useUi.getState().cursor).toEqual({ zone: "hand", index: 0 });
+    // Nothing in play, so left of the hand's first card is the discard pile.
+    dispatch({ type: "hand", delta: -1 });
+    expect(useUi.getState().cursor).toEqual({ zone: "pile", pile: "discard" });
+    dispatch({ type: "hand", delta: -1 });
+    expect(useUi.getState().cursor).toEqual({ zone: "look" });
+    dispatch({ type: "hand", delta: -1 });
+    expect(useUi.getState().cursor).toEqual({ zone: "pile", pile: "deck" });
+  });
+
+  it("draws with confirm on the deck", () => {
+    const hand = () => useGame.getState().state.rogues[0]?.hand.length;
+    const before = hand();
+    useUi.setState({ cursor: { zone: "pile", pile: "deck" } });
+    dispatch({ type: "confirm" });
+    expect(hand()).toBe((before ?? 0) + 1);
+  });
+
+  it("opens the deck's list from its Look tab, and closes it with back", () => {
+    useUi.setState({ cursor: { zone: "look" } });
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().pileOpen).toBe("deck");
+    dispatch({ type: "back" });
+    expect(useUi.getState().pileOpen).toBeNull();
+    expect(useUi.getState().cursor).toEqual({ zone: "look" });
+  });
+
+  it("opens the discard pile's list from the pile, and closes it from the pile", () => {
+    useUi.setState({ cursor: { zone: "pile", pile: "discard" } });
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().pileOpen).toBe("discard");
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().pileOpen).toBeNull();
+  });
+
+  it("opens a pile's list while a test waits: it only shows things", () => {
+    show("test");
+    useUi.setState({ pileOpen: null, cursor: { zone: "pile", pile: "discard" } });
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().pileOpen).toBe("discard");
+    expect(useGame.getState().state.pending?.kind).toBe("test");
+  });
+
+  it("goes back to the map with up", () => {
+    useUi.setState({ cursor: { zone: "pile", pile: "deck" } });
+    dispatch({ type: "move", dir: "up" });
+    expect(useUi.getState().cursor.zone).toBe("map");
+  });
+});

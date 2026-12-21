@@ -13,7 +13,21 @@
     --r-now-h: 248px;
     --r-card-max: 84px;
     --r-card-min: 60px;
+    --r-pile-w: 52px;
     --r-look-w: 40px;
+    /* The piles sit above the row, which has the whole width. */
+    --r-band: calc(var(--r-edge) + var(--r-card-max) * 1.4 + var(--r-pile-w) * 1.4 + 58px);
+  }
+  .r-row {
+    --side-l: var(--r-edge);
+    --side-r: var(--r-edge);
+  }
+  .r-pile[data-pile="discard"],
+  .r-deck {
+    bottom: calc(var(--r-edge) + var(--r-card-max) * 1.4 + 44px);
+  }
+  .r-pile-count {
+    font-size: 18px;
   }
   .r-strip {
     padding-top: 6px;
@@ -71,10 +85,16 @@
     --r-strip-h: 58px;
     --r-now-w: 264px;
     --r-now-h: 100%;
-    --r-stage-w: 60px;
+    --r-stage-w: 56px;
     --r-card-max: 72px;
     --r-card-min: 56px;
     --r-look-w: 40px;
+    /* The row has no labels here, so the band is lower. */
+    --r-band: calc(var(--r-edge) + var(--r-card-max) * 1.4 + 20px);
+  }
+  .r-now {
+    padding: 8px 10px;
+    gap: 6px;
   }
   .r-strip {
     padding-top: 5px;

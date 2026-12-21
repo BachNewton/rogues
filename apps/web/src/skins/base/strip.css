@@ -295,6 +295,7 @@ button.r-round {
 .r-step[data-kind="threat"] {
   flex: 1 1 300px;
   min-width: 236px;
+  max-width: 440px;
   gap: 5px;
 }
 .r-threat-head {

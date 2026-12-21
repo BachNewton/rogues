@@ -195,11 +195,6 @@
   font-size: 12px;
   line-height: 1.35;
 }
-/* A test's dice, small, in its sum, when something else is on stage. */
-.r-now-summary > .r-dice {
-  margin-right: 6px;
-  vertical-align: middle;
-}
 .r-now-scroll,
 .r-now-foot {
   min-height: 0;
@@ -328,6 +323,11 @@
   width: 4px;
   height: 4px;
   border-radius: 50%;
+}
+/* A test's dice, small, in its sum, when something else is on stage. */
+.r-now-summary > .r-dice {
+  margin-right: 6px;
+  vertical-align: middle;
 }
 /* On stage, for a basic action's test: larger, and blank until rolled. */
 .r-stage-tile .r-dice {

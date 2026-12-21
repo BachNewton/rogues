@@ -118,7 +118,7 @@ in `packages/engine`) only for a deliberate rule or content change.
 - Every input device (keyboard, mouse, touch, gamepad) dispatches the same intents
   (`input/intents.ts`). A new control gets an intent, not a device-specific path.
 - The look is a swappable skin. `skins/base/` holds all layout, one stylesheet
-  per part of the UI (`map.css`, `hand.css`, …), imported in cascade order by
+  per part of the UI (`map.css`, `band.css`, …), imported in cascade order by
   `skins/base.css`. Layout uses only `--r-*` tokens and `data-*` state
   attributes; a skin sets the tokens under `[data-skin="<id>"]` and may restyle
   `r-*` parts. Don't put colours, fonts or borders anywhere else.
@@ -126,7 +126,15 @@ in `packages/engine`) only for a deliberate rule or content change.
   wheel, keys, a gamepad and every centring call it, and nothing else sets the
   UI store's `camera`. It writes the map layer's transform once a frame, so
   moving the map never renders in React. Things on the map are positioned in
-  world coordinates inside that layer.
+  world coordinates inside that layer. Centring puts a room in the middle of
+  the map's free area, what the HUD leaves clear (`ui/freeArea.ts`), not the
+  middle of the screen.
+- **The screen has three fixed HUD regions**: the round strip across the top
+  (`view/Round.tsx`), the "now" box and the log in the column at the right
+  (`view/Now.tsx`, `view/Log.tsx`), and the band along the bottom with the
+  rogue on screen's piles and cards (`view/Band.tsx`, `view/Pile.tsx`). What
+  is happening now, and why, is said in the "now" box, which one function
+  fills from a scene (`nowData`); nothing pops up over the map to say it.
 - **Views render from props.** Each HUD part in `view/` is a pure view drawn
   from a `Scene` (`view/scene.ts`), with a thin wrapper that reads the stores, so
   it can be shown alone in any example state: the `component-screenshot` skill
