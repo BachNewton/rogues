@@ -1,3 +1,4 @@
+import { Game } from "@rogues/engine";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { showGame, useGame } from "../game/store.ts";
@@ -166,5 +167,59 @@ describe("the band, by keyboard and gamepad", () => {
     useUi.setState({ cursor: { zone: "pile", pile: "deck" } });
     dispatch({ type: "move", dir: "up" });
     expect(useUi.getState().cursor.zone).toBe("map");
+  });
+});
+
+describe("a step the rules played, on screen", () => {
+  /** The threat phase after both turns end, with Heightened Security and a guard to come. */
+  function playThreat(): void {
+    const example = findExample("Now", "step-encounter");
+    if (!example) throw new Error("No example");
+    const game = new Game(example.setup);
+    showGame(game, null);
+    useGame.setState({ source: "replay" });
+    for (const id of ["endTurn", "endTurn"]) {
+      const option = useGame.getState().state.pending?.options.find((o) => o.id === id);
+      if (option) useGame.getState().choose(option);
+    }
+  }
+
+  beforeEach(() => {
+    playThreat();
+    useUi.setState({ menu: null, cursor: { zone: "map", cell: "B1" }, cursorVisible: true });
+  });
+
+  it("is moved on from by confirm, held or pressed, and opens no menu meanwhile", () => {
+    expect(useGame.getState().step).not.toBeNull();
+    const first = useGame.getState().step?.n;
+    dispatch({ type: "confirm" });
+    expect(useGame.getState().step?.n).not.toBe(first);
+    expect(useUi.getState().menu).toBeNull();
+    while (useGame.getState().step) dispatch({ type: "confirm", held: true });
+    expect(useGame.getState().state.pending?.kind).toBe("action");
+  });
+
+  it("is not moved on from by back", () => {
+    const first = useGame.getState().step?.n;
+    dispatch({ type: "back" });
+    expect(useGame.getState().step?.n).toBe(first);
+  });
+
+  it("keeps a press meant for the last step from answering what follows", () => {
+    while (useGame.getState().step) dispatch({ type: "confirm" });
+    // One press too many, straight after: it opens no room's menu.
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().menu).toBeNull();
+  });
+
+  it("never answers anything with a held key", () => {
+    while (useGame.getState().step) dispatch({ type: "confirm" });
+    vi.useFakeTimers();
+    vi.advanceTimersByTime(5000);
+    dispatch({ type: "confirm", held: true });
+    expect(useUi.getState().menu).toBeNull();
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().menu).toEqual({ kind: "cell", cell: "B1" });
+    vi.useRealTimers();
   });
 });

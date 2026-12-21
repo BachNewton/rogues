@@ -19,6 +19,9 @@ const PAN_KEYS: Record<string, readonly [x: number, y: number]> = {
   KeyD: [-1, 0],
 };
 
+/** The intents a held key repeats: moving a cursor, zooming, and confirm (which, held, only moves on from steps). */
+const REPEATS: ReadonlySet<Intent["type"]> = new Set(["move", "hand", "zoom", "confirm"]);
+
 function intentFor(e: KeyboardEvent): Intent | null {
   // ~ and ` by character too, for layouts where the key isn't on Backquote.
   if (e.key === "`" || e.key === "~") return { type: "debug" };
@@ -31,7 +34,7 @@ function intentFor(e: KeyboardEvent): Intent | null {
       return { type: "back" };
     case "Enter":
     case "NumpadEnter":
-      return { type: "confirm" };
+      return { type: "confirm", held: e.repeat };
     case "Space":
       return { type: "endTurn" };
     case "ArrowUp":
@@ -117,6 +120,8 @@ export function useKeyboard(): void {
       const intent = intentFor(e);
       if (!intent) return;
       e.preventDefault();
+      // A held key steps a cursor and runs through steps on screen; it never repeats a decision.
+      if (e.repeat && !REPEATS.has(intent.type)) return;
       useUi.getState().setDevice("keyboard");
       dispatch(intent);
     };

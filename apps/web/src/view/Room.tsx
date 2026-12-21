@@ -18,6 +18,7 @@ import {
 import { useLayoutEffect, useRef } from "react";
 import { location, shownSide } from "../game/describe.ts";
 import { cellOptions } from "../game/options.ts";
+import { stepCell } from "../game/steps.ts";
 import { cardIcon, locationArt } from "./cardArt.ts";
 import { Glyph } from "./Glyph.tsx";
 import { classColours } from "./RogueBadge.tsx";
@@ -134,8 +135,9 @@ function spotCell(state: GameState): CellId | null {
   return null;
 }
 
-/** The room with the spot ring: where a test or window happens, or the test just resolved. */
-export function spotOf({ state, lastResult, ui }: Scene): CellId | null {
+/** The room with the spot ring: where the step on screen happened, where a test or window happens, or the test just resolved. */
+export function spotOf({ state, step, lastResult, ui }: Scene): CellId | null {
+  if (step) return stepCell(state, step.events);
   return (
     spotCell(state) ??
     (state.pending?.kind === "action" && !ui.menu ? (lastResult?.test.cell ?? null) : null)
@@ -433,6 +435,7 @@ export function Room({
             <span
               key={p.key}
               className="r-token"
+              data-piece={p.key}
               data-kind={p.kind}
               data-hidden={p.kind === "rogue" ? p.hidden : undefined}
               data-unique={p.unique || undefined}

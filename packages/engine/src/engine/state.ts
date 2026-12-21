@@ -24,6 +24,39 @@ export function log(state: GameState, event: GameEvent): void {
   state.log.push(event);
 }
 
+// ── Beats ─────────────────────────────────────────────────────────────────────
+
+let onBeat: ((state: GameState, from: number) => void) | null = null;
+
+/**
+ * Marks the end of a step the rules play on their own, with nobody asked: an
+ * enemy has moved, an attack has landed, the Alarm has risen, an encounter
+ * card has been resolved, Refresh is done. The state is whole at a beat, with
+ * nothing half applied, so a driver that is recording can keep it as it stands
+ * and a UI can show the game one step at a time. `from` is where in the log the
+ * step began, which may be before a prompt it asked on the way (a window on an
+ * enemy's attack, an encounter card's test): everything logged from there is
+ * what the step did. A beat changes nothing: not the state, not the log, not
+ * the RNG.
+ */
+export function beat(state: GameState, from: number): void {
+  onBeat?.(state, from);
+}
+
+/** Runs rules with every beat reported to `record`. */
+export function recordingBeats<T>(
+  record: (state: GameState, from: number) => void,
+  run: () => T,
+): T {
+  const before = onBeat;
+  onBeat = record;
+  try {
+    return run();
+  } finally {
+    onBeat = before;
+  }
+}
+
 // ── Randomness ────────────────────────────────────────────────────────────────
 
 export function randomInt(state: GameState, max: number): number {

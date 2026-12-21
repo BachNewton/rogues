@@ -10,6 +10,7 @@ import { applyDebug, type DebugChange } from "./engine/debug.ts";
 import { runGame } from "./engine/flow.ts";
 import type { Gen } from "./engine/prompt.ts";
 import { createState, type GameSetup } from "./engine/setup.ts";
+import { recordingBeats } from "./engine/state.ts";
 import type { GameState, Option, RogueId } from "./types.ts";
 
 export type Command =
@@ -18,10 +19,29 @@ export type Command =
   /** Edit the state directly, for tests and playtesting. */
   | { type: "debug"; change: DebugChange };
 
+/** A step the rules played on their own: the game as it stood when it ended, and where in its log it began. */
+export interface Beat {
+  /** The state at the step's end, with nobody asked: `pending` is null. */
+  state: GameState;
+  /** The length of the log when the step began: what the step did is everything logged from there. */
+  from: number;
+}
+
 export class Game {
   readonly setup: GameSetup;
   readonly commands: Command[] = [];
   readonly state: GameState;
+  /**
+   * Whether to keep the state at each beat of a command (`beats`). Off unless a
+   * UI that plays the rules' own steps one at a time turns it on.
+   */
+  record = false;
+  /**
+   * The steps the rules played on their own during the last command, in order,
+   * between the answer and the next prompt: the state as it stood at each
+   * one's beat. Empty unless `record` is on.
+   */
+  beats: Beat[] = [];
   private readonly rules: Gen;
 
   constructor(setup: GameSetup) {
@@ -79,7 +99,15 @@ export class Game {
   }
 
   private resume(answer: Option | undefined): void {
-    const step = answer === undefined ? this.rules.next() : this.rules.next(answer);
+    const beats: Beat[] = [];
+    const run = () => (answer === undefined ? this.rules.next() : this.rules.next(answer));
+    const step = this.record
+      ? recordingBeats((state, from) => {
+          if (state !== this.state) return;
+          beats.push({ state: { ...structuredClone(state), pending: null }, from });
+        }, run)
+      : run();
+    this.beats = beats;
     this.state.pending = step.done ? null : step.value;
   }
 }

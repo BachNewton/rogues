@@ -173,6 +173,10 @@ const PATHS = {
       <path d="M9.5 12h12M17.5 8l4 4-4 4" {...STROKE} />
     </>
   ),
+  /** The Alarm. */
+  alarm: (
+    <path d="M12 2.5a1.5 1.5 0 0 1 1.5 1.5v.6A6 6 0 0 1 18 10.5V15l2 2.5v1H4v-1L6 15v-4.500A6 6 0 0 1 10.5 4.600V4A1.500 1.500 0 0 1 12 2.500ZM9.800 20h4.400a2.200 2.200 0 0 1-4.400 0Z" />
+  ),
   /** The game menu, on a touch screen. */
   menu: <path d="M4 6.5h16M4 12h16M4 17.5h16" {...STROKE} />,
 } as const;

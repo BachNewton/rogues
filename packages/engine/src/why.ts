@@ -4,6 +4,7 @@
  * client never works out a rule or a number. Null where there is nothing worth
  * saying: a UI leaves the line out.
  */
+import { getScenario } from "./content/registry.ts";
 import { isPinned } from "./engine/effects.ts";
 import { enemyHealth, seenBy } from "./engine/enemies.ts";
 import { evaluate } from "./engine/skillTest.ts";
@@ -18,7 +19,7 @@ import {
   roguesAt,
   visibleSide,
 } from "./engine/state.ts";
-import type { CellId, GameState, RogueState, SkillTest, Trigger, Uid } from "./types.ts";
+import type { CellId, GameEvent, GameState, RogueState, SkillTest, Trigger, Uid } from "./types.ts";
 
 function nameOf(rogue: RogueState): string {
   return rogueDef(rogue).name;
@@ -137,6 +138,47 @@ export function promptNote(state: GameState): string | null {
     default:
       return null;
   }
+}
+
+/**
+ * Why a step the rules played on their own matters, in one line: `state` is
+ * the game as it stood at the step's beat, and `events` what the step logged.
+ * Null when there is nothing to add.
+ */
+export function stepNote(state: GameState, events: readonly GameEvent[]): string | null {
+  const last = <T extends GameEvent["type"]>(type: T) =>
+    events.findLast((e): e is Extract<GameEvent, { type: T }> => e.type === type);
+
+  const damage = last("damage");
+  if (damage) {
+    const rogue = getRogue(state, damage.rogue);
+    if (rogue.status === "active") {
+      return `${nameOf(rogue)} has ${rogue.health} of ${rogue.maxHealth} health left.`;
+    }
+  }
+  const locked = events.findLast((e) => e.type === "locks" && e.change > 0);
+  if (locked?.type === "locks") {
+    const locks = getLocation(state, locked.cell).locks;
+    return `${placeName(state, locked.cell)} now has ${locks} lock${locks === 1 ? "" : "s"} to pick.`;
+  }
+  const appeared = events.findLast((e) => e.type === "cardMoved" && e.to.kind === "enemies");
+  if (appeared?.type === "cardMoved" && appeared.to.kind === "enemies") {
+    // The rogues it can see where it appeared are who it attacks, come the threat phase.
+    const enemy = state.enemies.find((e) => e.uid === appeared.card);
+    const there = enemy ? seenBy(state, enemy).filter((r) => r.location === enemy.location) : [];
+    return there.length > 0
+      ? `It attacks ${listed(there.map(nameOf))} in the threat phase, unless ${there.length === 1 ? "they are" : "each is"} hidden or gone by then.`
+      : enemyNote(state, appeared.card);
+  }
+  const moved = last("enemyMoved");
+  if (moved) return enemyNote(state, moved.enemy);
+  if (last("alarm") && !last("alarmThreshold")) {
+    const next = getScenario(state.scenario).alarmThresholds.find(
+      (t) => t.level > state.alarm && t.text !== null,
+    );
+    return next ? `At Alarm ${next.level}: ${next.text}` : null;
+  }
+  return null;
 }
 
 /**

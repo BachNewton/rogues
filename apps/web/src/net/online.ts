@@ -24,12 +24,12 @@ import {
 } from "@rogues/server/protocol";
 import { create } from "zustand";
 import { BUILD } from "../build.ts";
-import { resultIn } from "../game/lastResult.ts";
 import {
   freshSetup,
   type GameLink,
   refreshView,
   setGameLink,
+  showCommand,
   showGame,
   useGame,
 } from "../game/store.ts";
@@ -178,15 +178,16 @@ function caughtUp(): void {
 function applyRemote(game: Game, command: Command): void {
   const from = game.state.log.length;
   try {
+    game.record = true;
     game.submit(command);
   } catch {
     // This build's engine refuses it: rebuild, which says where the game stopped.
     rebuild();
     return;
   }
-  const lastResult =
-    command.type === "debug" ? useGame.getState().lastResult : resultIn(game.state.log.slice(from));
-  showGame(game, lastResult);
+  // A debug change shows at once. Anything else plays out, behind what this player has yet to see.
+  if (command.type === "debug") showGame(game, useGame.getState().lastResult);
+  else showCommand(game, from);
 }
 
 function receive(message: ServerMessage): void {

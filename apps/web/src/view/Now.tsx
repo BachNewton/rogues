@@ -22,13 +22,16 @@ import {
   cardStates,
   type EffectSource,
   enemyNote,
+  type GameEvent,
   type GameState,
   getCardDef,
   getRogueDef,
+  getScenario,
   type Prompt,
   printedText,
   promptNote,
   type SkillTest,
+  stepNote,
   type TestResult,
   type Trigger,
   testStatus,
@@ -44,8 +47,12 @@ import {
   termsText,
   viewedRogue,
 } from "../game/describe.ts";
-import { describeEvent, effectLines } from "../game/events.ts";
+import { describeEvent } from "../game/events.ts";
+import { type LastResult, resultIn } from "../game/lastResult.ts";
+import { effectLines } from "../game/log.ts";
 import { generalOptions } from "../game/options.ts";
+import { refreshNote } from "../game/round.ts";
+import { type StepShown, stepKind } from "../game/steps.ts";
 import { answersOnMap, type PanelEntry, panelEntries, sheetOption } from "../ui/menuModel.ts";
 import type { Device } from "../ui/store.ts";
 import { CardFace, CardThumb, Peek } from "./Card.tsx";
@@ -101,7 +108,11 @@ export interface BoostRow {
 
 /** What pressing one of the box's buttons does. */
 export type NowAction =
-  { kind: "entry"; entry: PanelEntry } | { kind: "done" } | { kind: "endTurn" };
+  | { kind: "entry"; entry: PanelEntry }
+  | { kind: "done" }
+  /** Moves on from a step the rules played on their own: the player has taken it in. */
+  | { kind: "continue" }
+  | { kind: "endTurn" };
 
 export interface NowButton {
   key: string;
@@ -139,8 +150,8 @@ export type StagePiece =
   | { kind: "glyph"; glyph: GlyphName; big: string | null; danger: boolean };
 
 export interface NowData {
-  /** What it shows: a turn with nothing waiting, a test, its result, a window, a choice, or a game that isn't waiting on anyone. */
-  showing: "turn" | "test" | "result" | "window" | "choice" | "idle";
+  /** What it shows: a turn with nothing waiting, a test, its result, a window, a choice, a step the rules played on their own, or a game that isn't waiting on anyone. */
+  showing: "turn" | "test" | "result" | "window" | "choice" | "step" | "idle";
   /** Its name for screen readers. */
   label: string;
   stage: StagePiece;
@@ -464,8 +475,8 @@ function promptNow(scene: Scene, prompt: Prompt): NowData {
   return { ...shared, showing: "window", ...windowHead(state, trigger) };
 }
 
-/** The result of the test the last answer resolved, until it's put away. */
-function resultNow(scene: Scene, result: NonNullable<Scene["lastResult"]>): NowData {
+/** The result of a test that has resolved, until it's put away. */
+function resultNow(scene: Scene, result: LastResult): NowData {
   const { state, ui } = scene;
   const numbers = testNumbers(state, result.test, result.result);
   // With the cursor on something in the band, confirm acts on that instead.
@@ -551,13 +562,173 @@ function idleNow({ state }: Scene): NowData {
   };
 }
 
+/** The button that moves on from a step: the box's default action while one is shown, whether it holds or is passing. */
+function moveOn(scene: Scene, label: string): NowButton {
+  const { ui } = scene;
+  return {
+    key: "continue",
+    index: -1,
+    kind: "continue",
+    primary: false,
+    focused: ui.cursorVisible,
+    hint: CONFIRM_HINT[ui.device],
+    label,
+    who: null,
+    view: false,
+    action: { kind: "continue" },
+  };
+}
+
+/** A card's name, for a step's title. */
+function nameOfCard(state: GameState, uid: Uid): string {
+  const card = state.cards[uid];
+  return card ? getCardDef(card.defId).name : "A card";
+}
+
+/**
+ * A step the rules played on their own, shown before the game moves on: what
+ * happened, from the events it logged, with the game as it stood then. It has
+ * one action, which moves on to the next; a step that tells the player
+ * something new waits for it, and the rest pass by themselves.
+ */
+function stepNow(scene: Scene, step: StepShown): NowData {
+  const { state } = scene;
+  const events = step.events;
+  const who = (id: string) => rogueBadge(rogueById(state, id)).name;
+  const place = (cell: string) => shownSide(location(state, cell)).name;
+  const after = (e: GameEvent) => effectLines(state, events.slice(events.indexOf(e) + 1));
+  const round: StagePiece = {
+    kind: "glyph",
+    glyph: "round",
+    big: String(state.round),
+    danger: false,
+  };
+  const base = {
+    ...NOTHING,
+    showing: "step" as const,
+    stage: round,
+    why: stepNote(state, events),
+    buttons: [moveOn(scene, "Continue")],
+  };
+  switch (stepKind(events)) {
+    case "result": {
+      const result = resultIn(events);
+      if (!result) break;
+      // The test's outcome, as a result is shown, with Done as what moves on.
+      return {
+        ...resultNow(scene, result),
+        showing: "step",
+        why: stepNote(state, events),
+        buttons: [{ ...moveOn(scene, "Done"), kind: "done" }],
+      };
+    }
+    case "encounter": {
+      const drawn = events.findLast((e) => e.type === "encounterResolved");
+      if (drawn?.type !== "encounterResolved") break;
+      const name = nameOfCard(state, drawn.card);
+      // What it did: everything since it was drawn (a card cancelled before it is in the step too).
+      const since = events.findLast((e) => e.type === "encounterDrawn" && e.card === drawn.card);
+      return {
+        ...base,
+        label: name,
+        stage: cardPiece(state, drawn.card),
+        kicker: [
+          ...(state.phase === "threat" ? ["Threat"] : []),
+          `${who(drawn.rogue)}'s encounter`,
+        ],
+        title: name,
+        summary: sourceText(state, { kind: "card", card: drawn.card }),
+        effects: since ? after(since) : effectLines(state, events),
+      };
+    }
+    case "enemyAttacked": {
+      const attack = events.findLast((e) => e.type === "enemyAttacked");
+      if (attack?.type !== "enemyAttacked") break;
+      const title = `${nameOfCard(state, attack.enemy)} attacks ${who(attack.rogue)}`;
+      return {
+        ...base,
+        label: title,
+        stage: cardPiece(state, attack.enemy),
+        kicker: ["Threat", "Enemies attack"],
+        title,
+        effects: after(attack),
+      };
+    }
+    case "enemyMoved": {
+      const move = events.findLast((e) => e.type === "enemyMoved");
+      if (move?.type !== "enemyMoved") break;
+      const title = `${nameOfCard(state, move.enemy)} moves to ${place(move.to)}`;
+      return {
+        ...base,
+        label: title,
+        stage: cardPiece(state, move.enemy),
+        kicker: ["Threat", "Enemies move"],
+        title,
+      };
+    }
+    case "alarm": {
+      const reached = events.findLast((e) => e.type === "alarmThreshold");
+      const title = `The Alarm rises to ${state.alarm}`;
+      const text =
+        reached?.type === "alarmThreshold"
+          ? getScenario(state.scenario).alarmThresholds.find((t) => t.level === reached.level)?.text
+          : null;
+      return {
+        ...base,
+        label: title,
+        stage: {
+          kind: "glyph",
+          glyph: "alarm",
+          big: String(state.alarm),
+          danger: reached !== undefined,
+        },
+        kicker: ["Threat", "Alarm"],
+        title,
+        summary: text ?? null,
+        // What the threshold set off, when it set something off.
+        effects: reached ? after(reached) : [],
+      };
+    }
+    case "refresh":
+      return {
+        ...base,
+        label: `Round ${state.round}`,
+        kicker: [`Round ${state.round}`, "Refresh"],
+        title: `Round ${state.round} begins`,
+        summary: refreshNote(state),
+      };
+    case "phaseEnd":
+      return { ...base, label: "Phase end", kicker: ["Phase end"], title: "Nothing to resolve" };
+    case "noMove":
+      return {
+        ...base,
+        label: "No enemy moves",
+        kicker: ["Threat", "Enemies move"],
+        title: "No enemy moves",
+      };
+    case "noAttack":
+      return {
+        ...base,
+        label: "No enemy attacks",
+        kicker: ["Threat", "Enemies attack"],
+        title: "No enemy attacks",
+      };
+  }
+  // Anything else: the phase it happened in, and what happened, line by line.
+  const phase = PHASE_NAMES[state.phase] ?? state.phase;
+  const [first, ...rest] = effectLines(state, events);
+  return { ...base, label: phase, kicker: [phase], title: first ?? phase, effects: rest };
+}
+
 /**
  * What the "now" box shows for a scene. The one function that fills it: a
- * prompt waiting for an answer comes first, then a result not yet put away,
- * then the turn, then a game that is waiting on no one.
+ * step the rules played on their own comes first, while one is being shown;
+ * then a prompt waiting for an answer, a result not yet put away, the turn,
+ * and a game that is waiting on no one.
  */
 export function nowData(scene: Scene): NowData {
-  const { state, lastResult } = scene;
+  const { state, step, lastResult } = scene;
+  if (step) return stepNow(scene, step);
   const prompt = state.pending;
   if (prompt && prompt.kind !== "action") return promptNow(scene, prompt);
   if (lastResult && !state.result) return resultNow(scene, lastResult);

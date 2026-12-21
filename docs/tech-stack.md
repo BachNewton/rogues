@@ -202,6 +202,21 @@ front.
   (`threatStep`). With `turnState` for each rogue's turn, that is the whole
   order of play; `threatSummary(state)` counts the enemies in one line. The
   client never works out what comes next.
+- **Beats: the steps the rules play on their own.** Between one prompt and the
+  next the rules may do several things with nobody asked. They mark the end
+  of each with `beat(state, from)` (`engine/state.ts`): after Refresh, after
+  the end of the player phase, after each enemy's move and each attack (or
+  once for a step in which nothing moves or attacks), after the Alarm rises,
+  and after each encounter card is resolved (`encounterResolved` names the
+  card). The state is whole at a beat, and `from` is where the step began in
+  the log, which may be before a prompt it asked on the way (a window on an
+  attack, an encounter's test): what the step did is everything logged from
+  there. A beat changes nothing, not the state, the log or the RNG, so a game
+  plays the same whether or not anyone listens. A driver with `record` on
+  keeps each beat of the last command (`Game.beats`: the state as it stood,
+  with `pending` null, and `from`), which is what a UI needs to show the game
+  one step at a time. `stepNote(state, events)` (`why.ts`) says why a step
+  matters.
 - **Why a prompt matters.** `promptNote(state)` (`why.ts`) says in one plain
   line why the pending prompt matters, or null when it has nothing to add: what
   a test's success does, how a roll stands while it can still be changed, what
@@ -367,11 +382,22 @@ as it was.
   the room sends the rest (or the whole game, about 10 KB, to a client that has
   none). After that each message is one command of about 50 bytes. The protocol
   is in `apps/server/src/protocol.ts`.
-- **Every change shows at once.** A player's command is applied to their own game
+- **Every change is applied at once.** A player's command is applied to their own game
   the moment they make it, then sent. Dice come from the RNG in the state, so even
   a roll shows its real result before the room confirms it. Other players'
-  commands show as they arrive, so everyone sees every step: each boost, pass, move
+  commands are applied as they arrive, so everyone sees every step: each boost, pass, move
   and roll.
+- **The screen plays the rules' own steps at each player's pace.** A command
+  that makes the rules play steps of their own (the threat phase, a Refresh)
+  is applied to the game at once, like any other, with its beats recorded;
+  the game store then shows those steps one at a time, some passing on a
+  timer and some held until this player acknowledges them (`game/store.ts`,
+  `game/steps.ts`). The store's `state` is what the screen shows, which can
+  be behind `game`, the game as it stands. Acknowledging never leaves the
+  device, so one player holds nobody else up; commands that arrive meanwhile
+  are applied to the game and their steps join the end of the queue. A game
+  rebuilt from the room's log, an undo, a new game and a debug change show as
+  they stand, with nothing played back.
 - **Races.** Each command carries `n`, the length of the log it was made against,
   and `epoch`, which counts rewrites of the log (an undo, a new game). The room
   accepts a command only when both still match, so the first to arrive wins and a

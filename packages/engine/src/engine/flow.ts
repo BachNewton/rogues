@@ -6,7 +6,7 @@ import { drawCards, gainGear, raiseAlarm, unhide } from "./effects.ts";
 import { drawEncounter } from "./encounters.ts";
 import { enemiesMoveAndAttack } from "./enemies.ts";
 import type { Gen } from "./prompt.ts";
-import { activeRogues, dangerDefOf, defOf, isOver, log, rogueDef } from "./state.ts";
+import { activeRogues, beat, dangerDefOf, defOf, isOver, log, rogueDef } from "./state.ts";
 import { openWindow } from "./windows.ts";
 import { ENCOUNTER_DISCARD, moveCard } from "./zones.ts";
 
@@ -16,6 +16,8 @@ export function* runGame(state: GameState): Gen {
 }
 
 function* playRound(state: GameState): Gen {
+  // Where the step being played began in the log, for its beat.
+  let from = state.log.length;
   state.round++;
   log(state, { type: "roundStarted", round: state.round });
 
@@ -35,6 +37,7 @@ function* playRound(state: GameState): Gen {
     for (const item of rogue.inPlay) item.exhausted = false;
   }
   if (isOver(state)) return;
+  beat(state, from);
 
   // Player turns, in seat order
   setPhase(state, "turns");
@@ -45,6 +48,7 @@ function* playRound(state: GameState): Gen {
   state.activeRogue = null;
 
   // End of the player phase: attachments resolve
+  from = state.log.length;
   setPhase(state, "endOfPlayerPhase");
   for (const location of state.locations) {
     for (const uid of [...location.attachments]) {
@@ -57,17 +61,23 @@ function* playRound(state: GameState): Gen {
       if (isOver(state)) return;
     }
   }
+  beat(state, from);
 
   // Threat phase
+  from = state.log.length;
   setPhase(state, "threat");
-  yield* enemiesMoveAndAttack(state);
+  yield* enemiesMoveAndAttack(state, from);
   if (isOver(state)) return;
+  from = state.log.length;
   log(state, { type: "threatStep", step: "alarm" });
   yield* raiseAlarm(state, 1);
+  beat(state, from);
+  from = state.log.length;
   log(state, { type: "threatStep", step: "encounters" });
   for (const rogue of state.rogues) {
-    if (rogue.status === "active") yield* drawEncounter(state, rogue);
+    if (rogue.status === "active") yield* drawEncounter(state, rogue, from);
     if (isOver(state)) return;
+    from = state.log.length;
   }
 }
 

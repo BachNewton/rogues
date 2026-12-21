@@ -58,9 +58,16 @@ export function describeEvent(state: GameState, e: GameEvent): string | null {
     case "encounterCancelled":
       return `${card(e.card)} was cancelled`;
     case "cardMoved":
-      // The moves with nothing logged before them to say why. A card's own
-      // moves (draws, discards) are shown by the cards, not said here.
-      return e.to.kind === "enemies" ? `${card(e.card)} appeared at ${place(e.to.cell)}` : null;
+      // The moves with nothing logged before them to say why: an enemy
+      // appearing, and an encounter card that stays out (an injury on a rogue,
+      // a card attached to a room). A card's own moves (draws, discards) are
+      // shown by the cards, not said here.
+      if (e.to.kind === "enemies") return `${card(e.card)} appeared at ${place(e.to.cell)}`;
+      if (e.to.kind === "attached") return `${card(e.card)} is on ${place(e.to.cell)}`;
+      if (e.to.kind === "inPlay" && e.from.kind === "resolving") {
+        return `${card(e.card)} is on ${who(e.to.rogue)}`;
+      }
+      return null;
     case "enemyMoved":
       return `${card(e.enemy)} moved to ${place(e.to)}`;
     case "enemyAttacked":
@@ -78,23 +85,4 @@ export function describeEvent(state: GameState, e: GameEvent): string | null {
     default:
       return null;
   }
-}
-
-/**
- * What a resolved test did, from the events logged after it, for the "now"
- * box: "A lock is removed. Front Office: 1 lock left."
- */
-export function effectLines(state: GameState, events: GameEvent[]): string[] {
-  return events.flatMap((e) => {
-    if (e.type === "locks" && e.change < 0) {
-      const removed = -e.change;
-      const left = location(state, e.cell).locks;
-      const place = shownSide(location(state, e.cell)).name;
-      const what = removed === 1 ? "A lock is removed" : `${removed} locks are removed`;
-      const rest = left === 0 ? "no locks left" : `${left} lock${left === 1 ? "" : "s"} left`;
-      return [`${what}. ${place}: ${rest}.`];
-    }
-    const line = describeEvent(state, e);
-    return line ? [line] : [];
-  });
 }

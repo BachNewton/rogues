@@ -20,7 +20,7 @@ export type { DebugChange } from "./engine/debug.ts";
 export type { GameSetup } from "./engine/setup.ts";
 export { connections } from "./engine/state.ts";
 export { sameZone, zoneOf } from "./engine/zones.ts";
-export { type Command, Game } from "./game.ts";
+export { type Beat, type Command, Game } from "./game.ts";
 export {
   deckContents,
   deckCount,
@@ -60,4 +60,4 @@ export {
 export type * from "./types.ts";
 export { STATS } from "./types.ts";
 export { HIDDEN_CARD, seesMove, seesZone, viewFor } from "./view.ts";
-export { enemyNote, promptNote } from "./why.ts";
+export { enemyNote, promptNote, stepNote } from "./why.ts";

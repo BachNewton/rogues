@@ -110,6 +110,27 @@ function lineFor(
 }
 
 /**
+ * What a run of events did, a line each, for the "now" box: what a resolved
+ * test or a step the rules played led to. "A lock is removed. Front Office: 1
+ * lock left.", "Lydia discarded Finesse". Worded as the log words them.
+ */
+export function effectLines(state: GameState, events: readonly GameEvent[]): string[] {
+  return events.flatMap((e, i) => {
+    if (e.type === "locks" && e.change < 0) {
+      const removed = -e.change;
+      const left = location(state, e.cell).locks;
+      const where = shownSide(location(state, e.cell)).name;
+      const what = removed === 1 ? "A lock is removed" : `${removed} locks are removed`;
+      const rest = left === 0 ? "no locks left" : `${left} lock${left === 1 ? "" : "s"} left`;
+      return [`${what}. ${where}: ${rest}.`];
+    }
+    const line = lineFor(state, e, events[i - 1]);
+    // A test has its own place in the box: its sum and its outcome.
+    return line && !line.test ? [line.text] : [];
+  });
+}
+
+/**
  * The whole log, oldest first: a round at a time, each with its phases and
  * turns in the order they came. A rogue's turn always shows, even with nothing
  * in it yet; a phase shows once something happened in it.

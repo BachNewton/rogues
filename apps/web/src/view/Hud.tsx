@@ -6,7 +6,7 @@
  * stores here, with what pressing, dragging and dropping does.
  */
 import type { RogueId, RogueState, Uid } from "@rogues/engine";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { viewedRogue } from "../game/describe.ts";
 import { generalOptions } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
@@ -24,7 +24,7 @@ import {
   slideOf,
 } from "./HandOver.tsx";
 import { LogPanel } from "./LogPanel.tsx";
-import { snapBack } from "./motion.ts";
+import { arriveFrom, snapBack } from "./motion.ts";
 import { NowPanel } from "./NowPanel.tsx";
 import { PileViewerView, pileViewerData } from "./Pile.tsx";
 import { RogueMenuView, rogueMenuActions, rogueMenuData } from "./RogueMenu.tsx";
@@ -274,6 +274,28 @@ function Band({
       activateCard(uid, e.currentTarget);
     },
   });
+
+  // A card drawn is seen coming: its back travels from the deck to its place
+  // in hand, where the card then shows. Only for the rogue who was already on
+  // screen: a hand-over brings a whole hand at once.
+  const held = useRef<{ rogue: RogueId; hand: readonly Uid[] } | null>(null);
+  const handNow = rogue?.status === "active" ? rogue.hand : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: whenever the hand on screen changes
+  useLayoutEffect(() => {
+    const before = held.current;
+    held.current = rogue && handNow ? { rogue: rogue.id, hand: handNow } : null;
+    if (!before || !rogue || !handNow || before.rogue !== rogue.id) return;
+    const back = document.querySelector('.r-pile[data-pile="deck"] > .r-pile-back');
+    if (!back) return;
+    const from = back.getBoundingClientRect();
+    for (const uid of handNow) {
+      if (before.hand.includes(uid)) continue;
+      const face = document.querySelector<HTMLElement>(
+        `.r-hand .r-card[data-uid="${uid}"] > .r-face`,
+      );
+      arriveFrom(face, from, back);
+    }
+  }, [rogue?.id, handNow]);
 
   const dragging = scene.ui.dragging;
   return (

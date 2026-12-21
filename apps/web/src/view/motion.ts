@@ -126,3 +126,57 @@ export function snapBack(el: Element | null | undefined, from: { x: number; y: n
       () => copy.remove(),
     );
 }
+
+const MOVE_MS = 380;
+
+/**
+ * Shows something arriving at `target` from somewhere else on screen: a copy
+ * of `look` (the target itself, unless something else should be seen
+ * travelling, such as a card's back) starts at `from` and travels to where the
+ * target is, which stays out of sight until the copy lands. The screen is
+ * already in its new state; the copy only travels over it.
+ */
+export function arriveFrom(
+  target: HTMLElement | null | undefined,
+  from: DOMRect,
+  look: Element | null = target ?? null,
+): void {
+  const root = app();
+  if (!target || !look || !root || from.width === 0) return;
+  const to = target.getBoundingClientRect();
+  if (to.width === 0) return;
+  const copy = look.cloneNode(true) as HTMLElement;
+  copy.removeAttribute("id");
+  copy.setAttribute("aria-hidden", "true");
+  copy.classList.add("r-flying");
+  Object.assign(copy.style, {
+    position: "fixed",
+    left: `${from.left}px`,
+    top: `${from.top}px`,
+    width: `${from.width}px`,
+    height: `${from.height}px`,
+    margin: "0",
+    transform: "none",
+    translate: "none",
+  });
+  root.appendChild(copy);
+  target.style.visibility = "hidden";
+  let landed = false;
+  const land = () => {
+    if (landed) return;
+    landed = true;
+    target.style.visibility = "";
+    copy.remove();
+  };
+  const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+  const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+  const scale = to.width / from.width;
+  copy
+    .animate(
+      [{ transform: "none" }, { transform: `translate(${dx}px, ${dy}px) scale(${scale})` }],
+      { duration: MOVE_MS, easing: "cubic-bezier(0.3, 0.7, 0.4, 1)" },
+    )
+    .finished.then(land, land);
+  // A page that isn't being painted may never finish the animation: the target still appears.
+  setTimeout(land, MOVE_MS + 200);
+}

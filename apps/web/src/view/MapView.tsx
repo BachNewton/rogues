@@ -5,7 +5,8 @@
  * here, and a room is drawn again only when its own data changes.
  */
 import { type CellId, connections, type Option } from "@rogues/engine";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { stepCell } from "../game/steps.ts";
 import { useGame } from "../game/store.ts";
 import {
   attachMapLayer,
@@ -29,8 +30,10 @@ import {
   cellCenter,
   cellPos,
   fitZoom,
+  toScreen,
   worldBounds,
 } from "./geometry.ts";
+import { arriveFrom } from "./motion.ts";
 import { RoguePeekView, roguePeekData } from "./RoguePeek.tsx";
 import { choiceTargets, Room, type RoomData, type RoomPiece, roomData } from "./Room.tsx";
 import { sameData } from "./sameData.ts";
@@ -190,6 +193,60 @@ export function MapView() {
   }, [activeRogue]);
 
   const links = useMemo(() => corridors(connections(state)), [state]);
+
+  // A step the rules played on their own is shown where it happened: if its
+  // room is out of the map's free area, the map centres on it, at once.
+  const step = scene.step;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each step shown, with the game as it stood then
+  useLayoutEffect(() => {
+    const camera = cameraNow();
+    const cell = step ? stepCell(state, step.events) : null;
+    if (!camera || !cell) return;
+    const free = freeArea(viewport);
+    const corner = cellPos(cell);
+    const a = toScreen(camera, viewport, corner);
+    const b = toScreen(camera, viewport, { x: corner.x + CELL_W, y: corner.y + CELL_H });
+    const inView =
+      a.x >= free.x && a.y >= free.y && b.x <= free.x + free.width && b.y <= free.y + free.height;
+    if (!inView) focusCamera(cellCenter(cell));
+  }, [step?.n]);
+
+  // A piece that changed rooms is seen going: its token slides from where it
+  // was to where it is. Where each token was is kept in the map's own
+  // coordinates, so panning or zooming in between makes nothing slide.
+  const places = useRef(new Map<string, { x: number; y: number; w: number; h: number }>());
+  // biome-ignore lint/correctness/useExhaustiveDependencies: after every change to the game, and after the step's camera move above
+  useLayoutEffect(() => {
+    const layer = ref.current?.querySelector<HTMLElement>(".r-world");
+    const zoom = cameraNow()?.zoom;
+    if (!layer || !zoom) return;
+    const origin = layer.getBoundingClientRect();
+    const now = new Map<string, { x: number; y: number; w: number; h: number }>();
+    for (const token of layer.querySelectorAll<HTMLElement>(".r-token[data-piece]")) {
+      const key = token.dataset.piece ?? "";
+      const at = token.getBoundingClientRect();
+      const here = {
+        x: (at.left - origin.left) / zoom,
+        y: (at.top - origin.top) / zoom,
+        w: at.width / zoom,
+        h: at.height / zoom,
+      };
+      now.set(key, here);
+      const was = places.current.get(key);
+      // Only a move between rooms: a token shuffling along its own row slides nowhere.
+      if (!was || Math.hypot(was.x - here.x, was.y - here.y) < CELL_H / 2) continue;
+      arriveFrom(
+        token,
+        new DOMRect(
+          origin.left + was.x * zoom,
+          origin.top + was.y * zoom,
+          was.w * zoom,
+          was.h * zoom,
+        ),
+      );
+    }
+    places.current = now;
+  }, [state, placed]);
 
   if (!placed) return <div className="r-map" ref={ref} />;
 

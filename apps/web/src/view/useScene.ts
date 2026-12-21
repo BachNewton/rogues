@@ -8,6 +8,7 @@ import type { Scene, ScenePlayer, SceneUi } from "./scene.ts";
 
 export function useScene(): Scene {
   const state = useGame((s) => s.state);
+  const step = useGame((s) => s.step);
   const lastResult = useGame((s) => s.lastResult);
   const ui = useUi(
     useShallow(
@@ -44,7 +45,7 @@ export function useScene(): Scene {
     [reached, players, me],
   );
   return useMemo(
-    () => ({ state, lastResult, ui, seats, online }),
-    [state, lastResult, ui, seats, online],
+    () => ({ state, step, lastResult, ui, seats, online }),
+    [state, step, lastResult, ui, seats, online],
   );
 }

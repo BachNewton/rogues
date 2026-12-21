@@ -20,6 +20,7 @@ import {
   type RogueId,
 } from "@rogues/engine";
 import { type LastResult, resultIn } from "../game/lastResult.ts";
+import { type StepKind, stepHolds, stepKind, stepTime } from "../game/steps.ts";
 import { RESTING_UI, type Scene, type ScenePlayer, type SceneUi } from "../view/scene.ts";
 
 /** One step of an example: the command it sends, worked out from the game as it stands. */
@@ -42,6 +43,12 @@ export interface Example {
    * else is in it. Unset, a game with no room, whose viewer holds every rogue.
    */
   online?: { seats: RogueId[]; players: ScenePlayer[] };
+  /**
+   * Shows a step the rules played on their own during the last command, as the
+   * screen plays it back: the first of this kind, with the game as it stood
+   * then. Unset, the game as the steps left it.
+   */
+  step?: StepKind;
 }
 
 // ── Running an example ───────────────────────────────────────────────────────
@@ -49,9 +56,11 @@ export interface Example {
 /** Runs an example's steps through the engine, as the game store would, into a scene. Throws at a refused step. */
 export function runExample(example: Example): { game: Game; scene: Scene } {
   const game = new Game(example.setup);
+  game.record = true;
   let lastResult: LastResult | null = null;
+  let from = 0;
   example.steps.forEach((step, i) => {
-    const from = game.state.log.length;
+    from = game.state.log.length;
     let command: Command;
     try {
       command = step(game);
@@ -61,16 +70,35 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
       throw new Error(`Step ${i + 1} of ${example.name}: ${message}`);
     }
     // As the game store does: an answer sets the result it resolved; a debug change keeps it.
-    if (command.type === "choose") lastResult = resultIn(game.state.log.slice(from));
+    if (command.type === "choose") {
+      // Only what came after the last step the rules played: a test resolved before it is that step's to show.
+      const after = game.beats.at(-1)?.state.log.length ?? from;
+      lastResult = resultIn(game.state.log.slice(after));
+    }
   });
-  const state = game.snapshot();
+  // The step asked for, of those the last command played, with the game as it stood at its beat.
+  const played = game.beats.map((beat) => ({
+    state: beat.state,
+    events: beat.state.log.slice(beat.from),
+  }));
+  const shown = example.step ? played.find((p) => stepKind(p.events) === example.step) : undefined;
+  if (example.step && !shown) {
+    const kinds = played.map((p) => stepKind(p.events)).join(", ");
+    throw new Error(
+      `${example.name}: the last command played no "${example.step}" step (${kinds})`,
+    );
+  }
+  const state = shown?.state ?? game.snapshot();
   const ui = typeof example.ui === "function" ? example.ui(state) : example.ui;
   const online = example.online;
   return {
     game,
     scene: {
       state,
-      lastResult,
+      step: shown
+        ? { n: 1, events: shown.events, hold: stepHolds(shown.events), ms: stepTime(shown.events) }
+        : null,
+      lastResult: shown ? null : lastResult,
       ui: { ...RESTING_UI, ...ui },
       seats: online?.seats ?? state.rogues.map((r) => r.id),
       online: online ? { players: online.players } : null,
@@ -634,6 +662,69 @@ const NOW: Example[] = [
       debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
       (game) => pendingOption(game, "spider", "attack", (o) => o.kind === "attack"),
     ],
+  },
+  {
+    name: "step-enemy-moves",
+    about: "A step the rules played: a guard moves into the rogues' room, and holds for Continue",
+    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    steps: [
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
+      ...endRound(["spider", "lydia"]),
+    ],
+    step: "enemyMoved",
+  },
+  {
+    name: "step-enemy-attacks",
+    about: "A step the rules played: the guard attacks Spider, with what it left him",
+    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    steps: [
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
+      ...endRound(["spider", "lydia"]),
+    ],
+    step: "enemyAttacked",
+  },
+  {
+    name: "step-alarm",
+    about: "A step that passes on a timer: the Alarm rises, crossing no threshold",
+    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    steps: [...endRound(["spider", "lydia"])],
+    step: "alarm",
+  },
+  {
+    name: "step-alarm-threshold",
+    about: "A step that holds: the Alarm reaches 10, and Varick arrives",
+    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    steps: [debug({ op: "setAlarm", value: 9 }), ...endRound(["spider", "lydia"])],
+    step: "alarm",
+  },
+  {
+    name: "step-encounter",
+    about:
+      "A step the rules played: Heightened Security, which asks nothing, shown with what it did",
+    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    steps: [...endRound(["spider", "lydia"])],
+    step: "encounter",
+  },
+  {
+    name: "step-encounter-result",
+    about: "A step the rules played: Hail of Arrows resolved, its test's outcome held for Done",
+    setup: quiet({ encounters: ["hail-of-arrows", "heightened-security"] }),
+    steps: [...endRound(["spider", "lydia"]), debug({ op: "forceDice", values: [1, 2] }), roll],
+    step: "result",
+  },
+  {
+    name: "step-refresh",
+    about: "A step that passes on a timer: the next round's Refresh",
+    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    steps: [...endRound(["spider", "lydia"])],
+    step: "refresh",
+  },
+  {
+    name: "step-nothing",
+    about: "A step that passes on a timer: no enemy to move",
+    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    steps: [...endRound(["spider", "lydia"])],
+    step: "noMove",
   },
   {
     name: "test",
@@ -1224,6 +1315,16 @@ const ROUND: Example[] = [
       debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
       ...endRound(["spider", "lydia"]),
     ],
+  },
+  {
+    name: "step-enemy-moves",
+    about: "A step being played back: the threat phase at Move, a guard just arrived",
+    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    steps: [
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
+      ...endRound(["spider", "lydia"]),
+    ],
+    step: "enemyMoved",
   },
   {
     name: "threat-encounters",

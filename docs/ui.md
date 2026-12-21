@@ -37,6 +37,17 @@ decides a rule itself.
   edge with the full width. What opens over the map (a menu, a pile's list)
   appears when there is something to show, goes when there isn't, and keeps
   off the "now" box and the band.
+- **The game goes at the pace of understanding.** A player who is watching
+  should be able to follow everything as it happens. What the rules do on
+  their own is shown a step at a time. A step that tells the player nothing
+  new, with nothing to act on, passes on a timer. A step that tells them
+  something that could change what they decide (an enemy moving, attacking or
+  appearing, an encounter card, an Alarm threshold) holds until they have
+  acknowledged it, with no time limit; and anything to decide waits for the
+  decision. One control acknowledges a step, and held or pressed again and
+  again it runs through them, so a player who knows the game isn't slowed
+  down. Each player goes at their own pace: one player's screen never holds
+  another's.
 - **Nothing is missed for good.** A player watching can follow everything from
   the screen itself changing. Anyone who looked away finds the last few things
   that happened under the "now" box, and the whole log one press away.
@@ -307,6 +318,7 @@ the device that was used last.
 | Roll a test | Enter, whatever is focused, or the Roll button | Roll button | A, or the Roll button |
 | Pass a window | The Pass button (Enter while it's focused) | Pass button | A on the Pass button |
 | Put a result away | The Done button, Enter or Backspace | Done button | A or B, or the Done button |
+| Move on from a step the rules played | The Continue button; Enter, held to run through them | Continue button | A, held to run through them; or the Continue button |
 | Draw | Click the deck; R; Enter on the deck | Tap the deck | X; A on the deck |
 | Look through the deck | Click its Look tab; Enter on it | Tap its Look tab | A on it |
 | Look through the discard pile | Click the pile; Enter on it | Tap the pile | A on it |
@@ -429,7 +441,9 @@ has a button.
   blocked item.
 
 A card played from hand flies to where it went: across the divider to its
-place in play, to its row in the "now" box, or into the box.
+place in play, to its row in the "now" box, or into the box. A card drawn
+arrives from the deck: its back travels from the pile to its place in hand,
+where the card then shows.
 
 **Card feel.** Cards feel like physical things in the hand: they lift under the
 pointer or focus, tilt as they're dragged, fly to where they're played, and snap
@@ -506,6 +520,9 @@ part-way through an automatic step. Every number in it comes from the engine
 (`testStatus`, the log); the client adds nothing up. It shows, in this order of
 precedence:
 
+- **A step the rules played on their own** (see
+  [The rules' own steps](#the-rules-own-steps)): what happened, with one
+  action, **Continue**, that moves on.
 - **A test** (before the roll): who, what and where in small capitals, **Need
   8**, the sum ("2d6 + 2 Dexterity + 1 Good Luck Charm"), an odds bar with "72%
   chance to succeed", and **Roll**, with its key. The cards that can boost the
@@ -556,10 +573,73 @@ precedence:
 - **Nobody being asked**: the phase the game is in, and the last thing that
   happened.
 
-The room where a test or window happens has a dashed ring on the map.
+The room where a test or window happens, or where the step on screen
+happened, has a dashed ring on the map.
 
 Motion, all short: a boost's row slides in, the dice tumble and land, the roll
 bar fills to the total, and the outcome settles.
+
+### The rules' own steps
+
+Between one decision and the next the rules often do several things on their
+own: the end of the player phase, every enemy moving and attacking, the Alarm
+rising, each rogue's encounter card, the next round's Refresh. The screen
+plays them one at a time, in order. While a step is shown, the whole screen is
+the game as it stood at that step: the map, the round strip (its step lit),
+the rogues' health, the cards, and the log up to there. Nothing can be played
+until the screen has caught up, and then the "now" box shows whatever the game
+is asking.
+
+A step **passes** by itself, after about half a second to a second, when it
+tells a watching player nothing new:
+
+- the end of the player phase with nothing to resolve ("Nothing to resolve");
+- enemies moving or attacking when none does ("No enemy moves", "No enemy
+  attacks");
+- the Alarm rising without reaching a threshold ("The Alarm rises to 7", with
+  what the next threshold does: "At Alarm 10: Put Varick into play in the
+  Front Office.");
+- Refresh ("Round 4 begins", "Drew a card, +1 gear"), during which the card
+  each rogue drew travels from their deck to their hand.
+
+A step **holds**, with no time limit, when it tells them something that could
+change what they decide:
+
+- an enemy moves ("Imperial Guard moves to Passage"), one step for each enemy
+  that does;
+- an enemy attacks ("Imperial Guard attacks Spider", "Spider took 1 damage
+  from an enemy", "Spider has 7 of 8 health left."), one step for each attack;
+- an encounter card has been resolved: the card on stage, its text, and what
+  it did ("2 locks added at Cell Block A", "Cell Block A now has 6 locks to
+  pick."). A card that asked for a roll shows as that test's result, with
+  **Done**. Every encounter card is shown, whether or not anyone could answer
+  it: one that asks nothing still holds, after it has taken effect;
+- the Alarm reaches a threshold, with what that set off;
+- anything else that isn't on the passing list: damage, a death, locks.
+
+The engine says where each step ends and what happened in it (see
+[tech-stack.md](tech-stack.md#engine-design)); `game/steps.ts` sorts steps
+into the two kinds by what they logged, and the "now" box words them
+(`stepNow` in `view/Now.tsx`). The line that says why a step matters is the
+engine's (`stepNote`).
+
+**One control moves on**: **Continue**, at the box's bottom right, where the
+default action always is (Enter, or A on a gamepad). It moves on from a step
+that holds, and from one that is passing, so the same control skips ahead.
+Held down, or pressed again and again, it runs through the steps. It can
+never answer a prompt by accident: a held key only moves on from steps, and
+for a third of a second after the last step a press of it does nothing, so
+one press too many doesn't roll a test or pass a window. Back doesn't move on.
+
+**Where it happens.** The step's room has the dashed ring. If that room is out
+of the map's free area, the map centres on it, at once. A piece that changes
+rooms, an enemy in its step or a rogue on their turn, slides from where it was
+to where it is.
+
+**Each player at their own pace.** Acknowledging is this screen's business,
+not the game's: the game itself never waits for it. With several players in a
+room, one player's Continue holds no one else up, and what the others do
+meanwhile joins the end of what this player has yet to see, in order.
 
 ## The log
 

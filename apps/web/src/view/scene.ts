@@ -8,6 +8,7 @@
 import type { GameState } from "@rogues/engine";
 import type { Viewer } from "../game/describe.ts";
 import type { LastResult } from "../game/lastResult.ts";
+import type { StepShown } from "../game/steps.ts";
 import type { UiStore } from "../ui/store.ts";
 
 export type SceneUi = Pick<
@@ -36,7 +37,10 @@ export interface ScenePlayer {
 }
 
 export interface Scene {
+  /** The game as the screen shows it: as it stood at `step`, while one is being shown. */
   state: GameState;
+  /** A step the rules played on their own, being shown before the game moves on; null otherwise. */
+  step: StepShown | null;
   lastResult: LastResult | null;
   ui: SceneUi;
   /** The rogues this player holds and acts for; none while watching. Every rogue, in a game with no room. */

@@ -1,8 +1,8 @@
 /**
  * Gamepad input (standard mapping): D-pad or left stick moves the cursor, A
- * confirms, B goes back, X draws, Y opens the log, LB/RB step through the hand
- * and the table, R3 opens the card's menu, triggers zoom, right stick pans,
- * Start ends the turn. Select (Back, View) opens the game menu when released,
+ * confirms (held, it runs through the steps the rules play on their own), B
+ * goes back, X draws, Y opens the log, LB/RB step along the band, R3 opens the
+ * card's menu, triggers zoom, right stick pans, Start ends the turn. Select (Back, View) opens the game menu when released,
  * unless another button was pressed while it was held: Select + LB/RB brings
  * the previous or next rogue on screen (as [ and ]), and Select + Start opens
  * the debug menu.
@@ -14,6 +14,9 @@ import { type Direction, dispatch } from "./intents.ts";
 const DEAD = 0.25;
 const STICK_STEP = 0.6;
 const REPEAT_MS = 220;
+/** How long A is held before it starts running through the steps on screen, and how often it then moves on. */
+const HOLD_MS = 400;
+const HOLD_REPEAT_MS = 140;
 /** How fast the right stick pans at full tilt, in screen pixels a millisecond. */
 const PAN_SPEED = 0.84;
 /** How fast a trigger zooms when fully pressed: the zoom doubles in about 0.4 seconds. */
@@ -25,6 +28,8 @@ export function useGamepad(): void {
     let previous: boolean[] = [];
     /** Whether Start was pressed while Select was held, making it the debug chord. */
     let chord = false;
+    /** When A went down, and when it last moved on while held. */
+    let confirmAt = 0;
     let stickDir: Direction | null = null;
     let stickAt = 0;
     let last = 0;
@@ -58,7 +63,13 @@ export function useGamepad(): void {
         if (!chord) dispatch({ type: "systemMenu" });
         chord = false;
       }
-      if (down(0)) dispatch({ type: "confirm" });
+      if (down(0)) {
+        dispatch({ type: "confirm" });
+        confirmAt = now + HOLD_MS - HOLD_REPEAT_MS;
+      } else if (pressed[0] && now - confirmAt > HOLD_REPEAT_MS) {
+        dispatch({ type: "confirm", held: true });
+        confirmAt = now;
+      }
       if (down(1)) dispatch({ type: "back" });
       if (down(2)) dispatch({ type: "draw" });
       if (down(3)) dispatch({ type: "log" });

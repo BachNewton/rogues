@@ -88,6 +88,9 @@ dependency build scripts it has been told to allow (`allowBuilds` in
   `cardMoved`. Never push to or splice a zone's array (`deck`, `hand`,
   `encounterDiscard`, …) anywhere else.
 - Debug changes are commands too (`engine/debug.ts`), so they replay.
+- A rule that does something on its own, with nobody asked, ends it with
+  `beat(state, from)` (`engine/state.ts`), so the client can show it as a step
+  of its own. A beat changes nothing. Put one only where the state is whole.
 - The client never re-implements a rule: anything it needs to know (legal options,
   test odds, a test's running total) comes from the engine. Add an engine helper
   (as in `preview.ts`) rather than computing a rule in `apps/web`.
@@ -178,6 +181,13 @@ How it works is in "Online play" in [docs/tech-stack.md](docs/tech-stack.md).
   event reconnects it (network back, tab shown, the player's Reconnect).
 - Every change applies locally at once; a command that loses a race is
   corrected silently from the room's log.
+- **The game goes at the pace of understanding.** What the rules do on their
+  own is shown a step at a time: a step with nothing new passes on a timer,
+  and one a player needs to take in holds until they acknowledge it, on their
+  own screen, with the one control that moves on (`game/steps.ts`, the queue
+  in `game/store.ts`). The game store's `state` is what the screen shows; its
+  `game` is the game as it stands. Never make the engine or the room wait for
+  an acknowledgment.
 
 ## Constraints
 

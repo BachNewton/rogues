@@ -307,6 +307,12 @@ export type GameEvent =
   | { type: "alarmThreshold"; level: number }
   | { type: "encounterDrawn"; rogue: RogueId; card: Uid }
   | { type: "encounterCancelled"; rogue: RogueId; card: Uid }
+  /**
+   * The encounter a rogue drew has been resolved: `card` is the one that took
+   * effect, which is the last drawn if others were cancelled first. Whatever
+   * it did is logged before this.
+   */
+  | { type: "encounterResolved"; rogue: RogueId; card: Uid }
   | { type: "enemyMoved"; enemy: Uid; from: CellId; to: CellId }
   | { type: "enemyAttacked"; enemy: Uid; rogue: RogueId }
   | { type: "enemyDamaged"; enemy: Uid; amount: number }

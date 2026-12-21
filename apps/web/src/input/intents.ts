@@ -6,7 +6,8 @@ import type { CellId, Uid } from "@rogues/engine";
 import { stateOfCard } from "../game/cardStatus.ts";
 import { canView, viewedRogue } from "../game/describe.ts";
 import { generalOptions } from "../game/options.ts";
-import { useGame } from "../game/store.ts";
+import { PLAYBACK_GUARD_MS } from "../game/steps.ts";
+import { sincePlayback, useGame } from "../game/store.ts";
 import { focusCamera, panCamera, zoomCamera } from "../ui/camera.ts";
 import { freeArea } from "../ui/freeArea.ts";
 import {
@@ -31,7 +32,8 @@ export type Direction = "up" | "down" | "left" | "right";
 
 export type Intent =
   | { type: "move"; dir: Direction }
-  | { type: "confirm" }
+  /** `held`: the key or button is being held down, which only runs through the steps on screen. */
+  | { type: "confirm"; held?: boolean }
   | { type: "back" }
   /** Pans the map by a distance in screen pixels; a held key or stick sends one a frame. */
   | { type: "pan"; dx: number; dy: number }
@@ -132,6 +134,17 @@ export function dispatch(intent: Intent): void {
       return;
     }
   }
+  // A step the rules played on their own is on screen: confirm moves on from it,
+  // held or pressed. Nothing else is confirmed by a held key, nor by a press
+  // that comes just as the steps run out, which was meant for the last of them.
+  if (intent.type === "confirm") {
+    const game = useGame.getState();
+    if (game.step) {
+      game.advance();
+      return;
+    }
+    if (intent.held || sincePlayback() < PLAYBACK_GUARD_MS) return;
+  }
   // The log stays open while the game is played: back closes it only once it
   // has nothing else to close or put away.
   const closeLog = () => {
@@ -166,7 +179,7 @@ export function dispatch(intent: Intent): void {
       ui.closeMenu();
       return;
     }
-    const scene = { state, lastResult: null, ui, seats, online: null };
+    const scene = { state, step: null, lastResult: null, ui, seats, online: null };
     const menu = rogueMenuData(scene, rogue, viewed?.id ?? null);
     const actions = menu ? rogueMenuActions(menu) : [];
     if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {

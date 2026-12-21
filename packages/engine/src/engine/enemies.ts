@@ -4,6 +4,7 @@ import { dealDamage, toDiscard } from "./effects.ts";
 import { confirm, type Gen } from "./prompt.ts";
 import {
   activeRogues,
+  beat,
   enemyDef,
   getEnemy,
   isHiddenFrom,
@@ -86,11 +87,12 @@ export function seenBy(state: GameState, enemy: EnemyState): RogueState[] {
   return activeRogues(state).filter((r) => r.location !== null && !isHiddenFrom(r, enemy));
 }
 
-function moveEnemy(state: GameState, enemy: EnemyState): void {
+/** Moves an enemy as the threat phase does, and says whether it moved. */
+function moveEnemy(state: GameState, enemy: EnemyState): boolean {
   const def = enemyDef(enemy);
-  if (def.canMove && !def.canMove(state)) return;
+  if (def.canMove && !def.canMove(state)) return false;
   const visible = seenBy(state, enemy);
-  if (visible.some((r) => r.location === enemy.location)) return;
+  if (visible.some((r) => r.location === enemy.location)) return false;
 
   let to: CellId | null = null;
   if (def.hunter?.(state)) {
@@ -106,22 +108,42 @@ function moveEnemy(state: GameState, enemy: EnemyState): void {
     );
     if (adjacent.length > 0) to = pickRandom(state, adjacent);
   }
-  if (to) {
-    log(state, { type: "enemyMoved", enemy: enemy.uid, from: enemy.location, to });
-    enemy.location = to;
-  }
+  if (!to) return false;
+  log(state, { type: "enemyMoved", enemy: enemy.uid, from: enemy.location, to });
+  enemy.location = to;
+  return true;
 }
 
-/** Threat phase, part one: every enemy moves, then every enemy attacks the rogues it sees at its location. */
-export function* enemiesMoveAndAttack(state: GameState): Gen {
+/**
+ * Threat phase, part one: every enemy moves, then every enemy attacks the
+ * rogues it sees at its location. Each move and each attack is a beat of its
+ * own; a step in which nothing moves, or nothing attacks, is one beat. `from`
+ * is where the first of them began in the log.
+ */
+export function* enemiesMoveAndAttack(state: GameState, from = state.log.length): Gen {
+  let began = from;
+  const beatHere = () => {
+    beat(state, began);
+    began = state.log.length;
+  };
   log(state, { type: "threatStep", step: "move" });
-  for (const enemy of [...state.enemies]) moveEnemy(state, enemy);
+  let moved = false;
+  for (const enemy of [...state.enemies]) {
+    if (!moveEnemy(state, enemy)) continue;
+    moved = true;
+    beatHere();
+  }
+  if (!moved) beatHere();
   log(state, { type: "threatStep", step: "attack" });
+  let attacked = false;
   for (const enemy of [...state.enemies]) {
     for (const rogue of seenBy(state, enemy)) {
       if (rogue.location === enemy.location && rogue.status === "active") {
         yield* enemyAttack(state, enemy, rogue);
+        attacked = true;
+        beatHere();
       }
     }
   }
+  if (!attacked) beatHere();
 }

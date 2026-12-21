@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { roundProgress, threatSummary } from "./round.ts";
 import { endTurn, newGame, pending } from "./testing.ts";
-import { enemyNote, promptNote } from "./why.ts";
+import { enemyNote, promptNote, stepNote } from "./why.ts";
 
 describe("roundProgress", () => {
   it("has Refresh done and the rest to come during the turns", () => {
@@ -130,5 +130,121 @@ describe("enemyNote", () => {
       "In the threat phase it attacks every rogue in its room who isn't hidden, for 1 damage each.",
     );
     expect(enemyNote(game.state, game.state.rogues[0]?.hand[0] ?? -1)).toBeNull();
+  });
+});
+
+describe("beats", () => {
+  /** Each step the last command played: the state at its beat, and what it logged. */
+  function steps(game: ReturnType<typeof newGame>) {
+    return game.beats.map(({ state, from }) => {
+      const events = state.log.slice(from);
+      return { state, events, types: events.map((e) => e.type) };
+    });
+  }
+
+  it("are not kept unless the driver is asked to record them", () => {
+    const game = newGame();
+    endTurn(game);
+    endTurn(game);
+    expect(game.beats).toEqual([]);
+  });
+
+  it("keep the game as it stood at each step the rules played on their own", () => {
+    const game = newGame({ encounters: ["heightened-security", "imperial-guard"] });
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" });
+    game.record = true;
+    endTurn(game);
+    endTurn(game);
+    // No prompt all the way into round 2: one command played the whole threat phase.
+    expect(game.state.round).toBe(2);
+    const played = steps(game);
+    expect(played.every((s) => s.state.pending === null)).toBe(true);
+    const kinds = played.map((s) =>
+      s.types.includes("enemyMoved")
+        ? "move"
+        : s.types.includes("enemyAttacked")
+          ? "attack"
+          : s.types.includes("alarm")
+            ? "alarm"
+            : s.types.includes("encounterDrawn")
+              ? "encounter"
+              : s.types.includes("roundStarted")
+                ? "refresh"
+                : s.types.join("+"),
+    );
+    expect(kinds).toEqual([
+      "phase",
+      "move",
+      "attack",
+      "attack",
+      "alarm",
+      "encounter",
+      "encounter",
+      "refresh",
+    ]);
+    // The guard had moved in by its beat, and each rogue's health is as the attack left it.
+    const move = played[1];
+    expect(move?.state.enemies[0]?.location).toBe("B1");
+    expect(stepNote(move?.state ?? game.state, move?.events ?? [])).toBe(
+      "In the threat phase it attacks every rogue in its room who isn't hidden, for 1 damage each.",
+    );
+    const attack = played[2];
+    expect(attack?.state.rogues[0]?.health).toBe(7);
+    expect(attack?.state.rogues[1]?.health).toBe(6);
+    expect(stepNote(attack?.state ?? game.state, attack?.events ?? [])).toBe(
+      "Spider has 7 of 8 health left.",
+    );
+    expect(played[3]?.state.rogues[1]?.health).toBe(5);
+    // Heightened Security asked nothing: its beat has the locks it added.
+    const security = played[5];
+    expect(stepNote(security?.state ?? game.state, security?.events ?? [])).toBe(
+      "Cell Block A now has 6 locks to pick.",
+    );
+    const guard = played[6];
+    expect(stepNote(guard?.state ?? game.state, guard?.events ?? [])).toBe(
+      "It attacks Spider and Lydia in the threat phase, unless each is hidden or gone by then.",
+    );
+  });
+
+  it("change nothing: a recorded game and an unrecorded one are the same game", () => {
+    const play = (record: boolean) => {
+      const game = newGame({ encounters: ["heightened-security", "imperial-guard"] });
+      game.record = record;
+      endTurn(game);
+      endTurn(game);
+      return JSON.stringify(game.state);
+    };
+    expect(play(true)).toBe(play(false));
+  });
+
+  it("mark a step with nothing in it, so the round can be shown passing through it", () => {
+    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    game.record = true;
+    endTurn(game);
+    endTurn(game);
+    const played = steps(game);
+    expect(played[1]?.types).toEqual(["phase", "threatStep"]);
+    expect(played[2]?.types).toEqual(["threatStep"]);
+    expect(stepNote(played[3]?.state ?? game.state, played[3]?.events ?? [])).toBe(
+      "At Alarm 10: Put Varick into play in the Front Office.",
+    );
+  });
+});
+
+describe("a step that asked something on the way", () => {
+  it("still says all it did: an attack that waited on a response has the attack in it", () => {
+    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    game.debug({ op: "giveCard", rogue: "lydia", defId: "dodge" });
+    game.debug({ op: "setGear", rogue: "lydia", value: 5 });
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    game.record = true;
+    endTurn(game);
+    game.choose("lydia", "endTurn");
+    // Spider's attack is a step already; Lydia's waits on her Dodge.
+    expect(pending(game).trigger?.kind).toBe("wouldTakeDamage");
+    game.choose("lydia", "pass:lydia");
+    const [attack] = game.beats;
+    const types = attack?.state.log.slice(attack.from).map((e) => e.type);
+    expect(types).toEqual(["enemyAttacked", "damage"]);
   });
 });
