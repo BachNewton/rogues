@@ -6,7 +6,7 @@
 import type { ReactNode } from "react";
 import { AI_USE, ART } from "../credits.ts";
 import { SETTINGS, SPEED, speedLabel } from "../ui/settings.ts";
-import type { Device, ReportKind, SystemView } from "../ui/store.ts";
+import type { ReportKind, SystemView } from "../ui/store.ts";
 import { Button, MenuItem, Panel } from "./kit.tsx";
 
 /** Everything the menu can list, in its order; a game with no room lists only Settings and Credits (`systemItems`). */
@@ -209,14 +209,6 @@ export function CreditsView() {
     </div>
   );
 }
-
-/** The key or button that opens and closes the game menu. */
-export const MENU_HINT: Record<Device, string | null> = {
-  keyboard: "Esc",
-  mouse: "Esc",
-  touch: null,
-  gamepad: "Select",
-};
 
 export type SystemScreen = Exclude<SystemView, null>;
 

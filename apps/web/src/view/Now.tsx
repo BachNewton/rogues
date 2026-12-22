@@ -63,6 +63,7 @@ import { generalOptions } from "../game/options.ts";
 import { type TestNumbersData, testNumbers } from "../game/roll.ts";
 import { refreshNote } from "../game/round.ts";
 import { type StepShown, stepKind } from "../game/steps.ts";
+import { keyHint } from "../input/keys.ts";
 import {
   answersOnMap,
   marksFor,
@@ -72,7 +73,6 @@ import {
   pileChoice,
   sheetOption,
 } from "../ui/menuModel.ts";
-import type { Device } from "../ui/store.ts";
 import { CardFace, CardThumb } from "./Card.tsx";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
@@ -90,37 +90,6 @@ import {
   TableView,
   tableData,
 } from "./Table.tsx";
-
-const CONFIRM_HINT: Record<Device, string | null> = {
-  keyboard: "Enter",
-  mouse: "Enter",
-  touch: null,
-  gamepad: "A",
-};
-
-/** The key or button that goes back. */
-const BACK_HINT: Record<Device, string | null> = {
-  keyboard: "Backspace",
-  mouse: "Backspace",
-  touch: null,
-  gamepad: "B",
-};
-
-/** The key or button that ends the turn. */
-const END_TURN_HINT: Record<Device, string | null> = {
-  keyboard: "Space",
-  mouse: "Space",
-  touch: null,
-  gamepad: "Start",
-};
-
-/** The key or button that holds the turn. */
-const HOLD_HINT: Record<Device, string | null> = {
-  keyboard: "H",
-  mouse: "H",
-  touch: null,
-  gamepad: "L3",
-};
 
 // ── Data ─────────────────────────────────────────────────────────────────────
 
@@ -454,7 +423,7 @@ function backButton({ ui }: Scene): NowButton {
     kind: "back",
     primary: false,
     focused: false,
-    hint: BACK_HINT[ui.device],
+    hint: keyHint("back", ui.device),
     label: "Back",
     who: null,
     view: false,
@@ -465,7 +434,7 @@ function backButton({ ui }: Scene): NowButton {
 /** The buttons for what the keyboard steps through while a prompt waits; answers on the map are clicked there, so they get none. */
 function entryButtons(scene: Scene, viewed: string | null): NowButton[] {
   const { state, ui, seats } = scene;
-  const confirm = CONFIRM_HINT[ui.device];
+  const confirm = keyHint("confirm", ui.device);
   const main = (option: Option) => option.kind === "roll" || option.pick !== undefined;
   return panelEntries(state, viewed, seats).flatMap((entry, i) =>
     entry.kind === "option" && answersOnMap(entry.option)
@@ -615,7 +584,7 @@ function resultNow(scene: Scene, result: LastResult): NowData {
         kind: "done",
         primary: false,
         focused: ui.cursorVisible && !onBand,
-        hint: onBand ? null : CONFIRM_HINT[ui.device],
+        hint: onBand ? null : keyHint("confirm", ui.device),
         label: "Done",
         who: null,
         view: false,
@@ -664,7 +633,7 @@ function turnNow(scene: Scene, prompt: Prompt): NowData {
             primary: rogue.actionsLeft === 0,
             calling: left.onlyEndTurn,
             focused: false,
-            hint: END_TURN_HINT[ui.device],
+            hint: keyHint("endTurn", ui.device),
             label: "End turn",
             // An injury can ask for a roll as the turn ends.
             odds: oddsOf(scene.previews(endTurn)),
@@ -680,7 +649,7 @@ function turnNow(scene: Scene, prompt: Prompt): NowData {
                   kind: "hold",
                   primary: false,
                   focused: false,
-                  hint: HOLD_HINT[ui.device],
+                  hint: keyHint("holdTurn", ui.device),
                   label: "Hold",
                   who: null,
                   view: false,
@@ -718,7 +687,7 @@ function moveOn(scene: Scene, label: string): NowButton {
     kind: "continue",
     primary: false,
     focused: ui.cursorVisible,
-    hint: CONFIRM_HINT[ui.device],
+    hint: keyHint("confirm", ui.device),
     label,
     who: null,
     view: false,

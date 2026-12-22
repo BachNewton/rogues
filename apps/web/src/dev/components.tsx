@@ -7,6 +7,7 @@ import { allRogueDefs } from "@rogues/engine";
 import type { Player, RoomSummary } from "@rogues/server/protocol";
 import { type ReactNode, useLayoutEffect, useState } from "react";
 import { rogueById, viewedRogue } from "../game/describe.ts";
+import { keyHint } from "../input/keys.ts";
 import { pileAnswersHeld } from "../ui/menuModel.ts";
 import type { LoadedReport } from "../ui/store.ts";
 import { BandView, bandData } from "../view/Band.tsx";
@@ -18,19 +19,13 @@ import { GameOverView, gameOverData } from "../view/GameOver.tsx";
 import { CELL_H, CELL_W } from "../view/geometry.ts";
 import { DetailsCard } from "../view/kit.tsx";
 import { LeftView } from "../view/Left.tsx";
-import { LOG_HINT, LogButton, LogPanelView, logData } from "../view/Log.tsx";
+import { LogButton, LogPanelView, logData } from "../view/Log.tsx";
 import { ContextMenuView, contextMenuData } from "../view/Menus.tsx";
 import { NowView, nowData } from "../view/Now.tsx";
-import {
-  OBJECTIVES_HINT,
-  ObjectivesButton,
-  ObjectivesPanelView,
-  objectivesData,
-} from "../view/Objectives.tsx";
+import { ObjectivesButton, ObjectivesPanelView, objectivesData } from "../view/Objectives.tsx";
 import { RoomNoticeView } from "../view/OnlineBanner.tsx";
 import {
   DeleteGameView,
-  HOLD_ALL_HINT,
   JoinListActions,
   JoinListView,
   joinListNote,
@@ -45,7 +40,6 @@ import { Room, roomData } from "../view/Room.tsx";
 import { RoundView, roundData } from "../view/Round.tsx";
 import {
   CreditsView,
-  MENU_HINT,
   MenuListView,
   ReportFormActions,
   ReportFormView,
@@ -184,7 +178,7 @@ const REPORT_DRAFT = {
 function gameMenu(scene: Scene, example: Example): ReactNode {
   const screen = example.screen as SystemScreen;
   const online = example.online;
-  const frame = { screen, hint: MENU_HINT[scene.ui.device] };
+  const frame = { screen, hint: keyHint("systemMenu", scene.ui.device) };
   if (screen === "players") {
     const players = playersData(scene.state.rogues, {
       room: "K7QM",
@@ -206,7 +200,7 @@ function gameMenu(scene: Scene, example: Example): ReactNode {
     return (
       <SystemMenuView
         {...frame}
-        actions={<PlayersActions players={players} hint={HOLD_ALL_HINT[scene.ui.device]} />}
+        actions={<PlayersActions players={players} hint={keyHint("confirm", scene.ui.device)} />}
       >
         <PlayersView players={players} copied={false} />
       </SystemMenuView>
@@ -273,9 +267,9 @@ function topLeft({ state, ui }: Scene): ReactNode {
             <ObjectivesButton
               objectives={objectives}
               open={open === "objectives"}
-              hint={OBJECTIVES_HINT[ui.device]}
+              hint={keyHint("objectives", ui.device)}
             />
-            <LogButton open={open === "log"} hint={LOG_HINT[ui.device]} />
+            <LogButton open={open === "log"} hint={keyHint("log", ui.device)} />
           </>
         }
         panel={(name) =>
@@ -372,7 +366,9 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
       pileViewerData(scene, subject(scene, example)) ? null : "No pile's list is open",
     render: (scene, example) => {
       const viewer = pileViewerData(scene, subject(scene, example));
-      const hint = pileAnswersHeld(scene, scene.ui.pileOpen) ? null : "Backspace";
+      const hint = pileAnswersHeld(scene, scene.ui.pileOpen)
+        ? null
+        : keyHint("back", scene.ui.device);
       return viewer && <PileViewerView viewer={viewer} hint={hint} />;
     },
   },

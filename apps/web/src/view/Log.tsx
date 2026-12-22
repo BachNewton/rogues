@@ -9,18 +9,9 @@
 import type { GameState } from "@rogues/engine";
 import { rogueById } from "../game/describe.ts";
 import { type LogLine, logRounds } from "../game/log.ts";
-import type { Device } from "../ui/store.ts";
 import { Glyph } from "./Glyph.tsx";
 import { Button, Panel } from "./kit.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
-
-/** The key or button that opens and closes the log. */
-export const LOG_HINT: Record<Device, string | null> = {
-  keyboard: "L",
-  mouse: "L",
-  touch: null,
-  gamepad: "Y",
-};
 
 export interface LogSectionData {
   key: string;

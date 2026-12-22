@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BUILD, buildLabel, STAMP } from "../build.ts";
 import { useGame } from "../game/store.ts";
+import { keyHint } from "../input/keys.ts";
 import { deleteRoom, listRooms } from "../net/api.ts";
 import { announceName, holdSeats, reconnect, setName, useOnline } from "../net/online.ts";
 import { buildReport, downloadReport } from "../report/report.ts";
@@ -32,7 +33,6 @@ import { ContextMenuView, contextMenuData } from "./Menus.tsx";
 import { RoomNoticeView } from "./OnlineBanner.tsx";
 import {
   DeleteGameView,
-  HOLD_ALL_HINT,
   JoinListActions,
   JoinListView,
   joinListNote,
@@ -43,7 +43,6 @@ import {
 import { ReportBannerView } from "./ReportBanner.tsx";
 import {
   CreditsView,
-  MENU_HINT,
   MenuListView,
   ReportFormActions,
   ReportFormView,
@@ -107,7 +106,7 @@ function PlayersScreen({ frame }: { frame: SystemMenuFrame }) {
         data.connection === "online" ? (
           <PlayersActions
             players={data}
-            hint={HOLD_ALL_HINT[device]}
+            hint={keyHint("confirm", device)}
             onSpectate={() => holdSeats([])}
             onHoldAll={() => holdSeats(rogues.map((r) => r.id))}
           />
@@ -141,7 +140,7 @@ export function SystemMenu() {
   const setIndex = (i: number) => useUi.getState().setSystemIndex(i);
   const frame: SystemMenuFrame = {
     screen: view,
-    hint: MENU_HINT[device],
+    hint: keyHint("systemMenu", device),
     reportFocused: view === "menu" && focused === REPORT_INDEX,
     onReport: openReport,
     onReportHover: () => {

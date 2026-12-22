@@ -6,6 +6,7 @@
 import { useEffect } from "react";
 import { useUi } from "../ui/store.ts";
 import { dispatch, type Intent } from "./intents.ts";
+import { intentFor } from "./keys.ts";
 
 /** How fast a held pan key moves the map, in screen pixels a millisecond. */
 const PAN_SPEED = 0.9;
@@ -21,56 +22,6 @@ const PAN_KEYS: Record<string, readonly [x: number, y: number]> = {
 
 /** The intents a held key repeats: moving a cursor, zooming, and confirm (which, held, only moves on from steps). */
 const REPEATS: ReadonlySet<Intent["type"]> = new Set(["move", "hand", "zoom", "confirm"]);
-
-function intentFor(e: KeyboardEvent): Intent | null {
-  // ~ and ` by character too, for layouts where the key isn't on Backquote.
-  if (e.key === "`" || e.key === "~") return { type: "debug" };
-  switch (e.code) {
-    case "Backquote":
-      return { type: "debug" };
-    case "Escape":
-      return { type: "systemMenu" };
-    case "Backspace":
-      return { type: "back" };
-    case "Enter":
-    case "NumpadEnter":
-      return { type: "confirm", held: e.repeat };
-    case "Space":
-      return { type: "endTurn" };
-    case "KeyH":
-      return { type: "holdTurn" };
-    case "ArrowUp":
-      return { type: "move", dir: "up" };
-    case "ArrowDown":
-      return { type: "move", dir: "down" };
-    case "ArrowLeft":
-      return { type: "move", dir: "left" };
-    case "ArrowRight":
-      return { type: "move", dir: "right" };
-    case "KeyQ":
-      return { type: "hand", delta: -1 };
-    case "KeyE":
-      return { type: "hand", delta: 1 };
-    case "KeyR":
-      return { type: "draw" };
-    case "BracketLeft":
-      return { type: "rogue", delta: -1 };
-    case "BracketRight":
-      return { type: "rogue", delta: 1 };
-    case "KeyL":
-      return { type: "log" };
-    case "KeyO":
-      return { type: "objectives" };
-    case "Equal":
-    case "NumpadAdd":
-      return { type: "zoom", factor: 1.15 };
-    case "Minus":
-    case "NumpadSubtract":
-      return { type: "zoom", factor: 1 / 1.15 };
-    default:
-      return null;
-  }
-}
 
 export function useKeyboard(): void {
   useEffect(() => {

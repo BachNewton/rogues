@@ -2,7 +2,6 @@
 import { getRogueDef, type RogueId, type RogueState } from "@rogues/engine";
 import type { Player, RoomSummary } from "@rogues/server/protocol";
 import { counted } from "../game/describe.ts";
-import type { Device } from "../ui/store.ts";
 import { Button, MenuItem, Panel } from "./kit.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 
@@ -289,14 +288,6 @@ export function PlayersView({
     </div>
   );
 }
-
-/** The key or button that takes every rogue, while that is the default. */
-export const HOLD_ALL_HINT: Record<Device, string | null> = {
-  keyboard: "Enter",
-  mouse: "Enter",
-  touch: null,
-  gamepad: "A",
-};
 
 /** Spectate and Hold all, once the room is reached. Hold all is the default while nobody holds a rogue. */
 export function PlayersActions({
