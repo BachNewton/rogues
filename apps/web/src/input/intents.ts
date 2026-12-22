@@ -5,9 +5,11 @@
 import type { CellId } from "@rogues/engine";
 import { stateOfCard } from "../game/cardStatus.ts";
 import { canView, viewedRogue } from "../game/describe.ts";
+import { mayBackOut } from "../game/held.ts";
 import { generalOptions } from "../game/options.ts";
 import { PLAYBACK_GUARD_MS } from "../game/steps.ts";
 import { sincePlayback, useGame } from "../game/store.ts";
+import { holdSeats, useOnline } from "../net/online.ts";
 import { focusCamera, panCamera, zoomCamera } from "../ui/camera.ts";
 import { freeArea } from "../ui/freeArea.ts";
 import {
@@ -16,10 +18,12 @@ import {
   isModal,
   openOptions,
   panelEntries,
+  pileAnswersHeld,
   sameCursor,
   sheetOption,
 } from "../ui/menuModel.ts";
 import { runRogueAction } from "../ui/rogueActions.ts";
+import { leaveGame } from "../ui/rooms.ts";
 import { useSettings } from "../ui/settings.ts";
 import { type Cursor, useUi } from "../ui/store.ts";
 import {
@@ -33,6 +37,7 @@ import {
 import { startTeam, teamChoices, toggleTeamRogue } from "../ui/team.ts";
 import { activateCard, answerOption } from "../view/cardActions.ts";
 import { areaCentre, cellCenter, cellInDirection } from "../view/geometry.ts";
+import { unclaimed } from "../view/OnlineMenu.tsx";
 import { rogueMenuActions, rogueMenuData } from "../view/RogueMenu.tsx";
 import { viewerOf } from "../view/scene.ts";
 import { runTitleItem, TITLE_ITEMS } from "../view/Title.tsx";
@@ -87,6 +92,14 @@ function dispatchSystem(intent: Intent): void {
     useUi.setState({ cursorVisible: true });
     return;
   }
+  // The seats of a game nobody has taken one in yet: confirm takes them all. A held key was meant for Start.
+  if (ui.system === "players") {
+    const online = useOnline.getState();
+    if (intent.type !== "confirm" || intent.held) return;
+    if (online.connection === "online" && unclaimed(online))
+      holdSeats(useGame.getState().state.rogues.map((r) => r.id));
+    return;
+  }
   if (ui.system !== "menu") return;
   // The menu's cursor steps through the header's report button, then the items, and round again.
   const items = systemItems();
@@ -136,9 +149,13 @@ function dispatchTeam(intent: Intent): void {
   }
 }
 
-/** The title screen: no game is on screen, so no intent reaches one. Back and Esc leave the team or the list of games. */
+/** The title screen: no game is on screen, so no intent reaches one. Back and Esc leave the team, the list of games, or the question whether to delete one. */
 function dispatchTitle(intent: Intent): void {
   const ui = useUi.getState();
+  if (ui.deleting && (intent.type === "back" || intent.type === "systemMenu")) {
+    ui.setDeleting(null);
+    return;
+  }
   if (ui.title !== "menu" && (intent.type === "back" || intent.type === "systemMenu")) {
     ui.setTitle("menu");
     return;
@@ -167,6 +184,12 @@ export function dispatch(intent: Intent): void {
     dispatchTitle(intent);
     return;
   }
+  // An out-of-date game shows only its notice, whose one action goes back to the title screen.
+  if (useOnline.getState().outdated) {
+    if (intent.type === "confirm" || intent.type === "back" || intent.type === "systemMenu")
+      leaveGame();
+    return;
+  }
   if (intent.type === "systemMenu") {
     if (ui.system) ui.setSystem(null);
     else openSystemMenu();
@@ -188,10 +211,12 @@ export function dispatch(intent: Intent): void {
     if (intent.type === "back") ui.toggleDebug();
     return;
   }
-  // A pile's list is over the map: back closes it, and up and down scroll it.
+  // A pile's list is over the map: back closes it, and up and down scroll it. While it
+  // answers an action being built up to, back is the "now" box's Back, as on any prompt.
   if (ui.pileOpen) {
     if (intent.type === "back") {
-      ui.togglePile(null);
+      if (pileAnswersHeld(useGame.getState(), ui.pileOpen)) useGame.getState().backOut();
+      else ui.togglePile(null);
       return;
     }
     if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {
@@ -252,7 +277,7 @@ export function dispatch(intent: Intent): void {
       ui,
       seats,
       online: null,
-      canBackOut: false,
+      held: null,
       previews: () => null,
     };
     const menu = rogueMenuData(scene, rogue, viewed?.id ?? null);
@@ -328,11 +353,11 @@ export function dispatch(intent: Intent): void {
       return;
     }
     // Back leaves the cards, and never passes: Pass is a button of its own. Off
-    // the cards, it backs out of a test the player chose to start, when the
-    // engine allows it (the panel's Back), before it closes the log or the objectives.
+    // the cards, it backs out of the action being built up to, when the engine
+    // allows it (the box's Back), before it closes the log or the objectives.
     if (intent.type === "back") {
       if (onRing) leaveCards(viewed?.location);
-      else if (useGame.getState().canBackOut) useGame.getState().backOut();
+      else if (mayBackOut(useGame.getState().held, seats)) useGame.getState().backOut();
       else closeLeft();
     }
     return;

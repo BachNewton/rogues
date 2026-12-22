@@ -90,6 +90,7 @@ describe("an answer's odds", () => {
     expect(now("choice-odds")).toEqual([
       ["Will", "42%"],
       ["Might", "58%"],
+      ["Back", null],
     ]);
     expect(now("pass-odds")).toEqual([["Pass", "8%"]]);
     expect(now("after-roll")[0]).toEqual(["Pass", null]);
@@ -102,7 +103,6 @@ describe("an option that asks a choice first", () => {
     const room = roomData(scene("Room", "own-action-odds"), "A1");
     expect(room.actions[0]?.odds).toMatchObject({
       text: "42–58%",
-      roll: "2d6 + 1 or + 2 against 9",
       label: "Convince Barlo: 2d6 + 1 against 9, 42% or 2d6 + 2 against 9, 58%",
     });
   });
@@ -120,9 +120,15 @@ describe("an option that asks a choice first", () => {
 });
 
 describe("a room's menu", () => {
-  it("has the roll in words, and its odds as the mark, beside each option that rolls", () => {
+  it("has only the odds, as the mark, beside an option that rolls", () => {
     const menu = contextMenuData(scene("ContextMenu", "room"));
     const pick = menu?.options.find((o) => o.option.kind === "pickLock");
-    expect(pick?.side).toMatchObject({ text: "2d6 + 2 against 8", odds: { text: "72%" } });
+    expect(pick?.side).toMatchObject({ text: "", odds: { text: "72%" } });
+  });
+
+  it("has what a move costs before the odds of the roll its room asks for", () => {
+    const menu = contextMenuData(scene("ContextMenu", "room-move-odds"));
+    const move = menu?.options.find((o) => o.option.kind === "move");
+    expect(move?.side).toMatchObject({ text: "1 action, then", odds: { text: "58%" } });
   });
 });

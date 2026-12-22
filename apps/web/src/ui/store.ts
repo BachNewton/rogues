@@ -1,6 +1,6 @@
 /** UI-only state: the camera at rest, menus, cursor, panels and the input device in use. Never part of the game. */
 import type { CellId, RogueId, Uid } from "@rogues/engine";
-import type { Attention } from "@rogues/server/protocol";
+import type { Attention, RoomSummary } from "@rogues/server/protocol";
 import { create } from "zustand";
 import type { BuildComparison } from "../report/format.ts";
 import type { Bounds, Camera } from "../view/geometry.ts";
@@ -126,6 +126,8 @@ export interface UiStore {
   titleIndex: number;
   /** A line shown on the title screen, such as why a game couldn't be made. */
   titleNotice: string | null;
+  /** The game in the list the player is being asked to confirm deleting; null: none. */
+  deleting: RoomSummary | null;
   /** The rogues chosen for a new game, in the order they were chosen: their seat order. */
   team: RogueId[];
   /** The rogue the cursor goes back up to from Start, when choosing the team. */
@@ -162,6 +164,7 @@ export interface UiStore {
   setTitle(view: TitleView): void;
   setTitleIndex(index: number): void;
   setTitleNotice(notice: string | null): void;
+  setDeleting(room: RoomSummary | null): void;
   setTeam(team: RogueId[]): void;
   setTeamTile(index: number): void;
   /** Ends the hand-over numbered `n`, once it has been presented; a later one is left alone. */
@@ -195,6 +198,7 @@ export const useUi = create<UiStore>((set) => ({
   title: "menu",
   titleIndex: 0,
   titleNotice: null,
+  deleting: null,
   team: [],
   teamTile: 0,
   reportDraft: { kind: "bug", text: "" },
@@ -229,9 +233,10 @@ export const useUi = create<UiStore>((set) => ({
   setSystem: (system) => set({ system, systemIndex: 0, systemNotice: null }),
   setSystemIndex: (systemIndex) => set({ systemIndex }),
   setSystemNotice: (systemNotice) => set({ systemNotice }),
-  setTitle: (title) => set({ title, titleIndex: 0, titleNotice: null }),
+  setTitle: (title) => set({ title, titleIndex: 0, titleNotice: null, deleting: null }),
   setTitleIndex: (titleIndex) => set({ titleIndex }),
   setTitleNotice: (titleNotice) => set({ titleNotice }),
+  setDeleting: (deleting) => set({ deleting }),
   setTeam: (team) => set({ team }),
   setTeamTile: (teamTile) => set({ teamTile }),
   endHandOver: (n) => set((s) => (s.handOver?.n === n ? { handOver: null } : s)),

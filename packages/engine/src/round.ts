@@ -5,7 +5,7 @@
  * the client never works out the order of play.
  */
 import { getScenario } from "./content/registry.ts";
-import { planMove, seenBy } from "./engine/enemies.ts";
+import { planMove, visibleRogues } from "./engine/enemies.ts";
 import { activeRogues, dangerDefOf } from "./engine/state.ts";
 import { enemyMove } from "./sight.ts";
 import type { EnemyState, GameState, ThreatStep } from "./types.ts";
@@ -87,7 +87,7 @@ export function threatSummary(state: GameState): string {
   const total = state.enemies.length;
   if (total === 0) return "No enemies";
   const attacking = state.enemies.filter((enemy) =>
-    seenBy(state, enemy).some((r) => r.location === enemy.location),
+    visibleRogues(state).some((r) => r.location === enemy.location),
   ).length;
   const count = `${total} ${total === 1 ? "enemy" : "enemies"}`;
   return attacking === 0 ? count : `${count}, ${attacking} will attack`;
@@ -118,7 +118,7 @@ function handled(state: GameState, step: "move" | "attack"): Set<number> {
 function willAttack(state: GameState, enemy: EnemyState): boolean {
   const move = enemyMove(state, enemy.uid);
   if (!move.moves) return move.why === "attacks";
-  const seen = seenBy(state, enemy);
+  const seen = visibleRogues(state);
   return move.rooms.every((cell) => seen.some((r) => r.location === cell));
 }
 
@@ -157,7 +157,7 @@ function attackOutlook(state: GameState): StepOutlook {
     done.has(e.uid)
       ? false
       : moved
-        ? seenBy(state, e).some((r) => r.location === e.location)
+        ? visibleRogues(state).some((r) => r.location === e.location)
         : willAttack(state, e),
   ).length;
   if (count > 0) {

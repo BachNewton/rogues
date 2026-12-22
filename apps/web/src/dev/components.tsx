@@ -7,8 +7,10 @@ import { allRogueDefs } from "@rogues/engine";
 import type { Player, RoomSummary } from "@rogues/server/protocol";
 import { type ReactNode, useLayoutEffect, useState } from "react";
 import { rogueById, viewedRogue } from "../game/describe.ts";
+import { pileAnswersHeld } from "../ui/menuModel.ts";
 import type { LoadedReport } from "../ui/store.ts";
 import { BandView, bandData } from "../view/Band.tsx";
+import { Studio } from "../view/Brand.tsx";
 import { DebugPanelView } from "../view/DebugPanel.tsx";
 import { DetailsLayer, DetailsView, detailsData, detailsNote } from "../view/Details.tsx";
 import { detailsKey } from "../view/detailsKey.ts";
@@ -27,6 +29,8 @@ import {
 } from "../view/Objectives.tsx";
 import { RoomNoticeView } from "../view/OnlineBanner.tsx";
 import {
+  DeleteGameView,
+  HOLD_ALL_HINT,
   JoinListActions,
   JoinListView,
   joinListNote,
@@ -87,10 +91,15 @@ function cursorAt(scene: Scene): number | null {
 /** A time the list of games counts back from, so its "ago"s never change. */
 const NOW = Date.UTC(2026, 11, 22, 18, 0);
 
+/** This build's stamp in the list of games, and an older build's. */
+const STAMP = "now";
+const OLDER = "older";
+
 /** Sample games for the list of games: rooms come from the server, not the engine. */
 const ROOMS: RoomSummary[] = [
   {
     code: "K7QM",
+    stamp: STAMP,
     rogues: ["spider", "lydia"],
     round: 3,
     over: false,
@@ -103,11 +112,36 @@ const ROOMS: RoomSummary[] = [
   },
   {
     code: "PX2D",
+    stamp: STAMP,
     rogues: ["zara", "falo", "lydia"],
     round: 1,
     over: false,
     players: [],
     lastPlayed: NOW - 26 * 3_600_000,
+    played: true,
+  },
+];
+
+/** The same, started on an older build. */
+const OUTDATED: RoomSummary[] = [
+  {
+    code: "8HTR",
+    stamp: OLDER,
+    rogues: ["spider", "lydia"],
+    round: 5,
+    over: false,
+    players: [{ id: "c", name: "Tom", seats: ["spider", "lydia"], chosen: true, build: "" }],
+    lastPlayed: NOW - 90 * 60_000,
+    played: true,
+  },
+  {
+    code: "W3NB",
+    stamp: OLDER,
+    rogues: ["falo"],
+    round: 2,
+    over: false,
+    players: [],
+    lastPlayed: NOW - 3 * 24 * 3_600_000,
     played: true,
   },
 ];
@@ -123,8 +157,19 @@ const REPORT: LoadedReport = {
 };
 
 const GAME_MENU_SCREENS = ["menu", "players", "settings", "credits", "report"];
-const TITLE_SCREENS = ["menu", "team", "join"];
-const NOTICES = ["offline", "builds", "everything"];
+/** The title screen's cases: which of its views each shows, with which games, and what is being deleted. The studio's lockup is shown alone. */
+const TITLE_SCREENS: Record<
+  string,
+  { view: "menu" | "team" | "join"; rooms?: RoomSummary[]; deleting?: RoomSummary; notice?: string }
+> = {
+  menu: { view: "menu" },
+  deleted: { view: "menu", notice: "The game K7QM was deleted." },
+  team: { view: "team" },
+  join: { view: "join" },
+  outdated: { view: "join", rooms: [...ROOMS, ...OUTDATED] },
+  delete: { view: "join", deleting: ROOMS[0] as RoomSummary },
+};
+const NOTICES = ["offline", "builds", "everything", "outdated"];
 
 function screenProblem(example: Example, screens: string[]): string | null {
   return example.screen && screens.includes(example.screen)
@@ -148,7 +193,7 @@ function gameMenu(scene: Scene, example: Example): ReactNode {
       connection: "online",
       name: "Sam",
       seats: online?.seats ?? [],
-      chosen: true,
+      chosen: !online?.choosing,
       me: "me",
       players: (online?.players ?? []).map(
         (p, i): Player => ({
@@ -161,7 +206,10 @@ function gameMenu(scene: Scene, example: Example): ReactNode {
       ),
     });
     return (
-      <SystemMenuView {...frame} actions={<PlayersActions players={players} />}>
+      <SystemMenuView
+        {...frame}
+        actions={<PlayersActions players={players} hint={HOLD_ALL_HINT[scene.ui.device]} />}
+      >
         <PlayersView players={players} copied={false} />
       </SystemMenuView>
     );
@@ -188,8 +236,6 @@ function gameMenu(scene: Scene, example: Example): ReactNode {
     </SystemMenuView>
   );
 }
-
-const JOIN_LIST = { rooms: ROOMS, updated: NOW, error: null, now: NOW };
 
 /**
  * The band, with the card being dragged (an example's `dragging`) drawn where
@@ -333,7 +379,8 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
       pileViewerData(scene, subject(scene, example)) ? null : "No pile's list is open",
     render: (scene, example) => {
       const viewer = pileViewerData(scene, subject(scene, example));
-      return viewer && <PileViewerView viewer={viewer} hint="Backspace" />;
+      const hint = pileAnswersHeld(scene, scene.ui.pileOpen) ? null : "Backspace";
+      return viewer && <PileViewerView viewer={viewer} hint={hint} />;
     },
   },
   RogueMenu: {
@@ -383,30 +430,50 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     render: gameMenu,
   },
   Title: {
-    about: "The title screen: its two choices, the team picker, the list of games",
+    about: "The title screen: its two choices, the team picker, the list of games and deleting one",
     viewport: { width: 1280, height: 800 },
-    problem: (_, example) => screenProblem(example, TITLE_SCREENS),
-    render: (scene, example) => (
-      <TitleScreenView
-        view={example.screen as "menu" | "team" | "join"}
-        focused={cursorAt(scene)}
-        notice={null}
-        team={
-          <TeamPickerView
-            rogues={allRogueDefs().map((r) => teamChoice(r.id))}
-            team={["spider", "lydia"]}
-            focused={cursorAt(scene)}
-            notice={null}
-          />
-        }
-        games={
-          <JoinPanelView note={joinListNote(JOIN_LIST)} actions={<JoinListActions />}>
-            <JoinListView list={JOIN_LIST} />
-          </JoinPanelView>
-        }
-        onRun={(_: TitleItemId) => {}}
-      />
-    ),
+    problem: (_, example) => screenProblem(example, [...Object.keys(TITLE_SCREENS), "studio"]),
+    render: (scene, example) => {
+      if (example.screen === "studio")
+        return (
+          <main className="r-title r-isolate-studio">
+            <Studio />
+          </main>
+        );
+      const screen = TITLE_SCREENS[example.screen ?? ""];
+      if (!screen) return null;
+      const rooms = screen.rooms ?? ROOMS;
+      const list = { rooms, updated: NOW, error: null, stamp: STAMP, now: NOW };
+      return (
+        <TitleScreenView
+          view={screen.view}
+          {...(example.design ? { design: example.design } : {})}
+          focused={cursorAt(scene)}
+          notice={screen.notice ?? null}
+          team={
+            <TeamPickerView
+              rogues={allRogueDefs().map((r) => teamChoice(r.id))}
+              team={["spider", "lydia"]}
+              focused={cursorAt(scene)}
+              notice={null}
+            />
+          }
+          games={
+            <>
+              <JoinPanelView note={joinListNote(list)} actions={<JoinListActions />}>
+                <JoinListView list={list} />
+              </JoinPanelView>
+              {screen.deleting && (
+                <div className="r-system-layer">
+                  <DeleteGameView room={screen.deleting} />
+                </div>
+              )}
+            </>
+          }
+          onRun={(_: TitleItemId) => {}}
+        />
+      );
+    },
   },
   ContextMenu: {
     about: "A room's menu or a card's: what it is, and what can be done with it now",
@@ -433,18 +500,19 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     ),
   },
   RoomNotice: {
-    about: "The notice under the round when the room is known to have failed",
+    about: "The notice when something is wrong with the room, or its game is out of date",
     viewport: { width: 720, height: 360 },
     problem: (_, example) => screenProblem(example, NOTICES),
     render: (_, example) => (
       <RoomNoticeView
         notice={{
-          offline: example.screen !== "builds",
+          ...(example.screen === "outdated" ? { outdated: "8HTR" } : {}),
+          offline: example.screen === "offline" || example.screen === "everything",
           divergence:
             example.screen === "everything"
               ? "This build can't replay the room's game: command 14 was refused."
               : null,
-          otherBuild: example.screen !== "offline",
+          otherBuild: example.screen === "builds" || example.screen === "everything",
         }}
       />
     ),

@@ -2,6 +2,7 @@ import { Game } from "@rogues/engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { showGame, useGame } from "../game/store.ts";
+import { useOnline } from "../net/online.ts";
 import { useSettings } from "../ui/settings.ts";
 import { useUi } from "../ui/store.ts";
 import { REPORT_INDEX, systemItems } from "../ui/systemMenu.ts";
@@ -359,7 +360,7 @@ describe("an opening hand", () => {
   });
 });
 
-describe("backing out of a test", () => {
+describe("backing out of an action still being built up to", () => {
   beforeEach(() => {
     useUi.setState({ menu: null, leftPanel: "log", cursor: { zone: "hand", index: 0 } });
   });
@@ -368,7 +369,7 @@ describe("backing out of a test", () => {
     show("test-boosted");
     const { game } = useGame.getState();
     const commands = game.commands.length;
-    expect(useGame.getState().canBackOut).toBe(true);
+    expect(useGame.getState().held).not.toBeNull();
     dispatch({ type: "back" });
     expect(useUi.getState().cursor.zone).toBe("map");
     expect(useGame.getState().state.pending?.kind).toBe("test");
@@ -376,18 +377,84 @@ describe("backing out of a test", () => {
     // The lock pick and the Skillful added to it are both taken back.
     expect(useGame.getState().state.pending?.kind).toBe("action");
     expect(useGame.getState().game.commands).toHaveLength(commands - 2);
-    expect(useGame.getState().canBackOut).toBe(false);
+    expect(useGame.getState().held).toBeNull();
     expect(useUi.getState().leftPanel).toBe("log");
+  });
+
+  it("is what back does on a choice the action asks: which room, which enemy, which stat, whom", () => {
+    for (const name of ["choice-one-room", "choice-one-enemy", "choice-odds", "choice"]) {
+      show(name);
+      useUi.setState({ cursor: { zone: "map", cell: "B1" } });
+      expect(useGame.getState().state.pending?.kind, name).toBe("choice");
+      dispatch({ type: "back" });
+      expect(useGame.getState().state.pending?.kind, name).toBe("action");
+      expect(useGame.getState().held, name).toBeNull();
+    }
+  });
+
+  it("is what back does with the list open that the choice is answered in, and the list closes with it", () => {
+    show("choice-pile-none");
+    useUi.setState({ cursor: { zone: "map", cell: "B1" }, pileOpen: "discard" });
+    dispatch({ type: "back" });
+    expect(useGame.getState().state.pending?.kind).toBe("action");
+    // A list that answers nothing is only closed.
+    useUi.setState({ pileOpen: "discard" });
+    dispatch({ type: "back" });
+    expect(useUi.getState().pileOpen).toBeNull();
+    expect(useGame.getState().state.pending?.kind).toBe("action");
   });
 
   it("isn't offered on a test the rogue didn't choose: back never skips it", () => {
     show("encounter-test");
     useUi.setState({ cursor: { zone: "map", cell: "B1" } });
-    expect(useGame.getState().canBackOut).toBe(false);
+    expect(useGame.getState().held).toBeNull();
     const commands = useGame.getState().game.commands.length;
     dispatch({ type: "back" });
     expect(useGame.getState().state.pending?.kind).toBe("test");
     expect(useGame.getState().game.commands).toHaveLength(commands);
+  });
+});
+
+describe("choosing seats", () => {
+  const room = {
+    room: "K7QM",
+    connection: "online",
+    seats: [],
+    chosen: false,
+    players: [],
+    me: "me",
+  } as const;
+  const other = (seats: string[]) => ({ id: "b", name: "Sarah", seats, chosen: true, build: "" });
+  const at = (online: Partial<ReturnType<typeof useOnline.getState>>) => {
+    show("turn");
+    useOnline.setState({ ...room, seats: [], players: [], ...online });
+    useUi.setState({ system: "players" });
+  };
+  afterEach(() => {
+    useOnline.setState({ room: null, connection: "offline", seats: [], chosen: false });
+    useUi.setState({ system: null });
+  });
+
+  it("confirm holds every rogue of a game nobody has taken one in, and stays on the seats", () => {
+    at({ players: [other([])] });
+    // Start, still held down, isn't an answer.
+    dispatch({ type: "confirm", held: true });
+    expect(useOnline.getState().chosen).toBe(false);
+    dispatch({ type: "confirm" });
+    expect(useOnline.getState()).toMatchObject({ seats: ["spider", "lydia"], chosen: true });
+    expect(useUi.getState().system).toBe("players");
+  });
+
+  it("confirm takes nothing once someone holds a rogue, this player has chosen, or the room isn't reached", () => {
+    for (const online of [
+      { players: [other(["lydia"])] },
+      { chosen: true },
+      { connection: "connecting" },
+    ] as const) {
+      at({ ...online, players: [...("players" in online ? online.players : [])] });
+      dispatch({ type: "confirm" });
+      expect(useOnline.getState().seats).toEqual([]);
+    }
   });
 });
 

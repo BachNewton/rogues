@@ -10,21 +10,20 @@
  *
  * An enemy: its card's icon on a square, a unique one's edged gold; its
  * health likewise, never red, as its full health can be low; a red sword
- * badge at the top right when it will attack, a badge at the top left when it
+ * badge at the top right when it will attack, and a badge at the top left when it
  * will move, with an arrow pointing the way it goes (footprints when the room
- * it goes to will be picked at random), and a struck-through
- * chip in a rogue's colour inside its bottom-left corner for a rogue it is
- * fooled into ignoring. Every mark stays inside or on the token's own outline,
- * so neighbours never cover each other.
+ * it goes to will be picked at random). Every mark stays inside or on the
+ * token's own outline, so neighbours never cover each other.
  *
  * A pure view of a `RoomPiece` (`Room.tsx`).
  */
 import type { Option } from "@rogues/engine";
+import { anchor } from "../game/motions.ts";
 import { cardIcon } from "./cardArt.ts";
 import { Glyph } from "./Glyph.tsx";
 import type { Side } from "./geometry.ts";
 import { OddsMark } from "./Odds.tsx";
-import { ACTIONS, LOW_HEALTH } from "./Party.tsx";
+import { ActionPips, LOW_HEALTH } from "./Party.tsx";
 import { ownColour } from "./RogueBadge.tsx";
 import type { RoomPiece } from "./Room.tsx";
 
@@ -116,15 +115,6 @@ export function Piece({
               <span className="r-token-initial">{p.name[0]}</span>
             </>
           )}
-          {p.ignores.map((r, i) => (
-            <span
-              key={r.defId}
-              className="r-piece-ignores"
-              style={{ ...ownColour(r.defId), "--i": i } as React.CSSProperties}
-            >
-              {r.name[0]}
-            </span>
-          ))}
         </span>
         <Plate
           health={p.health}
@@ -132,11 +122,15 @@ export function Piece({
           low={p.kind === "rogue" && p.health <= LOW_HEALTH}
         />
         {p.actions !== null && (
-          <span className="r-piece-actions">
-            {Array.from({ length: ACTIONS }, (_, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: pips are positional
-              <span key={i} className="r-piece-action" data-on={i < (p.actions ?? 0)} />
-            ))}
+          <span
+            className="r-piece-actions"
+            data-motion={p.rogue === null ? undefined : anchor.actions(p.rogue)}
+          >
+            <ActionPips
+              className="r-piece-action"
+              left={p.actions?.left ?? 0}
+              held={p.actions?.held ?? 0}
+            />
           </span>
         )}
         {injury && (

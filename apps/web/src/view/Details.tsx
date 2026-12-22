@@ -10,11 +10,10 @@
  * and what is fixed (stats, ability, rules, Defense, Awareness and Damage). A
  * thing that is no card (an objective, a partner's pile, a
  * button that is only an icon) has a small one. A card also says what follows from the game as
- * it stands and no mark shows: whom a rogue is hidden from when only some
- * enemies there can't see them, whom an enemy sees and what it does next. Those
- * are the engine's answers (`hidingOf`, `enemySight`, `enemyMove`). `DetailsView` draws only its props, which
- * `detailsData` derives from a scene; `DetailsLayer` reads no store either, only
- * the page, so the isolation route can draw it beside a view.
+ * it stands and no mark shows: whom an enemy sees and what it does next. Those
+ * are the engine's answers (`enemySight`, `enemyMove`). `DetailsView` draws only
+ * its props, which `detailsData` derives from a scene; `DetailsLayer` reads no
+ * store either, only the page, so the isolation route can draw it beside a view.
  */
 import {
   enemyKeywords,
@@ -23,14 +22,13 @@ import {
   type GameState,
   getCardDef,
   getRogueDef,
-  hidingOf,
   injuriesOf,
   type Keyword,
-  type RogueId,
   type Uid,
 } from "@rogues/engine";
 import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
 import { stateOfCard } from "../game/cardStatus.ts";
+import { type HeldItem, heldItem, heldWords, shownDiscard } from "../game/held.ts";
 import { freeArea } from "../ui/freeArea.ts";
 import { cardNote } from "./Band.tsx";
 import { CardFace } from "./Card.tsx";
@@ -39,7 +37,7 @@ import type { Bounds } from "./geometry.ts";
 import { type Box, DetailsCard } from "./kit.tsx";
 import { listed } from "./Now.tsx";
 import { ObjectiveCardView, type ObjectiveData, objectivesData } from "./Objectives.tsx";
-import { partyData, turnWords } from "./Party.tsx";
+import { gearWords, partyData, turnWords } from "./Party.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 import { type RogueDetails, RogueDetailsView, rogueDetails } from "./RogueMenu.tsx";
 import { type EnemyMarks, roomData } from "./Room.tsx";
@@ -48,15 +46,14 @@ import type { Scene } from "./scene.ts";
 export interface RogueCardData extends RogueDetails {
   /** Their health, while they're in the game. */
   health: { now: number; max: number } | null;
-  gear: number;
+  /** Their gear in words, with what of it is held. */
+  gear: string;
   withBarlo: boolean;
   /** Where their turn stands; null once they're out of the game. */
   turn: { glyph: GlyphName; text: string } | null;
   /** Who plays them, in words, when that tells rogues apart: "you and Sam". */
   playedBy: string | null;
   hidden: boolean;
-  /** The enemies in their room they are hidden from, in words, when others there see them; null otherwise. */
-  hiddenFrom: string | null;
   /** Their items in play: what each is, its uses left and whether it's exhausted. */
   items: {
     uid: Uid;
@@ -64,6 +61,8 @@ export interface RogueCardData extends RogueDetails {
     usesLeft: number | null;
     uses: number | null;
     exhausted: boolean;
+    /** What of it is held for the action being built up to. */
+    held: HeldItem | null;
   }[];
 }
 
@@ -91,25 +90,6 @@ export type DetailsData =
   | { kind: "pile"; who: RogueBadge; what: string; count: number }
   | { kind: "button"; name: string; hint: string | null };
 
-/** The enemies in a rogue's room they are hidden from, when others there see them: "Varick and 1 of 2 Imperial Guards". */
-function hiddenFrom(state: GameState, id: RogueId): string | null {
-  const { from, all } = hidingOf(state, id);
-  if (all || from.length === 0) return null;
-  const cell = state.rogues.find((r) => r.id === id)?.location;
-  const here = state.enemies.filter((e) => e.location === cell);
-  const names = [...new Set(here.filter((e) => from.includes(e.uid)).map((e) => e.defId))].map(
-    (defId) => {
-      // "Varick, the Prison Warden" is Varick in a list of names.
-      const name = getCardDef(defId).name.split(",")[0] ?? "";
-      const same = here.filter((e) => e.defId === defId);
-      const unseen = same.filter((e) => from.includes(e.uid)).length;
-      if (same.length === 1) return name;
-      return unseen === same.length ? `${unseen} ${name}s` : `${unseen} of ${same.length} ${name}s`;
-    },
-  );
-  return listed(names);
-}
-
 /** An enemy's facts, while it's in play. */
 function enemyFacts(state: GameState, uid: Uid): EnemyFacts | null {
   if (!state.enemies.some((e) => e.uid === uid)) return null;
@@ -134,12 +114,11 @@ function rogueCard(scene: Scene, id: string): DetailsData | null {
     rogue: {
       ...rogueDetails(state, r),
       health: r.status === "active" ? { now: r.health, max: r.maxHealth } : null,
-      gear: r.gear,
+      gear: gearWords(m),
       withBarlo: r.withBarlo,
       turn: turnWords(m),
       playedBy: players.length > 0 ? listed(players) : null,
       hidden: r.status === "active" && r.hidden,
-      hiddenFrom: hiddenFrom(state, r.id),
       items: r.inPlay
         .filter((c) => !injuries.has(c.uid))
         .map((c) => {
@@ -150,6 +129,7 @@ function rogueCard(scene: Scene, id: string): DetailsData | null {
             usesLeft: c.usesLeft,
             uses: def.category === "player" ? def.uses : null,
             exhausted: c.exhausted,
+            held: heldItem(scene.held, c.uid),
           };
         }),
     },
@@ -157,16 +137,24 @@ function rogueCard(scene: Scene, id: string): DetailsData | null {
 }
 
 /** What a card in play's marks say, in words: its uses left, and that it's exhausted, unless its state already gives that as the reason it can't be used. */
-function playNote(state: GameState, uid: Uid): string | null {
+function playNote({ state, held }: Scene, uid: Uid): string | null {
   const item = state.rogues.flatMap((r) => r.inPlay).find((c) => c.uid === uid);
   if (!item) return null;
   const def = getCardDef(state.cards[uid]?.defId ?? "");
   const uses = def.category === "player" ? def.uses : null;
   const why = stateOfCard(state, uid);
   const saysExhausted = why?.status === "blocked" && why.reason.kind === "exhausted";
+  const using = heldItem(held, uid);
+  const spends = using?.uses ?? 0;
   const said = [
-    ...(item.usesLeft !== null && uses !== null ? [`${item.usesLeft} of ${uses} uses left`] : []),
-    ...(item.exhausted && !saysExhausted ? ["Exhausted until the next round"] : []),
+    ...(item.usesLeft !== null && uses !== null
+      ? [`${item.usesLeft + spends} of ${uses} uses left${heldWords(spends)}`]
+      : []),
+    ...(using?.exhausts
+      ? ["About to be exhausted"]
+      : item.exhausted && !saysExhausted
+        ? ["Exhausted until the next round"]
+        : []),
   ];
   return said.length > 0 ? said.join(" · ") : null;
 }
@@ -184,7 +172,7 @@ export function detailsData(scene: Scene, key: string): DetailsData | null {
       const uid = Number(a);
       const defId = state.cards[uid]?.defId;
       if (!defId) return null;
-      const play = playNote(state, uid);
+      const play = playNote(scene, uid);
       const why = cardNote(scene, uid);
       return {
         kind: "card",
@@ -218,7 +206,12 @@ export function detailsData(scene: Scene, key: string): DetailsData | null {
     case "pile": {
       const r = state.rogues.find((x) => x.id === a);
       if (!r || !(b === "discard" || b === "deck" || b === "hand")) return null;
-      return { kind: "pile", who: rogueBadge(r), what: PILE_NAMES[b], count: r[b].length };
+      return {
+        kind: "pile",
+        who: rogueBadge(r),
+        what: PILE_NAMES[b],
+        count: b === "discard" ? shownDiscard(scene, a).length : r[b].length,
+      };
     }
     case "button":
       return { kind: "button", name: rest, hint: a || null };
@@ -241,7 +234,7 @@ export function RogueCardView({ rogue }: { rogue: RogueCardData }) {
             </>
           )}
           <Glyph name="gear" />
-          {rogue.gear} gear
+          {rogue.gear}
           {rogue.withBarlo && (
             <>
               <span className="r-details-sep" />
@@ -262,10 +255,10 @@ export function RogueCardView({ rogue }: { rogue: RogueCardData }) {
             Played by {rogue.playedBy}
           </span>
         )}
-        {(rogue.hidden || rogue.hiddenFrom) && (
+        {rogue.hidden && (
           <span className="r-details-line">
             <Glyph name="hidden" />
-            {rogue.hiddenFrom ? `Hidden from ${rogue.hiddenFrom}` : "Hidden"}
+            Hidden
           </span>
         )}
       </RogueDetailsView>
@@ -277,8 +270,8 @@ export function RogueCardView({ rogue }: { rogue: RogueCardData }) {
               <span className="r-details-side">
                 {item.usesLeft !== null &&
                   item.uses !== null &&
-                  `${item.usesLeft}/${item.uses} uses`}
-                {item.exhausted && (
+                  `${item.usesLeft + (item.held?.uses ?? 0)}/${item.uses} uses${heldWords(item.held?.uses ?? 0)}`}
+                {item.exhausted && !item.held?.exhausts && (
                   <>
                     {" "}
                     <Glyph name="recharge" />

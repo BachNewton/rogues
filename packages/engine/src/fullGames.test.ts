@@ -7,7 +7,7 @@
  * the game that really was.
  */
 import { describe, expect, it } from "vitest";
-import { backOut } from "./backOut.ts";
+import { backOut, heldCosts } from "./backOut.ts";
 import { cardStates } from "./cardStates.ts";
 import { Game } from "./game.ts";
 import {
@@ -93,7 +93,7 @@ describe.each(TEAMS.map((team) => [team.join(" + "), team] as const))(
       expect(replayed.snapshot()).toEqual(game.snapshot());
     });
 
-    it("backing out of a test returns to the prompt the rogue chose it at", () => {
+    it("backing out returns to the prompt the rogue chose the action at, with everything held given back", () => {
       const game = new Game({ seed: 4242, rogues });
       const random = randomSource(4242);
       let backedOut = 0;
@@ -101,6 +101,7 @@ describe.each(TEAMS.map((team) => [team.join(" + "), team] as const))(
         const prompt = game.state.pending;
         if (!prompt) break;
         const out = backOut(game);
+        expect(heldCosts(game) === null).toBe(out === null);
         if (out) {
           backedOut++;
           const back = Game.replay(game.setup, game.commands.slice(0, -out.commands));
@@ -110,6 +111,23 @@ describe.each(TEAMS.map((team) => [team.join(" + "), team] as const))(
           expect(back.state.activeRogue).toBe(out.rogue);
           // The game backed out to is the one before the choice: its log is where this one's began.
           expect(game.state.log.slice(0, back.state.log.length)).toEqual(back.state.log);
+          const held = heldCosts(game);
+          const [was, is] = [back, game].map((g) => g.state.rogues.find((r) => r.id === out.rogue));
+          expect(held?.since).toBe(back.state.log.length);
+          expect((is?.actionsLeft ?? 0) + (held?.actions ?? 0)).toBe(was?.actionsLeft);
+          expect((is?.gear ?? 0) + (held?.gear ?? 0)).toBe(was?.gear);
+          expect([...(is?.hand ?? []), ...(held?.cards ?? [])].sort()).toEqual(
+            [...(was?.hand ?? [])].sort(),
+          );
+          const items = is?.inPlay.map((c) => {
+            const used = held?.items.find((i) => i.card === c.uid);
+            return {
+              uid: c.uid,
+              exhausted: used?.exhausts ? false : c.exhausted,
+              usesLeft: c.usesLeft === null ? null : c.usesLeft + (used?.uses ?? 0),
+            };
+          });
+          expect(items).toEqual(was?.inPlay);
         }
         const option = randomOption(prompt, random);
         game.choose(option.player, option.id);

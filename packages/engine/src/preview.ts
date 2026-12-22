@@ -31,6 +31,27 @@ export function successChance(modifier: number, target: number): number {
   return wins / 36;
 }
 
+/**
+ * Where a roll falls among all 36 of two dice, laid out from the best to the
+ * worst, as fractions of them: the rolls that beat it come before `from`, the
+ * ones it beats after `to`, and the ones with its sum are between. What is
+ * added to the dice moves none of them, and double 6s and double 1s are the
+ * two ends, so the rolls that succeed are always the first `successChance` of
+ * them: a roll's band is wholly within that when it succeeds, and wholly
+ * outside it when it fails.
+ */
+export function rollBand([a, b]: readonly [number, number]): { from: number; to: number } {
+  let better = 0;
+  let same = 0;
+  for (let x = 1; x <= 6; x++) {
+    for (let y = 1; y <= 6; y++) {
+      if (x + y > a + b) better++;
+      else if (x + y === a + b) same++;
+    }
+  }
+  return { from: better / 36, to: (better + same) / 36 };
+}
+
 /** A location's Defense as the rules use it. */
 export function defenseAt(state: GameState, cell: string): number {
   return locationDefense(getLocation(state, cell));
@@ -77,9 +98,6 @@ export interface TestStatus {
   modifier: number;
   /** Dice plus modifier; the modifier alone before the roll. */
   total: number;
-  /** The least and the most the dice plus modifier can come to. */
-  lowest: number;
-  highest: number;
   /** Chance of success before the roll; 1 or 0 once rolled, as the result stands. */
   chance: number;
   /** The outcome as it stands, once rolled. */
@@ -97,8 +115,6 @@ export function testStatus(state: GameState, test: SkillTest): TestStatus {
     terms,
     modifier,
     total: testTotal(state, rogue, test),
-    lowest: 2 + modifier,
-    highest: 12 + modifier,
     chance: result ? (result.success ? 1 : 0) : successChance(modifier, test.target),
     result,
   };

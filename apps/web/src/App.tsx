@@ -1,6 +1,7 @@
 import { useGame } from "./game/store.ts";
 import { useGamepad } from "./input/useGamepad.ts";
 import { useKeyboard } from "./input/useKeyboard.ts";
+import { useOnline } from "./net/online.ts";
 import { useSettings } from "./ui/settings.ts";
 import {
   ContextMenu,
@@ -8,6 +9,7 @@ import {
   Details,
   GameOver,
   OnlineBanner,
+  OutdatedGame,
   ReportBanner,
   SystemMenu,
 } from "./view/Connected.tsx";
@@ -19,6 +21,7 @@ import { Title } from "./view/Title.tsx";
 export function App() {
   // No game yet: the page's address names no room.
   const title = useGame((s) => s.source === "none");
+  const outdated = useOnline((s) => s.outdated);
   const speed = useSettings((s) => s.gameSpeed);
   useKeyboard();
   useGamepad();
@@ -26,6 +29,8 @@ export function App() {
     <div className="r-app" style={{ "--r-speed": speed } as React.CSSProperties}>
       {title ? (
         <Title />
+      ) : outdated ? (
+        <OutdatedGame />
       ) : (
         <>
           <MapView />

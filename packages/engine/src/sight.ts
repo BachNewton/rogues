@@ -1,41 +1,14 @@
 /**
- * Who can see whom on the map, and what each enemy does about it: which
- * enemies a rogue is hidden from, which rogues an enemy can see, whether it
- * moves in the threat phase and what its keywords mean. Facts for a UI to show
- * on a token or a card, with a move and a keyword also in words. They only
- * read the state and never draw on the RNG: where the rules pick at random,
- * they say that it isn't known.
+ * Which rogues each enemy on the map can see, and what it does about it:
+ * whether it moves in the threat phase and what its keywords mean. Facts for a
+ * UI to show on a token or a card, with a move and a keyword also in words.
+ * They only read the state and never draw on the RNG: where the rules pick at
+ * random, they say that it isn't known.
  */
-import { planMove, seenBy } from "./engine/enemies.ts";
-import {
-  enemiesAt,
-  enemyDef,
-  getEnemy,
-  getRogue,
-  isHiddenFrom,
-  isHiddenHere,
-  neighbours,
-  stepsToward,
-} from "./engine/state.ts";
+import { planMove, visibleRogues } from "./engine/enemies.ts";
+import { enemyDef, getEnemy, neighbours, stepsToward } from "./engine/state.ts";
 import type { CellId, GameState, RogueId, RogueState, Uid } from "./types.ts";
 import { listed, nameOf, placeName } from "./why.ts";
-
-/** Whom a rogue is hidden from, where they stand. */
-export interface Hiding {
-  /** Hidden from everyone, or from an enemy in their room. */
-  hidden: boolean;
-  /** The enemies in their room that can't see them. */
-  from: Uid[];
-  /** Hidden from everyone, or from every enemy in their room: what the rules count as being hidden. */
-  all: boolean;
-}
-
-export function hidingOf(state: GameState, rogue: RogueId): Hiding {
-  const r = getRogue(state, rogue);
-  const here = r.location ? enemiesAt(state, r.location) : [];
-  const from = here.filter((e) => isHiddenFrom(r, e)).map((e) => e.uid);
-  return { hidden: r.hidden || from.length > 0, from, all: isHiddenHere(state, r) };
-}
 
 /** The rogues an enemy can see: in its own room and in the rooms connected to it. */
 export interface EnemySight {
@@ -48,7 +21,7 @@ export interface EnemySight {
 export function enemySight(state: GameState, enemy: Uid): EnemySight {
   const e = getEnemy(state, enemy);
   const around = neighbours(state, e.location);
-  const seen = seenBy(state, e);
+  const seen = visibleRogues(state);
   return {
     here: seen.filter((r) => r.location === e.location).map((r) => r.id),
     near: seen.filter((r) => r.location !== null && around.includes(r.location)).map((r) => r.id),
@@ -84,7 +57,7 @@ function either(names: string[]): string {
 export function enemyMove(state: GameState, enemy: Uid): EnemyMove {
   const e = getEnemy(state, enemy);
   const plan = planMove(state, e);
-  const seen = seenBy(state, e);
+  const seen = visibleRogues(state);
   const at = (cells: CellId[]): RogueState[] =>
     seen.filter((r) => r.location !== null && cells.includes(r.location));
 

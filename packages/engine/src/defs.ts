@@ -68,8 +68,6 @@ export interface RogueAttack {
   state: GameState;
   rogue: RogueState;
   enemy: EnemyState;
-  /** Whether the attacker is hidden from the target. */
-  hidden: boolean;
 }
 
 /** A rogue's own ability used on their test before the roll, as a boost to it. */

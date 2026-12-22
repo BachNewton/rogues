@@ -53,6 +53,7 @@
 }
 /* What this is: a line in small capitals, and the one thing to read under it, each with the box's whole width. */
 .r-now-head {
+  position: relative;
   flex: none;
   min-width: 0;
   display: flex;
@@ -98,6 +99,13 @@
 }
 .r-now-card > .r-face[data-size="hand"] .r-face-type {
   display: none;
+}
+/* Held: on stage because it was played for this, and back in the hand if the player backs out. */
+.r-now-card > .r-held {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  translate: -50% 0;
 }
 .r-now-card:focus-visible {
   outline: 3px solid var(--r-focus);
@@ -171,30 +179,33 @@
   font-weight: 700;
   line-height: 1.2;
 }
-/* A test's outcome, in its colour. While responses can still change it, it's an outline. */
-.r-now-title[data-tone="success"],
-.r-now-title[data-tone="failure"] {
-  align-self: flex-start;
-  /* The pill is taller than the line; the margin takes that back, so the stage stays where it is. */
-  margin: -2px 0;
-  padding: 2px 12px;
+/*
+ * A roll's outcome, a pill in its colour at the box's top right, level with the
+ * line in small capitals. A test keeps its room from the start, so that line
+ * wraps the same before the roll as after it and nothing moves when it comes.
+ */
+.r-now-outcome {
+  position: absolute;
+  box-sizing: border-box;
+  top: -3px;
+  right: 0;
+  /* Both words in one size, so nothing shifts as a card turns one into the other. */
+  min-width: 70px;
+  padding: 0 10px;
+  text-align: center;
   border-radius: 999px;
+  font-family: var(--r-font-heading);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
   color: var(--r-on-outcome);
   background: var(--r-failure);
-  /* Once the dice have landed and the bar has filled (MOTION_MS.dice in game/motions.ts). */
-  animation: r-settle calc(400 * var(--r-ms)) calc(1000 * var(--r-ms)) ease-out backwards;
 }
-.r-now-title[data-tone="success"] {
+.r-now-outcome[data-success="true"] {
   background: var(--r-success);
 }
-.r-now[data-showing="window"] .r-now-title[data-tone] {
-  color: var(--r-fg);
-  background: none;
-  box-shadow: inset 0 0 0 2px var(--r-failure);
-  animation: none;
-}
-.r-now[data-showing="window"] .r-now-title[data-tone="success"] {
-  box-shadow: inset 0 0 0 2px var(--r-success);
+.r-now-head[data-test="true"] > .r-now-kicker {
+  margin-right: 84px;
 }
 .r-now-summary {
   font-size: 12px;
@@ -248,69 +259,49 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  animation: r-row-in calc(300 * var(--r-ms)) calc(200 * var(--r-ms)) ease-out backwards;
-}
-/* What a roll did comes once its dice have landed and its bar has filled. */
-.r-now-scroll:has(.r-roll-bar) > .r-now-effects {
-  animation-delay: calc(1100 * var(--r-ms));
+  animation: r-row-in calc(300 * var(--r-ms)) ease-out backwards;
 }
 
-/* A test's chances, as a bar with their number; after the roll, in the same place, how far the total got. */
+/*
+ * A test's bar, with the chance in words under it: every possible roll from the
+ * best to the worst, those that succeed filled in. The roll lands on it as a
+ * pin over the bar, which has its room there from the start.
+ */
 .r-odds {
   flex: none;
-  min-height: 16px;
+  padding-top: 8px;
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 5px;
   font-size: 12px;
+  line-height: 1.35;
 }
-.r-odds-bar,
-.r-roll-bar {
-  flex: 1 1 110px;
-  min-width: 72px;
+.r-odds-bar {
+  position: relative;
   height: 8px;
-  overflow: hidden;
   border-radius: 4px;
   background: var(--r-meter-off);
   box-shadow: inset 0 0 0 1px var(--r-muted);
 }
-.r-odds-bar > span {
-  display: block;
-  height: 100%;
-  background: var(--r-focus);
-  transition: width calc(200 * var(--r-ms)) ease-out;
-}
-/*
- * After the roll, the bar fills to the total, from the least the test can come
- * to up to the most, with a mark where the need is.
- */
-.r-roll-bar {
-  position: relative;
-  overflow: visible;
-}
-.r-roll-fill {
+.r-odds-fill {
   position: absolute;
   inset: 0 auto 0 0;
-  width: calc(var(--fill) * 100%);
   border-radius: 4px;
-  background: var(--r-failure);
+  background: var(--r-focus);
   transform-origin: left;
-  /* After the dice land: the bar ends as MOTION_MS.dice says (game/motions.ts). */
-  animation: r-roll-fill calc(600 * var(--r-ms)) calc(500 * var(--r-ms))
-    cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
 }
-.r-roll-bar[data-success="true"] .r-roll-fill {
-  background: var(--r-success);
+/* A boost before the roll. After it, the motion layer grows the filled part (view/Motion.tsx). */
+.r-odds[data-rolled="false"] .r-odds-fill {
+  transition: width calc(200 * var(--r-ms)) ease-out;
 }
-.r-roll-need {
+.r-odds-pin {
   position: absolute;
-  top: -4px;
-  bottom: -4px;
-  left: calc(var(--need) * 100%);
-  width: 2px;
-  margin-left: -1px;
-  border-radius: 1px;
-  background: var(--r-fg);
+  bottom: 3px;
+  width: 14px;
+  height: 13px;
+  margin-left: -7px;
+  background: var(--r-die-bg);
+  clip-path: polygon(0 0, 100% 0, 100% 35%, 50% 100%, 0 35%);
 }
 
 .r-dice {
@@ -329,8 +320,6 @@
   border-radius: 5px;
   background: var(--r-die-bg);
   box-shadow: inset 0 0 0 1px var(--r-muted);
-  animation: r-die-land calc(380 * var(--r-ms)) calc(var(--i, 0) * 120 * var(--r-ms))
-    cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
 }
 .r-die-pip {
   width: 4px;
@@ -359,7 +348,6 @@
 .r-die[data-blank="true"] {
   background: none;
   box-shadow: inset 0 0 0 2px var(--r-muted);
-  animation: none;
 }
 .r-die-pip[data-on="true"] {
   background: var(--r-die-pip);
@@ -425,6 +413,18 @@
   font-size: 11px;
   line-height: 1;
 }
+/* Beside a number this small, what is held of it is only as tall as the number. */
+.r-seat-gear {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.r-seat-gear > .r-held {
+  padding: 0 2px;
+  border-radius: 3px;
+  font-size: 9px;
+  line-height: 9px;
+}
 .r-seat-who > .r-rogue-token {
   width: 20px;
   height: 20px;
@@ -463,6 +463,11 @@
   flex: none;
   width: var(--card-w);
   transition: translate calc(120 * var(--r-ms)) ease;
+}
+.r-seat-card[data-held="true"] {
+  border-radius: 4px;
+  outline: 1px dashed var(--r-fg);
+  outline-offset: 1px;
 }
 .r-seat[data-compact="true"] :is(.r-seat-card, .r-seat-back) {
   --card-w: 26px;

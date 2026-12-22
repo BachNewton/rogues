@@ -1,4 +1,4 @@
-export { type BackOut, backOut } from "./backOut.ts";
+export { type BackOut, backOut, type HeldCosts, heldCosts } from "./backOut.ts";
 export {
   type BlockedReason,
   type CardState,
@@ -45,6 +45,7 @@ export {
   injuriesOf,
   nextRogue,
   resolvedTestTerms,
+  rollBand,
   successChance,
   type TestStatus,
   type TestTerm,
@@ -75,8 +76,6 @@ export {
   enemyKeywords,
   enemyMove,
   enemySight,
-  type Hiding,
-  hidingOf,
   type Keyword,
 } from "./sight.ts";
 export type * from "./types.ts";

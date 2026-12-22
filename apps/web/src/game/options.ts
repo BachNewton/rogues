@@ -55,3 +55,12 @@ export function activeCells(state: GameState, prompt: Prompt | null): Set<CellId
     if (cellOptions(state, prompt, l.cell).length > 0) cells.add(l.cell);
   return cells;
 }
+
+/** A state as a player holding these seats is shown it: with only their rogues' options. */
+export function offeredTo(state: GameState, seats: readonly RogueId[]): GameState {
+  const pending = state.pending && {
+    ...state.pending,
+    options: state.pending.options.filter((o) => seats.includes(o.player)),
+  };
+  return { ...state, pending };
+}

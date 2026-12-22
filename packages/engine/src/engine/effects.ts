@@ -3,16 +3,7 @@ import { getLocationDef, getScenario } from "../content/registry.ts";
 import type { CellId, GameState, RogueState, Uid, Zone } from "../types.ts";
 import { settlingObjectives } from "./objectives.ts";
 import type { Gen } from "./prompt.ts";
-import {
-  defOf,
-  enemiesAt,
-  enemyDef,
-  getLocation,
-  isAdjacent,
-  isHiddenFrom,
-  log,
-  rogueDef,
-} from "./state.ts";
+import { defOf, enemiesAt, enemyDef, getLocation, isAdjacent, log, rogueDef } from "./state.ts";
 import { openWindow } from "./windows.ts";
 import { deckOf, discardZoneOf, handOf, inPlayOf, moveCard, topOf } from "./zones.ts";
 
@@ -133,15 +124,9 @@ export function hide(state: GameState, rogue: RogueState): void {
   log(state, { type: "hidden", rogue: rogue.id });
 }
 
-export function hideFromEnemy(state: GameState, rogue: RogueState, enemy: Uid): void {
-  if (!rogue.hiddenFrom.includes(enemy)) rogue.hiddenFrom.push(enemy);
-  log(state, { type: "hidden", rogue: rogue.id, enemy });
-}
-
 export function unhide(state: GameState, rogue: RogueState): void {
-  if (!rogue.hidden && rogue.hiddenFrom.length === 0) return;
+  if (!rogue.hidden) return;
   rogue.hidden = false;
-  rogue.hiddenFrom = [];
   log(state, { type: "unhidden", rogue: rogue.id });
 }
 
@@ -149,10 +134,8 @@ export function unhide(state: GameState, rogue: RogueState): void {
 
 /** Whether an enemy here stops this rogue picking locks or moving (Varick). */
 export function isPinned(state: GameState, rogue: RogueState): boolean {
-  if (!rogue.location) return false;
-  return enemiesAt(state, rogue.location).some(
-    (e) => enemyDef(e).pinsRogues === true && !isHiddenFrom(rogue, e),
-  );
+  if (!rogue.location || rogue.hidden) return false;
+  return enemiesAt(state, rogue.location).some((e) => enemyDef(e).pinsRogues === true);
 }
 
 export function canMove(state: GameState, rogue: RogueState, to: CellId): boolean {
@@ -234,7 +217,6 @@ export function escapeScenario(state: GameState, rogue: RogueState): void {
     rogue.status = "escaped";
     rogue.location = null;
     rogue.hidden = false;
-    rogue.hiddenFrom = [];
     log(state, { type: "escaped", rogue: rogue.id });
   });
 }

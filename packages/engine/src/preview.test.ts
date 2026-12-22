@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { resolvedTestTerms, successChance, testStatus } from "./preview.ts";
+import { evaluate } from "./engine/skillTest.ts";
+import { getRogue } from "./engine/state.ts";
+import { resolvedTestTerms, rollBand, successChance, testStatus } from "./preview.ts";
 import { inHand, newGame, onlyAnswer, pending, roll } from "./testing.ts";
 
 describe("successChance", () => {
@@ -11,6 +13,38 @@ describe("successChance", () => {
   it("matches 2d6 odds in between", () => {
     // 2d6 >= 7: 21 of 36 outcomes.
     expect(successChance(0, 7)).toBeCloseTo(21 / 36);
+  });
+});
+
+describe("rollBand", () => {
+  it("lays the 36 rolls out from the best to the worst, one after another", () => {
+    expect(rollBand([6, 6])).toEqual({ from: 0, to: 1 / 36 });
+    expect(rollBand([5, 6])).toEqual({ from: 1 / 36, to: 3 / 36 });
+    // 7 is the commonest sum: 15 rolls beat it and 15 don't.
+    expect(rollBand([3, 4])).toEqual({ from: 15 / 36, to: 21 / 36 });
+    expect(rollBand([1, 6])).toEqual(rollBand([4, 3]));
+    expect(rollBand([1, 1])).toEqual({ from: 35 / 36, to: 1 });
+  });
+
+  it("is within the chance exactly when the roll succeeds, whatever is added to it", () => {
+    const game = newGame();
+    game.choose("spider", "pickLock:B1");
+    const trigger = pending(game).trigger;
+    if (trigger?.kind !== "beforeTest") throw new Error("no test waiting");
+    const spider = getRogue(game.state, "spider");
+    for (let bonus = -15; bonus <= 15; bonus++) {
+      for (let a = 1; a <= 6; a++) {
+        for (let b = 1; b <= 6; b++) {
+          const test = { ...trigger.test, dice: [a, b] as [number, number], bonus };
+          const { success } = evaluate(game.state, spider, test);
+          const chance = successChance(testStatus(game.state, test).modifier, test.target);
+          const { from, to } = rollBand(test.dice);
+          const where = `${a} and ${b} with ${bonus}`;
+          if (success) expect(to, where).toBeLessThanOrEqual(chance);
+          else expect(from, where).toBeGreaterThanOrEqual(chance);
+        }
+      }
+    }
   });
 });
 
@@ -33,8 +67,6 @@ describe("testStatus", () => {
       terms: [{ kind: "stat", label: "Dexterity", value: 2, stat: "dexterity" }],
       modifier: 2,
       total: 2,
-      lowest: 4,
-      highest: 14,
       result: null,
     });
     game.choose("spider", `ability:${charm}:luck`);

@@ -26,7 +26,7 @@ function optionRow({ previews }: Scene, option: Option): OptionRowData {
   return { option, label: option.label, side: optionSide(option, previews(option)) };
 }
 
-/** What a row says at its right: its cost or its roll, quietly, then the odds. Null for nothing. */
+/** What a row says at its right: its cost, quietly, or its odds; both for a move that leads to a roll. Null for nothing. */
 export function OptionSideView({ side }: { side: OptionSide }) {
   if (!side.text && !side.odds) return null;
   return (

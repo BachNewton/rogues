@@ -24,7 +24,7 @@ const spider = (): GameState["rogues"][number] => {
 const scene = (): Scene => {
   const { state, seats, previews } = useGame.getState();
   const ui = useUi.getState();
-  const rest = { step: null, lastResult: null, online: null, canBackOut: false };
+  const rest = { step: null, lastResult: null, online: null, held: null };
   return { state, seats, previews, ui, ...rest };
 };
 const list = () => pileViewerData(scene(), spider());

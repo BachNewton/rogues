@@ -6,9 +6,9 @@
  * thin wrappers read the stores and answer through them.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BUILD, buildLabel } from "../build.ts";
+import { BUILD, buildLabel, STAMP } from "../build.ts";
 import { useGame } from "../game/store.ts";
-import { listRooms } from "../net/api.ts";
+import { deleteRoom, listRooms } from "../net/api.ts";
 import { announceName, holdSeats, reconnect, setName, useOnline } from "../net/online.ts";
 import { buildReport, downloadReport } from "../report/report.ts";
 import { onCameraMove } from "../ui/camera.ts";
@@ -31,6 +31,8 @@ import { type Area, CELL_W, cellPos, toScreen } from "./geometry.ts";
 import { ContextMenuView, contextMenuData } from "./Menus.tsx";
 import { RoomNoticeView } from "./OnlineBanner.tsx";
 import {
+  DeleteGameView,
+  HOLD_ALL_HINT,
   JoinListActions,
   JoinListView,
   joinListNote,
@@ -93,6 +95,7 @@ function PlayersScreen({ frame }: { frame: SystemMenuFrame }) {
   const chosen = useOnline((s) => s.chosen);
   const players = useOnline((s) => s.players);
   const me = useOnline((s) => s.me);
+  const device = useUi((s) => s.device);
   const [copied, setCopied] = useState(false);
   // The room hears a new name when the field is left, or the screen is.
   useEffect(() => announceName, []);
@@ -104,6 +107,7 @@ function PlayersScreen({ frame }: { frame: SystemMenuFrame }) {
         data.connection === "online" ? (
           <PlayersActions
             players={data}
+            hint={HOLD_ALL_HINT[device]}
             onSpectate={() => holdSeats([])}
             onHoldAll={() => holdSeats(rogues.map((r) => r.id))}
           />
@@ -242,6 +246,19 @@ export function OnlineBanner() {
   return <RoomNoticeView notice={{ offline, divergence, otherBuild }} onReconnect={reconnect} />;
 }
 
+/** In place of an out-of-date game, opened by its address: the notice that says so, and the way back. */
+export function OutdatedGame() {
+  const room = useOnline((s) => s.room) ?? "";
+  return (
+    <div className="r-online-closed">
+      <RoomNoticeView
+        notice={{ outdated: room, offline: false, divergence: null, otherBuild: false }}
+        onLeave={leaveGame}
+      />
+    </div>
+  );
+}
+
 /** Dev only: the bug report a game was loaded from, shown beside the rebuilt game. */
 export function ReportBanner() {
   const report = useUi((s) => s.loadedReport);
@@ -341,13 +358,15 @@ export function TeamPicker() {
 }
 
 /**
- * The list of games, in its panel under the title: the games anyone can join,
- * unfinished ones, those someone is in first, then those played recently.
+ * The list of games, in its panel under the title: the unfinished ones, those
+ * someone is in first, then those played recently. Deleting one asks first, in
+ * a dialog over it.
  */
 export function JoinGames() {
   const [rooms, setRooms] = useState<Awaited<ReturnType<typeof listRooms>> | null>(null);
   const [updated, setUpdated] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const deleting = useUi((s) => s.deleting);
   // Refresh empties the list while it loads, so each press visibly does something.
   const refresh = useCallback(() => {
     setError(null);
@@ -361,15 +380,50 @@ export function JoinGames() {
     );
   }, []);
   useEffect(refresh, [refresh]);
-  const list = { rooms, updated, error, now: Date.now() };
+  const closeDelete = () => useUi.getState().setDeleting(null);
+  // The list is empty until the game is gone, then loads again, under why it isn't gone if it failed.
+  const remove = async (code: string) => {
+    closeDelete();
+    setError(null);
+    setRooms(null);
+    const failed = await deleteRoom(code).then(
+      () => null,
+      (e: unknown) => (e instanceof Error ? e.message : String(e)),
+    );
+    refresh();
+    setError(failed);
+  };
+  const list = { rooms, updated, error, stamp: STAMP, now: Date.now() };
   return (
-    <JoinPanelView
-      note={joinListNote(list)}
-      actions={<JoinListActions onRefresh={refresh} />}
-      onBack={() => useUi.getState().setTitle("menu")}
-    >
-      <JoinListView list={list} onJoin={joinGame} />
-    </JoinPanelView>
+    <>
+      <JoinPanelView
+        note={joinListNote(list)}
+        actions={<JoinListActions onRefresh={refresh} />}
+        onBack={() => useUi.getState().setTitle("menu")}
+      >
+        <JoinListView
+          list={list}
+          onJoin={joinGame}
+          onDelete={(room) => useUi.getState().setDeleting(room)}
+        />
+      </JoinPanelView>
+      {deleting && (
+        // biome-ignore lint/a11y/noStaticElementInteractions: the backdrop; Esc closes the dialog through the global keyboard handler
+        // biome-ignore lint/a11y/useKeyWithClickEvents: Esc closes the dialog through the global keyboard handler
+        <div
+          className="r-system-layer"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeDelete();
+          }}
+        >
+          <DeleteGameView
+            room={deleting}
+            onDelete={() => void remove(deleting.code)}
+            onClose={closeDelete}
+          />
+        </div>
+      )}
+    </>
   );
 }
 

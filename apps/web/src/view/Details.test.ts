@@ -12,27 +12,17 @@ function sceneOf(name: string): Scene {
   return runExample(example).scene;
 }
 
-function hiddenLine(scene: Scene, rogue: string): string | null {
-  const data = detailsData(scene, detailsKey.rogue(rogue));
-  return data?.kind === "rogue" ? data.rogue.hiddenFrom : null;
-}
-
 describe("a rogue's card", () => {
-  it("names the enemies they are hidden from when others there see them", () => {
-    const scene = sceneOf("hidden-from-one");
-    expect(hiddenLine(scene, "falo")).toBe("Imperial Guard");
-    expect(hiddenLine(scene, "spider")).toBeNull();
-  });
-
-  it("says nothing when they are hidden from everyone there", () => {
-    expect(hiddenLine(sceneOf("hurt-hidden"), "spider")).toBeNull();
-  });
-
-  it("counts enemies of one name when only some of them can't see the rogue", () => {
-    const scene = structuredClone({ ...sceneOf("hidden-from-one"), previews: null });
-    // The official becomes a second guard, who sees Falo.
-    for (const e of scene.state.enemies) e.defId = "imperial-guard";
-    expect(hiddenLine({ ...scene, previews: () => null }, "falo")).toBe("1 of 2 Imperial Guards");
+  it("says they are hidden, however they came to be", () => {
+    for (const [example, rogue, hidden] of [
+      ["hurt-hidden", "spider", true],
+      ["hidden-by-card", "falo", true],
+      ["hidden-by-card", "spider", false],
+    ] as const) {
+      expect(detailsData(sceneOf(example), detailsKey.rogue(rogue)), example).toMatchObject({
+        rogue: { hidden },
+      });
+    }
   });
 });
 
@@ -45,6 +35,14 @@ describe("an enemy's card", () => {
     expect(facts?.sees).toEqual(["Spider", "Lydia"]);
     expect(facts?.move).toMatch(/picked at random/);
     expect(facts?.keywords.map((k) => k.name)).toEqual(["Hunter", "Retaliate"]);
+  });
+
+  it("leaves a hidden rogue out of whom it sees and attacks", () => {
+    const scene = sceneOf("enemy-attacks");
+    const piece = roomData(scene, "B1").pieces.find((p) => p.enemy !== null);
+    expect(detailsData(scene, detailsKey.piece("B1", piece?.key ?? ""))).toMatchObject({
+      facts: { sees: ["Spider"], move: "Stays and attacks Spider." },
+    });
   });
 });
 

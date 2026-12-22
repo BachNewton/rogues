@@ -14,7 +14,8 @@
  *   and it says what dropping it there does: "Scrap · +2 gear · 1 action".
  *
  * What's in a pile comes from the engine (`deckContents`, `discardPile`): a
- * deck's cards are never listed in the order they will be drawn in.
+ * deck's cards are never listed in the order they will be drawn in, and a card
+ * that is only held isn't in the discard pile yet (`game/held.ts`).
  *
  * Pure views: they draw only their props, which `pilesData` and
  * `pileViewerData` derive from a scene.
@@ -23,8 +24,6 @@
 import {
   deckContents,
   deckCount,
-  discardCount,
-  discardPile,
   getCardDef,
   type Option,
   type RogueState,
@@ -33,6 +32,7 @@ import {
 } from "@rogues/engine";
 import type { Attention } from "@rogues/server/protocol";
 import cardBackUrl from "../assets/branding/card-back.svg";
+import { shownDiscard } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { drawOption, scrapOption } from "../game/options.ts";
 import { canMark, choiceFor, markOption, pileChoice } from "../ui/menuModel.ts";
@@ -83,7 +83,7 @@ export function pilesData(scene: Scene, rogue: RogueState | null): PilesData {
   return {
     owner: rogue ? rogueBadge(rogue) : null,
     discard: {
-      count: rogue ? discardCount(state, rogue.id) : 0,
+      count: rogue ? shownDiscard(scene, rogue.id).length : 0,
       open: ui.pileOpen === "discard",
       cursor: at?.zone === "pile" && at.pile === "discard",
       asked: asked("discard"),
@@ -249,7 +249,7 @@ export function pileViewerData(scene: Scene, viewed: RogueState | null): PileVie
       owner: rogueBadge(rogue),
       what: "discard pile",
       note: "Newest first.",
-      cards: faces(discardPile(state, rogue.id).reverse()),
+      cards: faces(shownDiscard(scene, rogue.id).reverse()),
     };
   }
   if (!seats.includes(rogue.id)) return null;

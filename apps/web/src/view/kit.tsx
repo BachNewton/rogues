@@ -244,11 +244,15 @@ export interface MenuItemProps {
   selected?: boolean | undefined;
   /** A toggle, with its tick at the left: on or off. */
   checked?: boolean | undefined;
+  /** It can't be used now: it stays in its place, dimmed, and a press does nothing. */
+  disabled?: boolean | undefined;
   /** Its name for screen readers, when its words aren't it. */
   label?: string;
   /** Where its part of the UI places or shapes it. */
   className?: string;
   onPress?: (() => void) | undefined;
+  /** Held down for a moment, instead of pressed; it works on a disabled row too. */
+  onLongPress?: (() => void) | undefined;
   onPointerEnter?: PointerEventHandler<HTMLButtonElement> | undefined;
   onFocus?: FocusEventHandler<HTMLButtonElement> | undefined;
 }
@@ -260,13 +264,19 @@ export function MenuItem({
   focused = false,
   selected,
   checked,
+  disabled = false,
   label,
   className,
   onPress,
+  onLongPress,
   onPointerEnter,
   onFocus,
 }: MenuItemProps) {
   const toggle = checked !== undefined;
+  const hold = useRef<number | undefined>(undefined);
+  /** The press now ending was a long one: letting go of it is no press. */
+  const held = useRef(false);
+  const letGo = () => window.clearTimeout(hold.current);
   return (
     <button
       type="button"
@@ -276,7 +286,23 @@ export function MenuItem({
       aria-label={label}
       data-focused={focused}
       data-selected={selected}
-      onClick={() => onPress?.()}
+      aria-disabled={disabled}
+      onPointerDown={(e) => {
+        held.current = false;
+        if (!onLongPress || e.button !== 0) return;
+        letGo();
+        hold.current = window.setTimeout(() => {
+          held.current = true;
+          onLongPress();
+        }, 800);
+      }}
+      onPointerUp={letGo}
+      onPointerLeave={letGo}
+      onPointerCancel={letGo}
+      onClick={() => {
+        if (!disabled && !held.current) onPress?.();
+        held.current = false;
+      }}
       onPointerEnter={onPointerEnter}
       onFocus={onFocus}
     >

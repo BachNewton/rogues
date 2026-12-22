@@ -4,11 +4,10 @@
  * music) gets an entry in ART.
  */
 
-/** Shown on the title screen. The Credits screen is for AI use and third-party work. */
+/** Shown on the title screen, beside the studio's lockup (`view/Brand.tsx`). The Credits screen is for AI use and third-party work. */
 export const PEOPLE = [
-  { role: "Game design", name: "Dice Rule" },
+  { role: "Game design", name: "Dice" },
   { role: "Engineering", name: "Kyle Hutchinson" },
-  { role: "Studio", name: "Shipwright Studios" },
 ] as const;
 
 export const AI_USE =
@@ -31,6 +30,13 @@ export const ART: ArtCredit[] = [
     author: "The Bebas Neue Project Authors (Dharma Type)",
     licence: "SIL Open Font License 1.1",
     url: "https://github.com/dharmatype/Bebas-Neue",
+  },
+  {
+    name: "JetBrains Mono",
+    what: "The studio's name",
+    author: "The JetBrains Mono Project Authors",
+    licence: "SIL Open Font License 1.1",
+    url: "https://github.com/JetBrains/JetBrainsMono",
   },
   {
     name: "Lucide",

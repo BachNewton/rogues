@@ -1,4 +1,4 @@
-/* A game's room: the banner when it can't be reached, the list of games, and who plays which rogue. */
+/* A game's room: its notice, the list of games, and who plays which rogue. */
 
 /* Only when something is known to be wrong. Top centre, under the round strip. */
 .r-online-banner {
@@ -34,6 +34,20 @@
   white-space: normal;
   text-align: right;
 }
+/* An out-of-date game has nothing under it but its notice, in the middle of the window. */
+.r-online-closed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.r-online-closed > .r-online-banner {
+  position: relative;
+  inset: auto;
+  translate: none;
+  font-size: 14px;
+}
 /* A game in the join list: its code and rogues, and under them its round, age and players. */
 .r-online-room > .r-option-main {
   flex-direction: column;
@@ -47,6 +61,23 @@
 .r-online-detail {
   font-size: 12px;
   color: var(--r-muted);
+}
+/* An out-of-date one is faded, but for its badge. */
+.r-online-room[aria-disabled="true"] > .r-option-main {
+  opacity: 0.6;
+}
+.r-online-outdated {
+  padding: 1px 7px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+}
+/* Asking before deleting a game, over the title screen. */
+.r-title .r-system-layer {
+  position: fixed;
+}
+.r-online-delete {
+  width: min(360px, calc(100vw - 32px));
+  font-size: 14px;
 }
 /* Who plays which rogue: the room's code with its invite link, then a toggle per rogue. */
 .r-seat-room {

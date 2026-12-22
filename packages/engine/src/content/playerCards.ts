@@ -6,7 +6,7 @@ import {
   drawCards,
   gainGear,
   heal,
-  hideFromEnemy,
+  hide,
   isPinned,
   lockTargets,
   loseGear,
@@ -35,8 +35,6 @@ import {
   getEnemy,
   getLocation,
   getRogue,
-  isHiddenFrom,
-  isHiddenHere,
   neighbours,
   rogueDef,
   roguesAt,
@@ -570,9 +568,8 @@ const BURGLAR: PlayerCardDef[] = [
             attackTargets(ctx.state, ctx.rogue, true),
             "Shoot which enemy?",
           );
-          const hidden = isHiddenFrom(ctx.rogue, getEnemy(ctx.state, enemy));
           yield* attemptAttack(ctx.state, ctx.rogue, enemy, {
-            extraStats: hidden ? ["dexterity"] : [],
+            extraStats: ctx.rogue.hidden ? ["dexterity"] : [],
             label: "Hand Crossbow",
           });
         },
@@ -633,8 +630,7 @@ const BURGLAR: PlayerCardDef[] = [
     abilities: lockTool(
       { extraLocks: 1, label: "Sonoscope" },
       {
-        canUse: (ctx) =>
-          isHiddenHere(ctx.state, ctx.rogue) || hideTarget(ctx.state, ctx.rogue) === null,
+        canUse: (ctx) => ctx.rogue.hidden || hideTarget(ctx.state, ctx.rogue) === null,
         whyNot: (ctx) => ({
           plain: "Only when hidden or unseen",
           detail: `Sonoscope is used only if you are hidden or there are no enemies at your location or any connected one. ${nameOf(ctx.rogue)} isn't hidden, and enemies are near: ${enemiesIn(ctx.state, aroundRogue(ctx.state, ctx.rogue))}.`,
@@ -675,7 +671,7 @@ const GRIFTER: PlayerCardDef[] = [
         if (isPinned(ctx.state, ctx.rogue)) {
           return {
             plain: "Pinned here",
-            detail: `Quick moves you, and an enemy at ${place(ctx.state, here)} stops rogues there moving unless they are hidden from it. Enemies there: ${enemiesIn(ctx.state, [here])}.`,
+            detail: `Quick moves you, and an enemy at ${place(ctx.state, here)} stops rogues there moving unless they are hidden. Enemies there: ${enemiesIn(ctx.state, [here])}.`,
           };
         }
         return {
@@ -741,7 +737,7 @@ const GRIFTER: PlayerCardDef[] = [
     cardClass: "grifter",
     cost: 1,
     uses: null,
-    text: "Action. Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, hide from them and remove two locks.",
+    text: "Action. Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, you are automatically hidden and remove two locks.",
     action: {
       canPlay: (ctx) => nearbyEnemies(ctx.state, ctx.rogue).length > 0,
       whyNot: (ctx) =>
@@ -752,9 +748,9 @@ const GRIFTER: PlayerCardDef[] = [
           "tests Will against an enemy at your location or a connected one.",
         ),
       *resolve(ctx) {
-        const { enemy, success } = yield* outwit(ctx, "Spycraft");
+        const { success } = yield* outwit(ctx, "Spycraft");
         if (!success) return;
-        hideFromEnemy(ctx.state, ctx.rogue, enemy);
+        hide(ctx.state, ctx.rogue);
         const cells = nearbyLockedCells(ctx.state, ctx.rogue);
         if (cells.length === 0) return;
         const cell = yield* chooseCell(ctx, cells, "Remove two locks where?");
@@ -771,7 +767,7 @@ const GRIFTER: PlayerCardDef[] = [
     cardClass: "grifter",
     cost: 2,
     uses: null,
-    text: "Action. Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, discard them, or hide from them instead if they are Unique.",
+    text: "Action. Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, discard them, or you are automatically hidden instead if they are Unique.",
     action: {
       canPlay: (ctx) => nearbyEnemies(ctx.state, ctx.rogue).length > 0,
       whyNot: (ctx) =>
@@ -785,7 +781,7 @@ const GRIFTER: PlayerCardDef[] = [
         const { enemy, success } = yield* outwit(ctx, "They Went That Way");
         if (!success) return;
         const target = getEnemy(ctx.state, enemy);
-        if (enemyDef(target).unique) hideFromEnemy(ctx.state, ctx.rogue, enemy);
+        if (enemyDef(target).unique) hide(ctx.state, ctx.rogue);
         else discardEnemy(ctx.state, target);
       },
     },

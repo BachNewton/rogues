@@ -16,17 +16,19 @@ import {
   Game,
   type GameSetup,
   type GameState,
+  heldCosts,
   type Option,
   optionPreviews,
   type RogueId,
 } from "@rogues/engine";
 import type { LastResult } from "../game/lastResult.ts";
+import { offeredTo } from "../game/options.ts";
 import { playback, type StepKind, stepHolds, stepKind, stepTime } from "../game/steps.ts";
-import { backOutFor } from "../game/store.ts";
 import { dropZonesFor } from "../ui/menuModel.ts";
 import type { DropZone } from "../ui/store.ts";
 import { detailsKey } from "../view/detailsKey.ts";
 import { RESTING_UI, type Scene, type ScenePlayer, type SceneUi } from "../view/scene.ts";
+import type { TitleDesign } from "../view/TitleScreen.tsx";
 
 /** One step of an example: the command it sends, worked out from the game as it stands. */
 export type Step = (game: Game) => Command;
@@ -47,7 +49,12 @@ export interface Example {
    * The game's room: the rogues this player holds (none: watching) and who
    * else is in it. Unset, a game with no room, whose viewer holds every rogue.
    */
-  online?: { seats: RogueId[]; players: ScenePlayer[] };
+  online?: {
+    seats: RogueId[];
+    players: ScenePlayer[];
+    /** This player has yet to choose their seats. */
+    choosing?: true;
+  };
   /**
    * Shows a step the rules played on their own during the last command, as the
    * screen plays it back: the first of this kind, with the game as it stood
@@ -61,6 +68,8 @@ export interface Example {
    * which of its screens or cases to show. Its component says what each is.
    */
   screen?: string;
+  /** For the title screen: which of its compositions. Unset, the one the game uses. */
+  design?: TitleDesign;
   /** For a details card: the key of the thing it is about (`view/detailsKey.ts`). */
   details?: (state: GameState) => string;
   /** What the other players are on, by the rogue they hold. */
@@ -105,7 +114,7 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
   return {
     game,
     scene: {
-      state,
+      state: offeredTo(state, seats),
       step: shown
         ? { n: 1, events: shown.events, hold: stepHolds(shown.events), ms: stepTime(shown.events) }
         : null,
@@ -114,7 +123,7 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
       seats,
       online: online ? { players: online.players } : null,
       ...(example.attention ? { attention: example.attention } : {}),
-      canBackOut: backOutFor(game, seats) !== null,
+      held: shown ? null : heldCosts(game),
       previews: shown ? () => null : optionPreviews(game),
     },
   };
@@ -391,6 +400,15 @@ const COOL_HEAD: Step[] = [
   onlyAnswer,
 ];
 
+/** Chokehold played on the one guard here: an action, its gear and the card itself are held at its roll. */
+const CHOKEHOLD_WAITING: Step[] = [
+  debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+  ...give("spider", "chokehold"),
+  debug({ op: "setGear", rogue: "spider", value: 5 }),
+  play("spider", "chokehold"),
+  onlyAnswer,
+];
+
 /** Holding Cells' deal succeeded: what Spider takes is still to choose. */
 const DEAL_MADE: Step[] = [
   debug({ op: "placeRogue", rogue: "spider", cell: "C1" }),
@@ -460,8 +478,8 @@ function cursorOnTable(rogue: RogueId, defId: string) {
 
 // ── Room ─────────────────────────────────────────────────────────────────────
 
-/** Falo has hidden from the Imperial Guard in his room, with Spycraft, and not from the Official beside it. */
-const HIDDEN_FROM_ONE: Step[] = [
+/** Falo's Spycraft on the Imperial Guard in his room has hidden him, from it and the Official beside it alike. */
+const HIDDEN_BY_CARD: Step[] = [
   debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
   debug({ op: "spawnEnemy", defId: "imperial-official", cell: "B1" }),
   play("falo", "spycraft"),
@@ -616,10 +634,10 @@ const ROOM: Example[] = [
     cell: "D2",
   },
   {
-    name: "misdirected",
-    about: "Spycraft fooled the guard: it ignores Falo, and still sees Spider, so it will attack",
+    name: "hidden-by-card",
+    about: "Spycraft on the guard hid Falo: both enemies ignore him, and will attack Spider",
     setup: quiet({ rogues: ["falo", "spider"] }),
-    steps: HIDDEN_FROM_ONE,
+    steps: HIDDEN_BY_CARD,
     cell: "B1",
   },
   {
@@ -1218,6 +1236,20 @@ const NOW: Example[] = [
     steps: [choose("spider", "pickLock:B1")],
   },
   {
+    name: "test-held",
+    about: "Chokehold waits for its roll: its card is held, on stage and not in the discard pile",
+    setup: quiet(),
+    steps: CHOKEHOLD_WAITING,
+  },
+  {
+    name: "test-held-not-yours",
+    about:
+      "The same on a partner's screen: what it holds shows at their side of the table, with no Back",
+    setup: quiet(),
+    steps: CHOKEHOLD_WAITING,
+    online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
+  },
+  {
     name: "test-room-own",
     about: "A room's own test, named after the room: Trapped Hallway on entering it",
     setup: quiet(),
@@ -1360,8 +1392,20 @@ const NOW: Example[] = [
     steps: [...endRound(["spider", "lydia"])],
   },
   {
+    name: "roll-landing",
+    about: "The dice of a failed roll, landed, before anyone is asked to answer it",
+    setup: quiet(),
+    steps: [
+      ...give("spider", "all-according-to-plan"),
+      debug({ op: "forceDice", values: [2, 3] }),
+      choose("spider", "pickLock:B1"),
+      roll,
+    ],
+    step: "roll",
+  },
+  {
     name: "after-roll",
-    about: "All According to Plan: a window after a failing roll",
+    about: "All According to Plan: a window after a failed roll",
     setup: quiet(),
     steps: [
       ...give("spider", "all-according-to-plan"),
@@ -1708,6 +1752,25 @@ const BAND: Example[] = [
     about: "Falo's ability among his cards in play, lit: it can boost his test",
     setup: quiet({ rogues: ["falo", "spider"] }),
     steps: [choose("falo", "pickLock:B1")],
+  },
+  {
+    name: "held",
+    about: "Chokehold waits for its roll: an action and its gear are held, not spent",
+    setup: quiet(),
+    steps: CHOKEHOLD_WAITING,
+  },
+  {
+    name: "held-spent",
+    about:
+      "The same once it is rolled: the action and the gear are spent, and the card is discarded",
+    setup: quiet(),
+    steps: [...CHOKEHOLD_WAITING, debug({ op: "forceDice", values: [5, 4] }), roll],
+  },
+  {
+    name: "held-item",
+    about: "Lockpicks asks which lock: an action and one of its uses are held",
+    setup: quiet(),
+    steps: LOCKPICKS_WHERE,
   },
   {
     name: "odds-boosts",
@@ -2284,7 +2347,7 @@ const ROUND: Example[] = [
   },
   {
     name: "hidden",
-    about: "Spider hidden from a guard, still acting",
+    about: "Spider hidden beside a guard, still acting",
     setup: quiet(),
     steps: [
       debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
@@ -2382,7 +2445,7 @@ const DETAILS: Example[] = [
   },
   {
     name: "hurt-hidden",
-    about: "Spider hidden from a guard, at 2 health, with Sprained Ankle in play",
+    about: "Spider hidden beside a guard, at 2 health, with Sprained Ankle in play",
     setup: quiet(),
     steps: [
       debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
@@ -2409,17 +2472,17 @@ const DETAILS: Example[] = [
     rogue: "spider",
   },
   {
-    name: "hidden-from-one",
-    about: "Falo hidden from the guard in his room, but not from the official",
+    name: "hidden-by-card",
+    about: "Falo hidden by Spycraft",
     setup: quiet({ rogues: ["falo", "spider"] }),
-    steps: HIDDEN_FROM_ONE,
+    steps: HIDDEN_BY_CARD,
     rogue: "falo",
   },
   {
     name: "enemy-attacks",
-    about: "A guard who can't see Falo, and stays to attack Spider",
+    about: "A guard beside Falo, who is hidden, and Spider, whom it stays to attack",
     setup: quiet({ rogues: ["falo", "spider"] }),
-    steps: HIDDEN_FROM_ONE,
+    steps: HIDDEN_BY_CARD,
     cell: "B1",
   },
   {
@@ -2572,6 +2635,22 @@ const GAME_MENU: Example[] = [
     ui: { device: "keyboard", cursorVisible: true, menuIndex: 1 },
   },
   {
+    name: "seats-new",
+    about: "Seat select in a game just made, alone in it: Hold all is the default",
+    setup: quiet(),
+    steps: [],
+    screen: "players",
+    online: { seats: [], players: [], choosing: true },
+  },
+  {
+    name: "seats-joined",
+    about: "Seat select once a second player has joined and taken Lydia: no default",
+    setup: quiet(),
+    steps: [],
+    screen: "players",
+    online: { seats: [], players: [{ name: "Sarah", seats: ["lydia"] }], choosing: true },
+  },
+  {
     name: "players",
     about: "Players and seats: holding Spider, Sarah plays Lydia",
     setup: quiet(),
@@ -2610,6 +2689,23 @@ const TITLE: Example[] = [
     steps: [],
     screen: "menu",
   },
+  ...(["a", "b", "c"] as const).map(
+    (design): Example => ({
+      name: `design-${design}`,
+      about: `The first screen, composed as design ${design}`,
+      setup: quiet(),
+      steps: [],
+      screen: "menu",
+      design,
+    }),
+  ),
+  {
+    name: "studio",
+    about: "The studio's lockup alone, large",
+    setup: quiet(),
+    steps: [],
+    screen: "studio",
+  },
   {
     name: "team",
     about: "The team picker, with Spider and Lydia chosen",
@@ -2623,6 +2719,27 @@ const TITLE: Example[] = [
     setup: quiet(),
     steps: [],
     screen: "join",
+  },
+  {
+    name: "join-outdated",
+    about: "The list with games to join and two out-of-date ones, one with Tom still in it",
+    setup: quiet(),
+    steps: [],
+    screen: "outdated",
+  },
+  {
+    name: "delete",
+    about: "Asking before deleting a game, with Alex and Sarah in it",
+    setup: quiet(),
+    steps: [],
+    screen: "delete",
+  },
+  {
+    name: "deleted",
+    about: "Back on the title screen after the game was deleted",
+    setup: quiet(),
+    steps: [],
+    screen: "deleted",
   },
 ];
 
@@ -2640,6 +2757,18 @@ const CONTEXT_MENU: Example[] = [
     setup: quiet(),
     steps: [debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" })],
     ui: { menu: { kind: "cell", cell: "B1" }, device: "keyboard", cursorVisible: true },
+  },
+  {
+    name: "room-move-odds",
+    about:
+      "The Trapped Hallway's menu from next door: moving in costs an action, then asks for a roll",
+    setup: quiet(),
+    steps: [
+      debug({ op: "setLocks", cell: "B1", locks: 0 }),
+      debug({ op: "setLocks", cell: "B2", locks: 0 }),
+      debug({ op: "reveal", cell: "B2" }),
+    ],
+    ui: { menu: { kind: "cell", cell: "B2" } },
   },
   {
     name: "card",
@@ -2683,6 +2812,13 @@ const ROOM_NOTICE: Example[] = [
     setup: quiet(),
     steps: [],
     screen: "everything",
+  },
+  {
+    name: "outdated",
+    about: "A game started on an older version, opened by its address",
+    setup: quiet(),
+    steps: [],
+    screen: "outdated",
   },
 ];
 

@@ -16,10 +16,50 @@ import {
   randomSource,
   type TestSetup,
 } from "../../../../packages/engine/src/testing.ts";
-import { playback, stepHolds } from "./steps.ts";
+import { playback, stepHolds, stepKind, stepTime } from "./steps.ts";
 
-/** The steps the screen shows of the last command. */
-const shown = (game: Game) => playback(game, game.state.log.length).steps;
+/** The steps the screen shows of the last command, but for the dice landing, which every roll has. */
+const shown = (game: Game) =>
+  playback(game, game.state.log.length).steps.filter((s) => stepKind(s.events) !== "roll");
+
+describe("a roll", () => {
+  /** Spider picks a lock that needs 8, with 2 Dexterity, and rolls these. */
+  function rolled(values: [number, number], card?: string) {
+    const game = newGame();
+    game.record = true;
+    if (card) game.debug({ op: "giveCard", rogue: "spider", defId: card });
+    game.choose("spider", "pickLock:B1");
+    game.debug({ op: "forceDice", values });
+    game.choose("spider", "roll");
+    return game;
+  }
+
+  it("is a step of its own, that passes with its motion, before anything it did", () => {
+    const game = rolled([6, 5]);
+    const { steps, lastResult } = playback(game, 0);
+    expect(steps).toHaveLength(1);
+    const [step] = steps;
+    if (!step) throw new Error("No step");
+    expect(step.events.map((e) => e.type)).toEqual(["rolled"]);
+    expect(stepHolds(step.events)).toBe(false);
+    expect(stepTime(step.events)).toBe(0);
+    // Nobody is asked anything yet, and the lock is still there.
+    expect(step.state.pending).toBeNull();
+    const locks = (state: typeof step.state) => state.locations.find((l) => l.cell === "B1")?.locks;
+    expect(locks(game.state)).toBe((locks(step.state) ?? 0) - 1);
+    expect(lastResult?.result.success).toBe(true);
+  });
+
+  it("is seen to land before a card can answer it", () => {
+    const game = rolled([2, 2], "all-according-to-plan");
+    expect(pending(game).kind).toBe("window");
+    const { steps } = playback(game, 0);
+    expect(steps.map((s) => stepKind(s.events))).toEqual(["roll"]);
+    // Passing throws no dice.
+    game.choose("spider", "pass:spider");
+    expect(playback(game, 0).steps).toEqual([]);
+  });
+});
 
 describe("a test's result", () => {
   /** A recorded game. */

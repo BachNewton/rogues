@@ -27,13 +27,16 @@ import {
   getCardDef,
   getRogueDef,
   getScenario,
+  type HeldCosts,
   locationText,
   type Option,
   onRevealText,
   type Prompt,
   promptNote,
+  rollBand,
   type SkillTest,
   stepNote,
+  successChance,
   type TestResult,
   testStatus,
   turnLeft,
@@ -50,6 +53,7 @@ import {
   viewedRogue,
 } from "../game/describe.ts";
 import { describeEvent } from "../game/events.ts";
+import { isHeld, mayBackOut } from "../game/held.ts";
 import { type LastResult, resultIn } from "../game/lastResult.ts";
 import { effectLines } from "../game/log.ts";
 import { anchor } from "../game/motions.ts";
@@ -125,12 +129,12 @@ export interface TestNumbersData {
   sum: string;
   dice: [number, number] | null;
   total: number;
-  /** The least and the most the total can come to: the roll bar's ends. */
-  lowest: number;
-  highest: number;
-  /** After the roll: the outcome, and whether it's final (the engine logged it) or as it stands. */
-  outcome: { success: boolean; final: boolean } | null;
+  /** After the roll: the outcome, as it stands while a card can still change it. */
+  outcome: { success: boolean } | null;
+  /** The part of all rolls that succeed with what the test has now, before the roll and after it: how much of the bar is filled. */
   chance: number;
+  /** After the roll: where it falls among all rolls, from the best to the worst (`rollBand`). */
+  landed: { from: number; to: number } | null;
 }
 
 /** A boost added to the test: the card's art (or the rogue's token, for their own ability), its name and what it adds. */
@@ -143,13 +147,15 @@ export interface BoostRow {
   mark: RogueBadge | null;
   label: string;
   value: string;
+  /** Its card could still go back to the hand: it is held, not spent. */
+  held: boolean;
 }
 
 /** What pressing one of the box's buttons does. */
 export type NowAction =
   | { kind: "entry"; entry: PanelEntry }
   | { kind: "done" }
-  /** Backs out of a test the player chose to start, before its roll. */
+  /** Backs out of the action the player is building up to. */
   | { kind: "back" }
   /** Moves on from a step the rules played on their own: the player has taken it in. */
   | { kind: "continue" }
@@ -190,8 +196,8 @@ export interface NowButton {
  * or what started a window with no card (damage, a move, a new round).
  */
 export type StagePiece =
-  /** A card; `uid` when it is a card in the game, not one only being read about. */
-  | { kind: "card"; defId: string; uid?: Uid }
+  /** A card; `uid` when it is a card in the game, not one only being read about; `held` when it was played for the action and could still go back to the hand. */
+  | { kind: "card"; defId: string; uid?: Uid; held?: boolean }
   | { kind: "rogue"; who: RogueBadge }
   | { kind: "location"; name: string; type: string }
   | { kind: "dice"; dice: [number, number] | null; rollKey: string }
@@ -205,9 +211,8 @@ export interface NowData {
   stage: StagePiece;
   /** What this is, in small capitals, part by part: "Spider · Pick a lock · Cell Block A". */
   kicker: string[];
-  /** The one thing to read: "2 actions left", "Need 8", "Success", a choice's question. */
+  /** The one thing to read: "2 actions left", "Need 8", a choice's question. */
   title: string;
-  tone: "plain" | "success" | "failure";
   /**
    * What the thing being resolved says, when the player didn't choose it: an
    * encounter card's text, a location's, a rogue's ability. Under the title;
@@ -255,14 +260,13 @@ function testNumbers(state: GameState, test: SkillTest, final?: TestResult): Tes
     sum: termsText(status.terms),
     dice,
     total: result?.total ?? status.total,
-    lowest: status.lowest,
-    highest: status.highest,
-    outcome: result ? { success: result.success, final: final !== undefined } : null,
-    chance: status.chance,
+    outcome: result ? { success: result.success } : null,
+    chance: successChance(status.modifier, status.target),
+    landed: dice ? rollBand(dice) : null,
   };
 }
 
-function boostRows(state: GameState, test: SkillTest): BoostRow[] {
+function boostRows({ state, held }: Scene, test: SkillTest): BoostRow[] {
   return test.boosts
     .filter((b) => b.amount !== 0 || b.bonusDamage !== 0 || b.extraLocks !== 0)
     .map((b) => {
@@ -273,16 +277,30 @@ function boostRows(state: GameState, test: SkillTest): BoostRow[] {
           ? `${signed(b.extraLocks).replace(" ", "")} lock${b.extraLocks === 1 ? "" : "s"}`
           : null,
       ].filter(Boolean);
-      const card = b.card !== null ? state.cards[b.card] : undefined;
+      // A rogue's own ability shows the card discarded for it, while that is only held.
+      const uid = b.card ?? (b.rogueAbility ? discardedFor(held, test) : null);
+      const card = uid !== null ? state.cards[uid] : undefined;
       return {
-        uid: b.card,
+        uid,
         art: card?.defId ?? null,
         mark:
           b.card === null && b.rogueAbility ? rogueBadge(rogueById(state, b.rogueAbility)) : null,
         label: b.label,
         value: extras.join(" · "),
+        // The card the test came from is marked on stage.
+        held: uid !== null && !fromCard(test, uid) && isHeld(held, uid),
       };
     });
+}
+
+function fromCard({ source }: SkillTest, uid: Uid): boolean {
+  return source?.kind === "card" && source.card === uid;
+}
+
+/** The held card that is neither what started a test nor a boost to it: the one Falo discarded for his. */
+function discardedFor(held: HeldCosts | null, test: SkillTest): Uid | null {
+  const boosts = test.boosts.map((b) => b.card);
+  return held?.cards.find((uid) => !fromCard(test, uid) && !boosts.includes(uid)) ?? null;
 }
 
 function cardPiece(state: GameState, uid: Uid): StagePiece {
@@ -342,6 +360,13 @@ function promptStage(state: GameState, prompt: Prompt, test: SkillTest | null): 
       return { kind: "glyph", glyph: "move", big: null, danger: false };
   }
   return roguePiece(state, prompt.players[0] ?? state.activeRogue ?? "");
+}
+
+/** The stage, with its card marked while it is only held. */
+function heldStage({ held }: Scene, piece: StagePiece): StagePiece {
+  return piece.kind === "card" && piece.uid !== undefined && isHeld(held, piece.uid)
+    ? { ...piece, held: true }
+    : piece;
 }
 
 /** What a source is called, for a kicker. */
@@ -463,9 +488,9 @@ function optionLabel(option: Option, marked: readonly Uid[]): string {
 }
 
 /**
- * Back, beside Roll: backs out of a test the player chose to start, when the
- * engine allows it. It is never the default, so it is drawn to the left of
- * the rest, and its key is the back key.
+ * Back: backs out of the action the player is building up to, on every prompt
+ * it asks, whenever the engine allows it. It is never the default, so it is
+ * drawn to the left of the rest, and its key is the back key.
  */
 function backButton({ ui }: Scene): NowButton {
   return {
@@ -515,8 +540,14 @@ function entryButtons(scene: Scene, viewed: string | null): NowButton[] {
   );
 }
 
-const NOTHING: Pick<NowData, "tone" | "summary" | "test" | "boosts" | "effects" | "why" | "hint"> =
-  { tone: "plain", summary: null, test: null, boosts: [], effects: [], why: null, hint: null };
+const NOTHING: Pick<NowData, "summary" | "test" | "boosts" | "effects" | "why" | "hint"> = {
+  summary: null,
+  test: null,
+  boosts: [],
+  effects: [],
+  why: null,
+  hint: null,
+};
 
 /** Names as a sentence lists them: "Lydia", "Lydia and Zara", "Lydia, Zara and Falo". */
 export function listed(names: string[]): string {
@@ -580,13 +611,13 @@ function promptNow(scene: Scene, prompt: Prompt): NowData {
   const shared = {
     ...NOTHING,
     label: prompt.message,
-    stage: promptStage(state, prompt, test),
+    stage: heldStage(scene, promptStage(state, prompt, test)),
     why: promptNote(state),
     hint: hintFor(prompt, ready, sheet, pileChoice(state)),
     // The default comes first and is drawn rightmost: Back, last, is at the left.
     buttons: [
       ...entryButtons(scene, viewed?.id ?? null),
-      ...(scene.canBackOut && prompt.kind === "test" ? [backButton(scene)] : []),
+      ...(mayBackOut(scene.held, scene.seats) ? [backButton(scene)] : []),
     ],
   };
   if (prompt.kind === "choice") {
@@ -600,16 +631,14 @@ function promptNow(scene: Scene, prompt: Prompt): NowData {
   }
   if (test) {
     const numbers = testNumbers(state, test);
-    const outcome = numbers.outcome;
     return {
       ...shared,
       showing: prompt.kind === "test" ? "test" : "window",
       summary: source ? sourceText(state, source) : null,
       kicker: testKicker(state, test),
-      title: outcome ? (outcome.success ? "Succeeding" : "Failing") : `Need ${numbers.target}`,
-      tone: outcome ? (outcome.success ? "success" : "failure") : "plain",
+      title: `Need ${numbers.target}`,
       test: numbers,
-      boosts: boostRows(state, test),
+      boosts: boostRows(scene, test),
     };
   }
   return { ...shared, showing: "window", ...windowHead(state, prompt) };
@@ -627,8 +656,7 @@ function resultNow(scene: Scene, result: LastResult): NowData {
     label: "Result",
     stage: testStage(state, result.test, result.result.dice),
     kicker: testKicker(state, result.test),
-    title: result.result.success ? "Success" : "Failure",
-    tone: result.result.success ? "success" : "failure",
+    title: `Need ${numbers.target}`,
     test: numbers,
     effects: effectLines(state, result.effects).slice(0, 3),
     buttons: [
@@ -786,6 +814,25 @@ function stepNow(scene: Scene, step: StepShown): NowData {
     buttons: [moveOn(scene, "Continue")],
   };
   switch (stepKind(events)) {
+    case "roll": {
+      const rolled = events.find((e) => e.type === "rolled");
+      if (rolled?.type !== "rolled") break;
+      const { test } = rolled;
+      const numbers = testNumbers(state, test);
+      // The dice, and nothing to press: the step is their landing, and passes with it.
+      return {
+        ...base,
+        label: test.label,
+        stage: testStage(state, test, test.dice),
+        kicker: testKicker(state, test),
+        title: `Need ${numbers.target}`,
+        summary: test.source ? sourceText(state, test.source) : null,
+        test: numbers,
+        boosts: boostRows(scene, test),
+        why: null,
+        buttons: [],
+      };
+    }
     case "result": {
       const result = resultIn(events);
       if (!result) break;
@@ -982,23 +1029,15 @@ const PIPS: Record<number, number[]> = {
 };
 
 /** One die; `value` null: not rolled yet, a blank face. */
-function Die({
-  value,
-  index,
-  size = "small",
-}: {
-  value: number | null;
-  index: number;
-  size?: "small" | "large";
-}) {
+function Die({ value, size = "small" }: { value: number | null; size?: "small" | "large" }) {
   return (
     <span
       className="r-die"
+      data-motion={anchor.die}
       data-size={size}
       data-blank={value === null}
       role="img"
       aria-label={value === null ? "Not rolled" : String(value)}
-      style={{ "--i": index } as React.CSSProperties}
     >
       {Array.from({ length: 9 }, (_, k) => k).map((k) => (
         <span
@@ -1011,12 +1050,6 @@ function Die({
   );
 }
 
-/** Where a total sits between the least and the most the test can come to, 0 to 1. */
-function along(test: TestNumbersData, value: number): number {
-  const span = test.highest - test.lowest;
-  return span <= 0 ? 1 : Math.min(1, Math.max(0, (value - test.lowest) / span));
-}
-
 /**
  * A test's sum, beside the stage: "2d6 + 2 Dexterity" before the roll, and
  * after it the dice's values, what's added and the total against the need.
@@ -1027,55 +1060,64 @@ function TestSum({ test, diceOnStage }: { test: TestNumbersData; diceOnStage: bo
   const { dice } = test;
   if (!dice) return <span className="r-now-summary">2d6 {test.sum}</span>;
   return (
-    <span className="r-now-summary">
+    <span className="r-now-summary" data-motion={anchor.rollSum}>
       {diceOnStage ? (
-        `${dice[0]} + ${dice[1]} `
+        <span data-motion={anchor.rollFigure}>{`${dice[0]} + ${dice[1]} `}</span>
       ) : (
         <span className="r-dice" key={test.rollKey}>
-          <Die value={dice[0]} index={0} />
-          <Die value={dice[1]} index={1} />
+          <Die value={dice[0]} />
+          <Die value={dice[1]} />
         </span>
       )}
-      {test.sum} = <b>{test.total}</b> vs {test.target}
+      {test.sum}{" "}
+      <span data-motion={anchor.rollFigure}>
+        = <b>{test.total}</b> vs {test.target}
+      </span>
     </span>
   );
 }
 
 /**
- * A test's chances, as a bar. Before the roll, the odds, with their number.
- * After it, in the same place, the bar fills to the total, from the least the
- * test can come to up to the most, with a mark where the need is.
+ * A test's bar: every possible roll laid out from the best to the worst, with
+ * those that succeed filled in, so the filled part is the chance. The roll
+ * lands on it: a pin points at its place among them, inside the filled part
+ * when it succeeds. A card that adds to the test, before the roll or after it,
+ * moves the filled part's edge, never the pin.
  */
 function TestBar({ test }: { test: TestNumbersData }) {
-  const { outcome } = test;
-  if (!outcome) {
-    return (
-      <div className="r-odds">
-        <span className="r-odds-bar" aria-hidden="true">
-          <span style={{ width: percent(test.chance) }} />
-        </span>
-        <span>{percent(test.chance)} chance to succeed</span>
-      </div>
-    );
-  }
+  const { chance, landed } = test;
   return (
-    <div className="r-odds">
-      <span
-        className="r-roll-bar"
-        key={test.rollKey}
-        data-success={outcome.success}
-        aria-hidden="true"
-        style={
-          {
-            "--fill": along(test, test.total),
-            "--need": along(test, test.target),
-          } as React.CSSProperties
-        }
-      >
-        <span className="r-roll-fill" />
-        <span className="r-roll-need" />
+    <div className="r-odds" data-rolled={landed !== null} data-motion={anchor.rollBar}>
+      <span className="r-odds-bar" aria-hidden="true">
+        <span
+          className="r-odds-fill"
+          data-motion={anchor.rollFill}
+          style={{ width: `${chance * 100}%` }}
+        />
+        {landed && (
+          <span
+            className="r-odds-pin"
+            data-motion={anchor.rollPin}
+            style={{ left: `${((landed.from + landed.to) / 2) * 100}%` }}
+          />
+        )}
       </span>
+      <span>{percent(chance)} chance to succeed</span>
     </div>
+  );
+}
+
+/** A roll's outcome, at the box's top right: level with what the test is, which leaves it room before the roll too. */
+function Outcome({ success }: { success: boolean }) {
+  return (
+    <span
+      className="r-now-outcome"
+      data-success={success}
+      data-motion={anchor.outcome}
+      role="status"
+    >
+      {success ? "Success" : "Failure"}
+    </span>
   );
 }
 
@@ -1106,6 +1148,7 @@ function Boosts({ boosts }: { boosts: BoostRow[] }) {
           {b.art !== null && <CardThumb defId={b.art} />}
           {b.mark && <RogueToken who={b.mark} size="thumb" />}
           <span className="r-boost-name">{b.label}</span>
+          {b.held && <span className="r-held">Held</span>}
           <span className="r-boost-value">{b.value}</span>
         </div>
       ))}
@@ -1132,8 +1175,9 @@ function Stage({ piece, partners = false }: { piece: StagePiece; partners?: bool
       // The card small; its details card, large, while it's hovered or focused.
       return (
         // biome-ignore lint/a11y/noNoninteractiveTabindex: focus shows its details card, as hovering does
-        <span className="r-now-card" tabIndex={0} {...marks}>
+        <span className="r-now-card" data-held={piece.held ?? false} tabIndex={0} {...marks}>
           <CardFace defId={piece.defId} size="hand" />
+          {piece.held && <span className="r-held">Held</span>}
         </span>
       );
     }
@@ -1158,8 +1202,8 @@ function Stage({ piece, partners = false }: { piece: StagePiece; partners?: bool
       return (
         <div className="r-stage-tile" data-kind="dice" key={piece.rollKey}>
           <span className="r-dice">
-            <Die value={piece.dice?.[0] ?? null} index={0} size="large" />
-            <Die value={piece.dice?.[1] ?? null} index={1} size="large" />
+            <Die value={piece.dice?.[0] ?? null} size="large" />
+            <Die value={piece.dice?.[1] ?? null} size="large" />
           </span>
         </div>
       );
@@ -1243,7 +1287,7 @@ export function NowView({
       data-over={drop === "over"}
       aria-label={data.label}
     >
-      <div className="r-now-head">
+      <div className="r-now-head" data-test={data.test !== null}>
         {/* Always there, so what's under it never moves. */}
         <div className="r-now-kicker">
           {data.kicker.map((part, i) => (
@@ -1251,13 +1295,8 @@ export function NowView({
             <span key={i}>{part}</span>
           ))}
         </div>
-        <div
-          className="r-now-title"
-          data-tone={data.tone === "plain" ? undefined : data.tone}
-          role={data.test?.outcome ? "status" : undefined}
-        >
-          {data.title}
-        </div>
+        <div className="r-now-title">{data.title}</div>
+        {data.test?.outcome && <Outcome success={data.test.outcome.success} />}
       </div>
       {data.table && data.table.length > 0 && <TableView table={data.table} />}
       <div className="r-now-main">
@@ -1280,22 +1319,32 @@ export function NowView({
         ) : (
           <div className="r-now-scroll">
             {data.test ? (
-              <TestSum test={data.test} diceOnStage={data.stage.kind === "dice"} />
+              <>
+                <TestBar test={data.test} />
+                <TestSum test={data.test} diceOnStage={data.stage.kind === "dice"} />
+              </>
             ) : (
               data.summary && <span className="r-now-summary">{data.summary}</span>
             )}
-            {data.test && <TestBar test={data.test} />}
             <Boosts boosts={data.boosts} />
             {data.effects.length > 0 && (
-              <div className="r-now-effects">
+              <div className="r-now-effects" data-motion={anchor.rollSaid}>
                 {data.effects.map((line, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: the lines are in order, and two can read the same
                   <div key={i}>{line}</div>
                 ))}
               </div>
             )}
-            {data.why && <div className="r-now-why">{data.why}</div>}
-            {data.hint && <div className="r-now-hint">{data.hint}</div>}
+            {data.why && (
+              <div className="r-now-why" data-motion={anchor.rollSaid}>
+                {data.why}
+              </div>
+            )}
+            {data.hint && (
+              <div className="r-now-hint" data-motion={anchor.rollSaid}>
+                {data.hint}
+              </div>
+            )}
             {/* Last: it's there to refer to, and the card on stage shows it too. */}
             {data.test && data.summary && <div className="r-now-text">{data.summary}</div>}
           </div>

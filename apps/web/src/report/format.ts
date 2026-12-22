@@ -10,12 +10,8 @@ import type { Cursor, Device, LeftPanelName, Menu, ReportKind } from "../ui/stor
 import type { Bounds, Camera } from "../view/geometry.ts";
 
 export const REPORT_FORMAT = "rogues-report";
-/**
- * Earlier versions differ only in their client context, in what nothing needs:
- * 1 carried a `skin`, and 1 and 2 said only whether the log was open.
- */
+/** Changes whenever the file's shape does. Only reports of this version can be read. */
 export const REPORT_VERSION = 3;
-const READABLE: readonly unknown[] = [1, 2, REPORT_VERSION];
 
 export interface BuildInfo {
   /** Git commit hash, or "unknown" when the build had no git. */
@@ -74,8 +70,10 @@ export function parseReport(value: unknown): Report {
   if (!isObject(value) || value.format !== REPORT_FORMAT) {
     throw new Error("This isn't a Rogues report file");
   }
-  if (!READABLE.includes(value.version)) {
-    throw new Error(`Report version ${String(value.version)} isn't supported`);
+  if (value.version !== REPORT_VERSION) {
+    throw new Error(
+      `The report is version ${String(value.version)}, and only version ${REPORT_VERSION} can be read`,
+    );
   }
   if (value.kind !== "bug" && value.kind !== "feedback") throw new Error("Unknown report kind");
   if (!isObject(value.build) || typeof value.build.commit !== "string") {

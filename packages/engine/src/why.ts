@@ -7,7 +7,7 @@
 import { getScenario } from "./content/registry.ts";
 import { turnOptions } from "./engine/actions.ts";
 import { isPinned } from "./engine/effects.ts";
-import { enemyHealth, seenBy } from "./engine/enemies.ts";
+import { enemyHealth, visibleRogues } from "./engine/enemies.ts";
 import { evaluate } from "./engine/skillTest.ts";
 import {
   defOf,
@@ -15,7 +15,6 @@ import {
   enemyDef,
   getLocation,
   getRogue,
-  isHiddenFrom,
   nextRogue,
   rogueDef,
   roguesAt,
@@ -95,20 +94,19 @@ export function turnLeft(state: GameState, id: RogueId): TurnLeft {
 function turnNote(state: GameState, rogue: RogueState): string | null {
   if (turnLeft(state, rogue.id).onlyEndTurn) return null;
   const name = nameOf(rogue);
-  if (rogue.location) {
+  if (rogue.location && !rogue.hidden) {
     const here = enemiesAt(state, rogue.location);
     if (isPinned(state, rogue)) {
-      const pinner = here.find((e) => enemyDef(e).pinsRogues && !isHiddenFrom(rogue, e));
+      const pinner = here.find((e) => enemyDef(e).pinsRogues);
       const who = pinner ? enemyDef(pinner).name : "An enemy";
       return `${who} keeps ${name} from moving or picking locks while ${name} isn't hidden.`;
     }
-    const seeing = here.filter((e) => seenBy(state, e).includes(rogue));
-    const [only] = seeing;
-    if (only && seeing.length === 1) {
+    const [only] = here;
+    if (only && here.length === 1) {
       return `${enemyDef(only).name} is here, and attacks in the threat phase unless ${name} is hidden or gone by then.`;
     }
-    if (seeing.length > 1) {
-      return `${seeing.length} enemies are here, and attack in the threat phase unless ${name} is hidden or gone by then.`;
+    if (here.length > 1) {
+      return `${here.length} enemies are here, and attack in the threat phase unless ${name} is hidden or gone by then.`;
     }
   }
   return null;
@@ -131,8 +129,7 @@ function stakes(state: GameState, test: SkillTest): string | null {
       const def = enemyDef(enemy);
       const damage = 1 + test.bonusDamage;
       const left = enemyHealth(state, enemy) - enemy.damage;
-      const back =
-        def.retaliate && !isHiddenFrom(rogue, enemy) ? " A failure lets it attack back." : "";
+      const back = def.retaliate && !rogue.hidden ? " A failure lets it attack back." : "";
       return `A success deals ${damage} damage to ${def.name}, which has ${left} health left.${back}`;
     }
     case "hide":
@@ -238,7 +235,7 @@ export function stepNote(state: GameState, events: readonly GameEvent[]): string
   if (newest !== undefined) {
     // The rogues it can see where it stands are who it attacks, come the threat phase.
     const enemy = state.enemies.find((e) => e.uid === newest);
-    const there = enemy ? seenBy(state, enemy).filter((r) => r.location === enemy.location) : [];
+    const there = enemy ? visibleRogues(state).filter((r) => r.location === enemy.location) : [];
     return there.length > 0
       ? `${arrived.size === 1 ? "It attacks" : "They attack"} ${listed(there.map(nameOf))} in the threat phase, unless ${there.length === 1 ? "they are" : "each is"} hidden or gone by then.`
       : enemyNote(state, newest);

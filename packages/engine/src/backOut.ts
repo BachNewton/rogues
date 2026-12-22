@@ -1,25 +1,49 @@
 /**
- * Backing out of a test: before the roll, the rogue who chose to start a test
- * on their turn can take that choice back, and the game returns exactly to the
- * moment before it. Built on replay: a game is its setup and its commands, so
- * backing out is dropping the commands from that choice on and replaying the
- * rest. This decides whether the pending test can be backed out of, and how
- * many commands that drops; the client drops them the way it undoes.
+ * Backing out of an action still being built up to. A rogue commits when they
+ * take a definitive action: put a card into play, move, draw, or roll. Until
+ * then every prompt that follows their own choice on their turn (which room,
+ * which enemy, which stat, which cards, the test waiting for its roll) can be
+ * backed out of, and the game returns exactly to the moment before the choice.
+ * Built on replay: a game is its setup and its commands, so backing out is
+ * dropping the commands from that choice on and replaying the rest. This
+ * decides whether the pending prompt can be backed out of, how many commands
+ * that drops, and what it gives back (`heldCosts`); the client drops them the
+ * way it undoes.
  *
- * A test can be backed out of when the testing rogue started it by their own
- * choice on their turn (a basic action, a card's or an item's ability, a
- * location's action), and nothing random or hidden has come out since: no die
- * rolled, no deck shuffled, no card drawn from a face-down pile, no location
- * revealed. Backing out never lets a player see something and take it back.
+ * It can be when all that has happened since the choice is the rogue paying
+ * for it, saying what it is about, and adding to its test. Anything else is an
+ * effect, which is final: a die rolled, a card drawn, a room revealed, a move,
+ * a lock removed. So is another rogue's answer: nobody takes back what someone
+ * else has done.
  */
+import { findAbility } from "./engine/play.ts";
+import { getRogue } from "./engine/state.ts";
 import type { CommandMark, Game } from "./game.ts";
-import type { GameEvent, RogueId, SkillTest, Zone } from "./types.ts";
+import type { GameEvent, OptionKind, RogueId, Uid, Zone } from "./types.ts";
 
 export interface BackOut {
-  /** The rogue whose test it is: only they can back out of it. */
+  /** The rogue whose action it is: only they can back out of it. */
   rogue: RogueId;
-  /** How many of the game's last commands backing out drops: the choice that started the test, and everything since. */
+  /** How many of the game's last commands backing out drops: the choice that started the action, and everything since. */
   commands: number;
+}
+
+/**
+ * What an action still being built up to costs, all of which backing out gives
+ * back. The state has it paid already; it is held, not spent, for as long as
+ * the rogue can back out.
+ */
+export interface HeldCosts {
+  rogue: RogueId;
+  /** How many events the log had before the choice: what tells one action from the next. */
+  since: number;
+  /** Actions of their turn. */
+  actions: number;
+  gear: number;
+  /** Items in play used for it: the uses spent, and whether it was exhausted. */
+  items: { card: Uid; uses: number; exhausts: boolean }[];
+  /** Cards that go back to their hand: the event played, boosts, a card discarded for one. */
+  cards: Uid[];
 }
 
 /** Piles no one sees into: a card leaving one comes out of hiding. */
@@ -43,54 +67,98 @@ export function reveals(event: GameEvent): boolean {
   }
 }
 
-/**
- * Whether a command was the testing rogue choosing to start this test, on the
- * turn prompt or in a window (Silent Boots after a move): the basic action
- * itself, or the card, item or location action the test belongs to.
- */
-function startedBy(mark: CommandMark, test: SkillTest): boolean {
-  const { option, prompt } = mark;
-  if (!option || option.player !== test.rogue) return false;
-  if (prompt !== "action" && prompt !== "window") return false;
-  const source = test.source;
-  if (source === null) {
-    return option.kind === "attack" || option.kind === "pickLock" || option.kind === "hide";
-  }
-  switch (source.kind) {
-    case "card":
-      return (option.kind === "play" || option.kind === "ability") && option.card === source.card;
-    case "location":
-      return option.kind === "locationAction" && option.cell === source.cell;
-    case "rogue":
+/** Whether an event is a rogue paying for an action, or saying what it is, rather than something the action did. */
+function buildsUp(event: GameEvent, rogue: RogueId): boolean {
+  switch (event.type) {
+    case "turnTaken":
+    case "actionsSpent":
+    case "played":
+    case "ability":
+    case "testStarted":
+      return true;
+    case "gear":
+      return event.rogue === rogue && event.amount < 0;
+    case "cardMoved": {
+      // An event played, or a card discarded for a boost. Cool Head goes from the discard pile out of the game.
+      const { from, to } = event;
+      return (
+        (from.kind === "hand" || from.kind === "discard") &&
+        (to.kind === "discard" || to.kind === "removed") &&
+        from.rogue === rogue
+      );
+    }
+    default:
       return false;
   }
 }
 
-/** Whether the pending test can be backed out of, and how; null when it can't. */
-export function backOut(game: Game): BackOut | null {
+/** What a rogue chooses on their turn, or in a window, that can ask more before it takes effect. */
+const STARTS: ReadonlySet<OptionKind> = new Set([
+  "attack",
+  "pickLock",
+  "hide",
+  "play",
+  "ability",
+  "locationAction",
+]);
+
+/** The index of the command that chose the action the pending prompt is part of; -1 when it isn't part of one that can be backed out of. */
+function choiceBehind(game: Game): number {
   const { state, marks } = game;
   const prompt = state.pending;
-  if (state.phase !== "turns" || prompt?.kind !== "test") return null;
-  if (prompt.trigger?.kind !== "beforeTest") return null;
-  const test = prompt.trigger.test;
-  if (test.rogue !== state.activeRogue || test.dice !== null) return null;
+  const rogue = state.activeRogue;
+  if (state.phase !== "turns" || rogue === null) return -1;
+  if (prompt?.kind === "test") {
+    if (prompt.trigger?.kind !== "beforeTest" || prompt.trigger.test.rogue !== rogue) return -1;
+  } else if (prompt?.kind !== "choice" || prompt.players.some((id) => id !== rogue)) return -1;
 
-  // The command during which the test started.
-  const started = state.log.findLastIndex((e) => e.type === "testStarted" && e.test.id === test.id);
-  let at = marks.findLastIndex((m) => m.log <= started);
-  // Step back over the rogue's answers to what the effect asked before its test (which enemy, which stat).
-  while (
-    at > 0 &&
-    marks[at]?.option?.kind === "choice" &&
-    marks[at]?.option?.player === test.rogue
-  ) {
+  // Back over what the rogue has answered since: the action's own questions, and boosts to its test.
+  let at = marks.length - 1;
+  const theirs = (mark: CommandMark | undefined) => mark?.option?.player === rogue;
+  while (theirs(marks[at]) && (marks[at]?.prompt === "choice" || marks[at]?.prompt === "test")) {
     at--;
   }
   const choice = marks[at];
-  if (started < 0 || !choice || !startedBy(choice, test)) return null;
+  if (!choice?.option || !theirs(choice) || !STARTS.has(choice.option.kind)) return -1;
+  if (state.rng !== choice.rng) return -1;
+  return state.log.slice(choice.log).every((e) => buildsUp(e, rogue)) ? at : -1;
+}
 
-  const since = marks.slice(at);
-  if (since.some((m) => m.option === null)) return null; // a debug change
-  if (state.rng !== choice.rng || state.log.slice(choice.log).some(reveals)) return null;
-  return { rogue: test.rogue, commands: since.length };
+/** Whether the pending prompt can be backed out of, and how; null when it can't. */
+export function backOut(game: Game): BackOut | null {
+  const at = choiceBehind(game);
+  const rogue = game.state.activeRogue;
+  return at < 0 || rogue === null ? null : { rogue, commands: game.marks.length - at };
+}
+
+/** What backing out of the pending prompt would give back; null when it can't be backed out of. */
+export function heldCosts(game: Game): HeldCosts | null {
+  const { state, marks } = game;
+  const choice = marks[choiceBehind(game)];
+  const rogue = state.activeRogue;
+  if (!choice || rogue === null) return null;
+  const held: HeldCosts = {
+    rogue,
+    since: choice.log,
+    actions: 0,
+    gear: 0,
+    items: [],
+    cards: [],
+  };
+  for (const e of state.log.slice(choice.log)) {
+    if (e.type === "actionsSpent") held.actions += e.amount;
+    else if (e.type === "gear") held.gear -= e.amount;
+    else if (e.type === "cardMoved" && e.from.kind === "hand") held.cards.push(e.card);
+    else if (e.type === "ability") {
+      const ability = findAbility(state, e.card, e.ability);
+      const item = getRogue(state, rogue).inPlay.find((c) => c.uid === e.card);
+      held.items.push({
+        card: e.card,
+        // A card without uses spends none, whatever its ability says (Varick's Silver Sword).
+        uses: ability.spendUse && item?.usesLeft != null ? 1 : 0,
+        exhausts: ability.exhaust === true,
+      });
+    }
+  }
+  return held;
 }

@@ -6,6 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { engineStamp } from "./engineStamp.ts";
 
 /** The repository root. */
 export const ROOT = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
@@ -53,9 +54,11 @@ export interface BuildInfo {
   number: number;
   /** The commit's date, as YYYY-MM-DD. */
   date: string;
+  /** The fingerprint of the rules engine in the build (`engineStamp.ts`). */
+  engine: string;
 }
 
-/** The commit the code comes from, its build number and date, and whether it has uncommitted changes. */
+/** The commit the code comes from, its build number and date, whether it has uncommitted changes, and its engine. */
 export function buildInfo(): BuildInfo {
   const commit = git("rev-parse", "HEAD") ?? "unknown";
   const changes = uncommittedChanges();
@@ -64,5 +67,6 @@ export function buildInfo(): BuildInfo {
     dirty: changes === null || changes.length > 0,
     number: Number(git("rev-list", "--count", "HEAD") ?? 0),
     date: git("show", "-s", "--format=%cs", "HEAD") ?? "",
+    engine: engineStamp(),
   };
 }

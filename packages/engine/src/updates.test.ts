@@ -460,13 +460,8 @@ function accountsFor(e: GameEvent, rogues: readonly string[]): string[] {
       return [`${e.rogue}.turn`];
     case "actionsSpent":
       return [`${e.rogue}.actionsLeft`];
-    case "cardMoved": {
-      const zones = [zonePiece(e.from), zonePiece(e.to)];
-      // Nobody is hidden from an enemy that has left the map.
-      return e.from.kind === "enemies"
-        ? [...zones, ...rogues.map((id) => `${id}.hiddenFrom`)]
-        : zones;
-    }
+    case "cardMoved":
+      return [zonePiece(e.from), zonePiece(e.to)];
     case "shuffled":
       return [zonePiece(e.zone)];
     case "cardCreated":
@@ -487,7 +482,7 @@ function accountsFor(e: GameEvent, rogues: readonly string[]): string[] {
       return [`${e.cell}.locks`];
     case "hidden":
     case "unhidden":
-      return [`${e.rogue}.hidden`, `${e.rogue}.hiddenFrom`];
+      return [`${e.rogue}.hidden`];
     case "roundTestBonus":
       return ["roundTestBonus"];
     case "damage":
@@ -496,7 +491,7 @@ function accountsFor(e: GameEvent, rogues: readonly string[]): string[] {
     case "died":
       return [`${e.rogue}.status`, `${e.rogue}.location`];
     case "escaped":
-      return ["status", "location", "hidden", "hiddenFrom"].map((field) => `${e.rogue}.${field}`);
+      return ["status", "location", "hidden"].map((field) => `${e.rogue}.${field}`);
     case "alarm":
       return ["alarm"];
     case "alarmThreshold":

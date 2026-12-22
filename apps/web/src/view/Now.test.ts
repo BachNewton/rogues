@@ -12,6 +12,11 @@ function box(name: string) {
   return { data, html: renderToStaticMarkup(createElement(NowView, { data })) };
 }
 
+/** The outcome at the box's top right; null for none. */
+function pill(html: string): string | null {
+  return html.match(/class="r-now-outcome"[^>]*>(.*?)</)?.[1] ?? null;
+}
+
 function buttons(html: string): string[] {
   return html.match(/<button[^>]*>.*?<\/button>/g) ?? [];
 }
@@ -115,6 +120,64 @@ describe("the now box", () => {
   });
 });
 
+describe("a roll", () => {
+  it("keeps its need, with the outcome beside it, from the dice to the result", () => {
+    // Before the roll there is no outcome.
+    expect(pill(box("test").html)).toBeNull();
+    for (const [name, outcome] of [
+      ["roll-landing", "Failure"],
+      ["after-roll", "Failure"],
+      ["after-roll-passed", "Failure"],
+      ["success", "Success"],
+    ] as const) {
+      const { data, html } = box(name);
+      expect(data.title, name).toBe("Need 8");
+      expect(pill(html), name).toBe(outcome);
+    }
+  });
+
+  it("lands on the bar, inside the filled part when it succeeded and outside it when it failed", () => {
+    expect(box("test").html).not.toContain("r-odds-pin");
+    for (const name of ["success", "failure", "after-roll"]) {
+      const { data, html } = box(name);
+      const filled = Number(html.match(/r-odds-fill[^>]*width:([\d.]+)%/)?.[1]);
+      const pin = Number(html.match(/r-odds-pin[^>]*left:([\d.]+)%/)?.[1]);
+      // The filled part is the chance there was before the roll.
+      expect(filled, name).toBeCloseTo((box("test").data.test?.chance ?? 0) * 100);
+      expect(pin < filled, name).toBe(data.test?.outcome?.success);
+    }
+  });
+
+  it("is on the tester's side of the table while it lands, whoever's turn it is", () => {
+    const example = findExample("Now", "encounter-test");
+    if (!example) throw new Error("No example");
+    const { scene } = runExample({
+      ...example,
+      steps: [
+        ...example.steps,
+        (game) => ({
+          type: "choose",
+          player: game.state.pending?.players[0] ?? "",
+          option: "roll",
+        }),
+      ],
+      step: "roll",
+      online: { seats: ["lydia"], players: [] },
+    });
+    expect(nowData(scene).table?.map((seat) => seat.who.id)).toEqual(["spider"]);
+  });
+
+  it("is only the dice while they land: nothing it did, nothing to press", () => {
+    const { data } = box("roll-landing");
+    expect(data).toMatchObject({ showing: "step", effects: [], why: null, hint: null });
+    expect(data.buttons).toEqual([]);
+    // Then what is short, and that a card can answer it.
+    const window = box("after-roll").data;
+    expect(window.why).toMatch(/short of 8/);
+    expect(window.hint).toMatch(/^To respond, click a card/);
+  });
+});
+
 describe("a finished test's result", () => {
   it("has one action, Done, a plain button with the confirm key", () => {
     const { data, html } = box("success");
@@ -141,13 +204,15 @@ describe("a finished test's result", () => {
 
 describe("a result held before the game moves on", () => {
   it("is shown with what the roll did and Done, whatever comes next", () => {
-    for (const [name, title, kicker, effect] of [
+    for (const [name, outcome, kicker, effect] of [
       ["step-result-before-choice", "Success", "Spycraft", /hidden/],
       ["step-result-killed", "Failure", "Attack Varick, the Prison Warden", /damage/],
       ["step-result-injury", "Success", "Sprained Ankle", /^$/],
     ] as const) {
-      const { data } = box(name);
-      expect(data, name).toMatchObject({ showing: "step", title });
+      const { data, html } = box(name);
+      expect(data.showing, name).toBe("step");
+      expect(data.title, name).toMatch(/^Need \d+$/);
+      expect(pill(html), name).toBe(outcome);
       expect(data.kicker, name).toContain(kicker);
       expect(data.effects.join("\n"), name).toMatch(effect);
       expect(data.buttons, name).toMatchObject([
@@ -271,7 +336,12 @@ describe("a choice with one answer", () => {
       ["choice-one-enemy", "Attack which enemy?", "To choose, click an enemy on the map"],
       ["choice-one-card", "Encumbered: discard an item", "To choose, click a card that's lit up"],
     ] as const) {
-      expect(box(name).data, name).toMatchObject({ showing: "choice", title, hint, buttons: [] });
+      const { data } = box(name);
+      expect(data, name).toMatchObject({ showing: "choice", title, hint });
+      expect(
+        data.buttons.filter((b) => b.kind !== "back"),
+        name,
+      ).toEqual([]);
     }
   });
 
@@ -291,7 +361,10 @@ describe("a choice with one answer", () => {
   it("gives a rogue their button, though it is the only one", () => {
     const { data } = box("choice-one-rogue");
     expect(data).toMatchObject({ showing: "choice", title: "Treat whom?" });
-    expect(data.buttons).toMatchObject([{ who: { name: "Spider" }, focused: false }]);
+    expect(data.buttons).toMatchObject([
+      { who: { name: "Spider" }, focused: false },
+      { label: "Back" },
+    ]);
   });
 });
 
@@ -349,7 +422,7 @@ describe("the opening hands", () => {
   });
 });
 
-describe("backing out of a test", () => {
+describe("backing out of an action still being built up to", () => {
   it("is Back beside Roll, to its left and never the main button, on a test the rogue chose to start", () => {
     const { data, html } = box("test-boosted");
     expect(data.buttons.map((b) => b.kind)).toEqual(["roll", "back"]);
@@ -357,6 +430,51 @@ describe("backing out of a test", () => {
     // Drawn left to right: Back, then Roll at the box's corner.
     expect(buttons(html)[0]).toContain("Back");
     expect(buttons(html)[1]).toContain("Roll");
+  });
+
+  it("is Back on every choice the action asks: which room, which enemy, which stat, whom, which cards", () => {
+    for (const name of [
+      "choice-one-room",
+      "choice-one-enemy",
+      "choice-odds",
+      "choice",
+      "choice-buttons",
+      "choice-pile",
+    ]) {
+      const { data } = box(name);
+      expect(data.showing, name).toBe("choice");
+      expect(data.buttons.at(-1), name).toMatchObject({
+        kind: "back",
+        label: "Back",
+        primary: false,
+        hint: "Backspace",
+      });
+    }
+  });
+
+  it("isn't offered on a choice that something revealed, or the rules, led to", () => {
+    for (const name of ["choice-one-card", "choice-deck", "choice-after-result"]) {
+      expect(
+        box(name).data.buttons.filter((b) => b.kind === "back"),
+        name,
+      ).toEqual([]);
+    }
+  });
+
+  it("shows a partner what is held, with no Back", () => {
+    const { data, html } = box("test-held-not-yours");
+    expect(data.buttons).toEqual([]);
+    expect(html).toContain('aria-label="5 gear, 1 held"');
+    expect(html).toContain('aria-label="4 of 4 actions left, 1 held"');
+  });
+
+  it("marks the card played for it as held, and no card once it is spent", () => {
+    const { data, html } = box("test-held");
+    expect(data.stage).toMatchObject({ kind: "card", held: true });
+    expect(html).toContain('<span class="r-held">Held</span>');
+    expect(box("test-boosted").data.boosts).toMatchObject([{ held: true }]);
+    expect(box("falo-used").data.boosts).toMatchObject([{ held: true, art: "spycraft" }]);
+    expect(box("success").html).not.toContain("r-held");
   });
 
   it("isn't offered on a test the rogue didn't choose", () => {

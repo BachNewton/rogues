@@ -89,6 +89,8 @@
   --r-piece-plate-edge: #3a4352;
   --r-pip-on: #e6eaf0;
   --r-pip-off: #2a313c;
+  --r-held-bg: rgba(8, 11, 16, 0.88);
+  --r-pip-held: radial-gradient(circle, #ffffff 34%, transparent 40%);
   --r-mark-ink: #ffffff;
   --r-mark-edge: #0b0e12;
   --r-move-bg: #e6eaf0;
@@ -269,6 +271,9 @@
 .r-app .r-piece-action[data-on="true"] {
   background: var(--r-pip-on);
 }
+.r-app .r-piece-action[data-on="held"] {
+  background: var(--r-pip-held);
+}
 .r-app .r-piece-mark {
   border: 1.5px solid var(--r-mark-edge);
   color: var(--r-mark-ink);
@@ -281,15 +286,6 @@
 .r-app .r-piece-mark-n {
   background: var(--r-mark-edge);
   color: var(--r-mark-ink);
-}
-.r-app .r-piece-ignores {
-  background: var(--r-own);
-  color: var(--r-on-rogue);
-  box-shadow: 0 0 0 1px var(--r-mark-edge);
-  font-weight: 800;
-}
-.r-app .r-piece-ignores::after {
-  background: var(--r-danger);
 }
 .r-app .r-piece-count {
   color: var(--r-bg);

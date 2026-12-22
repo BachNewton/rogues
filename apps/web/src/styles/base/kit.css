@@ -197,6 +197,14 @@
 .r-option[data-selected="true"] {
   background: var(--r-selected);
 }
+/* A row that can't be used now stays in its place, dimmed. */
+.r-option[aria-disabled="true"] {
+  cursor: default;
+  color: var(--r-muted);
+}
+.r-option[aria-disabled="true"]:hover {
+  background: none;
+}
 .r-option-main {
   min-width: 0;
   display: flex;

@@ -230,6 +230,11 @@ describe("playing the rules' own steps back", () => {
     useGame.getState().debug({ op: "forceDice", values: [6, 5] });
     choose("pickLock:B1");
     choose("roll");
+    // The dice land first; a press meanwhile brings them down and goes on.
+    expect(kind()).toBe("roll");
+    expect(useGame.getState().lastResult).toBeNull();
+    expect(useGame.getState().state.pending).toBeNull();
+    useGame.getState().acknowledge(false);
     // On a turn, nothing follows the roll: the result is the game as it stands.
     expect(useGame.getState().step).toBeNull();
     expect(useGame.getState().lastResult?.result.success).toBe(true);
@@ -258,6 +263,14 @@ describe("a test's result, in the store", () => {
     const { step, state } = useGame.getState();
     return step ? { step: stepKind(step.events), hold: step.hold } : state.pending?.kind;
   };
+  /** The dice land and their step passes by itself. */
+  const diceLand = () => {
+    expect(onScreen()).toEqual({ step: "roll", hold: false });
+    const motion = planMs(useGame.getState().transition?.plan ?? null);
+    vi.advanceTimersByTime(motion - 1);
+    expect(onScreen()).toEqual({ step: "roll", hold: false });
+    vi.advanceTimersByTime(1);
+  };
   /** Moves on through every step waiting, and says what they were. */
   const runThrough = () => {
     const kinds: string[] = [];
@@ -277,6 +290,7 @@ describe("a test's result, in the store", () => {
 
   it("stays with the turn, holding nothing up, when the tester's turn goes on", () => {
     playLast("success");
+    diceLand();
     expect(onScreen()).toBe("action");
     expect(useGame.getState().lastResult?.result.success).toBe(true);
     answer("draw");
@@ -299,8 +313,29 @@ describe("a test's result, in the store", () => {
     }
   });
 
+  it("comes once the dice have landed, for a window that can still change it too", () => {
+    playLast("after-roll");
+    expect(useGame.getState().state.pending).toBeNull();
+    diceLand();
+    expect(onScreen()).toBe("window");
+  });
+
+  it("is put away only once the motion that leads to it has been seen", () => {
+    playLast("after-roll");
+    diceLand();
+    const card = useGame.getState().state.pending?.options.find((o) => o.kind === "play");
+    if (!card) throw new Error("No card to answer with");
+    useGame.getState().choose(card);
+    expect(useGame.getState().lastResult?.result.success).toBe(true);
+    useGame.getState().dismissResult();
+    expect(useGame.getState().lastResult?.result.success).toBe(true);
+    useGame.getState().dismissResult();
+    expect(useGame.getState().lastResult).toBeNull();
+  });
+
   it("doesn't hold up the end of a turn whose last action was the roll, nor come back after it", () => {
     playLast("result-last-action");
+    diceLand();
     expect(onScreen()).toBe("action");
     expect(useGame.getState().lastResult?.result.success).toBe(true);
     answer("endTurn");

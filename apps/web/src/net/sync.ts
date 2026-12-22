@@ -47,7 +47,7 @@ export function matchesLog(
 /**
  * What command `n` does to a client whose game has `local` commands, of which
  * the first `confirmed` came from the room. A client with fewer than that has
- * cut its game (an undo, backing out of a test) and is waiting for the room to
+ * cut its game (an undo, backing out of an action) and is waiting for the room to
  * do the same: a command reaching the room first means the cut lost the race.
  */
 export function commandOutcome(

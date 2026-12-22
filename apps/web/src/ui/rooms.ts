@@ -38,6 +38,7 @@ function clearScreen(): void {
     title: "menu",
     titleIndex: 0,
     titleNotice: null,
+    deleting: null,
     loadedReport: null,
   });
 }
@@ -49,7 +50,7 @@ function entered(): void {
 
 let making = false;
 
-/** Makes a room for a new game with these rogues, in seat order, and goes to it, holding every one. */
+/** Makes a room for a new game with these rogues, in seat order, and goes to it. */
 export async function newGame(rogues: readonly RogueId[]): Promise<void> {
   if (making) return;
   making = true;
@@ -96,10 +97,16 @@ export function openAddress(): void {
 
 window.addEventListener("popstate", openAddress);
 
-// An address that names no room: say so on the title screen, and drop it.
-useOnline.subscribe((now, before) => {
-  if (!now.missing || now.missing === before.missing) return;
+// The address names no room, or the game was deleted: say so on the title screen, and drop the address.
+useOnline.subscribe(({ gone }, before) => {
+  if (!gone || gone === before.gone) return;
   clearScreen();
   address(null, true);
-  useUi.getState().setTitleNotice(`There is no game ${now.missing}.`);
+  useUi
+    .getState()
+    .setTitleNotice(
+      gone.why === "deleted"
+        ? `The game ${gone.room} was deleted.`
+        : `There is no game ${gone.room}.`,
+    );
 });

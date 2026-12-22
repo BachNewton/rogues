@@ -85,8 +85,10 @@ How the digital prototype is built. The rules it implements are in
   A whole game of 500 commands comes to about 530 rows and 50 requests, so about
   190 whole games a day fit, however many people play each. A visitor who makes a
   game and leaves at once costs about 5 rows. A day that runs out stops new
-  commands until 00:00 UTC; games already played stay in their rooms. Rooms are
-  never deleted: a game is about 50 KB, so 5 GB holds some 100,000 of them. The
+  commands until 00:00 UTC; games already played stay in their rooms. A room
+  stays until a player deletes its game: a game is about 50 KB, so 5 GB holds
+  some 100,000 of them. Deleting one is one Worker request and two Durable
+  Object requests. The
   two projects can only starve each other at real public-launch traffic.
 - **No custom domain.** The game lives at a free `workers.dev` address; a domain
   costs a yearly fee.
@@ -166,17 +168,23 @@ front.
   the current prompt in the state, and accepts a command only if it is one of that
   prompt's options. Because dice come from a seeded PRNG in the state, replaying the
   same setup and commands rebuilds the same game exactly. That gives saving,
-  restoring a server after a restart, undo for playtesting, backing out of a
-  test, and bug reports that carry the setup and command log (see
+  restoring a server after a restart, undo for playtesting, backing out of an
+  action, and bug reports that carry the setup and command log (see
   [Bug reports](#bug-reports)).
-- **Backing out of a test is dropping commands.** `backOut` (`backOut.ts`)
-  decides, from the pending test and the marks `Game` keeps for each command
+- **Backing out of an action is dropping commands.** `backOut` (`backOut.ts`)
+  decides, from the pending prompt and the marks `Game` keeps for each command
   (the log's length, the RNG, the prompt and the option chosen), whether the
-  test can be backed out of and how many commands that drops: back to the
-  testing rogue's choice that started it. It refuses when the test wasn't the
-  rogue's own choice on their turn, or when anything random or hidden came out
-  since (the RNG moved, a die rolled, a card left a face-down pile, a location
-  was revealed). The client drops the commands the way it undoes.
+  prompt is part of an action the acting rogue is still building up to, and how
+  many commands that drops: back over their own answers to the choice that
+  started it. It refuses unless everything logged since that choice is the rogue
+  paying for the action, saying what it is about or adding to its test (a list
+  of what is allowed, so a new kind of event is final until it is put there),
+  and when the RNG moved. The client drops the commands the way it undoes.
+- **What such an action costs is held.** The rules pay costs when an action is
+  chosen, so the state has them paid already. `heldCosts(game)`, beside
+  `backOut`, reads from the log what backing out would give back: actions, gear,
+  the uses and exhausts of items, and the cards that go back to the hand. The
+  client shows those as held (`game/held.ts`) and works out none of it.
 - **Prompts are the legal moves.** Every prompt lists exactly the options its
   players may choose, with who may choose each. The UI's action menu on a map
   location is built from the current prompt's options, so the client never
@@ -223,7 +231,8 @@ front.
   started it, each boost added before or after the roll, a rogue's own ability).
   `testStatus(state, test)` (`preview.ts`) turns that into what a UI shows: the
   terms added to the dice (each stat, each boost, the round bonus), their sum,
-  the total, the odds before the roll and the outcome after it. The client
+  the total, the odds before the roll and the outcome after it. `rollBand` says
+  where a roll falls among all 36, in line with `successChance`. The client
   shows these numbers; it never adds them up itself.
 - **What an option would do to a roll.** `optionPreviews(game)`
   (`optionPreview.ts`) answers, for any option of the pending prompt, what
@@ -299,7 +308,10 @@ front.
   whatever shows it), and plays the plan over the new state once it is drawn.
   Own input, a partner's command and a step all reach the screen that way, so
   they all move the same way; a cut (`showNow`: a game rebuilt, an undo, a
-  debug change) has no transition. A passing step's timer includes its motion,
+  debug change) has no transition. What an action held (`heldCosts`) is planned
+  from what the screen held before and holds now, since no event says that a cost
+  became final: `plan` spends it, and `planBack` gives it back when the game
+  shown is the one on screen backed out of, whoever backed out. A passing step's timer includes its motion,
   and the store's `acknowledge` moves on from a step only once its motion has
   ended. How it looks is in [ui.md](ui.md#motion).
 - **Objectives.** A scenario's `objectives` (`content/jailbreak.ts`) are data
@@ -343,11 +355,9 @@ front.
   incoming damage would leave, where a drawn enemy appears, an enemy standing
   over the acting rogue. `enemyNote` says what an enemy does in the threat
   phase. They are worded in the engine, as card states are.
-- **Who sees whom.** Plain facts per rogue and per enemy (`sight.ts`), for a
-  card or a token to show. `hidingOf(state, rogue)` gives the enemies in the
-  rogue's room they are hidden from, and whether that is all of them.
-  `enemySight(state, enemy)` gives the rogues it can see, in its room and in
-  connected ones. `enemyMove(state, enemy)` says whether it moves when enemies
+- **Who sees whom.** Plain facts per enemy (`sight.ts`), for a card or a token
+  to show. `enemySight(state, enemy)` gives the rogues it can see, in its room
+  and in connected ones: those who aren't hidden. `enemyMove(state, enemy)` says whether it moves when enemies
   next do, as things stand, why, toward which rogues, and to which room: `to`
   is null when that will be picked at random, and `rooms` then lists where it
   might go. `enemyKeywords(state, enemy)` spells out the keywords it has now.
@@ -424,7 +434,9 @@ report is one JSON file:
 - `client` is what the screen showed when the game menu was opened: the open
   card or location menu, the pending prompt, the panels, the last refused
   command and the last lines of the log.
-- `version` changes whenever the file's shape does. The format is in
+- `version` changes whenever the file's shape does, and only a report of the
+  current version can be read: one of another version is refused, saying which it
+  is. Its own commit still reads it. The format is in
   `apps/web/src/report/format.ts`.
 
 ### Versions
@@ -586,7 +598,8 @@ as it was.
   (`/?room=K7QM`), so a reload returns to the room and the address is the invite
   (`ui/rooms.ts`). The address is all that says which game a browser is in:
   with no room in it, the page opens on the title screen. An address naming a
-  room that doesn't exist returns there too, and says so.
+  room that doesn't exist returns there too, and says so, and so does everyone in
+  a game when it's deleted.
 - **The room orders, the clients run the game.** A room (`apps/server/src/room.ts`)
   is a Durable Object named by a four-character code. It stores the game's setup
   and its command log in SQLite and relays each new command to every connection.
@@ -594,7 +607,8 @@ as it was.
   replaying a whole game costs a few milliseconds. Every client runs the engine on
   the log itself, so checking that a command is legal happens on the client that
   makes it.
-- **What travels.** On connecting, a client says how much of the log it has, and
+- **What travels.** On connecting, a client hears the room's stamp (see Versions
+  below). If it is the client's own, the client says how much of the log it has, and
   the room sends the rest (or the whole game, about 10 KB, to a client that has
   none). After that each message is one command of about 50 bytes. The protocol
   is in `apps/server/src/protocol.ts`.
@@ -610,7 +624,7 @@ as it was.
   moments they divide into and picks the ones worth showing as steps: not a room
   that only turned over, a hand that was kept, or a test whose tester's turn
   goes on, since its result stays beside the turn. The game store then shows
-  those steps one at a time, some passing on a timer and some held until this
+  those steps one at a time, a roll's dice always first, some passing on a timer and some held until this
   player acknowledges them (`game/store.ts`). A moment passed over never enters
   the queue, so it costs no time and no press. The store's `state` is what the
   screen shows, which can be behind `game`, the game as it stands. Acknowledging
@@ -621,11 +635,13 @@ as it was.
   press moves on from a step only once its motion has ended, settling it if it
   hasn't. A step that is one player's news only (a rogue's new opening hand, for
   whoever holds that rogue) is shown to them alone (`stepIsFor`). A game
-  rebuilt from the room's log, an undo, a new game and a debug change show as
-  they stand, with nothing played back.
+  rebuilt from the room's log (someone backed out or undid, a lost connection
+  came back) shows as it stands, with nothing new played back, but behind what
+  this player has yet to see: `showNow` keeps each step waiting whose commands
+  the rebuilt game still has. A new game and a debug change show at once.
 - **Races.** Each command carries `n`, the length of the log it was made against,
-  and `epoch`, which counts rewrites of the log (an undo, backing out of a test,
-  a new game). The room
+  and `epoch`, which counts rewrites of the log (an undo, backing out of
+  an action, a new game). The room
   accepts a command only when both still match, so the first to arrive wins and a
   late one is dropped. The client whose command lost sees the winning command
   arrive in its place and rebuilds its game from the room's log, with no message:
@@ -651,8 +667,8 @@ as it was.
   on a tablet and a laptop holds their rogues on both, and the game takes
   whichever acts first. A player who means to leave a rogue to a friend lets go
   of it themselves. A rogue nobody holds has nobody to act for them, and their
-  step in the round strip says so. Making a game seats its maker as every rogue. Anyone
-  else starts with none, and others see them as choosing a seat until they
+  step in the round strip says so. Everyone starts with none, a game's maker
+  included, and others see them as choosing a seat until they
   take one or choose to watch (`chosen` in the protocol).
 - **A tab keeps its seats.** A tab remembers what it held in each room for its
   own session (sessionStorage, by room code) and holds it again on connecting,
@@ -673,25 +689,42 @@ as it was.
   (`view/HandOver.tsx`, see [ui.md](ui.md#the-hand-over)).
 - **The list of games.** One Durable Object (`apps/server/src/lobby.ts`) hands out
   room codes from a counter, scrambled so they don't look sequential, and keeps a
-  summary of each room: its rogues, round, who's in it (names and seats) and when
-  it was last played. Rooms update it only when that summary would change. It
+  summary of each room: its stamp, rogues, round, who's in it (names and seats) and
+  when it was last played. Rooms update it only when that summary would change. It
   lists unfinished games: those someone is in first, then those played in the
   last 14 days. Since every game is a room, two rules keep the games people play
   alone from burying the ones to join: games someone is in come first, and a
   game nobody is in is listed only once a command has been played in it, so a
   game made and left at once never shows.
+- **Deleting a game.** Anyone can delete any game from the list
+  (`DELETE /api/rooms/<code>`). The room drops everything it stored and closes
+  every connection with a code of its own, which sends those players to the title
+  screen; then the list drops the room. Its code names no room from then on. A
+  room is listed once, when it's made, and only updates that entry afterwards, so
+  an update still on its way when a game is deleted can't list it again.
 - **Good faith.** Players only look at what the UI shows them: they don't open the
   console or read network traffic. So clients hold the whole game, seed and decks
   included, which is what lets them apply their own commands at once. The UI is
   responsible for showing each seat only what it should see.
-- **Versions.** Each connection reports its build's commit, and a notice warns
-  when players are on different builds. A room's log that this build's engine
-  refuses stops where it diverged, and the notice says so. A room and its
-  listing keep working across builds: a connection or a listing in a shape the
-  room doesn't know reads as a player holding no seats.
+- **Versions.** A recorded game is only sure to replay on the engine that
+  recorded it, so a game is played only on that engine. Every build carries a
+  fingerprint of the engine's source, worked out by `apps/web/scripts/engineStamp.ts`
+  from the files under `packages/engine/src` that ship (not its tests). A room
+  keeps the fingerprint of the build that made it as its **stamp**, an opaque
+  string the server stores and passes on without reading. The list of games
+  carries it, and a room says it first on every connection. Each client compares
+  it with its own (`STAMP` in `apps/web/src/build.ts`, the one place that says what
+  a stamp is): a game with another stamp, or none, is out of date, and can be
+  deleted but not joined. A deploy that leaves the engine alone leaves every game
+  playable; one that changes any of it outdates them all, even if a given game
+  would still have replayed. A tab already playing keeps its game until it
+  reloads. Each connection also reports its build's commit, and a notice warns
+  when players are on different builds. A log that the engine refuses all the same
+  stops where it diverged, and the notice says so. Nothing reads data in an older
+  build's shape.
 - **Undo and debug commands** work for everyone in the room: they're playtesting
-  tools. Undo, backing out of a test and a new game (with the same rogues, in the
-  same seats) rewrite the room's log, and every client takes the new one. Undo
+  tools. Undo, backing out of an action and a new game (with the same rogues, in
+  the same seats) rewrite the room's log, and every client takes the new one. Undo
   and backing out are one message, which cuts the log back to a length: undo
   drops one command, backing out the few the engine says. A command that
   reaches the room before the cut wins the race, and the client that cut
@@ -699,7 +732,12 @@ as it was.
 
 `pnpm dev` runs the Worker and its Durable Objects locally with Wrangler
 (`vite.config.ts`), and Vite sends `/api` to it. Rooms persist in
-`apps/web/.wrangler/state` between runs. `pnpm run deploy` builds the client and
+`apps/web/.wrangler/state` between runs. The fingerprint there is of the engine's
+files as they are on disk, committed or not, and an edit to one reloads the page
+with the new fingerprint: the local games made before the edit are out of date,
+as after a deploy, and undoing the edit makes them playable again. To keep a game
+at hand while changing the engine, save it as a bug report and open it with
+`/?report=`, which replays it as far as the new engine agrees. `pnpm run deploy` builds the client and
 deploys it with the Worker in one step (`apps/web/wrangler.jsonc`).
 
 ## Milestones

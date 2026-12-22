@@ -13,7 +13,7 @@ import { viewedRogue } from "../game/describe.ts";
 import { drawOption } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
 import { dispatch } from "../input/intents.ts";
-import { dropZonesFor, sheetOption } from "../ui/menuModel.ts";
+import { dropZonesFor, pileAnswersHeld, sheetOption } from "../ui/menuModel.ts";
 import { runRogueAction } from "../ui/rogueActions.ts";
 import { scaled } from "../ui/settings.ts";
 import { type Device, type DropZone, useUi } from "../ui/store.ts";
@@ -408,7 +408,8 @@ export function Hud() {
       {viewer && (
         <PileViewerView
           viewer={viewer}
-          hint={BACK_HINT[scene.ui.device]}
+          // While it answers an action being built up to, the back key is the "now" box's Back.
+          hint={pileAnswersHeld(scene, scene.ui.pileOpen) ? null : BACK_HINT[scene.ui.device]}
           onClose={() => useUi.getState().togglePile(null)}
           onPick={activateCard}
         />

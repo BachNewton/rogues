@@ -116,7 +116,7 @@
   width: 1.05em;
   height: 1.05em;
 }
-/* In a menu's row: the roll, quiet, and its mark beside it. */
+/* In a menu's row: what it costs, quiet, and its odds' mark. */
 .r-odds-side {
   display: inline-flex;
   align-items: center;
@@ -126,4 +126,21 @@
   display: inline-flex;
   align-items: center;
   gap: 0.2em;
+}
+
+/*
+ * Held: what the action being built up to costs, while it can still be backed
+ * out of. A dashed edge marks it everywhere: this tag, on a card or beside a
+ * number, and the outline of an item in play it uses.
+ */
+.r-held {
+  padding: 1px 6px;
+  border: 1px dashed var(--r-fg);
+  border-radius: 6px;
+  background: var(--r-held-bg);
+  color: var(--r-fg);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  white-space: nowrap;
 }

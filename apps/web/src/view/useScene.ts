@@ -32,7 +32,7 @@ export function useScene(): Scene {
     ),
   );
   const seats = useGame((s) => s.seats);
-  const canBackOut = useGame((s) => s.canBackOut);
+  const held = useGame((s) => s.held);
   const previews = useGame((s) => s.previews);
   const watching = useAttention((s) => s.others);
   const reached = useOnline((s) => s.room !== null && s.connection === "online");
@@ -62,10 +62,10 @@ export function useScene(): Scene {
       ui,
       seats,
       online,
-      canBackOut,
+      held,
       previews,
       ...(attention ? { attention } : {}),
       others,
     };
-  }, [state, step, lastResult, ui, seats, online, canBackOut, previews, attention]);
+  }, [state, step, lastResult, ui, seats, online, held, previews, attention]);
 }

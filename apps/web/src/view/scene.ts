@@ -5,7 +5,7 @@
  * it from an example run through the engine (`dev/examples.ts`). Each pure view
  * has a function that turns a scene into its props, so both draw the same way.
  */
-import type { GameState, Option, OptionPreviews, RogueId } from "@rogues/engine";
+import type { GameState, HeldCosts, Option, OptionPreviews, RogueId } from "@rogues/engine";
 import type { Viewer } from "../game/describe.ts";
 import type { LastResult } from "../game/lastResult.ts";
 import type { StepShown } from "../game/steps.ts";
@@ -53,8 +53,12 @@ export interface Scene {
    * can't be reached).
    */
   online: { players: ScenePlayer[] } | null;
-  /** Whether this player can back out of the test waiting for its roll: the engine's `backOut`, for a rogue they hold. */
-  canBackOut: boolean;
+  /**
+   * What the action being built up to costs, while its rogue can still back out
+   * of it: the engine's `heldCosts`. Everyone sees it held; whoever plays that
+   * rogue can back out (`mayBackOut`). Null when nothing is held.
+   */
+  held: HeldCosts | null;
   /** What each option of the pending prompt would do to a roll: the engine's `optionPreviews`. */
   previews: OptionPreviews;
   /**
