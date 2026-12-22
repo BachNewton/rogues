@@ -338,7 +338,7 @@ export function TableView({ table }: { table: TableSeat[] }) {
 /** What a partner is reading, in the box's lower part: a heading, then each row and its side. */
 export function ReadingView({ reading }: { reading: Reading }) {
   return (
-    <div className="r-reading">
+    <div>
       <div className="r-reading-name">{reading.name}</div>
       {reading.rows.map((row) => (
         <div key={row.label} className="r-reading-row">

@@ -1,9 +1,10 @@
 /**
- * The HUD over the map in the live game: the round across the top, the log's
- * button under it at the left, the "now" box in the column at the right, and
- * the band along the bottom with the rogue on screen's piles and cards. Each part is a pure view
- * (`Round.tsx`, `Now.tsx`, `Log.tsx`, `Band.tsx`, `Pile.tsx`) drawn from the
- * stores here, with what pressing, dragging and dropping does.
+ * The HUD over the map in the live game: the round across the top, the
+ * objectives and the log under it at the left (`LeftColumn.tsx`), the "now" box
+ * in the column at the right, and the band along the bottom with the rogue on
+ * screen's piles and cards. Each part is a pure view (`Round.tsx`, `Now.tsx`,
+ * `Band.tsx`, `Pile.tsx`) drawn from the stores here, with what pressing,
+ * dragging and dropping does.
  */
 
 import type { RogueId, RogueState, Uid } from "@rogues/engine";

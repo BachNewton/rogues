@@ -135,7 +135,7 @@ function ObjectiveRow({
         </span>
         {text && <span className="r-objective-text">{text}</span>}
         {detail && progress && (
-          <span className="r-objective-progress">
+          <span>
             <span className="r-objective-standing">{STANDING_NAMES[standing]}:</span> {progress}
           </span>
         )}

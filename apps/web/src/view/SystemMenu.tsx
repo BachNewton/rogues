@@ -149,9 +149,7 @@ export function ReportFormView({
           </label>
         ))}
       </fieldset>
-      <label className="r-system-label" htmlFor="report-text">
-        What happened? What did you expect?
-      </label>
+      <label htmlFor="report-text">What happened? What did you expect?</label>
       <textarea
         id="report-text"
         className="r-textarea"

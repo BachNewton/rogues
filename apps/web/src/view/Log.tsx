@@ -110,10 +110,10 @@ export function LogPanelView({
       onBodyScroll={onScroll}
     >
       {log.rounds.map((round) => (
-        <section key={round.key} className="r-log-round">
+        <section key={round.key}>
           <h3 className="r-log-round-title">{round.title}</h3>
           {round.sections.map((s) => (
-            <div key={s.key} className="r-log-section">
+            <div key={s.key}>
               {s.who ? (
                 <h4 className="r-log-section-title">
                   <RogueName who={s.who} />

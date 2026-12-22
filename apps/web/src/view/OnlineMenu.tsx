@@ -251,9 +251,7 @@ export function PlayersView({
           </span>
           <Button onPress={onCopy}>{copied ? "Link copied" : "Copy invite link"}</Button>
         </span>
-        <label className="r-system-label" htmlFor="player-name">
-          Your name
-        </label>
+        <label htmlFor="player-name">Your name</label>
         <input
           id="player-name"
           className="r-input"
