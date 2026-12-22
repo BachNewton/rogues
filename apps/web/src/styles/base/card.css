@@ -229,6 +229,13 @@
   opacity: 0.95;
   transform: translate(-50%, -60%) rotate(-3deg);
 }
+/* The deck's top card, dragged face down. */
+.r-ghost-back {
+  display: block;
+  width: var(--card-w);
+  height: calc(var(--card-w) * 1.4);
+  border-radius: var(--r-card-radius);
+}
 /*
  * What dropping the dragged card where it is does, beside it, where the card
  * can't cover it. Only the discard pile, at the band's left end, has words,

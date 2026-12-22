@@ -8,7 +8,7 @@
 import type { RogueId, RogueState, Uid } from "@rogues/engine";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { viewedRogue } from "../game/describe.ts";
-import { generalOptions } from "../game/options.ts";
+import { drawOption } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
 import { dispatch } from "../input/intents.ts";
 import { dropZonesFor, sheetOption } from "../ui/menuModel.ts";
@@ -138,6 +138,7 @@ const DROP_SELECTOR: Record<DropZone, string> = {
   table: ".r-inplay",
   play: ".r-map, .r-now",
   discard: '.r-pile[data-pile="discard"]',
+  hand: ".r-hand",
 };
 
 /** Which of the places a card can go the point is over, if any. */
@@ -147,7 +148,8 @@ function overDrop(zones: readonly DropZone[], x: number, y: number): DropZone | 
 }
 
 interface Press {
-  uid: Uid;
+  /** The card pressed; null: the deck. */
+  uid: Uid | null;
   el: HTMLElement;
   x: number;
   y: number;
@@ -161,8 +163,8 @@ interface Press {
  * also be dragged to where it goes: a ready item across the divider to the
  * cards in play, anything else ready onto the map or the "now" box, and a card
  * the rogue can scrap onto the discard pile; those places light up while it's
- * dragged. The deck draws; the discard pile and the deck's
- * Look tab open a pile's list.
+ * dragged. The deck draws, pressed or with its top card dragged into the
+ * hand; the discard pile and the deck's Look tab open a pile's list.
  */
 function Band({
   scene,
@@ -173,8 +175,17 @@ function Band({
   rogue: RogueState | null;
   handOver: HandOverData | null;
 }) {
-  const [ghost, setGhost] = useState<{ uid: Uid; x: number; y: number } | null>(null);
+  const [ghost, setGhost] = useState<{ uid: Uid | null; x: number; y: number } | null>(null);
   const press = useRef<Press | null>(null);
+  // The click that ends a drag of the deck's top card isn't a press of the deck.
+  const deckDragged = useRef(false);
+  // Where a card dropped into the hand was let go, for it to arrive from there.
+  const drawnFrom = useRef<DOMRect | null>(null);
+  const draw = () => {
+    const game = useGame.getState();
+    const option = drawOption(game.state.pending, rogue?.id);
+    if (option) game.choose(option);
+  };
 
   const release = () => {
     press.current = null;
@@ -182,8 +193,9 @@ function Band({
     useUi.getState().setDragging(null);
   };
 
-  const onPointerDown = (uid: Uid) => (e: React.PointerEvent<HTMLElement>) => {
+  const onPointerDown = (uid: Uid | null) => (e: React.PointerEvent<HTMLElement>) => {
     if (e.button !== 0) return;
+    deckDragged.current = false;
     useUi.getState().setDevice(e.pointerType === "touch" ? "touch" : "mouse");
     press.current = {
       uid,
@@ -198,11 +210,18 @@ function Band({
     const p = press.current;
     if (!p || p.done) return;
     if (!p.dragging && Math.hypot(e.clientX - p.x, e.clientY - p.y) > DRAG_PX) {
-      const zones = dropZonesFor(useGame.getState().state, p.uid);
+      const state = useGame.getState().state;
+      const zones: DropZone[] =
+        p.uid !== null
+          ? dropZonesFor(state, p.uid)
+          : drawOption(state.pending, rogue?.id)
+            ? ["hand"]
+            : [];
       if (zones.length === 0) {
-        // Only a card that has somewhere to go can be picked up: any other refuses.
+        // Only a card that has somewhere to go can be picked up: any other
+        // refuses; the deck, when it can't be drawn from, stays put.
         p.done = true;
-        activateCard(p.uid, p.el);
+        if (p.uid !== null) activateCard(p.uid, p.el);
         return;
       }
       p.dragging = true;
@@ -228,18 +247,28 @@ function Band({
     }
     if (!p.dragging) {
       release();
-      activateCard(p.uid, p.el);
+      // The deck answers its own click.
+      if (p.uid !== null) activateCard(p.uid, p.el);
       return;
     }
     const zone = overDrop(zones, e.clientX, e.clientY);
-    if (zone) {
+    if (p.uid === null) {
+      deckDragged.current = true;
+      if (zone === "hand") {
+        drawnFrom.current =
+          ghostEl?.querySelector(".r-ghost-back")?.getBoundingClientRect() ?? null;
+        release();
+        draw();
+        return;
+      }
+    } else if (zone) {
       release();
       dropCard(p.uid, zone, ghostEl ?? p.el);
       return;
     }
-    // Dropped where it can't go: it snaps back to the hand.
+    // Dropped where it can't go: it snaps back to where it came from.
     const home = p.el.getBoundingClientRect();
-    snapBack(ghostEl?.querySelector(".r-face"), {
+    snapBack(ghostEl?.querySelector(".r-face, .r-ghost-back"), {
       x: home.left + home.width / 2,
       y: home.top + home.height / 2,
     });
@@ -269,8 +298,11 @@ function Band({
     held.current = rogue && handNow ? { rogue: rogue.id, hand: handNow } : null;
     if (!before || !rogue || !handNow || before.rogue !== rogue.id) return;
     const back = document.querySelector('.r-pile[data-pile="deck"] > .r-pile-back');
+    // From where it was let go, if it was dragged into the hand; else from the deck.
+    const dropped = drawnFrom.current;
+    drawnFrom.current = null;
     if (!back) return;
-    const from = back.getBoundingClientRect();
+    const from = dropped ?? back.getBoundingClientRect();
     for (const uid of handNow) {
       if (before.hand.includes(uid)) continue;
       const face = document.querySelector<HTMLElement>(
@@ -291,10 +323,18 @@ function Band({
         const option = rogue && sheetOption(useGame.getState().state, rogue.id);
         if (option) useGame.getState().choose(option);
       }}
+      deckEvents={{
+        onPointerDown: onPointerDown(null),
+        onPointerMove,
+        onPointerUp,
+        onPointerCancel: release,
+      }}
       onDraw={() => {
-        const game = useGame.getState();
-        const draw = generalOptions(game.state.pending).find((o) => o.kind === "draw");
-        if (draw) game.choose(draw);
+        if (deckDragged.current) {
+          deckDragged.current = false;
+          return;
+        }
+        draw();
       }}
       onPile={(pile) => useUi.getState().togglePile(pile)}
     />

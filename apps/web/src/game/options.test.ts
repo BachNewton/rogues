@@ -1,6 +1,13 @@
 import { Game } from "@rogues/engine";
 import { describe, expect, it } from "vitest";
-import { activeCells, cardOptions, cellOptions, generalOptions, scrapOption } from "./options.ts";
+import {
+  activeCells,
+  cardOptions,
+  cellOptions,
+  drawOption,
+  generalOptions,
+  scrapOption,
+} from "./options.ts";
 
 function start() {
   const game = new Game({
@@ -40,6 +47,14 @@ describe("option grouping", () => {
     const uid = game.state.rogues[0]?.hand[0] as number;
     expect(cardOptions(game.state.pending, uid).map((o) => o.kind)).not.toContain("scrap");
     expect(scrapOption(game.state.pending, uid)?.id).toBe(`scrap:${uid}`);
+  });
+
+  it("offers the draw to the rogue whose turn it is, and no one else", () => {
+    const game = start();
+    const active = game.state.activeRogue ?? undefined;
+    const other = game.state.rogues.find((r) => r.id !== active)?.id;
+    expect(drawOption(game.state.pending, active)?.id).toBe("draw");
+    expect(drawOption(game.state.pending, other)).toBeNull();
   });
 
   it("puts attacks under the enemy's cell", () => {

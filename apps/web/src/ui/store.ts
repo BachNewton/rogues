@@ -27,10 +27,10 @@ export type Cursor =
   | { zone: "look" };
 /**
  * Where a dragged card can be dropped: among the cards in play (an item it
- * puts into play), on the map or the "now" box (anything else it plays), or
- * on the discard pile (scrapping it).
+ * puts into play), on the map or the "now" box (anything else it plays), on
+ * the discard pile (scrapping it), or in the hand (the deck's top card, drawn).
  */
-export type DropZone = "table" | "play" | "discard";
+export type DropZone = "table" | "play" | "discard" | "hand";
 /** The game menu (Esc): its list of items, or a screen inside it. */
 export type SystemView = "menu" | "settings" | "report" | "credits" | "players" | null;
 /** The title screen: its two choices, choosing the rogues for a new game, or the list of games to join. */
@@ -102,8 +102,11 @@ export interface UiStore {
   marked: Uid[];
   /** A card that just refused to be played, with the reason it showed. */
   refusal: { uid: Uid; text: string; at: number } | null;
-  /** The card being dragged, the places it can go, and the one it's over now, if any. */
-  dragging: { uid: Uid; zones: DropZone[]; over: DropZone | null } | null;
+  /**
+   * The card being dragged (null: the deck's top card, face down), the places
+   * it can go, and the one it's over now, if any.
+   */
+  dragging: { uid: Uid | null; zones: DropZone[]; over: DropZone | null } | null;
   /** Show each card state's detail line instead of its plain one (debug menu; not saved). */
   detailMode: boolean;
   system: SystemView;

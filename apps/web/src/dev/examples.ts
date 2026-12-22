@@ -377,6 +377,11 @@ function dragging(rogue: RogueId, defId: string, over: DropZone | null = null) {
   };
 }
 
+/** The deck's top card picked up and dragged, over the hand or not. */
+function draggingDeck(over: boolean): Partial<SceneUi> {
+  return { dragging: { uid: null, zones: ["hand"], over: over ? "hand" : null } };
+}
+
 /** The keyboard cursor on one of a rogue's cards in play. */
 function cursorOnTable(rogue: RogueId, defId: string) {
   return (state: GameState): Partial<SceneUi> => {
@@ -1290,6 +1295,13 @@ const BAND: Example[] = [
     setup: quiet(),
     steps: [debug({ op: "setGear", rogue: "spider", value: 0 })],
     ui: dragging("spider", "shiv", "discard"),
+  },
+  {
+    name: "draw-over",
+    about: "Spider drags the deck's top card into his hand, to draw it",
+    setup: quiet(),
+    steps: [],
+    ui: draggingDeck(true),
   },
   {
     name: "drag-item",

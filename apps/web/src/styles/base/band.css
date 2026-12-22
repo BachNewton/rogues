@@ -75,6 +75,10 @@
   display: flex;
   align-items: flex-end;
 }
+/* The hand's place for a card drawn into it while it's empty (below) is drawn from here. */
+.r-hand > .r-row-cards {
+  position: relative;
+}
 /*
  * The divider between the cards in play and the hand. It carries the token of
  * the rogue whose cards these are, which is all the row says about itself.
@@ -119,4 +123,31 @@
 }
 .r-inplay[data-over="true"] > .r-row-cards {
   outline-style: solid;
+}
+/* While the deck's top card is dragged, the hand is where it goes. */
+.r-hand[data-drop="true"] > .r-row-cards {
+  outline: 3px dashed var(--r-focus);
+  outline-offset: 6px;
+  border-radius: var(--r-card-radius);
+}
+.r-hand[data-over="true"] > .r-row-cards {
+  outline-style: solid;
+}
+/* An empty hand has no width: a card's place, beside the divider, is where the card goes. Nothing moves for it. */
+.r-hand[data-drop="true"] > .r-row-cards:empty::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--c);
+  height: calc(var(--c) * 1.4);
+  outline: 3px dashed var(--r-focus);
+  outline-offset: 6px;
+  border-radius: var(--r-card-radius);
+}
+.r-hand[data-over="true"] > .r-row-cards:empty::after {
+  outline-style: solid;
+}
+.r-hand[data-drop="true"] > .r-row-cards:empty {
+  outline: none;
 }

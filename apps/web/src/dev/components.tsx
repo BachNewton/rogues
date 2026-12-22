@@ -41,16 +41,23 @@ function subject(scene: Scene, example: Example) {
 
 /**
  * The band, with the card being dragged (an example's `dragging`) drawn where
- * the pointer would be: over the place it's over, or above its place in hand.
+ * the pointer would be: over the place it's over, or just above where it came
+ * from (its place in hand, or the deck).
  */
 function IsolatedBand({ scene, example }: { scene: Scene; example: Example }) {
   const drag = scene.ui.dragging;
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   useLayoutEffect(() => {
     if (!drag) return;
-    const over = drag.over === "discard" ? '.r-pile[data-pile="discard"]' : null;
-    const el = document.querySelector(over ?? `.r-hand .r-card[data-uid="${drag.uid}"]`);
-    const box = el?.getBoundingClientRect();
+    const over =
+      drag.over === "discard"
+        ? '.r-pile[data-pile="discard"]'
+        : drag.over === "hand"
+          ? ".r-hand"
+          : null;
+    const from =
+      drag.uid === null ? '.r-pile[data-pile="deck"]' : `.r-hand .r-card[data-uid="${drag.uid}"]`;
+    const box = document.querySelector(over ?? from)?.getBoundingClientRect();
     if (box) setAt({ x: box.left + box.width / 2, y: box.top + (over ? box.height / 2 : -40) });
   }, [drag]);
   const ghost = drag && at ? { uid: drag.uid, ...at } : null;

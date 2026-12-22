@@ -6,7 +6,8 @@
  *
  * - The deck shows its back and how many cards are left. Pressing it draws,
  *   when the engine offers Draw, and it says so (with what it costs) while
- *   it's hovered or focused; otherwise pressing it does nothing. A Look tab
+ *   it's hovered or focused; otherwise pressing it does nothing. Its top card
+ *   can also be dragged into the hand, which draws it. A Look tab
  *   beside it, not on it, lists the cards left in it.
  * - The discard pile shows how many cards are in it; pressing it lists them.
  *   While a card the rogue can scrap is dragged, it's where that card can go,
@@ -30,7 +31,7 @@ import {
   type Uid,
 } from "@rogues/engine";
 import cardBackUrl from "../assets/branding/card-back.svg";
-import { generalOptions, scrapOption } from "../game/options.ts";
+import { drawOption, scrapOption } from "../game/options.ts";
 import type { PileName } from "../ui/store.ts";
 import { CardFace } from "./Card.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
@@ -64,11 +65,11 @@ export function pilesData(scene: Scene, rogue: RogueState | null): PilesData {
   const { state, ui, seats } = scene;
   const at = ui.cursorVisible ? ui.cursor : null;
   // Offered to this player, for the rogue on screen: the deck is theirs to draw from.
-  const draw = generalOptions(state.pending).find(
-    (o) => o.kind === "draw" && o.player === rogue?.id && seats.includes(o.player),
-  );
+  const offered = drawOption(state.pending, rogue?.id);
+  const draw = offered && seats.includes(offered.player) ? offered : null;
   const drop = dropState(ui.dragging, "discard");
-  const scrap = drop !== "none" && ui.dragging ? scrapOption(state.pending, ui.dragging.uid) : null;
+  const lifted = ui.dragging?.uid ?? null;
+  const scrap = drop !== "none" && lifted !== null ? scrapOption(state.pending, lifted) : null;
   return {
     owner: rogue ? rogueBadge(rogue) : null,
     discard: {
@@ -104,10 +105,15 @@ function count(n: number): string {
 /** Both piles, each at its end of the band. */
 export function PilesView({
   piles,
+  deckEvents,
   onDraw,
   onPile,
 }: {
   piles: PilesData;
+  /** Picking up the deck's top card, to drag it into the hand; none in isolation. */
+  deckEvents?:
+    | Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "type" | "className">
+    | undefined;
   onDraw?: (() => void) | undefined;
   onPile?: ((pile: PileName) => void) | undefined;
 }) {
@@ -156,6 +162,7 @@ export function PilesView({
           aria-disabled={deck.draw === null}
           aria-label={`${whose}deck: ${count(deck.count)}${deck.draw ? `. ${deck.draw}` : ""}`}
           onClick={() => deck.draw && onDraw?.()}
+          {...deckEvents}
         >
           <img className="r-pile-back" src={cardBackUrl} alt="" draggable={false} />
           <span className="r-pile-count">{deck.count}</span>

@@ -222,9 +222,10 @@ they overlap; at 1920 × 1080, eleven and eighteen.
 little smaller than a card, so a card has somewhere to come from and go to:
 
 - **The deck**, at the right end, shows the card back and how many cards are
-  left. Pressing it draws, when the engine offers Draw; hovered or focused, it
-  says what that costs ("Draw · 1 action"). When Draw isn't offered (a test, a
-  window, another rogue's turn) it rests dimmed, and pressing it does nothing.
+  left. Pressing it draws, when the engine offers Draw, and so does dragging
+  its top card into the hand; hovered or focused, it says what that costs
+  ("Draw · 1 action"). When Draw isn't offered (a test, a window, another
+  rogue's turn) it rests dimmed, and pressing or dragging it does nothing.
 - **Look**, a tab beside the deck and not on it, opens the list of the cards
   left in the deck, sorted by name, with a line saying that the order they
   will be drawn in is hidden. A rogue's deck is theirs to look through: a
@@ -381,7 +382,7 @@ device that was used last.
 | Pass a window | The Pass button (Enter while it's focused) | Pass button | A on the Pass button |
 | Put a result away | The Done button, Enter or Backspace | Done button | A or B, or the Done button |
 | Move on from a step the rules played | The Continue button; Enter, held to run through them | Continue button | A, held to run through them; or the Continue button |
-| Draw | Click the deck; R; Enter on the deck | Tap the deck | X; A on the deck |
+| Draw | Click the deck, or drag its top card into the hand; R; Enter on the deck | Tap the deck | X; A on the deck |
 | Look through the deck | Click its Look tab; Enter on it | Tap its Look tab | A on it |
 | Look through the discard pile | Click the pile; Enter on it | Tap the pile | A on it |
 | Scroll a pile's list | Wheel; up and down | Drag | D-pad or left stick, up and down |
@@ -502,6 +503,11 @@ has a button.
   the pile, the card covers it, so the card carries those words beside it. Only
   cards in hand can be scrapped, on the rogue's turn. Scrapping has no key and
   no button: it's the mouse's drag.
+- **Drawing a card is taking it into the hand**: the deck's top card, dragged
+  face down from the deck onto the hand, is drawn, as pressing the deck draws
+  it. While it's dragged, the hand is outlined (an empty hand, a card's place
+  beside the divider); over it, the card carries what that does beside it,
+  "Draw · 1 action". Let go anywhere else, it goes back to the deck.
 - **A blocked or waiting card refuses**: clicked, or dragged when it can't be
   scrapped either, it gives a small shake and shows its reason line beside it for a moment ("Needs 2 gear", "Waits
   for an attack"), and nothing else happens.
@@ -520,7 +526,8 @@ has a button.
 A card played from hand flies to where it went: across the divider to its
 place in play, to its row in the "now" box, or into the box. A card drawn
 arrives from the deck: its back travels from the pile to its place in hand,
-where the card then shows.
+where the card then shows; dragged into the hand, it travels from where it
+was let go.
 
 **Card feel.** Cards feel like physical things in the hand: they lift under the
 pointer or focus, tilt as they're dragged, fly to where they're played, and snap

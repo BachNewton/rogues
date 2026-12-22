@@ -3,7 +3,7 @@
  * offered where the player looks: a location's menu, a card's menu, or the
  * general turn controls.
  */
-import type { CellId, GameState, Option, Prompt, Uid } from "@rogues/engine";
+import type { CellId, GameState, Option, Prompt, RogueId, Uid } from "@rogues/engine";
 
 /** Options about a map cell: moving there, picking its locks, attacking an enemy there, hiding or a location action while standing there. */
 export function cellOptions(state: GameState, prompt: Prompt | null, cell: CellId): Option[] {
@@ -39,6 +39,11 @@ export function scrapOption(prompt: Prompt | null, uid: Uid): Option | null {
 export function generalOptions(prompt: Prompt | null): Option[] {
   if (prompt?.kind !== "action") return [];
   return prompt.options.filter((o) => o.kind === "draw" || o.kind === "endTurn");
+}
+
+/** The option to draw a card, when the engine offers it to this rogue now. */
+export function drawOption(prompt: Prompt | null, rogue: RogueId | undefined): Option | null {
+  return generalOptions(prompt).find((o) => o.kind === "draw" && o.player === rogue) ?? null;
 }
 
 /** Cells that have something to do right now. */
