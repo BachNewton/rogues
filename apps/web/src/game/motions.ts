@@ -23,6 +23,8 @@ export const anchor = {
   discard: (rogue: RogueId) => `discard:${rogue}`,
   hand: (rogue: RogueId) => `hand:${rogue}`,
   inPlay: (rogue: RogueId) => `inplay:${rogue}`,
+  /** The rogue's plate in the band, between their cards in play and their hand. */
+  plate: (rogue: RogueId) => `plate:${rogue}`,
   gear: (rogue: RogueId) => `gear:${rogue}`,
   health: (rogue: RogueId) => `health:${rogue}`,
   rogue: (rogue: RogueId) => `piece:rogue:${rogue}`,

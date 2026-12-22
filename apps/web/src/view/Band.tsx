@@ -499,6 +499,7 @@ function PlateView({ m, anchored }: { m: PartyMember; anchored: boolean }) {
   return (
     <section
       className="r-plate"
+      data-motion={motion(anchor.plate(m.id))}
       data-low={m.health <= LOW_HEALTH}
       data-acting={acting}
       aria-label={`${m.name}: ${m.health} of ${m.maxHealth} health, ${m.gear} gear${

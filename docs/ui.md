@@ -984,8 +984,9 @@ Four rules cover every case:
 - **A card shows the side its destination shows**, and turns over on the way
   when they differ: a card drawn turns face up in flight; a partner's stays a
   back; a card a partner plays turns face up as it leaves their hand.
-- **What stays slides**: the cards in a row make room for one arriving and
-  close up after one leaving, and so do the tokens in a room. Nothing jumps.
+- **What stays slides**: the cards in a row and the plate between them make
+  room for one arriving and close up after one leaving, and so do the tokens
+  in a room. Nothing jumps.
 - **A number changes when what changes it lands**: a pile's count as the card
   lands in it, gear as the card that gave it lands, a rogue's health as the
   blow lands, a room's locks, the strip's count of enemies, and an enemy's token

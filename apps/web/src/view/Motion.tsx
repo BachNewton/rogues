@@ -628,11 +628,14 @@ function moved(plan: Plan): Set<string> {
   return names;
 }
 
+/** What slides when it stays but moves: cards and the plate in a row, tokens in a room. */
+const SLIDES = ["card:", "piece:", "plate:"];
+
 /** What stayed but moved, slides from where it was to where it is: cards making room in a row, tokens in a room. */
 function slideTheRest(plan: Plan, p: Played): void {
   const skip = moved(plan);
   for (const [name, now] of p.after) {
-    if (skip.has(name) || !(name.startsWith("card:") || name.startsWith("piece:"))) continue;
+    if (skip.has(name) || !SLIDES.some((kind) => name.startsWith(kind))) continue;
     const then = p.before.seen.get(name) ?? [];
     // Each place it shows in, paired with where it showed before, in the page's order.
     now.forEach((is, i) => {
@@ -645,7 +648,7 @@ function slideTheRest(plan: Plan, p: Played): void {
         is.el,
         [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }],
         {
-          duration: scaled(name.startsWith("card:") ? MOTION_MS.card : MOTION_MS.enter),
+          duration: scaled(name.startsWith("piece:") ? MOTION_MS.enter : MOTION_MS.card),
           easing: EASE,
           composite: "add",
         },
@@ -670,9 +673,22 @@ function play(transition: Transition): void {
   for (const hold of plan.holds) {
     // Wherever it shows: Lydia's gear on her frame and on her side of the table alike.
     const now = p.after.get(hold.anchor) ?? [];
-    const copies = (was.seen.get(hold.anchor) ?? []).flatMap((at) => {
+    const copies = (was.seen.get(hold.anchor) ?? []).flatMap((at, i) => {
       const copy = at.look ? place(at.look, at.box) : null;
-      return copy ? [copy] : [];
+      if (!copy) return [];
+      // It goes with what holds it, as that slides: the gear on a plate re-centred in the row.
+      const to = now[i]?.box;
+      if (to && to.world === at.box.world && (to.x !== at.box.x || to.y !== at.box.y)) {
+        animate(
+          copy,
+          [
+            { transform: "none" },
+            { transform: `translate(${to.x - at.box.x}px, ${to.y - at.box.y}px)` },
+          ],
+          { duration: scaled(MOTION_MS.card), easing: EASE, fill: "forwards" },
+        );
+      }
+      return [copy];
     });
     if (copies.length > 0) p.held.set(hold.anchor, copies);
     for (const is of now) hide(is.el);
