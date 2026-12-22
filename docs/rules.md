@@ -135,6 +135,14 @@ Location cards can also grant actions ("As an action, …").
 A card that picks or removes locks, without saying where, reaches the same
 locations as picking a lock: yours or an adjacent one.
 
+- **Sprained Ankle** raises the cost of the Move action only. Moves that use no
+  action stay free (Quick, and the one Lydia's ability gives), and count as
+  having moved for its test. ([Issue #14](https://github.com/BachNewton/rogues/issues/14))
+- **Lydia's free move** can go anywhere she could move, at any time later in that
+  turn, even with no actions left. Her next move uses it up, even one that costs
+  nothing already (Quick), and she has at most one waiting.
+  ([Issue #13](https://github.com/BachNewton/rogues/issues/13))
+
 ## Card timing
 
 - **Action** events are played as one of your four actions.
@@ -209,7 +217,8 @@ even with every lock gone:
   pick locks.
 - **Lure:** the rogue who played it, and every enemy at the location, can't leave
   it until the round ends, so the enemies are still there to attack in that
-  round's threat phase.
+  round's threat phase. Moving an enemy is optional: Lure can be played with none
+  next door. ([Issue #12](https://github.com/BachNewton/rogues/issues/12))
 
 A piece that can't leave isn't moved by anything: not by its own Move, not by a
 card (Quick), not by the threat phase, and not by a location that calls enemies
@@ -342,17 +351,12 @@ designer's confirmation.
 - **"Become Hidden"** (They Went That Way) needs no test, and hides you exactly as
   a successful Sneak does: from every enemy, until the next round starts or you
   move or attack.
-- **Lure's move is optional**, and it can be played with no enemy next door, just
-  to keep everyone where they are. Or does it need an enemy to move?
 - **Which enemies Lure can move:** any, Unique ones included, and locks don't stop
   it. Not a Shadow Servitor that isn't moving yet (Alarm below 5), nor an enemy
   another Lure keeps in its location.
 - **Whom Lure keeps:** the rogue who played it, and every enemy at the location,
   one that arrives later in the round included. Other rogues there can leave.
 - **Lure's type** is ours, Event — Scheme.
-- **Sprained Ankle** still makes the Move action cost 2 actions. Moves that use no
-  action stay free (Quick, and the one Lydia's ability gives), and count as having
-  moved for its test.
 - **They Went That Way** can't pick a Unique enemy from Empty Hall, where the
   success it tests for, becoming Hidden, can't happen.
 
@@ -360,10 +364,6 @@ designer's confirmation.
 
 - **Lydia's ability** needs her to remove the lock herself, on her own turn, by
   any means: a pick, or a card such as Smash in the Door.
-- **Lydia's free move** can go anywhere she could move, at any time later in that
-  turn, even with no actions left. Her next move uses it up, even one that costs
-  nothing already (Quick), and a second last lock before it adds no second free
-  move. Should they add up?
 - **Zara's ability** applies to every attack she makes while hidden: the Attack
   action, weapons and attack cards.
 - **Falo's ability** applies to his own skill tests only, not other rogues', and
