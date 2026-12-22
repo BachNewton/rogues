@@ -120,6 +120,12 @@ in `packages/engine`) only for a deliberate rule or content change.
   with nothing to click (Roll, Pass, End turn, "Yes") and for picking a rogue
   (their token and name). Each input device reaches that one control its own
   way.
+- **Dialogs, menus and buttons come from the kit** (`view/kit.tsx`): a
+  `Panel`'s header holds its title and, at the right, Close or Back with its
+  key; only its body scrolls; its footer's actions are right-aligned with the
+  default rightmost and the only primary. Never write a `<button>` or
+  `r-button` by hand: `kit.test.ts` names the things that are clickable on
+  their own (cards, rooms, piles) and fails on anything else.
 - **The game is played with a keyboard and mouse, together.** A player at a
   computer always has both, so the two are one way to play and neither has to
   be complete by itself. Controllers and phones aren't supported for now: both
