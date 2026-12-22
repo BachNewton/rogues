@@ -134,11 +134,11 @@ export interface RoomData {
   cursor: boolean;
   /** Its menu is open. */
   selected: boolean;
-  /** The pending choice picks it, or a piece in it. */
+  /** The pending choice picks the room itself: a piece it picks is marked on the piece. */
   target: boolean;
   /** The odds of the answer that picks the room itself. */
   odds: Odds | null;
-  /** The answer focused in the "now" box picks it, or a piece in it. */
+  /** The answer focused in the "now" box picks the room itself. */
   targetFocused: boolean;
   /** What's being resolved happens here. */
   spot: boolean;
@@ -310,13 +310,9 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
     ownAction: options.some((o) => o.kind === "locationAction"),
     cursor: ui.cursorVisible && ui.cursor.zone === "map" && ui.cursor.cell === cell,
     selected: ui.menu?.kind === "cell" && ui.menu.cell === cell,
-    target: targets.cells.has(cell) || pieces.some((p) => p.answer !== null),
+    target: targets.cells.has(cell),
     odds: odds(targets.cells.get(cell) ?? null),
-    targetFocused:
-      focusedTarget !== undefined &&
-      (focusedTarget.cell === cell ||
-        rogues.some((r) => r.id === focusedTarget.rogue) ||
-        enemies.some((e) => e.uid === focusedTarget.enemy)),
+    targetFocused: focusedTarget !== undefined && focusedTarget.cell === cell,
     spot: spotOf(scene) === cell,
     watchers: watchersOf(scene, cell),
   };

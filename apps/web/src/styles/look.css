@@ -299,15 +299,12 @@
   background: var(--r-fg);
   box-shadow: 0 0 0 1.5px var(--r-mark-edge);
 }
-/* A piece a choice picks: the focus colour's ring, edged dark so it reads on any art. */
-.r-app .r-piece[data-target="true"]::after {
+/* The piece whose answer is focused: the focus colour's ring, edged dark so it reads on any art. */
+.r-app .r-piece[data-target-focused="true"]::after {
   border: 3px solid var(--r-focus);
   box-shadow:
     0 0 0 1.5px var(--r-mark-edge),
     inset 0 0 0 1.5px var(--r-mark-edge);
-}
-.r-app .r-piece[data-target-focused="true"]::after {
-  border-width: 5px;
 }
 
 /* The enemy attacking, and the rogue it attacks: the danger colour, a ring on one and a dashed ring on the other. */

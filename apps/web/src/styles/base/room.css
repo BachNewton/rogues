@@ -58,7 +58,7 @@
   outline: 2px dashed var(--r-focus);
   outline-offset: 4px;
 }
-/* A choice's answers on the map: the room, enemy or rogue it picks. */
+/* A choice's answer that is a room: the room it picks. */
 .r-room[data-target="true"] {
   outline: 3px solid var(--r-focus);
   outline-offset: 3px;
@@ -66,18 +66,22 @@
 .r-room[data-target-focused="true"] {
   outline-width: 5px;
 }
-/* A piece a choice picks: one ring round the whole of it, its marks, plate and actions included. */
+/*
+ * A piece a choice picks can be clicked. The one whose answer is focused, and
+ * only that one, has a ring round the whole of it: its marks, plate and actions
+ * included. The others are known by their odds.
+ */
 .r-piece[data-target="true"] {
   cursor: pointer;
 }
-.r-piece[data-target="true"]::after {
+.r-piece[data-target-focused="true"]::after {
   content: "";
   position: absolute;
-  inset: -8px;
+  inset: -8px -8px -21px;
   border-radius: 12px;
   pointer-events: none;
 }
-.r-piece[data-target="true"][data-acting="true"]::after {
+.r-piece[data-target-focused="true"][data-acting="true"]::after {
   top: -18px;
 }
 /*
@@ -358,8 +362,9 @@
   margin-top: auto;
   display: flex;
   align-items: flex-end;
-  /* Room above for the acting rogue's actions and the marks. */
+  /* Room above for the acting rogue's actions and the marks, and below for the health plates. */
   padding-top: 14px;
+  padding-bottom: 14px;
   --r-slot: 46px;
 }
 .r-room-pieces[data-crowd="many"],
@@ -391,14 +396,19 @@
 }
 
 /* A piece: its token over its health plate, with its marks on and around the token. */
+/*
+ * A piece: its token, with its health plate hanging beneath and its marks on
+ * and around it. The piece is the token's box, so every token in the row stands
+ * level, however tall its plate.
+ */
 .r-piece {
   position: relative;
   flex: none;
   width: 32px;
+  height: 32px;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 2px;
+  justify-content: center;
   border-radius: 9px;
 }
 .r-piece:hover {
@@ -443,6 +453,9 @@
 
 /* The health plate: a pip per point; past eight, two rows of half each. */
 .r-piece-plate {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
   box-sizing: border-box;
   width: 32px;
   display: grid;
