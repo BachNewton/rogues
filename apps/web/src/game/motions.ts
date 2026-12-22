@@ -61,7 +61,7 @@ export const anchor = {
   outcome: "roll:outcome",
   /** and what is said of it: what it did, why it matters, how to answer it. */
   rollSaid: "roll:said",
-  /** The round strip's count of the enemies on the map. */
+  /** The round strip's count of the enemies that will attack. */
   enemies: "enemies",
 } as const;
 

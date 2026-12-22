@@ -55,8 +55,6 @@ import {
   type SystemScreen,
 } from "../view/SystemMenu.tsx";
 import { type Scene, viewerOf } from "../view/scene.ts";
-import { StripOption } from "../view/strip/StripOption.tsx";
-import { stripVariant } from "../view/strip/variant.ts";
 import { TeamPickerView, teamChoice } from "../view/TeamPicker.tsx";
 import { JoinPanelView, type TitleItemId, TitleScreenView } from "../view/TitleScreen.tsx";
 import type { ComponentName, Example } from "./examples.ts";
@@ -316,7 +314,7 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     ),
   },
   Round: {
-    about: "The round across the top: its steps, a frame per rogue, the Alarm and the enemies",
+    about: "The round across the top: a frame per rogue and the Alarm, over the round's phases",
     viewport: { width: 1280, height: 520 },
     problem: () => null,
     render: (scene, example) => {
@@ -324,12 +322,7 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
       const open = scene.ui.menu?.kind === "rogue" ? scene.ui.menu.rogue : null;
       const data = open ? rogueMenuData(scene, open, viewed) : null;
       const menu = open && data ? { rogue: open, view: <RogueMenuView menu={data} /> } : null;
-      const variant = stripVariant();
-      return variant === "today" ? (
-        <RoundView round={roundData(scene, viewed)} menu={menu} />
-      ) : (
-        <StripOption variant={variant} scene={scene} viewed={viewed} menu={menu} />
-      );
+      return <RoundView round={roundData(scene, viewed)} menu={menu} />;
     },
   },
   Now: {
@@ -385,7 +378,7 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
   },
   RogueMenu: {
     about:
-      "A rogue's menu, from their step in the round strip: stats, ability, injuries, switching",
+      "A rogue's menu, from their frame in the round strip: stats, ability, injuries, switching",
     viewport: { width: 720, height: 600 },
     problem: ({ ui }) => (ui.menu?.kind === "rogue" ? null : "No rogue's menu open"),
     render: (scene, example) => {

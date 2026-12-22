@@ -68,7 +68,8 @@ export function playback(
 
 /**
  * Whether the screen shows a moment, or passes over it: what a player chose to
- * do and saw happen, a hand that was kept, a room that only turned over.
+ * do and saw happen, a hand that was kept, a room that only turned over, the
+ * end of a player phase in which nothing happened.
  * `next` is the prompt the moment led straight to, if it did.
  */
 function isNews({ kind, events }: Moment, next: GameState["pending"]): boolean {
@@ -84,6 +85,8 @@ function isNews({ kind, events }: Moment, next: GameState["pending"]): boolean {
       return next?.kind !== "action" || next.players[0] !== tester;
     }
     case "round":
+      // The end of the player phase is a step only when something happens in it.
+      if (events.every((e) => e.type === "phase" && e.phase === "endOfPlayerPhase")) return false;
       return !events.some((e) => e.type === "handReplaced" && e.count === 0);
   }
 }
@@ -187,8 +190,8 @@ export function stepHolds(events: readonly GameEvent[]): boolean {
 
 /**
  * How long a step that doesn't hold stays on screen once its motion has
- * played, in milliseconds as designed: long enough to read what it says and
- * see the round pass through it, unhurried.
+ * played, in milliseconds as designed: long enough to see which phase the
+ * round is at and read what it did, or why it did nothing, unhurried.
  */
 export function stepTime(events: readonly GameEvent[]): number {
   switch (stepKind(events)) {
@@ -198,9 +201,9 @@ export function stepTime(events: readonly GameEvent[]): number {
     case "refresh":
       return 1600;
     case "alarm":
-      return 1400;
+      return 1800;
     default:
-      return 800;
+      return 2000;
   }
 }
 

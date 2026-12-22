@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getLocationDef, locationText } from "./content/registry.ts";
 import type { Game } from "./game.ts";
-import { roundOutlook, roundProgress, threatSummary } from "./round.ts";
+import { roundOutlook, roundProgress } from "./round.ts";
 import { endTurn, newGame, pending } from "./testing.ts";
 import type { GameEvent } from "./types.ts";
 import { enemyNote, promptNote, stepNote, turnLeft } from "./why.ts";
@@ -63,17 +63,6 @@ describe("roundProgress", () => {
       "alarm",
       "encounters",
     ]);
-  });
-});
-
-describe("threatSummary", () => {
-  it("counts the enemies, and those standing with a rogue they see", () => {
-    const game = newGame();
-    expect(threatSummary(game.state)).toBe("No enemies");
-    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "D3" });
-    expect(threatSummary(game.state)).toBe("1 enemy");
-    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
-    expect(threatSummary(game.state)).toBe("2 enemies, 1 will attack");
   });
 });
 
@@ -285,6 +274,19 @@ describe("roundOutlook", () => {
     expect(roundOutlook(game.state).alarm.text).toBe(
       "It reaches 10: Put Varick into play in the Front Office.",
     );
+  });
+
+  it("names a card that acts at the end of the player phase, while a rogue is in its room", () => {
+    const game = newGame({ encounters: ["grasping-shadows", "heightened-security"] });
+    endTurn(game);
+    endTurn(game);
+    expect(roundOutlook(game.state).phaseEnd).toMatchObject({
+      count: 1,
+      short: "Grasping Shadows",
+    });
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "A1" });
+    game.debug({ op: "placeRogue", rogue: "lydia", cell: "A1" });
+    expect(roundOutlook(game.state).phaseEnd).toMatchObject({ count: 0, short: "No one there" });
   });
 
   it("counts an enemy that will move in on a rogue as one that will then attack", () => {

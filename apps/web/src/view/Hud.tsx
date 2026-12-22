@@ -32,8 +32,6 @@ import { PileViewerView, pileViewerData } from "./Pile.tsx";
 import { RogueMenuView, rogueMenuActions, rogueMenuData } from "./RogueMenu.tsx";
 import { RoundView, roundData } from "./Round.tsx";
 import { type Scene, viewerOf } from "./scene.ts";
-import { StripOption } from "./strip/StripOption.tsx";
-import { stripVariant } from "./strip/variant.ts";
 import { useScene } from "./useScene.ts";
 
 /** The key or button that goes back, which closes a pile's list. */
@@ -137,7 +135,7 @@ const inPlayEvents: CardEvents = (uid) => ({
   },
 });
 
-/** A rogue's menu, under their step in the round strip: switching to them (one the player holds) and finding them on the map. */
+/** A rogue's menu, under their frame in the round strip: switching to them (one the player holds) and finding them on the map. */
 function RogueMenu({
   scene,
   rogue,
@@ -162,7 +160,7 @@ function RogueMenu({
   );
 }
 
-/** The round strip: pressing a rogue's step opens their menu under it, and closes it again. */
+/** The round strip: pressing a rogue's frame opens their menu under it, and closes it again. */
 function Round({ scene, viewed }: { scene: Scene; viewed: RogueId | null }) {
   const open = scene.ui.menu?.kind === "rogue" ? scene.ui.menu.rogue : null;
   const menu = open
@@ -177,18 +175,6 @@ function Round({ scene, viewed }: { scene: Scene; viewed: RogueId | null }) {
       useUi.setState({ cursorVisible: false });
     }
   };
-  const variant = stripVariant();
-  if (variant !== "today") {
-    return (
-      <StripOption
-        variant={variant}
-        scene={scene}
-        viewed={viewed}
-        menu={menu}
-        onSelect={onSelect}
-      />
-    );
-  }
   return (
     <RoundView
       round={roundData(scene, viewed)}

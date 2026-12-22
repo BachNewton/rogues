@@ -1,7 +1,6 @@
 /**
  * A rogue's frame: who they are, who plays them, their health, gear and
- * status, and their actions while they act. It is the rogue's step in the
- * round strip (`Round.tsx`). A pure view: it draws only its props, which
+ * status, and their actions while they act. The round strip (`Round.tsx`) has one for each. A pure view: it draws only its props, which
  * `partyData` derives from a scene.
  */
 import {
@@ -159,7 +158,7 @@ export function GearCount({ gear, held }: { gear: number; held: number }) {
 }
 
 /** Everything a frame shows, in words: its name for screen readers. */
-export function describe(m: PartyMember): string {
+function describe(m: PartyMember): string {
   const bits: string[] = [];
   if (m.status === "dead") bits.push("dead");
   else if (m.status === "escaped") bits.push("escaped");
@@ -300,7 +299,7 @@ export function Marks({ m }: { m: Pick<PartyMember, "hidden" | "injuries" | "wit
 }
 
 /** Where a rogue's turn stands, as a step of the round: finished, now, or still to come. */
-export const STEP: Record<TurnState, "done" | "now" | "next"> = {
+const STEP: Record<TurnState, "done" | "now" | "next"> = {
   offered: "now",
   acting: "now",
   waiting: "next",
@@ -310,7 +309,7 @@ export const STEP: Record<TurnState, "done" | "now" | "next"> = {
 };
 
 /**
- * A rogue's frame, their step in the round. Pressing it opens their menu
+ * A rogue's frame. Pressing it opens their menu
  * (`RogueMenu.tsx`). A rogue who dies or escapes keeps their frame, faded.
  */
 export function FrameView({

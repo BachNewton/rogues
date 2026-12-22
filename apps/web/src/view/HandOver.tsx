@@ -1,7 +1,7 @@
 /**
  * How a hand-over looks: the cards that were on screen (in play and in hand)
  * slide away down the band, the next rogue's slide in under a label naming
- * them, and that rogue's step in the round strip lights for a moment
+ * them, and that rogue's frame in the round strip lights for a moment
  * (`Party.tsx`). `ui/handOver.ts` decides that one is happening and to whom;
  * this only presents it, from the scene, and says when it has finished
  * (`onDone`). To present it another way, such as a panel the player

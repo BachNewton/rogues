@@ -2,7 +2,7 @@
  * What a thing on screen is, for its details card: the value of the
  * `data-details` attribute a view puts on it (`Details.tsx` reads it).
  */
-import type { CellId, RogueId, Uid } from "@rogues/engine";
+import type { CellId, RogueId, RoundPhase, Uid } from "@rogues/engine";
 
 export const detailsKey = {
   /** A card in a zone: in hand, in play, on the stage, a boost, attached to a room. */
@@ -14,6 +14,8 @@ export const detailsKey = {
   piece: (cell: CellId, piece: string) => `piece:${cell}:${piece}`,
   /** A partner's pile or hand, which shows only its count. */
   pile: (rogue: RogueId, pile: "discard" | "deck" | "hand") => `pile:${rogue}:${pile}`,
+  /** A phase of the round, in the strip. */
+  phase: (phase: RoundPhase) => `phase:${phase}`,
   objective: (id: string) => `objective:${id}`,
   /** A button with no words on it: its name, and the key that presses it. Only the kit's `Button` uses it. */
   button: (name: string, hint: string | null) => `button:${hint ?? ""}:${name}`,

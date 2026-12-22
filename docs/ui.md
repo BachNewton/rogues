@@ -49,7 +49,7 @@ decides a rule itself.
 - **One place says what is happening now, and why.** The "now" box has a fixed
   place and size and is never empty: whatever is being resolved, or whose turn
   it is. What came before is under it, and what comes next is to the right of
-  the lit step in the round strip. Nothing pops up over the map to say it.
+  the lit phase in the round strip. Nothing pops up over the map to say it.
 - **Space is earned.** The HUD keeps to the screen's edges: the round across
   the top, "now" at the right, the cards along the bottom, which is the one
   edge with the full width. What opens over the map (a menu, a pile's list)
@@ -144,8 +144,8 @@ nothing moves when something appears, goes or changes.
 
 | Element | Landscape | Portrait |
 |---|---|---|
-| The round: its number, then its steps, with a frame per rogue and the Alarm on the threat phase | A strip across the top, the full width, 78px tall | The same, scrolling sideways |
-| A rogue's menu: switching to them, finding them on the map | Under their step in the strip, inside the map's free area | A sheet from the bottom |
+| The round: a frame per rogue and the Alarm, over the round's phases | A strip across the top, the full width, 98px tall | The same, scrolling sideways |
+| A rogue's menu: switching to them, finding them on the map | Under the strip, from their frame's left edge, inside the map's free area | A sheet from the bottom |
 | A details card (while a thing is hovered, focused or under the cursor) | Beside the thing, inside the map's free area | The same |
 | The "now" box | Right, just above the band, with the column under the strip to itself: 384 × 360px | The same, a little smaller |
 | The objectives' summary, and the log's button on the row under it | Top left, under the round: 36px tall each | The same |
@@ -159,8 +159,8 @@ nothing moves when something appears, goes or changes.
 | Title screen (no game on screen) | Centre, alone | Centre, alone |
 
 **The map's free area** is what the HUD leaves clear: under the strip, left of
-the "now" column and above the band (880 × 464px in a 1280 × 720 window, 1520
-× 784px at 1920 × 1080). The open log or
+the "now" column and above the band (880 × 444px in a 1280 × 720 window, 1520
+× 764px at 1920 × 1080). The open log or
 objectives lie over its left side and take nothing from it. The map fills the whole screen, behind the HUD, but
 it's the free area that it is centred in:
 fitting the map when a game first shows, Show on map and the map cursor all put
@@ -178,31 +178,37 @@ band is still there, plain to see behind the cards. The "now" box and the open l
 panels on the map, since they are read closely. Nothing in the HUD is drawn again while the map moves: the
 browser only composites the map under the glass.
 
-**The round strip** (`view/Round.tsx`) lays the round out left to right in the
-order it happens, so what comes next is always to the right. The round's
-number is at the strip's left edge and the threat phase at its right edge;
-the steps between them are centred on the screen, and narrow only when the
-strip is full:
+**The round strip** (`view/Round.tsx`) says two things, a row each: who is
+playing, and where the round is.
 
-- the round's number;
+The top row is the party: a frame per rogue, in seat order (see
+[Rogues on screen](#rogues-on-screen)), and at the right, as wide as the "now"
+column under it, the **Alarm**: its level, the next level that sets something
+off ("Next at 10"), and its meter across the whole box with those levels
+marked. It rises every round, so it counts the rounds too.
+
+The bottom row is the round's phases, joined into one track the width of the
+screen, left to right in the order they happen, so what comes next is always to
+the right:
+
 - **Refresh**; in round 1 **Opening hands**, which takes its place (see
   [The opening hands](#the-opening-hands));
-- a step per rogue, in seat order, which is that rogue's frame (see
-  [Rogues on screen](#rogues-on-screen));
-- **Phase end**, the end of the player phase;
-- the threat phase, which carries **Alarm** and its level, a count of the
-  enemies in one line ("2 enemies, 1 will attack": those standing with a rogue
-  they can see), the Alarm's meter with a mark at each threshold, and the
-  phase's own steps: Move, Attack, Alarm, Encounters.
+- **Turns**, with how many are done ("1 of 4 done");
+- **Phase end**, the end of the player phase, only in a round where a card on
+  the map has to do with it (Grasping Shadows): in most rounds nothing does;
+- the threat phase's steps: **Move**, **Attack**, **Alarm** and **Encounters**.
 
-The step happening now is lit: a light edge on a raised background, and in the
-threat phase its own step is underlined. A finished step is quieter, and says
-what it did where that fits ("Drew a card, +1 gear", "2 cards replaced",
-"Nothing to resolve"). A step still to come is plain. The order of play and where it stands come from
-the engine (`roundProgress`, `turnState`, `threatSummary`); what a finished
-step did is read back from the log (`game/round.ts`). Steps keep their widths:
-on a wide screen the strip has room to spare either side of the centred
-steps, and with four rogues their steps narrow, the health bar giving way
+The phase happening now is solid; a finished one is quieter, with a tick. Every
+phase always has a few words beside its name: what it did ("Drew a card, +1
+gear", "2 moved"), what it is doing ("1 moved, 1 to go"), or what to expect of
+it as things stand ("3 will attack", "Rises to 7", "4 cards"). One that will do
+nothing says why: "No enemies", "No one in reach", "No one beside them".
+Hovering a phase shows its details card: what the phase is, and the same in a
+sentence. The order of play, what to expect and why nothing happens come from
+the engine (`roundProgress`, `turnState`, `roundOutlook`); what a phase did is
+read back from the log (`roundPhases` in `game/round.ts`). Phases have set
+widths, each suited to the longest thing it says, so nothing moves as their
+words change; with four rogues the frames narrow, the health bar giving way
 first.
 
 **The band** (`view/Band.tsx`) holds one rogue's things, the rogue on screen's,
@@ -435,12 +441,12 @@ device that was used last.
 |---|---|---|---|
 | Select a location or enemy | Click; arrow keys move a cursor | Tap | D-pad or left stick moves a cursor |
 | Select something in the band | Hover; Q and E step along it, left to right: the discard pile, the cards in play (with the rogue's ability when it's lit), the hand, the deck, its Look tab | — | LB and RB step along it |
-| A rogue's menu (open or close) | Click their step in the round strip | Tap their step | — |
+| A rogue's menu (open or close) | Click their frame in the round strip | Tap their frame | — |
 | Bring another rogue the player holds on screen | `[` and `]` step through them; Switch in their menu | Switch in their menu | Select + LB and Select + RB |
 | Move through a menu | Arrow keys | Tap | D-pad or left stick |
 | Confirm | Click, Enter | Tap | A |
 | Back, close a menu or a pile's list | Backspace, click any empty part of the map, or click the room again | Tap the map, or the room again | B |
-| Game menu (open or close) | Esc | Tap the round's number | Select (Back, View), on release, unless LB, RB or Start was pressed while it was held |
+| Game menu (open or close) | Esc | Tap the menu button at the strip's left end | Select (Back, View), on release, unless LB, RB or Start was pressed while it was held |
 | Pan | Drag, or hold WASD | One-finger drag | Right stick |
 | Zoom | Wheel, + and − | Pinch | Triggers |
 | Play a card, use an item, add a boost | Click it, or drag it where it goes; Enter on it | Tap it, or drag it | A on it |
@@ -460,7 +466,7 @@ device that was used last.
 | Hold the turn | H, or Hold in the "now" box | Hold in the "now" box | L3 |
 | Log (open or close) | L, or click its button under the round | Tap its button | Y |
 | Objectives (open or close) | O, or click their summary under the round | Tap the summary | — |
-| Debug menu | `~` | Long press on the round's number | Select + Start |
+| Debug menu | `~` | Long press on the menu button | Select + Start |
 
 The mouse plays with its left button alone. The right button is the
 browser's: no part of the game answers it, and giving it a use is a decision
@@ -481,7 +487,7 @@ back to the map, and down from the map's lowest room steps onto the band.
 
 The game menu has no button with a keyboard, mouse or gamepad: Esc (Select on a
 gamepad) opens it, as in most games. A touch screen has no such key, so there
-the round's number, at the strip's left end, opens it, and shows a menu mark.
+a button at the strip's left end opens it.
 
 Esc always means the game menu, whatever else is open: it never closes a card
 or location menu, a panel or a prompt. Typing in a text field never triggers a
@@ -691,7 +697,7 @@ References, and what each is a reference for:
 One box, at the right just above the band, always says what is happening now
 and why (`view/Now.tsx`). It has the column under the strip to itself. It has one place and one size whatever it shows, and
 it's never empty: when nothing is being resolved, it says whose turn it is. It
-is the loudest thing on screen, with a light edge like the lit step in the
+is the loudest thing on screen, with a light edge like the lit frame in the
 strip.
 
 It always has the same parts, in the same places:
@@ -952,7 +958,7 @@ holds that rogue, and the first turn begins when all are.
   somewhere in the deck's 25 cards."). **Continue** moves on. A hand that was
   kept has no such step.
 - **Each rogue's frame says where they are**: **Choosing** until their hand is
-  settled, then **Ready**. The strip's step counts those still choosing ("1
+  settled, then **Ready**. The strip's phase counts those still choosing ("1
   choosing"), and once all are ready says how it went ("2 cards replaced",
   "Hands kept").
 - **A player who holds several rogues** settles them one at a time. The box
@@ -970,28 +976,30 @@ Between one decision and the next the rules often do several things on their
 own: a roll's result, a room's On Reveal, the end of the player phase, every
 enemy moving and attacking, the Alarm rising, each rogue's encounter card, the
 next round's Refresh. The screen plays them one at a time, in order. While a
-step is shown, the whole screen is the game as it stood at that step: the map, the round strip (its step lit),
+step is shown, the whole screen is the game as it stood at that step: the map, the round strip (its phase lit),
 the rogues' health, the cards, and the log up to there. Nothing can be played
 until the screen has caught up, and then the "now" box shows whatever the game
 is asking.
 
-A step **passes** by itself, once its motion has played and then a little under
-a second more (longer for the Alarm and Refresh), when all it does is what the
-game always does:
+A step **passes** by itself, once its motion has played and then about two
+seconds more (2 for enemies, 1.8 for the Alarm, 1.6 for Refresh), when all it
+does is what the game always does. That is long enough to see which phase the
+round is at and to read what it did, or why it did nothing:
 
 - the dice of any roll, a partner's too: the step is their motion alone, and
   passes the moment that ends. The box shows the roll and its outcome, with
   nothing to press; nothing the roll did shows yet, and no card is lit to
   answer it;
-- the end of the player phase, when nothing resolved in it ("Nothing to
-  resolve");
-- enemies moving or attacking when none does ("No enemy moves", "No enemy
-  attacks");
+- enemies moving or attacking when none does, with why ("No enemy moves", "No
+  enemy sees a rogue to go to."; "No enemy attacks", "No enemy is in a room with
+  a rogue.");
 - the Alarm rising without reaching a threshold ("The Alarm rises to 7", with
   what the next threshold does: "At Alarm 10: Put Varick into play in the
   Front Office.");
 - Refresh ("Round 4 begins", "Drew a card, +1 gear"), during which the card
   each rogue drew travels from their deck to their hand.
+
+The end of the player phase is no step at all when nothing resolves in it.
 
 A step **holds**, with no time limit, when it has something in it that a player
 couldn't have known before it happened:
@@ -1115,7 +1123,7 @@ Four rules cover every case:
   in a room. Nothing jumps.
 - **A number changes when what changes it lands**: a pile's count as the card
   lands in it, gear as the card that gave it lands, a rogue's health as the
-  blow lands, a room's locks, the strip's count of enemies, and an enemy's token
+  blow lands, a room's locks, the strip's count of enemies that will attack, and an enemy's token
   until the dice that defeated it have landed. Until then it shows as it was;
   what wasn't there yet stays out of sight.
 
@@ -1369,11 +1377,11 @@ initial on a disc of their own colour), then their name
 rogue's own ability boosting a test, the token alone stands in, at a
 thumbnail's size (`RogueToken`).
 
-### A rogue's step
+### A rogue's frame
 
 Every rogue has a frame, the way a video game shows its party members:
 everyone's key numbers at a glance, and the rest one press away, in their
-menu. The frames are the rogues' steps in the round strip, in seat order,
+menu. The frames are the round strip's top row, in seat order,
 so the strip shows the party and whose turn it is in
 one place. Every rogue's frame is the same, the rogue on screen's included.
 The strip never reorders, whatever order the rogues act in, and a rogue who
@@ -1396,9 +1404,9 @@ Each frame (`view/Party.tsx`) shows:
   number; at 2 or less, both turn the danger colour;
 - their gear;
 - where their turn stands, as any step of the round does: the rogue acting now
-  has the lit step, with a pip per action left; a rogue whose turn is done this
-  round has a quieter step and a tick; one still to act is plain. A rogue who
-  held their turn is still to act, so their step is plain too, with an hourglass. The engine says where each rogue stands (`turnState`).
+  has the lit frame, with a pip per action left; a rogue whose turn is done this
+  round has a quieter frame and a tick; one still to act is plain. A rogue who
+  held their turn is still to act, so their frame is plain too, with an hourglass. The engine says where each rogue stands (`turnState`).
 
 A dead rogue's frame shows a skull and "Dead" in place of health and gear, an
 escaped rogue's the exit mark and "Escaped".
@@ -1421,7 +1429,7 @@ their token and "Lydia's turn", "Lydia to answer" (a window, test or choice
 asks them), or their name alone (the player brought them up). The label stays
 about two seconds, then fades; it can't be pressed and blocks nothing.
 The piles change to the next rogue's with them, and on the round strip the
-ring moves to that rogue's step, arriving with a pulse. A pile's list that was
+ring moves to that rogue's frame, arriving with a pulse. A pile's list that was
 open closes: it was the other rogue's.
 
 One place decides that a hand-over is happening, from whom and to whom
@@ -1429,7 +1437,7 @@ One place decides that a hand-over is happening, from whom and to whom
 it looks can change without touching the rest: a panel the player dismisses
 ("Spider's turn is over", "Lydia's turn") would replace that view alone.
 
-**A rogue's card.** Hovering a rogue's step, their plate, their token on the map
+**A rogue's card.** Hovering a rogue's frame, their plate, their token on the map
 or on their side of the table, or their ability in play shows their card
 (`RogueCardView` in `view/Details.tsx`). Their token, name and title and their
 classes; what their frame's marks say, in words: health, gear, where their turn
@@ -1449,7 +1457,7 @@ that the room will be picked at random); and what each of its keywords means
 (Hunter, Retaliate). The engine works all of it out and words it
 (`enemySight`, `enemyMove`, `enemyKeywords`).
 
-**A rogue's menu.** Pressing a rogue's step (click or tap) opens
+**A rogue's menu.** Pressing a rogue's frame (click or tap) opens
 that rogue's menu under it (`view/RogueMenu.tsx`), with their name and what can
 be done from it; pressing it again, or back, closes it. It opens whatever is
 waiting, since it changes nothing in the game, over the map and inside its free
@@ -1547,7 +1555,7 @@ kept from last time: New game, Start, Hold all, Close.
 
 ## Game menu
 
-Esc (Select on a gamepad, or the round's number on a touch screen) opens the game menu over
+Esc (Select on a gamepad, or the strip's menu button on a touch screen) opens the game menu over
 everything, and the same key closes it. It opens even while a prompt is waiting
 for an answer: the prompt stays pending underneath, unchanged. While the menu
 is open, nothing else reaches the game: no map, band or "now" box. Up and
@@ -1710,7 +1718,7 @@ it always looks and behaves the same. A name for screen readers is an
 `aria-label`.
 
 A thing the player acts on is not a button in this sense, and is drawn by its
-own component: a card, a room, a rogue's frame, the round's number, a pile and
+own component: a card, a room, a rogue's frame, the touch screen's menu button, a pile and
 its Look tab, a team tile. A test (`view/kit.test.ts`) fails when a view writes
 a `<button>` or the `r-button` class by hand outside the kit, except for those,
 which it names, or brings back a header, footer or button class of its own. It

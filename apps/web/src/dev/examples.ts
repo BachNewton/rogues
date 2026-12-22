@@ -2159,8 +2159,8 @@ const OBJECTIVES: Example[] = [
   },
 ];
 
-/** The four moments a strip is judged by, in a party of this size: a turn, trouble, nothing happening, and the opening hands. */
-function stripMoments(size: string, rogues: RogueId[]): Example[] {
+/** The same four moments of a round in a party of this size: a turn, trouble, nothing happening, and the opening hands. */
+function partyMoments(size: string, rogues: RogueId[]): Example[] {
   // Two cards that only add locks, then a test for each rogue left, which they pass.
   const tests = rogues.slice(2);
   const setup = quiet({
@@ -2232,11 +2232,11 @@ function stripMoments(size: string, rogues: RogueId[]): Example[] {
 }
 
 const ROUND: Example[] = [
-  ...stripMoments("three", THREE),
-  ...stripMoments("four", FOUR),
+  ...partyMoments("three", THREE),
+  ...partyMoments("four", FOUR),
   {
     name: "four-phase-end",
-    about: "Four rogues and a Phase end to come: Grasping Shadows, the most the round's line holds",
+    about: "Four rogues and a Phase end to come: Grasping Shadows, the most the round strip holds",
     setup: quiet({
       rogues: FOUR,
       encounters: [
@@ -2436,6 +2436,20 @@ const ROGUE_MENU: Example[] = [
 ];
 
 const DETAILS: Example[] = [
+  {
+    name: "phase-next",
+    about: "A phase of the round still to come: what it is, and what it will do as things stand",
+    setup: quiet(),
+    steps: [debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" })],
+    details: () => "phase:move",
+  },
+  {
+    name: "phase-idle",
+    about: "A phase of the round in which nothing will happen, and why",
+    setup: quiet(),
+    steps: [debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "D3" })],
+    details: () => "phase:attack",
+  },
   {
     name: "healthy",
     about: "Spider at the start: full health, no status",

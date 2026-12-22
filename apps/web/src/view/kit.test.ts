@@ -21,7 +21,7 @@ const OWN_BUTTONS: Record<string, string> = {
   "r-card": "a card, in hand or in play, and the rogue's own ability beside them (Band.tsx)",
   "r-room": "a room on the map (Room.tsx)",
   "r-step": "a rogue's frame in the round strip, which opens their menu (Party.tsx)",
-  "r-round": "the round's number, which opens the game menu on a touch screen (Round.tsx)",
+  "r-strip-menu": "the game menu's button on a touch screen, which has no key for it (Round.tsx)",
   "r-pile": "the deck and the discard pile (Pile.tsx)",
   "r-pile-look": "the Look tab on the deck (Pile.tsx)",
   "r-attack-marker":

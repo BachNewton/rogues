@@ -78,20 +78,20 @@ export function roundProgress(state: GameState): RoundProgress {
   };
 }
 
-/**
- * The enemies on the map in one line, for the threat phase's step: how many
- * there are, and how many stand with a rogue they can see. Those stay where
- * they are and attack; the rest move first.
- */
-export function threatSummary(state: GameState): string {
-  const total = state.enemies.length;
-  if (total === 0) return "No enemies";
-  const attacking = state.enemies.filter((enemy) =>
-    visibleRogues(state).some((r) => r.location === enemy.location),
-  ).length;
-  const count = `${total} ${total === 1 ? "enemy" : "enemies"}`;
-  return attacking === 0 ? count : `${count}, ${attacking} will attack`;
-}
+/** The parts of a round, in the order they come; the opening hands stand in Refresh's place in round 1. */
+export type RoundPhase = "openingHands" | "refresh" | "turns" | "phaseEnd" | ThreatStep;
+
+/** What each part of a round is, for a player who asks. */
+export const PHASE_RULES: Record<RoundPhase, string> = {
+  openingHands: "Each rogue may replace cards of their first hand.",
+  refresh: "Each rogue draws a card, gains 1 gear and readies their exhausted items.",
+  turns: "Each rogue takes one turn, of up to four actions.",
+  phaseEnd: "Cards on the map that act once every turn is done take effect.",
+  move: "Each enemy goes to a rogue it sees, unless one is already in its room.",
+  attack: "Each enemy attacks every rogue in its room who isn't hidden.",
+  alarm: "The Alarm rises by 1. A marked level sets something off.",
+  encounters: "Each rogue draws an encounter card.",
+};
 
 /** What a step of the round still has to do as things stand, or why it has nothing to. */
 export interface StepOutlook {
@@ -101,6 +101,27 @@ export interface StepOutlook {
   short: string;
   /** In a sentence. */
   text: string;
+}
+
+/** An attached card acts on the rogues in its room, so with none there it does nothing. */
+function phaseEndOutlook(state: GameState): StepOutlook {
+  const attached = state.locations.flatMap((l) =>
+    l.attachments
+      .map((uid) => dangerDefOf(state, uid))
+      .filter((def) => def.attachment)
+      .map((def) => ({
+        name: def.name,
+        acts: activeRogues(state).some((r) => r.location === l.cell),
+      })),
+  );
+  if (attached.length === 0) {
+    return { count: 0, short: "Nothing to resolve", text: "No card on the map acts then." };
+  }
+  const acting = attached.filter((a) => a.acts);
+  const names = [...new Set((acting.length > 0 ? acting : attached).map((a) => a.name))].join(", ");
+  return acting.length > 0
+    ? { count: acting.length, short: names, text: `${names} has a rogue in its room.` }
+    : { count: 0, short: "No one there", text: `${names} has no rogue in its room.` };
 }
 
 /** The enemies the threat step being played has already dealt with. */
@@ -166,8 +187,8 @@ function attackOutlook(state: GameState): StepOutlook {
       short: `${count} will attack`,
       text:
         count === 1
-          ? "1 enemy will have a rogue it sees in its room."
-          : `${count} enemies will have a rogue they see in their rooms.`,
+          ? "1 enemy will be in a room with a rogue it sees."
+          : `${count} enemies will be in a room with a rogue they see.`,
     };
   }
   const beside = state.enemies.some((e) =>
@@ -185,22 +206,11 @@ function attackOutlook(state: GameState): StepOutlook {
  * Where the rules pick at random, only what is certain is counted.
  */
 export function roundOutlook(state: GameState): Record<"phaseEnd" | ThreatStep, StepOutlook> {
-  const attached = state.locations.flatMap((l) =>
-    l.attachments.map((uid) => dangerDefOf(state, uid)).filter((def) => def.attachment),
-  );
-  const names = [...new Set(attached.map((def) => def.name))].join(", ");
   const level = state.alarm + 1;
   const threshold = getScenario(state.scenario).alarmThresholds.find((t) => t.level === level);
   const cards = activeRogues(state).length;
   return {
-    phaseEnd: {
-      count: attached.length,
-      short: attached.length > 0 ? names : "Nothing to resolve",
-      text:
-        attached.length > 0
-          ? `${names} resolves before the threat phase.`
-          : "No card on the map takes effect now.",
-    },
+    phaseEnd: phaseEndOutlook(state),
     move: moveOutlook(state),
     attack: attackOutlook(state),
     alarm: {

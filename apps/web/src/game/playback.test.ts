@@ -111,7 +111,7 @@ describe("a test's result", () => {
     rollDice(game, 1, 2);
     const steps = told(game);
     expect(steps[0]).toContain("testResolved");
-    expect(steps[1]).toEqual(["phase"]);
+    expect(steps[1]).toEqual(["phase", "threatStep"]);
     expect(resolved(steps)).toBe(1);
   });
 
@@ -243,6 +243,27 @@ describe("the step that killed the last rogue", () => {
     expect(game.over).toBe(true);
     expect(shown(game).map(({ events }) => events.map((e) => e.type))).toEqual([
       ["damage", "died", ...Array.from({ length: 5 }, () => "objectiveSettled")],
+    ]);
+  });
+});
+
+describe("a round's end in which nothing happens", () => {
+  it("goes on by itself, a phase at a time, passing over the end of the player phase", () => {
+    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    game.record = true;
+    endTurn(game);
+    endTurn(game);
+    const steps = shown(game).map(({ events }) => ({
+      kind: stepKind(events),
+      ms: stepHolds(events) ? null : stepTime(events),
+    }));
+    expect(steps).toEqual([
+      { kind: "noMove", ms: 2000 },
+      { kind: "noAttack", ms: 2000 },
+      { kind: "alarm", ms: 1800 },
+      { kind: "encounter", ms: null },
+      { kind: "encounter", ms: null },
+      { kind: "refresh", ms: 1600 },
     ]);
   });
 });

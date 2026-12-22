@@ -94,21 +94,23 @@ describe("playing the rules' own steps back", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+    useSettings.getState().setGameSpeed(1);
   });
 
   it("passes a timed step sooner at a faster game speed, and still holds the ones that wait", () => {
     useSettings.getState().setGameSpeed(3);
     choose("endTurn");
     choose("endTurn");
-    expect(kind()).toBe("phaseEnd");
-    // 800 ms as designed: a third of that at three times the speed.
-    vi.advanceTimersByTime(260);
-    expect(kind()).toBe("phaseEnd");
-    vi.advanceTimersByTime(10);
     expect(kind()).toBe("enemyMoved");
     vi.advanceTimersByTime(60_000);
     expect(kind()).toBe("enemyMoved");
-    useSettings.getState().setGameSpeed(1);
+    while (useGame.getState().step?.hold) useGame.getState().advance();
+    expect(kind()).toBe("alarm");
+    // 1800 ms as designed: a third of that at three times the speed.
+    vi.advanceTimersByTime(599);
+    expect(kind()).toBe("alarm");
+    vi.advanceTimersByTime(1);
+    expect(kind()).toBe("encounter");
   });
 
   it("shows each step in turn: passing ones by themselves, the rest when the player moves on", () => {
@@ -118,12 +120,10 @@ describe("playing the rules' own steps back", () => {
     // The game itself has played the whole threat phase and is at the next turn.
     expect(useGame.getState().game.state.round).toBe(2);
     // The screen is at the first step, with nobody asked.
-    expect(kind()).toBe("phaseEnd");
+    expect(kind()).toBe("enemyMoved");
     expect(useGame.getState().state.pending).toBeNull();
     expect(useGame.getState().state.round).toBe(1);
-    // It passes; the guard's move holds, however long it's left.
-    vi.advanceTimersByTime(1000);
-    expect(kind()).toBe("enemyMoved");
+    // The guard's move holds, however long it's left.
     vi.advanceTimersByTime(60_000);
     expect(kind()).toBe("enemyMoved");
     expect(useGame.getState().state.enemies[0]?.location).toBe("B1");
@@ -138,7 +138,7 @@ describe("playing the rules' own steps back", () => {
     // The Alarm passes, the encounters hold, Refresh passes, and the screen has caught up.
     useGame.getState().advance();
     expect(kind()).toBe("alarm");
-    vi.advanceTimersByTime(1500);
+    vi.advanceTimersByTime(1900);
     expect(kind()).toBe("encounter");
     useGame.getState().advance();
     expect(kind()).toBe("encounter");
@@ -155,7 +155,6 @@ describe("playing the rules' own steps back", () => {
     expect(useGame.getState().transition).toBeNull();
     choose("endTurn");
     choose("endTurn");
-    vi.advanceTimersByTime(800);
     expect(kind()).toBe("enemyMoved");
     const moving = useGame.getState().transition;
     expect(moving?.plan.beats.flatMap((b) => b.motions.map((m) => m.kind))).toEqual(["carry"]);
@@ -199,7 +198,7 @@ describe("playing the rules' own steps back", () => {
       useGame.getState().advance();
       pressed += 1;
     }
-    expect(pressed).toBe(8);
+    expect(pressed).toBe(7);
     expect(sincePlayback()).toBeLessThan(PLAYBACK_GUARD_MS);
     // With nothing left to move on from, it does nothing.
     const state = useGame.getState().state;
@@ -447,7 +446,7 @@ describe("a test's result, in the store", () => {
     // Ending the turn plays the round on, without the result.
     answer("endTurn");
     const kinds = runThrough();
-    expect(kinds[0]).toBe("phaseEnd");
+    expect(kinds[0]).toBe("noMove");
     expect(kinds).not.toContain("result");
   });
 });

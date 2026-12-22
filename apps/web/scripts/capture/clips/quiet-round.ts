@@ -20,8 +20,6 @@ export default clip({
     d.caption("Lydia ends theirs, the last of the round. From here the game moves by itself.");
     await d.hold(2600);
     await d.click("button:End turn", { after: 0 });
-    await says(d, "Nothing to resolve");
-    d.caption("PHASE END (passes by itself)");
     await says(d, "No enemy moves");
     d.caption("THREAT 1 of 4: MOVE (passes by itself)");
     await says(d, "No enemy attacks");

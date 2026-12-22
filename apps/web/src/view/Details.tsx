@@ -8,7 +8,7 @@
  * What changes during play and matters now is on the thing itself, as a mark
  * (health, locks, hidden, uses); its card says what those marks mean in words,
  * and what is fixed (stats, ability, rules, Defense, Awareness and Damage). A
- * thing that is no card (an objective, a partner's pile, a
+ * thing that is no card (an objective, a phase of the round, a partner's pile, a
  * button that is only an icon) has a small one. A card also says what follows from the game as
  * it stands and no mark shows: whom an enemy sees and what it does next. Those
  * are the engine's answers (`enemySight`, `enemyMove`). `DetailsView` draws only
@@ -24,11 +24,13 @@ import {
   getRogueDef,
   injuriesOf,
   type Keyword,
+  PHASE_RULES,
   type Uid,
 } from "@rogues/engine";
 import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
 import { stateOfCard } from "../game/cardStatus.ts";
 import { type HeldItem, heldItem, heldWords, shownDiscard } from "../game/held.ts";
+import { type PhaseData, roundPhases } from "../game/round.ts";
 import { freeArea } from "../ui/freeArea.ts";
 import { cardNote } from "./Band.tsx";
 import { CardFace } from "./Card.tsx";
@@ -41,6 +43,7 @@ import { gearWords, partyData, turnWords } from "./Party.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 import { type RogueDetails, RogueDetailsView, rogueDetails } from "./RogueMenu.tsx";
 import { type EnemyMarks, roomData } from "./Room.tsx";
+import { PHASE_GLYPHS } from "./Round.tsx";
 import type { Scene } from "./scene.ts";
 
 export interface RogueCardData extends RogueDetails {
@@ -86,6 +89,7 @@ export type DetailsData =
     }
   | { kind: "rogue"; rogue: RogueCardData }
   | { kind: "objective"; objective: ObjectiveData }
+  | { kind: "phase"; phase: PhaseData }
   /** A partner's pile or hand. */
   | { kind: "pile"; who: RogueBadge; what: string; count: number }
   | { kind: "button"; name: string; hint: string | null };
@@ -203,6 +207,10 @@ export function detailsData(scene: Scene, key: string): DetailsData | null {
       const objective = objectivesData(state).all.find((o) => o.id === a);
       return objective ? { kind: "objective", objective } : null;
     }
+    case "phase": {
+      const phase = roundPhases(state).find((p) => p.id === a);
+      return phase ? { kind: "phase", phase } : null;
+    }
     case "pile": {
       const r = state.rogues.find((x) => x.id === a);
       if (!r || !(b === "discard" || b === "deck" || b === "hand")) return null;
@@ -306,12 +314,21 @@ export function EnemyFactsView({ facts }: { facts: EnemyFacts }) {
   );
 }
 
-/** A small card, for a thing that is no card: what it is, and a line about it. */
-function SmallCard({ title, children }: { title: ReactNode; children?: ReactNode }) {
+/** A small card, for a thing that is no card: what it is, a line about it, and what is true of it now. */
+function SmallCard({
+  title,
+  now,
+  children,
+}: {
+  title: ReactNode;
+  now?: string | null;
+  children?: ReactNode;
+}) {
   return (
     <div className="r-panel r-details-small">
       <span className="r-details-title">{title}</span>
       {children && <span className="r-details-line">{children}</span>}
+      {now && <span className="r-details-now">{now}</span>}
     </div>
   );
 }
@@ -334,6 +351,22 @@ export function DetailsView({ data }: { data: DetailsData }) {
       return <RogueCardView rogue={data.rogue} />;
     case "objective":
       return <ObjectiveCardView objective={data.objective} />;
+    case "phase": {
+      const { id, name, text } = data.phase;
+      return (
+        <SmallCard
+          title={
+            <>
+              <Glyph name={PHASE_GLYPHS[id]} />
+              {name}
+            </>
+          }
+          now={text}
+        >
+          {PHASE_RULES[id]}
+        </SmallCard>
+      );
+    }
     case "pile":
       return (
         <SmallCard

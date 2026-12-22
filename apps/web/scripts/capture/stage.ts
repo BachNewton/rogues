@@ -250,12 +250,11 @@ export async function openGame(
   server: DevServer,
   start: Start,
   size: Size,
-  query = "",
 ): Promise<string[]> {
   const { page } = stage;
   const report = await reportFor(page, server, start, size);
   await page.route("**/__reports/**", (route) => route.fulfill({ json: report }));
-  await page.goto(`${server.base}/?report=capture.json${query && `&${query}`}`);
+  await page.goto(`${server.base}/?report=capture.json`);
   const notice = page.locator(".r-report-banner");
   await notice.waitFor();
   const warnings = await notice.locator(".r-report-warning").allInnerTexts();
@@ -273,12 +272,10 @@ export async function openComponent(
   stage: Stage,
   server: DevServer,
   example: string,
-  query = "",
 ): Promise<void> {
   const [component, name] = exampleParts(example);
   const { page } = stage;
-  const route = new URLSearchParams({ render: component, example: name });
-  await page.goto(`${server.base}/?${route}${query && `&${query}`}`);
+  await page.goto(`${server.base}/?${new URLSearchParams({ render: component, example: name })}`);
   const shown = page.locator(".r-isolate-frame, .r-isolate [role='alert']").first();
   await shown.waitFor();
   if ((await shown.getAttribute("role")) === "alert") {

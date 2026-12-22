@@ -37,7 +37,6 @@ Options after a capture are that capture's; before the first, they are every cap
   --do "click room:B1"      a step to play first, in order: click, hover, drag <a> to <b>, key, away, hold <ms>, until <target>
   --drop <n>                game: stop the example n steps short of its end
   --more '<json>'           game: a debug change to make after the steps, as {"op":"setAlarm","value":5}
-  --query "strip=a"         more for the page's address, for what an address can pick
   --before <checkout>       also capture it in another checkout, and set the two side by side
 
 For the whole command:
@@ -61,7 +60,6 @@ interface Capture {
   drop?: number;
   more: DebugChange[];
   before?: string;
-  query?: string;
 }
 
 type Listing = Awaited<ReturnType<typeof listExamples>>;
@@ -98,12 +96,12 @@ async function take(
         game[1] === "report"
           ? { report: game[2] ?? "" }
           : { example: game[2] ?? "", drop: capture.drop ?? 0, more: capture.more };
-      log.push(...(await openGame(stage, server, start, size, capture.query)));
+      log.push(...(await openGame(stage, server, start, size)));
     } else {
       if (capture.drop || capture.more.length > 0) {
         throw new Error(`--drop and --more change a game: write game:${capture.what}`);
       }
-      await openComponent(stage, server, capture.what, capture.query);
+      await openComponent(stage, server, capture.what);
     }
     const loaded = stage.loads();
     if (capture.steps.length > 0) {
@@ -148,7 +146,6 @@ async function main(): Promise<number> {
     if (name === "caption") capture.caption = value;
     else if (name === "size") capture.size = parseSize(value);
     else if (name === "before") capture.before = value;
-    else if (name === "query") capture.query = value;
     else if (name === "drop") capture.drop = Number(value);
     else if (name === "do") capture.steps.push(value);
     else if (name === "more") capture.more.push(JSON.parse(value) as DebugChange);

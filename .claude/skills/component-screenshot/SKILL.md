@@ -50,7 +50,6 @@ Options after a capture are that capture's; before the first, every capture's:
 - `--drop <n>` and `--more '<json>'`, for a game: stop the example `n` steps
   short of its end, and make debug changes after its steps, when the state you
   want is near an example but isn't one.
-- `--query "strip=a"`: more for the page's address, for what an address can pick.
 - `--size 1280x720`: another window. Keep it landscape and over 500px tall, or
   the HUD switches to its phone layout.
 - `--before <checkout>`: capture it in another checkout too (one with the old

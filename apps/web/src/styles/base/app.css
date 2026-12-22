@@ -32,7 +32,7 @@ body,
    * area: under the strip, left of the "now" column, above the band.
    */
   /* The round, across the top. */
-  --r-strip-h: 78px;
+  --r-strip-h: 98px;
   /*
    * The column at the right, under the strip, has the "now" box at its bottom,
    * at one size whatever it shows: wide enough for what it's about to be said
