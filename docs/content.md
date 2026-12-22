@@ -67,7 +67,7 @@ Skillful ×2, Good Luck Charm ×1 and First Aid ×1 (the print run holds both se
 |---|---|---|---|---|---|
 | Quick | Event — Talent | 1 | — | 2 | **Fast.** Move to an adjacent location. |
 | Sleight of Hand | Event — Trick | 1 | — | 2 | **Fast.** Play when you roll a 1 on a die. Change that die to a 6 instead. |
-| Lure | Event — Scheme | 1 | — | 2 | **Action.** You may move an enemy from an adjacent location to your location. You and enemies can't leave your location this turn. |
+| Lure | Event — Scheme | 1 | — | 2 | **Action.** You may move an enemy from an adjacent location to your location. You and enemies can't leave your location this round. |
 | They Went That Way | Event — Trick | 2 | — | 2 | **Action.** Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, discard them. If they are **Unique**, you become **Hidden** instead. |
 | Stolen Uniform | Item — Clothing | 3 | 3 | 2 | As an action, spend a use: **Sneak**, adding your Will to the total. |
 
@@ -209,7 +209,7 @@ Two copies of each; six are drawn and placed face down in the six Hallway cells.
 
 | Passage | Defense | Text |
 |---|---|---|
-| Empty Hall | 8 | You can't take the **Sneak** action at this location. |
+| Empty Hall | 8 | You can't be hidden here. |
 | Patrol Route | 8 | **On Reveal:** Put an **Imperial Guard** into play at this location. *(Our wording; see Set-aside enemies.)* |
 | Trapped Hallway | 8 | When a player enters this location, test 8 **Agility**. If you fail, raise the Alarm level and this location loses this ability. |
 | Sudden Portcullis | 8 | **On Reveal:** Place 1P locks on this location. |

@@ -1305,6 +1305,64 @@ describe("Hand Crossbow", () => {
   });
 });
 
+describe("Empty Hall", () => {
+  /** Spider in Empty Hall (A2), next to Trapped Hallway (B2), with every lock around them gone. */
+  function inHall(enemy: string | null = "imperial-guard"): Game {
+    const game = newGame();
+    game.debug({ op: "reveal", cell: "A2" });
+    game.debug({ op: "reveal", cell: "B2" });
+    game.debug({ op: "setLocks", cell: "B1", locks: 0 });
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "A2" });
+    if (enemy) game.debug({ op: "spawnEnemy", defId: enemy, cell: "A2" });
+    return game;
+  }
+
+  it("lets nobody Sneak there: not the action, nor a card", () => {
+    const game = inHall();
+    putInPlay(game, "spider", "silent-boots");
+    putInPlay(game, "spider", "stolen-uniform");
+    rogue(game, "spider").movedThisTurn = true;
+    game.debug({ op: "setGear", rogue: "spider", value: 5 });
+    expect(optionIds(game).filter((id) => id.includes("sneak"))).toEqual([]);
+    for (const card of ["silent-boots", "stolen-uniform"]) {
+      expect(cardState(game, "spider", card)).toMatchObject({
+        plain: "Can't be hidden here",
+        detail: "Nobody can be hidden at A2 (Empty Hall), where Spider is.",
+      });
+    }
+    // The same enemy next door: they can Sneak past it from there.
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "B2" });
+    expect(optionIds(game).filter((id) => id.includes("sneak"))).toHaveLength(3);
+  });
+
+  it("ends being hidden for a rogue who comes in", () => {
+    const game = inHall(null);
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "B2" });
+    rogue(game, "spider").hidden = true;
+    game.choose("spider", "move:A2");
+    expect(rogue(game, "spider")).toMatchObject({ location: "A2", hidden: false });
+  });
+
+  it("leaves They Went That Way only the enemies it can discard", () => {
+    const game = inHall("varick");
+    game.debug({ op: "giveCard", rogue: "spider", defId: "they-went-that-way" });
+    game.debug({ op: "setGear", rogue: "spider", value: 5 });
+    const card = inHand(game, "spider", "they-went-that-way");
+    expect(optionIds(game)).not.toContain(`play:${card}`);
+    expect(cardState(game, "spider", "they-went-that-way").plain).toBe("Can't be hidden here");
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "A2" });
+    const guard = game.state.enemies.at(-1)?.uid;
+    game.choose("spider", `play:${card}`);
+    expect(pending(game).options.map((o) => o.enemy)).toEqual([guard]);
+  });
+
+  it("says a rogue there can only be gone by the threat phase", () => {
+    expect(promptNote(inHall().state)).toBe(
+      "Imperial Guard is here, and attacks in the threat phase unless Spider is gone by then.",
+    );
+  });
+});
+
 describe("Lure", () => {
   /** Spider and Lydia in Cell Block A (B1), with no locks around, and Spider holding Lure. */
   function luring(): Game {

@@ -30,6 +30,7 @@ import {
 import { evaluate, skillTest } from "../engine/skillTest.ts";
 import {
   activeRogues,
+  canHide,
   cardName,
   defOf,
   enemyDef,
@@ -46,6 +47,8 @@ import { deckOf, discardOf, moveCard, shufflePile } from "../engine/zones.ts";
 import type { CellId, RogueState, Trigger, Uid } from "../types.ts";
 import {
   aroundRogue,
+  cantBeHidden,
+  cantSneak,
   condition,
   describeTest,
   keptText,
@@ -82,6 +85,13 @@ function enemyAnswers(ctx: CardContext, enemies: Uid[]): ChoiceAnswer[] {
 
 function* chooseEnemy(ctx: CardContext, enemies: Uid[], message: string): Gen<Uid> {
   return Number(yield* choose(ctx.rogue.id, message, enemyAnswers(ctx, enemies)));
+}
+
+/** Enemies They Went That Way can do something about: a Unique one only hides the rogue, so not where nobody can be hidden. */
+function misleadable(ctx: CardContext): Uid[] {
+  const near = nearbyEnemies(ctx.state, ctx.rogue);
+  if (canHide(ctx.state, ctx.rogue)) return near;
+  return near.filter((uid) => !enemyDef(getEnemy(ctx.state, uid)).unique);
 }
 
 function* chooseRogue(ctx: CardContext, rogues: RogueState[], message: string): Gen<RogueState> {
@@ -561,12 +571,7 @@ const BURGLAR: PlayerCardDef[] = [
               detail: `Silent Boots are used only if you have moved this turn, and ${nameOf(ctx.rogue)} hasn't.`,
             };
           }
-          return noEnemyNearby(
-            ctx.state,
-            ctx.rogue,
-            "Silent Boots",
-            "let you Sneak past the enemies at your location and connected ones.",
-          );
+          return cantSneak(ctx.state, ctx.rogue, "Silent Boots", "let");
         },
         *resolve(ctx) {
           yield* attemptSneak(ctx.state, ctx.rogue, { label: "Silent Boots" });
@@ -687,7 +692,7 @@ const GRIFTER: PlayerCardDef[] = [
     cardClass: "grifter",
     cost: 1,
     uses: null,
-    text: "Action. You may move an enemy from an adjacent location to your location. You and enemies can't leave your location this turn.",
+    text: "Action. You may move an enemy from an adjacent location to your location. You and enemies can't leave your location this round.",
     action: {
       *resolve(ctx) {
         const { state, rogue } = ctx;
@@ -722,20 +727,18 @@ const GRIFTER: PlayerCardDef[] = [
     uses: null,
     text: "Action. Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, discard them. If they are Unique, you become Hidden instead.",
     action: {
-      canPlay: (ctx) => nearbyEnemies(ctx.state, ctx.rogue).length > 0,
+      canPlay: (ctx) => misleadable(ctx).length > 0,
       whyNot: (ctx) =>
-        noEnemyNearby(
-          ctx.state,
-          ctx.rogue,
-          "They Went That Way",
-          "tests Will against an enemy at your location or a connected one.",
-        ),
+        nearbyEnemies(ctx.state, ctx.rogue).length > 0
+          ? cantBeHidden(ctx.state, ctx.rogue)
+          : noEnemyNearby(
+              ctx.state,
+              ctx.rogue,
+              "They Went That Way",
+              "tests Will against an enemy at your location or a connected one.",
+            ),
       *resolve(ctx) {
-        const enemy = yield* chooseEnemy(
-          ctx,
-          nearbyEnemies(ctx.state, ctx.rogue),
-          "They Went That Way: which enemy?",
-        );
+        const enemy = yield* chooseEnemy(ctx, misleadable(ctx), "They Went That Way: which enemy?");
         const target = getEnemy(ctx.state, enemy);
         const { success } = yield* skillTest(ctx.state, ctx.rogue, {
           stat: "will",
@@ -765,13 +768,7 @@ const GRIFTER: PlayerCardDef[] = [
         timing: "action",
         spendUse: true,
         canUse: (ctx) => sneakTarget(ctx.state, ctx.rogue) !== null,
-        whyNot: (ctx) =>
-          noEnemyNearby(
-            ctx.state,
-            ctx.rogue,
-            "Stolen Uniform",
-            "lets you Sneak past the enemies at your location and connected ones.",
-          ),
+        whyNot: (ctx) => cantSneak(ctx.state, ctx.rogue, "Stolen Uniform", "lets"),
         *resolve(ctx) {
           yield* attemptSneak(ctx.state, ctx.rogue, {
             extraStats: ["will"],

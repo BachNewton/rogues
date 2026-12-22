@@ -211,7 +211,8 @@ export interface LocationDef {
   setupText?: string;
   /** What happens as it's revealed, printed after "On Reveal:". */
   revealText?: string;
-  noSneakAction?: boolean;
+  /** No rogue here can be hidden, by a Sneak or by a card. */
+  noHiding?: boolean;
   onReveal?(ctx: LocationContext): Gen;
   /** When a rogue enters, unless the location has lost this ability ("onEnter" in disabled). */
   onEnter?(ctx: LocationContext): Gen;

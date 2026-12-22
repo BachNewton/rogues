@@ -4,7 +4,7 @@ import type { CellId, GameState, RogueState, Uid, Zone } from "../types.ts";
 import { keptBy, pinnerOf } from "./leaving.ts";
 import { settlingObjectives } from "./objectives.ts";
 import type { Gen } from "./prompt.ts";
-import { defOf, getLocation, isAdjacent, log, rogueDef } from "./state.ts";
+import { canHide, defOf, getLocation, isAdjacent, log, rogueDef } from "./state.ts";
 import { openWindow } from "./windows.ts";
 import { deckOf, discardZoneOf, handOf, inPlayOf, moveCard, topOf } from "./zones.ts";
 
@@ -120,7 +120,9 @@ export function setRoundTestBonus(state: GameState, bonus: number): void {
 
 // ── Hiding ────────────────────────────────────────────────────────────────────
 
+/** Hides a rogue, unless they are where nobody can be hidden. */
 export function hide(state: GameState, rogue: RogueState): void {
+  if (!canHide(state, rogue)) return;
   rogue.hidden = true;
   log(state, { type: "hidden", rogue: rogue.id });
 }

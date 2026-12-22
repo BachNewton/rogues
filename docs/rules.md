@@ -192,7 +192,10 @@ the same Awareness; one that says you become Hidden asks for no roll.
 
 - A hidden rogue is ignored by enemies.
 - You stop being hidden at the start of the next round, or after you move or
-  attack. An attack that says it does not reveal you leaves you hidden.
+  attack. An attack that does not reveal you when it succeeds (Hand Crossbow)
+  still does when it fails.
+- Where you can't be hidden (Empty Hall), nothing hides you: you can't Sneak, by
+  the action or by a card, and coming in hidden ends it.
 - **Unseen** is wider: you are Unseen when you are hidden, or when no enemy is at
   your location or a connected one. A card that works "only when Unseen" can't be
   played or used otherwise.
@@ -205,7 +208,8 @@ even with every lock gone:
 - **Varick's pin:** a rogue at his location who isn't hidden can't move away, or
   pick locks.
 - **Lure:** the rogue who played it, and every enemy at the location, can't leave
-  it until the round ends.
+  it until the round ends, so the enemies are still there to attack in that
+  round's threat phase.
 
 A piece that can't leave isn't moved by anything: not by its own Move, not by a
 card (Quick), not by the threat phase, and not by a location that calls enemies
@@ -332,35 +336,25 @@ designer's confirmation.
   round as above (Refresh, player turns, end of the player phase, threat
   phase). Which change does it mean, and is there one the engine is
   missing?
-- **Hand Crossbow** keeps its 4 uses. A failed attack with it while hidden
-  reveals you, as any attack does. Is that right?
-- **Crowbar** still costs an action, on top of exhausting: at most one pick with
-  it a round. Or does exhausting take the action's place?
-- **Stolen Uniform** is what we took "Disguise Kit" (issue #8) to be, there being
-  no card of that name. It keeps its name and its 3 uses, costs an action, and
-  doesn't exhaust, so it can be used more than once a round. Is it to be renamed?
+- **Hand Crossbow** keeps its 4 uses.
 - **Unseen** decides both ways for Plans within Plans: a hidden rogue can play it
   with an enemy in the room, and a rogue who isn't can't with one next door.
 - **"Become Hidden"** (They Went That Way) needs no test, and hides you exactly as
   a successful Sneak does: from every enemy, until the next round starts or you
   move or attack.
-- **Lure's "this turn"** lasts until the round ends, so the enemies it keeps stay
-  through that round's threat phase, and attack from there. Enemies only move in
-  the threat phase and when a location calls them, so ending it with your own
-  turn would leave little for it to do to them. Is that what you mean?
 - **Lure's move is optional**, and it can be played with no enemy next door, just
   to keep everyone where they are. Or does it need an enemy to move?
-- **Which enemies Lure can move:** any, Varick included, and locks don't stop it.
-  Not a Shadow Servitor that isn't moving yet (Alarm below 5), nor an enemy
-  another Lure keeps in its location. Should Unique enemies be out of reach?
+- **Which enemies Lure can move:** any, Unique ones included, and locks don't stop
+  it. Not a Shadow Servitor that isn't moving yet (Alarm below 5), nor an enemy
+  another Lure keeps in its location.
 - **Whom Lure keeps:** the rogue who played it, and every enemy at the location,
   one that arrives later in the round included. Other rogues there can leave.
 - **Lure's type** is ours, Event — Scheme.
 - **Sprained Ankle** still makes the Move action cost 2 actions. Moves that use no
   action stay free (Quick, and the one Lydia's ability gives), and count as having
   moved for its test.
-- **Empty Hall** blocks only the Sneak action. Cards that say "Sneak" (Silent
-  Boots, Stolen Uniform) still work there. Should it block those too?
+- **They Went That Way** can't pick a Unique enemy from Empty Hall, where the
+  success it tests for, becoming Hidden, can't happen.
 
 **Rogue abilities**
 

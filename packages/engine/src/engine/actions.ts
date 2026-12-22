@@ -115,8 +115,7 @@ export function turnOptions(state: GameState, rogue: RogueState): Option[] {
         enemy,
       });
     }
-    const { noSneakAction } = visibleSide(getLocation(state, here));
-    if (sneakTarget(state, rogue) !== null && !noSneakAction) {
+    if (sneakTarget(state, rogue) !== null) {
       action({ id: "sneak", kind: "sneak", label: "Sneak" });
     }
     action({ id: "draw", kind: "draw", label: "Draw a card" });

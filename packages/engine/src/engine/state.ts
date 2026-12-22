@@ -161,6 +161,11 @@ export function enemyDef(enemy: EnemyState): EnemyDef {
   return def;
 }
 
+/** Whether a rogue can be hidden where they are: not in Empty Hall. */
+export function canHide(state: GameState, rogue: RogueState): boolean {
+  return !rogue.location || !visibleSide(getLocation(state, rogue.location)).noHiding;
+}
+
 /** Whether a rogue is Unseen: hidden, or with no enemy at their location or a connected one. */
 export function isUnseen(state: GameState, rogue: RogueState): boolean {
   if (rogue.hidden || !rogue.location) return true;

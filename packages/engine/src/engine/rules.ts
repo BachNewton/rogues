@@ -5,6 +5,7 @@ import { damageEnemy, enemyAttack } from "./enemies.ts";
 import type { Gen } from "./prompt.ts";
 import { newTest, runTest } from "./skillTest.ts";
 import {
+  canHide,
   enemiesAt,
   enemyDef,
   getEnemy,
@@ -118,9 +119,9 @@ export function* attemptAttack(
   return result.success;
 }
 
-/** What a Sneak must meet: the highest Awareness among enemies at and next to the rogue; null if there are none. */
+/** What a Sneak must meet: the highest Awareness among enemies at and next to the rogue. Null when they can't Sneak: no enemy is near, or nobody can be hidden where they are. */
 export function sneakTarget(state: GameState, rogue: RogueState): number | null {
-  if (!rogue.location) return null;
+  if (!rogue.location || !canHide(state, rogue)) return null;
   const cells = [rogue.location, ...neighbours(state, rogue.location)];
   const nearby = cells.flatMap((cell) => enemiesAt(state, cell));
   if (nearby.length === 0) return null;

@@ -6,6 +6,7 @@
 import type { Explanation } from "../defs.ts";
 import { type Keeper, pinnerOf } from "../engine/leaving.ts";
 import {
+  canHide,
   cardName,
   defOf,
   enemiesAt,
@@ -131,7 +132,32 @@ export function keptText(state: GameState, rogue: RogueState, keeper: Keeper): s
   return `${cardName(state, keeper.card)} keeps ${name} in ${room} until the round ends.`;
 }
 
-/** Why a rogue has no enemy close enough to Sneak past or to test Will against. */
+/** Why nothing can hide a rogue where they are. */
+export function cantBeHidden(state: GameState, rogue: RogueState): Explanation {
+  const where = rogue.location ? place(state, rogue.location) : "off the map";
+  return {
+    plain: "Can't be hidden here",
+    detail: `Nobody can be hidden at ${where}, where ${nameOf(rogue)} is.`,
+  };
+}
+
+/** Why a card can't Sneak: nobody can be hidden here, or there is no enemy near to Sneak past. */
+export function cantSneak(
+  state: GameState,
+  rogue: RogueState,
+  name: string,
+  lets: string,
+): Explanation {
+  if (!canHide(state, rogue)) return cantBeHidden(state, rogue);
+  return noEnemyNearby(
+    state,
+    rogue,
+    name,
+    `${lets} you Sneak past the enemies at your location and connected ones.`,
+  );
+}
+
+/** Why a rogue has no enemy close enough for a card to work on. */
 export function noEnemyNearby(
   state: GameState,
   rogue: RogueState,

@@ -5,7 +5,8 @@
  */
 import { getCardDef } from "../content/registry.ts";
 import type { CellId, GameState, RogueId, Uid, Zone } from "../types.ts";
-import { getRogue, log } from "./state.ts";
+import { unhide } from "./effects.ts";
+import { canHide, getRogue, log } from "./state.ts";
 import {
   createCard,
   deckOf,
@@ -85,9 +86,12 @@ export function applyDebug(state: GameState, change: DebugChange): void {
     case "setHealth":
       getRogue(state, change.rogue).health = change.value;
       return;
-    case "placeRogue":
-      getRogue(state, change.rogue).location = change.cell;
+    case "placeRogue": {
+      const rogue = getRogue(state, change.rogue);
+      rogue.location = change.cell;
+      if (!canHide(state, rogue)) unhide(state, rogue);
       return;
+    }
     case "giveCard": {
       const { id } = getRogue(state, change.rogue);
       bring(state, change.defId, id, [deckOf(id), discardOf(id)], handOf(id));

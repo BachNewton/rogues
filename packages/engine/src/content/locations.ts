@@ -236,8 +236,8 @@ const PASSAGES: LocationDef[] = [
     side: "front",
     defense: 8,
     locks: null,
-    noSneakAction: true,
-    text: "You can't take the Sneak action at this location.",
+    noHiding: true,
+    text: "You can't be hidden here.",
   },
   {
     id: "patrol-route",
