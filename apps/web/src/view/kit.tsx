@@ -244,6 +244,8 @@ export interface MenuItemProps {
   selected?: boolean | undefined;
   /** A toggle, with its tick at the left: on or off. */
   checked?: boolean | undefined;
+  /** It can't be used now: it stays in its place, dimmed, and a press does nothing. */
+  disabled?: boolean | undefined;
   /** Its name for screen readers, when its words aren't it. */
   label?: string;
   /** Where its part of the UI places or shapes it. */
@@ -260,6 +262,7 @@ export function MenuItem({
   focused = false,
   selected,
   checked,
+  disabled = false,
   label,
   className,
   onPress,
@@ -276,7 +279,10 @@ export function MenuItem({
       aria-label={label}
       data-focused={focused}
       data-selected={selected}
-      onClick={() => onPress?.()}
+      aria-disabled={disabled}
+      onClick={() => {
+        if (!disabled) onPress?.();
+      }}
       onPointerEnter={onPointerEnter}
       onFocus={onFocus}
     >

@@ -84,8 +84,10 @@ How the digital prototype is built. The rules it implements are in
   A whole game of 500 commands comes to about 530 rows and 50 requests, so about
   190 whole games a day fit, however many people play each. A visitor who makes a
   game and leaves at once costs about 5 rows. A day that runs out stops new
-  commands until 00:00 UTC; games already played stay in their rooms. Rooms are
-  never deleted: a game is about 50 KB, so 5 GB holds some 100,000 of them. The
+  commands until 00:00 UTC; games already played stay in their rooms. A room
+  stays until a player deletes its game: a game is about 50 KB, so 5 GB holds
+  some 100,000 of them. Deleting one is one Worker request and two Durable
+  Object requests. The
   two projects can only starve each other at real public-launch traffic.
 - **No custom domain.** The game lives at a free `workers.dev` address; a domain
   costs a yearly fee.
@@ -423,7 +425,9 @@ report is one JSON file:
 - `client` is what the screen showed when the game menu was opened: the open
   card or location menu, the pending prompt, the panels, the last refused
   command and the last lines of the log.
-- `version` changes whenever the file's shape does. The format is in
+- `version` changes whenever the file's shape does, and only a report of the
+  current version can be read: one of another version is refused, saying which it
+  is. Its own commit still reads it. The format is in
   `apps/web/src/report/format.ts`.
 
 ### Versions
@@ -500,7 +504,8 @@ as it was.
   (`/?room=K7QM`), so a reload returns to the room and the address is the invite
   (`ui/rooms.ts`). The address is all that says which game a browser is in:
   with no room in it, the page opens on the title screen. An address naming a
-  room that doesn't exist returns there too, and says so.
+  room that doesn't exist returns there too, and says so, and so does everyone in
+  a game when it's deleted.
 - **The room orders, the clients run the game.** A room (`apps/server/src/room.ts`)
   is a Durable Object named by a four-character code. It stores the game's setup
   and its command log in SQLite and relays each new command to every connection.
@@ -508,7 +513,8 @@ as it was.
   replaying a whole game costs a few milliseconds. Every client runs the engine on
   the log itself, so checking that a command is legal happens on the client that
   makes it.
-- **What travels.** On connecting, a client says how much of the log it has, and
+- **What travels.** On connecting, a client hears the room's stamp (see Versions
+  below). If it is the client's own, the client says how much of the log it has, and
   the room sends the rest (or the whole game, about 10 KB, to a client that has
   none). After that each message is one command of about 50 bytes. The protocol
   is in `apps/server/src/protocol.ts`.
@@ -587,22 +593,39 @@ as it was.
   (`view/HandOver.tsx`, see [ui.md](ui.md#the-hand-over)).
 - **The list of games.** One Durable Object (`apps/server/src/lobby.ts`) hands out
   room codes from a counter, scrambled so they don't look sequential, and keeps a
-  summary of each room: its rogues, round, who's in it (names and seats) and when
-  it was last played. Rooms update it only when that summary would change. It
+  summary of each room: its stamp, rogues, round, who's in it (names and seats) and
+  when it was last played. Rooms update it only when that summary would change. It
   lists unfinished games: those someone is in first, then those played in the
   last 14 days. Since every game is a room, two rules keep the games people play
   alone from burying the ones to join: games someone is in come first, and a
   game nobody is in is listed only once a command has been played in it, so a
   game made and left at once never shows.
+- **Deleting a game.** Anyone can delete any game from the list
+  (`DELETE /api/rooms/<code>`). The room drops everything it stored and closes
+  every connection with a code of its own, which sends those players to the title
+  screen; then the list drops the room. Its code names no room from then on. A
+  room is listed once, when it's made, and only updates that entry afterwards, so
+  an update still on its way when a game is deleted can't list it again.
 - **Good faith.** Players only look at what the UI shows them: they don't open the
   console or read network traffic. So clients hold the whole game, seed and decks
   included, which is what lets them apply their own commands at once. The UI is
   responsible for showing each seat only what it should see.
-- **Versions.** Each connection reports its build's commit, and a notice warns
-  when players are on different builds. A room's log that this build's engine
-  refuses stops where it diverged, and the notice says so. A room and its
-  listing keep working across builds: a connection or a listing in a shape the
-  room doesn't know reads as a player holding no seats.
+- **Versions.** A recorded game is only sure to replay on the engine that
+  recorded it, so a game is played only on that engine. Every build carries a
+  fingerprint of the engine's source, worked out by `apps/web/scripts/engineStamp.ts`
+  from the files under `packages/engine/src` that ship (not its tests). A room
+  keeps the fingerprint of the build that made it as its **stamp**, an opaque
+  string the server stores and passes on without reading. The list of games
+  carries it, and a room says it first on every connection. Each client compares
+  it with its own (`STAMP` in `apps/web/src/build.ts`, the one place that says what
+  a stamp is): a game with another stamp, or none, is out of date, and can be
+  deleted but not joined. A deploy that leaves the engine alone leaves every game
+  playable; one that changes any of it outdates them all, even if a given game
+  would still have replayed. A tab already playing keeps its game until it
+  reloads. Each connection also reports its build's commit, and a notice warns
+  when players are on different builds. A log that the engine refuses all the same
+  stops where it diverged, and the notice says so. Nothing reads data in an older
+  build's shape.
 - **Undo and debug commands** work for everyone in the room: they're playtesting
   tools. Undo, backing out of a test and a new game (with the same rogues, in the
   same seats) rewrite the room's log, and every client takes the new one. Undo
@@ -613,7 +636,12 @@ as it was.
 
 `pnpm dev` runs the Worker and its Durable Objects locally with Wrangler
 (`vite.config.ts`), and Vite sends `/api` to it. Rooms persist in
-`apps/web/.wrangler/state` between runs. `pnpm run deploy` builds the client and
+`apps/web/.wrangler/state` between runs. The fingerprint there is of the engine's
+files as they are on disk, committed or not, and an edit to one reloads the page
+with the new fingerprint: the local games made before the edit are out of date,
+as after a deploy, and undoing the edit makes them playable again. To keep a game
+at hand while changing the engine, save it as a bug report and open it with
+`/?report=`, which replays it as far as the new engine agrees. `pnpm run deploy` builds the client and
 deploys it with the Worker in one step (`apps/web/wrangler.jsonc`).
 
 ## Milestones

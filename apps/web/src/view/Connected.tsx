@@ -6,9 +6,9 @@
  * thin wrappers read the stores and answer through them.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BUILD, buildLabel } from "../build.ts";
+import { BUILD, buildLabel, STAMP } from "../build.ts";
 import { useGame } from "../game/store.ts";
-import { listRooms } from "../net/api.ts";
+import { deleteRoom, listRooms } from "../net/api.ts";
 import { announceName, holdSeats, reconnect, setName, useOnline } from "../net/online.ts";
 import { buildReport, downloadReport } from "../report/report.ts";
 import { onCameraMove } from "../ui/camera.ts";
@@ -31,6 +31,7 @@ import { type Area, CELL_W, cellPos, toScreen } from "./geometry.ts";
 import { ContextMenuView, contextMenuData } from "./Menus.tsx";
 import { RoomNoticeView } from "./OnlineBanner.tsx";
 import {
+  DeleteGamesView,
   JoinListActions,
   JoinListView,
   joinListNote,
@@ -242,6 +243,19 @@ export function OnlineBanner() {
   return <RoomNoticeView notice={{ offline, divergence, otherBuild }} onReconnect={reconnect} />;
 }
 
+/** In place of an out-of-date game, opened by its address: the notice that says so, and the way back. */
+export function OutdatedGame() {
+  const room = useOnline((s) => s.room) ?? "";
+  return (
+    <div className="r-online-closed">
+      <RoomNoticeView
+        notice={{ outdated: room, offline: false, divergence: null, otherBuild: false }}
+        onLeave={leaveGame}
+      />
+    </div>
+  );
+}
+
 /** Dev only: the bug report a game was loaded from, shown beside the rebuilt game. */
 export function ReportBanner() {
   const report = useUi((s) => s.loadedReport);
@@ -341,13 +355,15 @@ export function TeamPicker() {
 }
 
 /**
- * The list of games, in its panel under the title: the games anyone can join,
- * unfinished ones, those someone is in first, then those played recently.
+ * The list of games, in its panel under the title: the unfinished ones, those
+ * someone is in first, then those played recently. Deleting any asks first, in
+ * the list's place.
  */
 export function JoinGames() {
   const [rooms, setRooms] = useState<Awaited<ReturnType<typeof listRooms>> | null>(null);
   const [updated, setUpdated] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const deleting = useUi((s) => s.deleting);
   // Refresh empties the list while it loads, so each press visibly does something.
   const refresh = useCallback(() => {
     setError(null);
@@ -361,14 +377,46 @@ export function JoinGames() {
     );
   }, []);
   useEffect(refresh, [refresh]);
-  const list = { rooms, updated, error, now: Date.now() };
+  // Back to the list, empty until the games are gone. What couldn't be deleted is said over the new list.
+  const remove = async (codes: string[]) => {
+    useUi.getState().setDeleting(null);
+    setError(null);
+    setRooms(null);
+    const failed = (await Promise.allSettled(codes.map(deleteRoom))).find(
+      (result) => result.status === "rejected",
+    );
+    refresh();
+    if (failed) setError(failed.reason instanceof Error ? failed.reason.message : "Not deleted");
+  };
+  if (deleting) {
+    return (
+      <DeleteGamesView
+        deleting={deleting}
+        onDelete={(codes) => void remove(codes)}
+        onBack={() => useUi.getState().setDeleting(null)}
+      />
+    );
+  }
+  const list = { rooms, updated, error, stamp: STAMP, now: Date.now() };
   return (
     <JoinPanelView
       note={joinListNote(list)}
-      actions={<JoinListActions onRefresh={refresh} />}
+      actions={
+        <JoinListActions
+          list={list}
+          onDeleteOutdated={(outdated) =>
+            useUi.getState().setDeleting({ kind: "outdated", rooms: outdated })
+          }
+          onRefresh={refresh}
+        />
+      }
       onBack={() => useUi.getState().setTitle("menu")}
     >
-      <JoinListView list={list} onJoin={joinGame} />
+      <JoinListView
+        list={list}
+        onJoin={joinGame}
+        onDelete={(room) => useUi.getState().setDeleting({ kind: "game", room })}
+      />
     </JoinPanelView>
   );
 }

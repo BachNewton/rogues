@@ -76,6 +76,11 @@
   align-items: stretch;
   gap: 8px;
 }
+/* What just happened, such as the game being deleted, under the choices. */
+.r-title-menu > .r-menu-empty {
+  text-align: center;
+  color: var(--r-fg);
+}
 .r-title-option {
   justify-content: center;
   min-height: 48px;
