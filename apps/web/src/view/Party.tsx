@@ -14,6 +14,7 @@ import {
   type TurnState,
   turnState,
 } from "@rogues/engine";
+import { type HeldTally, heldOf, heldWords, markAt } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
@@ -34,6 +35,8 @@ export interface PartyMember extends RogueBadge {
   health: number;
   maxHealth: number;
   gear: number;
+  /** What is held of their gear and actions, on top of what is left (`heldCosts`). */
+  held: HeldTally;
   hidden: boolean;
   /** The injuries in front of this rogue: each card's uid and name. */
   injuries: { uid: number; name: string }[];
@@ -96,6 +99,7 @@ export function partyData(scene: Scene, viewed: RogueId | null): PartyMember[] {
     health: r.health,
     maxHealth: r.maxHealth,
     gear: r.gear,
+    held: heldOf(scene.held, r.id),
     hidden: r.hidden,
     injuries: injuriesOf(state, r.id).map((c) => {
       const card = state.cards[c.uid];
@@ -119,6 +123,41 @@ export function partyData(scene: Scene, viewed: RogueId | null): PartyMember[] {
   }));
 }
 
+/** A rogue's gear in words, with what of it is held: "5 gear, 2 held". */
+export function gearWords(m: Pick<PartyMember, "gear" | "held">): string {
+  return `${m.gear + m.held.gear} gear${heldWords(m.held.gear)}`;
+}
+
+/** The acting rogue's actions in words, with what of them is held: "4 of 4 actions left, 1 held". */
+export function actionWords(m: Pick<PartyMember, "actionsLeft" | "held">): string {
+  return `${m.actionsLeft + m.held.actions} of ${ACTIONS} actions left${heldWords(m.held.actions)}`;
+}
+
+/** The pips of a turn's actions: each one left, held for the action being built up to, or spent. */
+export function ActionPips({
+  className,
+  left,
+  held,
+}: {
+  className: string;
+  left: number;
+  held: number;
+}) {
+  return Array.from({ length: ACTIONS }, (_, n) => n).map((i) => (
+    <span key={i} className={className} data-on={markAt(i, left, held)} />
+  ));
+}
+
+/** A rogue's gear: what they have, and how much of it is held for the action being built up to. */
+export function GearCount({ gear, held }: { gear: number; held: number }) {
+  return (
+    <>
+      <b>{gear + held}</b>
+      {held > 0 && <span className="r-held">−{held}</span>}
+    </>
+  );
+}
+
 /** Everything a frame shows, in words: its name for screen readers. */
 function describe(m: PartyMember): string {
   const bits: string[] = [];
@@ -127,10 +166,10 @@ function describe(m: PartyMember): string {
   else {
     if (m.opening) bits.push(OPENING[m.opening].said);
     else if (m.turn === "offered" || m.turn === "acting") {
-      bits.push(`acting, ${m.actionsLeft} of ${ACTIONS} actions left`);
+      bits.push(`acting, ${actionWords(m)}`);
     } else if (m.turn === "held") bits.push(HELD.said);
     else bits.push(m.turn === "done" ? "turn done" : "waiting");
-    bits.push(`${m.health} of ${m.maxHealth} health`, `${m.gear} gear`);
+    bits.push(`${m.health} of ${m.maxHealth} health`, gearWords(m));
     if (m.hidden) bits.push("hidden");
     bits.push(...m.injuries.map((i) => i.name));
     if (m.withBarlo) bits.push("with Barlo");
@@ -146,7 +185,7 @@ export function VitalsView({
   m,
   who,
 }: {
-  m: Pick<PartyMember, "health" | "maxHealth" | "gear">;
+  m: Pick<PartyMember, "health" | "maxHealth" | "gear" | "held">;
   /** Whose they are, on their frame: what changes them moves to them (`game/motions.ts`). */
   who?: RogueId;
 }) {
@@ -168,7 +207,7 @@ export function VitalsView({
       </span>
       <span className="r-frame-gear" data-motion={who && anchor.gear(who)}>
         <Glyph name="gear" />
-        {m.gear}
+        <GearCount gear={m.gear} held={m.held.gear} />
       </span>
     </>
   );
@@ -187,7 +226,7 @@ const HELD = {
 
 /** Where a rogue's turn stands, in words, for their card: what their frame's pips, hourglass and tick mean. Null once they're out of the game. */
 export function turnWords(
-  m: Pick<PartyMember, "turn" | "opening" | "actionsLeft">,
+  m: Pick<PartyMember, "turn" | "opening" | "actionsLeft" | "held">,
 ): { glyph: GlyphName; text: string } | null {
   if (m.turn === "out") return null;
   if (m.opening) {
@@ -197,7 +236,7 @@ export function turnWords(
   switch (m.turn) {
     case "offered":
     case "acting":
-      return { glyph: "round", text: `Acting: ${m.actionsLeft} of ${ACTIONS} actions left` };
+      return { glyph: "round", text: `Acting: ${actionWords(m)}` };
     case "held":
       return { glyph: "held", text: HELD.label };
     case "done":
@@ -333,11 +372,8 @@ export function FrameView({
             </span>
           )}
           {(m.turn === "offered" || m.turn === "acting") && (
-            <span className="r-frame-pips">
-              {Array.from({ length: ACTIONS }, (_, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: pips are positional
-                <span key={i} className="r-frame-pip" data-on={i < m.actionsLeft} />
-              ))}
+            <span className="r-frame-pips" data-motion={anchor.actions(m.id)}>
+              <ActionPips className="r-frame-pip" left={m.actionsLeft} held={m.held.actions} />
             </span>
           )}
           {m.turn === "held" && (

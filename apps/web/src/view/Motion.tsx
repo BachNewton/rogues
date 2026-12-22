@@ -190,6 +190,7 @@ function looksNeeded(plan: Plan): Set<string> {
     for (const m of beat.motions) {
       if (m.kind === "card") names.add(`card:${m.card}`);
       if (m.kind === "carry") names.add(m.piece);
+      if (m.kind === "tally") names.add(m.what);
     }
   }
   return names;
@@ -339,7 +340,7 @@ function takeHeld(p: Played, name: string): HTMLElement | undefined {
 function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
   const name = `card:${m.card}`;
   const was = firstOf(p.before.seen, name);
-  const is = firstOf(p.after, name);
+  const is = m.leaves ? undefined : firstOf(p.after, name);
   const into = is ? undefined : firstOf(p.after, m.to);
   // Where it isn't shown itself, it lands as its place shows it: a partner's discard pile shows its face.
   const face = into?.el.querySelector<HTMLElement>(".r-face");
@@ -748,8 +749,36 @@ function playOutcome(p: Played): void {
   }
 }
 
+/** The parts of a tally that can change: each mark of a row, and a number. */
+const TALLY_PARTS = "[data-on], [data-held], b";
+
+/**
+ * What was held being spent, or coming back, wherever it shows (the plate, the
+ * rogue's frame, their token, an item's face): each mark that changed, and the
+ * number, swells and settles in place, shrinking as it is spent and growing as
+ * it comes back. It plays on the thing itself, so it goes along when a row slides.
+ */
+function playTally(m: Extract<Motion, { kind: "tally" }>, p: Played): void {
+  const now = p.after.get(m.what) ?? [];
+  (p.before.seen.get(m.what) ?? []).forEach(({ look }, i) => {
+    const old = look?.querySelectorAll<HTMLElement>(TALLY_PARTS);
+    now[i]?.el.querySelectorAll<HTMLElement>(TALLY_PARTS).forEach((part, k) => {
+      const was = old?.[k];
+      const same = was?.dataset.on === part.dataset.on && was?.dataset.held === part.dataset.held;
+      if (same && part.tagName !== "B") return;
+      animate(part, [{ transform: `scale(${m.spent ? 1.7 : 0.3})` }, { transform: "none" }], {
+        duration: scaled(MOTION_MS.tally),
+        easing: "ease-in-out",
+      });
+    });
+  });
+}
+
 function playMotion(m: Motion, p: Played): void {
   switch (m.kind) {
+    case "tally":
+      playTally(m, p);
+      return;
     case "card":
       playCard(m, p);
       return;

@@ -66,6 +66,10 @@ decides a rule itself.
   through them, so a player who knows the game isn't slowed down, and held it
   runs through the steps that pass and stops at each one that holds. Each
   player goes at their own pace: one player's screen never holds another's.
+- **Nothing is taken before it is final.** Until an action does something that
+  can't be taken back, the player can back out of it, whatever it is asking, and
+  what it costs shows as held rather than gone (see
+  [Backing out](#backing-out)).
 - **Nothing is missed for good.** A player watching can follow everything from
   the screen itself changing. Anyone who looked away finds everything that
   happened in the log, one press away.
@@ -215,7 +219,8 @@ from top to bottom, the rogue's name, ruled off; their health, a heart and a
 segment per point with the number (the danger colour at 2 or less, as on
 their frame); their gear, large; a pip per action, lit for each action left
 while they act and dimmed while anyone else does; and their status marks
-(hidden, each injury, Barlo), as on their frame. It divides the row, so it
+(hidden, each injury, Barlo), as on their frame. What an action still being built
+up to costs is marked there as held (see [What is held](#what-is-held)). It divides the row, so it
 must never read as one more card: it's the row's full height but narrower
 than a card (104px), with square corners, set into the band's glass like an
 inset rather than lying on it, and with no number at a corner, where every
@@ -443,7 +448,7 @@ device that was used last.
 | Mark a card of the opening hand, or unmark it | Click it; Enter on it | Tap it | A on it |
 | Replace the cards marked, or keep the hand | The Replace button (Enter while no card is under the cursor) | Replace button | A on the Replace button |
 | Roll a test | Enter, whatever is focused, or the Roll button | Roll button | A, or the Roll button |
-| Back out of a test you chose | Backspace, or the Back button | Back button | B, or the Back button |
+| Back out of an action, until it is final | Backspace, or the Back button | Back button | B, or the Back button |
 | Pass a window | The Pass button (Enter while it's focused) | Pass button | A on the Pass button |
 | Put a result away | The Done button, Enter or Backspace | Done button | A or B, or the Done button |
 | Move on from a step the rules played | The Continue button; Enter, pressed again and again to run through them | Continue button | A, pressed again and again to run through them; or the Continue button |
@@ -497,9 +502,10 @@ then" and "58%"). A partner's table shows the same (see [Odds](#odds)).
 Back never passes a window or skips a choice: passing is a button of its own, so
 it never happens by accident. While a window, test or choice waits, back only
 takes the cursor off the band, and rooms and cards open no menus. The one
-exception is a test the player chose to start on their turn, which they can back
-out of until they roll (see [rules.md](rules.md#skill-tests)): off the cards,
-back backs out of it, as the box's Back does. Up and down
+exception is an action the player is still building up to on their turn, which
+they can back out of whatever it is asking (see
+[rules.md](rules.md#backing-out)): off the cards, back backs out of it, as the
+box's Back does. Up and down
 (the d-pad) step through what can answer it, the "now" box's buttons and the
 things a choice rings on the map alike, and confirm picks the one highlighted;
 a card answer is reached along the band (Q and E, LB and RB). A pile's list
@@ -758,12 +764,8 @@ precedence:
   rolling: click a card that's lit up"; it has no boost buttons. A boost added
   shows as a small row: the card's art (or the rogue's token, for their own
   ability), its name and what it adds ("+1", "+1 damage", "+1 lock"), and the
-  sum and odds update. When the engine lets the player back out of the test
-  (one they chose to start, with nothing random or hidden come out since),
-  **Back** sits to the left of Roll: a plain button with its key, quieter than
-  Roll. It returns the game to the moment before the test was chosen, with
-  everything spent on it back. A teammate watching the test sees no Back: it's
-  the testing rogue's.
+  sum and odds update. **Back** sits to the left of Roll (see
+  [Backing out](#backing-out)).
 - **A window** shows what opened it on stage: the encounter card drawn, with
   its text; the dice of a roll, with the outcome as it stands, what it is
   short of and that a card can respond; the damage about to land; the move just
@@ -858,6 +860,40 @@ The engine says both: how much succeeds (`successChance`) and where a roll
 falls (`rollBand`), so the pin is in the filled part exactly when the roll
 succeeded.
 
+### Backing out
+
+Nothing the player clicks on their turn traps them. While an action is still
+being built up to (which room, which enemy, which stat, which cards, the roll),
+the box has **Back** at the left of its buttons, on every question alike: a plain
+button with its key, quieter than the main one. It returns the game, in one
+press, to the turn as it was before the action was chosen. The engine says when
+it is there (see [rules.md](rules.md#backing-out)): once a die is rolled, a card
+drawn or a room turned over, it is gone. A partner watching sees no Back: it's
+for whoever plays the acting rogue.
+
+### What is held
+
+Until then the action has cost nothing yet, and the screen says so. What it will
+cost is **held**: shown where it is, still the rogue's, with a mark of its own
+that never relies on colour.
+
+- **An action** is a pip that is a ring round a dot, between the full pip of one
+  left and the empty ring of one spent: on the plate, in the rogue's frame in the
+  round strip, over their token and at a partner's side of the table.
+- **Gear** keeps its number, with what is held beside it in a dashed tag:
+  **5** and **−1**.
+- **An item in play** used for it isn't dimmed. Its face has a dashed outline;
+  the use it spends is a ring round a dot, and the recharge mark has a dashed
+  ring if it will be exhausted.
+- **A card played for it**, the event itself or a boost, is on the box's stage or
+  in its boost's row, tagged **Held**. It isn't in the discard pile, its count or
+  its list.
+
+A dashed edge means held wherever a tag or an outline says it. When the roll, or
+whatever else makes the action final, comes, all of it is spent together: the
+card goes to the discard pile, the pip empties, the gear drops. Backed out of, it
+all comes back the same way. Every player sees the same.
+
 ### Choosing from a pile
 
 Cool Head shuffles cards of a discard pile back into their deck, and Holding
@@ -877,7 +913,9 @@ the rest are dimmed.
 - **Whose pile:** Cool Head asks "Whose discard pile?" first, answered with a
   rogue's button; then the list is that rogue's, whoever is on screen.
 - **The list is still the player's to close**, to look at the map: its Close,
-  back, or the pile itself. The question waits, the marks stay, and the pile
+  or the pile itself. The back key closes it too, except while the question can
+  be backed out of (Cool Head's): then the key is the box's Back, as on any
+  question, the list closes with the action, and its Close shows no key. The question waits, the marks stay, and the pile
   (the deck's Look tab, for the deck) is ringed: pressing it opens the list
   again. While the question waits, that is the list it opens, another rogue's
   included. Answering closes it.
@@ -1031,7 +1069,9 @@ and the damage; pressing it centres the map there, as Show on map does
 **Each player at their own pace.** Acknowledging is this screen's business,
 not the game's: the game itself never waits for it. With several players in a
 room, one player's Continue holds no one else up, and what the others do
-meanwhile joins the end of what this player has yet to see, in order.
+meanwhile joins the end of what this player has yet to see, in order. Nor
+does a player backing out take anything from the others: what a partner has yet
+to read stays until they have read it, and then they see the turn as it is now.
 
 ## Motion
 
@@ -1053,7 +1093,8 @@ with `data-motion` (a card by its uid, a rogue's deck, a piece, a room), and
 mark what is there only for the pointer (`data-transient`, a pile's "Scrap ·
 +2 gear" while a card is over it), which a held look leaves out; a new token
 or a new plate keeps its anchor and needs nothing else. A game shown
-afresh (rebuilt, undone, a debug change) cuts to it, with no motion.
+afresh (rebuilt, undone, a debug change) cuts to it, with no motion; one backed
+out of an action shows what was held coming back.
 
 Four rules cover every case:
 
@@ -1082,6 +1123,9 @@ Four rules cover every case:
 |---|---|---|
 | A card drawn | It leaves the deck as a back, turns over in flight and lands in its place; the deck's count drops as it leaves | This card came from your deck |
 | A card played or scrapped | It rises out of the hand and goes to the discard pile, or to the stage while the box resolves it; the count and the gear change as it lands | You spent it, and this is what it gave |
+| An action chosen that asks something first | Its card goes to the stage; the pip and the gear it costs are marked held at once | This is what it will cost, and you still have it |
+| What was held being spent | As the dice land: each card goes from the box to the discard pile, and each pip and number that changed starts large and settles | Now it's gone |
+| Backing out | Each card goes back to its place in hand, and each pip and number that was held grows back | You have it all again |
 | An item put into play | Across the plate to its place; the row parts for it | It's on the table now |
 | An opening hand replaced | The new cards come from the deck, the old go to it, the deck shakes | Which cards changed |
 | A rogue or an enemy moving | Its token is carried, lifted above the tokens it passes | It went there |
@@ -1602,7 +1646,7 @@ restart here: a new game is made from the title screen.
 `~` toggles a panel over everything. It sends the engine's debug commands (force
 the next dice, set the Alarm, set locks, place a rogue, give a card, give an
 injury, spawn an enemy, reveal a location) and adds undo (replay all but the last
-command, through the same path as backing out of a test), a restart with a chosen seed, and a copy of the command log.
+command, through the same path as backing out of an action), a restart with a chosen seed, and a copy of the command log.
 
 Its first line shows which build is running: "Build 143 · ec24ccc · 2026-12-21".
 The build number counts the commits leading up to the build, so a later build

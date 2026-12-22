@@ -135,7 +135,7 @@ export type ClientMessage =
   | { type: "name"; name: string }
   /** A command made against a log of `n` commands: it becomes command `n`. */
   | { type: "command"; epoch: number; n: number; command: Command; status: GameStatus }
-  /** Cut a log of `n` commands back to its first `keep`: an undo drops one, backing out of a test a few. */
+  /** Cut a log of `n` commands back to its first `keep`: an undo drops one, backing out of an action a few. */
   | { type: "undo"; epoch: number; n: number; keep: number; status: GameStatus }
   /** Replace the room's game with a new one, made against a log of `n` commands. */
   | { type: "newGame"; epoch: number; n: number; setup: GameSetup; status: GameStatus }

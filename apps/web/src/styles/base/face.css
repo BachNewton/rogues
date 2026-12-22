@@ -250,6 +250,16 @@
   background: var(--r-card-ink);
   border-color: var(--r-card-ink);
 }
+.r-face-pip[data-on="held"] {
+  border-color: var(--r-card-ink);
+  background: var(--r-pip-held);
+}
+/* About to be exhausted for the action being built up to. */
+.r-face-recharge[data-held="true"] {
+  border-radius: 50%;
+  outline: 1px dashed var(--r-card-ink);
+  outline-offset: 2px;
+}
 .r-face-recharge {
   display: inline-flex;
   font-size: 11px;

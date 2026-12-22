@@ -336,7 +336,12 @@ describe("a choice with one answer", () => {
       ["choice-one-enemy", "Attack which enemy?", "To choose, click an enemy on the map"],
       ["choice-one-card", "Encumbered: discard an item", "To choose, click a card that's lit up"],
     ] as const) {
-      expect(box(name).data, name).toMatchObject({ showing: "choice", title, hint, buttons: [] });
+      const { data } = box(name);
+      expect(data, name).toMatchObject({ showing: "choice", title, hint });
+      expect(
+        data.buttons.filter((b) => b.kind !== "back"),
+        name,
+      ).toEqual([]);
     }
   });
 
@@ -356,7 +361,10 @@ describe("a choice with one answer", () => {
   it("gives a rogue their button, though it is the only one", () => {
     const { data } = box("choice-one-rogue");
     expect(data).toMatchObject({ showing: "choice", title: "Treat whom?" });
-    expect(data.buttons).toMatchObject([{ who: { name: "Spider" }, focused: false }]);
+    expect(data.buttons).toMatchObject([
+      { who: { name: "Spider" }, focused: false },
+      { label: "Back" },
+    ]);
   });
 });
 
@@ -414,7 +422,7 @@ describe("the opening hands", () => {
   });
 });
 
-describe("backing out of a test", () => {
+describe("backing out of an action still being built up to", () => {
   it("is Back beside Roll, to its left and never the main button, on a test the rogue chose to start", () => {
     const { data, html } = box("test-boosted");
     expect(data.buttons.map((b) => b.kind)).toEqual(["roll", "back"]);
@@ -422,6 +430,51 @@ describe("backing out of a test", () => {
     // Drawn left to right: Back, then Roll at the box's corner.
     expect(buttons(html)[0]).toContain("Back");
     expect(buttons(html)[1]).toContain("Roll");
+  });
+
+  it("is Back on every choice the action asks: which room, which enemy, which stat, whom, which cards", () => {
+    for (const name of [
+      "choice-one-room",
+      "choice-one-enemy",
+      "choice-odds",
+      "choice",
+      "choice-buttons",
+      "choice-pile",
+    ]) {
+      const { data } = box(name);
+      expect(data.showing, name).toBe("choice");
+      expect(data.buttons.at(-1), name).toMatchObject({
+        kind: "back",
+        label: "Back",
+        primary: false,
+        hint: "Backspace",
+      });
+    }
+  });
+
+  it("isn't offered on a choice that something revealed, or the rules, led to", () => {
+    for (const name of ["choice-one-card", "choice-deck", "choice-after-result"]) {
+      expect(
+        box(name).data.buttons.filter((b) => b.kind === "back"),
+        name,
+      ).toEqual([]);
+    }
+  });
+
+  it("shows a partner what is held, with no Back", () => {
+    const { data, html } = box("test-held-not-yours");
+    expect(data.buttons).toEqual([]);
+    expect(html).toContain('aria-label="5 gear, 1 held"');
+    expect(html).toContain('aria-label="4 of 4 actions left, 1 held"');
+  });
+
+  it("marks the card played for it as held, and no card once it is spent", () => {
+    const { data, html } = box("test-held");
+    expect(data.stage).toMatchObject({ kind: "card", held: true });
+    expect(html).toContain('<span class="r-held">Held</span>');
+    expect(box("test-boosted").data.boosts).toMatchObject([{ held: true }]);
+    expect(box("falo-used").data.boosts).toMatchObject([{ held: true, art: "spycraft" }]);
+    expect(box("success").html).not.toContain("r-held");
   });
 
   it("isn't offered on a test the rogue didn't choose", () => {

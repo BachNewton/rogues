@@ -27,6 +27,7 @@ import {
   getCardDef,
   getRogueDef,
   getScenario,
+  type HeldCosts,
   locationText,
   type Option,
   onRevealText,
@@ -52,6 +53,7 @@ import {
   viewedRogue,
 } from "../game/describe.ts";
 import { describeEvent } from "../game/events.ts";
+import { isHeld, mayBackOut } from "../game/held.ts";
 import { type LastResult, resultIn } from "../game/lastResult.ts";
 import { effectLines } from "../game/log.ts";
 import { anchor } from "../game/motions.ts";
@@ -145,13 +147,15 @@ export interface BoostRow {
   mark: RogueBadge | null;
   label: string;
   value: string;
+  /** Its card could still go back to the hand: it is held, not spent. */
+  held: boolean;
 }
 
 /** What pressing one of the box's buttons does. */
 export type NowAction =
   | { kind: "entry"; entry: PanelEntry }
   | { kind: "done" }
-  /** Backs out of a test the player chose to start, before its roll. */
+  /** Backs out of the action the player is building up to. */
   | { kind: "back" }
   /** Moves on from a step the rules played on their own: the player has taken it in. */
   | { kind: "continue" }
@@ -192,8 +196,8 @@ export interface NowButton {
  * or what started a window with no card (damage, a move, a new round).
  */
 export type StagePiece =
-  /** A card; `uid` when it is a card in the game, not one only being read about. */
-  | { kind: "card"; defId: string; uid?: Uid }
+  /** A card; `uid` when it is a card in the game, not one only being read about; `held` when it was played for the action and could still go back to the hand. */
+  | { kind: "card"; defId: string; uid?: Uid; held?: boolean }
   | { kind: "rogue"; who: RogueBadge }
   | { kind: "location"; name: string; type: string }
   | { kind: "dice"; dice: [number, number] | null; rollKey: string }
@@ -262,7 +266,7 @@ function testNumbers(state: GameState, test: SkillTest, final?: TestResult): Tes
   };
 }
 
-function boostRows(state: GameState, test: SkillTest): BoostRow[] {
+function boostRows({ state, held }: Scene, test: SkillTest): BoostRow[] {
   return test.boosts
     .filter((b) => b.amount !== 0 || b.bonusDamage !== 0 || b.extraLocks !== 0)
     .map((b) => {
@@ -273,16 +277,30 @@ function boostRows(state: GameState, test: SkillTest): BoostRow[] {
           ? `${signed(b.extraLocks).replace(" ", "")} lock${b.extraLocks === 1 ? "" : "s"}`
           : null,
       ].filter(Boolean);
-      const card = b.card !== null ? state.cards[b.card] : undefined;
+      // A rogue's own ability shows the card discarded for it, while that is only held.
+      const uid = b.card ?? (b.rogueAbility ? discardedFor(held, test) : null);
+      const card = uid !== null ? state.cards[uid] : undefined;
       return {
-        uid: b.card,
+        uid,
         art: card?.defId ?? null,
         mark:
           b.card === null && b.rogueAbility ? rogueBadge(rogueById(state, b.rogueAbility)) : null,
         label: b.label,
         value: extras.join(" · "),
+        // The card the test came from is marked on stage.
+        held: uid !== null && !fromCard(test, uid) && isHeld(held, uid),
       };
     });
+}
+
+function fromCard({ source }: SkillTest, uid: Uid): boolean {
+  return source?.kind === "card" && source.card === uid;
+}
+
+/** The held card that is neither what started a test nor a boost to it: the one Falo discarded for his. */
+function discardedFor(held: HeldCosts | null, test: SkillTest): Uid | null {
+  const boosts = test.boosts.map((b) => b.card);
+  return held?.cards.find((uid) => !fromCard(test, uid) && !boosts.includes(uid)) ?? null;
 }
 
 function cardPiece(state: GameState, uid: Uid): StagePiece {
@@ -342,6 +360,13 @@ function promptStage(state: GameState, prompt: Prompt, test: SkillTest | null): 
       return { kind: "glyph", glyph: "move", big: null, danger: false };
   }
   return roguePiece(state, prompt.players[0] ?? state.activeRogue ?? "");
+}
+
+/** The stage, with its card marked while it is only held. */
+function heldStage({ held }: Scene, piece: StagePiece): StagePiece {
+  return piece.kind === "card" && piece.uid !== undefined && isHeld(held, piece.uid)
+    ? { ...piece, held: true }
+    : piece;
 }
 
 /** What a source is called, for a kicker. */
@@ -463,9 +488,9 @@ function optionLabel(option: Option, marked: readonly Uid[]): string {
 }
 
 /**
- * Back, beside Roll: backs out of a test the player chose to start, when the
- * engine allows it. It is never the default, so it is drawn to the left of
- * the rest, and its key is the back key.
+ * Back: backs out of the action the player is building up to, on every prompt
+ * it asks, whenever the engine allows it. It is never the default, so it is
+ * drawn to the left of the rest, and its key is the back key.
  */
 function backButton({ ui }: Scene): NowButton {
   return {
@@ -586,13 +611,13 @@ function promptNow(scene: Scene, prompt: Prompt): NowData {
   const shared = {
     ...NOTHING,
     label: prompt.message,
-    stage: promptStage(state, prompt, test),
+    stage: heldStage(scene, promptStage(state, prompt, test)),
     why: promptNote(state),
     hint: hintFor(prompt, ready, sheet, pileChoice(state)),
     // The default comes first and is drawn rightmost: Back, last, is at the left.
     buttons: [
       ...entryButtons(scene, viewed?.id ?? null),
-      ...(scene.canBackOut && prompt.kind === "test" ? [backButton(scene)] : []),
+      ...(mayBackOut(scene.held, scene.seats) ? [backButton(scene)] : []),
     ],
   };
   if (prompt.kind === "choice") {
@@ -613,7 +638,7 @@ function promptNow(scene: Scene, prompt: Prompt): NowData {
       kicker: testKicker(state, test),
       title: `Need ${numbers.target}`,
       test: numbers,
-      boosts: boostRows(state, test),
+      boosts: boostRows(scene, test),
     };
   }
   return { ...shared, showing: "window", ...windowHead(state, prompt) };
@@ -803,7 +828,7 @@ function stepNow(scene: Scene, step: StepShown): NowData {
         title: `Need ${numbers.target}`,
         summary: test.source ? sourceText(state, test.source) : null,
         test: numbers,
-        boosts: boostRows(state, test),
+        boosts: boostRows(scene, test),
         why: null,
         buttons: [],
       };
@@ -1123,6 +1148,7 @@ function Boosts({ boosts }: { boosts: BoostRow[] }) {
           {b.art !== null && <CardThumb defId={b.art} />}
           {b.mark && <RogueToken who={b.mark} size="thumb" />}
           <span className="r-boost-name">{b.label}</span>
+          {b.held && <span className="r-held">Held</span>}
           <span className="r-boost-value">{b.value}</span>
         </div>
       ))}
@@ -1149,8 +1175,9 @@ function Stage({ piece, partners = false }: { piece: StagePiece; partners?: bool
       // The card small; its details card, large, while it's hovered or focused.
       return (
         // biome-ignore lint/a11y/noNoninteractiveTabindex: focus shows its details card, as hovering does
-        <span className="r-now-card" tabIndex={0} {...marks}>
+        <span className="r-now-card" data-held={piece.held ?? false} tabIndex={0} {...marks}>
           <CardFace defId={piece.defId} size="hand" />
+          {piece.held && <span className="r-held">Held</span>}
         </span>
       );
     }

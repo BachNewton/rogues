@@ -2,6 +2,7 @@
 import {
   type GameState,
   getCardDef,
+  type HeldCosts,
   type Option,
   type RogueId,
   type RogueState,
@@ -9,6 +10,7 @@ import {
   zoneOf,
 } from "@rogues/engine";
 import { stateOfCard } from "../game/cardStatus.ts";
+import { mayBackOut } from "../game/held.ts";
 import { cardOptions, cellOptions, scrapOption } from "../game/options.ts";
 import type { Cursor, DropZone, Menu, PileName } from "./store.ts";
 
@@ -120,6 +122,14 @@ export function pileChoice(state: GameState): PileChoice | null {
     return { rogue: zone.rogue, pile: zone.kind, max };
   }
   return null;
+}
+
+/** Whether the list open is where an action this player is building up to asks for cards: the back key backs out of the action then. */
+export function pileAnswersHeld(
+  { state, held, seats }: { state: GameState; held: HeldCosts | null; seats: readonly RogueId[] },
+  open: PileName | null,
+): boolean {
+  return open !== null && pileChoice(state)?.pile === open && mayBackOut(held, seats);
 }
 
 /** Whether a card can be marked, or its mark taken off: a mark past the most the answer takes can't be added. */

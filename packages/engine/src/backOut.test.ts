@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backOut } from "./backOut.ts";
+import { backOut, heldCosts } from "./backOut.ts";
 import { deckOf } from "./engine/zones.ts";
 import { Game } from "./game.ts";
 import {
@@ -12,7 +12,7 @@ import {
   rogue,
   roll,
 } from "./testing.ts";
-import type { GameState, RogueId } from "./types.ts";
+import type { GameState, Prompt, RogueId, RogueState } from "./types.ts";
 
 /** Plays one card from a rogue's hand onto their table (an item), by def id, and returns its uid. */
 function playItem(game: Game, who: RogueId, defId: string): number {
@@ -22,17 +22,52 @@ function playItem(game: Game, who: RogueId, defId: string): number {
   return uid;
 }
 
+/** The card and item costs of `rogue` that differ between two moments, as `heldCosts` words them. */
+function costsBetween(before: GameState, now: GameState, who: RogueId) {
+  const [was, is] = [before, now].map((state) => {
+    const found = state.rogues.find((r) => r.id === who);
+    if (!found) throw new Error(`No rogue ${who}`);
+    return found;
+  }) as [RogueState, RogueState];
+  return {
+    rogue: who,
+    since: before.log.length,
+    actions: was.actionsLeft - is.actionsLeft,
+    gear: was.gear - is.gear,
+    items: was.inPlay.flatMap((item) => {
+      const after = is.inPlay.find((c) => c.uid === item.uid);
+      const uses = (item.usesLeft ?? 0) - (after?.usesLeft ?? 0);
+      const exhausts = after?.exhausted !== item.exhausted;
+      return uses > 0 || exhausts ? [{ card: item.uid, uses, exhausts }] : [];
+    }),
+    cards: was.hand.filter((uid) => !is.hand.includes(uid)),
+  };
+}
+
 /**
- * Checks that the pending test can be backed out of by `who`, dropping
- * `commands`, and that doing so leaves the game exactly as `before`. Returns
- * the game backed out to.
+ * Checks that the pending prompt can be backed out of by `who`, dropping
+ * `commands`, that doing so leaves the game exactly as `before`, and that what
+ * it says is held is what comes back. Returns the game backed out to.
  */
-function backsOutTo(game: Game, before: GameState, who: RogueId, commands: number): Game {
-  expect(pending(game).kind).toBe("test");
+function backsOutTo(
+  game: Game,
+  before: GameState,
+  who: RogueId,
+  commands: number,
+  kind: Prompt["kind"] = "test",
+): Game {
+  expect(pending(game).kind).toBe(kind);
   expect(backOut(game)).toEqual({ rogue: who, commands });
   const back = Game.replay(game.setup, game.commands.slice(0, -commands));
   expect(back.state).toEqual(before);
+  expect(heldCosts(game)).toEqual(costsBetween(before, game.state, who));
   return back;
+}
+
+/** Checks that the pending prompt can't be backed out of, and that nothing is held for it. */
+function isFinal(game: Game): void {
+  expect(backOut(game)).toBeNull();
+  expect(heldCosts(game)).toBeNull();
 }
 
 describe("backing out of a test", () => {
@@ -229,17 +264,174 @@ describe("backing out of a test", () => {
   });
 });
 
+describe("backing out of a choice that comes before the action", () => {
+  it("which room (Lockpicks): the action and the use come back", () => {
+    const game = newGame();
+    const lockpicks = playItem(game, "spider", "lockpicks");
+    const before = game.snapshot();
+    game.choose("spider", `ability:${lockpicks}:pick`);
+    expect(pending(game).message).toBe("Pick a lock where?");
+    expect(heldCosts(game)).toMatchObject({
+      actions: 1,
+      gear: 0,
+      items: [{ card: lockpicks, uses: 1, exhausts: false }],
+      cards: [],
+    });
+    backsOutTo(game, before, "spider", 1, "choice");
+  });
+
+  it("which enemy (Chokehold): the action, the gear and the card come back", () => {
+    const game = newGame();
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    game.debug({ op: "giveCard", rogue: "spider", defId: "chokehold" });
+    const chokehold = inHand(game, "spider", "chokehold");
+    const before = game.snapshot();
+    game.choose("spider", `play:${chokehold}`);
+    expect(pending(game).message).toBe("Attack which enemy?");
+    // Spider's first event each round costs 1 less.
+    expect(heldCosts(game)).toMatchObject({ actions: 1, gear: 1, items: [], cards: [chokehold] });
+    backsOutTo(game, before, "spider", 1, "choice");
+  });
+
+  it("which stat (Barlo's Cell)", () => {
+    const game = newGame();
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "A1" });
+    game.debug({ op: "reveal", cell: "A1" });
+    const before = game.snapshot();
+    game.choose("spider", "location:convince");
+    expect(pending(game).message).toBe("Convince Barlo with…");
+    backsOutTo(game, before, "spider", 1, "choice");
+  });
+
+  it("whose pile, then which cards (Cool Head): one press, from either", () => {
+    const game = newGame();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "cool-head" });
+    game.debug({ op: "giveCard", rogue: "spider", defId: "shiv" });
+    game.choose("spider", `scrap:${inHand(game, "spider", "shiv")}`);
+    const coolHead = inHand(game, "spider", "cool-head");
+    const before = game.snapshot();
+    game.choose("spider", `play:${coolHead}`);
+    expect(pending(game).message).toBe("Whose discard pile?");
+    backsOutTo(game, before, "spider", 1, "choice");
+    game.choose("spider", "choice:spider");
+    expect(pending(game).options[0]?.pick).toHaveLength(1);
+    expect(heldCosts(game)?.cards).toEqual([coolHead]);
+    const back = backsOutTo(game, before, "spider", 2, "choice");
+    expect(rogue(back, "spider").removed).toEqual([]);
+  });
+
+  it("where to move (Quick), and who draws (Plans within Plans): neither has happened yet", () => {
+    const quick = newGame();
+    quick.debug({ op: "giveCard", rogue: "spider", defId: "quick" });
+    quick.debug({ op: "setLocks", cell: "B1", locks: 0 });
+    const beforeQuick = quick.snapshot();
+    quick.choose("spider", `play:${inHand(quick, "spider", "quick")}`);
+    backsOutTo(quick, beforeQuick, "spider", 1, "choice");
+
+    const plans = newGame();
+    plans.debug({ op: "giveCard", rogue: "spider", defId: "plans-within-plans" });
+    const beforePlans = plans.snapshot();
+    plans.choose("spider", `play:${inHand(plans, "spider", "plans-within-plans")}`);
+    backsOutTo(plans, beforePlans, "spider", 1, "choice");
+  });
+
+  it("which gear pays (Barlo): his gear and his exhausting come back, with no action spent", () => {
+    const game = newGame();
+    const barlo = playItem(game, "spider", "barlo");
+    const before = game.snapshot();
+    game.choose("spider", `ability:${barlo}:pick`);
+    expect(heldCosts(game)).toMatchObject({
+      actions: 0,
+      gear: 1,
+      items: [{ card: barlo, uses: 0, exhausts: true }],
+    });
+    backsOutTo(game, before, "spider", 1, "choice");
+  });
+
+  it("which card to discard for a boost (Falo): back to the turn, past the test", () => {
+    const game = newGame({ rogues: ["falo", "zara"] });
+    const before = game.snapshot();
+    game.choose("falo", "pickLock:B1");
+    game.choose("falo", "rogueAbility:falo");
+    backsOutTo(game, before, "falo", 2, "choice");
+  });
+});
+
 describe("no backing out of", () => {
+  it("a card put into play, a scrap, a draw or a move: each is final at once", () => {
+    const item = newGame();
+    playItem(item, "spider", "shiv");
+    isFinal(item);
+
+    const scrap = newGame();
+    scrap.choose("spider", `scrap:${rogue(scrap, "spider").hand[0]}`);
+    isFinal(scrap);
+
+    const draw = newGame();
+    draw.choose("spider", "draw");
+    isFinal(draw);
+
+    const move = newGame();
+    playItem(move, "spider", "silent-boots");
+    move.debug({ op: "placeRogue", rogue: "spider", cell: "A2" });
+    move.debug({ op: "setLocks", cell: "A1", locks: 0 });
+    move.debug({ op: "reveal", cell: "A1" });
+    move.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "A1" });
+    move.choose("spider", "move:A1");
+    expect(pending(move).kind).toBe("window");
+    isFinal(move);
+  });
+
+  it("a choice after a roll (Spycraft's locks)", () => {
+    const game = newGame();
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    game.debug({ op: "giveCard", rogue: "spider", defId: "spycraft" });
+    game.debug({ op: "forceDice", values: [6, 6] });
+    game.choose("spider", `play:${inHand(game, "spider", "spycraft")}`);
+    onlyAnswer(game);
+    roll(game);
+    passWindows(game);
+    expect(pending(game).message).toBe("Remove two locks where?");
+    isFinal(game);
+  });
+
+  it("a choice after the action took effect with no roll (Lydia's move, once Smash took the last lock)", () => {
+    const game = newGame({ rogues: ["lydia", "spider"] });
+    game.debug({ op: "setLocks", cell: "B1", locks: 0 });
+    game.debug({ op: "setLocks", cell: "B2", locks: 2 });
+    game.debug({ op: "setGear", rogue: "lydia", value: 9 });
+    game.debug({ op: "giveCard", rogue: "lydia", defId: "smash-in-the-door" });
+    game.choose("lydia", `play:${inHand(game, "lydia", "smash-in-the-door")}`);
+    expect(backOut(game)).toEqual({ rogue: "lydia", commands: 1 });
+    game.choose("lydia", "choice:B2");
+    expect(pending(game).kind).toBe("choice");
+    isFinal(game);
+  });
+
+  it("a test another rogue has answered since it was chosen", () => {
+    const game = newGame();
+    game.choose("spider", "pickLock:B1");
+    // No card lets a partner answer before the roll yet, so the mark is written as one would be.
+    const last = game.marks.at(-1) as (typeof game.marks)[number];
+    game.marks.push({
+      log: game.state.log.length,
+      rng: last.rng,
+      prompt: "test",
+      option: { id: "play:0", player: "lydia", kind: "play", label: "Play" },
+    });
+    isFinal(game);
+  });
+
   it("a test after its roll", () => {
     const game = newGame();
     game.debug({ op: "forceDice", values: [6, 5] });
     game.choose("spider", "pickLock:B1");
     roll(game);
-    expect(backOut(game)).toBeNull();
+    isFinal(game);
   });
 
   it("the turn prompt itself, with no test waiting", () => {
-    expect(backOut(newGame())).toBeNull();
+    isFinal(newGame());
   });
 
   it("a test set off by entering a room (Trapped Hallway)", () => {
@@ -249,7 +441,7 @@ describe("no backing out of", () => {
     game.debug({ op: "reveal", cell: "B2" });
     game.choose("spider", "move:B2");
     expect(pending(game).trigger).toMatchObject({ test: { label: "Trapped Hallway" } });
-    expect(backOut(game)).toBeNull();
+    isFinal(game);
   });
 
   it("an encounter card's test", () => {
@@ -259,7 +451,7 @@ describe("no backing out of", () => {
     // Raise the Alarm's test waits for its roll in the threat phase.
     expect(game.state.phase).toBe("threat");
     expect(pending(game).trigger).toMatchObject({ test: { label: "Raise the Alarm" } });
-    expect(backOut(game)).toBeNull();
+    isFinal(game);
   });
 
   it("Sprained Ankle's test at the end of the turn", () => {
@@ -267,21 +459,21 @@ describe("no backing out of", () => {
     game.debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" });
     game.choose("spider", "endTurn");
     expect(pending(game).trigger).toMatchObject({ test: { label: "Sprained Ankle" } });
-    expect(backOut(game)).toBeNull();
+    isFinal(game);
   });
 
   it("a test with a debug change since it was chosen", () => {
     const game = newGame();
     game.choose("spider", "pickLock:B1");
     game.debug({ op: "setGear", rogue: "spider", value: 9 });
-    expect(backOut(game)).toBeNull();
+    isFinal(game);
   });
 
   it("a test after something hidden came out, or a random draw, since it was chosen", () => {
     const shuffled = newGame();
     shuffled.choose("spider", "pickLock:B1");
     shuffled.state.log.push({ type: "shuffled", zone: deckOf("spider") });
-    expect(backOut(shuffled)).toBeNull();
+    isFinal(shuffled);
 
     const drawn = newGame();
     drawn.choose("spider", "pickLock:B1");
@@ -292,11 +484,11 @@ describe("no backing out of", () => {
       from: deckOf("spider"),
       to: { kind: "hand", rogue: "spider" },
     });
-    expect(backOut(drawn)).toBeNull();
+    isFinal(drawn);
 
     const random = newGame();
     random.choose("spider", "pickLock:B1");
     random.state.rng += 1;
-    expect(backOut(random)).toBeNull();
+    isFinal(random);
   });
 });

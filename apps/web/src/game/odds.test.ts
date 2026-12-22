@@ -90,6 +90,7 @@ describe("an answer's odds", () => {
     expect(now("choice-odds")).toEqual([
       ["Will", "42%"],
       ["Might", "58%"],
+      ["Back", null],
     ]);
     expect(now("pass-odds")).toEqual([["Pass", "8%"]]);
     expect(now("after-roll")[0]).toEqual(["Pass", null]);

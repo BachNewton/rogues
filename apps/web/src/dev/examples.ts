@@ -16,13 +16,14 @@ import {
   Game,
   type GameSetup,
   type GameState,
+  heldCosts,
   type Option,
   optionPreviews,
   type RogueId,
 } from "@rogues/engine";
 import type { LastResult } from "../game/lastResult.ts";
+import { offeredTo } from "../game/options.ts";
 import { playback, type StepKind, stepHolds, stepKind, stepTime } from "../game/steps.ts";
-import { backOutFor } from "../game/store.ts";
 import { dropZonesFor } from "../ui/menuModel.ts";
 import type { DropZone } from "../ui/store.ts";
 import { detailsKey } from "../view/detailsKey.ts";
@@ -113,7 +114,7 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
   return {
     game,
     scene: {
-      state,
+      state: offeredTo(state, seats),
       step: shown
         ? { n: 1, events: shown.events, hold: stepHolds(shown.events), ms: stepTime(shown.events) }
         : null,
@@ -122,7 +123,7 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
       seats,
       online: online ? { players: online.players } : null,
       ...(example.attention ? { attention: example.attention } : {}),
-      canBackOut: backOutFor(game, seats) !== null,
+      held: shown ? null : heldCosts(game),
       previews: shown ? () => null : optionPreviews(game),
     },
   };
@@ -396,6 +397,15 @@ const COOL_HEAD: Step[] = [
   ),
   ...give("spider", "cool-head"),
   play("spider", "cool-head"),
+  onlyAnswer,
+];
+
+/** Chokehold played on the one guard here: an action, its gear and the card itself are held at its roll. */
+const CHOKEHOLD_WAITING: Step[] = [
+  debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+  ...give("spider", "chokehold"),
+  debug({ op: "setGear", rogue: "spider", value: 5 }),
+  play("spider", "chokehold"),
   onlyAnswer,
 ];
 
@@ -1226,6 +1236,20 @@ const NOW: Example[] = [
     steps: [choose("spider", "pickLock:B1")],
   },
   {
+    name: "test-held",
+    about: "Chokehold waits for its roll: its card is held, on stage and not in the discard pile",
+    setup: quiet(),
+    steps: CHOKEHOLD_WAITING,
+  },
+  {
+    name: "test-held-not-yours",
+    about:
+      "The same on a partner's screen: what it holds shows at their side of the table, with no Back",
+    setup: quiet(),
+    steps: CHOKEHOLD_WAITING,
+    online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
+  },
+  {
     name: "test-room-own",
     about: "A room's own test, named after the room: Trapped Hallway on entering it",
     setup: quiet(),
@@ -1728,6 +1752,25 @@ const BAND: Example[] = [
     about: "Falo's ability among his cards in play, lit: it can boost his test",
     setup: quiet({ rogues: ["falo", "spider"] }),
     steps: [choose("falo", "pickLock:B1")],
+  },
+  {
+    name: "held",
+    about: "Chokehold waits for its roll: an action and its gear are held, not spent",
+    setup: quiet(),
+    steps: CHOKEHOLD_WAITING,
+  },
+  {
+    name: "held-spent",
+    about:
+      "The same once it is rolled: the action and the gear are spent, and the card is discarded",
+    setup: quiet(),
+    steps: [...CHOKEHOLD_WAITING, debug({ op: "forceDice", values: [5, 4] }), roll],
+  },
+  {
+    name: "held-item",
+    about: "Lockpicks asks which lock: an action and one of its uses are held",
+    setup: quiet(),
+    steps: LOCKPICKS_WHERE,
   },
   {
     name: "odds-boosts",

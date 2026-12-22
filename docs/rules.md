@@ -149,22 +149,38 @@ Location cards can also grant actions ("As an action, …").
 - The testing rogue rolls when they're ready: before the roll they may add any
   boosts they have (Skillful, Finesse, Brute Force, Good Luck Charm, Falo's
   ability), one after another, then roll.
-- **Rolling is the commitment.** Until the roll, a rogue who chose to start a
-  test on their turn may back out of it: the game returns to the moment before
-  they chose it, and everything spent on it comes back (the action, an item's
-  use or exhaust, the card played and its gear, and any boosts added). This
-  covers any test the rogue started by their own choice: Attack, Pick a lock,
-  Hide, an item's ability (Shiv, Crowbar, Lockpicks, Stolen Uniform), an Action
-  card's test (Chokehold, Spycraft, They Went That Way) and a location's action
-  (Barlo's Cell, Holding Cells). It doesn't cover a test the rogue didn't choose
-  (an encounter card, Trapped Hallway on entering, Sprained Ankle at the end of
-  the turn), nor one where anything random or hidden came out after the choice
-  (a die rolled, a card drawn, a deck shuffled, a location revealed).
+- **Rolling is the commitment**, for a test the rogue chose: until the roll they
+  may back out of it (see [Backing out](#backing-out)).
+- Double 1s is an automatic failure; double 6s is an automatic success.
+- Some effects care about the margin ("if you fail by 3 or more").
+
+## Backing out
+
+A rogue commits to an action when they do something that can't be taken back:
+put a card into play, move, draw, or anything that brings out something random or
+hidden (a die rolled, a card drawn, a deck shuffled, a location revealed, an
+encounter). Those are final at once. Until then, an action that asks something
+first is still being built up to, and the rogue may back out of it.
+
+- **What it covers:** on their own turn, whatever follows the rogue's own choice:
+  which room ("Pick a lock where?"), which enemy, which stat (Barlo's Cell), whom
+  (First Aid), which cards of a pile (Cool Head), and the test waiting for its
+  roll. It covers the basic actions (Attack, Pick a lock, Hide), an item's
+  ability, an Action card and a location's action alike.
+- **Backing out goes all the way back**, from any of its questions: to the moment
+  before the rogue chose the action, with everything it cost given back.
+- **What it costs is held, not spent**, until the rogue can no longer back out:
+  the action, the gear, an item's use or exhaust, the card played for it, and any
+  boosts added. A card that is held isn't in the discard pile yet.
+- **What it doesn't cover:** a test or a choice the rogue didn't bring on
+  themselves (an encounter card, Trapped Hallway on entering, Sprained Ankle at
+  the end of the turn), one that follows something revealed (what to take in
+  Holding Cells, once its deal succeeded), and anything outside their turn. Once
+  another rogue has answered something since, it is final too: nobody takes back
+  what someone else has done.
 - Silent Boots' test is chosen after a move, so backing out of it returns to
   the moment after the move: the move stands, and the rogue can carry on
   without hiding.
-- Double 1s is an automatic failure; double 6s is an automatic success.
-- Some effects care about the margin ("if you fail by 3 or more").
 
 ## Hiding
 
@@ -261,9 +277,10 @@ designer's confirmation.
   stays open until each has passed since the last card was played, or until a
   card settles it: once Dodge prevents the damage or Not Today cancels the
   encounter card, nobody is asked again about it.
-- **Backing out of a test** (see Skill tests) refunds the boosts added before
-  the roll too, and covers card tests and location actions, not only the basic
-  actions. Tests the rogue didn't choose to start are excluded. Is that the rule
+- **Backing out** (see [Backing out](#backing-out)) covers every question an
+  action asks before it takes effect, card tests and location actions as well as
+  the basic actions, and gives back the boosts added before the roll. Tests and
+  choices the rogue didn't bring on themselves are excluded. Is that the rule
   you want?
 - **Silent Boots:** backing out of its test leaves the move it followed in place.
 - **Before the roll**, the moment belongs to the testing rogue: once they roll,

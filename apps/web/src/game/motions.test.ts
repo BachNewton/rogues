@@ -3,7 +3,7 @@
  * planned from what was logged in between. Playing them on the page is
  * `view/Motion.tsx`'s.
  */
-import type { Game, Uid } from "@rogues/engine";
+import { type Game, heldCosts, type Uid } from "@rogues/engine";
 import { describe, expect, it } from "vitest";
 import {
   endTurn,
@@ -11,7 +11,16 @@ import {
   pending,
   type TestSetup,
 } from "../../../../packages/engine/src/testing.ts";
-import { anchor, MOTION_MS, type Motion, type Plan, plan, planMs, REST_MS } from "./motions.ts";
+import {
+  anchor,
+  MOTION_MS,
+  type Motion,
+  type Plan,
+  plan,
+  planBack,
+  planMs,
+  REST_MS,
+} from "./motions.ts";
 
 function recorded(setup: TestSetup = {}): Game {
   const game = newGame(setup);
@@ -22,8 +31,9 @@ function recorded(setup: TestSetup = {}): Game {
 /** Plans what a few commands logged, as the screen would see it from before them. */
 function planned(game: Game, act: () => void): Plan {
   const from = game.state.log.length;
+  const was = heldCosts(game);
   act();
-  return plan(game.state.log.slice(from), game.state);
+  return plan(game.state.log.slice(from), game.state, { was, now: heldCosts(game) });
 }
 
 /** Each beat as the kinds of its motions. */
@@ -119,6 +129,79 @@ describe("a card", () => {
   });
 });
 
+describe("what an action being built up to costs", () => {
+  /** Chokehold in Spider's hand, with a guard to use it on: an action, its gear and the card. */
+  function chokehold(): { game: Game; uid: Uid } {
+    const game = recorded();
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    game.debug({ op: "giveCard", rogue: "spider", defId: "chokehold" });
+    game.debug({ op: "setGear", rogue: "spider", value: 5 });
+    return { game, uid: inHand(game, "spider", "chokehold") };
+  }
+  const answer = (game: Game) => {
+    const [first] = pending(game).options;
+    if (!first) throw new Error("No answer");
+    game.choose("spider", first.id);
+  };
+
+  it("is held as it is chosen: the card goes to the box and not to its pile, and the gear is marked at once", () => {
+    const { game, uid } = chokehold();
+    const p = planned(game, () => playCard(game, "spider", uid));
+    expect(p.beats.flatMap((b) => b.motions)).toMatchObject([
+      { kind: "card", card: uid, from: anchor.hand("spider"), to: anchor.stage },
+    ]);
+    expect(p.holds).toEqual([]);
+  });
+
+  it("stays held while it asks more: answering which enemy spends nothing", () => {
+    const { game, uid } = chokehold();
+    playCard(game, "spider", uid);
+    const p = planned(game, () => answer(game));
+    expect(pending(game).kind).toBe("test");
+    expect(p.beats).toEqual([]);
+  });
+
+  it("is spent as the dice land: the card goes to its pile, the action and the gear go", () => {
+    const { game, uid } = chokehold();
+    playCard(game, "spider", uid);
+    answer(game);
+    const p = planned(game, () => game.choose("spider", "roll"));
+    const [spend, dice] = p.beats;
+    expect(spend?.motions).toEqual([
+      {
+        kind: "card",
+        card: uid,
+        from: anchor.stage,
+        to: anchor.discard("spider"),
+        back: { from: false, to: false },
+        leaves: true,
+      },
+      { kind: "tally", what: anchor.actions("spider"), spent: true },
+      { kind: "tally", what: anchor.gear("spider"), spent: true },
+    ]);
+    expect(dice).toMatchObject({ motions: [{ kind: "dice" }], at: spend?.at });
+    expect(p.holds).toContainEqual({ anchor: anchor.discard("spider"), beat: 0, at: "end" });
+  });
+
+  it("comes back when it is backed out of: the card to the hand, the rest where it shows", () => {
+    const { game, uid } = chokehold();
+    playCard(game, "spider", uid);
+    const held = heldCosts(game);
+    if (!held) throw new Error("Nothing held");
+    const { beats, holds } = planBack(held);
+    expect(holds).toEqual([]);
+    expect(beats).toMatchObject([
+      {
+        motions: [
+          { kind: "card", card: uid, from: anchor.stage, to: anchor.hand("spider") },
+          { kind: "tally", what: anchor.actions("spider"), spent: false },
+          { kind: "tally", what: anchor.gear("spider"), spent: false },
+        ],
+      },
+    ]);
+  });
+});
+
 describe("pieces on the map", () => {
   it("a rogue moving into a room that turns over walks in, the room turns, then what its On Reveal brought arrives", () => {
     // Patrol Route, which brings in an Imperial Guard, lies face down at C2.
@@ -155,7 +238,8 @@ describe("pieces on the map", () => {
     game.choose("spider", "roll");
     attack();
     const p = planned(game, () => game.choose("spider", "roll"));
-    expect(kinds(p).flat()).toEqual(["dice", "outcome", "leave"]);
+    // The action goes as the dice land.
+    expect(kinds(p).flat()).toEqual(["tally", "dice", "outcome", "leave"]);
     expect(only(p, "leave")).toEqual([{ kind: "leave", piece: anchor.enemy(enemy), fall: true }]);
     const leaving = kinds(p).findIndex((beat) => beat.includes("leave"));
     expect(p.holds).toContainEqual({ anchor: anchor.enemy(enemy), beat: leaving, at: "start" });
@@ -165,9 +249,10 @@ describe("pieces on the map", () => {
     const game = recorded();
     game.choose("spider", "pickLock:B1");
     const p = planned(game, () => game.choose("spider", "roll"));
-    expect(kinds(p).slice(0, 2)).toEqual([["dice"], ["outcome"]]);
-    expect(p.beats[1]?.at).toBe(MOTION_MS.dice);
-    expect(p.holds).toContainEqual({ anchor: anchor.outcome, beat: 1, at: "start" });
+    // What the action held goes with the dice, and holds up neither them nor the outcome.
+    expect(kinds(p).slice(0, 3)).toEqual([["tally"], ["dice"], ["outcome"]]);
+    expect(p.beats.slice(0, 3).map((beat) => beat.at)).toEqual([0, 0, MOTION_MS.dice]);
+    expect(p.holds).toContainEqual({ anchor: anchor.outcome, beat: 2, at: "start" });
   });
 
   it("a card that changes a roll lands, then the bar's filled part grows, then the outcome changes and what it did is told", () => {

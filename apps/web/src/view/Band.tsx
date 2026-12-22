@@ -22,6 +22,7 @@ import {
 import type { Attention } from "@rogues/server/protocol";
 import cardBackUrl from "../assets/branding/card-back.svg";
 import { reasonLine, stateOfCard, statesByCard } from "../game/cardStatus.ts";
+import { type HeldItem, heldItem } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { type Odds, oddsOf } from "../game/odds.ts";
 import { choiceFor, directOption, markOption, sheetOption } from "../ui/menuModel.ts";
@@ -29,7 +30,16 @@ import { CardFace, type Refusal, RefusalNote } from "./Card.tsx";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph } from "./Glyph.tsx";
 import { OddsMark } from "./Odds.tsx";
-import { ACTIONS, LOW_HEALTH, Marks, type PartyMember, partyData } from "./Party.tsx";
+import {
+  ActionPips,
+  actionWords,
+  GearCount,
+  gearWords,
+  LOW_HEALTH,
+  Marks,
+  type PartyMember,
+  partyData,
+} from "./Party.tsx";
 import { type PilesData, PilesView, pilesData } from "./Pile.tsx";
 import { type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import { type DropState, dropState, type Scene } from "./scene.ts";
@@ -72,6 +82,8 @@ export interface HandCard extends CardLook {
 export interface InPlayCard extends CardLook {
   usesLeft: number | null;
   exhausted: boolean;
+  /** What of it is held for the action being built up to; null when it isn't used for it. */
+  held: HeldItem | null;
 }
 
 /** A rogue's own ability that can be used in play (Falo's), as a card in the first place among their cards in play. */
@@ -130,7 +142,9 @@ function noteFor(card: CardState | undefined, detail: boolean): string | null {
  * blocked cards (and every card in detail mode); for a card of an opening
  * hand, whether it's marked to be replaced.
  */
-export function cardNote({ state, ui }: Scene, uid: Uid): string | null {
+export function cardNote({ state, ui, held }: Scene, uid: Uid): string | null {
+  // What it is being used for now is why it can't be used again.
+  if (heldItem(held, uid)) return null;
   if (markOption(state, uid) !== null) return ui.marked.includes(uid) ? MARKED : null;
   return noteFor(stateOfCard(state, uid) ?? undefined, ui.detailMode);
 }
@@ -207,6 +221,7 @@ export function rowData(scene: Scene, rogue: RogueState, lifted: Uid | null = nu
       ...cardLook(scene, states, item.uid, "table", i),
       usesLeft: item.usesLeft,
       exhausted: item.exhausted,
+      held: heldItem(scene.held, item.uid),
     })),
     hand: rogue.hand.map((uid, i) => ({
       ...cardLook(scene, states, uid, "hand", i),
@@ -355,7 +370,8 @@ export function RowView({
               data-motion={motion(anchor.card(card.uid))}
               data-size="hand"
               data-state={card.state}
-              data-exhausted={card.exhausted}
+              data-exhausted={card.exhausted && !card.held?.exhausts}
+              data-held={card.held !== null}
               data-selected={card.selected}
               data-cursor={card.cursor}
               aria-label={card.name}
@@ -503,8 +519,8 @@ function PlateView({ m, anchored }: { m: PartyMember; anchored: boolean }) {
       data-motion={motion(anchor.plate(m.id))}
       data-low={m.health <= LOW_HEALTH}
       data-acting={acting}
-      aria-label={`${m.name}: ${m.health} of ${m.maxHealth} health, ${m.gear} gear${
-        acting ? `, ${m.actionsLeft} of ${ACTIONS} actions left` : ""
+      aria-label={`${m.name}: ${m.health} of ${m.maxHealth} health, ${gearWords(m)}${
+        acting ? `, ${actionWords(m)}` : ""
       }`}
     >
       <span className="r-plate-name">{m.name}</span>
@@ -522,13 +538,14 @@ function PlateView({ m, anchored }: { m: PartyMember; anchored: boolean }) {
       </span>
       <span className="r-plate-gear" data-motion={motion(anchor.gear(m.id))}>
         <Glyph name="gear" />
-        <b>{m.gear}</b>
+        <GearCount gear={m.gear} held={m.held.gear} />
       </span>
-      <span className="r-plate-pips">
-        {Array.from({ length: ACTIONS }, (_, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: pips are positional
-          <span key={i} className="r-plate-pip" data-on={acting && i < m.actionsLeft} />
-        ))}
+      <span className="r-plate-pips" data-motion={motion(anchor.actions(m.id))}>
+        <ActionPips
+          className="r-plate-pip"
+          left={acting ? m.actionsLeft : 0}
+          held={m.held.actions}
+        />
       </span>
       <span className="r-plate-marks">
         <Marks m={m} />

@@ -7,8 +7,10 @@
  * card); plus "thumb", the art alone, for a boost's row in the "now"
  * box.
  */
-import { type CardDef, getCardDef, type InPlayCard } from "@rogues/engine";
+import { type CardDef, getCardDef, type InPlayCard, type Uid } from "@rogues/engine";
 import { CLASS_NAMES } from "../game/describe.ts";
+import { type HeldItem, markAt } from "../game/held.ts";
+import { anchor } from "../game/motions.ts";
 import type { Odds } from "../game/odds.ts";
 import { cardIcon } from "./cardArt.ts";
 import { Glyph } from "./Glyph.tsx";
@@ -87,11 +89,11 @@ function Art({ def }: { def: CardDef }) {
   );
 }
 
-function Uses({ left, of }: { left: number; of: number }) {
+function Uses({ left, held, of }: { left: number; held: number; of: number }) {
   return (
     <span className="r-face-uses">
-      {Array.from({ length: Math.max(left, of) }, (_, n) => n).map((i) => (
-        <span key={i} className="r-face-pip" data-on={i < left} />
+      {Array.from({ length: Math.max(left + held, of) }, (_, n) => n).map((i) => (
+        <span key={i} className="r-face-pip" data-on={markAt(i, left, held)} />
       ))}
     </span>
   );
@@ -108,8 +110,12 @@ export function CardThumb({ defId }: { defId: string }) {
   );
 }
 
-/** A card in play's marks: its uses left and whether it's exhausted. */
-export type ItemMarks = Pick<InPlayCard, "usesLeft" | "exhausted">;
+/** A card in play's marks: its uses left and whether it's exhausted, with what of that is only held (`heldCosts`). */
+export type ItemMarks = Pick<InPlayCard, "usesLeft" | "exhausted"> & {
+  /** The card, when it is one in play on screen: its marks are named for motion. */
+  uid?: Uid;
+  held?: HeldItem | null;
+};
 
 export function CardFace({
   defId,
@@ -149,10 +155,15 @@ export function CardFace({
           <span className="r-face-type">{typeLine(def, size === "large")}</span>
         </span>
         {(showUses || item?.exhausted) && (
-          <span className="r-face-marks">
-            {showUses && <Uses left={item?.usesLeft ?? 0} of={uses ?? 0} />}
+          <span
+            className="r-face-marks"
+            data-motion={item?.uid === undefined ? undefined : anchor.uses(item.uid)}
+          >
+            {showUses && (
+              <Uses left={item?.usesLeft ?? 0} held={item?.held?.uses ?? 0} of={uses ?? 0} />
+            )}
             {item?.exhausted && (
-              <span className="r-face-recharge">
+              <span className="r-face-recharge" data-held={item.held?.exhausts}>
                 <Glyph name="recharge" />
               </span>
             )}

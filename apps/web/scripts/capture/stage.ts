@@ -87,6 +87,7 @@ function findReport(name: string, checkout: string): string {
 
 /** What the page's own modules export, as far as a capture uses them. */
 type Examples = typeof import("../../src/dev/examples.ts");
+type ReportFormat = typeof import("../../src/report/format.ts");
 type Components = typeof import("../../src/dev/components.tsx");
 
 /** The isolation route's index: it loads the examples without loading the game. */
@@ -134,6 +135,8 @@ async function reportFor(
     async ({ component, name, drop, more }) => {
       const load = (path: string) => import(/* @vite-ignore */ path);
       const { findExample, runExample } = (await load("/src/dev/examples.ts")) as Examples;
+      // The checkout being captured says which version of a report it reads.
+      const { REPORT_VERSION: version } = (await load("/src/report/format.ts")) as ReportFormat;
       const base = findExample(component, name);
       if (!base) return { problem: `No example "${name}" for "${component}"` };
       if (drop > base.steps.length) {
@@ -152,7 +155,11 @@ async function reportFor(
         const ui = typeof base.ui === "function" ? base.ui(game.state) : base.ui;
         const replay: Replay = { setup: game.setup, commands: game.commands };
         // The menu the example has open comes with it, when the game is the one the example ends at.
-        return { replay, menu: drop === 0 && more.length === 0 ? (ui?.menu ?? null) : null };
+        return {
+          version,
+          replay,
+          menu: drop === 0 && more.length === 0 ? (ui?.menu ?? null) : null,
+        };
       } catch (e) {
         return { problem: e instanceof Error ? e.message : String(e) };
       }
@@ -162,7 +169,7 @@ async function reportFor(
   if ("problem" in built) throw new Error(built.problem);
   return {
     format: "rogues-report",
-    version: 2,
+    version: built.version,
     kind: "feedback",
     text: "",
     filedAt: new Date().toISOString(),

@@ -100,6 +100,13 @@
 .r-now-card > .r-face[data-size="hand"] .r-face-type {
   display: none;
 }
+/* Held: on stage because it was played for this, and back in the hand if the player backs out. */
+.r-now-card > .r-held {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  translate: -50% 0;
+}
 .r-now-card:focus-visible {
   outline: 3px solid var(--r-focus);
   outline-offset: 2px;
@@ -406,6 +413,18 @@
   font-size: 11px;
   line-height: 1;
 }
+/* Beside a number this small, what is held of it is only as tall as the number. */
+.r-seat-gear {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.r-seat-gear > .r-held {
+  padding: 0 2px;
+  border-radius: 3px;
+  font-size: 9px;
+  line-height: 9px;
+}
 .r-seat-who > .r-rogue-token {
   width: 20px;
   height: 20px;
@@ -444,6 +463,11 @@
   flex: none;
   width: var(--card-w);
   transition: translate calc(120 * var(--r-ms)) ease;
+}
+.r-seat-card[data-held="true"] {
+  border-radius: 4px;
+  outline: 1px dashed var(--r-fg);
+  outline-offset: 1px;
 }
 .r-seat[data-compact="true"] :is(.r-seat-card, .r-seat-back) {
   --card-w: 26px;

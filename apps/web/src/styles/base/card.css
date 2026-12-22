@@ -48,10 +48,14 @@
 .r-hand .r-card[data-state="ready"] {
   translate: 0 -10px;
 }
-.r-card:is([data-state="blocked"], [data-state="waiting"], [data-exhausted="true"])
+.r-card:is([data-state="blocked"], [data-state="waiting"], [data-exhausted="true"]):not(
+    [data-held="true"]
+  )
   > .r-face
   > :not(.r-face-cost),
-.r-card:is([data-state="blocked"], [data-state="waiting"], [data-exhausted="true"])
+.r-card:is([data-state="blocked"], [data-state="waiting"], [data-exhausted="true"]):not(
+    [data-held="true"]
+  )
   > .r-face::after {
   filter: var(--r-card-dim);
 }
@@ -59,6 +63,11 @@
   box-shadow:
     0 0 0 2px var(--r-focus),
     var(--r-card-ready-glow);
+}
+/* An item in play that the action being built up to uses: it isn't spent yet, so it isn't dimmed. */
+.r-inplay .r-card[data-held="true"] > .r-face {
+  outline: 2px dashed var(--r-fg);
+  outline-offset: 2px;
 }
 
 /*
