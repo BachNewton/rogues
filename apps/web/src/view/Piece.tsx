@@ -20,11 +20,12 @@
  * A pure view of a `RoomPiece` (`Room.tsx`).
  */
 import type { Option } from "@rogues/engine";
+import { anchor } from "../game/motions.ts";
 import { cardIcon } from "./cardArt.ts";
 import { Glyph } from "./Glyph.tsx";
 import type { Side } from "./geometry.ts";
 import { OddsMark } from "./Odds.tsx";
-import { ACTIONS, LOW_HEALTH } from "./Party.tsx";
+import { ActionPips, LOW_HEALTH } from "./Party.tsx";
 import { ownColour } from "./RogueBadge.tsx";
 import type { RoomPiece } from "./Room.tsx";
 
@@ -132,11 +133,15 @@ export function Piece({
           low={p.kind === "rogue" && p.health <= LOW_HEALTH}
         />
         {p.actions !== null && (
-          <span className="r-piece-actions">
-            {Array.from({ length: ACTIONS }, (_, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: pips are positional
-              <span key={i} className="r-piece-action" data-on={i < (p.actions ?? 0)} />
-            ))}
+          <span
+            className="r-piece-actions"
+            data-motion={p.rogue === null ? undefined : anchor.actions(p.rogue)}
+          >
+            <ActionPips
+              className="r-piece-action"
+              left={p.actions?.left ?? 0}
+              held={p.actions?.held ?? 0}
+            />
           </span>
         )}
         {injury && (

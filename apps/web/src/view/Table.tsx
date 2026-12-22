@@ -14,12 +14,21 @@
 import { getCardDef, getRogueDef, type RogueId } from "@rogues/engine";
 import cardBackUrl from "../assets/branding/card-back.svg";
 import { shownSide } from "../game/describe.ts";
+import {
+  type HeldItem,
+  type HeldTally,
+  heldItem,
+  heldOf,
+  heldWords,
+  shownDiscard,
+} from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { type OptionSide, optionSide } from "../game/odds.ts";
 import { cellOptions } from "../game/options.ts";
 import { CardFace } from "./Card.tsx";
 import { detailsKey } from "./detailsKey.ts";
 import { OptionSideView } from "./Menus.tsx";
+import { ActionPips, GearCount, gearWords } from "./Party.tsx";
 import { type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
 
@@ -34,6 +43,8 @@ export interface SeatCard {
   defId: string | null;
   usesLeft: number | null;
   exhausted: boolean;
+  /** What of it is held for the action being built up to. */
+  held: HeldItem | null;
   /** Its player is on it. */
   lifted: boolean;
 }
@@ -51,6 +62,8 @@ export interface TableSeat {
   /** A window, test or choice asks them: the game is waiting on them. */
   asked: boolean;
   gear: number;
+  /** What is held of their gear and actions. */
+  held: HeldTally;
   /** Their actions left, while it's their turn. */
   actionsLeft: number | null;
   discard: { count: number; top: string | null; lifted: boolean };
@@ -94,7 +107,8 @@ export function tableData(scene: Scene): TableSeat[] {
     const on = scene.attention?.[id]?.on;
     const target = on?.target;
     const onCard = (uid: number) => target?.kind === "card" && target.card === uid;
-    const top = r.discard.at(-1);
+    const discard = shownDiscard(scene, id);
+    const top = discard.at(-1);
     const ability: SeatCard[] = getRogueDef(r.defId).beforeOwnTest
       ? [
           {
@@ -103,6 +117,7 @@ export function tableData(scene: Scene): TableSeat[] {
             defId: null,
             usesLeft: null,
             exhausted: false,
+            held: null,
             lifted: target?.kind === "ability",
           },
         ]
@@ -111,9 +126,10 @@ export function tableData(scene: Scene): TableSeat[] {
       who: rogueBadge(r),
       asked: prompt !== null && prompt.kind !== "action" && prompt.players.includes(id),
       gear: r.gear,
+      held: heldOf(scene.held, id),
       actionsLeft: state.activeRogue === id ? r.actionsLeft : null,
       discard: {
-        count: r.discard.length,
+        count: discard.length,
         top: top === undefined ? null : (state.cards[top]?.defId ?? null),
         lifted: target?.kind === "pile" && target.pile === "discard",
       },
@@ -126,6 +142,7 @@ export function tableData(scene: Scene): TableSeat[] {
           defId: state.cards[c.uid]?.defId ?? null,
           usesLeft: c.usesLeft,
           exhausted: c.exhausted,
+          held: heldItem(scene.held, c.uid),
           lifted: onCard(c.uid),
         })),
       ],
@@ -218,20 +235,22 @@ export function SeatView({ seat, compact }: { seat: TableSeat; compact: boolean 
           className="r-seat-gear"
           data-motion={anchor.gear(seat.who.id)}
           role="img"
-          aria-label={`${seat.gear} gear`}
+          aria-label={gearWords(seat)}
         >
-          {seat.gear}
+          <GearCount gear={seat.gear} held={seat.held.gear} />
         </span>
         {seat.actionsLeft !== null && (
           <span
             className="r-seat-pips"
+            data-motion={anchor.actions(seat.who.id)}
             role="img"
-            aria-label={`${seat.actionsLeft} of ${ACTIONS} actions left`}
+            aria-label={`${seat.actionsLeft + seat.held.actions} of ${ACTIONS} actions left${heldWords(seat.held.actions)}`}
           >
-            {Array.from({ length: ACTIONS }, (_, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: pips are positional
-              <span key={i} className="r-frame-pip" data-on={i < (seat.actionsLeft ?? 0)} />
-            ))}
+            <ActionPips
+              className="r-frame-pip"
+              left={seat.actionsLeft ?? 0}
+              held={seat.held.actions}
+            />
           </span>
         )}
       </span>
@@ -258,7 +277,8 @@ export function SeatView({ seat, compact }: { seat: TableSeat; compact: boolean 
             data-details={c.defId === null ? detailsKey.rogue(seat.who.id) : detailsKey.card(c.key)}
             data-motion={c.uid === null ? undefined : anchor.card(c.uid)}
             data-lifted={c.lifted}
-            data-exhausted={c.exhausted}
+            data-exhausted={c.exhausted && !c.held?.exhausts}
+            data-held={c.held !== null}
           >
             {c.defId === null ? (
               <AbilityFace who={seat.who} />
@@ -266,7 +286,12 @@ export function SeatView({ seat, compact }: { seat: TableSeat; compact: boolean 
               <CardFace
                 defId={c.defId}
                 size="hand"
-                item={{ usesLeft: c.usesLeft, exhausted: c.exhausted }}
+                item={{
+                  ...(c.uid !== null && { uid: c.uid }),
+                  usesLeft: c.usesLeft,
+                  exhausted: c.exhausted,
+                  held: c.held,
+                }}
               />
             )}
           </span>

@@ -190,6 +190,7 @@ function looksNeeded(plan: Plan): Set<string> {
     for (const m of beat.motions) {
       if (m.kind === "card") names.add(`card:${m.card}`);
       if (m.kind === "carry") names.add(m.piece);
+      if (m.kind === "tally") names.add(m.what);
     }
   }
   return names;
@@ -339,7 +340,7 @@ function takeHeld(p: Played, name: string): HTMLElement | undefined {
 function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
   const name = `card:${m.card}`;
   const was = firstOf(p.before.seen, name);
-  const is = firstOf(p.after, name);
+  const is = m.leaves ? undefined : firstOf(p.after, name);
   const into = is ? undefined : firstOf(p.after, m.to);
   // Where it isn't shown itself, it lands as its place shows it: a partner's discard pile shows its face.
   const face = into?.el.querySelector<HTMLElement>(".r-face");
@@ -675,8 +676,44 @@ function playShuffle(m: Extract<Motion, { kind: "shuffle" }>, p: Played): void {
   );
 }
 
+/**
+ * What was held going, or coming back: how it looked gives way to how it looks,
+ * sinking as it is spent and rising as it comes back. Everywhere it shows: on
+ * the plate, the rogue's frame and their token alike.
+ */
+function playTally(m: Extract<Motion, { kind: "tally" }>, p: Played): void {
+  const now = p.after.get(m.what) ?? [];
+  (p.before.seen.get(m.what) ?? []).forEach((was, i) => {
+    const is = now[i];
+    if (!is || !was.look || was.box.world !== is.box.world) return;
+    // Where it is now: a plate slides as the cards beside it come and go.
+    const copy = place(was.look, { ...was.box, x: is.box.x, y: is.box.y });
+    if (!copy) return;
+    hide(is.el);
+    const half = { duration: scaled(MOTION_MS.tally / 2) };
+    const gone = m.spent ? "translateY(5px) scale(0.85)" : "translateY(-3px)";
+    animate(copy, [{ opacity: 1 }, { opacity: 0, transform: gone }], {
+      ...half,
+      easing: "ease-in",
+    }).finished.then(
+      () => {
+        drop(copy);
+        show(is.el);
+        animate(is.el, [{ opacity: 0, transform: "scale(1.15)" }, { opacity: 1 }], {
+          ...half,
+          easing: "ease-out",
+        });
+      },
+      () => drop(copy),
+    );
+  });
+}
+
 function playMotion(m: Motion, p: Played): void {
   switch (m.kind) {
+    case "tally":
+      playTally(m, p);
+      return;
     case "card":
       playCard(m, p);
       return;

@@ -60,6 +60,11 @@
     0 0 0 2px var(--r-focus),
     var(--r-card-ready-glow);
 }
+/* An item in play that the action being built up to uses: it isn't spent yet, so it isn't dimmed. */
+.r-inplay .r-card[data-held="true"] > .r-face {
+  outline: 2px dashed var(--r-fg);
+  outline-offset: 2px;
+}
 
 /*
  * An opening hand: every card can be marked, so all rise. A card marked to be

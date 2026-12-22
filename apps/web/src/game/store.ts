@@ -17,13 +17,14 @@
  */
 import {
   allRogueDefs,
-  type BackOut,
   backOut,
   type Command,
   type DebugChange,
   Game,
   type GameSetup,
   type GameState,
+  type HeldCosts,
+  heldCosts,
   type Option,
   type OptionPreviews,
   optionPreviews,
@@ -36,8 +37,9 @@ import {
 } from "@rogues/engine";
 import { create } from "zustand";
 import { scaled } from "../ui/settings.ts";
+import { mayBackOut } from "./held.ts";
 import type { LastResult } from "./lastResult.ts";
-import { type Plan, plan, planMs } from "./motions.ts";
+import { type Plan, plan, planBack, planMs } from "./motions.ts";
 import { playback, type StepShown, stepHolds, stepIsFor, stepTime } from "./steps.ts";
 
 export interface GameStore {
@@ -59,8 +61,12 @@ export interface GameStore {
   transition: Transition | null;
   /** The rogues this player acts for: the seats they hold in the room; every rogue of a detached game. */
   seats: readonly RogueId[];
-  /** Whether this player can back out of the test waiting for its roll (`backOut`). */
-  canBackOut: boolean;
+  /**
+   * What the action being built up to costs, while its rogue can still back out
+   * of it (`heldCosts`): shown as held, to everyone. None while a step is being
+   * shown. Who can back out is `mayBackOut`'s to say.
+   */
+  held: HeldCosts | null;
   /** What each option of the prompt waiting would do to a roll (`previewsOf`). None while a step is being shown. */
   previews: OptionPreviews;
   /** Where the game on screen came from: a room, a replay loaded with no room, or none yet (the title screen). */
@@ -90,9 +96,9 @@ export interface GameStore {
   debug(change: DebugChange): void;
   undo(): void;
   /**
-   * Backs out of the test waiting for its roll, when the engine allows it and
-   * the test is this player's: drops the choice that started it and everything
-   * since, as an undo drops one command.
+   * Backs out of the action being built up to, when the engine allows it and
+   * the action is this player's: drops the choice that started it and
+   * everything since, as an undo drops one command.
    */
   backOut(): void;
   /** Starts over in the same room with the same rogues, in the same seats. */
@@ -114,7 +120,7 @@ export interface GameLink {
   ready(): boolean;
   /** `command` was just applied to `game`. */
   sent(game: Game, command: Command): void;
-  /** A log of `n` was just cut back to `game`'s commands: by an undo, or backing out of a test. */
+  /** A log of `n` was just cut back to `game`'s commands: by an undo, or backing out of an action. */
   undone(game: Game, n: number): void;
   /** A log of `n` was just replaced by the new `game`. */
   replaced(game: Game, n: number): void;
@@ -135,12 +141,6 @@ const DETACHED: GameLink = {
 };
 
 let link: GameLink = DETACHED;
-
-/** How this player can back out of the pending test: only one whose rogue they hold; null when they can't. */
-export function backOutFor(game: Game, seats: readonly RogueId[]): BackOut | null {
-  const out = backOut(game);
-  return out && seats.includes(out.rogue) ? out : null;
-}
 
 const NO_PREVIEWS: OptionPreviews = () => null;
 /** The previews of each game's prompt, and how many commands it had then. */
@@ -173,6 +173,8 @@ interface Shown {
   lastResult: LastResult | null;
   /** Shown as a cut, with no motion: a game rebuilt, an undo, a debug change. */
   cut: boolean;
+  /** What an action that was backed out of had held, and gives back now. */
+  back?: HeldCosts | null;
 }
 
 /** How the screen moves to what it shows now; `n` counts them, so each is played once. */
@@ -203,14 +205,14 @@ export function sincePlayback(): number {
   return Date.now() - playbackEnded;
 }
 
-/** What the screen offers of something shown. A test can be backed out of only once the screen has caught up with the game. */
-function shownOf(shown: Shown): Pick<GameStore, "state" | "seats" | "canBackOut" | "previews"> {
+/** What the screen offers of something shown. Something is held only once the screen has caught up with the game. */
+function shownOf(shown: Shown): Pick<GameStore, "state" | "seats" | "held" | "previews"> {
   const view = narrowed(shown.state);
   const { game } = useGame.getState();
   const caughtUp = shown.step === null;
   return {
     ...view,
-    canBackOut: caughtUp && backOutFor(game, view.seats) !== null,
+    held: caughtUp ? heldCosts(game) : null,
     previews: caughtUp ? previewsOf(game) : NO_PREVIEWS,
   };
 }
@@ -221,15 +223,21 @@ function present(): void {
   timer = null;
   const head = queue[0];
   if (!head) return;
-  const was = useGame.getState().state;
+  const { state: was, held } = useGame.getState();
+  const next = shownOf(head);
   const events = head.state.log.slice(was.log.length);
   // Only what follows on from what was on screen moves; anything else is a cut.
   const follows = !head.cut && head.state.log.length >= was.log.length;
-  const transition = follows ? { n: ++transitions, plan: plan(events, head.state) } : null;
+  const moves = head.back
+    ? planBack(head.back)
+    : follows
+      ? plan(events, head.state, { was: held, now: next.held })
+      : null;
+  const transition = moves && { n: ++transitions, plan: moves };
   const motion = planMs(transition?.plan ?? null);
   motionUntil = Date.now() + scaled(motion);
   useGame.setState({
-    ...shownOf(head),
+    ...next,
     step: head.step,
     transition,
     lastResult: head.lastResult,
@@ -240,9 +248,22 @@ function present(): void {
     timer = setTimeout(() => useGame.getState().advance(), scaled(head.step.ms + motion));
 }
 
+/**
+ * What comes back when the screen goes to `game`, if that is backing out of the
+ * action it shows being built up to, whoever backed out; null when it isn't.
+ */
+function backedOut(game: Game): HeldCosts | null {
+  const { game: was, held } = useGame.getState();
+  const out = held && backOut(was);
+  if (!out || game.setup.seed !== was.setup.seed) return null;
+  const back = game.commands.length === was.commands.length - out.commands;
+  return back && game.state.log.length === held.since ? held : null;
+}
+
 /** Shows the game as it stands, at once: nothing is played back. */
 function showNow(game: Game, lastResult: LastResult | null): void {
-  queue = [{ state: game.snapshot(), step: null, lastResult, cut: true }];
+  const back = backedOut(game);
+  queue = [{ state: game.snapshot(), step: null, lastResult, cut: true, back }];
   useGame.setState({ game });
   present();
 }
@@ -309,7 +330,7 @@ export const useGame = create<GameStore>((set, get) => {
   return {
     game: initial,
     ...narrowed(initial.snapshot()),
-    canBackOut: false,
+    held: null,
     previews: NO_PREVIEWS,
     step: null,
     transition: null,
@@ -369,7 +390,8 @@ export const useGame = create<GameStore>((set, get) => {
     },
     backOut() {
       if (!link.ready()) return;
-      const out = backOutFor(get().game, get().seats);
+      const { game, held, seats } = get();
+      const out = mayBackOut(held, seats) ? backOut(game) : null;
       if (out) cut(out.commands);
     },
     newGame(seed) {

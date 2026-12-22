@@ -5,6 +5,7 @@
 import type { CellId } from "@rogues/engine";
 import { stateOfCard } from "../game/cardStatus.ts";
 import { canView, viewedRogue } from "../game/describe.ts";
+import { mayBackOut } from "../game/held.ts";
 import { generalOptions } from "../game/options.ts";
 import { PLAYBACK_GUARD_MS } from "../game/steps.ts";
 import { sincePlayback, useGame } from "../game/store.ts";
@@ -16,6 +17,7 @@ import {
   isModal,
   openOptions,
   panelEntries,
+  pileAnswersHeld,
   sameCursor,
   sheetOption,
 } from "../ui/menuModel.ts";
@@ -188,10 +190,12 @@ export function dispatch(intent: Intent): void {
     if (intent.type === "back") ui.toggleDebug();
     return;
   }
-  // A pile's list is over the map: back closes it, and up and down scroll it.
+  // A pile's list is over the map: back closes it, and up and down scroll it. While it
+  // answers an action being built up to, back is the "now" box's Back, as on any prompt.
   if (ui.pileOpen) {
     if (intent.type === "back") {
-      ui.togglePile(null);
+      if (pileAnswersHeld(useGame.getState(), ui.pileOpen)) useGame.getState().backOut();
+      else ui.togglePile(null);
       return;
     }
     if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {
@@ -252,7 +256,7 @@ export function dispatch(intent: Intent): void {
       ui,
       seats,
       online: null,
-      canBackOut: false,
+      held: null,
       previews: () => null,
     };
     const menu = rogueMenuData(scene, rogue, viewed?.id ?? null);
@@ -328,11 +332,11 @@ export function dispatch(intent: Intent): void {
       return;
     }
     // Back leaves the cards, and never passes: Pass is a button of its own. Off
-    // the cards, it backs out of a test the player chose to start, when the
-    // engine allows it (the panel's Back), before it closes the log or the objectives.
+    // the cards, it backs out of the action being built up to, when the engine
+    // allows it (the box's Back), before it closes the log or the objectives.
     if (intent.type === "back") {
       if (onRing) leaveCards(viewed?.location);
-      else if (useGame.getState().canBackOut) useGame.getState().backOut();
+      else if (mayBackOut(useGame.getState().held, seats)) useGame.getState().backOut();
       else closeLeft();
     }
     return;

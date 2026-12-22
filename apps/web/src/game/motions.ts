@@ -14,7 +14,16 @@
  * the state underneath is already the new one, and the "now" box and the log
  * say the same in words.
  */
-import type { CellId, GameEvent, GameState, RogueId, Uid, Zone } from "@rogues/engine";
+import {
+  type CellId,
+  type GameEvent,
+  type GameState,
+  type HeldCosts,
+  type RogueId,
+  type Uid,
+  type Zone,
+  zoneOf,
+} from "@rogues/engine";
 
 /** The anchors views put on what they show (`data-motion`), so a motion finds a thing by what it is. */
 export const anchor = {
@@ -26,6 +35,10 @@ export const anchor = {
   /** The rogue's plate in the band, between their cards in play and their hand. */
   plate: (rogue: RogueId) => `plate:${rogue}`,
   gear: (rogue: RogueId) => `gear:${rogue}`,
+  /** The acting rogue's row of pips, one per action. */
+  actions: (rogue: RogueId) => `actions:${rogue}`,
+  /** An item's marks on its face: its uses, and that it's exhausted. */
+  uses: (uid: Uid) => `uses:${uid}`,
   health: (rogue: RogueId) => `health:${rogue}`,
   rogue: (rogue: RogueId) => `piece:rogue:${rogue}`,
   enemy: (uid: Uid) => `piece:enemy:${uid}`,
@@ -68,6 +81,8 @@ export const MOTION_MS = {
   dice: 1100,
   /** A deck shaken as it's shuffled. */
   shuffle: 600,
+  /** What was held (pips, gear, an item's uses) becoming spent, or coming back. */
+  tally: 420,
 } as const;
 
 /**
@@ -82,7 +97,9 @@ export type Motion =
    * A card going from one place to another. It goes from where it was shown
    * to where it is shown next; `from` and `to` are its zones' anchors, for
    * where it wasn't shown (a deck, a pile). `back` says which ends show it
-   * face down.
+   * face down. `leaves`: it goes to `to` even while it is still shown elsewhere:
+   * a card that was held goes to its pile while the "now" box still tells what
+   * it did.
    */
   | {
       kind: "card";
@@ -90,6 +107,7 @@ export type Motion =
       from: string | null;
       to: string | null;
       back: { from: boolean; to: boolean };
+      leaves?: true;
     }
   /** A piece carried to where it is now, lifted above the pieces it passes. */
   | { kind: "carry"; piece: string }
@@ -110,7 +128,9 @@ export type Motion =
   /** The dice of a roll landing in the "now" box: what comes after waits for them. */
   | { kind: "dice" }
   /** A deck shaken as it's shuffled. */
-  | { kind: "shuffle"; pile: string };
+  | { kind: "shuffle"; pile: string }
+  /** A row of pips or a number that was partly held: what was held goes (`spent`), or comes back. */
+  | { kind: "tally"; what: string; spent: boolean };
 
 export interface Beat {
   motions: Motion[];
@@ -170,18 +190,58 @@ function pileOf(zone: Zone): string | null {
 
 /** The total length of a plan, as designed. */
 export function planMs(plan: Plan | null): number {
-  const last = plan?.beats.at(-1);
-  return last ? last.at + last.ms : 0;
+  return Math.max(0, ...(plan?.beats ?? []).map((beat) => beat.at + beat.ms));
+}
+
+/** The beat in which what was held is spent. */
+const SPEND = "spend";
+
+/** Where what is held shows, besides the cards played: the rogue's pips, their gear, the items used. */
+function tallies(held: HeldCosts, spent: boolean): Motion[] {
+  return [
+    ...(held.actions > 0 ? [anchor.actions(held.rogue)] : []),
+    ...(held.gear > 0 ? [anchor.gear(held.rogue)] : []),
+    ...held.items.map((item) => anchor.uses(item.card)),
+  ].map((what) => ({ kind: "tally", what, spent }));
+}
+
+/**
+ * The motions of backing out: everything that was held comes back at once, the
+ * cards to the hand and the rest where it shows.
+ */
+export function planBack(held: HeldCosts): Plan {
+  const cards = held.cards.map(
+    (card): Motion => ({
+      kind: "card",
+      card,
+      from: anchor.stage,
+      to: anchor.hand(held.rogue),
+      back: { from: false, to: false },
+    }),
+  );
+  const motions = [...cards, ...tallies(held, false)];
+  if (motions.length === 0) return { beats: [], holds: [] };
+  const ms = Math.max(...motions.map((m) => MOTION_MS[m.kind]));
+  return { beats: [{ motions, ms, at: 0 }], holds: [] };
 }
 
 /**
  * The motions that take the screen to `after` from what it showed before,
- * given what was logged in between. Motions come in beats, in the order of the events; next
- * to each other, motions of one kind share a beat (every rogue's draw at
- * Refresh, the cards given up from an opening hand), and each beat starts as
+ * given what was logged in between. Motions come in beats, in the order of the
+ * events; next to each other, motions of one kind share a beat (every rogue's
+ * draw at Refresh, the cards given up from an opening hand), and each beat starts as
  * the one before it lands.
+ *
+ * `held` is what the action being built up to held on the screen before, and
+ * holds on the one after. What was held and no longer is has been spent, which
+ * no event says: that comes first, and the dice land with it. A card held now
+ * goes to the "now" box, and to its pile only once it is spent.
  */
-export function plan(events: readonly GameEvent[], after: GameState): Plan {
+export function plan(
+  events: readonly GameEvent[],
+  after: GameState,
+  held: { was: HeldCosts | null; now: HeldCosts | null } = { was: null, now: null },
+): Plan {
   const beats: Beat[] = [];
   const holds: Hold[] = [];
   let group: string | null = null;
@@ -214,6 +274,21 @@ export function plan(events: readonly GameEvent[], after: GameState): Plan {
   /** The last beat so far: a number that changes with no motion of its own changes when it lands. */
   const last = () => beats.length - 1;
 
+  const spent = held.was && held.was.since !== held.now?.since ? held.was : null;
+  if (spent) {
+    for (const card of spent.cards) {
+      const pile = pileOf(zoneOf(after, card));
+      if (!pile) continue;
+      const back = { from: false, to: false };
+      hold(
+        pile,
+        add({ kind: "card", card, from: anchor.stage, to: pile, back, leaves: true }, SPEND),
+        "end",
+      );
+    }
+    for (const motion of tallies(spent, true)) add(motion, SPEND);
+  }
+
   for (const e of events) {
     switch (e.type) {
       case "cardMoved":
@@ -242,7 +317,9 @@ export function plan(events: readonly GameEvent[], after: GameState): Plan {
         }
         // Encounter cards show in the "now" box, which tells them itself.
         if (!from || !(OWN.has(from.kind) || OWN.has(to.kind))) break;
+        const stays = held.now?.cards.includes(e.card) ?? false;
         const already = cards.get(e.card);
+        if (already && stays) break;
         if (already) {
           already.motion.to = zoneAnchor(to);
           already.motion.back.to = to.kind === "deck";
@@ -253,13 +330,13 @@ export function plan(events: readonly GameEvent[], after: GameState): Plan {
           kind: "card",
           card: e.card,
           from: zoneAnchor(from),
-          to: zoneAnchor(to),
+          to: stays ? anchor.stage : zoneAnchor(to),
           back: { from: from.kind === "deck", to: to.kind === "deck" },
         };
         const beat = add(motion, `card:${from.kind}>${to.kind}`);
         cards.set(e.card, { motion, beat });
         hold(pileOf(from), beat, "start");
-        hold(pileOf(to), beat, "end");
+        if (!stays) hold(pileOf(to), beat, "end");
         break;
       }
       case "shuffled":
@@ -319,6 +396,8 @@ export function plan(events: readonly GameEvent[], after: GameState): Plan {
         add({ kind: "dice" }, `dice:${e.test.id}`);
         break;
       case "gear":
+        // Gear that is only held is marked at once: it hasn't gone anywhere.
+        if (e.rogue === held.now?.rogue && e.amount < 0) break;
         hold(anchor.gear(e.rogue), last(), "end");
         break;
       case "locks":
@@ -344,7 +423,9 @@ export function plan(events: readonly GameEvent[], after: GameState): Plan {
     const prev = beats[i - 1];
     if (!prev) return;
     const lunge = prev.motions.every((m) => m.kind === "strike");
-    beat.at = prev.at + prev.ms + (lunge ? 0 : REST_MS);
+    // Rolling is what spends what was held: the dice land as it goes.
+    const together = spent !== null && i === 1 && beat.motions.every((m) => m.kind === "dice");
+    beat.at = together ? prev.at : prev.at + prev.ms + (lunge ? 0 : REST_MS);
   });
   return { beats, holds };
 }

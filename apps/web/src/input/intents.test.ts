@@ -368,7 +368,7 @@ describe("backing out of a test", () => {
     show("test-boosted");
     const { game } = useGame.getState();
     const commands = game.commands.length;
-    expect(useGame.getState().canBackOut).toBe(true);
+    expect(useGame.getState().held).not.toBeNull();
     dispatch({ type: "back" });
     expect(useUi.getState().cursor.zone).toBe("map");
     expect(useGame.getState().state.pending?.kind).toBe("test");
@@ -376,14 +376,14 @@ describe("backing out of a test", () => {
     // The lock pick and the Skillful added to it are both taken back.
     expect(useGame.getState().state.pending?.kind).toBe("action");
     expect(useGame.getState().game.commands).toHaveLength(commands - 2);
-    expect(useGame.getState().canBackOut).toBe(false);
+    expect(useGame.getState().held).toBeNull();
     expect(useUi.getState().leftPanel).toBe("log");
   });
 
   it("isn't offered on a test the rogue didn't choose: back never skips it", () => {
     show("encounter-test");
     useUi.setState({ cursor: { zone: "map", cell: "B1" } });
-    expect(useGame.getState().canBackOut).toBe(false);
+    expect(useGame.getState().held).toBeNull();
     const commands = useGame.getState().game.commands.length;
     dispatch({ type: "back" });
     expect(useGame.getState().state.pending?.kind).toBe("test");

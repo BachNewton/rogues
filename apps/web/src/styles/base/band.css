@@ -184,6 +184,11 @@
   border-color: var(--r-fg);
   background: var(--r-fg);
 }
+/* Held for the action being built up to: a ring round a dot, neither full nor empty. */
+.r-plate-pip[data-on="held"] {
+  border-color: var(--r-fg);
+  background: var(--r-pip-held);
+}
 /* While another rogue acts, the pips rest dimmed. */
 .r-plate[data-acting="false"] .r-plate-pips {
   opacity: 0.35;

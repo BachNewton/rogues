@@ -112,9 +112,7 @@ describe.each(TEAMS.map((team) => [team.join(" + "), team] as const))(
           // The game backed out to is the one before the choice: its log is where this one's began.
           expect(game.state.log.slice(0, back.state.log.length)).toEqual(back.state.log);
           const held = heldCosts(game);
-          const [was, is] = [back, game].map((g) =>
-            g.state.rogues.find((r) => r.id === out.rogue),
-          );
+          const [was, is] = [back, game].map((g) => g.state.rogues.find((r) => r.id === out.rogue));
           expect(held?.since).toBe(back.state.log.length);
           expect((is?.actionsLeft ?? 0) + (held?.actions ?? 0)).toBe(was?.actionsLeft);
           expect((is?.gear ?? 0) + (held?.gear ?? 0)).toBe(was?.gear);

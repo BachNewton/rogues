@@ -99,6 +99,13 @@
 .r-now-card > .r-face[data-size="hand"] .r-face-type {
   display: none;
 }
+/* Held: on stage because it was played for this, and back in the hand if the player backs out. */
+.r-now-card > .r-held {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  translate: -50% 0;
+}
 .r-now-card:focus-visible {
   outline: 3px solid var(--r-focus);
   outline-offset: 2px;
@@ -463,6 +470,11 @@
   flex: none;
   width: var(--card-w);
   transition: translate calc(120 * var(--r-ms)) ease;
+}
+.r-seat-card[data-held="true"] {
+  border-radius: 4px;
+  outline: 1px dashed var(--r-fg);
+  outline-offset: 1px;
 }
 .r-seat[data-compact="true"] :is(.r-seat-card, .r-seat-back) {
   --card-w: 26px;

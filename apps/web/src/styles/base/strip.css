@@ -321,6 +321,10 @@ button.r-round {
   border-color: var(--r-fg);
   background: var(--r-fg);
 }
+.r-frame-pip[data-on="held"] {
+  border-color: var(--r-fg);
+  background: var(--r-pip-held);
+}
 
 /*
  * The threat phase's step takes the room that's left: the Alarm and a count of
