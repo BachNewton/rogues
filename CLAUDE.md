@@ -22,12 +22,11 @@ engineer answers in `docs/` and the code:
 | The designer writes | The engineer answers in |
 |---|---|
 | `design/material/`: the game as designed (rules, cards, locations, rogues, print files) | `docs/rules.md` and `docs/content.md`, the game as the code implements it, and the code |
-| `design/feedback/iterations-N.md`: one playtest round's bugs, change requests and answers to questions | `docs/iterations-N.md`: each item's intent, cause, resolution and status |
+| `design/feedback/iterations-N.md`: one playtest round's bugs and change requests | `docs/iterations-N.md`: each item's intent, cause, resolution and status |
 | `design/ideas/`: designs not ready to build (scenarios, rogues, mechanics) | nothing yet: read for what's coming |
 
-Questions for the designer go in the **Open questions** of `docs/rules.md` and in
-the round's `docs/iterations-N.md`. The designer answers them in their current
-feedback file.
+A question for the designer is a GitHub issue assigned to them (`obsidian-dice`),
+never a list in the repo. See [Asking the designer](#asking-the-designer).
 
 **Working with the designer:** write only in `design/`, in any format the designer
 likes (Markdown is easiest for agents and diffs). To change a rule or a card, edit
@@ -51,10 +50,22 @@ tell the designer early when an idea would be hard to build.
 - [docs/ui.md](docs/ui.md): layouts, controls and styles.
 
 Rules and content are the designer's calls. When a card or rule is ambiguous,
-implement the most reasonable reading and add it to the **Open questions** at the
-end of `docs/rules.md` for the designer to confirm. Never invent rules silently.
-When the designer answers, update the docs as if the answer had always been
-there, and remove the question.
+implement the most reasonable reading, write it in the docs as the rule, and
+raise the question with the engineer. Never invent rules silently.
+
+### Asking the designer
+
+1. **The engineer approves each question first.** Until then it stays in the
+   conversation or the report: don't create the issue, and don't write the
+   question in the repo.
+2. **Create the issue** in `BachNewton/rogues`, one per question, assigned to
+   `obsidian-dice` with the `question` label. Say what the game does now and what
+   the choices are, in the game's words, not the code's.
+3. **Link it** from the docs, beside the rule it's about, where a reader would
+   want to know the rule isn't settled. The link is enough: the question itself
+   stays in the issue.
+4. **When the designer answers**, update the docs and the code as if the answer
+   had always been there, remove the link, and close the issue.
 
 ## Layout and commands
 
