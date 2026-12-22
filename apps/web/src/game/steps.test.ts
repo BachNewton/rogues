@@ -341,7 +341,6 @@ describe("a test's result, in the store", () => {
       ["falo", "pass:falo"],
       ["zara", "pickLock:B1"],
       ["zara", "roll"],
-      ["falo", "pass:falo"],
       ["zara", "endTurn"],
       ["falo", "location:scrounge"],
       ["falo", "play:52"],

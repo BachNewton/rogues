@@ -4,22 +4,38 @@
  * down, how the roll would come out. Every number is the engine's
  * (`optionPreviews`); this only words them.
  */
-import type { Option, OptionPreview, SkillTest, TestStatus } from "@rogues/engine";
+import type { Option, OptionPreview, SuccessGains, TestStatus } from "@rogues/engine";
 import { percent } from "./describe.ts";
 
 export interface Odds {
   /** A chance ("72%", "58–83%", "72% → 97%"), or how a roll already made would come out: it makes it, or it doesn't. */
   tone: "chance" | "success" | "failure";
+  /** The figure. For an option that leaves the chance as it is, that it does, or what it adds instead: "Still 97%", "97%, +1 lock". */
   text: string;
   /** For a roll that still fails, but for less: the damage it deals now and then, "2 → 1". */
   damage: string | null;
-  /** The same in full, for a tooltip and screen readers: "Pick a lock: 8 vs 2d6+2, 72%". */
+  /** The dice and what they need, for a menu's row: "2d6 + 2 against 8"; "" once they are down. */
+  roll: string;
+  /** All of it in one line, for screen readers: "Pick a lock: 2d6 + 2 against 8, 72%". */
   label: string;
 }
 
-/** The dice and what they need, as a room's menu words it: "8 vs 2d6+2". */
-function sum({ target, modifier }: TestStatus): string {
-  return `${target} vs 2d6${modifier < 0 ? "−" : "+"}${Math.abs(modifier)}`;
+/** The dice and what they need: "2d6 + 2 against 8". */
+function against({ target, modifier }: TestStatus): string {
+  const added = modifier === 0 ? "" : ` ${modifier < 0 ? "−" : "+"} ${Math.abs(modifier)}`;
+  return `2d6${added} against ${target}`;
+}
+
+/** The rolls an option can lead to, each once: "2d6 + 2 against 8", "2d6 + 1 or + 2 against 9". */
+function rolls(tests: TestPreview[]): string {
+  const each = [...new Set(tests.map((t) => against(t.chosen)))];
+  const targets = new Set(tests.map((t) => t.chosen.target));
+  const [target] = targets;
+  if (each.length < 2 || targets.size > 1 || tests.some((t) => t.chosen.modifier <= 0)) {
+    return each.join(" or ");
+  }
+  const added = [...new Set(tests.map((t) => `+ ${t.chosen.modifier}`))];
+  return `2d6 ${added.join(" or ")} against ${target}`;
 }
 
 type TestPreview = Extract<OptionPreview, { kind: "test" }>;
@@ -31,10 +47,12 @@ function range(chances: number[]): string {
   return least === most ? least : `${least.slice(0, -1)}–${most}`;
 }
 
-/** What a success of this roll does beyond the usual: ", +1 damage", ", +1 lock". */
-function extras({ bonusDamage, extraLocks }: SkillTest): string {
-  const damage = bonusDamage > 0 ? `, +${bonusDamage} damage` : "";
-  return `${damage}${extraLocks > 0 ? `, +${extraLocks} lock${extraLocks === 1 ? "" : "s"}` : ""}`;
+/** What a success does beyond the usual: "+1 damage", "+1 lock"; "" for nothing. */
+function extras({ bonusDamage, extraLocks }: SuccessGains): string {
+  return [
+    ...(bonusDamage > 0 ? [`+${bonusDamage} damage`] : []),
+    ...(extraLocks > 0 ? [`+${extraLocks} lock${extraLocks === 1 ? "" : "s"}`] : []),
+  ].join(", ");
 }
 
 function chanceOdds(tests: TestPreview[]): Odds | null {
@@ -42,14 +60,23 @@ function chanceOdds(tests: TestPreview[]): Odds | null {
   if (!first) return null;
   const then = range(tests.map((t) => t.chosen.chance));
   const now = first.now && percent(first.now.chance);
-  const sums = [
-    ...new Set(tests.map((t) => `${sum(t.chosen)}, ${percent(t.chosen.chance)}${extras(t.test)}`)),
-  ];
+  const each = tests.map((t) =>
+    [against(t.chosen), percent(t.chosen.chance), extras(t.test)].filter(Boolean).join(", "),
+  );
+  const instead = tests.map((t) => extras(t.gains)).find(Boolean);
   return {
     tone: "chance",
-    text: now ? `${now} → ${then}` : then,
+    text:
+      now === null
+        ? then
+        : now !== then
+          ? `${now} → ${then}`
+          : instead
+            ? `${then}, ${instead}`
+            : `Still ${then}`,
     damage: null,
-    label: `${first.test.label}: ${sums.join(" or ")}${now ? ` (now ${now})` : ""}`,
+    roll: rolls(tests),
+    label: `${first.test.label}: ${[...new Set(each)].join(" or ")}${now ? ` (now ${now})` : ""}`,
   };
 }
 
@@ -60,16 +87,23 @@ function outcomeOdds({ now, chosen }: Extract<OptionPreview, { kind: "outcome" }
   if (result.total === now.status.result?.total && result.success === now.status.result.success) {
     return null;
   }
-  const total = `${result.total} vs ${target}`;
+  const total = `${result.total} against ${target}`;
   if (result.success) {
-    return { tone: "success", text: "Succeeds", damage: null, label: `Would succeed: ${total}` };
+    return {
+      tone: "success",
+      text: "Succeeds",
+      damage: null,
+      roll: "",
+      label: `Would succeed: ${total}`,
+    };
   }
   const less = chosen.damage !== now.damage;
   return {
     tone: "failure",
-    // Double 1s fail whatever they add up to.
-    text: result.margin < 0 ? `${-result.margin} short` : "Fails",
+    // Double 1s fail whatever they add up to, so adding to them does nothing.
+    text: result.margin < 0 ? `${-result.margin} short` : less ? "Fails" : "Still fails",
     damage: less ? `${now.damage} → ${chosen.damage}` : null,
+    roll: "",
     label: `Would still fail: ${total}${less ? `, for ${chosen.damage} damage, not ${now.damage}` : ""}`,
   };
 }
@@ -100,14 +134,19 @@ function costOf({ actionCost }: Option): string {
   return actionCost === 0 ? "free" : `${actionCost} action${actionCost === 1 ? "" : "s"}`;
 }
 
-/** An option's side in a menu: its odds, with the dice where it leads to one roll, or what it costs. */
-export function optionSide(option: Option, preview: OptionPreview | null): string {
+/** An option's side in a menu's row: in quiet words what it costs or rolls, then its odds, as the mark they have everywhere. */
+export interface OptionSide {
+  /** "1 action", "2d6 + 2 against 8", "1 action, then 2d6 + 1 against 8"; "" for nothing. */
+  text: string;
+  odds: Odds | null;
+}
+
+export function optionSide(option: Option, preview: OptionPreview | null): OptionSide {
   const odds = oddsOf(preview);
-  if (!odds) return costOf(option);
-  const roll =
-    preview?.kind === "test"
-      ? `${sum(preview.chosen)} · ${percent(preview.chosen.chance)}`
-      : odds.text;
+  if (!odds) return { text: costOf(option), odds: null };
   // A move isn't what is rolled for: it costs what it costs, and then the room asks for a roll.
-  return option.kind === "move" ? `${costOf(option)}, then ${roll}` : roll;
+  return {
+    text: option.kind === "move" ? `${costOf(option)}, then ${odds.roll}` : odds.roll,
+    odds,
+  };
 }

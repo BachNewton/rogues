@@ -2,8 +2,8 @@
  * Every control is built from the kit (`kit.tsx`), so the client has one
  * grammar for where a button sits and how it looks, and for how more about a
  * thing is shown. These fail when a file writes a button by hand, brings back a
- * header, footer or button class the kit replaced, explains a thing in the
- * game with a browser tooltip, or shows a card of its own on hover.
+ * header, footer or button class the kit replaced, gives anything a browser
+ * tooltip, or shows a card of its own on hover.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -84,57 +84,44 @@ describe("the kit", () => {
 });
 
 /**
- * The browser tooltips there are, by the class of the element that has one.
- * Each only names what it is on: an icon, a number, a mark, who plays a seat.
- * Anything with more to say about a thing in the game says it on its details
- * card (`data-details`, `Details.tsx`).
+ * Every place a file gives something a browser tooltip: a `title` on one of the
+ * page's own elements (a lowercase tag: a component's `title` is a prop, such as
+ * a panel's heading), a `<title>` inside an SVG, which browsers show as one too,
+ * and one set from code. One that reaches an element some other way (spread from
+ * an object) is caught in what the examples render (`dev/examples.test.ts`).
  */
-const TOOLTIPS: Record<string, string> = {
-  "r-frame-health": "a frame's health bar: its number",
-  "r-frame-gear": "a frame's gear: its number",
-  "r-frame-pips": "a frame's action pips: how many are left",
-  "r-frame-held": "a frame's hourglass: that the rogue held their turn",
-  "r-frame-done": "a frame's tick: that the rogue's turn is done",
-  "r-frame-players": "a frame's count of players: their names",
-  "r-frame-mark": "a status mark that is no card (hidden): its name",
-  "r-plate-health": "the plate's health bar: its number",
-  "r-plate-gear": "the plate's gear: its number",
-  "r-plate-pips": "the plate's action pips: how many are left",
-  "r-face-uses": "a card's use pips: how many are left",
-  "r-face-recharge": "a card's exhausted mark: that it is, and until when",
-  "r-stat": "a stat's icon on a rogue's card: its name and number",
-  "r-room-watch": "another player's ring on a room: who is looking",
-  "r-seat-gear": "a partner's gear: its number",
-  "r-seat-pips": "a partner's action pips: how many are left",
-  "r-seat-pile": "a partner's pile: its count",
-  "r-seat-cards": "a partner's cards in play: whose",
-  "r-seat-hand": "a partner's hand: its count",
-  "r-team-health": "a rogue's health in the team picker: its number",
-  "r-odds-mark": "an option's odds: the roll behind the figure",
-};
+function tooltips(code: string): string[] {
+  const found: string[] = [];
+  for (const match of code.matchAll(/\btitle=/g)) {
+    // The tag it's in: the last "<" with a name right after it, which a comparison never has.
+    const tag = [...code.slice(0, match.index).matchAll(/<([a-zA-Z][\w.]*)/g)].at(-1)?.[1] ?? "";
+    if (/^[a-z]/.test(tag)) found.push(`<${tag} title=…>`);
+  }
+  for (const match of code.matchAll(/<title\b|\.title\s*=(?!=)|setAttribute\(\s*["']title["']/g)) {
+    found.push(match[0]);
+  }
+  return found;
+}
 
 /** The hover cards the details card replaced: a part that names one shows a card of its own again. */
 const REPLACED_HOVER = ["r-card-peek", "r-enemy-peek", "r-rogue-peek", "r-card-note", "RoguePeek"];
 
 describe("the details card", () => {
-  it("is the only way to say more about a thing: a tooltip only names", () => {
-    const found: string[] = [];
-    for (const file of files(".tsx")) {
-      if (file === "view/kit.tsx") continue;
-      const code = readFileSync(join(SRC, file), "utf8");
-      for (const match of code.matchAll(/\btitle=/g)) {
-        // The element it's on: a lowercase tag is the page's own, whose title is a tooltip.
-        const open = code.lastIndexOf("<", match.index);
-        const tag = /^<([a-zA-Z]+)/.exec(code.slice(open))?.[1] ?? "";
-        if (tag !== tag.toLowerCase()) continue;
-        const name = /className="([^" ]*)/.exec(code.slice(open, match.index))?.[1] ?? "";
-        if (!(name in TOOLTIPS)) found.push(`${file}: <${tag} className="${name}" title=…>`);
-      }
-    }
+  it("is the only thing hovering shows: nothing has a browser tooltip", () => {
+    const found = [...files(".tsx"), ...files(".ts")].flatMap((file) =>
+      tooltips(readFileSync(join(SRC, file), "utf8")).map((what) => `${file}: ${what}`),
+    );
     expect(
       found,
-      "Give the thing data-details (view/detailsKey.ts), or name it in TOOLTIPS",
+      "Put it on the thing's details card (data-details, view/detailsKey.ts); a name for screen readers is an aria-label",
     ).toEqual([]);
+  });
+
+  it("knows a tooltip from a component's title", () => {
+    expect(tooltips('<Panel label="Log" title="Log">')).toEqual([]);
+    expect(tooltips('<span data-on={i < n} className="r-x" title={name}>')).toHaveLength(1);
+    expect(tooltips("<svg><title>Gear</title></svg>")).toHaveLength(1);
+    expect(tooltips("el.title = name; round.title === name")).toHaveLength(1);
   });
 
   it("has no part show a card of its own on hover", () => {

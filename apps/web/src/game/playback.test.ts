@@ -202,7 +202,7 @@ describe("the step that killed the last rogue", () => {
     game.choose("spider", "pass:spider");
     expect(game.over).toBe(true);
     expect(shown(game).map(({ events }) => events.map((e) => e.type))).toEqual([
-      ["damage", "died"],
+      ["damage", "died", ...Array.from({ length: 5 }, () => "objectiveSettled")],
     ]);
   });
 });

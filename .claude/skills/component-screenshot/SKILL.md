@@ -1,6 +1,6 @@
 ---
 name: component-screenshot
-description: Render one Rogues UI component (a Room, the round strip, the "now" box, the log, the band, the piles, a pile's list, a rogue's menu, a details card, a room's or card's menu, the game menu and its screens, the title screen, game over, the debug panel, the room's and a report's notices) alone, in a named example state run through the real engine, and screenshot it to show in the chat. Use when asked to show, review or screenshot a component or a state of one, or to add an example state for a component.
+description: Render one Rogues UI component (a Room, the round strip, the "now" box, the log, the objectives, the band, the piles, a pile's list, a rogue's menu, a details card, a room's or card's menu, the game menu and its screens, the title screen, game over, the debug panel, the room's and a report's notices) alone, in a named example state run through the real engine, and screenshot it to show in the chat. Use when asked to show, review or screenshot a component or a state of one, or to add an example state for a component.
 ---
 
 # Screenshot a component in isolation
@@ -100,9 +100,10 @@ a game setup plus a few steps, run through the real engine:
   window opens unasked; it takes other `rogues`, `decks` and `encounters`.
 - `ui` sets only what the engine doesn't own: the cursor (`cursorOnHand`,
   `cursorOnTable`, or a pile or the Look tab), an open menu, the highlighted
-  button of the "now" box, the open log (`logOpen`) or pile's list
-  (`pileOpen`), the device, detail mode. `cell` names a Room's room; `rogue`
-  names whose cards and piles to show.
+  button of the "now" box, the open panel at the left (`leftPanel`: the log or
+  the objectives) or pile's list (`pileOpen`), the device, detail mode. `cell` names a Room's room; `rogue`
+  names whose cards and piles to show. `details` gives the key (`view/detailsKey.ts`)
+  of the thing a details card is about, and `attention` what the other players are on.
 - If a state truly can't be reached, add a debug op to the engine
   (`packages/engine/src/engine/debug.ts`): plain data, recorded and replayed like
   any command.

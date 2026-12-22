@@ -378,13 +378,50 @@ export type GameEvent =
   | { type: "enemyDiscarded"; enemy: Uid }
   | { type: "barloJoined"; rogue: RogueId }
   | { type: "xp"; amount: number; reason: string }
+  /**
+   * An objective was secured or lost, for good: `objective` is its id. It
+   * follows everything logged about what settled it (a death, an escape, an
+   * enemy leaving play). One still open when the last rogue dies or escapes is
+   * settled then.
+   */
+  | { type: "objectiveSettled"; objective: string; standing: "done" | "lost" }
   | { type: "gameOver"; result: GameResult };
 
-export interface GameResult {
+/** Where an objective stands: secured for good, still possible, or out of reach for good. */
+export type Standing = "done" | "open" | "lost";
+
+/** What an objective is, as players read it. */
+export interface Objective {
+  id: string;
+  name: string;
+  /** What it takes. */
+  text: string;
+  /** The key objective, rather than an optional one. */
+  key: boolean;
+  xp: number;
+  /** The card it also earns, by name; null for none. */
+  card: string | null;
+}
+
+/** An objective as the game stands. */
+export interface ObjectiveStatus extends Objective {
+  standing: Standing;
+  /** Where it stands in words: how far along it is, or what settled it. */
+  progress: string;
+}
+
+export interface MissionScore {
+  /** In the scenario's order. */
+  objectives: ObjectiveStatus[];
+  /** XP found along the way, which belongs to no objective (Barracks). */
+  foundXp: number;
+  /** The XP secured: what was found, and every objective that is done. */
+  xp: number;
+}
+
+export interface GameResult extends MissionScore {
   escaped: RogueId[];
   dead: RogueId[];
-  objectives: { id: string; label: string; xp: number; achieved: boolean }[];
-  xp: number;
 }
 
 export interface GameState {
@@ -428,7 +465,7 @@ export interface GameState {
   defeated: Uid[];
   /** Scenario cards removed from the game after leaving play. */
   removed: Uid[];
-  /** XP earned during play (Barracks), added to the objectives at the end. */
+  /** XP found during play (Barracks), which counts beside the objectives'. */
   bonusXp: number;
   /** Group-wide location action limits, as "cell:actionId". */
   usedByGroup: string[];

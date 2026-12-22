@@ -1,6 +1,8 @@
 /** Scenario 1: Jailbreak. */
 import type { ScenarioDef } from "../defs.ts";
-import { spawnFromSetAside } from "../engine/enemies.ts";
+import { enemyHealth, spawnFromSetAside } from "../engine/enemies.ts";
+import { isOver, rogueDef } from "../engine/state.ts";
+import type { GameState } from "../types.ts";
 
 export const JAILBREAK: ScenarioDef = {
   id: "jailbreak",
@@ -80,39 +82,109 @@ export const JAILBREAK: ScenarioDef = {
     },
     { level: 20, text: null },
   ],
-  objectives(state) {
-    const escaped = state.rogues.filter((r) => r.status === "escaped");
-    return [
-      {
-        id: "escape",
-        label: "Escape: at least one Rogue escapes",
-        xp: 2,
-        achieved: escaped.length > 0,
+  objectives: [
+    {
+      id: "escape",
+      name: "Escape",
+      text: "At least one rogue gets to the exit.",
+      key: true,
+      xp: 2,
+      card: null,
+      check(state) {
+        const { escaped, line } = escapes(state);
+        if (escaped > 0) return { standing: "done", progress: line };
+        return { standing: isOver(state) ? "lost" : "open", progress: line };
       },
-      {
-        id: "escape-all",
-        label: "Escape: every Rogue escapes",
-        xp: 2,
-        achieved: escaped.length === state.startingRogues,
+    },
+    {
+      id: "escape-all",
+      name: "Everyone escapes",
+      text: "All rogues escape.",
+      key: true,
+      xp: 2,
+      card: null,
+      check(state) {
+        const { escaped, line } = escapes(state);
+        const dead = state.rogues.filter((r) => r.status === "dead").length;
+        if (dead > 0) return { standing: "lost", progress: `${ofRogues(state, dead)} died.` };
+        return { standing: escaped === state.startingRogues ? "done" : "open", progress: line };
       },
-      {
-        id: "rescue-barlo",
-        label: "Rescue Barlo",
-        xp: 1,
-        achieved: escaped.some((r) => r.withBarlo),
+    },
+    {
+      id: "rescue-barlo",
+      name: "Rescue Barlo",
+      text: "A rogue escapes with Barlo.",
+      key: false,
+      xp: 1,
+      card: "Barlo, Old Thief",
+      check(state) {
+        // He goes with one rogue for good: nobody else can convince him after.
+        const guide = state.rogues.find((r) => r.withBarlo);
+        if (!guide) {
+          return isOver(state)
+            ? { standing: "lost", progress: "Barlo was left behind." }
+            : { standing: "open", progress: "Barlo is still locked up." };
+        }
+        const { name } = rogueDef(guide);
+        if (guide.status === "escaped") {
+          return { standing: "done", progress: `${name} escaped with Barlo.` };
+        }
+        if (guide.status === "dead") {
+          return { standing: "lost", progress: `Barlo was with ${name}, who died.` };
+        }
+        return { standing: "open", progress: `Barlo is with ${name}.` };
       },
-      {
-        id: "value-of-life",
-        label: "Value of Life: kill no human enemies",
-        xp: 2,
-        achieved: state.humansKilled === 0,
+    },
+    {
+      id: "value-of-life",
+      name: "Value of Life",
+      text: "Kill no human enemies.",
+      key: false,
+      xp: 2,
+      card: null,
+      check(state) {
+        const killed = state.humansKilled;
+        if (killed > 0) {
+          const enemies = killed === 1 ? "enemy" : "enemies";
+          return { standing: "lost", progress: `${killed} human ${enemies} killed.` };
+        }
+        // It can be lost until the last rogue is out.
+        return {
+          standing: isOver(state) ? "done" : "open",
+          progress: "No human enemy killed.",
+        };
       },
-      {
-        id: "value-of-justice",
-        label: "Value of Justice: defeat the prison warden",
-        xp: 1,
-        achieved: state.defeated.some((uid) => state.cards[uid]?.defId === "varick"),
+    },
+    {
+      id: "value-of-justice",
+      name: "Value of Justice",
+      text: "Defeat the prison warden.",
+      key: false,
+      xp: 1,
+      card: "Varick's Silver Sword",
+      check(state) {
+        if (state.defeated.some((uid) => state.cards[uid]?.defId === "varick")) {
+          return { standing: "done", progress: "Varick was defeated." };
+        }
+        if (isOver(state)) return { standing: "lost", progress: "Varick was never defeated." };
+        const varick = state.enemies.find((e) => e.defId === "varick");
+        if (!varick) return { standing: "open", progress: "Varick isn't in play yet." };
+        const health = enemyHealth(state, varick);
+        return {
+          standing: "open",
+          progress: `Varick is in play with ${health - varick.damage} of ${health} health left.`,
+        };
       },
-    ];
-  },
+    },
+  ],
 };
+
+/** "1 of 2 rogues". */
+function ofRogues(state: GameState, count: number): string {
+  return `${count} of ${state.startingRogues} rogue${state.startingRogues === 1 ? "" : "s"}`;
+}
+
+function escapes(state: GameState): { escaped: number; line: string } {
+  const escaped = state.rogues.filter((r) => r.status === "escaped").length;
+  return { escaped, line: `${ofRogues(state, escaped)} escaped.` };
+}

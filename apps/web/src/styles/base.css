@@ -13,7 +13,9 @@
 @import "./base/hud.css";
 @import "./base/strip.css";
 @import "./base/now.css";
+@import "./base/left.css";
 @import "./base/log.css";
+@import "./base/objectives.css";
 @import "./base/band.css";
 @import "./base/pile.css";
 @import "./base/handover.css";

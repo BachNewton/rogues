@@ -390,7 +390,8 @@
 
 /*
  * Another player on this room, or on an enemy in it: a ring round the room
- * with their rogue's token on its top edge. It covers nothing. Several nest
+ * with their rogue's token standing on it, clear of the room. It covers
+ * nothing and lets the pointer through. Several nest
  * outwards, their tokens side by side; the rogue the game is on has the
  * stronger one.
  */
@@ -402,7 +403,7 @@
 }
 .r-room-watch-pin {
   position: absolute;
-  top: -16px;
+  top: -28px;
   right: calc(10px + var(--w) * 36px);
 }
 .r-room-watch-pin > .r-rogue-token {

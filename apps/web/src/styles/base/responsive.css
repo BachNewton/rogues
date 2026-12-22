@@ -119,9 +119,13 @@
     display: inline;
   }
   .r-side,
-  .r-log {
+  .r-left {
     top: calc(var(--r-strip-h) + 6px);
     bottom: calc(var(--r-band) + 6px);
+  }
+  /* One row, which leaves the panel under it the height to be read. */
+  .r-left-controls {
+    flex-direction: row;
   }
   .r-key {
     display: none;

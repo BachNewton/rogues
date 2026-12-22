@@ -257,6 +257,31 @@
   border-radius: 2px;
 }
 
+/* An objective's mark: quiet while it's open, filled once it's done, faded once it's lost. */
+.r-app .r-objective-mark {
+  border-radius: 5px;
+  color: var(--r-fg);
+}
+.r-app .r-objective-mark[data-standing="done"] {
+  background: var(--r-success);
+  color: var(--r-on-outcome);
+}
+.r-app .r-objective-mark[data-standing="lost"] > .r-glyph {
+  opacity: 0.45;
+}
+.r-app .r-objective-badge {
+  border-radius: 50%;
+  background: var(--r-on-outcome);
+  color: var(--r-success);
+}
+.r-app .r-objective-mark[data-standing="lost"] > .r-objective-badge {
+  background: var(--r-failure);
+  color: var(--r-on-outcome);
+}
+.r-app .r-objective[data-standing="lost"] {
+  color: var(--r-muted);
+}
+
 /* ── Cards ────────────────────────────────────────────────────────────── */
 
 .r-app .r-card {
@@ -291,7 +316,8 @@
   border-radius: 8px;
 }
 .r-app .r-details > .r-face,
-.r-app .r-details > .r-details-face {
+.r-app .r-details > .r-details-face,
+.r-app .r-details > .r-details-small {
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6);
 }
 .r-app .r-ghost > .r-face,

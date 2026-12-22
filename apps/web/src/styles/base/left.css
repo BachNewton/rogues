@@ -1,0 +1,70 @@
+/* The top left, under the round: the objectives' summary, the log's button on the row under it, and the one place their panels open, below both, down the left side of the map. */
+
+/*
+ * Between the strip and the band, at the left edge. Only the controls and the
+ * open panel take the pointer: the map under the rest stays in reach.
+ */
+.r-left {
+  z-index: 19;
+  left: var(--r-edge);
+  top: calc(var(--r-strip-h) + 12px);
+  bottom: calc(var(--r-band) + 12px);
+  width: min(var(--r-left-w), 100vw - 2 * var(--r-edge));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+.r-left-controls {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+/* Each opens its panel, and closes it again. Smaller than a button, like the HUD's own marks. */
+.r-left-button {
+  flex: none;
+  pointer-events: auto;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 8px;
+  gap: 6px;
+  font-size: 18px;
+  color: var(--r-muted);
+}
+.r-left-button[data-icon="true"] > .r-glyph {
+  width: 1em;
+  height: 1em;
+}
+.r-left-button:hover {
+  color: var(--r-fg);
+}
+/* Open: held down, as a toggle that is on. It is its panel's only heading. */
+.r-left-button[aria-expanded="true"] {
+  background: var(--r-selected);
+  border-color: var(--r-focus);
+  color: var(--r-fg);
+}
+.r-left-button > .r-key {
+  font-size: 11px;
+}
+/* A panel slides in from the edge, and back out to it. */
+.r-left-place {
+  flex: 1 1 0;
+  min-height: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  animation: r-left-in calc(180 * var(--r-ms)) ease-out;
+}
+.r-left-place > * {
+  pointer-events: auto;
+}
+.r-left-place[data-closing="true"] {
+  animation: r-left-out calc(180 * var(--r-ms)) ease-in forwards;
+}
+.r-left-place[data-closing="true"] > * {
+  pointer-events: none;
+}

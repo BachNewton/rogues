@@ -5,7 +5,7 @@
 .r-menu {
   position: absolute;
   z-index: 20;
-  /* Wide enough for an option like "Pick a lock at Cell Block A" on one line; Menus.tsx places it by this width. */
+  /* Wide enough for an option's words beside its roll and its odds, the longest words wrapping; Connected.tsx places it by this width. */
   width: 340px;
   max-height: calc(100vh - 32px);
   overflow-y: auto;

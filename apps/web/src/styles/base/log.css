@@ -1,52 +1,9 @@
-/* The log: its button at the top left, under the round, and the panel it opens down the left side of the map. */
+/* The log's panel, down the left side of the map (left.css places it). */
 
-/*
- * The button and its panel share the left edge, between the strip and the
- * band. Only they take the pointer: the map under the rest stays in reach.
- */
-.r-log {
-  z-index: 19;
-  left: var(--r-edge);
-  top: calc(var(--r-strip-h) + 12px);
-  bottom: calc(var(--r-band) + 12px);
-  width: min(var(--r-log-w), 100vw - 2 * var(--r-edge));
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  pointer-events: none;
-}
-.r-log > * {
-  pointer-events: auto;
-}
-/* The one control: it opens the panel under it, and closes it again. Smaller than a button, like the HUD's own marks. */
-.r-log-button {
-  flex: none;
-  min-height: 36px;
-  height: 36px;
-  padding: 0 8px;
-  gap: 6px;
-  font-size: 18px;
-  color: var(--r-muted);
-}
-.r-log-button[data-icon="true"] > .r-glyph {
-  width: 1em;
-  height: 1em;
-}
-.r-log-button:hover,
-.r-log-button[aria-expanded="true"] {
-  color: var(--r-fg);
-}
-.r-log-button > .r-key {
-  font-size: 11px;
-}
-/* The panel slides in from the edge. */
 .r-log-panel {
   flex: 1 1 0;
-  align-self: stretch;
   font-size: 12px;
   line-height: 16px;
-  animation: r-log-in calc(180 * var(--r-ms)) ease-out;
 }
 .r-log-line {
   display: flex;

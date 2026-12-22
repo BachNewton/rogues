@@ -10,7 +10,7 @@ decides a rule itself.
   and zoomed, with a line between each pair of connected rooms. Everything else is
   a HUD layer on top of it.
 - **Show only what matters now.** The HUD carries the round, the rogues, the
-  Alarm, the cards of the rogue on screen and whatever the engine is asking.
+  Alarm, a mark for each objective, the cards of the rogue on screen and whatever the engine is asking.
   Anything else (another rogue's hand, a card's rules text, what's in a pile,
   the whole log) is one press away, not on screen.
   A line saying there's nothing to do isn't shown: no options already says it.
@@ -91,14 +91,14 @@ decides a rule itself.
 - **Icons and colour before text.** Where an icon or colour says the same thing as
   a line of text, use the icon: text on screen is read as noise. Colour never
   carries meaning alone (it reinforces an icon or shape), and every icon's name is
-  one step away, in a tooltip, on focus and to screen readers. A tooltip only
-  names: anything with more to say about a thing in the game says it on that
-  thing's details card (see [Panels and controls](#panels-and-controls)).
+  one step away: on the details card of the thing it's on (see
+  [Panels and controls](#panels-and-controls)), and to screen readers.
 - **More about anything is on its card.** Every thing in the game has a card:
-  a card, an enemy, a rogue, a room, an attached danger, an injury. What
-  changes during play and matters now is on the thing itself (health, locks,
-  hidden, uses left); what is fixed is on its card (stats, ability, rules,
-  Defense, Awareness and Damage). Hovering a thing, focusing it or putting the
+  a card, an enemy, a rogue, a room, an attached danger, an injury, an
+  objective, a partner's pile, a button that is only an icon. What changes during play and matters now is on the thing
+  itself, as a mark (health, locks, hidden, uses left); its card says what its
+  marks mean in words, and what is fixed (stats, ability, rules, Defense,
+  Awareness and Damage). Hovering a thing, focusing it or putting the
   cursor on it shows its card beside it; a room's card heads its menu instead,
   since the pointer is over some room nearly all the time.
   - **Say it once.** What the UI already shows visually isn't said again in
@@ -144,8 +144,8 @@ nothing moves when something appears, goes or changes.
 | A rogue's menu: switching to them, finding them on the map | Under their step in the strip, inside the map's free area | A sheet from the bottom |
 | A details card (while a thing is hovered, focused or under the cursor) | Beside the thing, inside the map's free area | The same |
 | The "now" box | Right, just above the band, with the column under the strip to itself: 384 × 360px | The same, a little smaller |
-| The log's button | Top left, under the round: 36px tall | The same |
-| The log (only while it's open) | A panel down the left side, under its button, to the band: 340px wide | The same |
+| The objectives' summary, and the log's button on the row under it | Top left, under the round: 36px tall each | The same |
+| The log or the objectives (only while one is open) | A panel down the left side, below both controls: 340px wide, the log to the band, the objectives as tall as they need up to it | The same |
 | The band: the discard pile, the rogue on screen's cards in play, their plate, their hand, the deck | Along the bottom, the full width: a card's height and 42px | The same, with smaller cards and the piles above the row |
 | A pile's list (only while it's open) | Over the map's free area | The same, to the right edge |
 | Location or card menu | Next to the location, or above the band, inside the map's free area | A sheet from the bottom |
@@ -156,8 +156,8 @@ nothing moves when something appears, goes or changes.
 
 **The map's free area** is what the HUD leaves clear: under the strip, left of
 the "now" column and above the band (880 × 464px in a 1280 × 720 window, 1520
-× 784px at 1920 × 1080). The open log lies over its left side and takes
-nothing from it. The map fills the whole screen, behind the HUD, but
+× 784px at 1920 × 1080). The open log or
+objectives lie over its left side and take nothing from it. The map fills the whole screen, behind the HUD, but
 it's the free area that it is centred in:
 fitting the map when a game first shows, Show on map and the map cursor all put
 their room in the middle of the free area, not the middle of the screen. Whatever opens over the map keeps inside it where it
@@ -170,8 +170,8 @@ camera asks the page where the strip, the column and the band are
 band are glass, the strip's steps included: the map goes on under them, edge
 to edge, and shows through clearly. The frost is very slight, a light blur and a faint darkening, there
 only to give the text over it a little contrast. A room dragged under the
-band is still there, plain to see behind the cards. The "now" box and the open log are solid panels on the map, since they are
-read closely. Nothing in the HUD is drawn again while the map moves: the
+band is still there, plain to see behind the cards. The "now" box and the open log or objectives are solid
+panels on the map, since they are read closely. Nothing in the HUD is drawn again while the map moves: the
 browser only composites the map under the glass.
 
 **The round strip** (`view/Round.tsx`) lays the round out left to right in the
@@ -362,6 +362,13 @@ nothing appears or disappears with zoom.
   token shrinks together (eight to a row); then they overlap. In Jailbreak the
   first two suffice unless a rogue is hidden from only some of the enemies of
   one kind; no piece ever leaves the room.
+- **Another player's attention** is a ring round the room they're on, in their
+  rogue's colours, with that rogue's token standing on it, above the room. It
+  never gets in the way: it covers no room, lets the pointer through and has no
+  card. Who plays the rogue is on the rogue's own card. The same holds wherever
+  a partner looks: a card they're on rises on their side of the table, and what
+  they're reading shows in the "now" box, and neither catches the pointer or
+  opens a card.
 - **An attached card** (Grasping Shadows) is a danger to anyone in the room: a
   haze in its colour creeps in from the room's edges and its icon sits beside
   the name, one per copy. Hovering an icon shows its card; its name and rules
@@ -418,6 +425,7 @@ device that was used last.
 | End turn | Space, or End turn in the "now" box | End turn in the "now" box | Start |
 | Hold the turn | H, or Hold in the "now" box | Hold in the "now" box | L3 |
 | Log (open or close) | L, or click its button under the round | Tap its button | Y |
+| Objectives (open or close) | O, or click their summary under the round | Tap the summary | — |
 | Debug menu | `~` | Long press on the round's number | Select + Start |
 
 The mouse plays with its left button alone. The right button is the
@@ -428,7 +436,8 @@ Each action has one control on screen, and a key or button that reaches it:
 the deck draws, and R and X press it; End turn is in the "now" box while a
 turn has nothing waiting, and Space and Start press it; Hold is beside it until
 the rogue does something, and H and L3 press it; the log's button
-opens and closes it, and L and Y press it. A key whose control isn't offered
+opens and closes it, and L and Y press it; the objectives' summary does the
+same for them, and O presses it. A key whose control isn't offered
 now does nothing: R during a test, Space during a window.
 
 The cursor steps along the band as one row (Q and E, LB and RB), round and
@@ -451,11 +460,11 @@ navigates the screen, it doesn't follow the map's connections.
 Selecting a location opens its menu, headed by the room's card (what it is, its
 Defense and locks in words, its full rules text and any danger attached to it)
 and then what can be done there now. An option that rolls shows the target, the
-bonus and the chance of success beside it ("8 vs 2d6+2 · 72%"), in place of
-its cost; one that asks a choice first shows the spread of its answers
-("42–58%"); and a move into a room that asks for a roll shows both ("1 action,
-then 8 vs 2d6+1 · 58%"). A partner's table shows the same (see
-[Odds](#odds)).
+bonus in quiet words ("2d6 + 2 against 8") and then its odds, with the mark they
+have everywhere, in place of its cost; one that asks a choice first shows the
+spread of its answers ("42–58%"); and a move into a room that asks for a roll
+shows both ("1 action, then 2d6 + 1 against 8"). A partner's table shows the
+same (see [Odds](#odds)).
 
 Back never passes a window or skips a choice: passing is a button of its own, so
 it never happens by accident. While a window, test or choice waits, back only
@@ -507,7 +516,8 @@ C2."
 faces: the same face as in hand, with a pip per use left under its type, and a
 recharge mark beside them when it's exhausted. They have no cost badge: it's
 paid, so it no longer matters, and the corner is quieter for it. Hovering or
-focusing one still shows its cost, on its card. Injuries on the rogue are there
+focusing one still shows its cost, on its card, and under it what its marks
+mean: "2 of 4 uses left", "Exhausted until the next round". Injuries on the rogue are there
 too. They take the same states, from the engine's states for their abilities:
 a ready item, which keeps its place rather than rising as a card in hand does,
 gets a ring in the focus colour and a glow, and one that can't be used now,
@@ -541,19 +551,29 @@ and always in view:
 | An enemy that answers a choice | A figure standing on its token |
 | A room's own action | At the end of its pill |
 | A button in the "now" box | After its words: "Will", "Might", "Yes"; Pass, when passing leads to a roll; End turn, when an injury asks for one |
-| A row of a room's or a card's menu | At its right, with the dice |
+| A row of a room's or a card's menu | At its right, after the roll in words |
 
 One mark says it everywhere (`view/Odds.tsx`): a die and a chance; the spread,
 when the option asks a choice first and its answers differ ("58–83%"); the
 chance now and with it, for an option that changes a roll. An option that asks
 a choice with an answer that rolls nothing has none: its answers have their
-own when it is asked. Hovering the mark gives the sum ("Pick a lock: 8 vs
-2d6+5, 97% (now 72%)"), and so does the option's description for screen readers.
+own when it is asked.
+
+**An option that leaves the chance as it is says so**, in place of a figure that
+goes nowhere: "Still 97%" (a chance is never more than 97%), or what the
+option does instead, "97%, +1 lock" (Finesse). It can still be chosen.
+
+**The mark is the whole of it.** Hovering one shows what hovering the rest of
+the thing it's on does, and no card explains the figure: it is enough to say
+whether something is worth playing, and choosing it shows the roll in full in
+the "now" box. The option's description for screen readers gives the roll
+behind it ("Pick a lock: 2d6 + 5 against 8, 97% (now 72%)").
 
 **Once the dice are down nothing is left to chance**, so a response says how
 the roll would come out: a tick and "Succeeds", or a cross and how far short it
 stays ("2 short"). When it would still fail but for less, the damage is there
-too, a heart and "2 → 1" (Hail of Arrows). Pass has no mark then: it leaves
+too, a heart and "2 → 1" (Hail of Arrows). Double 1s fail whatever is added to
+them, so a response that only adds says "Still fails". Pass has no mark then: it leaves
 the roll as the box shows it.
 
 **A mark never tells what a player couldn't know.** Moving into a face-down
@@ -797,7 +817,8 @@ the rest are dimmed.
 - **One card** (Holding Cells' item): "To choose, click a card in the list".
   Clicking it answers. "Gain 5 gear" is a button in the box, as ever.
 - **Several cards** (Cool Head, up to three): clicking a card marks it, and
-  again takes the mark off, as in an opening hand, with the same badge. Once as
+  again takes the mark off, as in an opening hand. A marked card is dimmed under
+  the same round badge, with a tick: it's chosen. Once as
   many are marked as the card takes, the rest are dimmed. The box's main
   button answers with them all at once and counts them, **Shuffle back: 2**,
   or **Shuffle none back** when none is marked.
@@ -1045,13 +1066,15 @@ can't go goes back where it was picked up, and a card that refuses shakes.
 ## The log
 
 The log isn't on screen until it's asked for (`view/Log.tsx`). A small button
-at the top left, under the round, opens it: a clock running back, with its key
-beside it.
+at the top left, on the row under the objectives' summary, opens it: a clock
+running back, with its key beside it. Its name is on its details card.
 
 **The button opens the whole log** in a panel down the left side of the map,
 from under the button to the band, and closes it again: it's the one control
 for that on screen, with its key (L; Y on a gamepad). The panel slides in from
-the edge, is headed **Log**, and scrolls. A line that arrives while it's open
+the edge, and back out to it when it closes, and scrolls. It has no header, so
+all its height is the log's: the button right above it, held down while it's
+open, says what it is. A line that arrives while it's open
 is highlighted briefly. Back closes it too, but last: only once it has nothing
 else to close or put away (a pile's list, a menu, a result, the cursor on the
 band).
@@ -1091,6 +1114,52 @@ The closed list shows the same lines, without the headings.
 
 Every number is the engine's: the events themselves, and `resolvedTestTerms`
 for what a test added to its dice when it resolved. The client adds nothing up.
+
+## The objectives
+
+What the players are trying to do, and how far along they are, is always on
+screen: a summary at the top left, on the first row under the round, with
+the log's button on the row below it (`view/Objectives.tsx`). It is one small button with a mark for each of the
+scenario's objectives, in its order, and its key.
+
+**A mark** says which objective it is by its glyph (a door for Escape, three
+figures for everyone escaping, Barlo's figure, a heart for Value of Life,
+scales for Value of Justice) and where it stands by its shape as well as its
+colour:
+
+- **open**: the glyph alone;
+- **done**: the glyph on a filled square, with a tick at its corner;
+- **lost**: the glyph faded, with a cross at its corner.
+
+Its details card is the objective in full, the row the panel has for it. The rest
+of the summary has its name and key on one, as a button that is only an icon
+does. The summary follows the screen, not the
+game behind it: a mark changes with the step that shows what settled it.
+
+**The summary opens the panel**, and closes it again, as O does: down the left
+side of the map. As with the log, the panel has no header: the summary, held
+down while it's open, is its heading. Each
+objective is a row: its mark, its name, what it's worth (its XP, after the name
+of any card it also earns; with a plus once it's done, struck through once
+it's lost), what it takes, and where it stands: "Open: 1 of 2 rogues
+escaped.", "Open: Varick is in play with 5 of 8 health left.", "Lost: 1 human
+enemy killed." The key objectives say so. XP found along the way (the
+Barracks) has a row of its own under them once there is some, and a last line has
+the XP secured so far, in line with the rewards it adds up. All of it fits a
+1280 × 720 window without scrolling. Every word and
+number is the engine's (`missionScore`).
+
+**The objectives and the log share one place** (`view/Left.tsx`), so only one
+is open at a time. Each has its own control and key. Opening one while the
+other is open swaps what the place holds, at once; from closed, either slides
+in from the edge, and closing slides it back out. Neither stops the game, and
+back closes whichever is open, last of all.
+
+**An objective settled during play** also has a line in the log ("Objective
+lost: Value of Life"), and in the "now" box among what the test or the step
+that settled it did. It never holds the game by itself. What the last rogue's
+end settles isn't said in the "now" box: the game-over screen, which comes
+next, lists every objective.
 
 ## Card art
 
@@ -1205,7 +1274,7 @@ Each frame (`view/Party.tsx`) shows:
 
 - the rogue's token and name, then who plays them: **You** on a seat the
   player holds, and the name of anyone else who holds it (a count, with the
-  names in the tooltip, when several do or the name is long). Seats are shared,
+  names on the rogue's card, when several do or the name is long). Seats are shared,
   so a frame can show both: a rogue the player holds that a friend has taken
   too. On a seat nobody holds, **No player**, in the danger colour: no one can
   act for that rogue until someone takes the seat. A player alone in a game,
@@ -1220,8 +1289,7 @@ Each frame (`view/Party.tsx`) shows:
 - where their turn stands, as any step of the round does: the rogue acting now
   has the lit step, with a pip per action left; a rogue whose turn is done this
   round has a quieter step and a tick; one still to act is plain. A rogue who
-  held their turn is still to act, so their step is plain too, with an hourglass
-  whose tooltip says so. The engine says where each rogue stands (`turnState`).
+  held their turn is still to act, so their step is plain too, with an hourglass. The engine says where each rogue stands (`turnState`).
 
 A dead rogue's frame shows a skull and "Dead" in place of health and gear, an
 escaped rogue's the exit mark and "Escaped".
@@ -1252,17 +1320,19 @@ One place decides that a hand-over is happening, from whom and to whom
 it looks can change without touching the rest: a panel the player dismisses
 ("Spider's turn is over", "Lydia's turn") would replace that view alone.
 
-**A rogue's card.** Hovering a rogue's step, their token on the map or their
-ability in play shows their card (`RogueCardView` in `view/Details.tsx`): what
-the frame and the token don't (say it once). Their token, name and title, their
-classes, their four stats, their ability, what each injury in play does, their
-gear, whom they are hidden from when only some of the enemies in their room
-can't see them ("Hidden from Imperial Guard"), their items in play with the uses left on each and whether it's
-exhausted, and Barlo when he's with them. Health, status marks and whose turn
-it is stay on the frame and the token alone. Each stat is its icon (a dumbbell
-for Might, a key for Dexterity, chevrons for Agility, a flame for Will) over a
-pip per point, so a rogue's strengths read at a glance without reading
-numbers; the number is in its tooltip and its name for screen readers.
+**A rogue's card.** Hovering a rogue's step, their plate, their token on the map
+or on their side of the table, or their ability in play shows their card
+(`RogueCardView` in `view/Details.tsx`). Their token, name and title and their
+classes; what their frame's marks say, in words: health, gear, where their turn
+stands ("Acting: 3 of 4 actions left", "Held their turn: still to act this
+round", "Turn done"), everyone who plays them, and that they're hidden, or from
+whom when only some of the enemies in their room can't see them ("Hidden from
+Imperial Guard"); then their four stats, their ability, what each injury in
+play does, their items in play with the uses left on each and whether it's
+exhausted, and Barlo when he's with them. Each stat is its icon (a dumbbell
+for Might, a key for Dexterity, chevrons for Agility, a flame for Will) over its
+name and a pip per point, so a rogue's strengths read at a glance without
+reading numbers; the team picker's tiles show them the same way.
 
 **An enemy's card.** Hovering an enemy's token shows its card, and under it what
 follows from the game as it stands (`EnemyFactsView` in `view/Details.tsx`):
@@ -1409,7 +1479,7 @@ nor Leave game.
 
 **Reporting a bug or giving feedback** is the bug button in the menu's header,
 to the left of Close, on every screen of the menu but the report's own. Its
-name ("Report a bug or give feedback") is its tooltip. With a keyboard or
+name ("Report a bug or give feedback") is on its details card. With a keyboard or
 gamepad, up from the menu's first item reaches it (and down from its last),
 and confirm presses it. It opens a form with a choice of Bug or Feedback and a
 text area for what happened. **Save report**, the form's main button at its
@@ -1433,8 +1503,9 @@ game. How rooms work is in [tech-stack.md](tech-stack.md#online-play).
 ## Game over
 
 When the game ends, a panel in the centre says how it went
-(`view/GameOver.tsx`): who escaped and who died, each objective with a tick or
-a cross and the XP it gave, and the total. Its one action is **Title screen**,
+(`view/GameOver.tsx`): who escaped and who died, each objective, as a row like
+those in [the objectives' panel](#the-objectives) without where it stands in
+words, any XP found along the way, and the total. Its one action is **Title screen**,
 at its bottom right as its main button, which takes the player who presses it back to the title screen. Each player
 leaves when they have read it; the finished game stays in its room. There is no
 restart here: a new game is made from the title screen.
@@ -1458,7 +1529,7 @@ Every dialog, panel, menu and button is built from one kit
 each view:
 
 - **`Panel`**: a dialog (the game menu, game over, the team picker), a panel
-  of the HUD (a pile's list, the log, the debug panel) or a notice. Its
+  of the HUD (a pile's list, the log, the objectives, the debug panel) or a notice. Its
   **header** has its title at the left and, at the right, any tools (the
   report button) and then the one control that leaves it, with its key: Close,
   or Back on the title screen's panels. Its **body** is the only part that
@@ -1470,8 +1541,9 @@ each view:
   other. The key that presses it follows its words, inside it, for the device
   used last. One that can't be used now stays where it is, dimmed
   (`aria-disabled`, so it keeps its place in the focus order), and a press does
-  nothing. A button can be an icon alone (the report button, the log's), with
-  its name as its tooltip.
+  nothing. A button can be an icon alone (the report button, the log's), or
+  only marks (the objectives' summary): then its name and its key are on a
+  details card, which the kit gives it.
 - **`MenuItem`**: a row of a list (the game menu, a room's, card's or rogue's
   menu, the seats, the list of games): its words at the left, and at the right
   what it costs, its odds, who holds it, or its key.
@@ -1479,12 +1551,16 @@ each view:
   focused from the keyboard or under the cursor, and gone when the pointer
   leaves, anything is pressed, a card is dragged or the map moves. It is the
   thing's card, large (a card's face, an enemy's with what it sees and does
-  next, a rogue's card), with one
-  line under it for what is true of it now: the reason a card can't be played,
-  "3 of these here". One function places it, `placeDetails`: beside the thing,
+  next, a rogue's card), with a
+  note under it for what is true of it now: the reason a card can't be played,
+  its uses left, "3 of these here". A thing that is no card has a small one: what
+  it is, and a line about it. One function places it, `placeDetails`: beside the thing,
   inside the map's free area, so it never covers the round strip, the "now"
   box or the band; a thing inside one of those has its card just outside it,
-  and a token's stands beside its whole room. Of the places beside it, it
+  and one about a part of something
+  stands beside the whole of it: a token's beside its room, an objective's mark's
+  beside the summary. A control in a dialog has its card over the dialog, beside
+  the header's controls. Of the places beside it, it
   takes the first that covers nothing the game is asking the player to click
   and no open menu. Clicking never opens one: a click acts. A room's card is
   the exception that proves it: the pointer is over some room nearly all the
@@ -1492,21 +1568,22 @@ each view:
 
 A view says what a thing is with one attribute, `data-details`, holding its
 key (`view/detailsKey.ts`): a card, a card by what it is, a rogue, a token in a
-room. One layer at the root (`Details` in `view/Connected.tsx`) finds the
+room, a partner's pile, an objective, a button. One layer at the root (`Details` in `view/Connected.tsx`) finds the
 innermost key under the pointer, the focus or the cursor and draws its card
 (`view/Details.tsx`), so no panel clips it and no view places one.
 
-A browser tooltip only names: an icon, a number, a mark that is no card
-(hidden), who plays a seat, a control. Nothing in the game explains itself in
-one.
+There are no browser tooltips: hovering anything goes through that one layer, so
+it always looks and behaves the same. A name for screen readers is an
+`aria-label`.
 
 A thing the player acts on is not a button in this sense, and is drawn by its
 own component: a card, a room, a rogue's frame, the round's number, a pile and
 its Look tab, a team tile. A test (`view/kit.test.ts`) fails when a view writes
 a `<button>` or the `r-button` class by hand outside the kit, except for those,
 which it names, or brings back a header, footer or button class of its own. It
-fails too when an element in the page has a tooltip that isn't among the ones
-it names (each with what it names), when a stylesheet shows something inside
+fails too when anything has a browser tooltip (a `title` on one of the page's own
+elements, a `<title>` in an SVG, or one set from code; the examples' test checks
+the same of everything they render), when a stylesheet shows something inside
 a thing while it's hovered (the pile's tip, which says what pressing it does,
 is the one it names), or when a hover card of a part's own comes back.
 
@@ -1593,7 +1670,7 @@ requirement of the design: cards and the two-colour rogue tokens all use them.
   - Roll: click or flick the dice.
 
   The Menu stays a button: it's about the program, not the game. Each object needs
-  to show it can be used (hover, focus, a tooltip), and keyboard and gamepad keep a
+  to show it can be used (hover, focus, its details card), and keyboard and gamepad keep a
   direct key for each.
 
 - **A palette in line with the brand's colours.** The game's palette could be

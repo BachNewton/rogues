@@ -26,7 +26,7 @@ export type SceneUi = Pick<
   | "marked"
   | "refusal"
   | "dragging"
-  | "logOpen"
+  | "leftPanel"
   | "pileOpen"
 >;
 
@@ -86,7 +86,7 @@ export const RESTING_UI: SceneUi = {
   marked: [],
   refusal: null,
   dragging: null,
-  logOpen: false,
+  leftPanel: null,
   pileOpen: null,
 };
 

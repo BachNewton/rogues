@@ -22,7 +22,10 @@ describe("isolation examples", () => {
       const { scene } = runExample(example);
       const entry = COMPONENTS[component];
       expect(entry.problem(scene, example)).toBeNull();
-      expect(renderToStaticMarkup(entry.render(scene, example))).not.toBe("");
+      const html = renderToStaticMarkup(entry.render(scene, example));
+      expect(html).not.toBe("");
+      // No browser tooltips: what a thing says on hover is on its details card.
+      expect(html).not.toMatch(/<[^>]*\stitle=|<title\b/);
     },
   );
 });

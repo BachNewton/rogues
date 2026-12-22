@@ -89,7 +89,7 @@ function Art({ def }: { def: CardDef }) {
 
 function Uses({ left, of }: { left: number; of: number }) {
   return (
-    <span className="r-face-uses" title={`${left} of ${of} uses left`}>
+    <span className="r-face-uses">
       {Array.from({ length: Math.max(left, of) }, (_, n) => n).map((i) => (
         <span key={i} className="r-face-pip" data-on={i < left} />
       ))}
@@ -152,7 +152,7 @@ export function CardFace({
           <span className="r-face-marks">
             {showUses && <Uses left={item?.usesLeft ?? 0} of={uses ?? 0} />}
             {item?.exhausted && (
-              <span className="r-face-recharge" title="Exhausted: readies at the next Refresh">
+              <span className="r-face-recharge">
                 <Glyph name="recharge" />
               </span>
             )}

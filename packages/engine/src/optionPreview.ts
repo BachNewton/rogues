@@ -25,13 +25,23 @@ export interface Outcome {
   damage: number;
 }
 
+/** What a success of a test does beyond the usual one damage or one lock. */
+export type SuccessGains = Pick<SkillTest, "bonusDamage" | "extraLocks">;
+
 export type OptionPreview =
   /**
    * A test waits for its roll: `chosen`, with what is added and its chance.
    * `now` is the same test as it stands without the option; null when the
-   * option is what starts it.
+   * option is what starts it. `gains` is what the option adds to a success,
+   * beside its chance.
    */
-  | { kind: "test"; test: SkillTest; now: TestStatus | null; chosen: TestStatus }
+  | {
+      kind: "test";
+      test: SkillTest;
+      now: TestStatus | null;
+      chosen: TestStatus;
+      gains: SuccessGains;
+    }
   /** The dice are down: the outcome with the option, and as it stands. Nothing is left to chance. */
   | { kind: "outcome"; test: SkillTest; now: Outcome; chosen: Outcome }
   /**
@@ -68,6 +78,12 @@ export function optionPreviews(game: Game): OptionPreviews {
 /** What each of these always leads to: dice, or a card off a face-down deck. */
 const ALWAYS_REVEALS: ReadonlySet<Option["kind"]> = new Set(["roll", "draw"]);
 
+/** A test waiting for its roll: where it stands. */
+interface Waiting {
+  status: TestStatus;
+  gains: SuccessGains;
+}
+
 /** Where the game stood at the pending prompt. */
 interface Base {
   log: number;
@@ -76,7 +92,7 @@ interface Base {
   /** The prompt is a choice itself. */
   choosing: boolean;
   /** The test waiting for its roll, as it stands. */
-  waiting: TestStatus | null;
+  waiting: Waiting | null;
   /** The test whose roll the pending window is about. */
   rolled: SkillTest | null;
 }
@@ -109,7 +125,7 @@ class LookAhead {
       rng: state.rng,
       nextTestId: state.nextTestId,
       choosing: state.pending?.kind === "choice",
-      waiting: waiting && testStatus(state, waiting),
+      waiting: waiting && standing(state, waiting),
       rolled: structuredClone(rolledTest(state)),
     };
     return { game, base: this.base };
@@ -143,8 +159,19 @@ class LookAhead {
     if (state.rng !== base.rng || state.log.slice(base.log).some(reveals)) return null;
 
     const test = testWaiting(state);
-    if (test)
-      return { kind: "test", test, now: this.before(base, test), chosen: testStatus(state, test) };
+    if (test) {
+      const before = this.before(base, test);
+      return {
+        kind: "test",
+        test,
+        now: before?.status ?? null,
+        chosen: testStatus(state, test),
+        gains: {
+          bonusDamage: test.bonusDamage - (before?.gains.bonusDamage ?? 0),
+          extraLocks: test.extraLocks - (before?.gains.extraLocks ?? 0),
+        },
+      };
+    }
     if (prompt?.kind !== "choice" || !intoChoice) return null;
     const { message, options } = prompt;
     const answers = options.map((answer, i) => {
@@ -157,14 +184,14 @@ class LookAhead {
   }
 
   /** How a test stood when the pending prompt came; null for one that hadn't started. */
-  private before(base: Base, test: SkillTest): TestStatus | null {
+  private before(base: Base, test: SkillTest): Waiting | null {
     if (test.id >= base.nextTestId) return null;
     if (base.waiting) return base.waiting;
     // A boost is asking something before it takes effect: the test is as its own prompt had it.
     const asked = this.commands.findLastIndex((c) => c.type === "choose");
     const { state } = Game.replay(this.setup, this.commands.slice(0, Math.max(0, asked)));
     const waiting = testWaiting(state);
-    this.base = { ...base, waiting: waiting && testStatus(state, waiting) };
+    this.base = { ...base, waiting: waiting && standing(state, waiting) };
     return this.base.waiting;
   }
 }
@@ -179,6 +206,12 @@ function offers(game: Game, option: Option): boolean {
 function testWaiting(state: GameState): SkillTest | null {
   const trigger = state.pending?.trigger;
   return trigger?.kind === "beforeTest" ? trigger.test : null;
+}
+
+/** Where a test waiting for its roll stands, with nothing that changes as the game goes on. */
+function standing(state: GameState, test: SkillTest): Waiting {
+  const { bonusDamage, extraLocks } = test;
+  return { status: testStatus(state, test), gains: { bonusDamage, extraLocks } };
 }
 
 /** The test whose roll the pending window is about. */

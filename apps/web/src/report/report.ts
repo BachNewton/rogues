@@ -38,7 +38,7 @@ export function captureClient(): ClientContext {
         ? { kind: prompt.kind, message: prompt.message, trigger: prompt.trigger?.kind ?? null }
         : null,
       debug: ui.debugOpen,
-      log: ui.logOpen,
+      left: ui.leftPanel,
       gameOver: state.result !== null,
     },
     error,

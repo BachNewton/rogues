@@ -34,8 +34,19 @@ describe("a card's odds", () => {
     expect(Object.keys(cards).sort()).toEqual(["Good Luck Charm", "Skillful"]);
     expect(cards["Good Luck Charm"]).toMatchObject({ tone: "chance", text: "72% → 83%" });
     expect(cards.Skillful?.text).toBe("72% → 97%");
-    expect(cards.Skillful?.label).toBe("Pick a lock: 8 vs 2d6+5, 97% (now 72%)");
+    expect(cards.Skillful?.label).toBe("Pick a lock: 2d6 + 5 against 8, 97% (now 72%)");
     expect(onCards("odds-falo")).toMatchObject({ ability: "72% → 92%", cards: {} });
+  });
+
+  it("say when the card wouldn't change them, or what else it would do", () => {
+    const { cards } = onCards("odds-no-change");
+    expect(cards["Good Luck Charm"]?.text).toBe("Still 97%");
+    expect(cards.Finesse?.text).toBe("97%, +1 lock");
+    const ones = onCards("odds-after-roll-double-ones").cards;
+    expect(ones["All According to Plan"]).toMatchObject({
+      tone: "failure",
+      text: "Still fails",
+    });
   });
 
   it("are the roll it starts, on a turn", () => {
@@ -51,11 +62,13 @@ describe("a card's odds", () => {
       damage: null,
     });
     const hail = onCards("odds-after-roll-less").cards;
-    expect(hail["All According to Plan"]).toMatchObject({
+    expect(hail["Sleight of Hand"]).toMatchObject({
       tone: "failure",
-      text: "2 short",
+      text: "1 short",
       damage: "2 → 1",
     });
+    // Failing by more than 2, it can't be played.
+    expect(hail["All According to Plan"]).toBeUndefined();
   });
 });
 
@@ -89,7 +102,8 @@ describe("an option that asks a choice first", () => {
     const room = roomData(scene("Room", "own-action-odds"), "A1");
     expect(room.actions[0]?.odds).toMatchObject({
       text: "42–58%",
-      label: "Convince Barlo: 9 vs 2d6+1, 42% or 9 vs 2d6+2, 58%",
+      roll: "2d6 + 1 or + 2 against 9",
+      label: "Convince Barlo: 2d6 + 1 against 9, 42% or 2d6 + 2 against 9, 58%",
     });
   });
 
@@ -106,9 +120,9 @@ describe("an option that asks a choice first", () => {
 });
 
 describe("a room's menu", () => {
-  it("has the dice and the chance beside each option that rolls", () => {
+  it("has the roll in words, and its odds as the mark, beside each option that rolls", () => {
     const menu = contextMenuData(scene("ContextMenu", "room"));
     const pick = menu?.options.find((o) => o.option.kind === "pickLock");
-    expect(pick?.side).toBe("8 vs 2d6+2 · 72%");
+    expect(pick?.side).toMatchObject({ text: "2d6 + 2 against 8", odds: { text: "72%" } });
   });
 });

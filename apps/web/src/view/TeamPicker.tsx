@@ -105,12 +105,7 @@ export function TeamPickerView({
                   {classLabel(c)}
                 </span>
               ))}
-              <span
-                className="r-team-health"
-                role="img"
-                title={`${r.health} health`}
-                aria-label={`${r.health} health`}
-              >
+              <span className="r-team-health" role="img" aria-label={`${r.health} health`}>
                 <Glyph name="damage" />
                 <span aria-hidden="true">{r.health}</span>
               </span>

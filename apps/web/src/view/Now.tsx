@@ -755,9 +755,9 @@ function nameOfCard(state: GameState, uid: Uid): string {
   return card ? getCardDef(card.defId).name : "A card";
 }
 
-/** Whether an event is about a rogue's health: damage, what stopped it, or a death. */
+/** Whether an event is about a rogue's health: damage, what stopped it, or a death, and the objective that lost. */
 function hurts(e: GameEvent): boolean {
-  return ["fatigue", "damage", "damagePrevented", "died"].includes(e.type);
+  return ["fatigue", "damage", "damagePrevented", "died", "objectiveSettled"].includes(e.type);
 }
 
 /**
@@ -1114,9 +1114,17 @@ function Boosts({ boosts }: { boosts: BoostRow[] }) {
 }
 
 /** The box's left, under its title: what this is about, always in the same place and size. */
-function Stage({ piece }: { piece: StagePiece }) {
+function Stage({ piece, partners = false }: { piece: StagePiece; partners?: boolean }) {
   switch (piece.kind) {
     case "card": {
+      // What a partner is reading comes and goes as they look around: nothing opens for it, wherever the pointer is.
+      if (partners) {
+        return (
+          <span className="r-now-card">
+            <CardFace defId={piece.defId} size="hand" />
+          </span>
+        );
+      }
       const marks = {
         "data-details": detailsKey.def(piece.defId),
         "data-motion": piece.uid === undefined ? undefined : anchor.card(piece.uid),
@@ -1255,6 +1263,7 @@ export function NowView({
       <div className="r-now-main">
         <div className="r-now-stage" data-motion={anchor.stage}>
           <Stage
+            partners={Boolean(data.reading)}
             piece={
               data.reading
                 ? data.reading.defId

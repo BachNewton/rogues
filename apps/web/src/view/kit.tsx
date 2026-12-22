@@ -3,7 +3,8 @@
  * from, so each has one grammar and nobody places a button by hand.
  *
  * - `Button`: a decision with nothing to click on the map or in the band.
- *   Plain or primary, with its key after its label.
+ *   Plain or primary, with its key after its label. One with no words on it
+ *   has its name and key on a details card, as anything in the game does.
  * - `Panel`: a dialog, a panel or a notice. Its header holds the title at the
  *   left and, at the right, any tools and then the control that leaves it,
  *   with its key. Its body is the only part that scrolls, never sideways. Its
@@ -31,6 +32,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { detailsKey } from "./detailsKey.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
 import type { Area } from "./geometry.ts";
 
@@ -41,10 +43,12 @@ export interface ButtonProps {
   kind?: "plain" | "primary";
   /** The key that presses it, for the device used last; null for none. Shown after the label. */
   hint?: string | null | undefined;
-  /** An icon-only button: its glyph, with `label` as its tooltip and its name for screen readers. */
+  /** An icon-only button: its glyph, with `label` as its name, on its details card and for screen readers. */
   icon?: GlyphName;
-  /** Its name for screen readers and its tooltip, for an icon-only button or one whose words aren't its name. */
+  /** Its name for screen readers, for an icon-only button or one whose words aren't its name. */
   label?: string;
+  /** The name its details card gives, for a button that shows marks rather than words or one icon (the objectives' summary). */
+  says?: string;
   /** The keyboard's or gamepad's cursor is on it. */
   focused?: boolean | undefined;
   /** It can't be used now: it stays in its place, dimmed, and a press does nothing. */
@@ -70,6 +74,7 @@ export function Button({
   hint = null,
   icon,
   label,
+  says = icon === undefined ? undefined : label,
   focused = false,
   disabled = false,
   pressed,
@@ -95,7 +100,7 @@ export function Button({
       aria-pressed={pressed}
       aria-expanded={expanded}
       aria-label={label}
-      title={icon !== undefined ? label : undefined}
+      data-details={says === undefined ? undefined : detailsKey.button(says, hint)}
       onClick={() => {
         if (!disabled) onPress?.();
       }}
@@ -398,6 +403,7 @@ export function DetailsCard({
   avoid,
   note,
   kind,
+  overDialog = false,
   children,
 }: {
   /** The thing it is about, on screen; without it, it sits where its part puts it. */
@@ -407,6 +413,8 @@ export function DetailsCard({
   note?: string | null | undefined;
   /** What it shows, for the stylesheet: a card, a rogue, a room. */
   kind: string;
+  /** Its thing is in a dialog, which it has to be drawn over. */
+  overDialog?: boolean | undefined;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -425,6 +433,7 @@ export function DetailsCard({
       data-kind={kind}
       data-anchored={at !== undefined}
       data-placed={placed}
+      data-over-dialog={overDialog || undefined}
       style={at && place ? { left: place.left, top: place.top } : undefined}
       aria-hidden="true"
     >

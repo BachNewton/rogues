@@ -119,7 +119,7 @@ export function partyData(scene: Scene, viewed: RogueId | null): PartyMember[] {
   }));
 }
 
-/** Everything a frame shows, in words: its tooltip and its name for screen readers. */
+/** Everything a frame shows, in words: its name for screen readers. */
 function describe(m: PartyMember): string {
   const bits: string[] = [];
   if (m.status === "dead") bits.push("dead");
@@ -152,11 +152,7 @@ export function VitalsView({
 }) {
   return (
     <>
-      <span
-        className="r-frame-health"
-        data-motion={who && anchor.health(who)}
-        title={`${m.health} of ${m.maxHealth} health`}
-      >
+      <span className="r-frame-health" data-motion={who && anchor.health(who)}>
         <span className="r-frame-heart">
           <Glyph name="damage" />
         </span>
@@ -170,7 +166,7 @@ export function VitalsView({
           {m.health}/{m.maxHealth}
         </span>
       </span>
-      <span className="r-frame-gear" data-motion={who && anchor.gear(who)} title={`${m.gear} gear`}>
+      <span className="r-frame-gear" data-motion={who && anchor.gear(who)}>
         <Glyph name="gear" />
         {m.gear}
       </span>
@@ -183,18 +179,40 @@ const OPENING = {
   ready: { label: "Ready", said: "opening hand settled" },
 } as const;
 
-/** What a frame says of a rogue who has held their turn: in the mark's tooltip, and in full. */
+/** What a frame's hourglass means, for a rogue who has held their turn: on their card, and in full. */
 const HELD = {
   label: "Held their turn: still to act this round",
   said: "held their turn, still to act",
 } as const;
+
+/** Where a rogue's turn stands, in words, for their card: what their frame's pips, hourglass and tick mean. Null once they're out of the game. */
+export function turnWords(
+  m: Pick<PartyMember, "turn" | "opening" | "actionsLeft">,
+): { glyph: GlyphName; text: string } | null {
+  if (m.turn === "out") return null;
+  if (m.opening) {
+    const { said } = OPENING[m.opening];
+    return { glyph: "round", text: said.charAt(0).toUpperCase() + said.slice(1) };
+  }
+  switch (m.turn) {
+    case "offered":
+    case "acting":
+      return { glyph: "round", text: `Acting: ${m.actionsLeft} of ${ACTIONS} actions left` };
+    case "held":
+      return { glyph: "held", text: HELD.label };
+    case "done":
+      return { glyph: "success", text: "Turn done" };
+    case "waiting":
+      return { glyph: "round", text: "Still to act this round" };
+  }
+}
 
 /** What an open seat's frame says in full. */
 const OPEN_SEAT = "no player: nobody can act for them until someone takes this seat";
 
 /**
  * A status mark: its icon. One that is a card (an injury, Barlo) shows that
- * card when hovered; one that isn't (hidden) has its name as its tooltip.
+ * card when hovered; one that isn't (hidden) is on the rogue's own card.
  */
 export function Mark({
   glyph,
@@ -213,7 +231,6 @@ export function Mark({
       className="r-frame-mark"
       data-kind={kind}
       data-details={details}
-      title={details ? undefined : label}
       aria-label={label}
       role="img"
     >
@@ -292,7 +309,7 @@ export function FrameView({
           (m.players.length === 1 && names.length <= NAMES_FIT ? (
             <span className="r-frame-players">{names}</span>
           ) : (
-            <span className="r-frame-players" title={names}>
+            <span className="r-frame-players">
               <Glyph name="player" />
               {m.players.length}
             </span>
@@ -316,10 +333,7 @@ export function FrameView({
             </span>
           )}
           {(m.turn === "offered" || m.turn === "acting") && (
-            <span
-              className="r-frame-pips"
-              title={`Acting: ${m.actionsLeft} of ${ACTIONS} actions left`}
-            >
+            <span className="r-frame-pips">
               {Array.from({ length: ACTIONS }, (_, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: pips are positional
                 <span key={i} className="r-frame-pip" data-on={i < m.actionsLeft} />
@@ -327,12 +341,12 @@ export function FrameView({
             </span>
           )}
           {m.turn === "held" && (
-            <span className="r-frame-held" title={HELD.label}>
+            <span className="r-frame-held">
               <Glyph name="held" />
             </span>
           )}
           {m.turn === "done" && (
-            <span className="r-frame-done" title="Turn done">
+            <span className="r-frame-done">
               <Glyph name="success" />
             </span>
           )}

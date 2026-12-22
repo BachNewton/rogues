@@ -39,7 +39,7 @@ export function classLabel(c: string): string {
   return c[0]?.toUpperCase() + c.slice(1);
 }
 
-/** The four stats, each its icon over a pip per point; the number in its tooltip and its name for screen readers. */
+/** The four stats, each its icon over its name and a pip per point. */
 export function StatsView({ stats }: { stats: Record<Stat, number> }) {
   return (
     <span className="r-stats">
@@ -47,8 +47,9 @@ export function StatsView({ stats }: { stats: Record<Stat, number> }) {
         const value = stats[stat];
         const label = `${STAT_NAMES[stat]} ${value}`;
         return (
-          <span key={stat} className="r-stat" role="img" title={label} aria-label={label}>
+          <span key={stat} className="r-stat" role="img" aria-label={label}>
             <Glyph name={stat} />
+            <span className="r-stat-name">{STAT_NAMES[stat]}</span>
             <span className="r-stat-pips" aria-hidden="true">
               {Array.from({ length: Math.max(STAT_PIPS, value) }, (_, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: pips are positional

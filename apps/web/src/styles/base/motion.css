@@ -9,8 +9,14 @@
     transform: translateY(10px) scale(0.97);
   }
 }
-@keyframes r-log-in {
+@keyframes r-left-in {
   from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@keyframes r-left-out {
+  to {
     opacity: 0;
     transform: translateX(-24px);
   }

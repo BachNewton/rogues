@@ -355,7 +355,7 @@ function PickCard({
       <CardFace defId={defId} size="large" />
       {pick.marked && (
         <span className="r-card-mark" aria-hidden="true">
-          <Glyph name="swap" />
+          <Glyph name="success" />
         </span>
       )}
     </button>

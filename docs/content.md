@@ -39,7 +39,7 @@ Skillful ×2, Good Luck Charm ×1 and First Aid ×1 (the print run holds both se
 | Masterstroke | Event — Scheme | 3 | — | 2 | **Action.** Rogues get +2 to all of their skill tests this round. |
 | Cool Head | Event — Talent | 1 | — | 2 | **Action.** Shuffle up to three cards from a Rogue's discard pile into their deck. Remove Cool Head from the game. |
 | Plans within Plans | Event — Scheme | 2 | — | 2 | **Action.** Choose a Rogue at your location to draw three cards. Can't be played if there is an enemy at your location. |
-| All According to Plan | Event — Trick | 1 | — | 2 | **Fast.** Play when a Rogue would fail a skill test at your location. They get +2 to that test. |
+| All According to Plan | Event — Trick | 1 | — | 2 | **Fast.** Play when a Rogue at your location fails a skill test by 2 or less. They get +2 to that test. |
 
 ### Brute (red)
 

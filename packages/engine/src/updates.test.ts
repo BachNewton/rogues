@@ -528,6 +528,7 @@ function accountsFor(e: GameEvent, rogues: readonly string[]): string[] {
     case "encounterResolved":
     case "enemyAttacked":
     case "enemyDiscarded":
+    case "objectiveSettled":
       return [];
   }
 }

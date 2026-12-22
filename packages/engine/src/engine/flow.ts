@@ -3,12 +3,12 @@
  * phase and the threat phase, until it ends. Round 1 has no refresh: it begins
  * with the opening hands.
  */
-import { getScenario } from "../content/registry.ts";
 import type { GameState, RogueState } from "../types.ts";
 import { performTurnOption, turnOptions } from "./actions.ts";
 import { drawCards, gainGear, raiseAlarm, setRoundTestBonus, unhide } from "./effects.ts";
 import { drawEncounter } from "./encounters.ts";
 import { enemiesMoveAndAttack } from "./enemies.ts";
+import { missionScore } from "./objectives.ts";
 import { openingHands } from "./openingHands.ts";
 import type { Gen } from "./prompt.ts";
 import {
@@ -156,21 +156,11 @@ function setPhase(state: GameState, phase: GameState["phase"]): void {
 
 function finish(state: GameState): void {
   state.activeRogue = null;
-  const objectives = getScenario(state.scenario).objectives(state);
-  if (state.bonusXp > 0) {
-    objectives.push({
-      id: "bonus",
-      label: "XP found during the mission",
-      xp: state.bonusXp,
-      achieved: true,
-    });
-  }
   setPhase(state, "over");
   state.result = {
     escaped: state.rogues.filter((r) => r.status === "escaped").map((r) => r.id),
     dead: state.rogues.filter((r) => r.status === "dead").map((r) => r.id),
-    objectives,
-    xp: objectives.filter((o) => o.achieved).reduce((sum, o) => sum + o.xp, 0),
+    ...missionScore(state),
   };
   log(state, { type: "gameOver", result: state.result });
 }

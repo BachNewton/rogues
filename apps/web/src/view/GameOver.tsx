@@ -4,15 +4,14 @@
  */
 import type { GameState } from "@rogues/engine";
 import { rogueById, rogueName } from "../game/describe.ts";
-import { Glyph } from "./Glyph.tsx";
 import { Button, Panel } from "./kit.tsx";
+import { ObjectiveList, type ObjectivesData, objectivesData } from "./Objectives.tsx";
 
 export interface GameOverData {
   escaped: boolean;
   /** "Spider and Lydia escaped." and "Zara died.", as they apply. */
   lines: string[];
-  objectives: { id: string; label: string; achieved: boolean; xp: number }[];
-  xp: number;
+  objectives: ObjectivesData;
 }
 
 export function gameOverData(state: GameState): GameOverData | null {
@@ -25,8 +24,7 @@ export function gameOverData(state: GameState): GameOverData | null {
       ...(result.escaped.length > 0 ? [`${names(result.escaped)} escaped.`] : []),
       ...(result.dead.length > 0 ? [`${names(result.dead)} died.`] : []),
     ],
-    objectives: result.objectives,
-    xp: result.xp,
+    objectives: objectivesData(state),
   };
 }
 
@@ -51,16 +49,8 @@ export function GameOverView({ over, onLeave }: { over: GameOverData; onLeave?: 
         {over.lines.map((line) => (
           <p key={line}>{line}</p>
         ))}
-        <ul className="r-over-objectives">
-          {over.objectives.map((o) => (
-            <li key={o.id} data-achieved={o.achieved}>
-              <Glyph name={o.achieved ? "success" : "failure"} />
-              <span className="r-over-label">{o.label}</span>
-              <span className="r-over-xp">{o.achieved ? `+${o.xp} XP` : "—"}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="r-over-total">Total {over.xp} XP</p>
+        <ObjectiveList objectives={over.objectives} />
+        <p className="r-over-total">Total {over.objectives.xp} XP</p>
       </div>
     </Panel>
   );

@@ -205,7 +205,7 @@ function main(): number {
           : null,
         c.open.prompt ? `prompt "${c.open.prompt.message}"` : null,
         c.open.debug ? "debug panel" : null,
-        c.open.log ? "log" : null,
+        c.open.left,
         c.open.gameOver ? "game over screen" : null,
       ]
         .filter(Boolean)

@@ -108,6 +108,12 @@
   width: 1.05em;
   height: 1.05em;
 }
+/* In a menu's row: the roll, quiet, and its mark beside it. */
+.r-odds-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 .r-odds-damage {
   display: inline-flex;
   align-items: center;

@@ -43,7 +43,7 @@ How the digital prototype is built. The rules it implements are in
   resolution stack with response windows. A framework's turn/phase model would
   have to be worked around rather than used, and it would also dictate the server.
 - **React DOM, not a canvas or game engine** (Phaser, Pixi, Godot, Unity). Cards
-  are mostly rules text, and the interface is menus, tooltips and drag-to-play. The
+  are mostly rules text, and the interface is menus, details cards and drag-to-play. The
   DOM does crisp text, layout and accessibility for free. Animation (cards moving,
   dice rolling) is well within CSS and a motion library. The same build ships to
   Steam inside Electron.
@@ -262,7 +262,8 @@ front.
     presentation asks of a rule: a turn held or taken (`turnHeld`, `turnTaken`),
     actions paid (`actionsSpent`), an item ready
     again (`readied`), the round's test bonus (`roundTestBonus`) and a room's
-    ability lost (`abilityLost`) each have one, and `revealResolved` and
+    ability lost (`abilityLost`) each have one, as does an objective secured or
+    lost (`objectiveSettled`, after what settled it), and `revealResolved` and
     `encounterResolved` say that a reveal or an encounter is over.
     `updates.test.ts` plays whole games and fails on a visible change with no
     event to account for it.
@@ -300,6 +301,18 @@ front.
   debug change) has no transition. A passing step's timer includes its motion,
   and the store's `acknowledge` moves on from a step only once its motion has
   ended. How it looks is in [ui.md](ui.md#motion).
+- **Objectives.** A scenario's `objectives` (`content/jailbreak.ts`) are data
+  (id, name, what it takes, XP, the card it also earns) and one hook,
+  `check(state)`, which says where it stands: `done`, `open` or `lost`, and its
+  progress in words. `missionScore(state)` (`engine/objectives.ts`) reads them
+  all, with the XP found along the way (`bonusXp`, the Barracks) and the XP
+  secured so far. The game's result is that same score, taken when the last
+  rogue is out, so what a player reads during play and at the end can't
+  disagree. A change that can settle one (a death, an escape, an enemy leaving
+  play) is made inside `settlingObjectives`, which compares the standings
+  before and after it and logs an `objectiveSettled` for each that is no longer
+  open. An objective is settled once and for good. Everything outside the
+  scenario names an objective by its id.
 - **Offering and holding a turn.** Each rogue's `turn` in the state says where
   they stand in the round's turns: `waiting`, `offered` it, `acting`, `held` or
   `done`. `offerTurn` (`engine/flow.ts`) gives the turn to one rogue
@@ -382,7 +395,7 @@ report is one JSON file:
 ```json
 {
   "format": "rogues-report",
-  "version": 2,
+  "version": 3,
   "kind": "bug",
   "text": "Lydia's gear went to 0 after Hidden Cache.",
   "filedAt": "2026-12-20T15:42:53.001Z",
@@ -395,7 +408,7 @@ report is one JSON file:
     "device": "mouse", "viewport": { "width": 1440, "height": 900 },
     "userAgent": "…", "camera": { "x": 552, "y": 631, "zoom": 0.7 },
     "cursor": { "zone": "map", "cell": "B1" }, "cursorVisible": false,
-    "open": { "menu": null, "prompt": null, "debug": false, "log": false, "gameOver": false },
+    "open": { "menu": null, "prompt": null, "debug": false, "left": null, "gameOver": false },
     "error": null,
     "recent": ["Round 2", "Spider's turn"]
   }
@@ -459,8 +472,8 @@ other opens the URL and takes a screenshot.
 
 ## Views in isolation
 
-Each part of the HUD (a room, the round strip, the "now" box, the log, the band,
-the piles, a pile's list, a rogue's menu) is a pure view in `apps/web/src/view/`:
+Each part of the HUD (a room, the round strip, the "now" box, the log, the
+objectives, the band, the piles, a pile's list, a rogue's menu) is a pure view in `apps/web/src/view/`:
 it draws only its props, which a function beside it derives from a *scene* (the
 game state, the last result, and UI state such as the cursor or an open menu).
 The live game builds the scene from its stores; a thin wrapper passes the

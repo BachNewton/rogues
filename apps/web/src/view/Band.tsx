@@ -499,6 +499,7 @@ function PlateView({ m, anchored }: { m: PartyMember; anchored: boolean }) {
   return (
     <section
       className="r-plate"
+      data-details={detailsKey.rogue(m.id)}
       data-motion={motion(anchor.plate(m.id))}
       data-low={m.health <= LOW_HEALTH}
       data-acting={acting}
@@ -507,11 +508,7 @@ function PlateView({ m, anchored }: { m: PartyMember; anchored: boolean }) {
       }`}
     >
       <span className="r-plate-name">{m.name}</span>
-      <span
-        className="r-plate-health"
-        data-motion={motion(anchor.health(m.id))}
-        title={`${m.health} of ${m.maxHealth} health`}
-      >
+      <span className="r-plate-health" data-motion={motion(anchor.health(m.id))}>
         <span className="r-plate-heart">
           <Glyph name="damage" />
         </span>
@@ -523,18 +520,11 @@ function PlateView({ m, anchored }: { m: PartyMember; anchored: boolean }) {
         </span>
         <span className="r-plate-n">{m.health}</span>
       </span>
-      <span
-        className="r-plate-gear"
-        data-motion={motion(anchor.gear(m.id))}
-        title={`${m.gear} gear`}
-      >
+      <span className="r-plate-gear" data-motion={motion(anchor.gear(m.id))}>
         <Glyph name="gear" />
         <b>{m.gear}</b>
       </span>
-      <span
-        className="r-plate-pips"
-        title={acting ? `${m.actionsLeft} of ${ACTIONS} actions left` : "Not acting now"}
-      >
+      <span className="r-plate-pips">
         {Array.from({ length: ACTIONS }, (_, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: pips are positional
           <span key={i} className="r-plate-pip" data-on={acting && i < m.actionsLeft} />

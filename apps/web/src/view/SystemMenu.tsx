@@ -20,7 +20,7 @@ export const SYSTEM_ITEMS = [
 export type SystemItem = (typeof SYSTEM_ITEMS)[number];
 export type SystemItemId = SystemItem["id"];
 
-/** What the header's bug button is called: its tooltip and its name for screen readers. */
+/** What the header's bug button is called: on its details card and for screen readers. */
 const REPORT_LABEL = "Report a bug or give feedback";
 
 const KINDS: { id: ReportKind; label: string }[] = [

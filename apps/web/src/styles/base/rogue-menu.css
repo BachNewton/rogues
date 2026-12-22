@@ -12,7 +12,7 @@
   top: calc(100% + 16px);
   max-height: calc(100vh - var(--r-strip-h) - var(--r-band) - 20px);
 }
-/* A rogue's four stats, each its icon over a pip per point: read at a glance, the number in its tooltip. */
+/* A rogue's four stats, each its icon over its name and a pip per point: read at a glance. */
 .r-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -26,6 +26,11 @@
   gap: 5px;
   font-size: 17px;
   color: var(--r-fg);
+}
+.r-stat-name {
+  font-size: 11px;
+  line-height: 12px;
+  color: var(--r-muted);
 }
 .r-stat-pips {
   display: flex;

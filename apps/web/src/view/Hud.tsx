@@ -26,7 +26,7 @@ import {
   LeavingRowView,
   slideOf,
 } from "./HandOver.tsx";
-import { LogPanel } from "./LogPanel.tsx";
+import { LeftColumn } from "./LeftColumn.tsx";
 import { NowPanel } from "./NowPanel.tsx";
 import { PileViewerView, pileViewerData } from "./Pile.tsx";
 import { RogueMenuView, rogueMenuActions, rogueMenuData } from "./RogueMenu.tsx";
@@ -372,8 +372,8 @@ function Band({
 /**
  * Every part of the HUD has a fixed place and size, set in the stylesheets
  * (`styles/base/`): the round strip along the top, the "now" box at the bottom
- * of the column under it at the right, the log's button under it at the left,
- * the band along the bottom. The band's row
+ * of the column under it at the right, the objectives' summary under it at the
+ * left with the log's button below, the band along the bottom. The band's row
  * of cards is laid out by its stylesheet from the window's width and the number
  * of cards. The map's free area is what's left, and what the player centres goes there
  * (`ui/freeArea.ts`).
@@ -387,7 +387,7 @@ export function Hud() {
   return (
     <div className="r-hud">
       <Round scene={scene} viewed={focus?.id ?? null} />
-      <LogPanel />
+      <LeftColumn />
       <div className="r-side">
         <NowPanel scene={scene} />
       </div>

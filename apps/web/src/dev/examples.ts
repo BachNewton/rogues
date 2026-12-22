@@ -25,6 +25,7 @@ import { playback, type StepKind, stepHolds, stepKind, stepTime } from "../game/
 import { backOutFor } from "../game/store.ts";
 import { dropZonesFor } from "../ui/menuModel.ts";
 import type { DropZone } from "../ui/store.ts";
+import { detailsKey } from "../view/detailsKey.ts";
 import { RESTING_UI, type Scene, type ScenePlayer, type SceneUi } from "../view/scene.ts";
 
 /** One step of an example: the command it sends, worked out from the game as it stands. */
@@ -60,6 +61,10 @@ export interface Example {
    * which of its screens or cases to show. Its component says what each is.
    */
   screen?: string;
+  /** For a details card: the key of the thing it is about (`view/detailsKey.ts`). */
+  details?: (state: GameState) => string;
+  /** What the other players are on, by the rogue they hold. */
+  attention?: Scene["attention"];
 }
 
 // ── Running an example ───────────────────────────────────────────────────────
@@ -108,6 +113,7 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
       ui: { ...RESTING_UI, ...ui },
       seats,
       online: online ? { players: online.players } : null,
+      ...(example.attention ? { attention: example.attention } : {}),
       canBackOut: backOutFor(game, seats) !== null,
       previews: shown ? () => null : optionPreviews(game),
     },
@@ -809,6 +815,14 @@ const ROOM: Example[] = [
 
 // ── The "now" box ────────────────────────────────────────────────────────────
 
+/** Spider kills an Imperial Official in Cell Block A. */
+const HUMAN_KILLED: Step[] = [
+  debug({ op: "spawnEnemy", defId: "imperial-official", cell: "B1" }),
+  debug({ op: "forceDice", values: [6, 6] }),
+  attack("spider"),
+  roll,
+];
+
 const NOW: Example[] = [
   {
     name: "opening",
@@ -1057,6 +1071,12 @@ const NOW: Example[] = [
       roll,
     ],
     step: "result",
+  },
+  {
+    name: "result-objective-lost",
+    about: "Spider killed an Imperial Official: the result says Value of Life is lost",
+    setup: quiet(),
+    steps: HUMAN_KILLED,
   },
   {
     name: "step-result-injury",
@@ -1637,6 +1657,19 @@ const BAND: Example[] = [
     ],
   },
   {
+    name: "odds-no-change",
+    about:
+      "The same with Skillful added, at the most a chance can be: the charm would change nothing, and Finesse would only take one more lock",
+    setup: quiet(),
+    steps: [
+      ...give("spider", "good-luck-charm", "skillful", "finesse"),
+      debug({ op: "setGear", rogue: "spider", value: 10 }),
+      play("spider", "good-luck-charm"),
+      choose("spider", "pickLock:B1"),
+      play("spider", "skillful"),
+    ],
+  },
+  {
     name: "odds-turn",
     about: "Spider's turn with a guard here: the Shiv and Lockpicks in play say what they'd roll",
     setup: quiet(),
@@ -1666,13 +1699,27 @@ const BAND: Example[] = [
     ],
   },
   {
-    name: "odds-after-roll-less",
+    name: "odds-after-roll-double-ones",
     about:
-      "Hail of Arrows missed by 4: All According to Plan would still miss, for 1 damage, not 2",
+      "A boosted lock pick rolled double 1s, 1 short: All According to Plan can be played, and changes nothing",
+    setup: quiet(),
+    steps: [
+      ...give("spider", "all-according-to-plan", "skillful"),
+      debug({ op: "setGear", rogue: "spider", value: 5 }),
+      debug({ op: "forceDice", values: [1, 1] }),
+      choose("spider", "pickLock:B1"),
+      play("spider", "skillful"),
+      roll,
+    ],
+  },
+  {
+    name: "odds-after-roll-less",
+    about: "Hail of Arrows missed by 6: Sleight of Hand would still miss, for 1 damage, not 2",
     setup: quiet({ encounters: ["hail-of-arrows", "heightened-security"] }),
     steps: [
       ...give("spider", "all-according-to-plan", "sleight-of-hand"),
       debug({ op: "setGear", rogue: "spider", value: 5 }),
+      debug({ op: "placeRogue", rogue: "spider", cell: "B4" }),
       ...endRound(["spider", "lydia"]),
       debug({ op: "forceDice", values: [1, 2] }),
       roll,
@@ -1829,7 +1876,7 @@ const LOG: Example[] = [
     about: "The game just started, round 1, Spider's turn",
     setup: quiet(),
     steps: [],
-    ui: { logOpen: true },
+    ui: { leftPanel: "log" },
   },
   {
     name: "turn",
@@ -1849,7 +1896,7 @@ const LOG: Example[] = [
       roll,
       choose("spider", "move:B2"),
     ],
-    ui: { logOpen: true },
+    ui: { leftPanel: "log" },
   },
   {
     name: "rounds",
@@ -1864,21 +1911,124 @@ const LOG: Example[] = [
       debug({ op: "forceDice", values: [2, 3] }),
       roll,
     ],
-    ui: { logOpen: true },
+    ui: { leftPanel: "log" },
   },
   {
     name: "held",
     about: "Spider and Lydia held their turns, and Zara took hers, so the turn is Spider's again",
     setup: quiet({ rogues: ["spider", "lydia", "zara"] }),
     steps: HELD_ONCE,
-    ui: { logOpen: true },
+    ui: { leftPanel: "log" },
   },
   {
     name: "enemy-appears",
     about: "An Imperial Guard drawn in the threat phase appears in the rogues' room",
     setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
     steps: [choose("spider", "endTurn"), choose("lydia", "endTurn")],
-    ui: { logOpen: true },
+    ui: { leftPanel: "log" },
+  },
+];
+
+/** Spider talks Barlo into coming along. */
+const BARLO_JOINS: Step[] = [
+  debug({ op: "placeRogue", rogue: "spider", cell: "A1" }),
+  debug({ op: "reveal", cell: "A1" }),
+  debug({ op: "forceDice", values: [6, 6] }),
+  choose("spider", "location:convince"),
+  choose("spider", "choice:will"),
+  roll,
+];
+
+/** Spider, beside the exit with the way open, walks out. */
+const SPIDER_ESCAPES: Step[] = [
+  debug({ op: "placeRogue", rogue: "spider", cell: "B4" }),
+  debug({ op: "reveal", cell: "B4" }),
+  debug({ op: "setLocks", cell: "B4", locks: 0 }),
+  debug({ op: "setLocks", cell: "A4", locks: 0 }),
+  choose("spider", "move:A4"),
+];
+
+/**
+ * Spider is out with Barlo, Lydia raided the barracks and killed an official
+ * there, and Zara has wounded Varick.
+ */
+const LATE: Step[] = [
+  ...BARLO_JOINS,
+  ...SPIDER_ESCAPES,
+  debug({ op: "placeRogue", rogue: "lydia", cell: "E4" }),
+  debug({ op: "reveal", cell: "E4" }),
+  choose("lydia", "location:raid"),
+  debug({ op: "spawnEnemy", defId: "imperial-official", cell: "E4" }),
+  debug({ op: "forceDice", values: [6, 6] }),
+  attack("lydia"),
+  roll,
+  choose("lydia", "endTurn"),
+  debug({ op: "spawnEnemy", defId: "varick", cell: "B1" }),
+  debug({ op: "forceDice", values: [6, 6] }),
+  attack("zara"),
+  roll,
+];
+
+const THREE: RogueId[] = ["spider", "lydia", "zara"];
+
+const OBJECTIVES: Example[] = [
+  {
+    name: "fresh",
+    about: "The summary at the start: every objective open",
+    setup: quiet(),
+    steps: [],
+  },
+  {
+    name: "done",
+    about: "The summary once Spider escaped: Escape is done",
+    setup: quiet(),
+    steps: SPIDER_ESCAPES,
+  },
+  {
+    name: "lost",
+    about: "The summary once a human enemy was killed: Value of Life is lost",
+    setup: quiet(),
+    steps: HUMAN_KILLED,
+  },
+  {
+    name: "late",
+    about: "The summary late in a game: two done, one lost, two open",
+    setup: quiet({ rogues: THREE }),
+    steps: LATE,
+  },
+  {
+    name: "panel-fresh",
+    about: "The panel at the start: each objective, its reward and where it stands",
+    setup: quiet(),
+    steps: [],
+    ui: { leftPanel: "objectives" },
+  },
+  {
+    name: "panel-barlo",
+    about: "The panel with Barlo along with Spider",
+    setup: quiet(),
+    steps: BARLO_JOINS,
+    ui: { leftPanel: "objectives" },
+  },
+  {
+    name: "panel-death",
+    about: "The panel once Spider died to Varick: not everyone can escape",
+    setup: quiet(),
+    steps: [
+      debug({ op: "spawnEnemy", defId: "varick", cell: "B1" }),
+      debug({ op: "setHealth", rogue: "spider", value: 1 }),
+      debug({ op: "forceDice", values: [1, 2] }),
+      attack("spider"),
+      roll,
+    ],
+    ui: { leftPanel: "objectives" },
+  },
+  {
+    name: "panel-late",
+    about: "The panel late in a game: a mix, with XP found in the barracks",
+    setup: quiet({ rogues: THREE }),
+    steps: LATE,
+    ui: { leftPanel: "objectives" },
   },
 ];
 
@@ -2157,6 +2307,56 @@ const DETAILS: Example[] = [
     ],
     cell: "B2",
   },
+  {
+    name: "rogue-held",
+    about: "Spider, who held her turn: what her frame's marks say, and who plays her",
+    setup: quiet(),
+    steps: [choose("spider", "hold")],
+    rogue: "spider",
+    online: {
+      seats: ["lydia"],
+      players: [
+        { name: "Sam", seats: ["spider"] },
+        { name: "Alex", seats: ["spider"] },
+      ],
+    },
+  },
+  {
+    name: "card-in-play",
+    about: "Lockpicks in play: its uses left, in words",
+    setup: quiet(),
+    steps: [...give("spider", "lockpicks"), play("spider", "lockpicks")],
+    details: (state) => detailsKey.card(state.rogues[0]?.inPlay[0]?.uid ?? ""),
+  },
+  {
+    name: "objective-open",
+    about: "An objective's mark in the summary: Value of Justice, open",
+    setup: quiet(),
+    steps: [],
+    details: () => detailsKey.objective("value-of-justice"),
+  },
+  {
+    name: "objective-lost",
+    about: "An objective's mark in the summary: Value of Life, lost",
+    setup: quiet(),
+    steps: HUMAN_KILLED,
+    details: () => detailsKey.objective("value-of-life"),
+  },
+  {
+    name: "pile",
+    about: "A partner's hand, on their side of the table: how many cards",
+    setup: quiet(),
+    steps: [],
+    details: () => detailsKey.pile("lydia", "hand"),
+    online: { seats: ["spider"], players: [{ name: "Sarah", seats: ["lydia"] }] },
+  },
+  {
+    name: "button",
+    about: "A button that is only an icon: its name and its key",
+    setup: quiet(),
+    steps: [],
+    details: () => detailsKey.button("Open the log", "L"),
+  },
 ];
 
 // ── The views around the game ────────────────────────────────────────────────
@@ -2188,6 +2388,21 @@ const GAME_OVER: Example[] = [
       debug({ op: "setHealth", rogue: "lydia", value: 1 }),
       debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
       choose("spider", "endTurn"),
+      choose("lydia", "endTurn"),
+    ],
+  },
+  {
+    name: "mixed",
+    about: "Spider got out with Barlo, and Lydia died to a guard after raiding the barracks",
+    setup: quiet(),
+    steps: [
+      ...BARLO_JOINS,
+      ...SPIDER_ESCAPES,
+      debug({ op: "placeRogue", rogue: "lydia", cell: "E4" }),
+      debug({ op: "reveal", cell: "E4" }),
+      choose("lydia", "location:raid"),
+      debug({ op: "setHealth", rogue: "lydia", value: 1 }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "E4" }),
       choose("lydia", "endTurn"),
     ],
   },
@@ -2342,6 +2557,7 @@ export const EXAMPLES = {
   Round: ROUND,
   Now: NOW,
   Log: LOG,
+  Objectives: OBJECTIVES,
   Band: BAND,
   Piles: PILES,
   PileViewer: PILE_VIEWER,

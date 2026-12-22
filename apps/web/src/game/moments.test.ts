@@ -46,6 +46,9 @@ const span = ({ state, events }: Moment) => ({
   end: state.log.length,
 });
 
+/** The last rogue's end settles every objective still open, right after it: all five, in a game that had settled none. */
+const ALL_SETTLED = Array.from({ length: 5 }, () => "objectiveSettled");
+
 describe("a test on a turn", () => {
   it("is a moment from its start, at an earlier prompt, to all it did", () => {
     const game = recorded();
@@ -66,7 +69,18 @@ describe("a test on a turn", () => {
     rollDice(game, 1, 2);
     expect(pending(game).players).toEqual(["lydia"]);
     expect(told(game)).toEqual([
-      ["test", ["testStarted", "rolled", "testResolved", "enemyAttacked", "damage", "died"]],
+      [
+        "test",
+        [
+          "testStarted",
+          "rolled",
+          "testResolved",
+          "enemyAttacked",
+          "damage",
+          "died",
+          "objectiveSettled",
+        ],
+      ],
     ]);
     expect(moments(game)[0]?.state.activeRogue).toBe("spider");
   });
@@ -180,7 +194,9 @@ describe("the round's own moments", () => {
     game.debug({ op: "setHealth", rogue: "spider", value: 1 });
     endTurn(game);
     expect(game.over).toBe(true);
-    expect(told(game)).toEqual([["round", ["phase", "damage", "died", "cardMoved"]]]);
+    expect(told(game)).toEqual([
+      ["round", ["phase", "damage", "died", ...ALL_SETTLED, "cardMoved"]],
+    ]);
     expect(moments(game)[0]?.state.result).toBeNull();
   });
 
@@ -192,7 +208,7 @@ describe("the round's own moments", () => {
     expect(game.over).toBe(true);
     expect(told(game).at(-1)).toEqual([
       "round",
-      ["roundStarted", "phase", "fatigue", "damage", "died"],
+      ["roundStarted", "phase", "fatigue", "damage", "died", ...ALL_SETTLED],
     ]);
   });
 
@@ -202,7 +218,9 @@ describe("the round's own moments", () => {
     game.debug({ op: "setHealth", rogue: "spider", value: 1 });
     game.choose("spider", "draw");
     expect(game.over).toBe(true);
-    expect(told(game)).toEqual([["round", ["actionsSpent", "fatigue", "damage", "died"]]]);
+    expect(told(game)).toEqual([
+      ["round", ["actionsSpent", "fatigue", "damage", "died", ...ALL_SETTLED]],
+    ]);
   });
 });
 

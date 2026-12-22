@@ -1,0 +1,110 @@
+/* The scenario's objectives: a mark for each, the rows that list them in the panel and at game over, and the panel. */
+
+/* What it is, with a tick or a cross at its corner once it's settled. */
+.r-objective-mark {
+  position: relative;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+}
+.r-objective-mark > .r-glyph {
+  width: 18px;
+  height: 18px;
+}
+.r-objective-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 12px;
+  height: 12px;
+  display: grid;
+  place-items: center;
+}
+.r-objective-badge > .r-glyph {
+  width: 9px;
+  height: 9px;
+}
+.r-objectives-button {
+  gap: 9px;
+}
+/* In the summary each mark takes the pointer up to the next one and over the button's height, so moving along them never falls between two. */
+.r-objectives-button > .r-objective-mark::before {
+  content: "";
+  position: absolute;
+  inset: -8px -4.5px;
+}
+
+.r-objectives {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 16px;
+}
+.r-objective {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.r-objective-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* Its name, and at the right what it's worth: a card's name, then the XP, which line up down the list. */
+.r-objective-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.r-objective-name {
+  font-weight: 600;
+}
+.r-objective-key {
+  font-size: 11px;
+  font-weight: normal;
+  color: var(--r-muted);
+}
+.r-objective-text {
+  color: var(--r-muted);
+}
+.r-objective-standing {
+  font-weight: 600;
+}
+.r-objective-reward {
+  flex: none;
+  font-weight: 600;
+}
+.r-objective-card {
+  font-size: 11px;
+  font-weight: normal;
+  color: var(--r-muted);
+}
+.r-objective[data-standing="lost"] .r-objective-reward {
+  text-decoration: line-through;
+}
+
+/* As tall as what it holds, up to the band. */
+.r-objectives-panel {
+  flex: 0 1 auto;
+}
+.r-objectives-body {
+  padding: 8px 14px;
+}
+/* The XP secured so far, in line with the rewards above it. */
+.r-objectives-total {
+  margin: 6px 0 0;
+  padding-top: 5px;
+  display: flex;
+  justify-content: space-between;
+  border-top: var(--r-panel-border);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+}

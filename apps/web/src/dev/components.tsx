@@ -15,9 +15,16 @@ import { detailsKey } from "../view/detailsKey.ts";
 import { GameOverView, gameOverData } from "../view/GameOver.tsx";
 import { CELL_H, CELL_W } from "../view/geometry.ts";
 import { DetailsCard } from "../view/kit.tsx";
-import { LOG_HINT, LogView, logData } from "../view/Log.tsx";
+import { LeftView } from "../view/Left.tsx";
+import { LOG_HINT, LogButton, LogPanelView, logData } from "../view/Log.tsx";
 import { ContextMenuView, contextMenuData } from "../view/Menus.tsx";
 import { NowView, nowData } from "../view/Now.tsx";
+import {
+  OBJECTIVES_HINT,
+  ObjectivesButton,
+  ObjectivesPanelView,
+  objectivesData,
+} from "../view/Objectives.tsx";
 import { RoomNoticeView } from "../view/OnlineBanner.tsx";
 import {
   JoinListActions,
@@ -207,13 +214,43 @@ function IsolatedBand({ scene, example }: { scene: Scene; example: Example }) {
   return <BandView band={bandData(scene, subject(scene, example), ghost)} />;
 }
 
-/** The key a Details example shows: its `screen`, else its `cell`'s first enemy's, else its rogue's. */
+/** The top left of the map: the objectives' summary, the log's button under it, and the panel that is open. */
+function topLeft({ state, ui }: Scene): ReactNode {
+  const objectives = objectivesData(state);
+  const open = ui.leftPanel;
+  return (
+    <div className="r-isolate-left" data-open={open !== null}>
+      <LeftView
+        open={open}
+        controls={
+          <>
+            <ObjectivesButton
+              objectives={objectives}
+              open={open === "objectives"}
+              hint={OBJECTIVES_HINT[ui.device]}
+            />
+            <LogButton open={open === "log"} hint={LOG_HINT[ui.device]} />
+          </>
+        }
+        panel={(name) =>
+          name === "log" ? (
+            <LogPanelView log={logData(state)} />
+          ) : (
+            <ObjectivesPanelView objectives={objectives} />
+          )
+        }
+      />
+    </div>
+  );
+}
+
+/** The key a Details example shows: its `details`, else its `cell`'s first enemy's, else its rogue's. */
 function detailsFor(scene: Scene, example: Example): string {
   if (example.cell) {
     const enemy = roomData(scene, example.cell).pieces.find((p) => p.enemy !== null);
     return enemy ? detailsKey.piece(example.cell, enemy.key) : "";
   }
-  return example.screen ?? detailsKey.rogue(subject(scene, example)?.id ?? "");
+  return example.details?.(scene.state) ?? detailsKey.rogue(subject(scene, example)?.id ?? "");
 }
 
 export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
@@ -256,15 +293,13 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     about: "The log: its button, and the panel it opens down the left side",
     viewport: { width: 720, height: 600 },
     problem: () => null,
-    render: (scene) => (
-      <div className="r-isolate-log">
-        <LogView
-          log={logData(scene.state)}
-          open={scene.ui.logOpen}
-          hint={LOG_HINT[scene.ui.device]}
-        />
-      </div>
-    ),
+    render: topLeft,
+  },
+  Objectives: {
+    about: "The objectives: their summary above the log's button, and the panel it opens",
+    viewport: { width: 720, height: 600 },
+    problem: () => null,
+    render: topLeft,
   },
   Band: {
     about: "The band: the piles, the rogue's cards in play and their hand, each card in its state",
@@ -314,7 +349,7 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
   },
   Details: {
     about:
-      "A details card, as hovering a thing shows it: a rogue's (`rogue`), an enemy's (`cell`, the room it's in), or the thing whose key is the example's `screen`",
+      "A details card, as hovering a thing shows it: a rogue's (`rogue`), an enemy's (`cell`, the room it's in), or the thing whose key its `details` gives",
     viewport: { width: 720, height: 560 },
     problem: (scene, example) =>
       detailsData(scene, detailsFor(scene, example)) ? null : "Nothing to show",
@@ -331,7 +366,7 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
   },
   GameOver: {
     about: "The end of a game: who got out, the objectives and the XP",
-    viewport: { width: 720, height: 560 },
+    viewport: { width: 720, height: 720 },
     problem: ({ state }) => (state.result ? null : "The game isn't over"),
     render: ({ state }) => {
       const over = gameOverData(state);

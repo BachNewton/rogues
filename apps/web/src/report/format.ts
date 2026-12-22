@@ -6,12 +6,16 @@
  * share it with the client.
  */
 import { parseReplay, type Replay } from "@rogues/engine";
-import type { Cursor, Device, Menu, ReportKind } from "../ui/store.ts";
+import type { Cursor, Device, LeftPanelName, Menu, ReportKind } from "../ui/store.ts";
 import type { Bounds, Camera } from "../view/geometry.ts";
 
 export const REPORT_FORMAT = "rogues-report";
-/** Version 1 also carried a `skin` in its client context, which nothing reads. It is the same otherwise. */
-export const REPORT_VERSION = 2;
+/**
+ * Earlier versions differ only in their client context, in what nothing needs:
+ * 1 carried a `skin`, and 1 and 2 said only whether the log was open.
+ */
+export const REPORT_VERSION = 3;
+const READABLE: readonly unknown[] = [1, 2, REPORT_VERSION];
 
 export interface BuildInfo {
   /** Git commit hash, or "unknown" when the build had no git. */
@@ -32,7 +36,8 @@ export interface ClientContext {
     menu: Menu;
     prompt: { kind: string; message: string; trigger: string | null } | null;
     debug: boolean;
-    log: boolean;
+    /** The panel open down the left side: the log or the objectives. */
+    left: LeftPanelName | null;
     gameOver: boolean;
   };
   /** The last command the game refused, if it was still on screen. */
@@ -69,7 +74,7 @@ export function parseReport(value: unknown): Report {
   if (!isObject(value) || value.format !== REPORT_FORMAT) {
     throw new Error("This isn't a Rogues report file");
   }
-  if (value.version !== REPORT_VERSION && value.version !== 1) {
+  if (!READABLE.includes(value.version)) {
     throw new Error(`Report version ${String(value.version)} isn't supported`);
   }
   if (value.kind !== "bug" && value.kind !== "feedback") throw new Error("Unknown report kind");
