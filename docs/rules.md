@@ -247,6 +247,14 @@ designer's confirmation.
   other rogues can no longer respond to that test before the roll, even if they
   hadn't passed. (No card in Jailbreak lets another rogue respond before someone
   else's roll yet.)
+- **A response that can't save a failing roll** can still be played: All
+  According to Plan is offered whenever a test at your location is failing,
+  even when its +2 leaves the total short. Should a card be playable after a
+  roll only when it could change the outcome? Three cases bear on it: two
+  responses can add up (two copies of All According to Plan, or one with
+  Sleight of Hand); how far a roll fails by can matter (Hail of Arrows deals 2
+  damage on a failure by 3 or more, and 1 otherwise); and double 1s fails
+  whatever is added.
 
 **Cards**
 

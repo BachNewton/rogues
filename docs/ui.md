@@ -475,8 +475,9 @@ faces: the same face as in hand, with a pip per use left under its type, and a
 recharge mark beside them when it's exhausted. Injuries on the rogue are there
 too. They take the same states, from the engine's states for their abilities:
 a ready item, which keeps its place rather than rising as a card in hand does,
-gets a ring in the focus colour and a glow, and a blocked or exhausted one is
-dimmed. Hovering or focusing one shows it large, as for a card in hand. A
+gets a ring in the focus colour and a glow, and one that can't be used now,
+waiting, blocked or exhausted, is dimmed, as in hand. Hovering or focusing one
+shows it large, as for a card in hand. A
 rogue whose own ability is used in play (Falo) has it there too, in the first
 place: a card face with their token for its art and "Ability" for its type,
 which shows the ability's words when hovered or focused. It keeps that place

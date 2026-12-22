@@ -37,20 +37,22 @@
 }
 
 /*
- * States, from the engine. In hand there are two looks, as the player sees it:
- * a card that can be played now rises (its class edge is ring enough); one that
- * can't, waiting or blocked, rests dimmed, and hovering it says why. A card in
- * play keeps its place, so a ready one gets a ring and glow instead, and a
- * blocked or exhausted one is dimmed. Dimming takes everything on the face but
- * the cost, which stays as bright as on any card: it is often the reason.
+ * States, from the engine. There are two looks, as the player sees it, in hand
+ * and in play alike: a card that can be used now, and one that can't, waiting
+ * or blocked or exhausted, which rests dimmed, and hovering it says why. In hand
+ * a ready card rises (its class edge is ring enough); a card in play keeps its
+ * place, so a ready one gets a ring and glow instead. Dimming takes everything
+ * on the face but the cost, which stays as bright as on any card: it is often
+ * the reason.
  */
 .r-hand .r-card[data-state="ready"] {
   translate: 0 -10px;
 }
-.r-card:is([data-state="blocked"], [data-exhausted="true"]) > .r-face > :not(.r-face-cost),
-.r-card:is([data-state="blocked"], [data-exhausted="true"]) > .r-face::after,
-.r-hand .r-card[data-state="waiting"] > .r-face > :not(.r-face-cost),
-.r-hand .r-card[data-state="waiting"] > .r-face::after {
+.r-card:is([data-state="blocked"], [data-state="waiting"], [data-exhausted="true"])
+  > .r-face
+  > :not(.r-face-cost),
+.r-card:is([data-state="blocked"], [data-state="waiting"], [data-exhausted="true"])
+  > .r-face::after {
   filter: var(--r-card-dim);
 }
 .r-inplay .r-card[data-state="ready"] > .r-face {
