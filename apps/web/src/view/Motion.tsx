@@ -116,9 +116,39 @@ function isBack(el: HTMLElement): boolean {
   return el.dataset.back !== undefined;
 }
 
+/**
+ * What a copy keeps of how each part looked, set on it as it was: a copy sits
+ * outside the place that gave it its look (a partner's small cards show no
+ * text; a figure sits on its line as its column sets it), so without these it
+ * would show a few pixels off, or show what that place hides. Sizes aren't
+ * kept: a copy is drawn at the size of the box it is placed in. Nor is
+ * visibility: what it copies may be held out of sight by a motion meanwhile.
+ */
+const LOOK = [
+  "display",
+  "opacity",
+  "filter",
+  "color",
+  "line-height",
+  "font-weight",
+  "letter-spacing",
+  "white-space",
+  "text-align",
+  "align-items",
+  "justify-content",
+] as const;
+
 /** A copy of how something looks, that no motion will take for the thing itself. */
-function copyOf(el: HTMLElement, deep = true): HTMLElement {
-  const copy = el.cloneNode(deep) as HTMLElement;
+function copyOf(el: HTMLElement): HTMLElement {
+  const copy = el.cloneNode(true) as HTMLElement;
+  const from = [el, ...el.querySelectorAll<HTMLElement>("*")];
+  const into = [copy, ...copy.querySelectorAll<HTMLElement>("*")];
+  from.forEach((node, i) => {
+    const part = into[i];
+    if (!part) return;
+    const style = getComputedStyle(node);
+    for (const prop of LOOK) part.style.setProperty(prop, style.getPropertyValue(prop));
+  });
   // Nor what is only there for the pointer: a pile's "Scrap · +2 gear" while a card is over it.
   for (const hint of copy.querySelectorAll("[data-transient]")) hint.remove();
   // Not what the pointer was doing to it: a pile lit as a place to drop a card is still a pile.
@@ -134,17 +164,9 @@ function copyOf(el: HTMLElement, deep = true): HTMLElement {
   return copy;
 }
 
-/**
- * A copy of how a card looks where it is: its face (or back) in a shell of
- * the thing that holds it, so it keeps the look that place gives it (a
- * partner's small cards show no text).
- */
+/** A copy of how a card looks where it is: its face, or its back. */
 function cardCopy(el: HTMLElement): HTMLElement {
-  const look = lookOf(el);
-  if (look === el) return copyOf(el);
-  const shell = copyOf(el, false);
-  shell.appendChild(copyOf(look));
-  return shell;
+  return copyOf(lookOf(el));
 }
 
 /** The anchors whose old look a plan needs. */
@@ -305,15 +327,15 @@ function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
   const was = firstOf(p.before.seen, name);
   const is = firstOf(p.after, name);
   const into = is ? undefined : firstOf(p.after, m.to);
-  const from = was?.box ?? firstOf(p.before.seen, m.from)?.box;
-  const to = is?.box ?? into?.box;
-  if (!from || !to || from.world || to.world) return;
   // Where it isn't shown itself, it lands as its place shows it: a partner's discard pile shows its face.
   const face = into?.el.querySelector<HTMLElement>(".r-face");
+  const from = was?.box ?? firstOf(p.before.seen, m.from)?.box;
+  const to = is?.box ?? (face ? boxOf(face) : null) ?? into?.box;
+  if (!from || !to || from.world || to.world) return;
   const startBack = was ? isBack(was.el) : m.back.from;
   const endBack = is ? isBack(is.el) : m.back.to || (!face && was !== undefined && isBack(was.el));
   const oldLook = was?.look;
-  const newLook = is ? cardCopy(is.el) : face && into ? cardCopy(into.el) : null;
+  const newLook = is ? cardCopy(is.el) : face ? copyOf(face) : null;
   const start = startBack ? backCopy() : (oldLook ?? newLook);
   const end = endBack ? backCopy() : (newLook ?? oldLook);
   if (!start || !end) return;
@@ -335,11 +357,39 @@ function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
       land();
       return;
     }
-    animate(
-      copy,
-      [0, 0.5, 1].map((t) => ({ transform: at(t, 0) })),
-      { duration: scaled(ms), easing: EASE },
-    ).finished.then(
+    const path = [0, 0.5, 1].map((t) => ({ transform: at(t, 0) }));
+    // A face that changes on the way (a card going into play loses its cost, gains its uses) changes as it goes.
+    const arriving = end !== start && !startBack ? place(end, from) : null;
+    if (arriving) {
+      // What the two faces share in the same place stays; anything else (the cost, a line that moves for the uses) fades out early.
+      const within = (part: Element, root: Element) => {
+        const r = part.getBoundingClientRect();
+        const o = root.getBoundingClientRect();
+        return { x: r.left - o.left, y: r.top - o.top };
+      };
+      for (const part of copy.querySelectorAll<HTMLElement>("[class]")) {
+        const kind = part.classList[0];
+        const same = kind ? arriving.querySelector(`.${kind}`) : null;
+        const here = within(part, copy);
+        const there = same ? within(same, arriving) : null;
+        if (!there || Math.abs(here.x - there.x) > 1 || Math.abs(here.y - there.y) > 1) {
+          animate(part, [{ opacity: 1 }, { opacity: 0 }], {
+            duration: scaled(ms * 0.4),
+            easing: "ease-out",
+            fill: "forwards",
+          });
+        }
+      }
+      animate(
+        arriving,
+        path.map((frame, i) => ({ ...frame, opacity: i === 0 ? 0 : i === 1 ? 0.3 : 1 })),
+        { duration: scaled(ms), easing: EASE },
+      ).finished.then(
+        () => drop(arriving),
+        () => drop(arriving),
+      );
+    }
+    animate(copy, path, { duration: scaled(ms), easing: EASE }).finished.then(
       () => {
         drop(copy);
         land();
