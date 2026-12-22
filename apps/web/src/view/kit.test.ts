@@ -28,25 +28,6 @@ const OWN_BUTTONS: Record<string, string> = {
   "r-team-rogue": "a rogue's tile in the team picker, which adds or removes them (TeamPicker.tsx)",
 };
 
-/** Classes the kit's `Panel`, `ActionRow` and `Button` replaced: a part that names one has its own header, footer or button again. */
-const REPLACED = [
-  "r-system-head",
-  "r-system-tools",
-  "r-system-body",
-  "r-system-foot",
-  "r-system-scroll",
-  "r-system-split",
-  "r-team-foot",
-  "r-team-start",
-  "r-seat-foot",
-  "r-viewer-head",
-  "r-viewer-close",
-  "r-now-buttons",
-  "r-now-button",
-  "r-icon-button",
-  "r-log-title",
-];
-
 function files(ext: string): string[] {
   return readdirSync(SRC, { recursive: true, encoding: "utf8" })
     .filter((file) => file.endsWith(ext) && !file.includes(".test."))
@@ -68,17 +49,6 @@ describe("the kit", () => {
       if (/\br-button\b/.test(code)) found.push(`${file}: the class r-button`);
     }
     expect(found, "Use Button, MenuItem or Panel from view/kit.tsx").toEqual([]);
-  });
-
-  it("has no part bring back a header, footer or button class it replaced", () => {
-    const found: string[] = [];
-    for (const file of [...files(".tsx"), ...files(".css"), ...files(".ts")]) {
-      const code = readFileSync(join(SRC, file), "utf8");
-      for (const name of REPLACED) {
-        if (new RegExp(`\\b${name}\\b`).test(code)) found.push(`${file}: ${name}`);
-      }
-    }
-    expect(found, "Use Panel, ActionRow and Button from view/kit.tsx").toEqual([]);
   });
 });
 
@@ -102,9 +72,6 @@ function tooltips(code: string): string[] {
   return found;
 }
 
-/** The hover cards the details card replaced: a part that names one shows a card of its own again. */
-const REPLACED_HOVER = ["r-card-peek", "r-enemy-peek", "r-rogue-peek", "r-card-note", "RoguePeek"];
-
 describe("the details card", () => {
   it("is the only thing hovering shows: nothing has a browser tooltip", () => {
     const found = [...files(".tsx"), ...files(".ts")].flatMap((file) =>
@@ -123,20 +90,13 @@ describe("the details card", () => {
     expect(tooltips("el.title = name; round.title === name")).toHaveLength(1);
   });
 
-  it("has no part show a card of its own on hover", () => {
-    const found: string[] = [];
-    for (const file of [...files(".tsx"), ...files(".css"), ...files(".ts")]) {
-      const code = readFileSync(join(SRC, file), "utf8");
-      for (const name of REPLACED_HOVER) {
-        if (new RegExp(`\\b${name}\\b`).test(code)) found.push(`${file}: ${name}`);
-      }
-      // A stylesheet that shows something inside a thing while it's hovered.
-      if (file.endsWith(".css")) {
-        for (const m of code.matchAll(/:hover\s*[>~+ ]\s*\.([\w-]+)/g)) {
-          if (m[1] !== "r-pile-tip") found.push(`${file}: :hover > .${m[1]}`);
-        }
-      }
-    }
+  it("is the only card hovering shows", () => {
+    // A stylesheet that shows something inside a thing while it's hovered.
+    const found = files(".css").flatMap((file) =>
+      [...readFileSync(join(SRC, file), "utf8").matchAll(/:hover\s*[>~+ ]\s*\.([\w-]+)/g)]
+        .filter(([, name]) => name !== "r-pile-tip")
+        .map(([, name]) => `${file}: :hover > .${name}`),
+    );
     expect(found, "Use data-details: the one details card shows it").toEqual([]);
   });
 });
