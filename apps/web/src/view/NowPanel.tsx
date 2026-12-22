@@ -8,14 +8,14 @@ import { sincePlayback, useGame } from "../game/store.ts";
 import { useUi } from "../ui/store.ts";
 import { answerOption } from "./cardActions.ts";
 import { NowView, nowData } from "./Now.tsx";
-import type { Scene } from "./scene.ts";
+import { dropState, type Scene } from "./scene.ts";
 
 export function NowPanel({ scene }: { scene: Scene }) {
   const dragging = scene.ui.dragging;
   return (
     <NowView
       data={nowData(scene)}
-      drop={dragging?.zone !== "play" ? "none" : dragging.over ? "over" : "drop"}
+      drop={dropState(dragging, "play")}
       onHover={(i) => useUi.getState().setMenuIndex(i)}
       onPress={(action) => {
         const game = useGame.getState();

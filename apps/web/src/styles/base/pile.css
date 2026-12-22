@@ -115,6 +115,24 @@
 .r-pile[data-cursor="true"] > .r-pile-tip {
   display: block;
 }
+/* While a card the rogue can scrap is dragged, the discard pile is where it goes, and says what that does. */
+.r-pile[data-pile="discard"][data-drop="true"] {
+  outline: 3px dashed var(--r-focus);
+  outline-offset: 6px;
+}
+.r-pile[data-pile="discard"][data-over="true"] {
+  outline-style: solid;
+  transform: translateY(-4px);
+}
+.r-pile[data-pile="discard"] > .r-pile-tip {
+  right: auto;
+  left: 0;
+  display: block;
+}
+/* The card over it covers it: the card carries the words (.r-ghost-label). */
+.r-pile[data-pile="discard"][data-over="true"] > .r-pile-tip {
+  display: none;
+}
 .r-pile-look {
   flex: none;
   box-sizing: border-box;

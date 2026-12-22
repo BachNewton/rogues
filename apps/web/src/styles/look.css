@@ -238,7 +238,8 @@
 .r-app .r-card-peek > .r-face {
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6);
 }
-.r-app .r-ghost > .r-face {
+.r-app .r-ghost > .r-face,
+.r-app .r-ghost > .r-ghost-back {
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6);
 }
 

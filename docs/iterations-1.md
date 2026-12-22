@@ -299,10 +299,10 @@ Where the first round of feedback stands, and what's left of it.
   turns, and the first rogue to take an action goes first. Not built. Needs rogue
   switching (`[` / `]`, Select + LB/RB, or clicking a rogue's frame), which
   belongs with the party frames.
-- **UI 5. Scrap as its own button.** Not done. Scrap is in the card's menu
-  (right-click, F or long press). A Scrap button conflicts with "act on the thing
-  itself"; dragging a card onto your gear is listed as an idea in `ui.md`. Needs
-  a decision with the designer.
+- **UI 5. Scrap as its own button.** Done, without a button: scrapping is
+  dragging a card from hand onto the discard pile, which says what that does
+  ("Scrap · +2 gear · 1 action"). A button would conflict with "act on the
+  thing itself". The card's menu no longer offers it.
 - **Design task: hiding, moving and enemies.** Discussed: stealth works as a
   shield for one threat phase rather than a way past guards; moving ends hiding;
   walking away beats hiding; hiding is all or nothing and goes stale; you can't

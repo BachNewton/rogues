@@ -224,15 +224,17 @@ they overlap; at 1920 × 1080, eleven and eighteen.
 little smaller than a card, so a card has somewhere to come from and go to:
 
 - **The deck**, at the right end, shows the card back and how many cards are
-  left. Pressing it draws, when the engine offers Draw; hovered or focused, it
-  says what that costs ("Draw · 1 action"). When Draw isn't offered (a test, a
-  window, another rogue's turn) it rests dimmed, and pressing it does nothing.
+  left. Pressing it draws, when the engine offers Draw, and so does dragging
+  its top card into the hand; hovered or focused, it says what that costs
+  ("Draw · 1 action"). When Draw isn't offered (a test, a window, another
+  rogue's turn) it rests dimmed, and pressing or dragging it does nothing.
 - **Look**, a tab beside the deck and not on it, opens the list of the cards
   left in the deck, sorted by name, with a line saying that the order they
   will be drawn in is hidden. A rogue's deck is theirs to look through: a
   player watching a rogue they don't hold has no Look tab.
 - **The discard pile**, at the left end, shows how many cards are in it;
-  pressing it opens its list, newest first.
+  pressing it opens its list, newest first. It's also where a card from hand
+  is scrapped: dropped on it (see [Playing cards](#playing-cards)).
 
 One viewer lists either pile, over the map's free area: whose pile it is, how
 many cards, how they're sorted, and each card large with its rules. Its
@@ -365,7 +367,7 @@ device that was used last.
 |---|---|---|---|
 | Select a location or enemy | Click; arrow keys move a cursor | Tap | D-pad or left stick moves a cursor |
 | Select something in the band | Hover; Q and E step along it, left to right: the discard pile, the cards in play (with the rogue's ability when it's lit), the hand, the deck, its Look tab | — | LB and RB step along it |
-| A rogue's menu (open or close) | Click or right-click their step in the round strip | Tap their step | — |
+| A rogue's menu (open or close) | Click their step in the round strip | Tap their step | — |
 | Bring another rogue the player holds on screen | `[` and `]` step through them; Switch in their menu | Switch in their menu | Select + LB and Select + RB |
 | Move through a menu | Arrow keys | Tap | D-pad or left stick |
 | Confirm | Click, Enter | Tap | A |
@@ -374,7 +376,7 @@ device that was used last.
 | Pan | Drag, or hold WASD | One-finger drag | Right stick |
 | Zoom | Wheel, + and − | Pinch | Triggers |
 | Play a card, use an item, add a boost | Click it, or drag it where it goes; Enter on it | Tap it, or drag it | A on it |
-| A card's menu (scrap it, or choose between its uses) | Right-click it; F on it | Long press | R3 on it |
+| Scrap a card from hand | Drag it onto the discard pile | Drag it onto the discard pile | — |
 | Mark a card of the opening hand, or unmark it | Click it; Enter on it | Tap it | A on it |
 | Replace the cards marked, or keep the hand | The Replace button (Enter while no card is under the cursor) | Replace button | A on the Replace button |
 | Roll a test | Enter, whatever is focused, or the Roll button | Roll button | A, or the Roll button |
@@ -382,7 +384,7 @@ device that was used last.
 | Pass a window | The Pass button (Enter while it's focused) | Pass button | A on the Pass button |
 | Put a result away | The Done button, Enter or Backspace | Done button | A or B, or the Done button |
 | Move on from a step the rules played | The Continue button; Enter, held to run through them | Continue button | A, held to run through them; or the Continue button |
-| Draw | Click the deck; R; Enter on the deck | Tap the deck | X; A on the deck |
+| Draw | Click the deck, or drag its top card into the hand; R; Enter on the deck | Tap the deck | X; A on the deck |
 | Look through the deck | Click its Look tab; Enter on it | Tap its Look tab | A on it |
 | Look through the discard pile | Click the pile; Enter on it | Tap the pile | A on it |
 | Scroll a pile's list | Wheel; up and down | Drag | D-pad or left stick, up and down |
@@ -390,6 +392,10 @@ device that was used last.
 | Hold the turn | H, or Hold in the "now" box | Hold in the "now" box | L3 |
 | Log (open or close) | L, or click its button under the round | Tap its button | Y |
 | Debug menu | `~` | Long press on the round's number | Select + Start |
+
+The mouse plays with its left button alone. The right button is the
+browser's: no part of the game answers it, and giving it a use is a decision
+for the whole game, not one control.
 
 Each action has one control on screen, and a key or button that reaches it:
 the deck draws, and R and X press it; End turn is in the "now" box while a
@@ -492,13 +498,26 @@ has a button.
   the map or the "now" box. While a card is dragged, the places it can go are
   outlined, and the one under it is outlined solid. Dropped anywhere else, it
   snaps back to the hand.
-- **A blocked or waiting card refuses**: clicked or dragged, it gives a small
-  shake and shows its reason line beside it for a moment ("Needs 2 gear", "Waits
+- **Scrapping a card is putting it on the discard pile**: dragged from the
+  hand onto the pile, it goes into it, and the rogue gains the gear. A card
+  that can't be played (it "Needs 2 gear", it waits for an attack) can still
+  be picked up when the engine offers to scrap it, with the pile as the one
+  place it can go. While such a card is dragged, the pile is outlined with
+  what dropping it there does above it, "Scrap · +2 gear · 1 action"; over
+  the pile, the card covers it, so the card carries those words beside it. Only
+  cards in hand can be scrapped, on the rogue's turn. Scrapping has no key and
+  no button: it's the mouse's drag.
+- **Drawing a card is taking it into the hand**: the deck's top card, dragged
+  face down from the deck onto the hand, is drawn, as pressing the deck draws
+  it. While it's dragged, the hand is outlined (an empty hand, a card's place
+  beside the divider); over it, the card carries what that does beside it,
+  "Draw · 1 action". Let go anywhere else, it goes back to the deck.
+- **A blocked or waiting card refuses**: clicked, or dragged when it can't be
+  scrapped either, it gives a small shake and shows its reason line beside it for a moment ("Needs 2 gear", "Waits
   for an attack"), and nothing else happens.
-- **A card's menu** (right-click, long press, F or R3) shows the card large on
-  its own, with a menu beside it: its reason when there is one, and whatever
-  else it can do now that a click doesn't, scrapping it for gear, or each of its
-  uses when it has several. The card is never drawn inside the menu's panel.
+- **A card's menu** opens when a card that can do several things now is
+  clicked: the card large on its own, and beside it a menu of its uses, to
+  choose from. The card is never drawn inside the menu's panel.
 - **A choice that picks a card** (which card to discard, which item to lose)
   lights those cards up where they are, in the hand or in play, even when it's
   a single card, and clicking one (or confirming on it with the cursor) answers it. The "now" box shows
@@ -512,7 +531,8 @@ has a button.
 A card played from hand flies to where it went: across the divider to its
 place in play, to its row in the "now" box, or into the box. A card drawn
 arrives from the deck: its back travels from the pile to its place in hand,
-where the card then shows.
+where the card then shows; dragged into the hand, it travels from where it
+was let go.
 
 **Card feel.** Cards feel like physical things in the hand: they lift under the
 pointer or focus, tilt as they're dragged, fly to where they're played, and snap
@@ -1009,7 +1029,7 @@ One place decides that a hand-over is happening, from whom and to whom
 it looks can change without touching the rest: a panel the player dismisses
 ("Spider's turn is over", "Lydia's turn") would replace that view alone.
 
-**A rogue's menu.** Pressing a rogue's step (click, right-click or tap) opens
+**A rogue's menu.** Pressing a rogue's step (click or tap) opens
 that rogue's menu under it (`view/RogueMenu.tsx`); pressing it again, or back,
 closes it. It shows what the frame doesn't (say it once): their token, name
 and title, their classes, their four stats, their ability, and what each injury
@@ -1295,7 +1315,6 @@ requirement of the design: cards and the two-colour rogue tokens all use them.
     guards in the threat phase; the lantern also shows whose turn it is.
   - Pass: click the encounter card to let it happen.
   - Roll: click or flick the dice.
-  - Scrap: drag a card onto your gear.
 
   The Menu stays a button: it's about the program, not the game. Each object needs
   to show it can be used (hover, focus, a tooltip), and keyboard and gamepad keep a

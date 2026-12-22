@@ -31,6 +31,9 @@ import {
   visibleSide,
 } from "./state.ts";
 
+/** The gear a rogue gains for scrapping a card from their hand. */
+export const SCRAP_GEAR = 2;
+
 function locationName(state: GameState, cell: string): string {
   return visibleSide(getLocation(state, cell)).name;
 }
@@ -117,7 +120,7 @@ export function turnOptions(state: GameState, rogue: RogueState): Option[] {
       action({
         id: `scrap:${uid}`,
         kind: "scrap",
-        label: `Scrap ${cardName(state, uid)} for 2 gear`,
+        label: `Scrap ${cardName(state, uid)} for ${SCRAP_GEAR} gear`,
         card: uid,
       });
     }
@@ -205,7 +208,7 @@ export function* performTurnOption(state: GameState, rogue: RogueState, option: 
       return;
     case "scrap":
       discardFromHand(state, rogue, option.card as number);
-      gainGear(state, rogue, 2);
+      gainGear(state, rogue, SCRAP_GEAR);
       return;
     case "play": {
       const uid = option.card as number;

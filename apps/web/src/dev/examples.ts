@@ -22,6 +22,8 @@ import {
 import type { LastResult } from "../game/lastResult.ts";
 import { playback, type StepKind, stepHolds, stepKind, stepTime } from "../game/steps.ts";
 import { backOutFor } from "../game/store.ts";
+import { dropZonesFor } from "../ui/menuModel.ts";
+import type { DropZone } from "../ui/store.ts";
 import { RESTING_UI, type Scene, type ScenePlayer, type SceneUi } from "../view/scene.ts";
 
 /** One step of an example: the command it sends, worked out from the game as it stands. */
@@ -376,6 +378,20 @@ function cursorOnHand(rogue: RogueId, defId: string) {
     const index = r?.hand.findIndex((u) => state.cards[u]?.defId === defId) ?? -1;
     return { cursor: { zone: "hand", index }, cursorVisible: true, device: "keyboard" };
   };
+}
+
+/** One of a rogue's cards in hand picked up and dragged, over one of the places it can go or none. */
+function dragging(rogue: RogueId, defId: string, over: DropZone | null = null) {
+  return (state: GameState): Partial<SceneUi> => {
+    const r = state.rogues.find((x) => x.id === rogue);
+    const uid = r?.hand.find((u) => state.cards[u]?.defId === defId) ?? -1;
+    return { dragging: { uid, zones: dropZonesFor(state, uid), over } };
+  };
+}
+
+/** The deck's top card picked up and dragged, over the hand or not. */
+function draggingDeck(over: boolean): Partial<SceneUi> {
+  return { dragging: { uid: null, zones: ["hand"], over: over ? "hand" : null } };
 }
 
 /** The keyboard cursor on one of a rogue's cards in play. */
@@ -1303,6 +1319,27 @@ const BAND: Example[] = [
     about: "Spider's opening hand on his turn: every card ready",
     setup: quiet(),
     steps: [],
+  },
+  {
+    name: "scrap-over",
+    about: "Spider with no gear drags Shiv onto the discard pile, to scrap it",
+    setup: quiet(),
+    steps: [debug({ op: "setGear", rogue: "spider", value: 0 })],
+    ui: dragging("spider", "shiv", "discard"),
+  },
+  {
+    name: "draw-over",
+    about: "Spider drags the deck's top card into his hand, to draw it",
+    setup: quiet(),
+    steps: [],
+    ui: draggingDeck(true),
+  },
+  {
+    name: "drag-item",
+    about: "Spider drags Crowbar: it can go into play, or be scrapped on the discard pile",
+    setup: quiet(),
+    steps: [],
+    ui: dragging("spider", "crowbar"),
   },
   {
     name: "waiting",

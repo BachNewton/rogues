@@ -67,7 +67,7 @@ import { CardFace, CardThumb, Peek } from "./Card.tsx";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
 import { ActionRow, Button } from "./kit.tsx";
 import { type RogueBadge, RogueName, RogueToken, rogueBadge } from "./RogueBadge.tsx";
-import { type Scene, viewerOf } from "./scene.ts";
+import { type DropState, type Scene, viewerOf } from "./scene.ts";
 
 const CONFIRM_HINT: Record<Device, string | null> = {
   keyboard: "Enter",
@@ -207,9 +207,6 @@ export interface NowData {
   hint: string | null;
   buttons: NowButton[];
 }
-
-/** Where a dragged card is: not over the box, able to drop on it, or over it. */
-export type DropState = "none" | "drop" | "over";
 
 // ── Deriving it ──────────────────────────────────────────────────────────────
 

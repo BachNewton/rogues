@@ -5,7 +5,7 @@
 
 import { allRogueDefs } from "@rogues/engine";
 import type { Player, RoomSummary } from "@rogues/server/protocol";
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useState } from "react";
 import { rogueById, viewedRogue } from "../game/describe.ts";
 import type { LoadedReport } from "../ui/store.ts";
 import { BandView, bandData } from "../view/Band.tsx";
@@ -180,6 +180,31 @@ function gameMenu(scene: Scene, example: Example): ReactNode {
 
 const JOIN_LIST = { rooms: ROOMS, updated: NOW, error: null, now: NOW };
 
+/**
+ * The band, with the card being dragged (an example's `dragging`) drawn where
+ * the pointer would be: over the place it's over, or just above where it came
+ * from (its place in hand, or the deck).
+ */
+function IsolatedBand({ scene, example }: { scene: Scene; example: Example }) {
+  const drag = scene.ui.dragging;
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!drag) return;
+    const over =
+      drag.over === "discard"
+        ? '.r-pile[data-pile="discard"]'
+        : drag.over === "hand"
+          ? ".r-hand"
+          : null;
+    const from =
+      drag.uid === null ? '.r-pile[data-pile="deck"]' : `.r-hand .r-card[data-uid="${drag.uid}"]`;
+    const box = document.querySelector(over ?? from)?.getBoundingClientRect();
+    if (box) setAt({ x: box.left + box.width / 2, y: box.top + (over ? box.height / 2 : -40) });
+  }, [drag]);
+  const ghost = drag && at ? { uid: drag.uid, ...at } : null;
+  return <BandView band={bandData(scene, subject(scene, example), ghost)} />;
+}
+
 export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
   Room: {
     about: "A room on the map: name, locks, Defense, attachments, rogues and enemies",
@@ -234,7 +259,7 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     about: "The band: the piles, the rogue's cards in play and their hand, each card in its state",
     viewport: { width: 1280, height: 640 },
     problem: (scene, example) => (subject(scene, example) ? null : "No rogue to show"),
-    render: (scene, example) => <BandView band={bandData(scene, subject(scene, example))} />,
+    render: (scene, example) => <IsolatedBand scene={scene} example={example} />,
     peek: ({ ui }) => (ui.cursorVisible && ui.cursor.zone !== "map" ? "above" : null),
   },
   Piles: {
