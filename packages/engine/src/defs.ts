@@ -52,8 +52,8 @@ export interface RogueDef {
   deck: [string, number][];
   /** How much cheaper this event is for the rogue right now. */
   eventDiscount?(rogue: RogueState): number;
-  /** After this rogue removes the last lock from a location. */
-  afterLastLockRemoved?(state: GameState, rogue: RogueState, cell: CellId): Gen;
+  /** Removing the last lock from a location makes this rogue's next move that turn cost no action. */
+  freeMoveAfterLastLock?: boolean;
   /**
    * Extra damage every attack this rogue makes deals on a success, from any
    * source (the Attack action, a weapon, a card). Settled as the attack starts.
@@ -129,6 +129,10 @@ export interface PlayerCardDef {
   cost: number;
   uses: number | null;
   text: string;
+  /** Its attack reaches enemies at connected locations too: the Ranged keyword. */
+  ranged?: boolean;
+  /** Played or used only while its rogue is Unseen (`isUnseen` in `engine/state.ts`): the Unseen keyword. */
+  onlyUnseen?: boolean;
   action?: ActionPlay;
   fast?: FastPlay;
   abilities?: ItemAbility[];
@@ -207,7 +211,8 @@ export interface LocationDef {
   setupText?: string;
   /** What happens as it's revealed, printed after "On Reveal:". */
   revealText?: string;
-  noHideAction?: boolean;
+  /** No rogue here can be hidden, by a Sneak or by a card. */
+  noHiding?: boolean;
   onReveal?(ctx: LocationContext): Gen;
   /** When a rogue enters, unless the location has lost this ability ("onEnter" in disabled). */
   onEnter?(ctx: LocationContext): Gen;

@@ -1,7 +1,7 @@
 import type { RogueDef } from "../defs.ts";
-import { canMove, discardFromHand, moveRogue } from "../engine/effects.ts";
-import { choose, confirm } from "../engine/prompt.ts";
-import { cardName, getLocation, visibleSide } from "../engine/state.ts";
+import { discardFromHand } from "../engine/effects.ts";
+import { choose } from "../engine/prompt.ts";
+import { cardName } from "../engine/state.ts";
 import type { CardClass } from "../types.ts";
 
 /** Each class's 10 cards in a deck. A deck is its rogue's two classes plus the neutral 10. */
@@ -30,7 +30,7 @@ const CLASS_CARDS: Record<CardClass, [string, number][]> = {
   grifter: [
     ["quick", 2],
     ["sleight-of-hand", 2],
-    ["spycraft", 2],
+    ["lure", 2],
     ["they-went-that-way", 2],
     ["stolen-uniform", 2],
   ],
@@ -70,14 +70,8 @@ export const ROGUES: RogueDef[] = (
       stats: { might: 1, dexterity: 3, agility: 2, will: 2 },
       health: 6,
       ability:
-        "When you remove the last lock from a location, you can move there without spending an action.",
-      *afterLastLockRemoved(state, rogue, cell) {
-        if (cell === rogue.location || !canMove(state, rogue, cell)) return;
-        const name = visibleSide(getLocation(state, cell)).name;
-        if (yield* confirm(rogue.id, `Move to ${name} without spending an action?`)) {
-          yield* moveRogue(state, rogue, cell);
-        }
-      },
+        "When you remove the last lock from a location, your next move this turn doesn't cost an action.",
+      freeMoveAfterLastLock: true,
     },
     {
       id: "zara",

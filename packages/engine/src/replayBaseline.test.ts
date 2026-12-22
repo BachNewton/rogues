@@ -88,9 +88,9 @@ describe("replay baseline: debug commands", () => {
     debug({ op: "giveCard", rogue: "spider", defId: "cool-head" });
     debug({ op: "giveCard", rogue: "spider", defId: "cool-head" });
     debug({ op: "discardCard", rogue: "spider", defId: "crowbar" });
-    debug({ op: "discardCard", rogue: "lydia", defId: "spycraft" });
-    debug({ op: "discardCard", rogue: "lydia", defId: "spycraft" });
-    debug({ op: "discardCard", rogue: "lydia", defId: "spycraft" });
+    debug({ op: "discardCard", rogue: "lydia", defId: "lure" });
+    debug({ op: "discardCard", rogue: "lydia", defId: "lure" });
+    debug({ op: "discardCard", rogue: "lydia", defId: "lure" });
     // Back from the discard pile.
     debug({ op: "giveCard", rogue: "spider", defId: "crowbar" });
     debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" });

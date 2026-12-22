@@ -33,6 +33,12 @@ export function describeEvent(state: GameState, e: GameEvent): string | null {
         : `${e.change} lock${e.change === 1 ? "" : "s"} added at ${place(e.cell)}`;
     case "hidden":
       return `${who(e.rogue)} is hidden`;
+    case "freeMove":
+      return e.waiting ? `${who(e.rogue)}'s next move this turn costs no action` : null;
+    case "roomHeld": {
+      const kept = [...e.hold.rogues.map(who), ...(e.hold.enemies ? ["enemies"] : [])];
+      return `${card(e.hold.card)} keeps ${kept.join(" and ")} in ${place(e.hold.cell)}`;
+    }
     case "testResolved": {
       const [a, b] = e.result.dice;
       return `${who(e.test.rogue)}: ${e.test.label}, rolled ${a}+${b} for ${e.result.total} vs ${e.test.target}: ${e.result.success ? "success" : "failure"}`;

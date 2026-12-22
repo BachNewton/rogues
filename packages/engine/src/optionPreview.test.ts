@@ -68,14 +68,14 @@ function told(p: OptionPreview | null): unknown {
 }
 
 describe("a roll an option starts", () => {
-  it("is what a basic action would test: a lock, an attack, hiding", () => {
+  it("is what a basic action would test: a lock, an attack, a Sneak", () => {
     const g = game({}, guard());
     const enemy = g.state.enemies[0]?.uid;
     const lock = preview(g, "pickLock:B1");
     expect(lock).toMatchObject({ kind: "test", now: null, chosen: { target: 8, modifier: 2 } });
     expect(lock?.kind === "test" && lock.chosen.chance).toBeCloseTo(successChance(2, 8));
     expect(told(preview(g, `attack:${enemy}`))).toBe("8 vs +3");
-    expect(told(preview(g, "hide"))).toBe("8 vs +1");
+    expect(told(preview(g, "sneak"))).toBe("8 vs +1");
   });
 
   it("counts the round's bonus", () => {
@@ -90,14 +90,13 @@ describe("a roll an option starts", () => {
       ["crowbar", "spider", ["8 vs +5"]],
       ["shiv", "spider", ["8 vs +5"]],
       ["rusty-sword", "spider", ["8 vs +4"]],
-      ["hand-crossbow", "lydia", ["8 vs +1"]],
+      ["hand-crossbow", "lydia", ["8 vs +3"]],
     ] as const) {
       const g = game({ rogues: [who, "zara"] }, gear(who), give(defId, who), guard());
       expect(told(preview(g, item(g, defId, who))), defId).toEqual(odds);
     }
     for (const [defId, odds] of [
       ["chokehold", ["8 vs +5"]],
-      ["spycraft", ["8 vs +3"]],
       ["they-went-that-way", ["8 vs +3"]],
     ] as const) {
       const g = game({}, gear(), give(defId), guard());
@@ -117,7 +116,7 @@ describe("a roll an option starts", () => {
     ]);
   });
 
-  it("is the item's own hiding, or picking a lock unseen: Stolen Uniform, Silent Boots, Sonoscope", () => {
+  it("is the item's own Sneak, or picking a lock unseen: Stolen Uniform, Silent Boots, Sonoscope", () => {
     const uniform = game({}, gear(), give("stolen-uniform"), guard());
     expect(told(preview(uniform, item(uniform, "stolen-uniform")))).toBe("8 vs +4");
     const sonoscope = game({}, gear(), give("sonoscope"));
@@ -135,9 +134,8 @@ describe("a roll an option starts", () => {
     );
     boots.choose("spider", `play:${inHand(boots, "spider", "silent-boots")}`);
     boots.choose("spider", "move:C2");
-    expect(pending(boots).trigger?.kind).toBe("afterMove");
-    const hide = pending(boots).options.find((o) => o.kind === "ability");
-    expect(told(optionPreviews(boots)(hide as Option))).toBe("8 vs +1");
+    const sneak = pending(boots).options.find((o) => o.kind === "ability");
+    expect(told(optionPreviews(boots)(sneak as Option))).toBe("8 vs +1");
   });
 
   it("is a room's own action: Barlo's Cell by Will or Might, Holding Cells", () => {
@@ -163,7 +161,7 @@ describe("a roll an option starts", () => {
       { op: "giveInjury", rogue: "spider", defId: "sprained-ankle" },
     );
     expect(told(preview(g, "move:B2"))).toBe("8 vs +1");
-    expect(told(preview(g, "endTurn"))).toBe("10 vs +3");
+    expect(told(preview(g, "endTurn"))).toBe("8 vs +3");
   });
 });
 
@@ -175,20 +173,20 @@ describe("a roll an option changes", () => {
     const boosts = pending(g).options.filter((o) => o.kind !== "roll");
     expect(boosts.map((o) => told(optionPreviews(g)(o))).sort()).toEqual([
       "8 vs +2 -> +3",
-      "8 vs +2 -> +4",
+      "8 vs +2 -> +3",
       "8 vs +2 -> +5",
     ]);
     const finesse = preview(g, `play:${inHand(g, "spider", "finesse")}`);
     expect(finesse?.kind === "test" && finesse.test.extraLocks).toBe(1);
     g.choose("spider", `play:${inHand(g, "spider", "skillful")}`);
-    expect(told(preview(g, `play:${inHand(g, "spider", "finesse")}`))).toBe("8 vs +5 -> +7");
+    expect(told(preview(g, `play:${inHand(g, "spider", "finesse")}`))).toBe("8 vs +5 -> +6");
     expect(preview(g, "roll")).toBeNull();
   });
 
   it("is an attack's, for Brute Force", () => {
     const g = game({}, gear(), give("brute-force"), guard());
     g.choose("spider", `attack:${g.state.enemies[0]?.uid}`);
-    expect(told(preview(g, `play:${inHand(g, "spider", "brute-force")}`))).toBe("8 vs +3 -> +5");
+    expect(told(preview(g, `play:${inHand(g, "spider", "brute-force")}`))).toBe("8 vs +3 -> +4");
   });
 
   it("is the same whichever card Falo discards, before he chooses and as he does", () => {

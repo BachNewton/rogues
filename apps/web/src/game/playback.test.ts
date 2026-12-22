@@ -10,7 +10,6 @@ import {
   endTurn,
   inHand,
   newGame,
-  onlyAnswer,
   pending,
   randomOption,
   randomSource,
@@ -127,29 +126,16 @@ describe("a test's result", () => {
     expect(shown(game)[0]?.state.result).toBeNull();
   });
 
-  it("is a step before a choice the same card asks, which answering doesn't repeat", () => {
-    const game = recorded({ rogues: ["falo", "spider"] });
-    game.debug({ op: "setGear", rogue: "falo", value: 5 });
-    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
-    // A second locked room next door, so there is a choice to make.
-    game.debug({ op: "setLocks", cell: "B2", locks: 2 });
-    game.choose("falo", `play:${inHand(game, "falo", "spycraft")}`);
-    onlyAnswer(game);
-    rollDice(game, 6, 6);
-    expect(pending(game).message).toBe("Remove two locks where?");
-    expect(told(game)).toEqual([["testStarted", "rolled", "testResolved", "hidden"]]);
-    game.choose("falo", "choice:B1");
-    expect(pending(game).kind).toBe("action");
-    expect(shown(game)).toEqual([]);
-  });
-
-  it("is a step before Holding Cells' choice", () => {
+  it("is a step before a choice the same thing asks (Holding Cells), which answering doesn't repeat", () => {
     const game = recorded();
     game.debug({ op: "placeRogue", rogue: "spider", cell: "C1" });
     game.choose("spider", "location:deal");
     rollDice(game, 6, 6);
     expect(pending(game).message).toBe("Your end of the deal");
-    expect(resolved(told(game))).toBe(1);
+    expect(told(game)).toEqual([["testStarted", "rolled", "testResolved"]]);
+    game.choose("spider", pending(game).options[0]?.id ?? "");
+    expect(pending(game).kind).toBe("action");
+    expect(shown(game)).toEqual([]);
   });
 
   it("is a step before the damage window an attack back opens", () => {
@@ -165,19 +151,18 @@ describe("a test's result", () => {
     expect(shown(game)).toEqual([]);
   });
 
-  it("is a step before the window after a move", () => {
+  it("is no step after a move's own test, or an item's Sneak: the turn goes on", () => {
     const game = recorded({ rogues: ["lydia", "spider"] });
     game.debug({ op: "setGear", rogue: "lydia", value: 5 });
     game.debug({ op: "setLocks", cell: "B1", locks: 0 });
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
-    game.choose("lydia", `play:${inHand(game, "lydia", "silent-boots")}`);
+    const boots = inHand(game, "lydia", "silent-boots");
+    game.choose("lydia", `play:${boots}`);
     game.choose("lydia", "move:B2");
     rollDice(game, 1, 2);
-    expect(pending(game).trigger?.kind).toBe("afterMove");
-    expect(told(game)).toEqual([["testStarted", "rolled", "testResolved", "alarm", "abilityLost"]]);
-    // The Boots' own test is followed by Lydia's turn: no step.
-    const boots = pending(game).options.find((o) => o.kind === "ability");
-    game.choose("lydia", boots?.id ?? "");
+    expect(pending(game).kind).toBe("action");
+    expect(resolved(told(game))).toBe(0);
+    game.choose("lydia", `ability:${boots}:sneak`);
     rollDice(game, 6, 6);
     expect(pending(game).kind).toBe("action");
     expect(shown(game)).toEqual([]);
@@ -327,17 +312,7 @@ describe("a room's On Reveal", () => {
     expect(shown(again)).toEqual([]);
   });
 
-  it("comes before the window after the move", () => {
-    const game = beside("D2", "C2");
-    game.debug({ op: "giveCard", rogue: "spider", defId: "silent-boots" });
-    game.debug({ op: "setGear", rogue: "spider", value: 9 });
-    game.choose("spider", `play:${inHand(game, "spider", "silent-boots")}`);
-    game.choose("spider", "move:C2");
-    expect(pending(game).trigger?.kind).toBe("afterMove");
-    expect(told(game)).toEqual([["moved", "revealed", "cardMoved", "revealResolved"]]);
-  });
-
-  it("is a step for a move made by a card, and by an answer after a test already told", () => {
+  it("is a step for a move made by a card, and for one a roll made free", () => {
     const quick = beside("D2", "C2");
     quick.debug({ op: "giveCard", rogue: "spider", defId: "quick" });
     quick.debug({ op: "setGear", rogue: "spider", value: 9 });
@@ -345,16 +320,16 @@ describe("a room's On Reveal", () => {
     quick.choose("spider", "choice:C2");
     expect(told(quick)).toEqual([["moved", "revealed", "cardMoved", "revealResolved"]]);
 
-    // Lydia removes the last lock and moves in: the roll's result, then the reveal.
+    // Lydia removes the last lock, then moves in for no action: the roll stays with her turn.
     const lydia = beside("D2", "C2", { rogues: ["lydia", "spider"] });
     lydia.debug({ op: "placeRogue", rogue: "lydia", cell: "D2" });
     lydia.debug({ op: "setLocks", cell: "C2", locks: 1 });
     lydia.debug({ op: "forceDice", values: [6, 5] });
     lydia.choose("lydia", "pickLock:C2");
     lydia.choose("lydia", "roll");
-    expect(told(lydia)).toEqual([["testStarted", "rolled", "testResolved", "locks"]]);
-    lydia.choose("lydia", "choice:yes");
-    expect(told(lydia)).toEqual([["moved", "revealed", "cardMoved", "revealResolved"]]);
+    expect(told(lydia)).toEqual([]);
+    lydia.choose("lydia", "move:C2");
+    expect(told(lydia)).toEqual([["moved", "freeMove", "revealed", "cardMoved", "revealResolved"]]);
   });
 });
 

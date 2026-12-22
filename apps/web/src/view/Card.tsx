@@ -39,7 +39,6 @@ const BREAKS: Record<string, string> = {
   Servitor: "Ser-vi-tor",
   Skillful: "Skill-ful",
   Sonoscope: "Sono-scope",
-  Spycraft: "Spy-craft",
 };
 
 /** A card's name with soft hyphens where its long words may break. */

@@ -3,11 +3,25 @@ import type { ItemAbility, ItemContext } from "../defs.ts";
 import type { EffectSource, GameState, InPlayCard, RogueState, Trigger, Uid } from "../types.ts";
 import { discardFromPlay, playCost, toDiscard } from "./effects.ts";
 import type { Gen } from "./prompt.ts";
-import { log, playerDefOf } from "./state.ts";
+import { isUnseen, log, playerDefOf } from "./state.ts";
 import { handOf, inPlayOf, moveCard } from "./zones.ts";
 
 export function canAfford(state: GameState, rogue: RogueState, uid: Uid): boolean {
   return rogue.gear >= playCost(state, rogue, uid);
+}
+
+/** Whether an event's own condition for being played holds now. `trigger` is the moment it responds to; null on the rogue's turn. */
+export function canPlay(
+  state: GameState,
+  rogue: RogueState,
+  uid: Uid,
+  trigger: Trigger | null,
+): boolean {
+  const def = playerDefOf(state, uid);
+  if (def.onlyUnseen && !isUnseen(state, rogue)) return false;
+  const ctx = { state, rogue, uid };
+  const holds = def.fast ? def.fast.canPlay?.(ctx, trigger) : def.action?.canPlay?.(ctx);
+  return holds ?? true;
 }
 
 function payFor(state: GameState, rogue: RogueState, uid: Uid): void {
@@ -80,6 +94,7 @@ export function canUseAbility(
   if (ability.exhaust && item.exhausted) return false;
   // A card without uses (usesLeft null) never runs out: Varick's Silver Sword.
   if (ability.spendUse && item.usesLeft !== null && item.usesLeft <= 0) return false;
+  if (playerDefOf(state, item.uid).onlyUnseen && !isUnseen(state, rogue)) return false;
   const ctx: ItemContext = { state, rogue, uid: item.uid, item };
   return ability.canUse ? ability.canUse(ctx, trigger) : true;
 }

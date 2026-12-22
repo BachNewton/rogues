@@ -62,6 +62,6 @@ describe("option grouping", () => {
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
     const ids = cellOptions(game.state, game.state.pending, "B1").map((o) => o.kind);
     expect(ids).toContain("attack");
-    expect(ids).toContain("hide");
+    expect(ids).toContain("sneak");
   });
 });

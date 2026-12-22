@@ -12,6 +12,7 @@ import {
 } from "./effects.ts";
 import {
   canAfford,
+  canPlay,
   canUseAbility,
   playEvent,
   playItem,
@@ -19,7 +20,13 @@ import {
   useAbility,
 } from "./play.ts";
 import type { Gen } from "./prompt.ts";
-import { attackTargets, attemptAttack, attemptHide, attemptPickLock, hideTarget } from "./rules.ts";
+import {
+  attackTargets,
+  attemptAttack,
+  attemptPickLock,
+  attemptSneak,
+  sneakTarget,
+} from "./rules.ts";
 import {
   cardName,
   defOf,
@@ -55,8 +62,9 @@ function locationActionAvailable(
   return action.canUse ? action.canUse({ state, rogue, cell }) : true;
 }
 
-/** How many actions the Move action costs the rogue: 1, unless an injury in play raises it. */
+/** How many actions the Move action costs the rogue: none if their next move is free (Lydia), else 1, unless an injury in play raises it. */
 export function moveActionCost(state: GameState, rogue: RogueState): number {
+  if (rogue.freeMove) return 0;
   let cost = 1;
   for (const card of rogue.inPlay) {
     const def = defOf(state, card.uid);
@@ -81,21 +89,16 @@ export function turnOptions(state: GameState, rogue: RogueState): Option[] {
   const free = (option: Omit<Option, "player" | "actionCost">) =>
     options.push({ ...option, player, actionCost: 0 });
 
+  // A move can cost nothing, so it isn't only for a rogue with actions left.
+  const moveCost = moveActionCost(state, rogue);
+  for (const cell of neighbours(state, here)) {
+    if (!canMove(state, rogue, cell)) continue;
+    action(
+      { id: `move:${cell}`, kind: "move", label: `Move to ${locationName(state, cell)}`, cell },
+      moveCost,
+    );
+  }
   if (rogue.actionsLeft > 0) {
-    const moveCost = moveActionCost(state, rogue);
-    for (const cell of neighbours(state, here)) {
-      if (canMove(state, rogue, cell)) {
-        action(
-          {
-            id: `move:${cell}`,
-            kind: "move",
-            label: `Move to ${locationName(state, cell)}`,
-            cell,
-          },
-          moveCost,
-        );
-      }
-    }
     for (const cell of lockTargets(state, rogue)) {
       action({
         id: `pickLock:${cell}`,
@@ -112,8 +115,8 @@ export function turnOptions(state: GameState, rogue: RogueState): Option[] {
         enemy,
       });
     }
-    if (hideTarget(state, rogue) !== null && !visibleSide(getLocation(state, here)).noHideAction) {
-      action({ id: "hide", kind: "hide", label: "Hide" });
+    if (sneakTarget(state, rogue) !== null) {
+      action({ id: "sneak", kind: "sneak", label: "Sneak" });
     }
     action({ id: "draw", kind: "draw", label: "Draw a card" });
     for (const uid of rogue.hand) {
@@ -129,7 +132,7 @@ export function turnOptions(state: GameState, rogue: RogueState): Option[] {
       if (!canAfford(state, rogue, uid)) continue;
       if (def.type === "item" || def.type === "ally") {
         action({ id: `play:${uid}`, kind: "play", label: `Play ${def.name}`, card: uid });
-      } else if (def.action && (!def.action.canPlay || def.action.canPlay({ state, rogue, uid }))) {
+      } else if (def.action && canPlay(state, rogue, uid, null)) {
         action({ id: `play:${uid}`, kind: "play", label: `Play ${def.name}`, card: uid });
       }
     }
@@ -163,9 +166,8 @@ export function turnOptions(state: GameState, rogue: RogueState): Option[] {
 
   for (const uid of rogue.hand) {
     const def = playerDefOf(state, uid);
-    const fast = def.fast;
-    if (fast?.trigger !== "ownTurn" || !canAfford(state, rogue, uid)) continue;
-    if (fast.canPlay && !fast.canPlay({ state, rogue, uid }, null)) continue;
+    if (def.fast?.trigger !== "ownTurn" || !canAfford(state, rogue, uid)) continue;
+    if (!canPlay(state, rogue, uid, null)) continue;
     free({ id: `play:${uid}`, kind: "play", label: `Play ${def.name}`, card: uid });
   }
   for (const item of rogue.inPlay) {
@@ -200,8 +202,8 @@ export function* performTurnOption(state: GameState, rogue: RogueState, option: 
     case "attack":
       yield* attemptAttack(state, rogue, option.enemy as number);
       return;
-    case "hide":
-      yield* attemptHide(state, rogue);
+    case "sneak":
+      yield* attemptSneak(state, rogue);
       return;
     case "draw":
       yield* drawCards(state, rogue, 1);

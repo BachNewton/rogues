@@ -3,10 +3,12 @@
  * card in their hand and of every ability of their cards in play. Lives in the
  * engine, worded here, so the client only shows it.
  */
+
+import { notUnseen } from "./content/explain.ts";
 import type { Explanation, FastPlay, ItemAbility, PlayerCardDef } from "./defs.ts";
 import { playCost } from "./engine/effects.ts";
-import { canAfford } from "./engine/play.ts";
-import { defOf, getRogue, playerDefOf, rogueDef } from "./engine/state.ts";
+import { canAfford, canPlay } from "./engine/play.ts";
+import { defOf, getRogue, isUnseen, playerDefOf, rogueDef } from "./engine/state.ts";
 import type {
   GameState,
   InPlayCard,
@@ -68,7 +70,6 @@ const WAITS_FOR: Record<TriggerKind, string> = {
   afterRoll: "a roll",
   wouldTakeDamage: "incoming damage",
   encounterDrawn: "an encounter card being drawn",
-  afterMove: "a move",
 };
 
 const PHASE_NAMES: Record<GameState["phase"], string> = {
@@ -168,7 +169,7 @@ function handCardState(state: GameState, rogue: RogueState, uid: Uid): CardState
       state,
       fast.trigger,
       fast.waitsFor,
-      (t) => !fast.canPlay || fast.canPlay(ctx, t),
+      (t) => canPlay(state, rogue, uid, t),
       fast.whyNot ? (t) => fast.whyNot?.(ctx, t) as Explanation : undefined,
       gear,
     );
@@ -188,6 +189,9 @@ function conditionWhy(
   def: PlayerCardDef,
   ctx: { state: GameState; rogue: RogueState; uid: Uid },
 ): Explanation {
+  if (def.onlyUnseen && !isUnseen(ctx.state, ctx.rogue)) {
+    return notUnseen(ctx.state, ctx.rogue, def.name, "played");
+  }
   const own = def.fast ? def.fast.whyNot?.(ctx, null) : def.action?.whyNot?.(ctx);
   return own ?? genericWhy(def.name, def.text);
 }
@@ -229,7 +233,10 @@ function abilityState(
   } else {
     found = turnBlock(state, rogue, ability.timing === "action") ?? {
       status: { status: "blocked", reason: { kind: "conditionNotMet" } },
-      why: ability.whyNot?.(ctx, null) ?? genericWhy(`${def.name}: ${ability.label}`, def.text),
+      why:
+        def.onlyUnseen && !isUnseen(state, rogue)
+          ? notUnseen(state, rogue, def.name, "used")
+          : (ability.whyNot?.(ctx, null) ?? genericWhy(`${def.name}: ${ability.label}`, def.text)),
     };
   }
   return {

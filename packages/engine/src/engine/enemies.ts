@@ -1,6 +1,7 @@
 /** Enemies: spawning, damage, defeat, and the threat phase's movement and attacks. */
 import type { CellId, EnemyState, GameState, RogueState, Uid } from "../types.ts";
 import { dealDamage, toDiscard } from "./effects.ts";
+import { type Keeper, keptBy } from "./leaving.ts";
 import { settlingObjectives } from "./objectives.ts";
 import { confirm, type Gen } from "./prompt.ts";
 import {
@@ -87,17 +88,25 @@ export function visibleRogues(state: GameState): RogueState[] {
   return activeRogues(state).filter((r) => r.location !== null && !r.hidden);
 }
 
-/** Takes an enemy on the map to another cell. */
+/** Takes an enemy on the map to another cell, unless something keeps it in its room. */
 export function moveEnemyTo(state: GameState, enemy: EnemyState, to: CellId): void {
+  if (keptBy(state, { enemy })) return;
   const from = enemy.location;
   enemy.location = to;
   log(state, { type: "enemyMoved", enemy: enemy.uid, from, to });
+}
+
+/** Whether an enemy can be taken out of its room now: neither its own card nor anything else keeps it there. */
+export function canBeMoved(state: GameState, enemy: EnemyState): boolean {
+  return enemyDef(enemy).canMove?.(state) !== false && keptBy(state, { enemy }) === null;
 }
 
 /** What an enemy does when enemies move, up to what is picked at random. */
 export type MovePlan =
   /** A rogue it sees is in its room, its card keeps it still, or there is no rogue to go to. */
   | { kind: "stays"; why: "attacks" | "cantMove" | "noRogue" }
+  /** Something other than its own card keeps it in its room (Lure). */
+  | { kind: "stays"; why: "kept"; keeper: Keeper }
   /** It moves into one of these rooms, connected to its own, where it sees a rogue. */
   | { kind: "enters"; cells: CellId[] }
   /** A Hunter: it moves a step toward one of these rooms, a room for each of the nearest rogues it sees. */
@@ -109,6 +118,8 @@ export function planMove(state: GameState, enemy: EnemyState): MovePlan {
   const visible = visibleRogues(state);
   if (visible.some((r) => r.location === enemy.location)) return { kind: "stays", why: "attacks" };
   if (def.canMove && !def.canMove(state)) return { kind: "stays", why: "cantMove" };
+  const keeper = keptBy(state, { enemy });
+  if (keeper) return { kind: "stays", why: "kept", keeper };
   if (def.hunter?.(state)) {
     const targets = allNearest(
       state,

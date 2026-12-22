@@ -6,7 +6,8 @@
  * random, they say that it isn't known.
  */
 import { planMove, visibleRogues } from "./engine/enemies.ts";
-import { enemyDef, getEnemy, neighbours, stepsToward } from "./engine/state.ts";
+import type { Keeper } from "./engine/leaving.ts";
+import { cardName, enemyDef, getEnemy, neighbours, stepsToward } from "./engine/state.ts";
 import type { CellId, GameState, RogueId, RogueState, Uid } from "./types.ts";
 import { listed, nameOf, placeName } from "./why.ts";
 
@@ -32,13 +33,13 @@ export function enemySight(state: GameState, enemy: Uid): EnemySight {
  * What an enemy does when enemies next move, as things stand now.
  *
  * It stays because a rogue it sees is in its room (`attacks`), because its card
- * keeps it still (`cantMove`), or because there is no rogue for it to go to
- * (`noRogue`). It moves into a connected room where it sees a rogue (`enters`),
+ * keeps it still (`cantMove`), because something else keeps it in its room
+ * (`kept`), or because there is no rogue for it to go to (`noRogue`). It moves into a connected room where it sees a rogue (`enters`),
  * or, a Hunter, a room closer to the nearest rogue it sees (`hunts`).
  */
 export interface EnemyMove {
   moves: boolean;
-  why: "attacks" | "cantMove" | "noRogue" | "enters" | "hunts";
+  why: "attacks" | "cantMove" | "kept" | "noRogue" | "enters" | "hunts";
   /** The room it moves to, when that is certain: null when it stays, and when it will be picked at random. */
   to: CellId | null;
   /** Every room it might move to: one when it's certain, none when it stays. */
@@ -54,6 +55,10 @@ function either(names: string[]): string {
   return listed(names).replace(/ and ([^,]*)$/, " or $1");
 }
 
+function keeperName(state: GameState, keeper: Keeper): string {
+  return keeper.by === "card" ? cardName(state, keeper.card) : enemyDef(keeper.enemy).name;
+}
+
 export function enemyMove(state: GameState, enemy: Uid): EnemyMove {
   const e = getEnemy(state, enemy);
   const plan = planMove(state, e);
@@ -66,6 +71,7 @@ export function enemyMove(state: GameState, enemy: Uid): EnemyMove {
     const text = {
       attacks: `Stays and attacks ${listed(rogues.map(nameOf))}.`,
       cantMove: `Stays. ${enemyDef(e).whyStill?.(state) ?? ""}`.trim(),
+      kept: `Stays: ${plan.why === "kept" ? keeperName(state, plan.keeper) : ""} keeps it here until the round ends.`,
       noRogue: enemyDef(e).hunter?.(state)
         ? "Stays: there is no rogue it can hunt."
         : "Stays: it sees no rogue in a connected room.",

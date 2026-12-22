@@ -5,6 +5,7 @@ import { damageEnemy, enemyAttack } from "./enemies.ts";
 import type { Gen } from "./prompt.ts";
 import { newTest, runTest } from "./skillTest.ts";
 import {
+  canHide,
   enemiesAt,
   enemyDef,
   getEnemy,
@@ -41,11 +42,21 @@ export function* attemptPickLock(
     ...(options.source !== undefined ? { source: options.source } : {}),
   });
   const result = yield* runTest(state, rogue, test);
-  if (result.success) yield* removeLocks(state, rogue, cell, 1 + test.extraLocks);
+  if (result.success) removeLocks(state, rogue, cell, 1 + test.extraLocks);
   return result.success;
 }
 
-/** Enemies a rogue can attack: those at its location, plus adjacent ones for ranged attacks. */
+/** What a card's attack changes about the standard one. */
+export interface AttackOptions extends AttemptOptions {
+  /** The stat it tests instead of Might. */
+  stat?: Stat;
+  bonusDamage?: number;
+  mayChooseNotToKill?: boolean;
+  /** A success leaves a hidden attacker hidden. */
+  staysHidden?: boolean;
+}
+
+/** Enemies a rogue can attack: those at its location, plus adjacent ones for Ranged attacks. */
 export function attackTargets(state: GameState, rogue: RogueState, ranged = false): Uid[] {
   if (!rogue.location) return [];
   const cells = ranged ? [rogue.location, ...neighbours(state, rogue.location)] : [rogue.location];
@@ -56,19 +67,19 @@ export function attackTargets(state: GameState, rogue: RogueState, ranged = fals
  * Might test against an enemy's Defense; success deals 1 damage plus any bonus,
  * the attacker's own ability included (Zara's). A failed attack on a Retaliate
  * enemy draws an attack back unless the attacker is hidden. Attacking
- * ends hiding.
+ * ends being hidden, unless the attack says otherwise.
  */
 export function* attemptAttack(
   state: GameState,
   rogue: RogueState,
   enemyUid: Uid,
-  options: AttemptOptions & { bonusDamage?: number; mayChooseNotToKill?: boolean } = {},
+  options: AttackOptions = {},
 ): Gen<boolean> {
   const enemy = getEnemy(state, enemyUid);
   const def = enemyDef(enemy);
   const wasHidden = rogue.hidden;
   const test = newTest(state, rogue, {
-    stat: "might",
+    stat: options.stat ?? "might",
     target: def.defense,
     kind: "attack",
     label: options.label ?? `Attack ${def.name}`,
@@ -104,32 +115,32 @@ export function* attemptAttack(
   ) {
     yield* enemyAttack(state, enemy, rogue);
   }
-  unhide(state, rogue);
+  if (!(options.staysHidden && result.success)) unhide(state, rogue);
   return result.success;
 }
 
-/** The highest Awareness among enemies at and next to the rogue; null if there are none. */
-export function hideTarget(state: GameState, rogue: RogueState): number | null {
-  if (!rogue.location) return null;
+/** What a Sneak must meet: the highest Awareness among enemies at and next to the rogue. Null when they can't Sneak: no enemy is near, or nobody can be hidden where they are. */
+export function sneakTarget(state: GameState, rogue: RogueState): number | null {
+  if (!rogue.location || !canHide(state, rogue)) return null;
   const cells = [rogue.location, ...neighbours(state, rogue.location)];
   const nearby = cells.flatMap((cell) => enemiesAt(state, cell));
   if (nearby.length === 0) return null;
   return Math.max(...nearby.map((e) => enemyDef(e).awareness));
 }
 
-/** Agility test against the highest nearby Awareness; success hides the rogue. */
-export function* attemptHide(
+/** Sneaking: an Agility test against the highest nearby Awareness; success hides the rogue. */
+export function* attemptSneak(
   state: GameState,
   rogue: RogueState,
   options: AttemptOptions = {},
 ): Gen<boolean> {
-  const target = hideTarget(state, rogue);
+  const target = sneakTarget(state, rogue);
   if (target === null) return false;
   const test = newTest(state, rogue, {
     stat: "agility",
     target,
-    kind: "hide",
-    label: options.label ?? "Hide",
+    kind: "sneak",
+    label: options.label ?? "Sneak",
     extraStats: options.extraStats ?? [],
     bonus: options.bonus ?? 0,
     ...(options.source !== undefined ? { source: options.source } : {}),

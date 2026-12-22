@@ -150,6 +150,8 @@ function quiet(e: GameEvent): boolean {
     case "shuffled":
     case "readied":
     case "roundTestBonus":
+    case "freeMove":
+    case "roomReleased":
     case "actionsSpent":
     case "revealResolved":
     case "abilityLost":

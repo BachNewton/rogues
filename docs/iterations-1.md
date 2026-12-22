@@ -115,7 +115,9 @@ a lock already reaches your location or an adjacent one.
 an adjacent location"*, and targets the same locations as picking a lock (the
 wording matches the Pick lock rule and is for the designer to confirm). Open
 question added for the designer: smashing isn't picking a lock, so Smash in the
-Door can be played while Varick pins you.
+Door can be played while Varick pins you. Since then, the designer has made that
+reach the default for any card that picks or removes locks without saying where,
+so the card reads *"Action. Remove two locks."*
 
 ### 5. Grasping Shadows should resolve at the end of the player phase, not the end of the round
 
@@ -160,8 +162,10 @@ an injury becomes more valuable.
 
 **Resolution:** Agreed. Moving costs 2 actions while Sprained Ankle is in play,
 so the Move action is offered only with 2 actions left. Card text along the lines
-of *"Moving costs you 2 actions"*, for the designer to confirm. Open question for
-the designer: moves that don't use an action (Quick, Lydia's ability) stay free.
+of *"Moving costs you 2 actions"*, for the designer to confirm. Moves that don't
+use an action (Quick, Lydia's ability) stay free. Since then
+([issue #8](https://github.com/BachNewton/rogues/issues/8)), the injury is tested
+at the end of every turn: Might 10 after moving, Might 8 after resting.
 
 ### 7. Good Luck Charm should be used before the roll, not after
 
@@ -198,17 +202,12 @@ every last lock she removes.
 
 **Root cause:** A literal reading of "move there".
 
-**Resolution:** The design stands. On hold until we've worked out the UI with
-the designer. The free move is the only move not paid for with an action, and it
-can arrive after her last action. A player used to the turn ending when the
-actions run out instead gets a choice with 0 actions left: move, or stay and end
-the turn. Our starting idea: offer it right away as one clearly labelled prompt
-("Free move: Lydia's ability") with the reachable rooms highlighted and a Stay
-button that ends the turn as usual. We'd like the designer's help to find
-something clearer.
-
-Also for the designer: is the free move now or never, or can she save it for
-later in the turn?
+**Resolution:** Built as the designer settled it in
+[issue #8](https://github.com/BachNewton/rogues/issues/8): *"When you remove the
+last lock from a location, your next move this turn doesn't cost an action."*
+Nothing is asked. She can save it for later in the turn, and it is there with no
+actions left. While it waits, her frame and plate carry a mark, and a room's menu
+says the move is free.
 
 ### 9. The cells shouldn't connect to each other, only to the hallway on their right
 
@@ -291,10 +290,6 @@ Where the first round of feedback stands, and what's left of it.
 
 **Designer items not done**
 
-- **8. Lydia's free move.** The design stands: a free move anywhere after she
-  removes a last lock. The engine still has the old reading (only into the
-  unlocked location). Waiting on the designer's help with the UI, and on whether
-  she can save the move for later in the turn.
 - **UI 1. Choosing who acts first in hotseat.** The rule is confirmed: whole
   turns, and the first rogue to take an action goes first. Not built. Needs rogue
   switching (`[` / `]`, Select + LB/RB, or clicking a rogue's frame), which

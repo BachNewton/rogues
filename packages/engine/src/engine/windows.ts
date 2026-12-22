@@ -17,7 +17,14 @@ import type {
   Trigger,
   Uid,
 } from "../types.ts";
-import { canAfford, canUseAbility, playEvent, resolvingEffect, useAbility } from "./play.ts";
+import {
+  canAfford,
+  canPlay,
+  canUseAbility,
+  playEvent,
+  resolvingEffect,
+  useAbility,
+} from "./play.ts";
 import type { Gen } from "./prompt.ts";
 import { activeRogues, cardName, defOf, getRogue, playerDefOf, rogueDef } from "./state.ts";
 
@@ -30,7 +37,7 @@ export function reactionOptions(state: GameState, trigger: Trigger): Option[] {
       const fast = def.fast;
       if (!fast || fast.trigger !== trigger.kind) continue;
       if (!canAfford(state, rogue, uid)) continue;
-      if (fast.canPlay && !fast.canPlay({ state, rogue, uid }, trigger)) continue;
+      if (!canPlay(state, rogue, uid, trigger)) continue;
       options.push({
         id: `play:${uid}`,
         player: rogue.id,
@@ -67,7 +74,6 @@ const WINDOW_MESSAGES: Record<Exclude<Trigger["kind"], "beforeTest">, string> = 
   afterRoll: "After the roll",
   wouldTakeDamage: "Damage incoming",
   encounterDrawn: "Encounter drawn",
-  afterMove: "After moving",
 };
 
 export function* openWindow(

@@ -94,6 +94,8 @@ export interface RogueState {
   turn: RogueTurn;
   actionsLeft: number;
   movedThisTurn: boolean;
+  /** Their next move this turn costs no action (Lydia). */
+  freeMove: boolean;
   eventsPlayedThisRound: number;
   /** Location action limits, as "cell:actionId". */
   usedThisRound: string[];
@@ -131,6 +133,17 @@ export interface LocationState {
   disabled: string[];
 }
 
+/** A card's hold on a room: until the round ends, the pieces it names can't leave. `keptBy` (`engine/leaving.ts`) is what asks. */
+export interface RoomHold {
+  cell: CellId;
+  /** The card that did it (Lure). */
+  card: Uid;
+  /** The rogues who can't leave. */
+  rogues: RogueId[];
+  /** Whether no enemy there can leave, whenever it came. */
+  enemies: boolean;
+}
+
 export interface SkillTest {
   id: number;
   rogue: RogueId;
@@ -140,7 +153,7 @@ export interface SkillTest {
   /** Bonuses from cards, items and abilities; the round bonus is added separately. */
   bonus: number;
   dice: [number, number] | null;
-  kind: "pickLock" | "attack" | "hide" | "other";
+  kind: "pickLock" | "attack" | "sneak" | "other";
   label: string;
   /** Extra damage on a successful attack. */
   bonusDamage: number;
@@ -197,8 +210,7 @@ export type Trigger =
       source: "enemy" | "danger" | "fatigue" | "other";
       prevented: boolean;
     }
-  | { kind: "encounterDrawn"; rogue: RogueId; card: Uid; cancelled: boolean }
-  | { kind: "afterMove"; rogue: RogueId };
+  | { kind: "encounterDrawn"; rogue: RogueId; card: Uid; cancelled: boolean };
 
 export type TriggerKind = Trigger["kind"];
 
@@ -206,7 +218,8 @@ export type OptionKind =
   | "move"
   | "pickLock"
   | "attack"
-  | "hide"
+  /** The roll to become hidden. */
+  | "sneak"
   | "draw"
   | "scrap"
   | "play"
@@ -344,6 +357,15 @@ export type GameEvent =
   | { type: "hidden"; rogue: RogueId }
   | { type: "unhidden"; rogue: RogueId }
   /**
+   * Whether a rogue's next move this turn costs no action changed: they earned
+   * it (Lydia), or it is gone, with the move they made or with their turn.
+   */
+  | { type: "freeMove"; rogue: RogueId; waiting: boolean }
+  /** A card keeps pieces in a room from now until the round ends (Lure). */
+  | { type: "roomHeld"; hold: RoomHold }
+  /** Nothing keeps pieces in a room any more: a new round started. */
+  | { type: "roomReleased"; cell: CellId }
+  /**
    * The bonus every test gets this round changed, to `bonus`: raised by
    * Masterstroke, and back to 0 when the next round starts.
    */
@@ -456,6 +478,8 @@ export interface GameState {
   alarm: number;
   /** The scenario's Alarm thresholds that have gone off, by level. Each goes off once. */
   alarmThresholdsReached: number[];
+  /** The rooms pieces can't leave this round, and who can't (Lure). */
+  holds: RoomHold[];
   /** Bonus to every skill test this round (Masterstroke). */
   roundTestBonus: number;
   humansKilled: number;

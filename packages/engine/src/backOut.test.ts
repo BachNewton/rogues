@@ -118,11 +118,11 @@ describe("backing out of a test", () => {
     expect(rogue(back, "falo").discard).not.toContain(shiv);
   });
 
-  it("Hide", () => {
+  it("Sneak", () => {
     const game = newGame();
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
     const before = game.snapshot();
-    game.choose("spider", "hide");
+    game.choose("spider", "sneak");
     backsOutTo(game, before, "spider", 1);
   });
 
@@ -177,18 +177,18 @@ describe("backing out of a test", () => {
     expect(rogue(back, "spider").gear).toBe(gear);
   });
 
-  it("an Action card on the second rogue's turn (Spycraft)", () => {
+  it("an Action card on the second rogue's turn (They Went That Way)", () => {
     const game = newGame();
     endTurn(game);
     passWindows(game);
     expect(game.state.activeRogue).toBe("lydia");
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
-    game.debug({ op: "giveCard", rogue: "lydia", defId: "spycraft" });
-    const spycraft = inHand(game, "lydia", "spycraft");
+    game.debug({ op: "giveCard", rogue: "lydia", defId: "they-went-that-way" });
+    const trick = inHand(game, "lydia", "they-went-that-way");
     const before = game.snapshot();
 
     const from = game.commands.length;
-    game.choose("lydia", `play:${spycraft}`);
+    game.choose("lydia", `play:${trick}`);
     while (pending(game).kind === "choice") {
       game.choose("lydia", pending(game).options[0]?.id as string);
     }
@@ -221,21 +221,22 @@ describe("backing out of a test", () => {
     expect(back.state.pending?.options.map((o) => o.id)).toContain("location:deal");
   });
 
-  it("a free test on the rogue's turn (Stolen Uniform): exhausted and its use spent, then refunded", () => {
+  it("an item's Sneak (Stolen Uniform): the action and the use come back", () => {
     const game = newGame();
     const uniform = playItem(game, "spider", "stolen-uniform");
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
     const before = game.snapshot();
 
-    game.choose("spider", `ability:${uniform}:hide`);
-
-    const back = backsOutTo(game, before, "spider", 1);
-    expect(rogue(back, "spider").inPlay.find((c) => c.uid === uniform)).toMatchObject({
-      exhausted: false,
+    game.choose("spider", `ability:${uniform}:sneak`);
+    expect(heldCosts(game)).toMatchObject({
+      actions: 1,
+      items: [{ card: uniform, uses: 1, exhausts: false }],
     });
+
+    backsOutTo(game, before, "spider", 1);
   });
 
-  it("Silent Boots after a move: back to the window after the move, which stands", () => {
+  it("Silent Boots after a move: they are ready again, and the move stands", () => {
     const game = newGame();
     const boots = playItem(game, "spider", "silent-boots");
     game.debug({ op: "placeRogue", rogue: "spider", cell: "A2" });
@@ -243,15 +244,18 @@ describe("backing out of a test", () => {
     game.debug({ op: "reveal", cell: "A1" });
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "A1" });
     game.choose("spider", "move:A1");
-    expect(pending(game)).toMatchObject({ kind: "window", trigger: { kind: "afterMove" } });
     const before = game.snapshot();
 
-    game.choose("spider", `ability:${boots}:hide`);
+    game.choose("spider", `ability:${boots}:sneak`);
+    expect(heldCosts(game)).toMatchObject({
+      actions: 0,
+      items: [{ card: boots, uses: 0, exhausts: true }],
+    });
 
     const back = backsOutTo(game, before, "spider", 1);
     expect(rogue(back, "spider").location).toBe("A1");
     expect(rogue(back, "spider").actionsLeft).toBe(2);
-    expect(back.state.pending?.options.map((o) => o.id)).toContain(`ability:${boots}:hide`);
+    expect(back.state.pending?.options.map((o) => o.id)).toContain(`ability:${boots}:sneak`);
   });
 
   it("leaves a game that goes on as any other: another action can be chosen", () => {
@@ -372,40 +376,37 @@ describe("no backing out of", () => {
     isFinal(draw);
 
     const move = newGame();
-    playItem(move, "spider", "silent-boots");
     move.debug({ op: "placeRogue", rogue: "spider", cell: "A2" });
     move.debug({ op: "setLocks", cell: "A1", locks: 0 });
     move.debug({ op: "reveal", cell: "A1" });
-    move.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "A1" });
     move.choose("spider", "move:A1");
-    expect(pending(move).kind).toBe("window");
     isFinal(move);
   });
 
-  it("a choice after a roll (Spycraft's locks)", () => {
+  it("a choice after a roll (Holding Cells' deal)", () => {
     const game = newGame();
-    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
-    game.debug({ op: "giveCard", rogue: "spider", defId: "spycraft" });
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "C1" });
+    game.debug({ op: "reveal", cell: "C1" });
     game.debug({ op: "forceDice", values: [6, 6] });
-    game.choose("spider", `play:${inHand(game, "spider", "spycraft")}`);
-    onlyAnswer(game);
+    game.choose("spider", "location:deal");
     roll(game);
     passWindows(game);
-    expect(pending(game).message).toBe("Remove two locks where?");
+    expect(pending(game).message).toBe("Your end of the deal");
     isFinal(game);
   });
 
-  it("a choice after the action took effect with no roll (Lydia's move, once Smash took the last lock)", () => {
-    const game = newGame({ rogues: ["lydia", "spider"] });
-    game.debug({ op: "setLocks", cell: "B1", locks: 0 });
-    game.debug({ op: "setLocks", cell: "B2", locks: 2 });
-    game.debug({ op: "setGear", rogue: "lydia", value: 9 });
-    game.debug({ op: "giveCard", rogue: "lydia", defId: "smash-in-the-door" });
-    game.choose("lydia", `play:${inHand(game, "lydia", "smash-in-the-door")}`);
-    expect(backOut(game)).toEqual({ rogue: "lydia", commands: 1 });
-    game.choose("lydia", "choice:B2");
-    expect(pending(game).kind).toBe("choice");
-    isFinal(game);
+  it("Lure, once it is answered: the room is held, whether or not an enemy came", () => {
+    for (const lures of [true, false]) {
+      const game = newGame();
+      game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" });
+      game.debug({ op: "giveCard", rogue: "spider", defId: "lure" });
+      const before = game.snapshot();
+      game.choose("spider", `play:${inHand(game, "spider", "lure")}`);
+      backsOutTo(game, before, "spider", 1, "choice");
+      const guard = game.state.enemies[0]?.uid;
+      game.choose("spider", lures ? `choice:${guard}` : "choice:none");
+      isFinal(game);
+    }
   });
 
   it("a test another rogue has answered since it was chosen", () => {

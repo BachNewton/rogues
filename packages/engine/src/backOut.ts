@@ -92,11 +92,11 @@ function buildsUp(event: GameEvent, rogue: RogueId): boolean {
   }
 }
 
-/** What a rogue chooses on their turn, or in a window, that can ask more before it takes effect. */
+/** What a rogue chooses on their turn that can ask more before it takes effect. */
 const STARTS: ReadonlySet<OptionKind> = new Set([
   "attack",
   "pickLock",
-  "hide",
+  "sneak",
   "play",
   "ability",
   "locationAction",

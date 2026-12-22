@@ -4,7 +4,7 @@ import { raiseAlarm } from "./engine/effects.ts";
 import { enemyHealth } from "./engine/enemies.ts";
 import { runSync } from "./engine/prompt.ts";
 import { evaluate, newTest } from "./engine/skillTest.ts";
-import { connections, neighbours, playerDefOf } from "./engine/state.ts";
+import { connections, isUnseen, neighbours, playerDefOf } from "./engine/state.ts";
 import {
   cardsIn,
   deckOf,
@@ -18,9 +18,11 @@ import {
   zoneOf,
 } from "./engine/zones.ts";
 import { Game } from "./game.ts";
+import { cardKeywords } from "./keywords.ts";
 import { deckContents, deckCount, discardCount, discardPile } from "./piles.ts";
 import { injuriesOf, nextRogue, turnState } from "./preview.ts";
 import { parseReplay, rebuildGame, toReplay } from "./replay.ts";
+import { enemyMove } from "./sight.ts";
 import {
   checkMoves,
   endTurn,
@@ -37,6 +39,7 @@ import {
 } from "./testing.ts";
 import type { GameEvent } from "./types.ts";
 import { HIDDEN_CARD, seesMove, viewFor } from "./view.ts";
+import { cantMoveTo, promptNote, rogueNotes, roomNotes } from "./why.ts";
 
 /** The def ids of the cards set aside. */
 const setAsideIds = (game: Game) => game.state.setAside.map((u) => game.state.cards[u]?.defId);
@@ -182,9 +185,9 @@ describe("map connections", () => {
   it("doesn't count an enemy in A1 as nearby for hiding in B1", () => {
     const game = newGame();
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "A1" });
-    expect(optionIds(game, "spider")).not.toContain("hide");
+    expect(optionIds(game, "spider")).not.toContain("sneak");
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" });
-    expect(optionIds(game, "spider")).toContain("hide");
+    expect(optionIds(game, "spider")).toContain("sneak");
   });
 });
 
@@ -282,20 +285,115 @@ describe("rogue abilities", () => {
     expect(locks(game, "B2")).toBe(0);
   });
 
-  it("Lydia: removing the last lock lets her move there for free", () => {
-    const game = newGame();
-    endTurn(game);
-    game.debug({ op: "placeRogue", rogue: "lydia", cell: "A2" });
-    game.debug({ op: "setLocks", cell: "A1", locks: 1 });
-    game.debug({ op: "forceDice", values: [4, 4] }); // 8 + Dex 3 = 11 vs 10
-    game.choose("lydia", "pickLock:A1");
-    roll(game);
-    expect(pending(game).kind).toBe("choice");
-    game.choose("lydia", "choice:yes");
-    const lydia = rogue(game, "lydia");
-    expect(lydia.location).toBe("A1");
-    expect(lydia.actionsLeft).toBe(3);
-    expect(game.state.locations.find((l) => l.cell === "A1")?.front).toBe("barlos-cell");
+  describe("Lydia: removing a location's last lock makes her next move that turn free", () => {
+    /** Lydia first, in A2 (Empty Hall) with no locks, beside A1 with this many. */
+    function besideA1(count: number): Game {
+      const game = newGame({ rogues: ["lydia", "spider"] });
+      game.debug({ op: "placeRogue", rogue: "lydia", cell: "A2" });
+      game.debug({ op: "reveal", cell: "A1" });
+      game.debug({ op: "setLocks", cell: "B1", locks: 0 });
+      game.debug({ op: "setLocks", cell: "A1", locks: count });
+      return game;
+    }
+    function picks(game: Game): void {
+      game.debug({ op: "forceDice", values: [4, 4] }); // 8 + Dex 3 = 11 vs 10
+      game.choose("lydia", "pickLock:A1");
+      roll(game);
+    }
+    const moveCosts = (game: Game) =>
+      Object.fromEntries(
+        pending(game).options.flatMap((o) => (o.kind === "move" ? [[o.cell, o.actionCost]] : [])),
+      );
+    const freeMoves = (game: Game) =>
+      game.state.log.flatMap((e) => (e.type === "freeMove" ? [[e.rogue, e.waiting]] : []));
+
+    it("asks nothing, and frees a move anywhere she can go, once", () => {
+      const game = besideA1(1);
+      expect(moveCosts(game)).toEqual({ B2: 1 });
+      picks(game);
+      expect(pending(game).kind).toBe("action");
+      expect(rogue(game, "lydia").freeMove).toBe(true);
+      expect(moveCosts(game)).toEqual({ A1: 0, B2: 0 });
+      game.choose("lydia", "move:A1");
+      expect(rogue(game, "lydia")).toMatchObject({
+        location: "A1",
+        actionsLeft: 3,
+        freeMove: false,
+      });
+      expect(moveCosts(game)).toEqual({ A2: 1 });
+      expect(freeMoves(game)).toEqual([
+        ["lydia", true],
+        ["lydia", false],
+      ]);
+    });
+
+    it("needs the last lock, and her", () => {
+      const game = besideA1(2);
+      picks(game);
+      expect(rogue(game, "lydia").freeMove).toBe(false);
+      picks(game);
+      expect(rogue(game, "lydia").freeMove).toBe(true);
+
+      const spider = newGame();
+      spider.debug({ op: "setLocks", cell: "B1", locks: 1 });
+      spider.debug({ op: "forceDice", values: [6, 6] });
+      spider.choose("spider", "pickLock:B1");
+      roll(spider);
+      expect(locks(spider, "B1")).toBe(0);
+      expect(freeMoves(spider)).toEqual([]);
+    });
+
+    it("comes from a card that removes locks too, and is there with no actions left", () => {
+      const game = besideA1(2);
+      game.debug({ op: "giveCard", rogue: "lydia", defId: "smash-in-the-door" });
+      for (let i = 0; i < 3; i++) game.choose("lydia", "draw");
+      game.choose("lydia", `play:${inHand(game, "lydia", "smash-in-the-door")}`);
+      onlyAnswer(game);
+      expect(rogue(game, "lydia").actionsLeft).toBe(0);
+      expect(moveCosts(game)).toEqual({ A1: 0, B2: 0 });
+      game.choose("lydia", "move:A1");
+      expect(moveCosts(game)).toEqual({});
+    });
+
+    it("frees one move, however many locations she opens before it", () => {
+      const game = besideA1(1);
+      game.debug({ op: "setLocks", cell: "B2", locks: 1 });
+      picks(game);
+      game.debug({ op: "forceDice", values: [6, 6] });
+      game.choose("lydia", "pickLock:B2");
+      roll(game);
+      expect(freeMoves(game)).toEqual([["lydia", true]]);
+      game.choose("lydia", "move:A1");
+      expect(moveCosts(game)).toEqual({ A2: 1 });
+    });
+
+    it("costs nothing with a Sprained Ankle either", () => {
+      const game = besideA1(1);
+      game.debug({ op: "giveInjury", rogue: "lydia", defId: "sprained-ankle" });
+      expect(moveCosts(game)).toEqual({ B2: 2 });
+      picks(game);
+      expect(moveCosts(game)).toEqual({ A1: 0, B2: 0 });
+      game.choose("lydia", "move:A1");
+      expect(moveCosts(game)).toEqual({ A2: 2 });
+    });
+
+    it("is used up by the next move, a card's included", () => {
+      const game = besideA1(1);
+      game.debug({ op: "giveCard", rogue: "lydia", defId: "quick" });
+      picks(game);
+      game.choose("lydia", `play:${inHand(game, "lydia", "quick")}`);
+      game.choose("lydia", "choice:A1");
+      expect(rogue(game, "lydia")).toMatchObject({ actionsLeft: 3, freeMove: false });
+      expect(moveCosts(game)).toEqual({ A2: 1 });
+    });
+
+    it("ends with the turn", () => {
+      const game = besideA1(1);
+      picks(game);
+      endTurn(game);
+      expect(rogue(game, "lydia").freeMove).toBe(false);
+      expect(freeMoves(game).at(-1)).toEqual(["lydia", false]);
+    });
   });
 
   /** Zara and Falo, with an Imperial Guard (Defense 8, Awareness 8) at the start. */
@@ -307,7 +405,7 @@ describe("rogue abilities", () => {
 
   function zaraHides(game: Game): void {
     game.debug({ op: "forceDice", values: [3, 2] }); // 5 + Agi 3 = 8 vs Awareness 8
-    game.choose("zara", "hide");
+    game.choose("zara", "sneak");
     roll(game);
     expect(rogue(game, "zara").hidden).toBe(true);
   }
@@ -407,6 +505,18 @@ describe("rogue abilities", () => {
 });
 
 describe("Smash in the Door", () => {
+  it("doesn't say where, and reaches the locations picking a lock does", () => {
+    const game = newGame();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "smash-in-the-door" });
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "A2" });
+    game.debug({ op: "setLocks", cell: "B2", locks: 3 });
+    const smash = inHand(game, "spider", "smash-in-the-door");
+    expect(playerDefOf(game.state, smash).text).toBe("Action. Remove two locks.");
+    const picks = optionIds(game, "spider").filter((id) => id.startsWith("pickLock:"));
+    game.choose("spider", `play:${smash}`);
+    expect(optionIds(game)).toEqual(picks.map((id) => id.replace("pickLock:", "choice:")));
+  });
+
   it("removes two locks from your own location", () => {
     const game = newGame();
     game.debug({ op: "giveCard", rogue: "spider", defId: "smash-in-the-door" });
@@ -554,7 +664,7 @@ describe("reaction windows", () => {
     expect(locks(game, "B1")).toBe(4);
     roll(game);
     expect(locks(game, "B1")).toBe(3);
-    expect(rogue(game, "spider").gear).toBe(5); // Spider's discount: 1 - 1
+    expect(rogue(game, "spider").gear).toBe(4); // Spider's discount: 2 - 1
   });
 
   it("Good Luck Charm: used before the roll, +1 to a lock test", () => {
@@ -779,7 +889,7 @@ describe("enemies and the threat phase", () => {
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
     endTurn(game);
     game.debug({ op: "forceDice", values: [3, 3] }); // 6 + Agi 2 = 8 vs Awareness 8
-    game.choose("lydia", "hide");
+    game.choose("lydia", "sneak");
     roll(game);
     expect(rogue(game, "lydia").hidden).toBe(true);
     endTurn(game);
@@ -842,16 +952,15 @@ describe("enemies and the threat phase", () => {
   });
 });
 
-describe("Spycraft and They Went That Way", () => {
-  const CARDS = ["spycraft", "they-went-that-way"];
-
+describe("They Went That Way", () => {
   function spawn(game: Game, defId: string, cell: string): number {
     game.debug({ op: "spawnEnemy", defId, cell });
     return game.state.enemies.at(-1)?.uid as number;
   }
 
   /** The rogue plays the card on an enemy, and its Will test rolls these dice. */
-  function outwit(game: Game, id: string, defId: string, enemy: number, dice = [6, 6]): void {
+  function outwit(game: Game, id: string, enemy: number, dice = [6, 6]): void {
+    const defId = "they-went-that-way";
     game.debug({ op: "giveCard", rogue: id, defId });
     game.debug({ op: "setGear", rogue: id, value: 5 });
     game.debug({ op: "forceDice", values: dice });
@@ -876,35 +985,26 @@ describe("Spycraft and They Went That Way", () => {
     };
   }
 
-  it("Spycraft hides the rogue with no test to hide, and removes two locks", () => {
-    const game = newGame({ rogues: ["falo", "spider"] });
-    const guard = spawn(game, "imperial-guard", "B2"); // next to Falo's room
-    outwit(game, "falo", "spycraft", guard);
-    expect(rogue(game, "falo").hidden).toBe(true);
-    expect(rogue(game, "spider").hidden).toBe(false);
-    onlyAnswer(game); // Cell Block A, the one locked location in reach
-    expect(locks(game, "B1")).toBe(2);
-    expect(game.state.log.filter((e) => e.type === "testResolved")).toHaveLength(1);
-  });
-
-  it("They Went That Way discards an enemy that isn't Unique, and hides nobody", () => {
+  it("discards an enemy that isn't Unique, and hides nobody", () => {
     const { game, varick, guard } = withVarick();
-    outwit(game, "falo", "they-went-that-way", guard);
+    outwit(game, "falo", guard);
     expect(game.state.enemies.map((e) => e.uid)).toEqual([varick]);
     expect(rogue(game, "falo").hidden).toBe(false);
   });
 
-  it("They Went That Way hides the rogue when the enemy is Unique, who stays", () => {
+  it("hides the rogue when the enemy is Unique, who stays", () => {
     const { game, varick, guard } = withVarick();
-    outwit(game, "falo", "they-went-that-way", varick);
+    outwit(game, "falo", varick);
     expect(game.state.enemies.map((e) => e.uid)).toEqual([varick, guard]);
     expect(rogue(game, "falo").hidden).toBe(true);
+    // With no test to hide.
+    expect(game.state.log.filter((e) => e.type === "testResolved")).toHaveLength(1);
   });
 
-  describe.each(CARDS)("%s", (card) => {
+  describe("hidden by it", () => {
     it("hides nobody when its test fails", () => {
       const { game, varick } = withVarick();
-      outwit(game, "falo", card, varick, [1, 1]);
+      outwit(game, "falo", varick, [1, 1]);
       expect(rogue(game, "falo").hidden).toBe(false);
       expect(game.state.enemies).toHaveLength(2);
     });
@@ -912,7 +1012,7 @@ describe("Spycraft and They Went That Way", () => {
     it("makes every enemy ignore the rogue, until the next round starts", () => {
       const { game, varick } = withVarick();
       const health = rogue(game, "falo").health;
-      outwit(game, "falo", card, varick);
+      outwit(game, "falo", varick);
       endTurn(game);
       endTurn(game);
       const attacks = game.state.log.filter((e) => e.type === "enemyAttacked");
@@ -925,7 +1025,7 @@ describe("Spycraft and They Went That Way", () => {
     it("frees the rogue from Varick's pin, and ends when they move", () => {
       const { game, varick } = withVarick();
       expect(optionIds(game, "falo")).not.toContain("move:B2");
-      outwit(game, "falo", card, varick);
+      outwit(game, "falo", varick);
       expect(optionIds(game, "falo")).toContain("move:B2");
       game.choose("falo", "move:B2");
       expect(rogue(game, "falo").hidden).toBe(false);
@@ -933,7 +1033,7 @@ describe("Spycraft and They Went That Way", () => {
 
     it("ends when they attack, whichever enemy they attack", () => {
       const { game, varick, guard } = withVarick();
-      outwit(game, "falo", card, varick);
+      outwit(game, "falo", varick);
       game.debug({ op: "forceDice", values: [6, 6] });
       game.choose("falo", `attack:${guard}`);
       roll(game);
@@ -945,10 +1045,488 @@ describe("Spycraft and They Went That Way", () => {
       game.debug({ op: "setLocks", cell: "B1", locks: 0 });
       const varick = spawn(game, "varick", "B2");
       const guard = spawn(game, "imperial-guard", "B1");
-      outwit(game, "zara", card, varick);
+      outwit(game, "zara", varick);
       game.choose("zara", `attack:${guard}`);
       expect(pending(game).trigger).toMatchObject({ test: { bonusDamage: 1 } });
     });
+  });
+});
+
+/** The state of a rogue's card, by def id: the one in play before one in hand. */
+function cardState(game: Game, id: string, defId: string): CardState {
+  const found = cardStates(game.state, id)
+    .filter((c) => game.state.cards[c.uid]?.defId === defId)
+    .sort((a, b) => Number(b.zone === "inPlay") - Number(a.zone === "inPlay"))[0];
+  if (!found) throw new Error(`${id} has no ${defId}`);
+  return found;
+}
+
+/** Gives a rogue an item and has them play it. */
+function putInPlay(game: Game, id: string, defId: string): number {
+  game.debug({ op: "giveCard", rogue: id, defId });
+  game.debug({ op: "setGear", rogue: id, value: 9 });
+  const uid = inHand(game, id, defId);
+  game.choose(id, `play:${uid}`);
+  return uid;
+}
+
+/** Puts an enemy at a cell, and gives its uid. */
+function enemyAt(game: Game, defId: string, cell: string): number {
+  game.debug({ op: "spawnEnemy", defId, cell });
+  return game.state.enemies.at(-1)?.uid as number;
+}
+
+function rollsNext(game: Game, a: number, b: number): void {
+  game.debug({ op: "forceDice", values: [a, b] });
+}
+
+describe("Crowbar", () => {
+  it("exhausts to pick a lock with Might added, has no uses, and readies at Refresh", () => {
+    const game = newGame({ rogues: ["spider"], encounters: ["heightened-security"] });
+    const crowbar = putInPlay(game, "spider", "crowbar");
+    const item = () => rogue(game, "spider").inPlay.find((c) => c.uid === crowbar);
+    expect(item()).toMatchObject({ usesLeft: null, exhausted: false });
+    const pick = pending(game).options.find((o) => o.card === crowbar);
+    expect(pick?.actionCost).toBe(1);
+    game.choose("spider", pick?.id as string);
+    onlyAnswer(game);
+    expect(pending(game).trigger).toMatchObject({ test: { stats: ["dexterity", "might"] } });
+    roll(game);
+    expect(item()).toMatchObject({ usesLeft: null, exhausted: true });
+    expect(cardState(game, "spider", "crowbar").status).toBe("blocked");
+    expect(optionIds(game)).not.toContain(`ability:${crowbar}:pick`);
+    endTurn(game);
+    expect(game.state.round).toBe(2);
+    expect(item()?.exhausted).toBe(false);
+    expect(optionIds(game)).toContain(`ability:${crowbar}:pick`);
+  });
+});
+
+describe("Silent Boots", () => {
+  /** Spider in A2, with A1 open and face up beside it and a guard in A1. */
+  function booted(): { game: Game; boots: number; sneak: string } {
+    const game = newGame();
+    const boots = putInPlay(game, "spider", "silent-boots");
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "A2" });
+    game.debug({ op: "setLocks", cell: "A1", locks: 0 });
+    game.debug({ op: "reveal", cell: "A1" });
+    enemyAt(game, "imperial-guard", "A1");
+    return { game, boots, sneak: `ability:${boots}:sneak` };
+  }
+
+  it("can't be used before moving, whatever is near", () => {
+    const { game, sneak } = booted();
+    expect(optionIds(game)).not.toContain(sneak);
+    expect(cardState(game, "spider", "silent-boots")).toMatchObject({
+      status: "blocked",
+      reason: { kind: "conditionNotMet" },
+      plain: "Only once you've moved",
+    });
+  });
+
+  it("can be used for no action once moved, at any time in the turn, and asks nothing on moving", () => {
+    const { game, boots, sneak } = booted();
+    game.choose("spider", "move:A1");
+    expect(pending(game).kind).toBe("action");
+    game.choose("spider", "draw");
+    expect(pending(game).options.find((o) => o.id === sneak)?.actionCost).toBe(0);
+    const left = rogue(game, "spider").actionsLeft;
+    game.choose("spider", sneak);
+    rollsNext(game, 6, 6);
+    roll(game);
+    expect(rogue(game, "spider")).toMatchObject({ hidden: true, actionsLeft: left });
+    // Exhausted now: once a round.
+    expect(rogue(game, "spider").inPlay.find((c) => c.uid === boots)?.exhausted).toBe(true);
+    expect(optionIds(game)).not.toContain(sneak);
+  });
+
+  it("counts a move that cost no action, and can be used with none left", () => {
+    const { game, sneak } = booted();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "quick" });
+    while (rogue(game, "spider").actionsLeft > 0) game.choose("spider", "draw");
+    expect(optionIds(game)).not.toContain(sneak);
+    game.choose("spider", `play:${inHand(game, "spider", "quick")}`);
+    game.choose("spider", "choice:A1");
+    expect(optionIds(game)).toContain(sneak);
+  });
+
+  it("needs an enemy near to Sneak past", () => {
+    const game = newGame();
+    putInPlay(game, "spider", "silent-boots");
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "A2" });
+    game.debug({ op: "setLocks", cell: "A1", locks: 0 });
+    game.debug({ op: "reveal", cell: "A1" });
+    game.choose("spider", "move:A1");
+    expect(cardState(game, "spider", "silent-boots").plain).toBe("No enemy nearby");
+  });
+
+  it("must be moved in again the next turn", () => {
+    const { game, sneak } = booted();
+    game.choose("spider", "move:A1");
+    endTurn(game);
+    endTurn(game);
+    passWindows(game);
+    expect(game.state).toMatchObject({ round: 2, activeRogue: "spider" });
+    expect(optionIds(game)).not.toContain(sneak);
+  });
+});
+
+describe("Stolen Uniform", () => {
+  it("Sneaks with Will added, for an action and a use, without exhausting", () => {
+    const game = newGame();
+    const uniform = putInPlay(game, "spider", "stolen-uniform");
+    enemyAt(game, "imperial-guard", "B1");
+    const sneak = pending(game).options.find((o) => o.card === uniform);
+    expect(sneak?.actionCost).toBe(1);
+    game.choose("spider", sneak?.id as string);
+    expect(pending(game).trigger).toMatchObject({
+      test: { kind: "sneak", stats: ["agility", "will"], label: "Stolen Uniform" },
+    });
+    roll(game);
+    expect(rogue(game, "spider").inPlay[0]).toMatchObject({ usesLeft: 2, exhausted: false });
+    expect(optionIds(game)).toContain(sneak?.id);
+  });
+});
+
+describe("Unseen", () => {
+  function sneaks(game: Game, id: string): void {
+    rollsNext(game, 6, 6);
+    game.choose(id, "sneak");
+    roll(game);
+  }
+
+  it("is hidden, or no enemy at your location or a connected one", () => {
+    const game = newGame();
+    const spider = rogue(game, "spider");
+    expect(isUnseen(game.state, spider)).toBe(true);
+    enemyAt(game, "imperial-guard", "C2"); // two rooms away
+    expect(isUnseen(game.state, spider)).toBe(true);
+    enemyAt(game, "imperial-guard", "B2"); // connected
+    expect(isUnseen(game.state, spider)).toBe(false);
+    sneaks(game, "spider");
+    expect(isUnseen(game.state, spider)).toBe(true);
+    expect(isUnseen(game.state, rogue(game, "lydia"))).toBe(false);
+  });
+
+  it.each([
+    ["sonoscope", true],
+    ["plans-within-plans", false],
+  ] as const)("%s needs it, wherever the enemy near is, and says so", (defId, item) => {
+    for (const cell of ["B1", "B2"]) {
+      const game = newGame();
+      if (item) putInPlay(game, "spider", defId);
+      else game.debug({ op: "giveCard", rogue: "spider", defId });
+      expect(cardState(game, "spider", defId).status).toBe("ready");
+      enemyAt(game, "imperial-guard", cell);
+      const seen = cardState(game, "spider", defId);
+      expect(seen).toMatchObject({
+        status: "blocked",
+        reason: { kind: "conditionNotMet" },
+        plain: "Only when Unseen",
+      });
+      expect(seen.detail).toContain(`Imperial Guard at ${cell}`);
+      expect(pending(game).options.some((o) => o.card === seen.uid && o.kind !== "scrap")).toBe(
+        false,
+      );
+      sneaks(game, "spider");
+      expect(cardState(game, "spider", defId).status).toBe("ready");
+    }
+  });
+});
+
+describe("Hand Crossbow", () => {
+  function shoots(game: Game, id: string, uid: number, enemy: number, dice: [number, number]) {
+    game.choose(id, `ability:${uid}:attack`);
+    game.choose(id, `choice:${enemy}`);
+    const test = structuredClone(pending(game).trigger);
+    rollsNext(game, ...dice);
+    roll(game);
+    passWindows(game);
+    return test;
+  }
+
+  it("is Ranged and attacks with Dexterity instead of Might, hidden or not", () => {
+    const game = newGame({ rogues: ["lydia", "spider"] });
+    const crossbow = putInPlay(game, "lydia", "hand-crossbow");
+    const far = enemyAt(game, "imperial-guard", "C2");
+    expect(cardState(game, "lydia", "hand-crossbow").plain).toBe("No enemy in range");
+    const near = enemyAt(game, "imperial-guard", "B2");
+    game.choose("lydia", `ability:${crossbow}:attack`);
+    expect(pending(game).options.map((o) => o.enemy)).toEqual([near]);
+    expect(near).not.toBe(far);
+    game.choose("lydia", `choice:${near}`);
+    expect(pending(game).trigger).toMatchObject({
+      test: { kind: "attack", stats: ["dexterity"], cell: "B2" },
+    });
+    expect(rogue(game, "lydia").inPlay[0]?.usesLeft).toBe(3);
+    // The basic attack still reaches only her own room.
+    expect(optionIds(game).filter((id) => id.startsWith("attack:"))).toEqual([]);
+    expect(cardKeywords(playerDefOf(game.state, crossbow)).map((k) => k.name)).toEqual(["Ranged"]);
+  });
+
+  it.each([
+    ["a success leaves a hidden rogue hidden", [6, 6], true],
+    ["a failure reveals them", [1, 1], false],
+  ] as const)("%s", (_, dice, hidden) => {
+    const game = newGame({ rogues: ["lydia", "spider"] });
+    const crossbow = putInPlay(game, "lydia", "hand-crossbow");
+    const guard = enemyAt(game, "imperial-guard", "B2");
+    rollsNext(game, 6, 6);
+    game.choose("lydia", "sneak");
+    roll(game);
+    shoots(game, "lydia", crossbow, guard, [...dice]);
+    expect(rogue(game, "lydia").hidden).toBe(hidden);
+  });
+
+  it("deals Zara's extra damage while hidden, and keeps her hidden", () => {
+    const game = newGame({ rogues: ["zara", "spider"] });
+    const crossbow = putInPlay(game, "zara", "hand-crossbow");
+    const guard = enemyAt(game, "imperial-guard", "B2");
+    rollsNext(game, 6, 6);
+    game.choose("zara", "sneak");
+    roll(game);
+    shoots(game, "zara", crossbow, guard, [6, 6]);
+    expect(game.state.defeated).toContain(guard);
+    expect(rogue(game, "zara").hidden).toBe(true);
+  });
+
+  it("doesn't change other attacks: they still reveal", () => {
+    const game = newGame();
+    const shiv = putInPlay(game, "spider", "shiv");
+    enemyAt(game, "imperial-guard", "B1");
+    rollsNext(game, 6, 6);
+    game.choose("spider", "sneak");
+    roll(game);
+    rollsNext(game, 6, 6);
+    game.choose("spider", `ability:${shiv}:attack`);
+    onlyAnswer(game);
+    roll(game);
+    expect(rogue(game, "spider").hidden).toBe(false);
+  });
+});
+
+describe("Empty Hall", () => {
+  /** Spider in Empty Hall (A2), next to Trapped Hallway (B2), with every lock around them gone. */
+  function inHall(enemy: string | null = "imperial-guard"): Game {
+    const game = newGame();
+    game.debug({ op: "reveal", cell: "A2" });
+    game.debug({ op: "reveal", cell: "B2" });
+    game.debug({ op: "setLocks", cell: "B1", locks: 0 });
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "A2" });
+    if (enemy) game.debug({ op: "spawnEnemy", defId: enemy, cell: "A2" });
+    return game;
+  }
+
+  it("lets nobody Sneak there: not the action, nor a card", () => {
+    const game = inHall();
+    putInPlay(game, "spider", "silent-boots");
+    putInPlay(game, "spider", "stolen-uniform");
+    rogue(game, "spider").movedThisTurn = true;
+    game.debug({ op: "setGear", rogue: "spider", value: 5 });
+    expect(optionIds(game).filter((id) => id.includes("sneak"))).toEqual([]);
+    for (const card of ["silent-boots", "stolen-uniform"]) {
+      expect(cardState(game, "spider", card)).toMatchObject({
+        plain: "Can't be hidden here",
+        detail: "Nobody can be hidden at A2 (Empty Hall), where Spider is.",
+      });
+    }
+    // The same enemy next door: they can Sneak past it from there.
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "B2" });
+    expect(optionIds(game).filter((id) => id.includes("sneak"))).toHaveLength(3);
+  });
+
+  it("ends being hidden for a rogue who comes in", () => {
+    const game = inHall(null);
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "B2" });
+    rogue(game, "spider").hidden = true;
+    game.choose("spider", "move:A2");
+    expect(rogue(game, "spider")).toMatchObject({ location: "A2", hidden: false });
+  });
+
+  it("leaves They Went That Way only the enemies it can discard", () => {
+    const game = inHall("varick");
+    game.debug({ op: "giveCard", rogue: "spider", defId: "they-went-that-way" });
+    game.debug({ op: "setGear", rogue: "spider", value: 5 });
+    const card = inHand(game, "spider", "they-went-that-way");
+    expect(optionIds(game)).not.toContain(`play:${card}`);
+    expect(cardState(game, "spider", "they-went-that-way").plain).toBe("Can't be hidden here");
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "A2" });
+    const guard = game.state.enemies.at(-1)?.uid;
+    game.choose("spider", `play:${card}`);
+    expect(pending(game).options.map((o) => o.enemy)).toEqual([guard]);
+  });
+
+  it("says a rogue there can only be gone by the threat phase", () => {
+    expect(promptNote(inHall().state)).toBe(
+      "Imperial Guard is here, and attacks in the threat phase unless Spider is gone by then.",
+    );
+  });
+});
+
+describe("Lure", () => {
+  /** Spider and Lydia in Cell Block A (B1), with no locks around, and Spider holding Lure. */
+  function luring(): Game {
+    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    for (const cell of ["B1", "B2"]) game.debug({ op: "setLocks", cell, locks: 0 });
+    game.debug({ op: "giveCard", rogue: "spider", defId: "lure" });
+    return game;
+  }
+  function lures(game: Game, enemy: number | null, id = "spider"): void {
+    game.choose(id, `play:${inHand(game, id, "lure")}`);
+    // With no enemy next door there is nothing to ask.
+    if (pending(game).kind === "choice") {
+      game.choose(id, enemy === null ? "choice:none" : `choice:${enemy}`);
+    }
+  }
+  const where = (game: Game, uid: number) =>
+    game.state.enemies.find((e) => e.uid === uid)?.location;
+  const moves = (game: Game) => optionIds(game).filter((id) => id.startsWith("move:"));
+
+  it("is a Grifter event costing 1, twice in each Grifter deck", () => {
+    const game = newGame({ rogues: ["lydia", "falo"] });
+    for (const id of ["lydia", "falo"]) {
+      const all = [...rogue(game, id).deck, ...rogue(game, id).hand];
+      expect(all.filter((uid) => game.state.cards[uid]?.defId === "lure")).toHaveLength(2);
+    }
+    const lure = game.state.cards.find((c) => c.defId === "lure")?.uid as number;
+    expect(playerDefOf(game.state, lure)).toMatchObject({
+      type: "event",
+      cardClass: "grifter",
+      cost: 1,
+    });
+  });
+
+  it("moves an enemy from an adjacent location to yours", () => {
+    const game = luring();
+    const near = enemyAt(game, "imperial-guard", "B2");
+    enemyAt(game, "imperial-guard", "C2"); // not adjacent
+    const here = enemyAt(game, "imperial-official", "B1");
+    game.choose("spider", `play:${inHand(game, "spider", "lure")}`);
+    expect(pending(game).options.map((o) => o.enemy ?? o.value)).toEqual([near, "none"]);
+    game.choose("spider", `choice:${near}`);
+    expect([where(game, near), where(game, here)]).toEqual(["B1", "B1"]);
+    expect(rogue(game, "spider").actionsLeft).toBe(3);
+  });
+
+  it("may move none, and still keeps everyone there", () => {
+    const game = luring();
+    const near = enemyAt(game, "imperial-guard", "B2");
+    lures(game, null);
+    expect(where(game, near)).toBe("B2");
+    expect(moves(game)).toEqual([]);
+  });
+
+  it("can move Varick, and an enemy through locks, but not one its own card keeps still", () => {
+    const game = luring();
+    game.debug({ op: "setLocks", cell: "B2", locks: 2 });
+    const varick = enemyAt(game, "varick", "B2");
+    const servitor = enemyAt(game, "shadow-servitor", "B2");
+    const play = `play:${inHand(game, "spider", "lure")}`;
+    game.choose("spider", play);
+    expect(pending(game).options.map((o) => o.enemy ?? o.value)).toEqual([varick, "none"]);
+    game.choose("spider", `choice:${varick}`);
+    expect(where(game, varick)).toBe("B1");
+
+    const alarmed = luring();
+    alarmed.debug({ op: "setAlarm", value: 5 });
+    const roused = enemyAt(alarmed, "shadow-servitor", "B2");
+    lures(alarmed, roused);
+    expect(where(alarmed, roused)).toBe("B1");
+    expect(where(game, servitor)).toBe("B2");
+  });
+
+  it("keeps its rogue there: no Move and no Quick, hidden or not, but other rogues may leave", () => {
+    const game = luring();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "quick" });
+    const guard = enemyAt(game, "imperial-guard", "B2");
+    expect(moves(game)).toEqual(["move:B2"]);
+    lures(game, guard);
+    expect(moves(game)).toEqual([]);
+    const text = "Lure keeps Spider in Cell Block A until the round ends.";
+    expect(cardState(game, "spider", "quick")).toMatchObject({ plain: "Can't leave here" });
+    expect(cardState(game, "spider", "quick").detail).toContain(text);
+    expect(rogueNotes(game.state, "spider")).toEqual([{ kind: "kept", text }]);
+    expect(cantMoveTo(game.state, "B2")).toBe(text);
+    expect(cantMoveTo(game.state, "D2")).toBeNull();
+    expect(roomNotes(game.state, "B1")).toMatchObject([
+      {
+        name: "Lure",
+        text: "Spider and enemies can't leave this room until the round ends.",
+      },
+    ]);
+    // Nobody is told to be gone by the threat phase who can't leave.
+    expect(promptNote(game.state)).toBe(
+      "Imperial Guard is here, and attacks in the threat phase unless Spider is hidden by then.",
+    );
+    rollsNext(game, 6, 6);
+    game.choose("spider", "sneak");
+    roll(game);
+    expect(moves(game)).toEqual([]);
+    endTurn(game);
+    expect(game.state.activeRogue).toBe("lydia");
+    expect(rogueNotes(game.state, "lydia")).toEqual([]);
+    expect(moves(game)).toEqual(["move:B2"]);
+  });
+
+  it("keeps enemies there in the threat phase, however far they hunt, until the next round", () => {
+    const game = luring();
+    game.debug({ op: "placeRogue", rogue: "lydia", cell: "B2" });
+    game.debug({ op: "reveal", cell: "B2" });
+    const varick = enemyAt(game, "varick", "B2");
+    const guard = enemyAt(game, "imperial-guard", "B1");
+    lures(game, varick);
+    rollsNext(game, 6, 6);
+    game.choose("spider", "sneak");
+    roll(game);
+    for (const enemy of [varick, guard]) {
+      expect(enemyMove(game.state, enemy)).toEqual({
+        moves: false,
+        why: "kept",
+        to: null,
+        rooms: [],
+        rogues: [],
+        text: "Stays: Lure keeps it here until the round ends.",
+      });
+    }
+    endTurn(game);
+    endTurn(game);
+    passWindows(game);
+    expect(game.state.round).toBe(2);
+    expect([where(game, varick), where(game, guard)]).toEqual(["B1", "B1"]);
+    expect(rogue(game, "lydia").health).toBe(6);
+    // The new round lets them go.
+    expect(game.state.holds).toEqual([]);
+    expect(game.state.log.filter((e) => e.type === "roomReleased")).toEqual([
+      { type: "roomReleased", cell: "B1" },
+    ]);
+    expect(roomNotes(game.state, "B1")).toEqual([]);
+    expect(enemyMove(game.state, guard).why).not.toBe("kept");
+  });
+
+  it("keeps a guard from being called to the Barracks later in the round", () => {
+    const game = luring();
+    const held = enemyAt(game, "imperial-guard", "B2");
+    const free = enemyAt(game, "imperial-guard", "D2");
+    lures(game, held);
+    endTurn(game);
+    game.debug({ op: "placeRogue", rogue: "lydia", cell: "D4" });
+    game.debug({ op: "reveal", cell: "D4" });
+    game.debug({ op: "setLocks", cell: "D4", locks: 0 });
+    game.choose("lydia", "move:E4");
+    expect([where(game, held), where(game, free)]).toEqual(["B1", "E4"]);
+  });
+
+  it("can't take an enemy from a room another Lure keeps it in", () => {
+    const game = luring();
+    const guard = enemyAt(game, "imperial-guard", "B1");
+    lures(game, null);
+    game.debug({ op: "placeRogue", rogue: "lydia", cell: "B2" });
+    endTurn(game);
+    game.debug({ op: "giveCard", rogue: "lydia", defId: "lure" });
+    game.choose("lydia", `play:${inHand(game, "lydia", "lure")}`);
+    expect(pending(game).kind).toBe("action"); // nothing to choose
+    expect(where(game, guard)).toBe("B1");
+    expect(game.state.holds.map((h) => h.cell)).toEqual(["B1", "B2"]);
   });
 });
 
@@ -1538,7 +2116,7 @@ describe("zones and moves", () => {
     );
     const copy = game.state.cards.length - 1;
     expect(created).toEqual([{ type: "cardCreated", card: copy, zone: handOf("spider") }]);
-    game.debug({ op: "discardCard", rogue: "lydia", defId: "spycraft" });
+    game.debug({ op: "discardCard", rogue: "lydia", defId: "lure" });
     game.debug({ op: "giveInjury", rogue: "lydia", defId: "sprained-ankle" });
     game.debug({ op: "spawnEnemy", defId: "varick", cell: "B1" });
     game.debug({ op: "spawnEnemy", defId: "varick", cell: "A2" });
@@ -1612,7 +2190,7 @@ describe("Cool Head", () => {
     const lydia = rogue(game, "lydia");
     return { game, lydia, pile: [...lydia.discard], deck: lydia.deck.length };
   }
-  const FOUR = ["shiv", "lockpicks", "spycraft", "silent-boots"];
+  const FOUR = ["shiv", "lockpicks", "lure", "silent-boots"];
 
   it("asks once, for up to three cards of the pile chosen", () => {
     const { game, pile } = played(...FOUR);
@@ -1721,16 +2299,19 @@ describe("Sprained Ankle", () => {
     expect(rogue(game, "spider").actionsLeft).toBe(1);
   });
 
-  it("two moves use the whole turn, and a rogue who moved makes no recovery test", () => {
+  it("two moves use the whole turn, and a rogue who moved tests 10 Might at its end", () => {
     const game = sprained();
     game.choose("spider", "move:A1");
     passWindows(game);
     game.choose("spider", "move:A2");
     passWindows(game);
     expect(rogue(game, "spider").actionsLeft).toBe(0);
+    game.debug({ op: "forceDice", values: [4, 2] }); // 6 + Might 3 = 9
     endTurn(game);
+    expect(pending(game).trigger).toMatchObject({ test: { stats: ["might"], target: 10 } });
+    roll(game);
     expect(game.state.activeRogue).toBe("lydia");
-    expect(ankleTests(game)).toHaveLength(0);
+    expect(ankleTests(game)).toHaveLength(1);
     expect(rogue(game, "spider").inPlay).toHaveLength(1);
   });
 
@@ -1762,12 +2343,13 @@ describe("Sprained Ankle", () => {
     expect(rogue(game, "lydia").actionsLeft).toBe(4);
   });
 
-  it("tests 10 Might at the end of a turn without moving, and a success discards it", () => {
+  it("tests 8 Might at the end of a turn without moving, and a success discards it", () => {
     const game = sprained();
     const injury = rogue(game, "spider").inPlay[0]?.uid as number;
-    game.debug({ op: "forceDice", values: [4, 3] }); // 7 + Might 3 = 10
+    game.debug({ op: "forceDice", values: [4, 1] }); // 5 + Might 3 = 8
     endTurn(game);
-    passWindows(game);
+    expect(pending(game).trigger).toMatchObject({ test: { stats: ["might"], target: 8 } });
+    roll(game);
     expect(ankleTests(game)).toHaveLength(1);
     expect(rogue(game, "spider").inPlay).toHaveLength(0);
     expect(game.state.encounterDiscard).toContain(injury);
@@ -2054,17 +2636,13 @@ describe("a choice with one answer is asked like any other", () => {
     expect(rogue(game, "spider").discard).toContain(shiv);
   });
 
-  it("asks nothing when there is no answer: Encumbered with no item, Spycraft with no lock", () => {
+  it("asks nothing when there is no answer: Encumbered with no item, Lure with no enemy next door", () => {
     const none = encumbered();
     expect(none.state.log.some((e) => e.type === "gear" && e.amount === -3)).toBe(true);
     expect(pending(none).kind).toBe("action");
 
-    const { game, uid } = holding("spycraft", 1);
-    for (const { cell } of game.state.locations) game.debug({ op: "setLocks", cell, locks: 0 });
+    const { game, uid } = holding("lure", 1);
     game.choose("spider", `play:${uid}`);
-    onlyAnswer(game);
-    game.debug({ op: "forceDice", values: [6, 6] });
-    roll(game);
     expect(pending(game).kind).toBe("action");
   });
 });

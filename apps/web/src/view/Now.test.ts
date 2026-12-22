@@ -220,7 +220,7 @@ describe("a finished test's result", () => {
 describe("a result held before the game moves on", () => {
   it("is shown with what the roll did and Done, whatever comes next", () => {
     for (const [name, outcome, kicker, effect] of [
-      ["step-result-before-choice", "Success", "Spycraft", /hidden/],
+      ["step-result-before-choice", "Success", "Holding Cells", /^$/],
       ["step-result-killed", "Failure", "Attack Varick, the Prison Warden", /damage/],
       ["step-result-injury", "Success", "Sprained Ankle", /^$/],
     ] as const) {
@@ -237,8 +237,8 @@ describe("a result held before the game moves on", () => {
   });
 
   it("gives way to the choice that follows, with no trace of the result", () => {
-    const { data } = box("choice-after-result");
-    expect(data).toMatchObject({ showing: "choice", title: "Remove two locks where?" });
+    const { data } = box("choice-deck");
+    expect(data).toMatchObject({ showing: "choice", title: "Your end of the deal" });
   });
 
   it("isn't shown again by the encounter it belongs to, which says what came of it", () => {
@@ -468,7 +468,7 @@ describe("backing out of an action still being built up to", () => {
   });
 
   it("isn't offered on a choice that something revealed, or the rules, led to", () => {
-    for (const name of ["choice-one-card", "choice-deck", "choice-after-result"]) {
+    for (const name of ["choice-one-card", "choice-deck"]) {
       expect(
         box(name).data.buttons.filter((b) => b.kind === "back"),
         name,
@@ -488,7 +488,7 @@ describe("backing out of an action still being built up to", () => {
     expect(data.stage).toMatchObject({ kind: "card", held: true });
     expect(html).toContain('<span class="r-held">Held</span>');
     expect(box("test-boosted").data.boosts).toMatchObject([{ held: true }]);
-    expect(box("falo-used").data.boosts).toMatchObject([{ held: true, art: "spycraft" }]);
+    expect(box("falo-used").data.boosts).toMatchObject([{ held: true, art: "lure" }]);
     expect(box("success").html).not.toContain("r-held");
   });
 
@@ -547,6 +547,24 @@ describe("something being weighed", () => {
     });
   });
 
+  it("shows what each way to Sneak and the crossbow roll, by the stats they use, and nothing for Lure", () => {
+    const rolls = (name: string) => {
+      const { kicker, stage, proposal } = box(name).data;
+      const on = stage?.kind === "card" ? stage.defId : stage?.kind;
+      return [kicker[1], on, ...(proposal?.rolls.map((r) => r.numbers.sum) ?? [])];
+    };
+    expect(rolls("propose-sneak")).toEqual(["Sneak", "location", "+ 2 Agility"]);
+    expect(rolls("propose-boots")).toEqual(["Silent Boots", "silent-boots", "+ 2 Agility"]);
+    expect(rolls("propose-uniform")).toEqual([
+      "Stolen Uniform",
+      "stolen-uniform",
+      "+ 2 Agility + 2 Will",
+    ]);
+    expect(rolls("propose-crossbow")).toEqual(["Hand Crossbow", "hand-crossbow", "+ 3 Dexterity"]);
+    expect(box("propose-lure").data).toMatchObject({ showing: "turn", title: "4 actions left" });
+    expect(box("propose-lure").data.proposal ?? null).toBeNull();
+  });
+
   it("keeps a choice's question, with the roll of the answer pointed at under it", () => {
     const { data } = box("propose-enemy");
     expect(data).toMatchObject({
@@ -568,7 +586,7 @@ describe("something being weighed", () => {
     });
     expect(data.proposal ?? null).toBeNull();
     expect(data.buttons.map((b) => b.kind)).toEqual(["roll", "back"]);
-    expect(box("propose-boost-extra").data.test?.words).toBe("72% now, 92% with this, +1 lock");
+    expect(box("propose-boost-extra").data.test?.words).toBe("72% now, 83% with this, +1 lock");
   });
 
   it("says what a card would make of a roll already failed", () => {

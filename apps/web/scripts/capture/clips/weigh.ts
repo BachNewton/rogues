@@ -17,7 +17,7 @@ export default clip({
     d.caption("Pointing at one shows its roll in the box. She has chosen nothing yet.");
     await d.hover("option:Attack");
     await d.hold(2600);
-    await d.hover("option:Hide");
+    await d.hover("option:Sneak");
     await d.hold(2400);
     d.caption("Off the menu, the last result comes back.");
     await d.away();

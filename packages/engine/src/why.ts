@@ -4,16 +4,21 @@
  * client never works out a rule or a number. Null where there is nothing worth
  * saying: a UI leaves the line out.
  */
+
+import { keptText } from "./content/explain.ts";
 import { getScenario } from "./content/registry.ts";
 import { turnOptions } from "./engine/actions.ts";
-import { isPinned } from "./engine/effects.ts";
 import { enemyHealth, visibleRogues } from "./engine/enemies.ts";
+import { keptBy } from "./engine/leaving.ts";
 import {
+  canHide,
+  cardName,
   defOf,
   enemiesAt,
   enemyDef,
   getLocation,
   getRogue,
+  isAdjacent,
   nextRogue,
   rogueDef,
   roguesAt,
@@ -89,23 +94,81 @@ export function turnLeft(state: GameState, id: RogueId): TurnLeft {
   };
 }
 
+/** What is true of a rogue for now, beside what they carry: what a UI marks on them, and says in words. */
+export interface RogueNote {
+  /** Their next move this turn costs no action, or something keeps them in their room. */
+  kind: "freeMove" | "kept";
+  text: string;
+}
+
+export function rogueNotes(state: GameState, id: RogueId): RogueNote[] {
+  const rogue = getRogue(state, id);
+  const keeper = keptBy(state, { rogue });
+  return [
+    ...(rogue.freeMove
+      ? [{ kind: "freeMove" as const, text: "Their next move this turn costs no action." }]
+      : []),
+    ...(keeper ? [{ kind: "kept" as const, text: keptText(state, rogue, keeper) }] : []),
+  ];
+}
+
+/**
+ * Why the acting rogue can't move to a room connected to theirs, when
+ * something keeps them where they are. Null for any other room, when they may
+ * leave, and when it is only locks: a room shows its own.
+ */
+export function cantMoveTo(state: GameState, cell: CellId): string | null {
+  const rogue = state.rogues.find((r) => r.id === state.activeRogue);
+  if (!rogue?.location || !isAdjacent(state, rogue.location, cell)) return null;
+  const keeper = keptBy(state, { rogue });
+  return keeper && keptText(state, rogue, keeper);
+}
+
+/** A card that keeps pieces in a room for now, and what it says of them. */
+export interface RoomNote {
+  card: Uid;
+  name: string;
+  text: string;
+}
+
+/** Who can't leave a room for now, a note for each card that keeps them there. */
+export function roomNotes(state: GameState, cell: CellId): RoomNote[] {
+  return state.holds
+    .filter((h) => h.cell === cell)
+    .map((h) => {
+      const kept = h.rogues.map((id) => nameOf(getRogue(state, id)));
+      const who = listed([...kept, ...(h.enemies ? ["enemies"] : [])]);
+      return {
+        card: h.card,
+        name: cardName(state, h.card),
+        text: `${who} can't leave this room until the round ends.`,
+      };
+    });
+}
+
+/** How a rogue can be out of an enemy's reach by the threat phase: hidden, if they can be there, or gone, if they can leave. Empty when neither. */
+function unless(state: GameState, rogue: RogueState, who: string): string {
+  const ways = [
+    ...(canHide(state, rogue) ? ["hidden"] : []),
+    ...(keptBy(state, { rogue })?.by === "card" ? [] : ["gone"]),
+  ];
+  return ways.length > 0 ? ` unless ${who} ${ways.join(" or ")} by then` : "";
+}
+
 /** A rogue's turn: what stands over them while they decide. Nothing does once ending it is all they can do. */
 function turnNote(state: GameState, rogue: RogueState): string | null {
   if (turnLeft(state, rogue.id).onlyEndTurn) return null;
   const name = nameOf(rogue);
   if (rogue.location && !rogue.hidden) {
     const here = enemiesAt(state, rogue.location);
-    if (isPinned(state, rogue)) {
-      const pinner = here.find((e) => enemyDef(e).pinsRogues);
-      const who = pinner ? enemyDef(pinner).name : "An enemy";
-      return `${who} keeps ${name} from moving or picking locks while ${name} isn't hidden.`;
-    }
+    const keeper = keptBy(state, { rogue });
+    if (keeper?.by === "enemy") return keptText(state, rogue, keeper);
     const [only] = here;
     if (only && here.length === 1) {
-      return `${enemyDef(only).name} is here, and attacks in the threat phase unless ${name} is hidden or gone by then.`;
+      return `${enemyDef(only).name} is here, and attacks in the threat phase${unless(state, rogue, `${name} is`)}.`;
     }
     if (here.length > 1) {
-      return `${here.length} enemies are here, and attack in the threat phase unless ${name} is hidden or gone by then.`;
+      return `${here.length} enemies are here, and attack in the threat phase${unless(state, rogue, `${name} is`)}.`;
     }
   }
   return null;
@@ -131,7 +194,7 @@ function stakes(state: GameState, test: SkillTest): string | null {
       const back = def.retaliate && !rogue.hidden ? " A failure lets it attack back." : "";
       return `A success deals ${damage} damage to ${def.name}, which has ${left} health left.${back}`;
     }
-    case "hide":
+    case "sneak":
       return `A success hides ${nameOf(rogue)}: enemies don't attack a rogue they can't see.`;
     default:
       return null;
@@ -220,9 +283,11 @@ export function stepNote(state: GameState, events: readonly GameEvent[]): string
     // The rogues it can see where it stands are who it attacks, come the threat phase.
     const enemy = state.enemies.find((e) => e.uid === newest);
     const there = enemy ? visibleRogues(state).filter((r) => r.location === enemy.location) : [];
-    return there.length > 0
-      ? `${arrived.size === 1 ? "It attacks" : "They attack"} ${listed(there.map(nameOf))} in the threat phase, unless ${there.length === 1 ? "they are" : "each is"} hidden or gone by then.`
-      : enemyNote(state, newest);
+    const [first] = there;
+    if (!first) return enemyNote(state, newest);
+    const attack = arrived.size === 1 ? "It attacks" : "They attack";
+    const who = there.length === 1 ? "they are" : "each is";
+    return `${attack} ${listed(there.map(nameOf))} in the threat phase${unless(state, first, who)}.`;
   }
   const moved = last("enemyMoved");
   if (moved) return enemyNote(state, moved.enemy);

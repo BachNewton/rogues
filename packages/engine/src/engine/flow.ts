@@ -5,9 +5,17 @@
  */
 import type { GameState, RogueState } from "../types.ts";
 import { performTurnOption, turnOptions } from "./actions.ts";
-import { drawCards, gainGear, raiseAlarm, setRoundTestBonus, unhide } from "./effects.ts";
+import {
+  drawCards,
+  gainGear,
+  raiseAlarm,
+  setFreeMove,
+  setRoundTestBonus,
+  unhide,
+} from "./effects.ts";
 import { drawEncounter } from "./encounters.ts";
 import { enemiesMoveAndAttack } from "./enemies.ts";
+import { releaseRooms } from "./leaving.ts";
 import { missionScore } from "./objectives.ts";
 import { openingHands } from "./openingHands.ts";
 import type { Gen } from "./prompt.ts";
@@ -38,6 +46,7 @@ function* playRound(state: GameState): Gen {
   setPhase(state, opening ? "openingHands" : "refresh");
   if (opening) yield* openingHands(state);
   setRoundTestBonus(state, 0);
+  releaseRooms(state);
   for (const rogue of activeRogues(state)) {
     unhide(state, rogue);
     rogue.eventsPlayedThisRound = 0;
@@ -130,6 +139,7 @@ function* offerTurn(state: GameState, rogue: RogueState): Gen {
   }
 
   if (rogue.status === "active") yield* endOfTurn(state, rogue);
+  setFreeMove(state, rogue, false);
   rogue.turn = "done";
 }
 

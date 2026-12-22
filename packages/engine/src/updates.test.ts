@@ -13,6 +13,7 @@ import {
   fingerprint,
   inHand,
   newGame,
+  onlyAnswer,
   pending,
   randomOption,
   randomSource,
@@ -283,25 +284,25 @@ describe("actionsSpent", () => {
 describe("readied", () => {
   it("is logged at Refresh for each exhausted item, and for no other", () => {
     const game = recorded();
-    for (const defId of ["stolen-uniform", "crowbar"]) {
+    for (const defId of ["crowbar", "stolen-uniform"]) {
       game.debug({ op: "giveCard", rogue: "spider", defId });
       game.debug({ op: "setGear", rogue: "spider", value: 9 });
       game.choose("spider", `play:${inHand(game, "spider", defId)}`);
     }
-    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" });
-    const uniform = rogue(game, "spider").inPlay[0]?.uid as number;
-    game.choose("spider", `ability:${uniform}:hide`);
+    const crowbar = rogue(game, "spider").inPlay[0]?.uid as number;
+    game.choose("spider", `ability:${crowbar}:pick`);
     expect(only(game, "ability").state.rogues[0]?.inPlay[0]).toMatchObject({
       exhausted: true,
-      usesLeft: 2,
+      usesLeft: null,
     });
+    onlyAnswer(game);
     rollDice(game, 6, 6);
     const readied = (updates: Update[]) => updates.filter((u) => u.event.type === "readied");
     const [first, ...others] = readied(toNextRound(game));
     expect(others).toEqual([]);
-    expect(first?.event).toEqual({ type: "readied", rogue: "spider", card: uniform });
+    expect(first?.event).toEqual({ type: "readied", rogue: "spider", card: crowbar });
     const items = first && rogueIn(first.state, "spider").inPlay;
-    expect(items?.find((c) => c.uid === uniform)?.exhausted).toBe(false);
+    expect(items?.find((c) => c.uid === crowbar)?.exhausted).toBe(false);
     // Nothing is exhausted by the next one.
     expect(readied(toNextRound(game))).toEqual([]);
   });
@@ -483,6 +484,11 @@ function accountsFor(e: GameEvent, rogues: readonly string[]): string[] {
     case "hidden":
     case "unhidden":
       return [`${e.rogue}.hidden`];
+    case "freeMove":
+      return [`${e.rogue}.freeMove`];
+    case "roomHeld":
+    case "roomReleased":
+      return ["holds"];
     case "roundTestBonus":
       return ["roundTestBonus"];
     case "damage":

@@ -212,7 +212,7 @@ front.
   `Game.keepHands()` answers for every rogue still deciding with no cards, for
   tests and arranged setups.
 - **Reaction windows.** At each timing point (after a roll, damage incoming,
-  encounter drawn, after moving) every rogue with something playable may
+  encounter drawn) every rogue with something playable may
   respond. The window closes once each of them has passed since the last
   response, or as soon as a response settles it (the damage is prevented, the
   encounter card cancelled), and a window nobody can respond to is skipped
@@ -365,6 +365,16 @@ front.
   They never draw on the RNG or change the state: the threat phase and
   `enemyMove` read one rule, `planMove` (`engine/enemies.ts`), and only the
   threat phase makes its random picks.
+- **Who can't leave.** One check says whether a piece, rogue or enemy, can leave
+  its room, and what keeps it there: `keptBy(state, piece)` (`engine/leaving.ts`).
+  Every movement consults it: the Move options, a card's move, the threat phase's
+  plan (so `enemyMove` says why an enemy stays) and a location that calls enemies
+  in. A card keeps pieces in a room with `holdRoom`, which lasts until the round
+  ends. In words, for the client: `rogueNotes(state, rogue)` (with a free move
+  waiting), `roomNotes(state, cell)` and `cantMoveTo(state, cell)` (`why.ts`).
+- **Unseen** is one definition, `isUnseen(state, rogue)` (`engine/state.ts`). A
+  card with `onlyUnseen` can't be played or used otherwise, and its state says
+  why. `cardKeywords(def)` (`keywords.ts`) spells out a player card's keywords.
 - **Card states.** `cardStates(state, rogue)` (`cardStates.ts`) gives the state
   of every card in a rogue's hand and of every ability of their cards in play:
   `ready` (an option for it is in the pending prompt), `waiting` (a Fast card or

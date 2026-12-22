@@ -318,8 +318,6 @@ function promptStage(state: GameState, prompt: Prompt, test: SkillTest | null): 
   switch (trigger?.kind) {
     case "wouldTakeDamage":
       return { kind: "glyph", glyph: "damage", big: `−${trigger.amount}`, danger: true };
-    case "afterMove":
-      return { kind: "glyph", glyph: "move", big: null, danger: false };
   }
   return roguePiece(state, prompt.players[0] ?? state.activeRogue ?? "");
 }
@@ -398,15 +396,6 @@ function windowHead(
         title: `${trigger.amount} damage to ${name(trigger.rogue)}`,
         summary: DAMAGE_FROM[trigger.source] ?? null,
       };
-    case "afterMove": {
-      const rogue = rogueById(state, trigger.rogue);
-      const place = rogue.location ? shownSide(location(state, rogue.location)).name : null;
-      return {
-        kicker: ["After moving"],
-        title: `${name(trigger.rogue)} moved${place ? ` to ${place}` : ""}`,
-        summary: null,
-      };
-    }
     default:
       return { kicker: [], title: prompt.message, summary: null };
   }

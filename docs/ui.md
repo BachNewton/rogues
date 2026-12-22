@@ -407,6 +407,10 @@ nothing appears or disappears with zoom.
   haze in its colour creeps in from the room's edges and its icon sits in a
   column under the padlock, one per copy. Hovering an icon shows its card; its
   name and rules are also in the room's menu and its label for screen readers.
+- **A room pieces can't leave** (Lure) has an anchor at the top of that same
+  column. Hovering it shows the card that keeps them there and whom it keeps
+  (`roomNotes`), which the room's menu and its label say too. The rogue it keeps
+  has the same anchor on their frame and plate.
 
 **Phones in landscape** (under 500px tall). The HUD shrinks: the strip is
 lower and scrolls sideways, the "now" box is narrower and as tall as the
@@ -492,15 +496,18 @@ direction, whether or not it connects to the room the cursor is on: the cursor
 navigates the screen, it doesn't follow the map's connections.
 
 Selecting a location opens its menu, headed by the room's card (what it is, its
-Defense and locks in words, its full rules text and any danger attached to it)
-and then what can be done there now. An option's row
+Defense and locks in words, its full rules text, any danger attached to it and
+whatever keeps pieces in it) and then what can be done there now. An option's row
 says at its right, in quiet words, what it costs and then what it rolls: the
 dice and what is added to them, by name ("1 action · 2d6 + Dexterity"), with an
 item's bonus as a number ("+ 2") and both stats when it asks which ("2d6 + Will
-or Might"). A move into a room that asks for a roll costs first and rolls after
-("1 action, then 2d6 + Agility"). It gives no target and no chance: those are in
-the "now" box while the row is pointed at (see [Odds](#odds)). The menu is wide
-enough for the longest option on one line.
+or Might"). A move that costs nothing says "free". A move into a room that asks
+for a roll costs first and rolls after ("1 action, then 2d6 + Agility", or
+"free, then 2d6 + Agility"). The row gives no target and no chance: those are in
+the "now" box while the row is pointed at (see [Odds](#odds)). A room the acting
+rogue stands next to but can't move to, for more than its locks, says why
+(`cantMoveTo`): "Lure keeps Lydia in Cell Block A until the round ends." The menu
+is wide enough for the longest option on one line.
 
 Back never passes a window or skips a choice: passing is a button of its own, so
 it never happens by accident. While a window, test or choice waits, back only
@@ -719,10 +726,9 @@ It always has the same parts, in the same places:
   - a rogue: whose turn it is, or whose own ability is resolving (Falo choosing
     a card to discard);
   - a location whose ability is resolving: its name and type;
-  - a basic action's test (Pick a lock, Attack, Hide): its two dice, blank
+  - a basic action's test (Pick a lock, Attack, Sneak): its two dice, blank
     until rolled, then landing with their faces;
-  - a window with no card: the damage about to land or the move just made, as
-    an icon.
+  - a window with no card: the damage about to land, as an icon.
 - **The rest**, beside the stage, the only part that scrolls: a test's bar and
   its sum or the text of the card being resolved, its boosts, what a result
   did, why this matters, and how to answer. The box is tall enough to
@@ -768,8 +774,7 @@ precedence:
   [Backing out](#backing-out)).
 - **A window** shows what opened it on stage: the encounter card drawn, with
   its text; the dice of a roll, with the outcome as it stands, what it is
-  short of and that a card can respond; the damage about to land; the move just
-  made. A failed roll reads **Failure** while a card can still change it, and
+  short of and that a card can respond; the damage about to land. A failed roll reads **Failure** while a card can still change it, and
   turns to **Success** if one does. Its responses
   light up where they are, and the box offers only
   **Pass**. When another rogue the player holds can respond too, the box names
@@ -824,7 +829,7 @@ precedence:
   - **Nothing left to do**, "All that's left is for Spider to end the turn.":
     End turn has a ring, and dips once as it comes to this;
   - **No actions left**, "Spider can still do what costs no action.", when
-    something free is there to do (Quick, Stolen Uniform, Barlo), with "To do
+    something free is there to do (Quick, Silent Boots, Barlo), with "To do
     it, click a card that's lit up.". End turn is filled, with no ring.
 
   A player who doesn't hold the acting rogue sees whose turn it is and what
@@ -1010,7 +1015,7 @@ couldn't have known before it happened:
 - a room's On Reveal did something: the room on stage, who revealed it, its On
   Reveal as printed, and what it did ("2 locks added at Sudden Portcullis",
   "Imperial Guard appeared at Patrol Route"). It comes right after the move,
-  before anything the room does on entering and any window after the move, and
+  before anything the room does on entering, and
   it holds even though the mover's turn goes on: their eyes are on the map, so
   doing something else wouldn't show they had seen it. A room with no On
   Reveal, or whose On Reveal did nothing this time (the Front Office at Alarm
@@ -1039,8 +1044,8 @@ couldn't have known before it happened:
 - a rogue this player holds replaced cards of their opening hand: the new
   cards stand out in the hand (see [The opening hands](#the-opening-hands));
 - a test has resolved and what comes next isn't the tester's own turn going
-  on: the tester died, the same action or card asks something else (Spycraft's
-  "Remove two locks where?", a window on the damage an attack back would do), or
+  on: the tester died, the same action or card asks something else (what to
+  take in Holding Cells, a window on the damage an attack back would do), or
   it was an injury's test at the end of the turn. It shows as the test's result, with what the roll did
   and **Done**, before the next prompt, turn or step;
 - anything else that isn't on the passing list: damage, a death, locks.
@@ -1411,7 +1416,9 @@ Each frame (`view/Party.tsx`) shows:
   too. On a seat nobody holds, **No player**, in the danger colour: no one can
   act for that rogue until someone takes the seat. A player alone in a game,
   holding every rogue, sees none of these: there is nothing to tell apart;
-- status marks at the right: hidden (an eye struck through), each injury in
+- status marks at the right: what is true of them for now, in the engine's words
+  on their card (`rogueNotes`), a free move waiting (footprints) and being kept
+  in their room (an anchor); hidden (an eye struck through), each injury in
   play (a bandage in the danger colour, which shows that injury's card when
   hovered: Sprained Ankle),
   and Barlo travelling with them;
@@ -1457,7 +1464,8 @@ or on their side of the table, or their ability in play shows their card
 (`RogueCardView` in `view/Details.tsx`). Their token, name and title and their
 classes; what their frame's marks say, in words: health, gear, where their turn
 stands ("Acting: 3 of 4 actions left", "Held their turn: still to act this
-round", "Turn done"), everyone who plays them, and that they're hidden; then
+round", "Turn done"), everyone who plays them, that they're hidden, that their next move is free, and
+what keeps them in their room; then
 their four stats, their ability, what each injury in play does, their items in
 play with the uses left on each and whether it's exhausted, and Barlo when he's with them. Each stat is its icon (a dumbbell
 for Might, a key for Dexterity, chevrons for Agility, a flame for Will) over its
@@ -1471,6 +1479,9 @@ the rogues it sees in its room and next to it; what it does in the threat phase
 that the room will be picked at random); and what each of its keywords means
 (Hunter, Retaliate). The engine works all of it out and words it
 (`enemySight`, `enemyMove`, `enemyKeywords`).
+
+**A player card's keywords** (Ranged, Unseen) are explained under its card in the
+same way, in the engine's words (`cardKeywords`).
 
 **A rogue's menu.** Pressing a rogue's step (click or tap) opens
 that rogue's menu under it (`view/RogueMenu.tsx`), with their name and what can
@@ -1825,7 +1836,7 @@ support: wanted later, not a priority now.
   what can be done there under it: workable, but a plain row of options under a
   block of text, and not pretty. One direction: put each action on the thing it
   acts on, as a room's own action already is a pill on the room. Picking a lock
-  on the lock badge, attacking on the enemy's token, hiding on the rogue's own
+  on the lock badge, attacking on the enemy's token, sneaking on the rogue's own
   token, moving on the room they'd move to (or the corridor between). Each
   would show what it costs and rolls where it sits, on hover, so the menu
   would be left with what has no thing to sit on, and stay the keyboard's

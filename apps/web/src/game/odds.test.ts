@@ -120,7 +120,7 @@ describe("a menu's row", () => {
     expect(side("ContextMenu", "room-enemy", (o) => o.kind === "attack")).toBe(
       "1 action · 2d6 + Might",
     );
-    expect(side("ContextMenu", "room-enemy", (o) => o.kind === "hide")).toBe(
+    expect(side("ContextMenu", "room-enemy", (o) => o.kind === "sneak")).toBe(
       "1 action · 2d6 + Agility",
     );
   });
@@ -137,6 +137,17 @@ describe("a menu's row", () => {
     expect(side("ContextMenu", "room-move-odds", (o) => o.kind === "move" && o.cell === "B2")).toBe(
       "1 action, then 2d6 + Agility",
     );
+  });
+
+  it("says that a move is free, before the roll its room asks for too", () => {
+    const free = (o: Option) => o.kind === "move" && o.cell === "A1";
+    expect(side("ContextMenu", "room-free-move", free)).toBe("free");
+    const { option, preview: roll } = preview(
+      "ContextMenu",
+      "room-move-odds",
+      (o) => o.kind === "move" && o.cell === "B2",
+    );
+    expect(optionSide({ ...option, actionCost: 0 }, roll)).toBe("free, then 2d6 + Agility");
   });
 
   it("says no roll when an answer of what it asks first rolls nothing", () => {

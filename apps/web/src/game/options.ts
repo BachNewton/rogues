@@ -5,14 +5,14 @@
  */
 import type { CellId, GameState, Option, Prompt, RogueId, Uid } from "@rogues/engine";
 
-/** Options about a map cell: moving there, picking its locks, attacking an enemy there, hiding or a location action while standing there. */
+/** Options about a map cell: moving there, picking its locks, attacking an enemy there, sneaking or a location action while standing there. */
 export function cellOptions(state: GameState, prompt: Prompt | null, cell: CellId): Option[] {
   if (prompt?.kind !== "action") return [];
   const here = state.rogues.find((r) => r.id === prompt.players[0])?.location;
   return prompt.options.filter((o) => {
     if (o.kind === "attack")
       return state.enemies.some((e) => e.uid === o.enemy && e.location === cell);
-    if (o.kind === "hide") return cell === here;
+    if (o.kind === "sneak") return cell === here;
     if (o.kind === "move" || o.kind === "pickLock" || o.kind === "locationAction")
       return o.cell === cell;
     return false;

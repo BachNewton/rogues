@@ -1,9 +1,10 @@
 /** The basic changes rules and cards make to the game. */
 import { getLocationDef, getScenario } from "../content/registry.ts";
 import type { CellId, GameState, RogueState, Uid, Zone } from "../types.ts";
+import { keptBy, pinnerOf } from "./leaving.ts";
 import { settlingObjectives } from "./objectives.ts";
 import type { Gen } from "./prompt.ts";
-import { defOf, enemiesAt, enemyDef, getLocation, isAdjacent, log, rogueDef } from "./state.ts";
+import { canHide, defOf, getLocation, isAdjacent, log, rogueDef } from "./state.ts";
 import { openWindow } from "./windows.ts";
 import { deckOf, discardZoneOf, handOf, inPlayOf, moveCard, topOf } from "./zones.ts";
 
@@ -119,7 +120,9 @@ export function setRoundTestBonus(state: GameState, bonus: number): void {
 
 // ── Hiding ────────────────────────────────────────────────────────────────────
 
+/** Hides a rogue, unless they are where nobody can be hidden. */
 export function hide(state: GameState, rogue: RogueState): void {
+  if (!canHide(state, rogue)) return;
   rogue.hidden = true;
   log(state, { type: "hidden", rogue: rogue.id });
 }
@@ -132,21 +135,15 @@ export function unhide(state: GameState, rogue: RogueState): void {
 
 // ── Locks and movement ────────────────────────────────────────────────────────
 
-/** Whether an enemy here stops this rogue picking locks or moving (Varick). */
-export function isPinned(state: GameState, rogue: RogueState): boolean {
-  if (!rogue.location || rogue.hidden) return false;
-  return enemiesAt(state, rogue.location).some((e) => enemyDef(e).pinsRogues === true);
-}
-
 export function canMove(state: GameState, rogue: RogueState, to: CellId): boolean {
   if (rogue.status !== "active" || !rogue.location) return false;
   if (!isAdjacent(state, rogue.location, to)) return false;
   if (getLocation(state, rogue.location).locks > 0) return false;
   if (getLocation(state, to).locks > 0) return false;
-  return !isPinned(state, rogue);
+  return keptBy(state, { rogue }) === null;
 }
 
-/** Cells with locks next to or at the rogue: where cards can remove locks. */
+/** Cells with locks next to or at the rogue: where picking a lock reaches, and so any card that picks or removes locks without saying where. */
 export function nearbyLockedCells(state: GameState, rogue: RogueState): CellId[] {
   if (!rogue.location) return [];
   const here = rogue.location;
@@ -157,7 +154,7 @@ export function nearbyLockedCells(state: GameState, rogue: RogueState): CellId[]
 
 /** Cells whose locks this rogue could try to pick: nearby locked cells, unless pinned. */
 export function lockTargets(state: GameState, rogue: RogueState): CellId[] {
-  return isPinned(state, rogue) ? [] : nearbyLockedCells(state, rogue);
+  return pinnerOf(state, rogue) ? [] : nearbyLockedCells(state, rogue);
 }
 
 export function addLocks(state: GameState, cell: CellId, count: number): void {
@@ -166,21 +163,29 @@ export function addLocks(state: GameState, cell: CellId, count: number): void {
   log(state, { type: "locks", cell, change: count });
 }
 
-/** Removes locks. When a rogue removes a location's last lock, their ability may trigger. */
-export function* removeLocks(
+/** Whether a rogue's next move this turn costs no action. A second one earned before it is used adds nothing. */
+export function setFreeMove(state: GameState, rogue: RogueState, waiting: boolean): void {
+  if (rogue.freeMove === waiting) return;
+  rogue.freeMove = waiting;
+  log(state, { type: "freeMove", rogue: rogue.id, waiting });
+}
+
+/** Removes locks. A rogue removing a location's last lock may earn a free move by it (Lydia). */
+export function removeLocks(
   state: GameState,
   rogue: RogueState | null,
   cell: CellId,
   count: number,
-): Gen {
+): void {
   const location = getLocation(state, cell);
   const removed = Math.min(count, location.locks);
   if (removed <= 0) return;
   location.locks -= removed;
   log(state, { type: "locks", cell, change: -removed });
-  if (location.locks === 0 && rogue && rogue.status === "active") {
-    const hook = rogueDef(rogue).afterLastLockRemoved;
-    if (hook) yield* hook(state, rogue, cell);
+  // "This turn": there is none to use it in on anyone else's.
+  const theirTurn = rogue !== null && rogue.id === state.activeRogue;
+  if (location.locks === 0 && theirTurn && rogueDef(rogue).freeMoveAfterLastLock) {
+    setFreeMove(state, rogue, true);
   }
 }
 
@@ -191,6 +196,7 @@ export function* moveRogue(state: GameState, rogue: RogueState, to: CellId): Gen
   rogue.location = to;
   rogue.movedThisTurn = true;
   log(state, { type: "moved", rogue: rogue.id, from, to });
+  setFreeMove(state, rogue, false);
   unhide(state, rogue);
 
   const location = getLocation(state, to);
@@ -206,9 +212,6 @@ export function* moveRogue(state: GameState, rogue: RogueState, to: CellId): Gen
   if (front.onEnter && !location.disabled.includes("onEnter") && rogue.status === "active") {
     yield* front.onEnter(ctx);
   }
-  if (rogue.status !== "active") return;
-
-  yield* openWindow(state, { kind: "afterMove", rogue: rogue.id });
 }
 
 /** Takes a rogue off the map as escaped. */

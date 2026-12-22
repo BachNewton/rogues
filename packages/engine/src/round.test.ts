@@ -230,7 +230,7 @@ describe("stepNote", () => {
       "Cell Block A now has 6 locks to pick.",
     );
     expect(note(game, ["encounterDrawn", "encounterResolved"], 1)).toBe(
-      "It attacks Spider and Lydia in the threat phase, unless each is hidden or gone by then.",
+      "It attacks Spider and Lydia in the threat phase unless each is hidden or gone by then.",
     );
   });
 

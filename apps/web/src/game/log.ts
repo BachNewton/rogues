@@ -53,6 +53,7 @@ const PASSED_OVER: ReadonlySet<GameEvent["type"]> = new Set([
   "actionsSpent",
   "readied",
   "roundTestBonus",
+  "roomReleased",
   "revealResolved",
   "abilityLost",
 ]);
