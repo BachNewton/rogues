@@ -1944,6 +1944,16 @@ const CONTEXT_MENU: Example[] = [
     steps: [],
     ui: (state) => ({ menu: { kind: "card", uid: state.rogues[0]?.hand[0] ?? 0 } }),
   },
+  {
+    name: "card-reason",
+    about: "A card's menu in detail mode: why it can be played, over its options",
+    setup: quiet(),
+    steps: [],
+    ui: (state) => ({
+      menu: { kind: "card", uid: state.rogues[0]?.hand[0] ?? 0 },
+      detailMode: true,
+    }),
+  },
 ];
 
 const DEBUG: Example[] = [{ name: "open", about: "The debug panel", setup: quiet(), steps: [] }];

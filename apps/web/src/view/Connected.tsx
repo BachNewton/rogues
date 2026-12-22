@@ -251,6 +251,8 @@ export function ReportBanner() {
 
 /** A menu's width, as `.r-menu` sets it in the stylesheets. */
 const MENU_W = 340;
+/** A card's menu: the card large, the gap, and the menu beside it, as `.r-card-menu` sets them. */
+const CARD_MENU_W = 190 + 16 + MENU_W;
 /** The least height a room's menu is given before it gives up keeping clear of the band. */
 const MENU_MIN_H = 220;
 
@@ -296,7 +298,7 @@ export function ContextMenu() {
   } else {
     // Above the band, in the middle of the map's free area.
     style = {
-      left: Math.max(8, free.x + free.width / 2 - MENU_W / 2),
+      left: Math.max(8, free.x + free.width / 2 - CARD_MENU_W / 2),
       maxHeight: Math.max(MENU_MIN_H, free.height - 16),
     };
   }

@@ -69,6 +69,8 @@ export type ContextMenuData =
   | {
       kind: "card";
       defId: string;
+      /** The card's name, the menu's name for screen readers. */
+      name: string;
       /** Why it can't be played or used now; in detail mode, also why it can. */
       reason: string | null;
       options: OptionRowData[];
@@ -110,7 +112,8 @@ export function contextMenuData(scene: Scene): ContextMenuData | null {
   const card = stateOfCard(state, menu.uid);
   const reason =
     card && (card.status !== "ready" || ui.detailMode) ? reasonLine(card, ui.detailMode) : null;
-  return { kind: "card", defId: cardDef(state, menu.uid).id, reason, options };
+  const def = cardDef(state, menu.uid);
+  return { kind: "card", defId: def.id, name: def.name, reason, options };
 }
 
 export function ContextMenuView({
@@ -128,40 +131,43 @@ export function ContextMenuView({
   onChoose?: (option: Option) => void;
   onHover?: (index: number) => void;
 }) {
-  return (
-    <div
-      className="r-menu r-panel"
-      data-kind={menu.kind === "card" ? "card" : undefined}
-      style={style}
-      role="menu"
-    >
-      <div className="r-menu-head">
-        {menu.kind === "cell" ? (
-          <>
-            <span className="r-menu-title">{menu.title}</span>
-            {menu.text && <span className="r-menu-text">{menu.text}</span>}
-            {menu.enemies.map((e) => (
-              <span key={e.uid} className="r-menu-text">
-                {e.line}
-              </span>
-            ))}
-          </>
-        ) : (
-          <>
-            <CardFace defId={menu.defId} size="large" />
-            {menu.reason && <span className="r-menu-text">{menu.reason}</span>}
-          </>
-        )}
+  const rows = menu.options.map((row, i) => (
+    <OptionRow
+      key={row.option.id}
+      row={row}
+      focused={focused === i}
+      onChoose={onChoose}
+      onHover={() => onHover?.(i)}
+    />
+  ));
+  if (menu.kind === "card") {
+    // The card stands on its own, large, with its menu beside it: never a card inside a panel.
+    return (
+      <div className="r-card-menu" style={style}>
+        <CardFace defId={menu.defId} size="large" />
+        <div className="r-menu r-panel" data-kind="card" role="menu" aria-label={menu.name}>
+          {menu.reason && (
+            <div className="r-menu-head">
+              <span className="r-menu-text">{menu.reason}</span>
+            </div>
+          )}
+          {rows}
+        </div>
       </div>
-      {menu.options.map((row, i) => (
-        <OptionRow
-          key={row.option.id}
-          row={row}
-          focused={focused === i}
-          onChoose={onChoose}
-          onHover={() => onHover?.(i)}
-        />
-      ))}
+    );
+  }
+  return (
+    <div className="r-menu r-panel" style={style} role="menu" aria-label={menu.title}>
+      <div className="r-menu-head">
+        <span className="r-menu-title">{menu.title}</span>
+        {menu.text && <span className="r-menu-text">{menu.text}</span>}
+        {menu.enemies.map((e) => (
+          <span key={e.uid} className="r-menu-text">
+            {e.line}
+          </span>
+        ))}
+      </div>
+      {rows}
     </div>
   );
 }

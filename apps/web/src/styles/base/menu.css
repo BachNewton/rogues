@@ -32,13 +32,22 @@
   font-size: 13px;
   line-height: 17px;
 }
-/* A card's menu sits above the band, in the map's free area, with the card large in its head. */
-.r-menu[data-kind="card"] {
+/*
+ * A card's menu sits above the band, in the map's free area: the card large on
+ * its own, its foot level with the menu's beside it (Connected.tsx places it by
+ * their widths).
+ */
+.r-card-menu {
+  position: absolute;
+  z-index: 20;
   bottom: calc(var(--r-band) + 8px);
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
 }
-.r-menu-head > .r-face[data-size="large"] {
-  align-self: center;
-  margin-bottom: 4px;
+.r-card-menu > .r-menu {
+  position: static;
+  max-height: inherit;
 }
 /* A gap under the head's rule, so an option's hover or focus never touches it. */
 .r-menu-head:not(:last-child) {
