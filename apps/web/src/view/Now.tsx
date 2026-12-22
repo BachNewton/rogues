@@ -28,6 +28,7 @@ import {
   getRogueDef,
   getScenario,
   type HeldCosts,
+  listed,
   locationText,
   type Option,
   onRevealText,
@@ -40,9 +41,14 @@ import {
   type Uid,
 } from "@rogues/engine";
 import {
+  cardName,
+  counted,
   location,
   PHASE_NAMES,
+  placeName,
+  plural,
   rogueById,
+  rogueName,
   shownSide,
   signed,
   viewedRogue,
@@ -237,7 +243,7 @@ function boostRows({ state, held }: Scene, test: SkillTest): BoostRow[] {
         b.amount !== 0 ? signed(b.amount).replace(" ", "") : null,
         b.bonusDamage !== 0 ? `${signed(b.bonusDamage).replace(" ", "")} damage` : null,
         b.extraLocks !== 0
-          ? `${signed(b.extraLocks).replace(" ", "")} lock${b.extraLocks === 1 ? "" : "s"}`
+          ? `${signed(b.extraLocks).replace(" ", "")} ${plural(b.extraLocks, "lock")}`
           : null,
       ].filter(Boolean);
       // A rogue's own ability shows the card discarded for it, while that is only held.
@@ -333,14 +339,12 @@ function heldStage({ held }: Scene, piece: StagePiece): StagePiece {
 /** What a source is called, for a kicker. */
 function sourceName(state: GameState, source: EffectSource): string {
   switch (source.kind) {
-    case "card": {
-      const card = state.cards[source.card];
-      return card ? getCardDef(card.defId).name : "A card";
-    }
+    case "card":
+      return cardName(state, source.card);
     case "rogue":
-      return `${rogueBadge(rogueById(state, source.rogue)).name}'s ability`;
+      return `${rogueName(state, source.rogue)}'s ability`;
     case "location":
-      return shownSide(location(state, source.cell)).name;
+      return placeName(state, source.cell);
   }
 }
 
@@ -378,16 +382,15 @@ function windowHead(
   prompt: Prompt,
 ): Pick<NowData, "kicker" | "title" | "summary"> {
   const trigger = prompt.trigger;
-  const name = (id: string) => rogueBadge(rogueById(state, id)).name;
+  const name = (id: string) => rogueName(state, id);
   switch (trigger?.kind) {
     case "encounterDrawn": {
-      const card = state.cards[trigger.card];
       return {
         kicker: [
           ...(state.phase === "threat" ? ["Threat"] : []),
           `${name(trigger.rogue)}'s encounter`,
         ],
-        title: card ? getCardDef(card.defId).name : "A card",
+        title: cardName(state, trigger.card),
         summary: sourceText(state, { kind: "card", card: trigger.card }),
       };
     }
@@ -501,12 +504,6 @@ const NOTHING: Pick<NowData, "summary" | "test" | "boosts" | "effects" | "why" |
   hint: null,
 };
 
-/** Names as a sentence lists them: "Lydia", "Lydia and Zara", "Lydia, Zara and Falo". */
-export function listed(names: string[]): string {
-  const last = names.at(-1) ?? "";
-  return names.length < 2 ? last : `${names.slice(0, -1).join(", ")} and ${last}`;
-}
-
 /**
  * The opening hands. For a rogue still to settle theirs: the question, how
  * many cards are marked, and the one button that answers with them. For one
@@ -515,7 +512,7 @@ export function listed(names: string[]): string {
 function openingNow(scene: Scene, prompt: Prompt): NowData {
   const { state, ui } = scene;
   const viewed = viewedRogue(state, viewerOf(scene));
-  const name = (id: string) => rogueBadge(rogueById(state, id)).name;
+  const name = (id: string) => rogueName(state, id);
   const option = prompt.options.find((o) => o.kind === "replace" && o.player === viewed?.id);
   const swap = (big: string | null): StagePiece => ({
     kind: "glyph",
@@ -729,12 +726,6 @@ function moveOn(scene: Scene, label: string): NowButton {
   };
 }
 
-/** A card's name, for a step's title. */
-function nameOfCard(state: GameState, uid: Uid): string {
-  const card = state.cards[uid];
-  return card ? getCardDef(card.defId).name : "A card";
-}
-
 /** Whether an event is about a rogue's health: damage, what stopped it, or a death, and the objective that lost. */
 function hurts(e: GameEvent): boolean {
   return ["fatigue", "damage", "damagePrevented", "died", "objectiveSettled"].includes(e.type);
@@ -749,8 +740,8 @@ function hurts(e: GameEvent): boolean {
 function stepNow(scene: Scene, step: StepShown): NowData {
   const { state } = scene;
   const events = step.events;
-  const who = (id: string) => rogueBadge(rogueById(state, id)).name;
-  const place = (cell: string) => shownSide(location(state, cell)).name;
+  const who = (id: string) => rogueName(state, id);
+  const place = (cell: string) => placeName(state, cell);
   const after = (e: GameEvent) => effectLines(state, events.slice(events.indexOf(e) + 1));
   const round: StagePiece = {
     kind: "glyph",
@@ -814,7 +805,7 @@ function stepNow(scene: Scene, step: StepShown): NowData {
     case "encounter": {
       const drawn = events.findLast((e) => e.type === "encounterResolved");
       if (drawn?.type !== "encounterResolved") break;
-      const name = nameOfCard(state, drawn.card);
+      const name = cardName(state, drawn.card);
       // What it did: everything since it was drawn (a card cancelled before it is in the step too).
       const since = events.findLast((e) => e.type === "encounterDrawn" && e.card === drawn.card);
       return {
@@ -833,7 +824,7 @@ function stepNow(scene: Scene, step: StepShown): NowData {
     case "enemyAttacked": {
       const attack = events.findLast((e) => e.type === "enemyAttacked");
       if (attack?.type !== "enemyAttacked") break;
-      const title = `${nameOfCard(state, attack.enemy)} attacks ${who(attack.rogue)}`;
+      const title = `${cardName(state, attack.enemy)} attacks ${who(attack.rogue)}`;
       return {
         ...base,
         label: title,
@@ -846,7 +837,7 @@ function stepNow(scene: Scene, step: StepShown): NowData {
     case "enemyMoved": {
       const move = events.findLast((e) => e.type === "enemyMoved");
       if (move?.type !== "enemyMoved") break;
-      const title = `${nameOfCard(state, move.enemy)} moves to ${place(move.to)}`;
+      const title = `${cardName(state, move.enemy)} moves to ${place(move.to)}`;
       return {
         ...base,
         label: title,
@@ -881,7 +872,7 @@ function stepNow(scene: Scene, step: StepShown): NowData {
     case "handReplaced": {
       const replaced = events.find((e) => e.type === "handReplaced");
       if (replaced?.type !== "handReplaced") break;
-      const cards = `${replaced.count} card${replaced.count === 1 ? "" : "s"}`;
+      const cards = counted(replaced.count, "card");
       const title = `${who(replaced.rogue)} replaced ${cards}`;
       return {
         ...base,
@@ -914,7 +905,7 @@ function stepNow(scene: Scene, step: StepShown): NowData {
       );
       const [card] = cards;
       if (card === undefined) return { ...end, title: first ?? end.label, effects: rest };
-      const names = [...new Set(cards.map((uid) => nameOfCard(state, uid)))];
+      const names = [...new Set(cards.map((uid) => cardName(state, uid)))];
       return {
         ...end,
         stage: cardPiece(state, card),

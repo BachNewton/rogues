@@ -24,7 +24,7 @@ import {
   type Uid,
 } from "@rogues/engine";
 import { attackOn } from "../game/attack.ts";
-import { location, roomPointedAt, shownSide } from "../game/describe.ts";
+import { counted, location, roomPointedAt, shownSide } from "../game/describe.ts";
 import { heldOf } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { oddsOf } from "../game/odds.ts";
@@ -347,7 +347,7 @@ function crowding(pieces: number): "few" | "many" | "packed" {
 
 function lockLabel(room: RoomData): string {
   return room.locks > 0
-    ? `${room.locks} ${room.locks === 1 ? "lock" : "locks"}, Defense ${room.defense}`
+    ? `${counted(room.locks, "lock")}, Defense ${room.defense}`
     : `Unlocked, Defense ${room.defense}`;
 }
 

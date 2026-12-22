@@ -21,12 +21,13 @@ import {
 } from "@rogues/engine";
 import type { Attention } from "@rogues/server/protocol";
 import cardBackUrl from "../assets/branding/card-back.svg";
-import { reasonLine, stateOfCard, statesByCard } from "../game/cardStatus.ts";
+import { reasonLine, statesByCard } from "../game/cardStatus.ts";
 import { type HeldItem, heldItem } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { oddsOf } from "../game/odds.ts";
 import { choiceFor, clickedOption, markOption, sheetOption } from "../ui/menuModel.ts";
 import { CardFace, type Refusal, RefusalNote } from "./Card.tsx";
+import { MARKED, UNMARKED } from "./cardNote.ts";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph } from "./Glyph.tsx";
 import {
@@ -126,24 +127,6 @@ export interface BandData {
   } | null;
 }
 
-/** What a card's peek says about its state: the reason, for waiting and blocked cards (and every card in detail mode). */
-function noteFor(card: CardState | undefined, detail: boolean): string | null {
-  if (!card || (card.status === "ready" && !detail)) return null;
-  return reasonLine(card, detail);
-}
-
-/**
- * What a card's details say about its state: the reason, for waiting and
- * blocked cards (and every card in detail mode); for a card of an opening
- * hand, whether it's marked to be replaced.
- */
-export function cardNote({ state, ui, held }: Scene, uid: Uid): string | null {
-  // What it is being used for now is why it can't be used again.
-  if (heldItem(held, uid)) return null;
-  if (markOption(state, uid) !== null) return ui.marked.includes(uid) ? MARKED : null;
-  return noteFor(stateOfCard(state, uid) ?? undefined, ui.detailMode);
-}
-
 /** What the option being weighed would roll, for the description of the thing it is on. */
 function weighedRoll({ weighing, previews }: Scene): string | null {
   return weighing ? (oddsOf(previews(weighing))?.label ?? null) : null;
@@ -182,10 +165,6 @@ function cardLook(
     refusal: ui.refusal?.uid === uid ? { text: ui.refusal.text, at: ui.refusal.at } : null,
   };
 }
-
-/** What a card of an opening hand says of itself, marked and not. */
-const MARKED = "Marked: it will be replaced";
-const UNMARKED = "Click to mark it to be replaced";
 
 /** The cards a step brought into a hand: the replacements for cards given up. */
 function drawnIn(scene: Scene): Set<Uid> {

@@ -26,6 +26,7 @@ import {
   getRogueDef,
   injuriesOf,
   type Keyword,
+  listed,
   PHASE_RULES,
   type RogueNote,
   rogueNotes,
@@ -34,15 +35,15 @@ import {
 } from "@rogues/engine";
 import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
 import { stateOfCard } from "../game/cardStatus.ts";
+import { counted } from "../game/describe.ts";
 import { type HeldItem, heldItem, heldWords, shownDiscard } from "../game/held.ts";
 import { type PhaseData, roundPhases } from "../game/round.ts";
 import { freeArea } from "../ui/freeArea.ts";
-import { cardNote } from "./Band.tsx";
 import { CardFace } from "./Card.tsx";
+import { cardNote } from "./cardNote.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
 import type { Bounds } from "./geometry.ts";
 import { type Box, DetailsCard } from "./kit.tsx";
-import { listed } from "./Now.tsx";
 import { ObjectiveCardView, type ObjectiveData, objectivesData } from "./Objectives.tsx";
 import { gearWords, NOTE_GLYPH, partyData, turnWords } from "./Party.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
@@ -407,7 +408,7 @@ export function DetailsView({ data }: { data: DetailsData }) {
             </span>
           }
         >
-          {data.count} {data.count === 1 ? "card" : "cards"}
+          {counted(data.count, "card")}
         </SmallCard>
       );
     case "button":

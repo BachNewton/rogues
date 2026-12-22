@@ -138,7 +138,9 @@ function main(): number {
   const active = state.rogues.find((r) => r.id === state.activeRogue);
   out.push(
     `Round ${state.round}, ${state.phase} phase, Alarm ${state.alarm}` +
-      (active ? `, ${rogueName(active)}'s turn (${active.actionsLeft} actions left)` : ""),
+      (active
+        ? `, ${rogueName(state, active.id)}'s turn (${active.actionsLeft} actions left)`
+        : ""),
   );
   if (state.result) {
     out.push(
@@ -147,7 +149,7 @@ function main(): number {
   }
 
   for (const r of state.rogues) {
-    out.push(heading(`${rogueName(r)} (${r.id})`));
+    out.push(heading(`${rogueName(state, r.id)} (${r.id})`));
     out.push(
       `${r.status}, at ${place(state, r.location)}`,
       `Health ${r.health}/${r.maxHealth}, gear ${r.gear}${r.hidden ? ", hidden" : ""}`,

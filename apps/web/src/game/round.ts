@@ -16,7 +16,7 @@ import {
   type ThreatStep,
   turnState,
 } from "@rogues/engine";
-import { PHASE_NAMES } from "./describe.ts";
+import { counted, PHASE_NAMES } from "./describe.ts";
 import { logRounds } from "./log.ts";
 
 /** This round's events, from the one that started it. */
@@ -50,7 +50,7 @@ export function openingNote(state: GameState): string | null {
   if (settled.length === 0) return null;
   const replaced = settled.reduce((sum, e) => sum + (e.type === "handReplaced" ? e.count : 0), 0);
   if (replaced === 0) return settled.length === 1 ? "Hand kept" : "Hands kept";
-  return `${replaced} card${replaced === 1 ? "" : "s"} replaced`;
+  return `${counted(replaced, "card")} replaced`;
 }
 
 /** What Refresh did: "Drew a card, +1 gear". Null when it did nothing. */
@@ -170,7 +170,7 @@ export function roundPhases(state: GameState): PhaseData[] {
     "Turns",
     turns,
     turns === "next"
-      ? `${rogues.length} rogue${rogues.length === 1 ? "" : "s"}`
+      ? counted(rogues.length, "rogue")
       : turns === "done"
         ? "All done"
         : `${taken} of ${rogues.length} done`,

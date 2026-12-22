@@ -21,6 +21,12 @@ export function cardDef(state: GameState, uid: Uid): CardDef {
   return getCardDef(card.defId);
 }
 
+/** A card's name, for a title; "A card" for one the game has no more. */
+export function cardName(state: GameState, uid: Uid): string {
+  const card = state.cards[uid];
+  return card ? getCardDef(card.defId).name : "A card";
+}
+
 export function location(state: GameState, cell: CellId): LocationState {
   const l = state.locations.find((x) => x.cell === cell);
   if (!l) throw new Error(`No location at ${cell}`);
@@ -32,8 +38,13 @@ export function shownSide(l: LocationState): LocationDef {
   return getLocationDef(l.revealed || l.back === null ? l.front : l.back);
 }
 
-export function rogueName(rogue: RogueState): string {
-  return getRogueDef(rogue.defId).name;
+/** The name of the place players can see at a cell. */
+export function placeName(state: GameState, cell: CellId): string {
+  return shownSide(location(state, cell)).name;
+}
+
+export function rogueName(state: GameState, id: string): string {
+  return getRogueDef(rogueById(state, id).defId).name;
 }
 
 export function rogueById(state: GameState, id: string): RogueState {
@@ -66,6 +77,16 @@ export function signed(n: number): string {
   return n < 0 ? `− ${-n}` : `+ ${n}`;
 }
 
+/** A noun after a number: "lock" after 1, "locks" after any other. */
+export function plural(n: number, one: string): string {
+  return n === 1 ? one : `${one}s`;
+}
+
+/** So many of something: "1 lock", "3 locks". */
+export function counted(n: number, one: string): string {
+  return `${n} ${plural(n, one)}`;
+}
+
 /** What a test adds to its dice, as a sum reads: "+ 3 Dexterity + 1 Good Luck Charm". */
 export function termsText(terms: TestTerm[]): string {
   return terms.map((t) => `${signed(t.value)} ${t.label}`).join(" ");
@@ -79,10 +100,6 @@ export function percent(chance: number): string {
 export function focusRogue(state: GameState): RogueState | null {
   const id = state.pending?.players[0] ?? state.activeRogue;
   return id ? (state.rogues.find((r) => r.id === id) ?? null) : null;
-}
-
-export function enemyName(state: GameState, uid: Uid): string {
-  return cardDef(state, uid).name;
 }
 
 /** Who is looking at the game, for deciding which rogue their screen shows. */

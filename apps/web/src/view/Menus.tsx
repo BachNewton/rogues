@@ -6,7 +6,7 @@
 import { type CellId, cantMoveTo, type Option } from "@rogues/engine";
 import type { CSSProperties } from "react";
 import { reasonLine, stateOfCard } from "../game/cardStatus.ts";
-import { cardDef } from "../game/describe.ts";
+import { cardDef, counted } from "../game/describe.ts";
 import { optionSide } from "../game/odds.ts";
 import { openOptions } from "../ui/menuModel.ts";
 import { CardFace } from "./Card.tsx";
@@ -80,8 +80,7 @@ export interface RoomCardData {
 
 export function roomCardData(scene: Scene, cell: CellId): RoomCardData {
   const room = roomData(scene, cell);
-  const locks =
-    room.locks === 0 ? "no locks" : `${room.locks} ${room.locks === 1 ? "lock" : "locks"}`;
+  const locks = room.locks === 0 ? "no locks" : counted(room.locks, "lock");
   return {
     name: room.name,
     defense: `Defense ${room.defense} · ${locks}`,

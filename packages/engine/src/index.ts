@@ -88,6 +88,7 @@ export { HIDDEN_CARD, seesMove, seesZone, viewFor } from "./view.ts";
 export {
   cantMoveTo,
   enemyNote,
+  listed,
   promptNote,
   type RogueNote,
   type RoomNote,

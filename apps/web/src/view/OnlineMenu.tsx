@@ -1,6 +1,7 @@
 /** The screens about a game's room: the list of games to join, and who plays which rogue in this one. Pure views. */
 import { getRogueDef, type RogueId, type RogueState } from "@rogues/engine";
 import type { Player, RoomSummary } from "@rogues/server/protocol";
+import { counted } from "../game/describe.ts";
 import type { Device } from "../ui/store.ts";
 import { Button, MenuItem, Panel } from "./kit.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
@@ -48,7 +49,7 @@ export function ago(then: number, now: number): string {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} h ago`;
   const days = Math.floor(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
+  return `${counted(days, "day")} ago`;
 }
 
 /** The list of games as it stands: loading (null), or the games, with when it was updated; or why it failed. */
