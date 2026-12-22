@@ -61,7 +61,6 @@ export function AttackMarkerView({
       className="r-attack-marker"
       style={{ left: at.x, top: at.y }}
       aria-label={label}
-      title={label}
       onClick={onPress}
     >
       <span className="r-token" data-kind="enemy" data-attacking="true">
