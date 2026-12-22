@@ -32,6 +32,9 @@ function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
 }
 
+/** The longest attention message relayed, in characters: a real one is under 200. */
+const ATTENTION_MAX = 1000;
+
 /** The room's own record, stored as one row. */
 interface RoomMeta {
   code: RoomCode;
@@ -183,6 +186,16 @@ export class Room extends DurableObject<Env> {
         this.saveMeta();
         this.broadcast(this.wholeGame(meta));
         await this.statusChanged(message.status);
+        return;
+      }
+      case "attention": {
+        // Relayed as it comes, to everyone else: nothing is stored, so a room asleep stays cheap.
+        if (typeof message.rogue !== "string" || data.length > ATTENTION_MAX) return;
+        const from = this.player(ws).id;
+        this.broadcast(
+          { type: "attention", player: from, rogue: message.rogue, on: message.on ?? null },
+          ws,
+        );
         return;
       }
       case "newGame": {

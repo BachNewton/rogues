@@ -16,6 +16,7 @@
  * Pure views: they draw only their props, which `pilesData` and
  * `pileViewerData` derive from a scene.
  */
+
 import {
   deckContents,
   deckCount,
@@ -25,6 +26,7 @@ import {
   type RogueState,
   type Uid,
 } from "@rogues/engine";
+import type { Attention } from "@rogues/server/protocol";
 import cardBackUrl from "../assets/branding/card-back.svg";
 import { generalOptions } from "../game/options.ts";
 import type { PileName } from "../ui/store.ts";
@@ -93,10 +95,13 @@ export function PilesView({
   piles,
   onDraw,
   onPile,
+  onHover,
 }: {
   piles: PilesData;
   onDraw?: (() => void) | undefined;
   onPile?: ((pile: PileName) => void) | undefined;
+  /** The pointer came onto a pile, or left it. */
+  onHover?: ((target: Attention["target"], on: boolean) => void) | undefined;
 }) {
   const { discard, deck } = piles;
   const whose = piles.owner ? `${piles.owner.name}'s ` : "";
@@ -112,6 +117,8 @@ export function PilesView({
         aria-expanded={discard.open}
         aria-label={`${whose}discard pile: ${count(discard.count)}. Show them`}
         onClick={() => onPile?.("discard")}
+        onPointerEnter={() => onHover?.({ kind: "pile", pile: "discard" }, true)}
+        onPointerLeave={() => onHover?.({ kind: "pile", pile: "discard" }, false)}
       >
         <span className="r-pile-count">{discard.count}</span>
         <span className="r-pile-name">Discard</span>
@@ -140,6 +147,8 @@ export function PilesView({
           aria-disabled={deck.draw === null}
           aria-label={`${whose}deck: ${count(deck.count)}${deck.draw ? `. ${deck.draw}` : ""}`}
           onClick={() => deck.draw && onDraw?.()}
+          onPointerEnter={() => onHover?.({ kind: "pile", pile: "deck" }, true)}
+          onPointerLeave={() => onHover?.({ kind: "pile", pile: "deck" }, false)}
         >
           <img className="r-pile-back" src={cardBackUrl} alt="" draggable={false} />
           <span className="r-pile-count">{deck.count}</span>

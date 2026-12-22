@@ -17,7 +17,7 @@
  * may hold the same one. The room doesn't decide who holds what. It accepts
  * any rogue's command from anyone, and the first to arrive wins.
  */
-import type { Command, GameSetup, RogueId } from "@rogues/engine";
+import type { CellId, Command, GameSetup, RogueId, Uid } from "@rogues/engine";
 
 /** Four characters from `CODE_ALPHABET`, such as "K7QM". */
 export type RoomCode = string;
@@ -70,6 +70,25 @@ export interface RoomSummary {
   played: boolean;
 }
 
+/**
+ * What a player is on, for the rogue on their screen: what their pointer or
+ * cursor rests on, a menu they have open, or where they're dragging a card. It
+ * lets the others follow what they're weighing before they commit. It is sent
+ * only when it changes, relayed to everyone else in the room, and never
+ * stored, ordered or replayed: it is no part of the game.
+ */
+export interface Attention {
+  /** The thing: a card (in hand or in play), a room, an enemy in a room, their own ability, or one of their piles. */
+  target:
+    | { kind: "card"; card: Uid }
+    | { kind: "location"; cell: CellId }
+    | { kind: "enemy"; cell: CellId; defId: string }
+    | { kind: "ability" }
+    | { kind: "pile"; pile: "deck" | "discard" };
+  /** Pointing at it (hover, focus, the cursor), its menu open, or a card being dragged. */
+  how: "point" | "menu" | "drag";
+}
+
 /** POST /api/rooms: makes a room for a game. */
 export interface HostRequest {
   setup: GameSetup;
@@ -107,7 +126,9 @@ export type ClientMessage =
   /** Cut a log of `n` commands back to its first `keep`: an undo drops one, backing out of a test a few. */
   | { type: "undo"; epoch: number; n: number; keep: number; status: GameStatus }
   /** Replace the room's game with a new one, made against a log of `n` commands. */
-  | { type: "newGame"; epoch: number; n: number; setup: GameSetup; status: GameStatus };
+  | { type: "newGame"; epoch: number; n: number; setup: GameSetup; status: GameStatus }
+  /** What the player is on now, for `rogue`; null when nothing. Relayed to the others, never stored. */
+  | { type: "attention"; rogue: RogueId; on: Attention | null };
 
 /** Messages the room sends. */
 export type ServerMessage =
@@ -118,4 +139,6 @@ export type ServerMessage =
   /** A command just accepted, at place `n` in the log; sent to everyone, its sender included. */
   | { type: "command"; epoch: number; n: number; command: Command }
   /** Who is in the room and what each holds; `you` is the id of the connection it is sent to. */
-  | { type: "presence"; players: Player[]; you: string };
+  | { type: "presence"; players: Player[]; you: string }
+  /** What another player is on now, for one of their rogues; null when nothing. */
+  | { type: "attention"; player: string; rogue: RogueId; on: Attention | null };

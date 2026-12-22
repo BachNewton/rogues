@@ -8,6 +8,7 @@ import {
   type GameState,
   getCardDef,
   injuriesOf,
+  nextRogue,
   type RogueId,
   type RogueState,
   type TurnState,
@@ -52,6 +53,10 @@ export interface PartyMember extends RogueBadge {
   vacant: boolean;
   /** Their menu is open. */
   open: boolean;
+  /** Their turn comes when the acting rogue's ends. */
+  upNext: boolean;
+  /** A window, test or choice asks them while someone else acts, or nobody does: the game waits on them. */
+  asked: boolean;
 }
 
 /** Who holds a rogue's seat, for their frame; nothing when who is in the room isn't known. */
@@ -79,6 +84,8 @@ function settledHands(state: GameState): Set<RogueId> | null {
 export function partyData(scene: Scene, viewed: RogueId | null): PartyMember[] {
   const { state } = scene;
   const settled = settledHands(state);
+  const next = nextRogue(state);
+  const prompt = state.pending;
   return state.rogues.map((r) => ({
     ...rogueBadge(r),
     status: r.status,
@@ -98,6 +105,13 @@ export function partyData(scene: Scene, viewed: RogueId | null): PartyMember[] {
     arriving: scene.ui.handOver?.to === r.id,
     ...seatOf(scene, r.id),
     open: scene.ui.menu?.kind === "rogue" && scene.ui.menu.rogue === r.id,
+    upNext: r.id === next,
+    asked:
+      prompt !== null &&
+      prompt.kind !== "action" &&
+      prompt.kind !== "mulligan" &&
+      prompt.players.includes(r.id) &&
+      state.activeRogue !== r.id,
   }));
 }
 
@@ -197,6 +211,8 @@ export function FrameView({
       data-arriving={m.arriving}
       data-low={m.status === "active" && m.health <= LOW_HEALTH}
       data-open={m.open}
+      data-up-next={m.upNext || undefined}
+      data-asked={m.asked || undefined}
       aria-haspopup="menu"
       aria-expanded={m.open}
       aria-label={label}

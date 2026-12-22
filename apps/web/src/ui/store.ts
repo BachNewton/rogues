@@ -1,5 +1,6 @@
 /** UI-only state: the camera at rest, menus, cursor, panels and the input device in use. Never part of the game. */
 import type { CellId, RogueId, Uid } from "@rogues/engine";
+import type { Attention } from "@rogues/server/protocol";
 import { create } from "zustand";
 import type { BuildComparison } from "../report/format.ts";
 import type { Bounds, Camera } from "../view/geometry.ts";
@@ -100,6 +101,11 @@ export interface UiStore {
   refusal: { uid: Uid; text: string; at: number } | null;
   /** The card being dragged, and where it can go; `over` while it's over a place it can go. */
   dragging: { uid: Uid; zone: DropZone; over: boolean } | null;
+  /**
+   * What the pointer rests on: a card, a room, an enemy, the rogue's ability
+   * or a pile. Only the other players hear of it (`net/attention.ts`).
+   */
+  hover: Attention["target"] | null;
   /** Show each card state's detail line instead of its plain one (debug menu; not saved). */
   detailMode: boolean;
   system: SystemView;
@@ -135,6 +141,9 @@ export interface UiStore {
   clearMarks(): void;
   refuse(uid: Uid, text: string): void;
   setDragging(dragging: UiStore["dragging"]): void;
+  /** The pointer came onto something (`hover`), or left it: leaving clears it only if it's still what's hovered. */
+  setHover(hover: Attention["target"] | null): void;
+  leaveHover(hover: Attention["target"]): void;
   toggleDetailMode(): void;
   setSystem(view: SystemView): void;
   setSystemIndex(index: number): void;
@@ -167,6 +176,7 @@ export const useUi = create<UiStore>((set) => ({
   marked: [],
   refusal: null,
   dragging: null,
+  hover: null,
   detailMode: false,
   system: null,
   systemIndex: 0,
@@ -201,6 +211,9 @@ export const useUi = create<UiStore>((set) => ({
   clearMarks: () => set((s) => (s.marked.length === 0 ? s : { marked: [] })),
   refuse: (uid, text) => set({ refusal: { uid, text, at: Date.now() } }),
   setDragging: (dragging) => set({ dragging }),
+  setHover: (hover) => set({ hover }),
+  leaveHover: (hover) =>
+    set((s) => (JSON.stringify(s.hover) === JSON.stringify(hover) ? { hover: null } : s)),
   toggleDetailMode: () => set((s) => ({ detailMode: !s.detailMode })),
   setSystem: (system) => set({ system, systemIndex: 0, systemNotice: null }),
   setSystemIndex: (systemIndex) => set({ systemIndex }),

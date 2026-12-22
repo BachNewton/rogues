@@ -34,6 +34,7 @@ export {
 export {
   defenseAt,
   injuriesOf,
+  nextRogue,
   previewOption,
   resolvedTestTerms,
   successChance,

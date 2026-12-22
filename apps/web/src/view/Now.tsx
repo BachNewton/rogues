@@ -67,6 +67,14 @@ import { CardFace, CardThumb, Peek } from "./Card.tsx";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
 import { type RogueBadge, RogueName, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import { type Scene, viewerOf } from "./scene.ts";
+import {
+  type Reading,
+  ReadingView,
+  readingData,
+  type TableSeat,
+  TableView,
+  tableData,
+} from "./Table.tsx";
 
 const CONFIRM_HINT: Record<Device, string | null> = {
   keyboard: "Enter",
@@ -195,6 +203,10 @@ export interface NowData {
   /** How to answer, when the answer is something to click elsewhere. */
   hint: string | null;
   buttons: NowButton[];
+  /** The side of the table of each partner the game is on (`Table.tsx`); none when it's on this player alone. */
+  table?: TableSeat[];
+  /** What the one partner the game is on is reading: it takes the stage and the text beside it. */
+  reading?: Reading | null;
 }
 
 /** Where a dragged card is: not over the box, able to drop on it, or over it. */
@@ -871,6 +883,14 @@ function stepNow(scene: Scene, step: StepShown): NowData {
  * and a game that is waiting on no one.
  */
 export function nowData(scene: Scene): NowData {
+  const data = resolvingNow(scene);
+  const table = tableData(scene);
+  if (table.length === 0) return data;
+  return { ...data, table, reading: data.showing === "turn" ? readingData(scene, table) : null };
+}
+
+/** What is being resolved now, or whose turn it is. */
+function resolvingNow(scene: Scene): NowData {
   const { state, step, lastResult } = scene;
   if (step) return stepNow(scene, step);
   const prompt = state.pending;
@@ -1137,30 +1157,45 @@ export function NowView({
           {data.title}
         </div>
       </div>
+      {data.table && data.table.length > 0 && <TableView table={data.table} />}
       <div className="r-now-main">
         <div className="r-now-stage">
-          <Stage piece={data.stage} />
+          <Stage
+            piece={
+              data.reading
+                ? data.reading.defId
+                  ? { kind: "card", defId: data.reading.defId }
+                  : { kind: "location", name: data.reading.name, type: "" }
+                : data.stage
+            }
+          />
         </div>
-        <div className="r-now-scroll">
-          {data.test ? (
-            <TestSum test={data.test} diceOnStage={data.stage.kind === "dice"} />
-          ) : (
-            data.summary && <span className="r-now-summary">{data.summary}</span>
-          )}
-          {data.test && <TestBar test={data.test} />}
-          <Boosts boosts={data.boosts} />
-          {data.effects.length > 0 && (
-            <div className="r-now-effects">
-              {data.effects.map((line) => (
-                <div key={line}>{line}</div>
-              ))}
-            </div>
-          )}
-          {data.why && <div className="r-now-why">{data.why}</div>}
-          {data.hint && <div className="r-now-hint">{data.hint}</div>}
-          {/* Last: it's there to refer to, and the card on stage shows it too. */}
-          {data.test && data.summary && <div className="r-now-text">{data.summary}</div>}
-        </div>
+        {data.reading ? (
+          <div className="r-now-scroll">
+            <ReadingView reading={data.reading} />
+          </div>
+        ) : (
+          <div className="r-now-scroll">
+            {data.test ? (
+              <TestSum test={data.test} diceOnStage={data.stage.kind === "dice"} />
+            ) : (
+              data.summary && <span className="r-now-summary">{data.summary}</span>
+            )}
+            {data.test && <TestBar test={data.test} />}
+            <Boosts boosts={data.boosts} />
+            {data.effects.length > 0 && (
+              <div className="r-now-effects">
+                {data.effects.map((line) => (
+                  <div key={line}>{line}</div>
+                ))}
+              </div>
+            )}
+            {data.why && <div className="r-now-why">{data.why}</div>}
+            {data.hint && <div className="r-now-hint">{data.hint}</div>}
+            {/* Last: it's there to refer to, and the card on stage shows it too. */}
+            {data.test && data.summary && <div className="r-now-text">{data.summary}</div>}
+          </div>
+        )}
       </div>
       {data.buttons.length > 0 && (
         <div className="r-now-foot">

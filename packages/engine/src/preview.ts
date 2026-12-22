@@ -102,6 +102,21 @@ export function turnState(state: GameState, rogue: RogueId): TurnState {
   return active >= 0 && seat < active ? "done" : "waiting";
 }
 
+/**
+ * Whose turn comes when the acting rogue's ends: the first rogue after them in
+ * seat order still waiting to act. Null when no rogue is acting, or none is
+ * left to act this round.
+ */
+export function nextRogue(state: GameState): RogueId | null {
+  if (state.phase !== "turns" || state.activeRogue === null) return null;
+  const active = state.rogues.findIndex((r) => r.id === state.activeRogue);
+  for (let i = 1; i < state.rogues.length; i++) {
+    const rogue = state.rogues[(active + i) % state.rogues.length];
+    if (rogue && turnState(state, rogue.id) === "waiting") return rogue.id;
+  }
+  return null;
+}
+
 /** The injuries in front of a rogue (Sprained Ankle), in the order they came into play. */
 export function injuriesOf(state: GameState, rogue: RogueId): InPlayCard[] {
   return getRogue(state, rogue).inPlay.filter((card) => {

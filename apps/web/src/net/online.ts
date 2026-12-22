@@ -33,7 +33,15 @@ import {
   showGame,
   useGame,
 } from "../game/store.ts";
+import { useUi } from "../ui/store.ts";
 import { hostRoom, roomSocketUrl } from "./api.ts";
+import {
+  attentionArrived,
+  attentionOf,
+  clearAttention,
+  keepAttentionOf,
+  sameAttention,
+} from "./attention.ts";
 import { commandOutcome, matchesLog, type RoomLog } from "./sync.ts";
 
 export type Connection = "connecting" | "online" | "offline";
@@ -194,6 +202,13 @@ function receive(message: ServerMessage): void {
   switch (message.type) {
     case "presence":
       useOnline.setState({ players: message.players, me: message.you });
+      keepAttentionOf(message.players.map((p) => p.id));
+      // Someone may have just arrived, knowing nothing of what this player is on.
+      sentAttention = null;
+      sendAttention();
+      return;
+    case "attention":
+      attentionArrived(message.player, message.rogue, message.on);
       return;
     case "game":
       log = { epoch: message.epoch, setup: message.setup, commands: message.commands };
@@ -227,6 +242,34 @@ function receive(message: ServerMessage): void {
     }
   }
 }
+
+/** What this player last told the room they're on. */
+let sentAttention: ReturnType<typeof attentionOf> = null;
+
+/** Tells the room what this player is on now, if it changed: never on a timer, only on a change. */
+function sendAttention(): void {
+  if (socket?.readyState !== WebSocket.OPEN || useOnline.getState().connection !== "online") return;
+  const { state, seats } = useGame.getState();
+  const now = attentionOf(useUi.getState(), state, seats);
+  if (sameAttention(now, sentAttention)) return;
+  // Moving to another rogue, or to none: the one before is on nothing now.
+  if (sentAttention && sentAttention.rogue !== now?.rogue && sentAttention.on)
+    send({ type: "attention", rogue: sentAttention.rogue, on: null });
+  if (now) send({ type: "attention", rogue: now.rogue, on: now.on });
+  sentAttention = now;
+}
+
+useUi.subscribe((s, before) => {
+  if (
+    s.hover !== before.hover ||
+    s.menu !== before.menu ||
+    s.dragging?.uid !== before.dragging?.uid ||
+    s.cursor !== before.cursor ||
+    s.cursorVisible !== before.cursorVisible ||
+    s.shownRogue !== before.shownRogue
+  )
+    sendAttention();
+});
 
 function connect(): void {
   const { room } = useOnline.getState();
@@ -288,6 +331,8 @@ const link: GameLink = {
 export function joinOnline(room: RoomCode, held: Held | null = savedHeld(room)): void {
   disconnect();
   log = null;
+  sentAttention = null;
+  clearAttention();
   useOnline.setState({
     room,
     seats: held?.seats ?? [],
@@ -315,6 +360,8 @@ export async function hostOnline(rogues: readonly RogueId[]): Promise<RoomCode> 
 export function leaveOnline(): void {
   disconnect();
   log = null;
+  sentAttention = null;
+  clearAttention();
   useOnline.setState({
     room: null,
     seats: [],
