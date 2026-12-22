@@ -1799,9 +1799,11 @@ without touching layout or logic.
   `data-state`, `data-size`, …), so a state gets its look without a new
   class name. A card's state is `data-state` (`ready`, `waiting`,
   `blocked`) on the `r-card` that holds its face.
-- **The look** is `apps/web/src/styles/look.css`: it sets every token and how
-  each part looks. Colours, fonts, borders and shadows live there and nowhere
-  else, and a change to how the game looks is a change to that file.
+- **The look** is `apps/web/src/styles/look.css`: it sets every token, and
+  whatever of a part's look takes more than a token. A `base/` file may give a
+  part a token's colour, font, border or shadow where it lays the part out,
+  and never one of its own. So changing a colour everywhere is a change to
+  `look.css` alone; changing how one part looks can take both files.
 - **Every duration goes through the game speed.** A stylesheet never
   names a time: a transition or animation lasts a number of `--r-ms`, one
   millisecond of animation at the player's speed (`calc(200 * var(--r-ms))`),

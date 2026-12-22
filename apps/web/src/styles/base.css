@@ -1,6 +1,6 @@
 /*
- * Layout and structure. Uses only --r-* tokens for looks; look.css sets the
- * tokens and how each r-* part looks. State is carried by data-* attributes,
+ * Layout and structure, and what of a part's look is a --r-* token's. look.css
+ * sets the tokens, and gives a part whatever takes more than one. State is carried by data-* attributes,
  * so a look can be given to a state without new class names.
  */
 
