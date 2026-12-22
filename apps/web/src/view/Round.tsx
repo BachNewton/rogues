@@ -1,10 +1,10 @@
 /**
- * The round, across the top of the screen, in two rows. On top, who is
+ * The round, across the top of the screen, in two rows. On top, where the
+ * round is: its phases, joined into one track the width of the screen, left to
+ * right in the order they happen. The phase happening now is solid, and every
+ * one always says what it did, is doing or will do. Under them, who is
  * playing: every rogue's frame (`Party.tsx`), in seat order, and the Alarm at
- * the right. Under them, where the round is: its phases, joined into one track
- * the width of the screen, left to right in the order they happen. The phase
- * happening now is solid, and every one always says what it did, is doing or
- * will do.
+ * the right, each a box of its own with the map clear between them.
  *
  * A pure view: it draws only its props, which `roundData` derives from a
  * scene. The order of play and where it stands come from the engine
@@ -152,6 +152,11 @@ export function RoundView({
 }) {
   return (
     <section className="r-strip" aria-label="The party and the round">
+      <ol className="r-phases" data-motion={anchor.phases}>
+        {round.phases.map((phase) => (
+          <PhaseView key={phase.id} phase={phase} />
+        ))}
+      </ol>
       <div className="r-party">
         {touch && (
           <TouchMenu {...(onMenu ? { onMenu } : {})} {...(onLongPress ? { onLongPress } : {})} />
@@ -164,11 +169,6 @@ export function RoundView({
         ))}
         <AlarmView alarm={round.alarm} />
       </div>
-      <ol className="r-phases" data-motion={anchor.phases}>
-        {round.phases.map((phase) => (
-          <PhaseView key={phase.id} phase={phase} />
-        ))}
-      </ol>
     </section>
   );
 }

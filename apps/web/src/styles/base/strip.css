@@ -1,11 +1,10 @@
-/* The round, across the top: a frame per rogue with the Alarm, over the round's phases. */
+/* The round, across the top: its phases, over a frame per rogue with the Alarm. */
 
 /*
- * A bar the full width of the screen, of glass: the map fills the screen and
- * shows through it, frosted only a little, so the strip reads as laid over
- * the map. It has two rows: the party and the Alarm, and under them the
- * round's phases, left to right in the order they happen. It has one size
- * whatever the round holds.
+ * Two rows: the round's phases, a bar of glass the full width of the screen,
+ * left to right in the order they happen; and under it the party and the
+ * Alarm, each a box of glass of its own, with the map clear between them and
+ * in reach of the pointer. It has one size whatever the round holds.
  */
 .r-strip {
   z-index: 18;
@@ -14,19 +13,22 @@
   top: 0;
   height: var(--r-strip-h);
   box-sizing: border-box;
-  padding: 7px var(--r-edge) 6px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  background: var(--r-glass);
-  -webkit-backdrop-filter: var(--r-glass-blur);
-  backdrop-filter: var(--r-glass-blur);
-  border-bottom: var(--r-glass-edge);
+  gap: 8px;
   font-size: 12px;
+  pointer-events: none;
+}
+.r-phases,
+.r-strip-menu,
+.r-step-slot,
+.r-alarm {
+  pointer-events: auto;
 }
 .r-party {
   flex: 1 1 0;
   min-height: 0;
+  padding: 0 var(--r-edge);
   display: flex;
   gap: 6px;
 }
@@ -44,10 +46,10 @@
 }
 
 /*
- * A box of the top row: a rogue's frame, whose turn is a step of the round, or
+ * A box of the lower row: a rogue's frame, whose turn is a step of the round, or
  * the Alarm. Plain while its turn is to come, lit while it's happening,
- * quieter once it's done. It is glass too, a shade more than the bar it sits
- * on, so the map shows through the whole strip and it still reads as a box.
+ * quieter once it's done. It is glass over the map, dark enough to read on
+ * whatever room is behind it.
  */
 .r-step {
   box-sizing: border-box;
@@ -60,7 +62,9 @@
   gap: 3px;
   border: var(--r-panel-border);
   border-radius: var(--r-panel-radius);
-  background: color-mix(in srgb, var(--r-panel-bg) 42%, transparent);
+  background: color-mix(in srgb, var(--r-panel-bg) 72%, transparent);
+  -webkit-backdrop-filter: var(--r-glass-blur);
+  backdrop-filter: var(--r-glass-blur);
   color: var(--r-muted);
   text-align: left;
   transition:
@@ -68,13 +72,13 @@
     border-color calc(200 * var(--r-ms)) ease;
 }
 .r-step[data-step="now"] {
-  background: color-mix(in srgb, var(--r-hover) 62%, transparent);
+  background: color-mix(in srgb, var(--r-hover) 82%, transparent);
   border-color: var(--r-fg);
   box-shadow: 0 0 0 1px var(--r-fg);
   color: var(--r-fg);
 }
 .r-step[data-step="done"] {
-  background: color-mix(in srgb, var(--r-bg) 28%, transparent);
+  background: color-mix(in srgb, var(--r-bg) 66%, transparent);
 }
 .r-step-name {
   font-weight: 600;
@@ -95,7 +99,7 @@
 .r-step-slot {
   position: relative;
   flex: 0 1 auto;
-  width: 250px;
+  width: 200px;
   min-width: 150px;
   display: flex;
 }
@@ -141,6 +145,7 @@
 }
 .r-frame-head {
   height: 20px;
+  gap: 5px;
   color: var(--r-fg);
 }
 .r-frame-head .r-rogue-name {
@@ -165,6 +170,17 @@
   font-size: 10.5px;
   font-weight: 700;
   line-height: 16px;
+}
+/* A friend's name gives way first when its row is crowded: it is on the rogue's card. */
+.r-frame-player {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11.5px;
+}
+.r-frame-head > :not(.r-frame-player) {
+  flex: none;
 }
 .r-frame-players {
   display: inline-flex;
@@ -237,7 +253,7 @@
   box-shadow: none;
 }
 .r-frame-turn {
-  margin-left: auto;
+  flex: none;
 }
 .r-frame-turn > span {
   display: inline-flex;
@@ -251,13 +267,6 @@
 }
 .r-frame-turn > .r-frame-done {
   font-size: 14px;
-  color: var(--r-muted);
-}
-/* The opening hands: whether this rogue is still choosing cards to replace, or has settled their hand. */
-.r-frame-turn > .r-frame-opening {
-  font-weight: 600;
-}
-.r-frame-turn > .r-frame-opening[data-opening="ready"] {
   color: var(--r-muted);
 }
 .r-frame[data-low="true"] .r-frame-heart {
@@ -282,9 +291,9 @@
   background: var(--r-pip-held);
 }
 
-/* The Alarm, as wide as the "now" column under it, its meter across its whole width with the levels that set something off marked. */
+/* The Alarm, at the right, just wide enough for its levels to be counted, with the ones that set something off marked. */
 .r-alarm {
-  flex: 0 0 var(--r-now-w);
+  flex: 0 0 260px;
   margin-left: auto;
   gap: 7px;
 }
@@ -349,14 +358,16 @@
  */
 .r-phases {
   flex: none;
-  height: 28px;
+  height: 33px;
+  box-sizing: border-box;
   margin: 0;
   padding: 0;
   display: flex;
   list-style: none;
-  border: var(--r-panel-border);
-  border-radius: var(--r-panel-radius);
+  border-bottom: var(--r-glass-edge);
   background: color-mix(in srgb, var(--r-panel-bg) 60%, transparent);
+  -webkit-backdrop-filter: var(--r-glass-blur);
+  backdrop-filter: var(--r-glass-blur);
   overflow: hidden;
 }
 .r-phase {

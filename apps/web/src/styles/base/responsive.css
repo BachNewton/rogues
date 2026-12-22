@@ -29,10 +29,9 @@
     font-size: 18px;
   }
   .r-strip {
-    padding-top: 6px;
-    padding-bottom: 6px;
     overflow-x: auto;
     scrollbar-width: none;
+    pointer-events: auto;
   }
   .r-step-slot {
     flex: none;
@@ -92,10 +91,9 @@
     gap: 6px;
   }
   .r-strip {
-    padding-top: 5px;
-    padding-bottom: 5px;
     overflow-x: auto;
     scrollbar-width: none;
+    pointer-events: auto;
   }
   .r-phase {
     flex: none;

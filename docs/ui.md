@@ -144,7 +144,7 @@ nothing moves when something appears, goes or changes.
 
 | Element | Landscape | Portrait |
 |---|---|---|
-| The round: a frame per rogue and the Alarm, over the round's phases | A strip across the top, the full width, 98px tall | The same, scrolling sideways |
+| The round: its phases, over a frame per rogue and the Alarm | A strip across the top, 90px tall: the phases the full width, and under them a box each for the rogues (200px wide) and the Alarm (260px) | The same, scrolling sideways |
 | A rogue's menu: switching to them, finding them on the map | Under the strip, from their frame's left edge, inside the map's free area | A sheet from the bottom |
 | A details card (while a thing is hovered, focused or under the cursor) | Beside the thing, inside the map's free area | The same |
 | The "now" box | Right, just above the band, with the column under the strip to itself: 384 × 360px | The same, a little smaller |
@@ -159,8 +159,8 @@ nothing moves when something appears, goes or changes.
 | Title screen (no game on screen) | Centre, alone | Centre, alone |
 
 **The map's free area** is what the HUD leaves clear: under the strip, left of
-the "now" column and above the band (880 × 444px in a 1280 × 720 window, 1520
-× 764px at 1920 × 1080). The open log or
+the "now" column and above the band (880 × 452px in a 1280 × 720 window, 1520
+× 772px at 1920 × 1080). The open log or
 objectives lie over its left side and take nothing from it. The map fills the whole screen, behind the HUD, but
 it's the free area that it is centred in:
 fitting the map when a game first shows, Show on map and the map cursor all put
@@ -170,25 +170,20 @@ card's menu is centred in it, and a details card stays within it. The
 camera asks the page where the strip, the column and the band are
 (`ui/freeArea.ts`), so their sizes are set in one place.
 
-**The map is the whole screen, and the HUD lies over it.** The strip and the
-band are glass, the strip's steps included: the map goes on under them, edge
-to edge, and shows through clearly. The frost is very slight, a light blur and a faint darkening, there
+**The map is the whole screen, and the HUD lies over it.** The strip's
+phases and the band are glass, and so is each rogue's frame and the Alarm: the
+map goes on under them, edge to edge, and shows through. Between the frames
+and the Alarm there is nothing but the map, in reach of the pointer. The frost is very slight, a light blur and a faint darkening, there
 only to give the text over it a little contrast. A room dragged under the
 band is still there, plain to see behind the cards. The "now" box and the open log or objectives are solid
 panels on the map, since they are read closely. Nothing in the HUD is drawn again while the map moves: the
 browser only composites the map under the glass.
 
-**The round strip** (`view/Round.tsx`) says two things, a row each: who is
-playing, and where the round is.
+**The round strip** (`view/Round.tsx`) says two things, a row each: where the
+round is, and who is playing.
 
-The top row is the party: a frame per rogue, in seat order (see
-[Rogues on screen](#rogues-on-screen)), and at the right, as wide as the "now"
-column under it, the **Alarm**: its level, the next level that sets something
-off ("Next at 10"), and its meter across the whole box with those levels
-marked. It rises every round, so it counts the rounds too.
-
-The bottom row is the round's phases, joined into one track the width of the
-screen, left to right in the order they happen, so what comes next is always to
+The top row is the round's phases, joined into one track across the very top
+of the screen, left to right in the order they happen, so what comes next is always to
 the right:
 
 - **Refresh**; in round 1 **Opening hands**, which takes its place (see
@@ -208,8 +203,15 @@ sentence. The order of play, what to expect and why nothing happens come from
 the engine (`roundProgress`, `turnState`, `roundOutlook`); what a phase did is
 read back from the log (`roundPhases` in `game/round.ts`). Phases have set
 widths, each suited to the longest thing it says, so nothing moves as their
-words change; with four rogues the frames narrow, the health bar giving way
-first.
+words change.
+
+Under the phases is the party: a frame per rogue from the left, in seat order
+(see [Rogues on screen](#rogues-on-screen)), and at the right the **Alarm**:
+its level, the next level that sets something off ("Next at 10"), and its meter
+across the whole box with those levels marked. It rises every round, so it
+counts the rounds too. Each is a box of its own, no wider than what it holds
+needs, and the map is clear between them: the fewer rogues, the more
+of it shows.
 
 **The band** (`view/Band.tsx`) holds one rogue's things, the rogue on screen's,
 left to right: their discard pile; their cards in play; their plate; their
@@ -957,9 +959,8 @@ holds that rogue, and the first turn begins when all are.
   the engine's line on where the others went ("The cards given up are
   somewhere in the deck's 25 cards."). **Continue** moves on. A hand that was
   kept has no such step.
-- **Each rogue's frame says where they are**: **Choosing** until their hand is
-  settled, then **Ready**. The strip's phase counts those still choosing ("1
-  choosing"), and once all are ready says how it went ("2 cards replaced",
+- **The strip's phase counts** those still choosing
+  ("1 choosing"), and once all are ready says how it went ("2 cards replaced",
   "Hands kept").
 - **A player who holds several rogues** settles them one at a time. The box
   names the others still to do ("Lydia is still choosing"), which brings that
@@ -967,7 +968,7 @@ holds that rogue, and the first turn begins when all are.
 - **A player whose rogues are all ready**, or who is watching, sees who the
   game is waiting for ("Waiting for Lydia", "The first turn begins once every
   hand is settled."). Another player's replacement is no step on this screen:
-  their frame turns to Ready and the log says how many cards they replaced,
+  the strip's count goes down and the log says how many cards they replaced,
   never which.
 
 ### The rules' own steps
@@ -1384,7 +1385,7 @@ thumbnail's size (`RogueToken`).
 
 Every rogue has a frame, the way a video game shows its party members:
 everyone's key numbers at a glance, and the rest one press away, in their
-menu. The frames are the round strip's top row, in seat order,
+menu. The frames are in the round strip, under its phases, in seat order,
 so the strip shows the party and whose turn it is in
 one place. Every rogue's frame is the same, the rogue on screen's included.
 The strip never reorders, whatever order the rogues act in, and a rogue who
@@ -1399,17 +1400,19 @@ Each frame (`view/Party.tsx`) shows:
   too. On a seat nobody holds, **No player**, in the danger colour: no one can
   act for that rogue until someone takes the seat. A player alone in a game,
   holding every rogue, sees none of these: there is nothing to tell apart;
-- status marks at the right: hidden (an eye struck through), each injury in
+- status marks after them, toward the right: hidden (an eye struck through), each injury in
   play (a bandage in the danger colour, which shows that injury's card when
   hovered: Sprained Ankle),
   and Barlo travelling with them;
+- where their turn stands, right-aligned on the same row as their name: the
+  rogue acting now has the lit frame, with a pip per action left; a rogue whose
+  turn is done this round has a quieter frame and a tick; one still to act is
+  plain. A rogue who held their turn is still to act, so their frame is plain
+  too, with an hourglass. The engine says where each rogue stands
+  (`turnState`);
 - a heart and a bar with a segment per point of health, then the health as a
   number; at 2 or less, both turn the danger colour;
-- their gear;
-- where their turn stands, as any step of the round does: the rogue acting now
-  has the lit frame, with a pip per action left; a rogue whose turn is done this
-  round has a quieter frame and a tick; one still to act is plain. A rogue who
-  held their turn is still to act, so their frame is plain too, with an hourglass. The engine says where each rogue stands (`turnState`).
+- their gear.
 
 A dead rogue's frame shows a skull and "Dead" in place of health and gear, an
 escaped rogue's the exit mark and "Escaped".

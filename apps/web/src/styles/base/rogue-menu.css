@@ -9,7 +9,7 @@
  */
 .r-rogue-menu {
   z-index: 17;
-  top: calc(100% + 50px);
+  top: calc(100% + 10px);
   max-height: calc(100vh - var(--r-strip-h) - var(--r-band) - 20px);
 }
 /* A rogue's four stats, each its icon over its name and a pip per point: read at a glance. */

@@ -163,7 +163,7 @@ function describe(m: PartyMember): string {
   if (m.status === "dead") bits.push("dead");
   else if (m.status === "escaped") bits.push("escaped");
   else {
-    if (m.opening) bits.push(OPENING[m.opening].said);
+    if (m.opening) bits.push(OPENING[m.opening]);
     else if (m.turn === "offered" || m.turn === "acting") {
       bits.push(`acting, ${actionWords(m)}`);
     } else if (m.turn === "held") bits.push(HELD.said);
@@ -211,10 +211,10 @@ export function VitalsView({
     </>
   );
 }
-/** What a frame says of a rogue's opening hand: on the frame, and in full. */
+/** What a rogue's card says of their opening hand. */
 const OPENING = {
-  choosing: { label: "Choosing", said: "choosing cards to replace" },
-  ready: { label: "Ready", said: "opening hand settled" },
+  choosing: "choosing cards to replace",
+  ready: "opening hand settled",
 } as const;
 
 /** What a frame's hourglass means, for a rogue who has held their turn: on their card, and in full. */
@@ -229,7 +229,7 @@ export function turnWords(
 ): { glyph: GlyphName; text: string } | null {
   if (m.turn === "out") return null;
   if (m.opening) {
-    const { said } = OPENING[m.opening];
+    const said = OPENING[m.opening];
     return { glyph: "round", text: said.charAt(0).toUpperCase() + said.slice(1) };
   }
   switch (m.turn) {
@@ -345,7 +345,7 @@ export function FrameView({
         {m.you && <span className="r-frame-you">You</span>}
         {m.players.length > 0 &&
           (m.players.length === 1 && names.length <= NAMES_FIT ? (
-            <span className="r-frame-players">{names}</span>
+            <span className="r-frame-player">{names}</span>
           ) : (
             <span className="r-frame-players">
               <Glyph name="player" />
@@ -354,22 +354,7 @@ export function FrameView({
           ))}
         {m.vacant && <span className="r-frame-open">No player</span>}
         <span className="r-frame-marks">{!out && <Marks m={m} />}</span>
-      </span>
-      <span className="r-frame-foot">
-        {out ? (
-          <span className="r-frame-out">
-            <Glyph name={m.status === "dead" ? "dead" : "escaped"} />
-            {m.status === "dead" ? "Dead" : "Escaped"}
-          </span>
-        ) : (
-          <VitalsView m={m} who={m.id} />
-        )}
         <span className="r-frame-turn">
-          {m.opening && (
-            <span className="r-frame-opening" data-opening={m.opening}>
-              {OPENING[m.opening].label}
-            </span>
-          )}
           {(m.turn === "offered" || m.turn === "acting") && (
             <span className="r-frame-pips" data-motion={anchor.actions(m.id)}>
               <ActionPips className="r-frame-pip" left={m.actionsLeft} held={m.held.actions} />
@@ -386,6 +371,16 @@ export function FrameView({
             </span>
           )}
         </span>
+      </span>
+      <span className="r-frame-foot">
+        {out ? (
+          <span className="r-frame-out">
+            <Glyph name={m.status === "dead" ? "dead" : "escaped"} />
+            {m.status === "dead" ? "Dead" : "Escaped"}
+          </span>
+        ) : (
+          <VitalsView m={m} who={m.id} />
+        )}
       </span>
     </button>
   );
