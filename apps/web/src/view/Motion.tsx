@@ -834,6 +834,17 @@ function playOutcome(p: Played): void {
   }
 }
 
+/** A room's locks changing: the marks swell and settle, or the padlock once none are left. */
+function playLocks(m: Extract<Motion, { kind: "locks" }>, p: Played): void {
+  const is = firstOf(p.after, m.locks);
+  if (!is) return;
+  animate(
+    is.el.querySelector("[data-locks]") ?? is.el,
+    [{ transform: "scale(1.5)" }, { transform: "none" }],
+    { duration: scaled(MOTION_MS.locks), easing: "ease-out" },
+  );
+}
+
 /** The parts of a tally that can change: each mark of a row, and a number. */
 const TALLY_PARTS = "[data-on], [data-held], b";
 
@@ -959,6 +970,9 @@ function playMotion(m: Motion, p: Played): void {
       return;
     case "shuffle":
       playShuffle(m, p);
+      return;
+    case "locks":
+      playLocks(m, p);
       return;
     case "dice":
       playDice(p);

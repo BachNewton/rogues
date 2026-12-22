@@ -468,8 +468,7 @@ export function Room({
           aria-hidden="true"
         >
           {room.locks > 0 && (
-            // Keyed by the count, so a change of locks shows where it happens.
-            <span key={room.locks} className="r-locks">
+            <span className="r-locks" data-locks="">
               {Array.from({ length: Math.min(room.locks, LOCKS_SHOWN) }, (_, n) => n).map((i) => (
                 <span key={i} className="r-lock" />
               ))}

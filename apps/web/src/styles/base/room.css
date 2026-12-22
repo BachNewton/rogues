@@ -238,8 +238,6 @@
   gap: 3px;
   /* Filled from the padlock outwards. */
   direction: rtl;
-  /* Remounted when the count changes, so a lock removed or added shows in place. */
-  animation: r-pop calc(450 * var(--r-ms)) ease-out;
 }
 .r-locks-more {
   grid-column: 1 / -1;

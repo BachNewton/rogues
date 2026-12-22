@@ -32,11 +32,6 @@
     background: var(--r-selected);
   }
 }
-@keyframes r-pop {
-  from {
-    transform: scale(1.5);
-  }
-}
 @keyframes r-nudge {
   50% {
     transform: scale(0.94);
