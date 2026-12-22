@@ -24,7 +24,7 @@ import {
   type Uid,
 } from "@rogues/engine";
 import { attackOn } from "../game/attack.ts";
-import { counted, location, roomPointedAt, shownSide } from "../game/describe.ts";
+import { counted, location, roguesToMove, roomPointedAt, shownSide } from "../game/describe.ts";
 import { heldOf } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { oddsOf } from "../game/odds.ts";
@@ -300,7 +300,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
 /** The other players on this room, or on an enemy in it, in seat order. */
 function watchersOf({ state, attention }: Scene, cell: CellId): RoomData["watchers"] {
   if (!attention) return [];
-  const on = state.pending?.players ?? (state.activeRogue ? [state.activeRogue] : []);
+  const on = roguesToMove(state);
   return state.rogues.flatMap((r) => {
     const target = attention[r.id]?.on.target;
     if (!target || roomPointedAt(state, target) !== cell) return [];

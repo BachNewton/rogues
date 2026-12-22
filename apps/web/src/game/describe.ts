@@ -9,6 +9,7 @@ import {
   getRogueDef,
   type LocationDef,
   type LocationState,
+  type RogueId,
   type RogueState,
   type TestTerm,
   type Uid,
@@ -96,9 +97,23 @@ export function percent(chance: number): string {
   return `${Math.round(chance * 100)}%`;
 }
 
+/** Whose move it is: whoever is being asked, their own turn's action included, else whoever's turn it is. */
+export function roguesToMove(state: GameState): readonly RogueId[] {
+  return state.pending?.players ?? (state.activeRogue ? [state.activeRogue] : []);
+}
+
+/**
+ * Whom a window, a test or a choice asks. Not the rogue who has a turn to
+ * take, nor those settling their opening hands, which everyone does at once.
+ */
+export function roguesAsked(state: GameState): readonly RogueId[] {
+  const prompt = state.pending;
+  return !prompt || prompt.kind === "action" || prompt.kind === "mulligan" ? [] : prompt.players;
+}
+
 /** The rogue the screen is about: whoever is being asked, else whoever's turn it is. */
 export function focusRogue(state: GameState): RogueState | null {
-  const id = state.pending?.players[0] ?? state.activeRogue;
+  const [id] = roguesToMove(state);
   return id ? (state.rogues.find((r) => r.id === id) ?? null) : null;
 }
 

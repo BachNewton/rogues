@@ -15,6 +15,7 @@ import {
   type TurnState,
   turnState,
 } from "@rogues/engine";
+import { roguesAsked } from "../game/describe.ts";
 import { type HeldTally, heldOf, heldWords, markAt } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { detailsKey } from "./detailsKey.ts";
@@ -95,7 +96,7 @@ export function partyData(scene: Scene, viewed: RogueId | null): PartyMember[] {
   const { state } = scene;
   const settled = settledHands(state);
   const next = nextRogue(state);
-  const prompt = state.pending;
+  const asked = roguesAsked(state);
   return state.rogues.map((r) => ({
     ...rogueBadge(r),
     status: r.status,
@@ -118,12 +119,8 @@ export function partyData(scene: Scene, viewed: RogueId | null): PartyMember[] {
     ...seatOf(scene, r.id),
     open: scene.ui.menu?.kind === "rogue" && scene.ui.menu.rogue === r.id,
     upNext: r.id === next,
-    asked:
-      prompt !== null &&
-      prompt.kind !== "action" &&
-      prompt.kind !== "mulligan" &&
-      prompt.players.includes(r.id) &&
-      state.activeRogue !== r.id,
+    // The acting rogue's frame is lit already.
+    asked: asked.includes(r.id) && state.activeRogue !== r.id,
   }));
 }
 

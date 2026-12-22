@@ -13,7 +13,7 @@
  */
 import { enemyVitals, getCardDef, getRogueDef, type RogueId } from "@rogues/engine";
 import cardBackUrl from "../assets/branding/card-back.svg";
-import { shownSide } from "../game/describe.ts";
+import { roguesAsked, roguesToMove, shownSide } from "../game/describe.ts";
 import {
   type HeldItem,
   type HeldTally,
@@ -95,8 +95,7 @@ export function tableRogues(scene: Scene): RogueId[] {
   const tested = scene.step?.events.findLast(
     (e) => e.type === "rolled" || e.type === "testResolved",
   );
-  const acting = tested && "test" in tested ? tested.test.rogue : state.activeRogue;
-  const on = prompt ? prompt.players : acting ? [acting] : [];
+  const on = !prompt && tested && "test" in tested ? [tested.test.rogue] : roguesToMove(state);
   return state.rogues
     .filter((r) => on.includes(r.id) && !seats.includes(r.id) && r.status === "active")
     .map((r) => r.id);
@@ -104,7 +103,7 @@ export function tableRogues(scene: Scene): RogueId[] {
 
 export function tableData(scene: Scene): TableSeat[] {
   const { state } = scene;
-  const prompt = state.pending;
+  const asked = roguesAsked(state);
   return tableRogues(scene).map((id) => {
     const r = state.rogues.find((x) => x.id === id);
     if (!r) throw new Error(`No rogue ${id}`);
@@ -128,7 +127,7 @@ export function tableData(scene: Scene): TableSeat[] {
       : [];
     return {
       who: rogueBadge(r),
-      asked: prompt !== null && prompt.kind !== "action" && prompt.players.includes(id),
+      asked: asked.includes(id),
       gear: r.gear,
       held: heldOf(scene.held, id),
       actionsLeft: state.activeRogue === id ? r.actionsLeft : null,
