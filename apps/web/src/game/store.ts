@@ -212,12 +212,13 @@ function backedOut(game: Game): HeldCosts | null {
 }
 
 /**
- * Shows the game as it stands, with nothing new played back. What this player
+ * Shows the game as it stands, with nothing new played back. `lastResult` is a
+ * result to keep on screen with it, if there is one. What this player
  * has yet to see comes first, as far as it happened in `game` too: when someone
  * backs out or undoes, or the room fills in what a lost connection missed, only
  * what `game` no longer has goes. A debug change shows at once.
  */
-function showNow(game: Game, lastResult: LastResult | null): void {
+export function showGame(game: Game, lastResult: LastResult | null): void {
   const { game: was } = useGame.getState();
   const back = backedOut(game);
   const shared = was === game ? 0 : sharedCommands(was, game);
@@ -245,7 +246,7 @@ function sharedCommands(a: Game, b: Game): number {
  * stands. They join the end of the queue, so nothing already waiting is
  * skipped.
  */
-function showPlayed(game: Game, from: number): void {
+export function showCommand(game: Game, from: number): void {
   const seats = link.seats(game.state);
   const { steps: played, lastResult } = playback(game, from);
   const steps = played.flatMap(({ state, events }): Queued[] =>
@@ -293,7 +294,7 @@ export const useGame = create<GameStore>((set, get) => {
     if (count <= 0 || count > game.commands.length) return;
     const kept = Game.replay(game.setup, game.commands.slice(0, -count));
     link.undone(kept, game.commands.length);
-    showNow(kept, null);
+    showGame(kept, null);
   };
   // Stands in until a room's game arrives; the title screen shows none of it.
   const initial = new Game(freshSetup(allRogueDefs().map((r) => r.id)));
@@ -313,7 +314,7 @@ export const useGame = create<GameStore>((set, get) => {
         game.record = true;
         game.choose(option.player, option.id, cards);
         link.sent(game, game.commands.at(-1) as Command);
-        showPlayed(game, from);
+        showCommand(game, from);
       } catch (e) {
         set({ error: e instanceof Error ? e.message : String(e) });
       }
@@ -324,7 +325,7 @@ export const useGame = create<GameStore>((set, get) => {
       try {
         game.debug(change);
         link.sent(game, game.commands.at(-1) as Command);
-        showNow(game, get().lastResult);
+        showGame(game, get().lastResult);
       } catch (e) {
         set({ error: e instanceof Error ? e.message : String(e) });
       }
@@ -371,13 +372,13 @@ export const useGame = create<GameStore>((set, get) => {
       if (!link.ready()) return;
       const fresh = new Game(freshSetup(get().game.setup.rogues, seed));
       link.replaced(fresh, get().game.commands.length);
-      showNow(fresh, null);
+      showGame(fresh, null);
     },
     loadReplay(replay) {
       link.leave();
       link = DETACHED;
       const { game, applied, divergence } = rebuildGame(replay);
-      showNow(game, null);
+      showGame(game, null);
       set({ source: "replay" });
       return { applied, divergence };
     },
@@ -386,20 +387,3 @@ export const useGame = create<GameStore>((set, get) => {
     },
   };
 });
-
-/**
- * Shows a game the link brought in from the room, at once, as it stands.
- * `lastResult` is a result to keep on screen with it, if there is one.
- */
-export function showGame(game: Game, lastResult: LastResult | null): void {
-  showNow(game, lastResult);
-}
-
-/**
- * Shows what a command from the room just did to `game`, whose log had `from`
- * events before it: the steps the rules played, then the game as it stands,
- * behind whatever this player has yet to see.
- */
-export function showCommand(game: Game, from: number): void {
-  showPlayed(game, from);
-}
