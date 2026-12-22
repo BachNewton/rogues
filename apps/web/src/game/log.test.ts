@@ -30,6 +30,20 @@ function log(name: string) {
 }
 
 describe("the log", () => {
+  it("says when a move is free and when a room can't be left, and nothing when either ends", () => {
+    const lines = log("for-now")
+      .read("Round 1")
+      .flatMap((s) => s.lines);
+    const first = lines.findIndex((l) => l.startsWith("1 lock removed"));
+    expect(lines.slice(first).filter((l) => !/Revealed|drew|gear/.test(l))).toEqual([
+      "1 lock removed at Barlo's Cell",
+      "Lydia's next move this turn costs no action",
+      "Lydia moved from Empty Hall to Barlo's Cell",
+      "Lydia played Lure",
+      "Lure keeps Lydia and enemies in Barlo's Cell",
+    ]);
+  });
+
   it("starts with the hands dealt, then round 1: the opening hands settled and the first rogue's turn, empty until they act", () => {
     const { rounds, read } = log("start");
     expect(rounds.map((r) => r.title)).toEqual(["Setup", "Round 1"]);

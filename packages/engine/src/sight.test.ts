@@ -32,7 +32,7 @@ describe("enemySight", () => {
     const here = [spawn(game, "imperial-guard", "B1"), spawn(game, "imperial-official", "B1")];
     const near = spawn(game, "imperial-guard", "B2");
     game.debug({ op: "forceDice", values: [6, 6] });
-    game.choose("spider", "hide");
+    game.choose("spider", "sneak");
     roll(game);
     for (const enemy of here) {
       expect(enemySight(game.state, enemy)).toEqual({ here: ["lydia"], near: [] });

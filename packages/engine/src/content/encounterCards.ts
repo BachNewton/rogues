@@ -201,7 +201,7 @@ const DANGERS: DangerDef[] = [
     id: "sprained-ankle",
     name: "Sprained Ankle",
     subtype: "Injury",
-    text: "Injury — Put Sprained Ankle into play. Moving costs you 2 actions. At the end of your turn, if you haven't moved, test 10 Might. If you succeed, discard Sprained Ankle.",
+    text: "Injury — Put Sprained Ankle into play. Moving costs you 2 actions. At the end of your turn, test 10 Might if you moved this turn, or 8 Might if you didn't. If you succeed, discard Sprained Ankle.",
     *resolve({ state, rogue, uid }) {
       moveCard(state, uid, inPlayOf(rogue.id));
       return "keep";
@@ -209,10 +209,9 @@ const DANGERS: DangerDef[] = [
     injury: {
       moveCost: 2,
       *endOfTurn({ state, rogue, uid }) {
-        if (rogue.movedThisTurn) return;
         const result = yield* skillTest(state, rogue, {
           stat: "might",
-          target: 10,
+          target: rogue.movedThisTurn ? 10 : 8,
           label: "Sprained Ankle",
         });
         if (result.success) discardFromPlay(state, rogue, uid);

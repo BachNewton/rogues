@@ -205,7 +205,7 @@ describe("a finished test's result", () => {
 describe("a result held before the game moves on", () => {
   it("is shown with what the roll did and Done, whatever comes next", () => {
     for (const [name, outcome, kicker, effect] of [
-      ["step-result-before-choice", "Success", "Spycraft", /hidden/],
+      ["step-result-before-choice", "Success", "Holding Cells", /^$/],
       ["step-result-killed", "Failure", "Attack Varick, the Prison Warden", /damage/],
       ["step-result-injury", "Success", "Sprained Ankle", /^$/],
     ] as const) {
@@ -222,8 +222,8 @@ describe("a result held before the game moves on", () => {
   });
 
   it("gives way to the choice that follows, with no trace of the result", () => {
-    const { data } = box("choice-after-result");
-    expect(data).toMatchObject({ showing: "choice", title: "Remove two locks where?" });
+    const { data } = box("choice-deck");
+    expect(data).toMatchObject({ showing: "choice", title: "Your end of the deal" });
   });
 
   it("isn't shown again by the encounter it belongs to, which says what came of it", () => {
@@ -453,7 +453,7 @@ describe("backing out of an action still being built up to", () => {
   });
 
   it("isn't offered on a choice that something revealed, or the rules, led to", () => {
-    for (const name of ["choice-one-card", "choice-deck", "choice-after-result"]) {
+    for (const name of ["choice-one-card", "choice-deck"]) {
       expect(
         box(name).data.buttons.filter((b) => b.kind === "back"),
         name,
@@ -473,7 +473,7 @@ describe("backing out of an action still being built up to", () => {
     expect(data.stage).toMatchObject({ kind: "card", held: true });
     expect(html).toContain('<span class="r-held">Held</span>');
     expect(box("test-boosted").data.boosts).toMatchObject([{ held: true }]);
-    expect(box("falo-used").data.boosts).toMatchObject([{ held: true, art: "spycraft" }]);
+    expect(box("falo-used").data.boosts).toMatchObject([{ held: true, art: "lure" }]);
     expect(box("success").html).not.toContain("r-held");
   });
 

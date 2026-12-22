@@ -98,7 +98,7 @@ in seat order. That rogue either takes it or **holds** it:
   round, who hasn't taken their turn this round. They may hold it too, and so it
   goes round until someone takes it.
 - **Doing anything takes the turn**: an action, a play or an ability that costs
-  no action (Quick, Stolen Uniform, Barlo), or ending the turn. From then on it
+  no action (Quick, Silent Boots, Barlo), or ending the turn. From then on it
   can't be held, and the rogue finishes it before anyone else acts.
 - **When a turn ends**, the next rogue after that one who hasn't taken theirs is
   offered the turn, rogues who held included. They may hold again: there is no
@@ -114,16 +114,16 @@ theirs.
 
 ## Actions
 
-Each costs one of the turn's four actions, unless a card says otherwise (Sprained
-Ankle makes Move cost 2). You can't take an action you don't have enough actions
+Each costs one of the turn's four actions, unless something says otherwise
+(Sprained Ankle makes Move cost 2, and Lydia's ability makes one free). You can't take an action you don't have enough actions
 left to pay for.
 
 | Action | Effect |
 |---|---|
-| **Move** | Move to an adjacent location. You can't move into or out of a location that has locks on it. |
+| **Move** | Move to an adjacent location. You can't move into or out of a location that has locks on it, or out of one something keeps you in (see [Leaving a location](#leaving-a-location)). |
 | **Pick lock** | Dexterity test against the Defense of your location or an adjacent one. Success removes a lock. |
 | **Attack** | Might test against the Defense of an enemy at your location. Success deals 1 damage. |
-| **Hide** | Agility test against the highest Awareness among enemies at your location and connected locations. Only available when such an enemy exists. Success makes you hidden. |
+| **Sneak** | Agility test against the highest Awareness among enemies at your location and connected locations. Only available when such an enemy exists. Success makes you **Hidden**. |
 | **Play an Action event** | Play an event card marked **Action**. |
 | **Play an item** | Put an item card into play. |
 | **Activate an item** | Use an item ability that says "as an action". |
@@ -137,6 +137,8 @@ Location cards can also grant actions ("As an action, …").
 - **Action** events are played as one of your four actions.
 - **Fast** events cost no action. Each says when it can be played ("Play when you
   attempt to pick a lock", "Play when a Rogue draws an encounter card", …).
+- **Ranged** attacks can be made against enemies at connected locations as well as
+  your own.
 - **Items** stay in play. A number in an item's bottom-right corner is its
   **uses** (also called charges); spending the last one uses it up. An item that
   **exhausts** can't be used again until the next Refresh.
@@ -165,7 +167,7 @@ first is still being built up to, and the rogue may back out of it.
 - **What it covers:** on their own turn, whatever follows the rogue's own choice:
   which room ("Pick a lock where?"), which enemy, which stat (Barlo's Cell), whom
   (First Aid), which cards of a pile (Cool Head), and the test waiting for its
-  roll. It covers the basic actions (Attack, Pick a lock, Hide), an item's
+  roll. It covers the basic actions (Attack, Pick a lock, Sneak), an item's
   ability, an Action card and a location's action alike.
 - **Backing out goes all the way back**, from any of its questions: to the moment
   before the rogue chose the action, with everything it cost given back.
@@ -178,19 +180,37 @@ first is still being built up to, and the rogue may back out of it.
   Holding Cells, once its deal succeeded), and anything outside their turn. Once
   another rogue has answered something since, it is final too: nobody takes back
   what someone else has done.
-- Silent Boots' test is chosen after a move, so backing out of it returns to
-  the moment after the move: the move stands, and the rogue can carry on
-  without hiding.
 
-## Hiding
+## Sneaking and being Hidden
 
-A hidden rogue is ignored by enemies. You stop being hidden at the start of the
-next round, or after you move or attack. A card that says you are
-automatically hidden makes you hidden with no test.
+**Sneak** is the action: the roll to become hidden. **Hidden** is the state a
+success leaves you in. A card that says "Sneak" makes that same roll, against
+the same Awareness; one that says you become Hidden asks for no roll.
+
+- A hidden rogue is ignored by enemies.
+- You stop being hidden at the start of the next round, or after you move or
+  attack. An attack that says it does not reveal you leaves you hidden.
+- **Unseen** is wider: you are Unseen when you are hidden, or when no enemy is at
+  your location or a connected one. A card that works "only when Unseen" can't be
+  played or used otherwise.
+
+## Leaving a location
+
+Locks keep rogues in and out, not enemies. Two things keep a piece where it is
+even with every lock gone:
+
+- **Varick's pin:** a rogue at his location who isn't hidden can't move away, or
+  pick locks.
+- **Lure:** the rogue who played it, and every enemy at the location, can't leave
+  it until the round ends.
+
+A piece that can't leave isn't moved by anything: not by its own Move, not by a
+card (Quick), not by the threat phase, and not by a location that calls enemies
+to it. It can still be defeated or discarded.
 
 ## Enemies
 
-Enemy cards show **Defense** (attack target), **Awareness** (hide target),
+Enemy cards show **Defense** (attack target), **Awareness** (Sneak target),
 **damage** (diamond) and **health** (shield).
 
 - An enemy drawn from the encounter deck spawns at the drawing rogue's location.
@@ -270,7 +290,9 @@ designer's confirmation.
   hold; and a rogue may hold any number of times. Is that the rule you want?
 - **Quick** ("Fast. Move to an adjacent location") can be played any time during
   your own turn.
-- **Stolen Uniform** and **Barlo** can be used any time during your own turn.
+- **Barlo** can be used any time during your own turn.
+- **Silent Boots** can be used any time during your own turn once you have moved
+  in it. Any move counts, one that cost no action (Quick) included.
 - **Skillful, Finesse and Brute Force** are played before the roll, on your own
   test.
 - **Reaction windows:** every rogue may respond, in any order, and the window
@@ -282,7 +304,6 @@ designer's confirmation.
   the basic actions, and gives back the boosts added before the roll. Tests and
   choices the rogue didn't bring on themselves are excluded. Is that the rule
   you want?
-- **Silent Boots:** backing out of its test leaves the move it followed in place.
 - **Before the roll**, the moment belongs to the testing rogue: once they roll,
   other rogues can no longer respond to that test before the roll, even if they
   hadn't passed. (No card in Jailbreak lets another rogue respond before someone
@@ -308,21 +329,44 @@ designer's confirmation.
   round as above (Refresh, player turns, end of the player phase, threat
   phase). Which change does it mean, and is there one the engine is
   missing?
-- **Hand Crossbow:** when hidden, Dexterity is added on top of Might.
-- **Spycraft** removes its two locks from your location or an adjacent one.
-- **"Automatically hidden"** (Spycraft, They Went That Way) makes you hidden with
-  no test, exactly as a successful Hide action does: from every enemy, until the
-  next round starts or you move or attack.
-- **Sprained Ankle** raises the cost of the Move action only. Moves that use no
-  action stay free: Quick, and Lydia's move after she removes a location's last
-  lock.
-- **Empty Hall** blocks only the Hide action. Silent Boots and Stolen Uniform can
-  still hide you there.
+- **Hand Crossbow** keeps its 4 uses. A failed attack with it while hidden
+  reveals you, as any attack does. Is that right?
+- **Crowbar** still costs an action, on top of exhausting: at most one pick with
+  it a round. Or does exhausting take the action's place?
+- **Stolen Uniform** is what we took "Disguise Kit" (issue #8) to be, there being
+  no card of that name. It keeps its name and its 3 uses, costs an action, and
+  doesn't exhaust, so it can be used more than once a round. Is it to be renamed?
+- **Unseen** decides both ways for Plans within Plans: a hidden rogue can play it
+  with an enemy in the room, and a rogue who isn't can't with one next door.
+- **"Become Hidden"** (They Went That Way) needs no test, and hides you exactly as
+  a successful Sneak does: from every enemy, until the next round starts or you
+  move or attack.
+- **Lure's "this turn"** lasts until the round ends, so the enemies it keeps stay
+  through that round's threat phase, and attack from there. Enemies only move in
+  the threat phase and when a location calls them, so ending it with your own
+  turn would leave little for it to do to them. Is that what you mean?
+- **Lure's move is optional**, and it can be played with no enemy next door, just
+  to keep everyone where they are. Or does it need an enemy to move?
+- **Which enemies Lure can move:** any, Varick included, and locks don't stop it.
+  Not a Shadow Servitor that isn't moving yet (Alarm below 5), nor an enemy
+  another Lure keeps in its location. Should Unique enemies be out of reach?
+- **Whom Lure keeps:** the rogue who played it, and every enemy at the location,
+  one that arrives later in the round included. Other rogues there can leave.
+- **Lure's type** is ours, Event — Scheme.
+- **Sprained Ankle** still makes the Move action cost 2 actions. Moves that use no
+  action stay free (Quick, and the one Lydia's ability gives), and count as having
+  moved for its test.
+- **Empty Hall** blocks only the Sneak action. Cards that say "Sneak" (Silent
+  Boots, Stolen Uniform) still work there. Should it block those too?
 
 **Rogue abilities**
 
-- **Lydia's ability** only applies when the unlocked location is adjacent and she
-  could legally move there.
+- **Lydia's ability** needs her to remove the lock herself, on her own turn, by
+  any means: a pick, or a card such as Smash in the Door.
+- **Lydia's free move** can go anywhere she could move, at any time later in that
+  turn, even with no actions left. Her next move uses it up, even one that costs
+  nothing already (Quick), and a second last lock before it adds no second free
+  move. Should they add up?
 - **Zara's ability** applies to every attack she makes while hidden: the Attack
   action, weapons and attack cards.
 - **Falo's ability** applies to his own skill tests only, not other rogues', and
@@ -336,7 +380,7 @@ designer's confirmation.
   discarded (see Enemies), so a defeated Varick can't come back as an encounter,
   and a Patrol Route's guard never joins the encounter deck.
 - **Varick's pin** stops picking locks, not other ways of removing them. Smash in
-  the Door and Spycraft can remove locks at Varick's location, including from his
+  the Door can remove locks at Varick's location, including from his
   location itself.
 
 **Locations and the encounter deck**

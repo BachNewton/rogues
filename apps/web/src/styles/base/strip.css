@@ -240,6 +240,11 @@ button.r-round {
 .r-frame-mark[data-kind="injury"] {
   color: var(--r-danger);
 }
+/* What can be done, or can't, right now: brighter than what lasts. */
+.r-frame-mark[data-kind="freeMove"],
+.r-frame-mark[data-kind="kept"] {
+  color: var(--r-fg);
+}
 .r-frame-health,
 .r-frame-gear,
 .r-frame-out {

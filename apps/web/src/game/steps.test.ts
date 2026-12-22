@@ -1,5 +1,6 @@
 import { Game, toReplay } from "@rogues/engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { newGame } from "../../../../packages/engine/src/testing.ts";
 import { findExample, runExample } from "../dev/examples.ts";
 import { useSettings } from "../ui/settings.ts";
 import { planMs } from "./motions.ts";
@@ -67,7 +68,7 @@ describe("playing the rules' own steps back", () => {
       arrange: {
         decks: {
           spider: ["crowbar", "rusty-sword", "shiv", "lockpicks", "hidden-cache", "chokehold"],
-          lydia: ["hand-crossbow", "silent-boots", "lockpicks", "shiv", "hidden-cache", "spycraft"],
+          lydia: ["hand-crossbow", "silent-boots", "lockpicks", "shiv", "hidden-cache", "lure"],
         },
         pools: { cells: ["barlos-cell", "holding-cells"] },
         encounters: ["heightened-security", "imperial-guard"],
@@ -363,87 +364,23 @@ describe("a test's result, in the store", () => {
   });
 
   it("stays on the tester's own turn when the round's last roll leaves them nothing to do", () => {
-    // From a playtest: Falo's second Lockpicks roll spends his last action.
-    const commands: [string, string, number[]?][] = [
-      ["falo", "replace", [55, 42, 30, 34]],
-      ["zara", "replace", []],
-      ["zara", "location:scrounge"],
-      ["zara", "pickLock:B1"],
-      ["zara", "roll"],
-      ["falo", "pass:falo"],
-      ["zara", "pickLock:B1"],
-      ["zara", "roll"],
-      ["falo", "pass:falo"],
-      ["zara", "pickLock:B1"],
-      ["zara", "roll"],
-      ["zara", "endTurn"],
-      ["falo", "location:scrounge"],
-      ["falo", "play:52"],
-      ["falo", "ability:52:pick"],
-      ["falo", "choice:B1"],
-      ["falo", "roll"],
-      ["falo", "ability:52:pick"],
-      ["falo", "choice:B1"],
-      ["falo", "roll"],
-      ["falo", "endTurn"],
-      ["falo", "roll"],
-      ["zara", "location:scrounge"],
-      ["zara", "hide"],
-      ["zara", "roll"],
-      ["zara", "play:15"],
-      ["zara", "play:6"],
-      ["zara", "endTurn"],
-      ["falo", "play:35"],
-      ["falo", "choice:64"],
-      ["falo", "roll"],
-      ["falo", "choice:B1"],
-      ["falo", "location:scrounge"],
-      ["falo", "move:B2"],
-      ["falo", "play:38"],
-      ["falo", "ability:38:hide"],
-      ["falo", "roll"],
-      ["falo", "endTurn"],
-      ["zara", "play:0"],
-      ["zara", "choice:B2"],
-      ["zara", "move:B2"],
-      ["zara", "move:C2"],
-      ["zara", "roll"],
-      ["zara", "ability:6:pick"],
-      ["zara", "choice:C1"],
-      ["zara", "roll"],
-      ["zara", "endTurn"],
-      ["falo", "move:C2"],
-      ["falo", "rogueAbility:falo"],
-      ["falo", "choice:45"],
-      ["falo", "roll"],
-      ["falo", "ability:52:pick"],
-      ["falo", "choice:C1"],
-      ["falo", "roll"],
-      ["falo", "ability:52:pick"],
-      ["falo", "choice:D2"],
-      ["falo", "roll"],
-    ];
-    const replay = {
-      setup: { seed: 919992434, rogues: ["zara", "falo"] },
-      commands: commands.slice(0, -1).map(([player, option, cards]) => ({
-        type: "choose" as const,
-        player,
-        option,
-        ...(cards ? { cards } : {}),
-      })),
-    };
-    expect(useGame.getState().loadReplay(replay).divergence).toBeNull();
+    const game = newGame();
+    game.choose("spider", "endTurn");
+    for (let n = 0; n < 3; n++) game.choose("lydia", "draw");
+    game.debug({ op: "forceDice", values: [6, 5] });
+    game.choose("lydia", "pickLock:B1");
+    expect(useGame.getState().loadReplay(toReplay(game)).divergence).toBeNull();
     answer("roll");
     vi.advanceTimersByTime(60_000);
     expect(onScreen()).toBe("action");
     const { state, lastResult } = useGame.getState();
-    expect(state.activeRogue).toBe("falo");
+    expect(state.activeRogue).toBe("lydia");
     expect(state.pending?.options.map((o) => o.id)).toEqual(["endTurn"]);
     expect(lastResult).toMatchObject({
-      test: { rogue: "falo", label: "Lockpicks" },
+      test: { rogue: "lydia", kind: "pickLock" },
       result: { success: true, total: 14 },
     });
-    expect(lastResult?.effects).toContainEqual({ type: "locks", cell: "D2", change: -1 });
+    expect(lastResult?.effects).toContainEqual({ type: "locks", cell: "B1", change: -1 });
     // Ending the turn plays the round on, without the result.
     answer("endTurn");
     const kinds = runThrough();

@@ -15,7 +15,7 @@ silent-boots lorc/boots
 sonoscope delapouite/stethoscope
 quick lorc/sprint
 sleight-of-hand delapouite/perspective-dice-six-faces-six
-spycraft delapouite/spy
+lure delapouite/spy
 they-went-that-way delapouite/direction-signs
 stolen-uniform lorc/hood
 shiv lorc/plain-dagger

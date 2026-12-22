@@ -3,7 +3,7 @@
  * with it now. A rogue's menu is `RogueMenu.tsx`. A pure view
  * (`ContextMenuView`), drawn from a scene by `contextMenuData`.
  */
-import type { CellId, Option } from "@rogues/engine";
+import { type CellId, cantMoveTo, type Option } from "@rogues/engine";
 import type { CSSProperties } from "react";
 import { reasonLine, stateOfCard } from "../game/cardStatus.ts";
 import { cardDef } from "../game/describe.ts";
@@ -82,6 +82,10 @@ export interface RoomCardData {
   text: string;
   /** The cards attached to it (Grasping Shadows), with their rules. */
   attachments: { name: string; text: string; count: number }[];
+  /** What keeps pieces in it for now (Lure). */
+  notes: { name: string; text: string }[];
+  /** Why the acting rogue, next to it, can't move here, when it isn't its locks. */
+  cantMove: string | null;
 }
 
 export function roomCardData(scene: Scene, cell: CellId): RoomCardData {
@@ -93,6 +97,8 @@ export function roomCardData(scene: Scene, cell: CellId): RoomCardData {
     defense: `Defense ${room.defense} · ${locks}`,
     text: room.text,
     attachments: room.attachments.map(({ name, text, count }) => ({ name, text, count })),
+    notes: room.notes.map(({ name, text }) => ({ name, text })),
+    cantMove: cantMoveTo(scene.state, cell),
   };
 }
 
@@ -112,6 +118,12 @@ export function RoomCardView({ room }: { room: RoomCardData }) {
           {a.text}
         </span>
       ))}
+      {room.notes.map((n) => (
+        <span key={n.name} className="r-menu-text">
+          <strong>{n.name}.</strong> {n.text}
+        </span>
+      ))}
+      {room.cantMove && <span className="r-menu-text">{room.cantMove}</span>}
     </div>
   );
 }

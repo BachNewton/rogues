@@ -4,8 +4,9 @@
  * these so the same fact always reads the same way.
  */
 import type { Explanation } from "../defs.ts";
-import { isPinned } from "../engine/effects.ts";
+import { type Keeper, pinnerOf } from "../engine/leaving.ts";
 import {
+  cardName,
   defOf,
   enemiesAt,
   enemyDef,
@@ -70,9 +71,9 @@ export function noLockToPick(state: GameState, rogue: RogueState, name: string):
   if (!rogue.location) {
     return { plain: "Not on the map", detail: `${nameOf(rogue)} isn't on the map.` };
   }
-  if (isPinned(state, rogue)) {
-    const pinner = enemiesAt(state, rogue.location).find((e) => enemyDef(e).pinsRogues);
-    const who = pinner ? enemyDef(pinner).name : "An enemy";
+  const pinner = pinnerOf(state, rogue);
+  if (pinner) {
+    const who = enemyDef(pinner).name;
     return {
       plain: `${who.split(",")[0]} stops lock picks`,
       detail: `${who} at ${place(state, rogue.location)} stops rogues there picking locks unless they are hidden, and ${nameOf(rogue)} isn't.`,
@@ -107,7 +108,30 @@ export function noEnemyToAttack(
   };
 }
 
-/** Why a rogue has no enemy close enough to hide from or to test Will against. */
+/** Why a card played or used only when Unseen can't be: an enemy is close enough to see its rogue. */
+export function notUnseen(
+  state: GameState,
+  rogue: RogueState,
+  name: string,
+  played: "played" | "used",
+): Explanation {
+  return {
+    plain: "Only when Unseen",
+    detail: `${name} is ${played} only when Unseen: hidden, or with no enemy at your location or a connected one. ${nameOf(rogue)} isn't hidden, and enemies are near: ${enemiesIn(state, aroundRogue(state, rogue))}.`,
+  };
+}
+
+/** What keeps a rogue in their room, and for how long: "Lure keeps Lydia in Cell Block A until the round ends." */
+export function keptText(state: GameState, rogue: RogueState, keeper: Keeper): string {
+  const name = nameOf(rogue);
+  if (keeper.by === "enemy") {
+    return `${enemyDef(keeper.enemy).name} keeps ${name} from moving or picking locks while ${name} isn't hidden.`;
+  }
+  const room = rogue.location ? visibleSide(getLocation(state, rogue.location)).name : "their room";
+  return `${cardName(state, keeper.card)} keeps ${name} in ${room} until the round ends.`;
+}
+
+/** Why a rogue has no enemy close enough to Sneak past or to test Will against. */
 export function noEnemyNearby(
   state: GameState,
   rogue: RogueState,

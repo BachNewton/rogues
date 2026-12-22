@@ -24,7 +24,7 @@ export const QUIET_DECKS: Record<string, string[]> = {
     "lockpicks",
     "shiv",
     "hidden-cache",
-    "spycraft",
+    "lure",
     "they-went-that-way",
     "stolen-uniform",
   ],
@@ -39,7 +39,7 @@ export const QUIET_DECKS: Record<string, string[]> = {
     "hand-crossbow",
   ],
   falo: [
-    "spycraft",
+    "lure",
     "stolen-uniform",
     "shiv",
     "lockpicks",

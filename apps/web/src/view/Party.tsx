@@ -10,7 +10,9 @@ import {
   injuriesOf,
   nextRogue,
   type RogueId,
+  type RogueNote,
   type RogueState,
+  rogueNotes,
   type TurnState,
   turnState,
 } from "@rogues/engine";
@@ -41,6 +43,8 @@ export interface PartyMember extends RogueBadge {
   /** The injuries in front of this rogue: each card's uid and name. */
   injuries: { uid: number; name: string }[];
   withBarlo: boolean;
+  /** What is true of them for now: a free move waiting, something keeping them in their room. */
+  notes: RogueNote[];
   turn: TurnState;
   /**
    * While the opening hands are being settled: whether this rogue is still
@@ -106,6 +110,7 @@ export function partyData(scene: Scene, viewed: RogueId | null): PartyMember[] {
       return { uid: c.uid, name: card ? getCardDef(card.defId).name : "Injury" };
     }),
     withBarlo: r.withBarlo,
+    notes: r.status === "active" ? rogueNotes(state, r.id) : [],
     turn: turnState(state, r.id),
     opening: settled === null ? null : settled.has(r.id) ? "ready" : "choosing",
     actionsLeft: r.actionsLeft,
@@ -173,6 +178,7 @@ function describe(m: PartyMember): string {
     if (m.hidden) bits.push("hidden");
     bits.push(...m.injuries.map((i) => i.name));
     if (m.withBarlo) bits.push("with Barlo");
+    bits.push(...m.notes.map((n) => n.text));
   }
   if (m.you) bits.push("your seat");
   if (m.players.length > 0) bits.push(`played by ${m.players.join(", ")}`);
@@ -251,7 +257,8 @@ const OPEN_SEAT = "no player: nobody can act for them until someone takes this s
 
 /**
  * A status mark: its icon. One that is a card (an injury, Barlo) shows that
- * card when hovered; one that isn't (hidden) is on the rogue's own card.
+ * card when hovered; one that isn't (hidden, a free move, being kept in their
+ * room) is on the rogue's own card.
  */
 export function Mark({
   glyph,
@@ -278,10 +285,23 @@ export function Mark({
   );
 }
 
+/** What each of the engine's notes on a rogue is drawn as. */
+export const NOTE_GLYPH: Record<RogueNote["kind"], GlyphName> = {
+  freeMove: "move",
+  kept: "kept",
+};
+
 /** A rogue's status marks, as their frame and their plate show them. */
-export function Marks({ m }: { m: Pick<PartyMember, "hidden" | "injuries" | "withBarlo"> }) {
+export function Marks({
+  m,
+}: {
+  m: Pick<PartyMember, "hidden" | "injuries" | "withBarlo" | "notes">;
+}) {
   return (
     <>
+      {m.notes.map((n) => (
+        <Mark key={n.kind} glyph={NOTE_GLYPH[n.kind]} kind={n.kind} label={n.text} />
+      ))}
       {m.hidden && <Mark glyph="hidden" kind="hidden" label="Hidden" />}
       {m.injuries.map((injury) => (
         <Mark

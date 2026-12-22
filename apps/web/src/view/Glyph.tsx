@@ -64,6 +64,13 @@ const PATHS = {
       <path d="M14.8 18.9h3.8l-.1 1.2c-.1 1.2-.9 1.9-1.8 1.9s-1.8-.8-1.9-2.1Z" />
     </>
   ),
+  /** Kept in a room: an anchor. */
+  kept: (
+    <>
+      <circle cx="12" cy="5" r="2.4" {...STROKE} />
+      <path d="M12 7.4V21M7.5 11h9M3.5 13.5c.4 4.4 3.8 7.5 8.5 7.5s8.100-3.1 8.5-7.5" {...STROKE} />
+    </>
+  ),
   /** Where something goes: an arrow, pointing right until turned. */
   toward: <path d="M4 12h14.5M12.5 5.5 19 12l-6.5 6.5" {...STROKE} strokeWidth={3} />,
   /** A skill test or its roll: a die. */

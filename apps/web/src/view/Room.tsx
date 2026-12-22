@@ -17,6 +17,8 @@ import {
   locationText,
   type Option,
   type RogueId,
+  type RoomNote,
+  roomNotes,
   turnState,
 } from "@rogues/engine";
 import { attackOn } from "../game/attack.ts";
@@ -121,6 +123,8 @@ export interface RoomData {
   locks: number;
   /** The cards attached to it (Grasping Shadows). */
   attachments: RoomAttachment[];
+  /** What keeps pieces here for now (Lure). */
+  notes: RoomNote[];
   pieces: RoomPiece[];
   /** The rogue whose turn it is is here. */
   here: boolean;
@@ -298,6 +302,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
       }
       return out;
     }, []),
+    notes: roomNotes(state, cell),
     pieces,
     here: rogues.some((r) => r.id === state.activeRogue),
     actionable: options.length > 0,
@@ -373,6 +378,7 @@ function label(room: RoomData): string {
     ...(room.odds ? [room.odds.label] : []),
     ...(room.text ? [room.text] : []),
     ...room.attachments.map((a) => `${a.count > 1 ? `${a.count} × ${a.name}` : a.name}: ${a.text}`),
+    ...room.notes.map((n) => `${n.name}: ${n.text}`),
     ...room.pieces.map(pieceName),
     ...room.watchers.map((w) => `${w.who.name} is looking here`),
   ].join(", ");
@@ -471,8 +477,17 @@ export function Room({
             <Glyph name={room.locks > 0 ? "locked" : "defense"} />
             <span className="r-lock-badge-n">{room.defense}</span>
           </span>
-          {room.attachments.length > 0 && (
+          {room.attachments.length + room.notes.length > 0 && (
             <span className="r-room-attachments">
+              {room.notes.map((n) => (
+                <span
+                  key={n.card}
+                  className="r-room-kept"
+                  data-details={detailsKey.kept(room.cell, n.card)}
+                >
+                  <Glyph name="kept" />
+                </span>
+              ))}
               {room.attachments.flatMap((a) => {
                 const icon = cardIcon(a.defId);
                 const mask = icon ? `url("${icon}")` : undefined;

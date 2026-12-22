@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { detailsData } from "./Details.tsx";
 import { detailsKey } from "./detailsKey.ts";
+import { roomCardData } from "./Menus.tsx";
+import { partyData } from "./Party.tsx";
 import { roomData } from "./Room.tsx";
 import type { Scene } from "./scene.ts";
 
@@ -37,12 +39,70 @@ describe("an enemy's card", () => {
     expect(facts?.keywords.map((k) => k.name)).toEqual(["Hunter", "Retaliate"]);
   });
 
+  it("says that a card keeps it where it is, whomever it sees", () => {
+    const scene = sceneOf("enemy-kept");
+    const piece = roomData(scene, "B1").pieces.find((p) => p.enemy !== null);
+    expect(detailsData(scene, detailsKey.piece("B1", piece?.key ?? ""))).toMatchObject({
+      facts: { sees: ["Spider"], move: "Stays: Lure keeps it here until the round ends." },
+    });
+    expect(piece?.moves).toBeNull();
+  });
+
   it("leaves a hidden rogue out of whom it sees and attacks", () => {
     const scene = sceneOf("enemy-attacks");
     const piece = roomData(scene, "B1").pieces.find((p) => p.enemy !== null);
     expect(detailsData(scene, detailsKey.piece("B1", piece?.key ?? ""))).toMatchObject({
       facts: { sees: ["Spider"], move: "Stays and attacks Spider." },
     });
+  });
+});
+
+describe("what is true for now", () => {
+  it("is on a rogue's card and marks: a free move, or a card keeping them there", () => {
+    for (const [name, kind, text] of [
+      ["rogue-free-move", "freeMove", "Their next move this turn costs no action."],
+      ["rogue-kept", "kept", "Lure keeps Lydia in Cell Block A until the round ends."],
+    ] as const) {
+      const scene = sceneOf(name);
+      expect(detailsData(scene, detailsKey.rogue("lydia")), name).toMatchObject({
+        rogue: { notes: [{ kind, text }] },
+      });
+      expect(partyData(scene, null).map((m) => m.notes.length)).toEqual([1, 0]);
+    }
+  });
+
+  it("is on the room pieces can't leave, which shows the card and whom it keeps", () => {
+    const scene = sceneOf("room-kept");
+    const [note] = roomData(scene, "B1").notes;
+    expect(roomData(scene, "B2").notes).toEqual([]);
+    expect(detailsData(scene, detailsKey.kept("B1", note?.card ?? -1))).toMatchObject({
+      kind: "card",
+      defId: "lure",
+      note: "Lydia and enemies can't leave this room until the round ends.",
+    });
+  });
+
+  it("is in the menus of that room and of the one next door they can't move to", () => {
+    const scene = sceneOf("room-kept");
+    expect(roomCardData(scene, "B1")).toMatchObject({
+      notes: [{ name: "Lure" }],
+      cantMove: null,
+    });
+    expect(roomCardData(scene, "B2")).toMatchObject({
+      notes: [],
+      cantMove: "Lure keeps Lydia in Cell Block A until the round ends.",
+    });
+  });
+
+  it("explains a player card's keywords, and only on a card that has some", () => {
+    const scene = sceneOf("healthy");
+    const keywords = (defId: string) => {
+      const data = detailsData(scene, detailsKey.def(defId));
+      return data?.kind === "card" ? data.keywords?.map((k) => k.name) : null;
+    };
+    expect(keywords("hand-crossbow")).toEqual(["Ranged"]);
+    expect(keywords("sonoscope")).toEqual(["Unseen"]);
+    expect(keywords("shiv")).toEqual([]);
   });
 });
 

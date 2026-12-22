@@ -25,6 +25,7 @@ export type { GameSetup } from "./engine/setup.ts";
 export { connections } from "./engine/state.ts";
 export { sameZone, zoneOf } from "./engine/zones.ts";
 export { type Command, type CommandMark, Game, type Update } from "./game.ts";
+export { cardKeywords } from "./keywords.ts";
 export {
   type OptionPreview,
   type OptionPreviews,
@@ -79,4 +80,15 @@ export {
 export type * from "./types.ts";
 export { STATS } from "./types.ts";
 export { HIDDEN_CARD, seesMove, seesZone, viewFor } from "./view.ts";
-export { enemyNote, promptNote, stepNote, type TurnLeft, turnLeft } from "./why.ts";
+export {
+  cantMoveTo,
+  enemyNote,
+  promptNote,
+  type RogueNote,
+  type RoomNote,
+  rogueNotes,
+  roomNotes,
+  stepNote,
+  type TurnLeft,
+  turnLeft,
+} from "./why.ts";

@@ -161,6 +161,14 @@ export function enemyDef(enemy: EnemyState): EnemyDef {
   return def;
 }
 
+/** Whether a rogue is Unseen: hidden, or with no enemy at their location or a connected one. */
+export function isUnseen(state: GameState, rogue: RogueState): boolean {
+  if (rogue.hidden || !rogue.location) return true;
+  return [rogue.location, ...neighbours(state, rogue.location)].every(
+    (cell) => enemiesAt(state, cell).length === 0,
+  );
+}
+
 // ── Locations and the map ─────────────────────────────────────────────────────
 
 export function getLocation(state: GameState, cell: CellId): LocationState {

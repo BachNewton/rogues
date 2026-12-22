@@ -12,6 +12,8 @@ export const detailsKey = {
   rogue: (rogue: RogueId) => `rogue:${rogue}`,
   /** A token in a room: an enemy (its card) or a rogue (theirs). */
   piece: (cell: CellId, piece: string) => `piece:${cell}:${piece}`,
+  /** What keeps pieces in a room: the card that does. */
+  kept: (cell: CellId, card: Uid) => `kept:${cell}:${card}`,
   /** A partner's pile or hand, which shows only its count. */
   pile: (rogue: RogueId, pile: "discard" | "deck" | "hand") => `pile:${rogue}:${pile}`,
   objective: (id: string) => `objective:${id}`,

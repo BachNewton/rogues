@@ -15,7 +15,7 @@ item's bottom-right corner; "—" means none. **×N** is the number of copies.
 | Rogue | Classes | Might | Dex | Agi | Will | Health | Ability |
 |---|---|---|---|---|---|---|---|
 | **Spider, The Boss** | Mastermind / Brute | 3 | 2 | 1 | 3 | 8 | The first event you play each round costs 1 less. |
-| **Lydia, The Master Thief** | Burglar / Grifter | 1 | 3 | 2 | 2 | 6 | When you remove the last lock from a location, you can move there without spending an action. |
+| **Lydia, The Master Thief** | Burglar / Grifter | 1 | 3 | 2 | 2 | 6 | When you remove the last lock from a location, your next move this turn doesn't cost an action. |
 | **Zara, The Assassin** | Brute / Burglar | 2 | 2 | 3 | 1 | 7 | When you attack while hidden, you deal +1 damage. |
 | **Falo, The Charlatan** | Grifter / Mastermind | 1 | 2 | 2 | 3 | 6 | Before rolling a skill test, you can discard a card from your hand to get +2 to the test. |
 
@@ -38,7 +38,7 @@ Skillful ×2, Good Luck Charm ×1 and First Aid ×1 (the print run holds both se
 | Not Today | Event — Trick | 2 | — | 2 | **Fast.** Play when a Rogue draws an encounter card. Cancel it and they draw a new encounter card. |
 | Masterstroke | Event — Scheme | 3 | — | 2 | **Action.** Rogues get +2 to all of their skill tests this round. |
 | Cool Head | Event — Talent | 1 | — | 2 | **Action.** Shuffle up to three cards from a Rogue's discard pile into their deck. Remove Cool Head from the game. |
-| Plans within Plans | Event — Scheme | 2 | — | 2 | **Action.** Choose a Rogue at your location to draw three cards. Can't be played if there is an enemy at your location. |
+| Plans within Plans | Event — Scheme | 2 | — | 2 | **Action.** Choose a Rogue at your location to draw three cards. Play only when **Unseen**. |
 | All According to Plan | Event — Trick | 1 | — | 2 | **Fast.** Play when a Rogue at your location fails a skill test by 2 or less. They get +2 to that test. |
 
 ### Brute (red)
@@ -47,19 +47,19 @@ Skillful ×2, Good Luck Charm ×1 and First Aid ×1 (the print run holds both se
 |---|---|---|---|---|---|
 | Smash in the Door | Event — Scheme | 4 | — | 2 | **Action.** Remove two locks from your location or an adjacent location. |
 | Chokehold | Event — Talent | 2 | — | 2 | **Action.** Attack an enemy with +2 Might and deal +1 damage if you succeed. If this attack defeats the enemy, you can choose not to count as killing them for purposes of scenario objectives. |
-| Brute Force | Event — Talent | 1 | — | 2 | **Fast.** Play when you attack an enemy. You get +2 Might to this attack and deal +1 damage if it succeeds. |
-| Crowbar | Item — Tool | 3 | 4 | 2 | As an action spend a charge: Pick a lock, adding your Might value to the attempt. |
+| Brute Force | Event — Talent | 1 | — | 2 | **Fast.** Play when you attack an enemy. You get +1 Might to this attack and deal +1 damage if it succeeds. |
+| Crowbar | Item — Tool | 3 | — | 2 | As an action, exhaust Crowbar: Pick a lock, adding your Might value to the attempt. |
 | Rusty Sword | Item — Weapon | 3 | 3 | 2 | As an action, spend a charge: Attack an enemy with +1 Might and deal +1 damage. |
 
 ### Burglar (green)
 
 | Card | Type | Cost | Uses | ×N | Text |
 |---|---|---|---|---|---|
-| Finesse | Event — Talent | 1 | — | 2 | **Fast.** Play when you attempt to pick a lock. You get +2 Dexterity for this test and remove an additional lock if you succeed. |
+| Finesse | Event — Talent | 1 | — | 2 | **Fast.** Play when you attempt to pick a lock. You get +1 Dexterity for this test and remove an additional lock if you succeed. |
 | Dodge | Event — Trick | 0 | — | 2 | **Fast.** Play when you would take damage from an enemy or danger. Prevent that damage. |
-| Hand Crossbow | Item — Weapon | 2 | 4 | 2 | As an action spend a charge: Attack an enemy at your location or an adjacent location. If you are hidden, add your Dexterity to the attack. *(Printed text drops the verb: "If you are hidden, your Dexterity to the attack.")* |
-| Silent Boots | Item — Clothing | 3 | — | 2 | After you move, exhaust Silent Boots to attempt to Hide without spending an action. |
-| Sonoscope | Item — Tool | 3 | 3 | 2 | As an action spend a charge: Attempt to pick a lock. If you succeed, remove an additional lock. Use this ability only if you are hidden or if there are no enemies at your location or any connected locations. |
+| Hand Crossbow | Item — Weapon | 2 | 4 | 2 | **Ranged.** As an action, spend a use: Attack with Dexterity instead of Might. If you are hidden and succeed, this attack does not reveal you. |
+| Silent Boots | Item — Clothing | 3 | — | 2 | Exhaust Silent Boots: **Sneak** without spending an action. Use this only if you have moved this turn. |
+| Sonoscope | Item — Tool | 3 | 3 | 2 | As an action spend a charge: Attempt to pick a lock. If you succeed, remove an additional lock. Use only when **Unseen**. |
 
 ### Grifter (gold)
 
@@ -67,9 +67,9 @@ Skillful ×2, Good Luck Charm ×1 and First Aid ×1 (the print run holds both se
 |---|---|---|---|---|---|
 | Quick | Event — Talent | 1 | — | 2 | **Fast.** Move to an adjacent location. |
 | Sleight of Hand | Event — Trick | 1 | — | 2 | **Fast.** Play when you roll a 1 on a die. Change that die to a 6 instead. |
-| Spycraft | Event — Scheme | 1 | — | 2 | **Action.** Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, you are automatically hidden and remove two locks. |
-| They Went That Way | Event — Trick | 2 | — | 2 | **Action.** Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, discard them, or you are automatically hidden instead if they are **Unique**. |
-| Stolen Uniform | Item — Clothing | 3 | 3 | 2 | Spend a use and exhaust: Attempt to Hide without spending an action. Add your Will to the test. |
+| Lure | Event — Scheme | 1 | — | 2 | **Action.** You may move an enemy from an adjacent location to your location. You and enemies can't leave your location this turn. |
+| They Went That Way | Event — Trick | 2 | — | 2 | **Action.** Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, discard them. If they are **Unique**, you become **Hidden** instead. |
+| Stolen Uniform | Item — Clothing | 3 | 3 | 2 | As an action, spend a use: **Sneak**, adding your Will to the total. |
 
 ### Neutral (grey)
 
@@ -79,7 +79,7 @@ Skillful ×2, Good Luck Charm ×1 and First Aid ×1 (the print run holds both se
 | Lockpicks | Item — Tool | 2 | 4 | 4 | As an action spend a charge: Pick locks with +2 Dexterity. |
 | Good Luck Charm | Item — Charm | 1 | 3 | 2 | Spend a use and exhaust: You get +2 to a Will test or +1 to another test. |
 | Hidden Cache | Event — Scheme | 1 | — | 4 | **Action.** Gain 4 gear. |
-| Skillful | Event — Talent | 1 | — | 4 | **Fast.** Play before rolling for any test. You get +3 to that test. |
+| Skillful | Event — Talent | 2 | — | 4 | **Fast.** Play before rolling for any test. You get +3 to that test. |
 | First Aid | Event — Talent | 2 | — | 2 | **Action.** Heal 2 damage or discard an injury from a Rogue at your location. |
 
 ## Encounter deck
@@ -104,7 +104,7 @@ Skillful ×2, Good Luck Charm ×1 and First Aid ×1 (the print run holds both se
 | Grasping Shadows | Shadow | 2 | Attach to your location. At the end of each player phase, if there are any Rogues at that location, deal 2 damage to each of them and discard Grasping Shadows. |
 | Crack Under Pressure | Stress | 2 | Test 10 Will. If you fail, discard the top 3 cards of your deck. |
 | Encumbered | Stress | 2 | Test 12 Might. If you fail, discard an item from play. If you can't, you lose 3 gear. |
-| Sprained Ankle | Injury | 2 | **Injury** — Put Sprained Ankle into play. Moving costs you 2 actions. At the end of your turn, if you haven't moved, test 10 Might. If you succeed, discard Sprained Ankle. |
+| Sprained Ankle | Injury | 2 | **Injury** — Put Sprained Ankle into play. Moving costs you 2 actions. At the end of your turn, test 10 Might if you moved this turn, or 8 Might if you didn't. If you succeed, discard Sprained Ankle. |
 
 ## Scenario 1: Jailbreak
 
@@ -209,7 +209,7 @@ Two copies of each; six are drawn and placed face down in the six Hallway cells.
 
 | Passage | Defense | Text |
 |---|---|---|
-| Empty Hall | 8 | You can't take the **Hide** action at this location. |
+| Empty Hall | 8 | You can't take the **Sneak** action at this location. |
 | Patrol Route | 8 | **On Reveal:** Put an **Imperial Guard** into play at this location. *(Our wording; see Set-aside enemies.)* |
 | Trapped Hallway | 8 | When a player enters this location, test 8 **Agility**. If you fail, raise the Alarm level and this location loses this ability. |
 | Sudden Portcullis | 8 | **On Reveal:** Place 1P locks on this location. |

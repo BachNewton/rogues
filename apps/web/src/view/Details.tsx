@@ -16,6 +16,7 @@
  * store either, only the page, so the isolation route can draw it beside a view.
  */
 import {
+  cardKeywords,
   enemyKeywords,
   enemyMove,
   enemySight,
@@ -24,6 +25,9 @@ import {
   getRogueDef,
   injuriesOf,
   type Keyword,
+  type RogueNote,
+  rogueNotes,
+  roomNotes,
   type Uid,
 } from "@rogues/engine";
 import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
@@ -37,7 +41,7 @@ import type { Bounds } from "./geometry.ts";
 import { type Box, DetailsCard } from "./kit.tsx";
 import { listed } from "./Now.tsx";
 import { ObjectiveCardView, type ObjectiveData, objectivesData } from "./Objectives.tsx";
-import { gearWords, partyData, turnWords } from "./Party.tsx";
+import { gearWords, NOTE_GLYPH, partyData, turnWords } from "./Party.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 import { type RogueDetails, RogueDetailsView, rogueDetails } from "./RogueMenu.tsx";
 import { type EnemyMarks, roomData } from "./Room.tsx";
@@ -54,6 +58,8 @@ export interface RogueCardData extends RogueDetails {
   /** Who plays them, in words, when that tells rogues apart: "you and Sam". */
   playedBy: string | null;
   hidden: boolean;
+  /** What is true of them for now, in the engine's words. */
+  notes: RogueNote[];
   /** Their items in play: what each is, its uses left and whether it's exhausted. */
   items: {
     uid: Uid;
@@ -82,6 +88,8 @@ export type DetailsData =
       enemy?: EnemyMarks | undefined;
       /** For an enemy in play. */
       facts?: EnemyFacts | null;
+      /** A player card's keywords, and what each means. */
+      keywords?: Keyword[];
       note: string | null;
     }
   | { kind: "rogue"; rogue: RogueCardData }
@@ -119,6 +127,7 @@ function rogueCard(scene: Scene, id: string): DetailsData | null {
       turn: turnWords(m),
       playedBy: players.length > 0 ? listed(players) : null,
       hidden: r.status === "active" && r.hidden,
+      notes: r.status === "active" ? rogueNotes(state, r.id) : [],
       items: r.inPlay
         .filter((c) => !injuries.has(c.uid))
         .map((c) => {
@@ -178,11 +187,17 @@ export function detailsData(scene: Scene, key: string): DetailsData | null {
         kind: "card",
         defId,
         facts: enemyFacts(state, uid),
+        keywords: cardKeywords(getCardDef(defId)),
         note: [play, why].filter(Boolean).join("\n") || null,
       };
     }
     case "def":
-      return { kind: "card", defId: a, note: null };
+      return { kind: "card", defId: a, keywords: cardKeywords(getCardDef(a)), note: null };
+    case "kept": {
+      const kept = roomNotes(state, a).find((n) => n.card === Number(b));
+      const defId = state.cards[Number(b)]?.defId;
+      return kept && defId ? { kind: "card", defId, note: kept.text } : null;
+    }
     case "rogue":
       return rogueCard(scene, a);
     case "piece": {
@@ -261,6 +276,12 @@ export function RogueCardView({ rogue }: { rogue: RogueCardData }) {
             Hidden
           </span>
         )}
+        {rogue.notes.map((n) => (
+          <span key={n.kind} className="r-details-line r-details-sentence">
+            <Glyph name={NOTE_GLYPH[n.kind]} />
+            <span>{n.text}</span>
+          </span>
+        ))}
       </RogueDetailsView>
       {rogue.items.length > 0 && (
         <ul className="r-details-items">
@@ -297,13 +318,18 @@ export function EnemyFactsView({ facts }: { facts: EnemyFacts }) {
       <span>
         <strong>Threat phase.</strong> {facts.move}
       </span>
-      {facts.keywords.map((k) => (
-        <span key={k.name}>
-          <strong>{k.name}.</strong> {k.text}
-        </span>
-      ))}
+      <KeywordLines keywords={facts.keywords} />
     </div>
   );
+}
+
+/** Keywords, a line each: its name, and what it means. */
+function KeywordLines({ keywords }: { keywords: Keyword[] }) {
+  return keywords.map((k) => (
+    <span key={k.name}>
+      <strong>{k.name}.</strong> {k.text}
+    </span>
+  ));
 }
 
 /** A small card, for a thing that is no card: what it is, and a line about it. */
@@ -328,6 +354,11 @@ export function DetailsView({ data }: { data: DetailsData }) {
             {...(data.enemy ? { enemy: data.enemy } : {})}
           />
           {data.facts && <EnemyFactsView facts={data.facts} />}
+          {data.keywords && data.keywords.length > 0 && (
+            <div className="r-details-note r-details-facts">
+              <KeywordLines keywords={data.keywords} />
+            </div>
+          )}
         </>
       );
     case "rogue":

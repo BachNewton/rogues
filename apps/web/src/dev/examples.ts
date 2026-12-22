@@ -282,7 +282,7 @@ const QUIET_DECKS: Record<string, string[]> = {
     "lockpicks",
     "shiv",
     "hidden-cache",
-    "spycraft",
+    "lure",
     "they-went-that-way",
     "stolen-uniform",
   ],
@@ -297,7 +297,7 @@ const QUIET_DECKS: Record<string, string[]> = {
     "hand-crossbow",
   ],
   falo: [
-    "spycraft",
+    "lure",
     "stolen-uniform",
     "shiv",
     "lockpicks",
@@ -369,17 +369,6 @@ const intoRoom = (from: CellId, to: CellId): Step[] => [
   debug({ op: "setLocks", cell: from, locks: 0 }),
   debug({ op: "setLocks", cell: to, locks: 0 }),
   choose("spider", `move:${to}`),
-];
-
-/** Falo's Spycraft has succeeded, with two locked rooms to choose from. */
-const SPYCRAFT_ROLLED: Step[] = [
-  debug({ op: "setGear", rogue: "falo", value: 5 }),
-  debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
-  debug({ op: "setLocks", cell: "B2", locks: 2 }),
-  play("falo", "spycraft"),
-  onlyAnswer,
-  debug({ op: "forceDice", values: [6, 6] }),
-  roll,
 ];
 
 /** Spider uses Lockpicks with two locked rooms in reach: which one is still to choose. */
@@ -478,18 +467,66 @@ function cursorOnTable(rogue: RogueId, defId: string) {
 
 // ── Room ─────────────────────────────────────────────────────────────────────
 
-/** Falo's Spycraft on the Imperial Guard in his room has hidden him, from it and the Official beside it alike. */
+/** Falo's They Went That Way on Varick has hidden him, from Varick and the guard beside him alike. */
 const HIDDEN_BY_CARD: Step[] = [
   debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
-  debug({ op: "spawnEnemy", defId: "imperial-official", cell: "B1" }),
-  play("falo", "spycraft"),
+  debug({ op: "spawnEnemy", defId: "varick", cell: "B1" }),
+  ...give("falo", "they-went-that-way"),
+  play("falo", "they-went-that-way"),
   (game) =>
-    pendingOption(game, "falo", "pick the guard", (o) =>
-      game.state.enemies.some((e) => e.uid === o.enemy && e.defId === "imperial-guard"),
+    pendingOption(game, "falo", "pick Varick", (o) =>
+      game.state.enemies.some((e) => e.uid === o.enemy && e.defId === "varick"),
     ),
   debug({ op: "forceDice", values: [6, 6] }),
   roll,
-  onlyAnswer,
+];
+
+/**
+ * Lydia, first to act, has picked the last lock of Barlo's Cell from Empty
+ * Hall: her next move this turn is free.
+ */
+const FREE_MOVE: Step[] = [
+  debug({ op: "reveal", cell: "A2" }),
+  debug({ op: "placeRogue", rogue: "lydia", cell: "A2" }),
+  debug({ op: "setLocks", cell: "A1", locks: 1 }),
+  debug({ op: "forceDice", values: [6, 5] }),
+  choose("lydia", "pickLock:A1"),
+  roll,
+];
+
+/** Lydia holds Lure, with a guard in the open room next to hers. */
+const LURE_READY: Step[] = [
+  debug({ op: "setLocks", cell: "B1", locks: 0 }),
+  debug({ op: "reveal", cell: "B2" }),
+  debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
+  ...give("lydia", "lure"),
+];
+
+/** She has played it on the guard: neither can leave Cell Block A this round. */
+const LURED: Step[] = [
+  ...LURE_READY,
+  play("lydia", "lure"),
+  (game) => pendingOption(game, "lydia", "lure the guard", (o) => o.enemy !== undefined),
+];
+
+/** The same with Lydia hidden and Spider next door, whom the guard sees and would go to if it could. */
+const LURED_AND_HIDDEN: Step[] = [
+  debug({ op: "placeRogue", rogue: "spider", cell: "B2" }),
+  ...LURED,
+  debug({ op: "forceDice", values: [6, 6] }),
+  choose("lydia", "sneak"),
+  roll,
+];
+
+/** Lydia, with Silent Boots in play, has moved into Patrol Route, where a guard is. */
+const BOOTS_MOVED: Step[] = [
+  debug({ op: "setLocks", cell: "B1", locks: 0 }),
+  debug({ op: "reveal", cell: "B2" }),
+  debug({ op: "reveal", cell: "C2" }),
+  debug({ op: "placeRogue", rogue: "lydia", cell: "B2" }),
+  debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "C2" }),
+  play("lydia", "silent-boots"),
+  choose("lydia", "move:C2"),
 ];
 
 const ROOM: Example[] = [
@@ -587,7 +624,7 @@ const ROOM: Example[] = [
     steps: [
       debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
       debug({ op: "forceDice", values: [6, 6] }),
-      choose("spider", "hide"),
+      choose("spider", "sneak"),
       roll,
     ],
     cell: "B1",
@@ -635,7 +672,7 @@ const ROOM: Example[] = [
   },
   {
     name: "hidden-by-card",
-    about: "Spycraft on the guard hid Falo: both enemies ignore him, and will attack Spider",
+    about: "They Went That Way on Varick hid Falo: both enemies ignore him, and will attack Spider",
     setup: quiet({ rogues: ["falo", "spider"] }),
     steps: HIDDEN_BY_CARD,
     cell: "B1",
@@ -667,6 +704,13 @@ const ROOM: Example[] = [
       debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
     ],
     cell: "B2",
+  },
+  {
+    name: "kept",
+    about: "Lure keeps Lydia and the guard it brought in Cell Block A until the round ends",
+    setup: quiet({ rogues: ["lydia", "spider"] }),
+    steps: LURED,
+    cell: "B1",
   },
   {
     name: "enemies-move-down",
@@ -725,7 +769,7 @@ const ROOM: Example[] = [
       ...endRound(FOUR),
       ...EVERY_ENEMY.map((defId) => debug({ op: "spawnEnemy", defId, cell: "B1" })),
       debug({ op: "forceDice", values: [6, 6] }),
-      choose("spider", "hide"),
+      choose("spider", "sneak"),
       roll,
     ],
     cell: "B1",
@@ -749,7 +793,7 @@ const ROOM: Example[] = [
       ...endRound(FOUR),
       ...EVERY_ENEMY.map((defId) => debug({ op: "spawnEnemy", defId, cell: "E4" })),
       debug({ op: "forceDice", values: [6, 6] }),
-      choose("spider", "hide"),
+      choose("spider", "sneak"),
       roll,
     ],
     cell: "E4",
@@ -1130,16 +1174,10 @@ const NOW: Example[] = [
   },
   {
     name: "step-result-before-choice",
-    about: "Spycraft succeeded: its result held for Done, before it asks where to remove two locks",
-    setup: quiet({ rogues: ["falo", "spider"] }),
-    steps: SPYCRAFT_ROLLED,
+    about: "Holding Cells' deal succeeded: its result held for Done, before it asks what to take",
+    setup: quiet(),
+    steps: DEAL_MADE,
     step: "result",
-  },
-  {
-    name: "choice-after-result",
-    about: "The choice that follows, once Spycraft's result has been taken in",
-    setup: quiet({ rogues: ["falo", "spider"] }),
-    steps: SPYCRAFT_ROLLED,
   },
   {
     name: "step-result-killed",
@@ -1316,6 +1354,12 @@ const NOW: Example[] = [
     ],
   },
   {
+    name: "choice-lure",
+    about: "Lure asks which enemy to move, by its token, or none",
+    setup: quiet({ rogues: ["lydia", "spider"] }),
+    steps: LURED.slice(0, -1),
+  },
+  {
     name: "choice-one-enemy",
     about: "A Shiv with one enemy here: still asked which",
     setup: quiet(),
@@ -1436,7 +1480,7 @@ const NOW: Example[] = [
     name: "falo-used",
     about: "Falo discarded a card for +2",
     setup: quiet({ rogues: ["falo", "spider"] }),
-    steps: [choose("falo", "pickLock:B1"), ability("falo"), answerCard("falo", "spycraft")],
+    steps: [choose("falo", "pickLock:B1"), ability("falo"), answerCard("falo", "lure")],
   },
   {
     name: "zara-damage",
@@ -1445,7 +1489,7 @@ const NOW: Example[] = [
     steps: [
       debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
       debug({ op: "forceDice", values: [6, 6] }),
-      choose("zara", "hide"),
+      choose("zara", "sneak"),
       roll,
       (game) => pendingOption(game, "zara", "attack", (o) => o.kind === "attack"),
     ],
@@ -1466,7 +1510,7 @@ const NOW: Example[] = [
       play("falo", "skillful"),
       use("falo", "good-luck-charm"),
       ability("falo"),
-      answerCard("falo", "spycraft"),
+      answerCard("falo", "lure"),
     ],
   },
   {
@@ -1485,7 +1529,7 @@ const NOW: Example[] = [
       play("falo", "skillful"),
       use("falo", "good-luck-charm"),
       ability("falo"),
-      answerCard("falo", "spycraft"),
+      answerCard("falo", "lure"),
     ],
   },
   {
@@ -1565,6 +1609,34 @@ const BAND: Example[] = [
     setup: quiet(),
     steps: [debug({ op: "setGear", rogue: "lydia", value: 3 })],
     rogue: "lydia",
+  },
+  {
+    name: "plate-free-move",
+    about: "Lydia took a room's last lock: her next move this turn costs no action",
+    setup: quiet({ rogues: ["lydia", "spider"] }),
+    steps: FREE_MOVE,
+    rogue: "lydia",
+  },
+  {
+    name: "plate-kept",
+    about: "Lure keeps Lydia in her room until the round ends",
+    setup: quiet({ rogues: ["lydia", "spider"] }),
+    steps: LURED,
+    rogue: "lydia",
+  },
+  {
+    name: "boots-before-move",
+    about: "Silent Boots on Lydia's turn before she has moved: not yet",
+    setup: quiet({ rogues: ["lydia", "spider"] }),
+    steps: BOOTS_MOVED.slice(0, -1),
+    ui: cursorOnTable("lydia", "silent-boots"),
+  },
+  {
+    name: "boots-moved",
+    about: "The same once she has moved: they can be used, with the odds of the Sneak",
+    setup: quiet({ rogues: ["lydia", "spider"] }),
+    steps: BOOTS_MOVED,
+    ui: cursorOnTable("lydia", "silent-boots"),
   },
   {
     name: "plate-low",
@@ -1875,7 +1947,7 @@ const BAND: Example[] = [
         "masterstroke",
         "dodge",
         "quick",
-        "spycraft",
+        "lure",
       ),
     ],
     rogue: "spider",
@@ -1992,6 +2064,17 @@ const PILE_VIEWER: Example[] = [
 // ── The round strip, and the log ─────────────────────────────────────────────
 
 const LOG: Example[] = [
+  {
+    name: "for-now",
+    about: "What is true for a while: a free move, and a room Lure keeps pieces in",
+    setup: quiet({ rogues: ["lydia", "spider"] }),
+    steps: [
+      ...FREE_MOVE,
+      choose("lydia", "move:A1"),
+      ...give("lydia", "lure"),
+      play("lydia", "lure"),
+    ],
+  },
   {
     name: "closed",
     about: "Closed: the button alone",
@@ -2259,7 +2342,7 @@ const ROUND: Example[] = [
     steps: [
       debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
       debug({ op: "forceDice", values: [6, 6] }),
-      choose("spider", "hide"),
+      choose("spider", "sneak"),
       roll,
     ],
   },
@@ -2357,7 +2440,7 @@ const DETAILS: Example[] = [
     steps: [
       debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
       debug({ op: "forceDice", values: [6, 6] }),
-      choose("spider", "hide"),
+      choose("spider", "sneak"),
       roll,
       debug({ op: "setHealth", rogue: "spider", value: 2 }),
       debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" }),
@@ -2380,7 +2463,7 @@ const DETAILS: Example[] = [
   },
   {
     name: "hidden-by-card",
-    about: "Falo hidden by Spycraft",
+    about: "Falo hidden by They Went That Way",
     setup: quiet({ rogues: ["falo", "spider"] }),
     steps: HIDDEN_BY_CARD,
     rogue: "falo",
@@ -2391,6 +2474,41 @@ const DETAILS: Example[] = [
     setup: quiet({ rogues: ["falo", "spider"] }),
     steps: HIDDEN_BY_CARD,
     cell: "B1",
+  },
+  {
+    name: "enemy-kept",
+    about: "The guard Lure brought in sees Spider next door, and stays: Lure keeps it there",
+    setup: quiet({ rogues: ["lydia", "spider"] }),
+    steps: LURED_AND_HIDDEN,
+    cell: "B1",
+  },
+  {
+    name: "rogue-free-move",
+    about: "Lydia with a free move waiting, in words",
+    setup: quiet({ rogues: ["lydia", "spider"] }),
+    steps: FREE_MOVE,
+    rogue: "lydia",
+  },
+  {
+    name: "rogue-kept",
+    about: "Lydia kept in her room by Lure, in words",
+    setup: quiet({ rogues: ["lydia", "spider"] }),
+    steps: LURED,
+    rogue: "lydia",
+  },
+  {
+    name: "room-kept",
+    about: "The mark on a room pieces can't leave: the card that keeps them, and whom",
+    setup: quiet({ rogues: ["lydia", "spider"] }),
+    steps: LURED,
+    details: (state) => detailsKey.kept("B1", state.holds[0]?.card ?? -1),
+  },
+  {
+    name: "card-keywords",
+    about: "Hand Crossbow: its keyword, Ranged, explained under it",
+    setup: quiet({ rogues: ["lydia", "spider"] }),
+    steps: [],
+    details: () => detailsKey.def("hand-crossbow"),
   },
   {
     name: "enemy-still",
@@ -2651,6 +2769,27 @@ const TITLE: Example[] = [
 ];
 
 const CONTEXT_MENU: Example[] = [
+  {
+    name: "room-free-move",
+    about: "The room Lydia just opened: moving there is free",
+    setup: quiet({ rogues: ["lydia", "spider"] }),
+    steps: FREE_MOVE,
+    ui: { menu: { kind: "cell", cell: "A1" } },
+  },
+  {
+    name: "room-kept",
+    about: "The room Lure keeps Lydia and a guard in",
+    setup: quiet({ rogues: ["lydia", "spider"] }),
+    steps: LURED,
+    ui: { menu: { kind: "cell", cell: "B1" } },
+  },
+  {
+    name: "room-kept-from",
+    about: "The open room next door, which Lydia can't move to: Lure keeps her where she is",
+    setup: quiet({ rogues: ["lydia", "spider"] }),
+    steps: LURED,
+    ui: { menu: { kind: "cell", cell: "B2" } },
+  },
   {
     name: "room",
     about: "Cell Block A's menu on Spider's turn: what she can do there",
