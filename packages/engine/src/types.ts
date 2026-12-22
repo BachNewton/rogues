@@ -92,6 +92,8 @@ export interface RogueState {
   hidden: boolean;
   /** Enemies this rogue is hidden from individually (Spycraft, They Went That Way). */
   hiddenFrom: Uid[];
+  /** Where they stand in this round's turns. `turnState` (`preview.ts`) is what a UI reads. */
+  turn: RogueTurn;
   actionsLeft: number;
   movedThisTurn: boolean;
   eventsPlayedThisRound: number;
@@ -100,6 +102,14 @@ export interface RogueState {
   usedThisGame: string[];
   withBarlo: boolean;
 }
+
+/**
+ * Where a rogue stands in a round's turns: "waiting" for the turn to come to
+ * them; "offered" it, and free to hold it until their first answer; "acting",
+ * committed to it; "held", having passed it on to take later in the round; or
+ * "done" with it.
+ */
+export type RogueTurn = "waiting" | "offered" | "acting" | "held" | "done";
 
 export interface EnemyState {
   /** The encounter card's uid. */
@@ -207,6 +217,8 @@ export type OptionKind =
   | "rogueAbility"
   | "locationAction"
   | "endTurn"
+  /** Pass the turn on, to take it later in the round. Offered only until the rogue commits to the turn. */
+  | "hold"
   | "pass"
   /** The testing rogue rolls the dice, closing the test prompt. */
   | "roll"
@@ -266,8 +278,16 @@ export type ThreatStep = "move" | "attack" | "alarm" | "encounters";
 
 export type GameEvent =
   | { type: "roundStarted"; round: number }
-  /** A rogue's turn began: they have their actions. */
+  /**
+   * The turn came to a rogue: they have their actions. Unless everyone else has
+   * taken theirs, they may hold it, so it can come to a rogue several times in
+   * a round.
+   */
   | { type: "turnStarted"; rogue: RogueId }
+  /** A rogue held their turn: it goes to the next rogue, and comes back to them later in the round. */
+  | { type: "turnHeld"; rogue: RogueId }
+  /** A rogue who could have held their turn did something else, so it is theirs to finish. What they did follows. */
+  | { type: "turnTaken"; rogue: RogueId }
   /** The active rogue paid for what they chose to do with this many of their turn's actions. What it did follows. */
   | { type: "actionsSpent"; rogue: RogueId; amount: number }
   /**
@@ -374,6 +394,7 @@ export interface GameState {
   round: number;
   /** "openingHands" is how round 1 begins, in place of a Refresh. */
   phase: "setup" | "openingHands" | "refresh" | "turns" | "endOfPlayerPhase" | "threat" | "over";
+  /** Whose turn it is, on offer or taken (`RogueState.turn` says which). */
   activeRogue: RogueId | null;
   /** Seat order. */
   rogues: RogueState[];

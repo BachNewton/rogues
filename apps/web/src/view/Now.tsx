@@ -14,7 +14,7 @@
  * Responses are played from the cards themselves, which light up where they
  * are; the box offers only the decisions with no object: Roll, Pass, a
  * choice's answers that aren't cards (a card answer is chosen on the card),
- * Done, which puts a result away, and End turn. They are always at its bottom
+ * Done, which puts a result away, End turn and Hold. They are always at its bottom
  * right, the default rightmost.
  */
 import {
@@ -91,6 +91,14 @@ const END_TURN_HINT: Record<Device, string | null> = {
   gamepad: "Start",
 };
 
+/** The key or button that holds the turn. */
+const HOLD_HINT: Record<Device, string | null> = {
+  keyboard: "H",
+  mouse: "H",
+  touch: null,
+  gamepad: "L3",
+};
+
 // ── Data ─────────────────────────────────────────────────────────────────────
 
 /** A test's numbers, as `testStatus` gives them. */
@@ -130,13 +138,15 @@ export type NowAction =
   | { kind: "back" }
   /** Moves on from a step the rules played on their own: the player has taken it in. */
   | { kind: "continue" }
-  | { kind: "endTurn" };
+  | { kind: "endTurn" }
+  /** Holds the turn, passing it to the next rogue. */
+  | { kind: "hold" };
 
 export interface NowButton {
   key: string;
-  /** Its place among what the keyboard steps through (`panelEntries`), which also has the answers on the map; -1 for Done and End turn. */
+  /** Its place among what the keyboard steps through (`panelEntries`), which also has the answers on the map; -1 for Done, End turn and Hold. */
   index: number;
-  /** The option's kind, "view" for another rogue's hand, "done" or "endTurn". */
+  /** The option's kind, "view" for another rogue's hand, "done", "endTurn" or "hold". */
   kind: string;
   /** Roll, Replace and End turn: the box's main button. */
   primary: boolean;
@@ -144,7 +154,7 @@ export interface NowButton {
   calling?: boolean;
   /** Highlighted for the keyboard and gamepad, with the cursor ring shown. */
   focused: boolean;
-  /** The key that presses it: confirm on the highlighted button, End turn's own. */
+  /** The key that presses it: confirm on the highlighted button, End turn's and Hold's own. */
   hint: string | null;
   /** Its words; for another rogue's hand, what follows their name ("can respond"); null for a rogue an answer picks. */
   label: string | null;
@@ -617,15 +627,15 @@ function turnHint(actionsLeft: number, onlyEndTurn: boolean): string | null {
     : "To do it, click a card that's lit up.";
 }
 
-/** A rogue's turn with nothing waiting: whose it is, what they have left, and End turn for whoever plays them. */
+/** A rogue's turn with nothing waiting: whose it is, what they have left, and End turn for whoever plays them, with Hold beside it until they commit to the turn. */
 function turnNow(scene: Scene, prompt: Prompt): NowData {
   const { state, ui, seats } = scene;
   const rogue = rogueById(state, prompt.players[0] ?? state.activeRogue ?? "");
   const badge = rogueBadge(rogue);
   // Only for whoever plays the acting rogue: anyone else sees the turn, with nothing to press.
-  const endTurn = generalOptions(prompt).some(
-    (o) => o.kind === "endTurn" && seats.includes(o.player),
-  );
+  const offered = (kind: "endTurn" | "hold") =>
+    generalOptions(prompt).some((o) => o.kind === kind && seats.includes(o.player));
+  const endTurn = offered("endTurn");
   // How much is left of the turn is the engine's to say: the options here are only this player's.
   const left = turnLeft(state, rogue.id);
   return {
@@ -653,6 +663,22 @@ function turnNow(scene: Scene, prompt: Prompt): NowData {
             view: false,
             action: { kind: "endTurn" },
           },
+          ...(offered("hold")
+            ? [
+                {
+                  key: "hold",
+                  index: -1,
+                  kind: "hold",
+                  primary: false,
+                  focused: false,
+                  hint: HOLD_HINT[ui.device],
+                  label: "Hold",
+                  who: null,
+                  view: false,
+                  action: { kind: "hold" as const },
+                },
+              ]
+            : []),
         ]
       : [],
   };

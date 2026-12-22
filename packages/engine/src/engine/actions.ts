@@ -62,11 +62,13 @@ export function moveActionCost(state: GameState, rogue: RogueState): number {
   return cost;
 }
 
-/** Every option the active rogue has right now. Always includes ending the turn. */
+/** Every option the active rogue has right now. Always includes ending the turn, and holding it until they commit to it. */
 export function turnOptions(state: GameState, rogue: RogueState): Option[] {
   const player = rogue.id;
   const endTurn: Option = { id: "endTurn", player, kind: "endTurn", label: "End turn" };
-  if (!rogue.location) return [endTurn];
+  const hold: Option = { id: "hold", player, kind: "hold", label: "Hold" };
+  const passing = rogue.turn === "offered" ? [hold, endTurn] : [endTurn];
+  if (!rogue.location) return passing;
   const here = rogue.location;
   const options: Option[] = [];
   /** Offered only when the rogue has enough actions left to pay for it. */
@@ -179,7 +181,7 @@ export function turnOptions(state: GameState, rogue: RogueState): Option[] {
     }
   }
 
-  options.push(endTurn);
+  options.push(...passing);
   return options;
 }
 

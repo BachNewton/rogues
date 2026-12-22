@@ -207,6 +207,24 @@ describe("the band, by keyboard and gamepad", () => {
   });
 });
 
+describe("holding the turn", () => {
+  const acting = () => useGame.getState().state.activeRogue;
+
+  it("passes it on with no step to move on from, and does nothing once the turn is taken", () => {
+    show("turn");
+    expect(acting()).toBe("spider");
+    dispatch({ type: "holdTurn" });
+    expect(acting()).toBe("lydia");
+    expect(useGame.getState().step).toBeNull();
+    dispatch({ type: "draw" });
+    dispatch({ type: "holdTurn" });
+    expect(acting()).toBe("lydia");
+    // Spider still has his turn to come.
+    dispatch({ type: "endTurn" });
+    expect(acting()).toBe("spider");
+  });
+});
+
 describe("a step the rules played, on screen", () => {
   /** The threat phase after both turns end, with Heightened Security and a guard to come. */
   function playThreat(): void {

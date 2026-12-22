@@ -53,6 +53,8 @@ export type Intent =
   /** Brings the next or previous rogue the player holds on screen, in seat order. */
   | { type: "rogue"; delta: number }
   | { type: "endTurn" }
+  /** Holds the turn: it passes to the next rogue, and comes back later in the round. */
+  | { type: "holdTurn" }
   | { type: "draw" }
   | { type: "debug" }
   | { type: "log" }
@@ -367,6 +369,11 @@ export function dispatch(intent: Intent): void {
   const general = generalOptions(state.pending);
   if (intent.type === "endTurn") {
     const option = general.find((o) => o.kind === "endTurn");
+    if (option) useGame.getState().choose(option);
+    return;
+  }
+  if (intent.type === "holdTurn") {
+    const option = general.find((o) => o.kind === "hold");
     if (option) useGame.getState().choose(option);
     return;
   }

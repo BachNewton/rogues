@@ -133,14 +133,27 @@ describe("turnLeft", () => {
     return game;
   }
 
-  it("counts the actions left", () => {
+  it("says at the start of a turn that it can be held, and who holding passes it to", () => {
     const game = newGame();
     expect(turnLeft(game.state, "spider")).toEqual({
       title: "4 actions left",
+      detail: "Spider can act now, or hold and pass the turn to Lydia.",
+      onlyEndTurn: false,
+    });
+    game.choose("spider", "endTurn");
+    // The last rogue left to act has nobody to pass it to.
+    expect(turnLeft(game.state, "lydia")).toMatchObject({ title: "4 actions left", detail: null });
+  });
+
+  it("counts the actions left", () => {
+    const game = newGame();
+    game.choose("spider", "draw");
+    expect(turnLeft(game.state, "spider")).toEqual({
+      title: "3 actions left",
       detail: null,
       onlyEndTurn: false,
     });
-    for (let i = 0; i < 3; i++) game.choose("spider", "draw");
+    for (let i = 0; i < 2; i++) game.choose("spider", "draw");
     expect(turnLeft(game.state, "spider").title).toBe("1 action left");
   });
 

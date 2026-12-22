@@ -27,8 +27,8 @@ export function NowPanel({ scene }: { scene: Scene }) {
         if (sincePlayback() < PLAYBACK_GUARD_MS) return;
         if (action.kind === "done") game.dismissResult();
         else if (action.kind === "back") game.backOut();
-        else if (action.kind === "endTurn") {
-          const option = generalOptions(game.state.pending).find((o) => o.kind === "endTurn");
+        else if (action.kind === "endTurn" || action.kind === "hold") {
+          const option = generalOptions(game.state.pending).find((o) => o.kind === action.kind);
           if (option) game.choose(option);
         } else if (action.entry.kind === "view") useUi.getState().setViewRogue(action.entry.rogue);
         else answerOption(action.entry.option);

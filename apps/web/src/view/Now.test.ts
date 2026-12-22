@@ -24,9 +24,33 @@ describe("the now box", () => {
       kicker: ["Spider's turn"],
       title: "4 actions left",
     });
-    expect(buttons(html)).toHaveLength(1);
-    expect(buttons(html)[0]).toContain("End turn");
-    expect(buttons(html)[0]).toContain('data-primary="true"');
+    const endTurn = buttons(html).at(-1);
+    expect(endTurn).toContain("End turn");
+    expect(endTurn).toContain('data-primary="true"');
+  });
+
+  it("offers Hold to the left of End turn until the turn is taken, and says who it passes to", () => {
+    const { data, html } = box("turn-hold");
+    expect(data).toMatchObject({
+      kicker: ["Spider's turn"],
+      title: "4 actions left",
+      summary: "Spider can act now, or hold and pass the turn to Lydia.",
+    });
+    const [hold, endTurn, ...rest] = buttons(html);
+    expect(rest).toEqual([]);
+    expect(hold).toContain("Hold");
+    expect(hold).toContain('data-primary="false"');
+    expect(hold).toContain('<span class="r-key">H</span>');
+    expect(endTurn).toContain("End turn");
+
+    // Someone who doesn't hold Spider reads the same, with nothing to press.
+    const partner = box("turn-hold-not-yours").data;
+    expect(partner).toMatchObject({ title: data.title, summary: data.summary, buttons: [] });
+
+    for (const taken of ["turn-actions-spent", "turn-last"]) {
+      expect(box(taken).data.buttons.map((b) => b.label)).toEqual(["End turn"]);
+      expect(box(taken).data.summary).toBeNull();
+    }
   });
 
   it("shows another player's turn with nothing to press", () => {

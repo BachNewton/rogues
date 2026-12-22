@@ -28,7 +28,9 @@ export function cardOptions(prompt: Prompt | null, uid: Uid): Option[] {
 /** Turn controls not tied to a location or card. */
 export function generalOptions(prompt: Prompt | null): Option[] {
   if (prompt?.kind !== "action") return [];
-  return prompt.options.filter((o) => o.kind === "draw" || o.kind === "endTurn");
+  return prompt.options.filter(
+    (o) => o.kind === "draw" || o.kind === "hold" || o.kind === "endTurn",
+  );
 }
 
 /** Cells that have something to do right now. */

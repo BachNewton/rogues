@@ -11,7 +11,16 @@ import { drawEncounter } from "./encounters.ts";
 import { enemiesMoveAndAttack } from "./enemies.ts";
 import { openingHands } from "./openingHands.ts";
 import type { Gen } from "./prompt.ts";
-import { activeRogues, dangerDefOf, defOf, isOver, log, rogueDef } from "./state.ts";
+import {
+  activeRogues,
+  dangerDefOf,
+  defOf,
+  getRogue,
+  isOver,
+  log,
+  nextRogue,
+  rogueDef,
+} from "./state.ts";
 import { ENCOUNTER_DISCARD, moveCard } from "./zones.ts";
 
 export function* runGame(state: GameState): Gen {
@@ -21,6 +30,7 @@ export function* runGame(state: GameState): Gen {
 
 function* playRound(state: GameState): Gen {
   state.round++;
+  for (const rogue of state.rogues) rogue.turn = "waiting";
   log(state, { type: "roundStarted", round: state.round });
 
   // Refresh; in round 1, the opening hands in its place
@@ -47,11 +57,13 @@ function* playRound(state: GameState): Gen {
     if (isOver(state)) return;
   }
 
-  // Player turns, in seat order
+  // Player turns: round the seats until every rogue has taken theirs
   setPhase(state, "turns");
-  for (const rogue of state.rogues) {
-    if (rogue.status === "active") yield* playTurn(state, rogue);
+  let turn = activeRogues(state)[0]?.id ?? null;
+  while (turn !== null) {
+    yield* offerTurn(state, getRogue(state, turn));
     if (isOver(state)) return;
+    turn = nextRogue(state);
   }
   state.activeRogue = null;
 
@@ -82,11 +94,17 @@ function* playRound(state: GameState): Gen {
   }
 }
 
-/** A rogue's turn. It is theirs to end: with nothing left to do, it waits for them to. */
-function* playTurn(state: GameState, rogue: RogueState): Gen {
+/**
+ * The turn comes to a rogue. They may hold it, for as long as someone else is
+ * still to act and they have done nothing with it; anything else they answer
+ * makes it theirs to finish. It is theirs to end: with nothing left to do, it
+ * waits for them to.
+ */
+function* offerTurn(state: GameState, rogue: RogueState): Gen {
   state.activeRogue = rogue.id;
   rogue.actionsLeft = 4;
   rogue.movedThisTurn = false;
+  rogue.turn = nextRogue(state) === null ? "acting" : "offered";
   log(state, { type: "turnStarted", rogue: rogue.id });
 
   while (rogue.status === "active") {
@@ -97,12 +115,26 @@ function* playTurn(state: GameState, rogue: RogueState): Gen {
       options: turnOptions(state, rogue),
     };
     if (answer.kind === "refresh") continue;
+    if (answer.kind === "hold") {
+      rogue.turn = "held";
+      log(state, { type: "turnHeld", rogue: rogue.id });
+      return;
+    }
+    if (rogue.turn === "offered") {
+      rogue.turn = "acting";
+      log(state, { type: "turnTaken", rogue: rogue.id });
+    }
     if (answer.kind === "endTurn") break;
     spendActions(state, rogue, answer.actionCost ?? 0);
     yield* performTurnOption(state, rogue, answer);
   }
 
-  if (rogue.status !== "active") return;
+  if (rogue.status === "active") yield* endOfTurn(state, rogue);
+  rogue.turn = "done";
+}
+
+/** What happens at the end of a turn that was taken: each injury's own rule. */
+function* endOfTurn(state: GameState, rogue: RogueState): Gen {
   for (const card of [...rogue.inPlay]) {
     const def = defOf(state, card.uid);
     if (def.category === "danger" && def.injury?.endOfTurn) {

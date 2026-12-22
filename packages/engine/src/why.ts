@@ -16,6 +16,7 @@ import {
   getLocation,
   getRogue,
   isHiddenFrom,
+  nextRogue,
   rogueDef,
   roguesAt,
   visibleSide,
@@ -49,7 +50,10 @@ function listed(names: string[]): string {
 export interface TurnLeft {
   /** "2 actions left", "No actions left", or "Nothing left to do". */
   title: string;
-  /** With no actions left, what that leaves the rogue; null while they have some. */
+  /**
+   * While the turn can still be held, that choice and who holding it passes the
+   * turn to; with no actions left, what that leaves the rogue; otherwise null.
+   */
   detail: string | null;
   /** Ending the turn is all that is left: no action, and nothing free. */
   onlyEndTurn: boolean;
@@ -76,9 +80,13 @@ export function turnLeft(state: GameState, id: RogueId): TurnLeft {
       onlyEndTurn: false,
     };
   }
+  const next = rogue.turn === "offered" ? nextRogue(state) : null;
   return {
     title: `${left} action${left === 1 ? "" : "s"} left`,
-    detail: null,
+    detail:
+      next === null
+        ? null
+        : `${nameOf(rogue)} can act now, or hold and pass the turn to ${nameOf(getRogue(state, next))}.`,
     onlyEndTurn: false,
   };
 }

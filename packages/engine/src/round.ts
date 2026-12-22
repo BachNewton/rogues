@@ -1,7 +1,7 @@
 /**
  * Where a round stands, for a UI that lays the round out as steps: Refresh
- * (in round 1, the opening hands), each rogue's turn in seat order (`turnState` in `preview.ts`), the end of the
- * player phase, and the threat phase with its own steps. Lives in the engine so
+ * (in round 1, the opening hands), each rogue's turn (`turnState` and
+ * `nextRogue` in `preview.ts`), the end of the player phase, and the threat phase with its own steps. Lives in the engine so
  * the client never works out the order of play.
  */
 import { seenBy } from "./engine/enemies.ts";

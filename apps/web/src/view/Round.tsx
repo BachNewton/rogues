@@ -10,7 +10,8 @@
  *
  * A pure view: it draws only its props, which `roundData` derives from a
  * scene. The order of play and where it stands come from the engine
- * (`roundProgress`, `turnState`).
+ * (`roundProgress`, `turnState`). The frames keep their seats, whatever order the
+ * rogues act in.
  */
 import {
   getScenario,

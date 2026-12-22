@@ -1,5 +1,8 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
+import { FrameView } from "../view/Party.tsx";
 import { roundData } from "../view/Round.tsx";
 import { openingNote, phaseEndNote, refreshNote } from "./round.ts";
 
@@ -67,5 +70,24 @@ describe("the round strip", () => {
     expect(threat.threat.status).toBe("now");
     expect(threat.threat.enemies).toBe("1 enemy, 1 will attack");
     expect(threat.threat.steps.find((s) => s.status === "now")?.label).toBe("Attack");
+  });
+
+  it("marks a rogue who held their turn as still to come, in their own seat", () => {
+    const { data } = round("held");
+    expect(data.rogues.map((r) => `${r.id} ${r.turn}`)).toEqual([
+      "spider held",
+      "lydia acting",
+      "zara waiting",
+      "falo waiting",
+    ]);
+    const frame = (i: number) => {
+      const m = data.rogues[i];
+      if (!m) throw new Error("No frame");
+      return renderToStaticMarkup(createElement(FrameView, { m }));
+    };
+    expect(frame(0)).toContain('data-step="next"');
+    expect(frame(0)).toContain("r-frame-held");
+    expect(frame(0)).toContain("Spider: held their turn, still to act");
+    expect(frame(2)).not.toContain("r-frame-held");
   });
 });

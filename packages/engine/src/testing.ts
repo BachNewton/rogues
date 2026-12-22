@@ -232,13 +232,17 @@ export function checkMoves(state: GameState): string | null {
   return null;
 }
 
-/** Picks a random option, avoiding ending the turn early most of the time. */
 /** Answers the prompt with an option as a bot does: one answered with cards gets some of them, picked with `random` (none without it). */
 export function answer(game: Game, option: Option, random?: () => number): void {
   const cards = option.pick?.filter(() => random !== undefined && random() < 0.4);
   game.choose(option.player, option.id, cards);
 }
 
+/**
+ * Picks a random option, avoiding ending the turn early most of the time.
+ * Holding the turn is one option among all the rogue could do, so the bot does
+ * it now and then, and never for long.
+ */
 export function randomOption(prompt: Prompt, random: () => number): Option {
   const options = prompt.options;
   const nonEnd = options.filter((o) => o.kind !== "endTurn");
@@ -259,7 +263,7 @@ export function randomSource(seed: number): () => number {
 /**
  * A simple bot: plays every reaction and boost, rolls once it has none left, says
  * yes to every question, attacks enemies in its way, picks the locks between it
- * and the exit, and moves toward it.
+ * and the exit, and moves toward it. It never holds a turn.
  */
 export function exitBotChoice(game: Game, prompt: Prompt): Option {
   const options = prompt.options;

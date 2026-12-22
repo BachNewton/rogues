@@ -122,6 +122,19 @@ export function activeRogues(state: GameState): RogueState[] {
   return state.rogues.filter((r) => r.status === "active");
 }
 
+/**
+ * Who the turn goes to when the active rogue holds it or finishes it: the next
+ * rogue after them in seat order, round and round, who is still in the game and
+ * hasn't taken their turn this round. Null when there is nobody else, or when
+ * it is nobody's turn.
+ */
+export function nextRogue(state: GameState): RogueId | null {
+  const at = state.rogues.findIndex((r) => r.id === state.activeRogue);
+  if (at < 0) return null;
+  const after = [...state.rogues.slice(at + 1), ...state.rogues.slice(0, at)];
+  return after.find((r) => r.status === "active" && r.turn !== "done")?.id ?? null;
+}
+
 export function roguesAt(state: GameState, cell: CellId): RogueState[] {
   return activeRogues(state).filter((r) => r.location === cell);
 }

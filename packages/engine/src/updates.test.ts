@@ -164,6 +164,7 @@ describe("the state beside an event", () => {
       game.debug({ op: "spawnEnemy", defId, cell: "A1" });
       game.choose("spider", `move:${to}`);
       expect(types(game)).toEqual([
+        "turnTaken",
         "actionsSpent",
         "moved",
         "revealed",
@@ -243,14 +244,16 @@ describe("the state beside an event", () => {
 });
 
 describe("actionsSpent", () => {
-  it("comes first in what an option of a turn does, with the actions paid", () => {
+  it("comes before anything an option of a turn does, with the actions paid", () => {
     const game = recorded();
     game.debug({ op: "setLocks", cell: "B1", locks: 0 });
     game.debug({ op: "setLocks", cell: "B2", locks: 0 });
     game.debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" });
     game.choose("spider", "move:B2");
-    expect(game.updates[0]?.event).toEqual({ type: "actionsSpent", rogue: "spider", amount: 2 });
-    const [paid] = game.updates;
+    // Only that the turn is his to finish comes before it.
+    const [taken, paid] = game.updates;
+    expect(taken?.event).toEqual({ type: "turnTaken", rogue: "spider" });
+    expect(paid?.event).toEqual({ type: "actionsSpent", rogue: "spider", amount: 2 });
     expect(paid && rogueIn(paid.state, "spider")).toMatchObject({ actionsLeft: 2, location: "B1" });
   });
 
@@ -260,7 +263,7 @@ describe("actionsSpent", () => {
     game.debug({ op: "reveal", cell: "A1" });
     game.choose("spider", "location:convince");
     expect(pending(game).kind).toBe("choice");
-    expect(types(game)).toEqual(["actionsSpent"]);
+    expect(types(game)).toEqual(["turnTaken", "actionsSpent"]);
   });
 
   it("isn't logged for what costs no action", () => {
@@ -270,7 +273,7 @@ describe("actionsSpent", () => {
     game.debug({ op: "setLocks", cell: "B1", locks: 0 });
     game.choose("spider", `play:${inHand(game, "spider", "quick")}`);
     // His first event of the round costs 1 less: nothing.
-    expect(types(game)).toEqual(["played", "cardMoved"]);
+    expect(types(game)).toEqual(["turnTaken", "played", "cardMoved"]);
     game.choose("spider", "choice:B2");
     expect(types(game)[0]).toBe("moved");
     expect(rogue(game, "spider").actionsLeft).toBe(4);
@@ -310,7 +313,14 @@ describe("roundTestBonus", () => {
     game.debug({ op: "giveCard", rogue: "spider", defId: "masterstroke" });
     game.debug({ op: "setGear", rogue: "spider", value: 9 });
     game.choose("spider", `play:${inHand(game, "spider", "masterstroke")}`);
-    expect(types(game)).toEqual(["actionsSpent", "gear", "played", "cardMoved", "roundTestBonus"]);
+    expect(types(game)).toEqual([
+      "turnTaken",
+      "actionsSpent",
+      "gear",
+      "played",
+      "cardMoved",
+      "roundTestBonus",
+    ]);
     expect(only(game, "roundTestBonus")).toMatchObject({
       event: { bonus: 2 },
       state: { roundTestBonus: 2 },
@@ -338,6 +348,7 @@ describe("a room revealed", () => {
     // Sudden Portcullis, then Empty Hall.
     const portcullis = moveIn("D4", "C4");
     expect(types(portcullis)).toEqual([
+      "turnTaken",
       "actionsSpent",
       "moved",
       "revealed",
@@ -349,6 +360,7 @@ describe("a room revealed", () => {
       cell: "C4",
     });
     expect(types(moveIn("B2", "A2"))).toEqual([
+      "turnTaken",
       "actionsSpent",
       "moved",
       "revealed",
@@ -434,13 +446,18 @@ function zonePiece(zone: Zone): string {
 
 /** The pieces an event says changed. */
 function accountsFor(e: GameEvent, rogues: readonly string[]): string[] {
+  // A turn is over when the next one, or the next phase, begins.
+  const turns = rogues.map((id) => `${id}.turn`);
   switch (e.type) {
     case "roundStarted":
-      return ["round"];
+      return ["round", ...turns];
     case "phase":
-      return ["phase", "activeRogue"];
+      return ["phase", "activeRogue", ...turns];
     case "turnStarted":
-      return ["activeRogue", `${e.rogue}.actionsLeft`, `${e.rogue}.movedThisTurn`];
+      return ["activeRogue", `${e.rogue}.actionsLeft`, `${e.rogue}.movedThisTurn`, ...turns];
+    case "turnHeld":
+    case "turnTaken":
+      return [`${e.rogue}.turn`];
     case "actionsSpent":
       return [`${e.rogue}.actionsLeft`];
     case "cardMoved": {

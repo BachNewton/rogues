@@ -108,9 +108,10 @@ function describe(m: PartyMember): string {
   else if (m.status === "escaped") bits.push("escaped");
   else {
     if (m.opening) bits.push(OPENING[m.opening].said);
-    else if (m.turn === "acting") {
+    else if (m.turn === "offered" || m.turn === "acting") {
       bits.push(`acting, ${m.actionsLeft} of ${ACTIONS} actions left`);
-    } else bits.push(m.turn === "done" ? "turn done" : "waiting");
+    } else if (m.turn === "held") bits.push(HELD.said);
+    else bits.push(m.turn === "done" ? "turn done" : "waiting");
     bits.push(`${m.health} of ${m.maxHealth} health`, `${m.gear} gear`);
     if (m.hidden) bits.push("hidden");
     bits.push(...m.injuries);
@@ -153,6 +154,12 @@ const OPENING = {
   ready: { label: "Ready", said: "opening hand settled" },
 } as const;
 
+/** What a frame says of a rogue who has held their turn: in the mark's tooltip, and in full. */
+const HELD = {
+  label: "Held their turn: still to act this round",
+  said: "held their turn, still to act",
+} as const;
+
 /** What an open seat's frame says in full. */
 const OPEN_SEAT = "no player: nobody can act for them until someone takes this seat";
 
@@ -167,8 +174,10 @@ function Mark({ glyph, label, kind }: { glyph: GlyphName; label: string; kind: s
 
 /** Where a rogue's turn stands, as a step of the round: finished, now, or still to come. */
 const STEP: Record<TurnState, "done" | "now" | "next"> = {
+  offered: "now",
   acting: "now",
   waiting: "next",
+  held: "next",
   done: "done",
   out: "done",
 };
@@ -245,12 +254,17 @@ export function FrameView({
               {OPENING[m.opening].label}
             </span>
           )}
-          {m.turn === "acting" && (
+          {(m.turn === "offered" || m.turn === "acting") && (
             <span title={`Acting: ${m.actionsLeft} of ${ACTIONS} actions left`}>
               {Array.from({ length: ACTIONS }, (_, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: pips are positional
                 <span key={i} className="r-frame-pip" data-on={i < m.actionsLeft} />
               ))}
+            </span>
+          )}
+          {m.turn === "held" && (
+            <span className="r-frame-held" title={HELD.label}>
+              <Glyph name="held" />
             </span>
           )}
           {m.turn === "done" && (

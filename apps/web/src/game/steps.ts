@@ -119,7 +119,7 @@ export function stepKind(events: readonly GameEvent[]): StepKind {
 
 /**
  * Whether an event tells a watching player nothing they need to take in: the
- * round moving on, what Refresh gives every rogue every round, and what only
+ * round and its turns moving on, what Refresh gives every rogue every round, and what only
  * goes with something else in the step (actions paid, an On Reveal finished, a
  * room losing the ability whose test was just failed). Anything else (an enemy
  * moving, attacking or appearing, an encounter card, a test's outcome, damage,
@@ -131,6 +131,8 @@ function quiet(e: GameEvent): boolean {
     case "threatStep":
     case "roundStarted":
     case "turnStarted":
+    case "turnHeld":
+    case "turnTaken":
     case "alarm":
     case "unhidden":
     case "shuffled":

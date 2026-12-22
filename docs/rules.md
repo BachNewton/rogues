@@ -55,8 +55,9 @@ Each rogue has:
 1. **Refresh** — each rogue draws a card, gains 1 gear, and readies exhausted items.
    Round 1 has no Refresh: it begins with the opening hands (see Setup), and
    nobody draws or gains gear before the first turn.
-2. **Player turns** — each rogue takes a turn of up to four actions, and ends it
-   when they choose. Running out of actions doesn't end it: the turn waits for
+2. **Player turns** — each rogue takes one turn of up to four actions, in the
+   order the players choose by holding (see [Holding a turn](#holding-a-turn)),
+   and ends it when they choose. Running out of actions doesn't end it: the turn waits for
    its rogue to end it, and what costs no action can still be done.
 3. **End of the player phase** — once every rogue has taken their turn, effects
    that say "at the end of the player phase" resolve, such as Grasping Shadows
@@ -67,6 +68,29 @@ Each rogue has:
 Anything that scales with the number of rogues ("+2 health per player", locks
 written "2P") uses the number of rogues the scenario started with, not the number
 still in it.
+
+### Holding a turn
+
+The turn is offered to one rogue at a time, starting each round with the first
+in seat order. That rogue either takes it or **holds** it:
+
+- **Holding passes the turn on** to the next rogue in seat order, wrapping
+  round, who hasn't taken their turn this round. They may hold it too, and so it
+  goes round until someone takes it.
+- **Doing anything takes the turn**: an action, a play or an ability that costs
+  no action (Quick, Stolen Uniform, Barlo), or ending the turn. From then on it
+  can't be held, and the rogue finishes it before anyone else acts.
+- **When a turn ends**, the next rogue after that one who hasn't taken theirs is
+  offered the turn, rogues who held included. They may hold again: there is no
+  limit.
+- **The last rogue left to act can't hold**, having nobody to pass to.
+- **A dead or escaped rogue is skipped.**
+- **A held turn hasn't happened**: what comes at the end of a turn (Sprained
+  Ankle's test) waits for the turn the rogue takes.
+
+With seats A, B and C, and the players wanting the order C, B, A: A holds, B
+holds, C takes their turn; A holds again, B takes their turn; then A takes
+theirs.
 
 ## Actions
 
@@ -202,7 +226,11 @@ designer's confirmation.
 - **Opening hands** are settled by every player at the same time, in any
   order, each without waiting for the others. Should they go one after
   another in seat order instead?
-- **Turn order** is fixed seat order: the order the rogues were picked in.
+- **Turn order** is the players' choice, by holding (see
+  [Holding a turn](#holding-a-turn)): our reading of your "Hold Turn button". The
+  turn is offered in seat order, the order the rogues were picked in; anything a
+  rogue does with it, a free play included, takes it; the last rogue left can't
+  hold; and a rogue may hold any number of times. Is that the rule you want?
 - **Quick** ("Fast. Move to an adjacent location") can be played any time during
   your own turn.
 - **Stolen Uniform** and **Barlo** can be used any time during your own turn.
@@ -230,8 +258,8 @@ designer's confirmation.
   the rogue who acts last in the round: it covers the rest of their turn and the
   threat phase, but no other rogue's turn.
 - **"The new round structure"** (issue #2, on Masterstroke): the engine plays the
-  round as above (Refresh, player turns in seat order, end of the player phase,
-  threat phase). Which change does it mean, and is there one the engine is
+  round as above (Refresh, player turns, end of the player phase, threat
+  phase). Which change does it mean, and is there one the engine is
   missing?
 - **Hand Crossbow:** when hidden, Dexterity is added on top of Might.
 - **Spycraft** removes its two locks from your location or an adjacent one.

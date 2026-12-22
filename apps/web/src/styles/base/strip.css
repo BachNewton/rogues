@@ -290,6 +290,9 @@ button.r-round {
   font-size: 11px;
   color: var(--r-fg);
 }
+.r-frame-turn > .r-frame-held {
+  font-size: 15px;
+}
 .r-frame-turn > .r-frame-done {
   font-size: 14px;
   color: var(--r-muted);

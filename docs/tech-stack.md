@@ -225,8 +225,8 @@ front.
   place: round 1), the end of the player phase and the threat phase, each
   done, now or still to come, and the threat phase's own steps (Move,
   Attack, Alarm, Encounters), which the engine logs as it reaches each
-  (`threatStep`). With `turnState` for each rogue's turn, that is the whole
-  order of play; `threatSummary(state)` counts the enemies in one line. The
+  (`threatStep`). With `turnState` for each rogue's turn and `nextRogue` for
+  who it goes to next, that is the whole order of play; `threatSummary(state)` counts the enemies in one line. The
   client never works out what comes next.
 - **Updates: what a command did, one event at a time.** With `record` on, a
   `Game` keeps an update for each event the last command logged
@@ -242,7 +242,8 @@ front.
     places, and `enemyAttacked` and `fatigue` before the damage. `types.ts` says
     what each event means.
   - *Whatever a player could see changing logs an event.* That is the one thing
-    presentation asks of a rule: actions paid (`actionsSpent`), an item ready
+    presentation asks of a rule: a turn held or taken (`turnHeld`, `turnTaken`),
+    actions paid (`actionsSpent`), an item ready
     again (`readied`), the round's test bonus (`roundTestBonus`) and a room's
     ability lost (`abilityLost`) each have one, and `revealResolved` and
     `encounterResolved` say that a reveal or an encounter is over.
@@ -268,10 +269,20 @@ front.
   `playback` (`game/steps.ts`) chooses which moments are shown (see
   [Online play](#online-play)), and `stepNote(state, events)` (`why.ts`) says
   why one matters.
+- **Offering and holding a turn.** Each rogue's `turn` in the state says where
+  they stand in the round's turns: `waiting`, `offered` it, `acting`, `held` or
+  `done`. `offerTurn` (`engine/flow.ts`) gives the turn to one rogue
+  (`activeRogue`), `offered` while another is still to act, and the turn prompt
+  then has a `hold` option. Choosing it logs `turnHeld` and passes the turn to
+  `nextRogue(state)`; any other answer logs `turnTaken` and makes them `acting`.
+  `turnStarted` is logged each time the turn comes to a rogue, so one who holds
+  has several in a round. A UI reads `turnState(state, rogue)`, which adds
+  `out` for the dead and the escaped, and `nextRogue` (`preview.ts`).
 - **What is left of a turn.** A turn ends only when its rogue chooses End turn
   or is out of the game, so with nothing else to do it waits with End turn as
   its one option. `turnLeft(state, rogue)` (`why.ts`) says what the acting
-  rogue has left, in words: the actions, none but something free still to do, or
+  rogue has left, in words: the actions (and, while the turn can be held, who
+  that passes it to), none but something free still to do, or
   nothing but ending the turn (`onlyEndTurn`). It reads the rules, not the
   prompt's options, which the game store narrows to the player's own seats, so a
   partner's screen says the same.

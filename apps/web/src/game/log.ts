@@ -49,6 +49,7 @@ export interface LogRound {
  * side of one still count as one straight after the other.
  */
 const PASSED_OVER: ReadonlySet<GameEvent["type"]> = new Set([
+  "turnTaken",
   "actionsSpent",
   "readied",
   "roundTestBonus",

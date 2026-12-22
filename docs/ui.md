@@ -74,7 +74,7 @@ decides a rule itself.
   the HUD has a fixed place and size that its contents don't change.
 - **Act on the thing itself.** Cards are played by clicking or dragging the card,
   rooms by clicking the room, enemies by clicking the enemy. Buttons are only for
-  decisions with no object: Roll, Pass, End turn, the menu.
+  decisions with no object: Roll, Pass, End turn, Hold, the menu.
 - **The default action is on the right.** Where actions sit side by side, the
   one Enter picks is rightmost.
 - **The game is played with a keyboard and mouse, together.** A player at a
@@ -356,7 +356,7 @@ reach everything alone. The gamepad and touch controls below are left as they
 were, and are neither checked nor developed.
 
 Every device shares one set of intents: point at or select something, confirm,
-back, open the game menu, pan, zoom, end turn. Button hints always show the
+back, open the game menu, pan, zoom, end turn, hold the turn. Button hints always show the
 device that was used last.
 
 | Intent | Keyboard and mouse | Touch | Gamepad |
@@ -385,12 +385,14 @@ device that was used last.
 | Look through the discard pile | Click the pile; Enter on it | Tap the pile | A on it |
 | Scroll a pile's list | Wheel; up and down | Drag | D-pad or left stick, up and down |
 | End turn | Space, or End turn in the "now" box | End turn in the "now" box | Start |
+| Hold the turn | H, or Hold in the "now" box | Hold in the "now" box | L3 |
 | Log (open or close) | L, or click its button under the round | Tap its button | Y |
 | Debug menu | `~` | Long press on the round's number | Select + Start |
 
 Each action has one control on screen, and a key or button that reaches it:
 the deck draws, and R and X press it; End turn is in the "now" box while a
-turn has nothing waiting, and Space and Start press it; the log's button
+turn has nothing waiting, and Space and Start press it; Hold is beside it until
+the rogue does something, and H and L3 press it; the log's button
 opens and closes it, and L and Y press it. A key whose control isn't offered
 now does nothing: R during a test, Space during a window.
 
@@ -566,7 +568,8 @@ It always has the same parts, in the same places:
   did, why this matters, and how to answer. The box is tall enough that a test
   with four boosts shows whole.
 - **The actions**, at its bottom right, the default one (what Enter picks)
-  rightmost: Roll, Back, Pass, a choice's answers, a result's Done, End turn. A
+  rightmost: Roll, Back, Pass, a choice's answers, a result's Done, End turn (with
+  Hold to its left). A
   choice with more answers than fit scrolls there, anchored at the bottom, so
   the default answer is always in view, and never squeezes the stage.
 
@@ -651,7 +654,11 @@ precedence:
   [The rules' own steps](#the-rules-own-steps)).
 - **A turn** with nothing waiting: "Spider's turn", "2 actions left", and,
   for whoever plays that rogue, "Act on a room, a card or the deck." and **End
-  turn**, with its key. A turn ends only when its player ends it. With the
+  turn**, with its key. Until the rogue does something with the turn, it can be
+  held instead (see [rules.md](rules.md#holding-a-turn)): the box says "Spider
+  can act now, or hold and pass the turn to Lydia.", in the engine's words, and
+  **Hold**, a plain button with its key, is to the left of End turn. The last
+  rogue left to act has no Hold. A turn ends only when its player ends it. With the
   actions spent, the box says which of two things that leaves, in the engine's
   words (`turnLeft`):
   - **Nothing left to do**, "All that's left is for Spider to end the turn.":
@@ -818,7 +825,9 @@ opening with the newest in view (`game/log.ts`):
   scroll under it.
 - Under it, a subheading for each phase (Refresh, Threat phase) and for each
   rogue's turn, their token and name. A turn always shows, even with nothing in
-  it yet, so the last heading says whose turn it is; a phase shows once
+  it yet, so the last heading says whose turn it is. A rogue who held has
+  "Spider held their turn" under theirs, and another heading when the turn
+  comes back to them. A phase shows once
   something happened in it.
 - Under those, indented, a line for each thing that happened, wrapped, never
   cut off, saying who and where: "Spider moved from Cell Block A to Passage",
@@ -942,10 +951,10 @@ thumbnail's size (`RogueToken`).
 Every rogue has a frame, the way a video game shows its party members:
 everyone's key numbers at a glance, and the rest one press away, in their
 menu. The frames are the rogues' steps in the round strip, in seat order,
-which is also turn order, so the strip shows the party and whose turn it is in
+so the strip shows the party and whose turn it is in
 one place. Every rogue's frame is the same, the rogue on screen's included.
-The strip never reorders: a rogue who dies or escapes keeps their frame,
-faded, so nothing in it ever moves.
+The strip never reorders, whatever order the rogues act in, and a rogue who
+dies or escapes keeps their frame, faded, so nothing in it ever moves.
 
 Each frame (`view/Party.tsx`) shows:
 
@@ -964,8 +973,9 @@ Each frame (`view/Party.tsx`) shows:
 - their gear;
 - where their turn stands, as any step of the round does: the rogue acting now
   has the lit step, with a pip per action left; a rogue whose turn is done this
-  round has a quieter step and a tick; one still to act is plain. Turns go in
-  seat order, and the engine says where each rogue stands (`turnState`).
+  round has a quieter step and a tick; one still to act is plain. A rogue who
+  held their turn is still to act, so their step is plain too, with an hourglass
+  whose tooltip says so. The engine says where each rogue stands (`turnState`).
 
 A dead rogue's frame shows a skull and "Dead" in place of health and gear, an
 escaped rogue's the exit mark and "Escaped".
@@ -1061,7 +1071,7 @@ tick in the tile's corner; one out of it has an empty ring there. Start is
 disabled until at least one rogue is chosen.
 
 The order rogues are chosen in is their seat order, but the picker shows no
-order: turn order is still an open question for the designer. The picker opens
+order: the players choose the order they act in as they play, by holding. The picker opens
 on the last team started on this device (`ui/team.ts`), so starting the same
 team again is one press; on a device that has never started a game, nothing is
 chosen. Restarting a game from the debug menu keeps its rogues and their seats.
@@ -1240,9 +1250,9 @@ requirement of the design: cards and the two-colour rogue tokens all use them.
   needs a state with no game in it for this: the players and their picks, but
   no setup or command log yet.
 
-- **Diegetic controls.** Pass, End turn and Roll are buttons. Each could become
+- **Diegetic controls.** Pass, End turn, Hold and Roll are buttons. Each could become
   an object in the game's world instead:
-  - End turn: hand the lantern the active rogue holds to the next rogue, or to the
+  - End turn and Hold: hand the lantern the active rogue carries to the next rogue, or to the
     guards in the threat phase; the lantern also shows whose turn it is.
   - Pass: click the encounter card to let it happen.
   - Roll: click or flick the dice.

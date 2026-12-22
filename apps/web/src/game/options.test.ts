@@ -25,13 +25,13 @@ function start() {
 }
 
 describe("option grouping", () => {
-  it("puts lock picks under their cell and draw/end turn under general", () => {
+  it("puts lock picks under their cell and draw, hold and end turn under general", () => {
     const game = start();
     game.debug({ op: "setLocks", cell: "B2", locks: 2 });
     const prompt = game.state.pending;
     expect(cellOptions(game.state, prompt, "B1").map((o) => o.id)).toContain("pickLock:B1");
     expect(cellOptions(game.state, prompt, "B2").map((o) => o.id)).toEqual(["pickLock:B2"]);
-    expect(generalOptions(prompt).map((o) => o.id)).toEqual(["draw", "endTurn"]);
+    expect(generalOptions(prompt).map((o) => o.id)).toEqual(["draw", "hold", "endTurn"]);
     expect(activeCells(game.state, prompt)).toEqual(new Set(["B1", "B2"]));
   });
 

@@ -74,6 +74,15 @@ describe("the log", () => {
     expect(read("Round 2").map((s) => s.title)).toEqual(["Refresh", "spider's turn"]);
   });
 
+  it("says who held their turn, and begins it again when it comes back", () => {
+    expect(log("held").read("Round 1").slice(1)).toEqual([
+      { title: "spider's turn", lines: ["Spider held their turn"] },
+      { title: "lydia's turn", lines: ["Lydia held their turn"] },
+      { title: "zara's turn", lines: [] },
+      { title: "spider's turn", lines: [] },
+    ]);
+  });
+
   it("says a card was discarded, unless it was played, and where an enemy appeared", () => {
     const played = log("turn").read("Round 1").at(-1)?.lines ?? [];
     expect(played.some((l) => l.includes("discarded"))).toBe(false);

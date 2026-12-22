@@ -125,7 +125,7 @@ describe("setup", () => {
     }
   });
 
-  it("takes turns in seat order with three rogues", () => {
+  it("offers the turns in seat order with three rogues", () => {
     const game = newGame({ rogues: ["falo", "zara", "spider"] });
     expect(game.state.activeRogue).toBe("falo");
     endTurn(game);
@@ -1196,11 +1196,12 @@ describe("zones and moves", () => {
     expect(checkMoves(game.state)).toBeNull();
   });
 
-  it("a draw is an action spent, then one move from the top of the deck to the hand, naming the card", () => {
+  it("a draw takes the turn, spends an action, then makes one move from the top of the deck to the hand, naming the card", () => {
     const game = newGame();
     const top = topOf(game.state, deckOf("spider"));
     const events = during(game, () => game.choose("spider", "draw"));
     expect(events).toEqual([
+      { type: "turnTaken", rogue: "spider" },
       { type: "actionsSpent", rogue: "spider", amount: 1 },
       { type: "cardMoved", card: top, from: deckOf("spider"), to: handOf("spider") },
     ]);
@@ -1212,6 +1213,7 @@ describe("zones and moves", () => {
     const crowbar = inHand(game, "spider", "crowbar");
     const item = during(game, () => game.choose("spider", `play:${crowbar}`));
     expect(item.filter((e) => e.type !== "gear")).toEqual([
+      { type: "turnTaken", rogue: "spider" },
       { type: "actionsSpent", rogue: "spider", amount: 1 },
       { type: "played", rogue: "spider", card: crowbar },
       { type: "cardMoved", card: crowbar, from: handOf("spider"), to: inPlayOf("spider") },
@@ -1229,7 +1231,8 @@ describe("zones and moves", () => {
     const game = newGame();
     const shiv = inHand(game, "spider", "shiv");
     const events = during(game, () => game.choose("spider", `scrap:${shiv}`));
-    expect(events.slice(0, 2)).toEqual([
+    expect(events.slice(0, 3)).toEqual([
+      { type: "turnTaken", rogue: "spider" },
       { type: "actionsSpent", rogue: "spider", amount: 1 },
       { type: "cardMoved", card: shiv, from: handOf("spider"), to: discardOf("spider") },
     ]);
@@ -1664,8 +1667,10 @@ describe("card states", () => {
 });
 
 describe("turn state", () => {
-  it("follows the turns in seat order: acting, then done; the rest waiting", () => {
+  it("follows the turns: offered, acting, then done; the rest waiting", () => {
     const game = newGame();
+    expect(turnState(game.state, "spider")).toBe("offered");
+    game.choose("spider", "draw");
     expect(turnState(game.state, "spider")).toBe("acting");
     expect(turnState(game.state, "lydia")).toBe("waiting");
     endTurn(game);

@@ -184,6 +184,13 @@ const PATHS = {
       {...STROKE}
     />
   ),
+  /** A rogue who held their turn, and is still to act: an hourglass. */
+  held: (
+    <path
+      d="M5.5 3h13M5.5 21h13M7.5 3v3.5L12 12l4.5-5.5V3M7.5 21v-3.5L12 12l4.5 5.5V21"
+      {...STROKE}
+    />
+  ),
   /** A bug to report: Lucide's bug icon (ISC), drawn as Lucide draws it. */
   bug: (
     <path

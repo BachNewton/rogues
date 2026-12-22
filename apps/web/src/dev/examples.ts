@@ -357,6 +357,13 @@ const FREE_LEFT: Step[] = [
   ...spendTurn("spider"),
 ];
 
+/** Spider and Lydia hold their turns, and Zara takes hers: the turn comes back to Spider. */
+const HELD_ONCE: Step[] = [
+  choose("spider", "hold"),
+  choose("lydia", "hold"),
+  choose("zara", "endTurn"),
+];
+
 /** The keyboard cursor on a card in a rogue's hand. */
 function cursorOnHand(rogue: RogueId, defId: string) {
   return (state: GameState): Partial<SceneUi> => {
@@ -736,9 +743,28 @@ const NOW: Example[] = [
   },
   {
     name: "turn",
-    about: "Nothing waiting: Spider's turn, with End turn",
+    about: "The start of Spider's turn: to act on, end or hold",
     setup: quiet(),
     steps: [],
+  },
+  {
+    name: "turn-hold",
+    about: "The turn back with Spider, who held it: he may hold again, with Lydia still to act",
+    setup: quiet({ rogues: ["spider", "lydia", "zara"] }),
+    steps: HELD_ONCE,
+  },
+  {
+    name: "turn-hold-not-yours",
+    about: "The same, for a player holding Lydia: the same words, with nothing to press",
+    setup: quiet({ rogues: ["spider", "lydia", "zara"] }),
+    steps: HELD_ONCE,
+    online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider", "zara"] }] },
+  },
+  {
+    name: "turn-last",
+    about: "The last rogue left to act: no Hold, with nobody to pass the turn to",
+    setup: quiet(),
+    steps: [choose("spider", "endTurn")],
   },
   {
     name: "turn-actions-spent",
@@ -1546,6 +1572,13 @@ const LOG: Example[] = [
     ui: { logOpen: true },
   },
   {
+    name: "held",
+    about: "Spider and Lydia held their turns, and Zara took hers, so the turn is Spider's again",
+    setup: quiet({ rogues: ["spider", "lydia", "zara"] }),
+    steps: HELD_ONCE,
+    ui: { logOpen: true },
+  },
+  {
     name: "enemy-appears",
     about: "An Imperial Guard drawn in the threat phase appears in the rogues' room",
     setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
@@ -1597,6 +1630,12 @@ const ROUND: Example[] = [
     about: "Spider's turn done, Lydia acting",
     setup: quiet(),
     steps: [choose("spider", "endTurn")],
+  },
+  {
+    name: "held",
+    about: "Spider held his turn and is still to act; Lydia took hers; Zara and Falo waiting",
+    setup: quiet({ rogues: FOUR }),
+    steps: [choose("spider", "hold"), choose("lydia", "draw")],
   },
   {
     name: "threat-attack",
