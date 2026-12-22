@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { previewOption, resolvedTestTerms, successChance, testStatus } from "./preview.ts";
+import { resolvedTestTerms, successChance, testStatus } from "./preview.ts";
 import { inHand, newGame, onlyAnswer, pending, roll } from "./testing.ts";
 
 describe("successChance", () => {
@@ -11,24 +11,6 @@ describe("successChance", () => {
   it("matches 2d6 odds in between", () => {
     // 2d6 >= 7: 21 of 36 outcomes.
     expect(successChance(0, 7)).toBeCloseTo(21 / 36);
-  });
-});
-
-describe("previewOption", () => {
-  it("previews a lock pick against the location's Defense", () => {
-    const game = newGame();
-    const option = pending(game).options.find((o) => o.id === "pickLock:B1");
-    if (!option) throw new Error("no pickLock option");
-    const p = previewOption(game.state, option);
-    expect(p).toMatchObject({ stat: "dexterity", target: 8, modifier: 2 });
-    expect(p?.chance).toBeCloseTo(successChance(2, 8));
-  });
-
-  it("returns null for options that roll nothing", () => {
-    const game = newGame();
-    const option = pending(game).options.find((o) => o.id === "draw");
-    if (!option) throw new Error("no draw option");
-    expect(previewOption(game.state, option)).toBeNull();
   });
 });
 

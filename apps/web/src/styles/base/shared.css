@@ -71,3 +71,45 @@
   height: 1em;
   flex: none;
 }
+
+/*
+ * An option's odds, on the option itself (view/Odds.tsx): pale, as a die is,
+ * with a die and a chance; or in the outcome's colour, with a tick or a cross,
+ * once the dice are down. Each part's stylesheet places it.
+ */
+.r-odds-mark {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  padding: 0.15em 0.45em;
+  border-radius: 0.4em;
+  background: var(--r-odds-bg);
+  color: var(--r-odds-ink);
+  font-family: var(--r-font-heading);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+  white-space: nowrap;
+}
+.r-odds-mark[data-tone="success"] {
+  background: var(--r-success);
+  color: var(--r-on-outcome);
+}
+.r-odds-mark[data-tone="failure"] {
+  background: var(--r-failure);
+  color: var(--r-on-outcome);
+}
+.r-odds-mark .r-glyph {
+  flex: none;
+  width: 1.05em;
+  height: 1.05em;
+}
+.r-odds-damage {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2em;
+}

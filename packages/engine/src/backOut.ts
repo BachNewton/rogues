@@ -28,7 +28,7 @@ function faceDown(zone: Zone): boolean {
 }
 
 /** Whether an event brought out something random or hidden. */
-function reveals(event: GameEvent): boolean {
+export function reveals(event: GameEvent): boolean {
   switch (event.type) {
     case "rolled":
     case "shuffled":

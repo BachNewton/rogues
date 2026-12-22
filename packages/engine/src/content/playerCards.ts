@@ -16,7 +16,7 @@ import {
   setRoundTestBonus,
 } from "../engine/effects.ts";
 import { discardEnemy } from "../engine/enemies.ts";
-import { choose, type Gen } from "../engine/prompt.ts";
+import { choose, chooseCards, type Gen } from "../engine/prompt.ts";
 import {
   type AttemptOptions,
   attackTargets,
@@ -256,16 +256,15 @@ const MASTERMIND: PlayerCardDef[] = [
         const candidates = activeRogues(ctx.state).filter((r) => r.discard.length > 0);
         if (candidates.length === 0) return;
         const target = yield* chooseRogue(ctx, candidates, "Whose discard pile?");
-        for (let i = 0; i < 3 && target.discard.length > 0; i++) {
-          const answer = yield* choose(ctx.rogue.id, `Shuffle a card back (${3 - i} left)`, [
-            ...[...new Set(target.discard)].map((uid) => ({
-              value: String(uid),
-              label: cardName(ctx.state, uid),
-            })),
-            { value: "done", label: "Done" },
-          ]);
-          if (answer === "done") break;
-          const uid = Number(answer);
+        const max = Math.min(3, target.discard.length);
+        const picked = yield* chooseCards(
+          ctx.rogue.id,
+          max === 1 ? "Shuffle the card back?" : `Shuffle up to ${max} cards back`,
+          "Shuffle back",
+          target.discard,
+          max,
+        );
+        for (const uid of picked) {
           moveCard(ctx.state, uid, deckOf(target.id), discardOf(target.id));
         }
         shufflePile(ctx.state, deckOf(target.id));

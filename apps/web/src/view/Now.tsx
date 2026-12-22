@@ -52,6 +52,7 @@ import {
 import { describeEvent } from "../game/events.ts";
 import { type LastResult, resultIn } from "../game/lastResult.ts";
 import { effectLines } from "../game/log.ts";
+import { type Odds, oddsOf } from "../game/odds.ts";
 import { generalOptions } from "../game/options.ts";
 import { refreshNote } from "../game/round.ts";
 import { type StepShown, stepKind } from "../game/steps.ts";
@@ -59,13 +60,16 @@ import {
   answersOnMap,
   marksFor,
   type PanelEntry,
+  type PileChoice,
   panelEntries,
+  pileChoice,
   sheetOption,
 } from "../ui/menuModel.ts";
 import type { Device } from "../ui/store.ts";
 import { CardFace, CardThumb, Peek } from "./Card.tsx";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
 import { ActionRow, Button } from "./kit.tsx";
+import { OddsMark } from "./Odds.tsx";
 import { type RogueBadge, RogueName, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import { type DropState, type Scene, viewerOf } from "./scene.ts";
 import {
@@ -157,7 +161,7 @@ export interface NowButton {
   index: number;
   /** The option's kind, "view" for another rogue's hand, "done", "endTurn" or "hold". */
   kind: string;
-  /** Roll, Replace and End turn: the box's main button. */
+  /** Roll, End turn, and an answer with the cards marked (Replace, Shuffle back): the box's main button. */
   primary: boolean;
   /** End turn, when it is all that's left to do: it stands out. */
   calling?: boolean;
@@ -167,6 +171,8 @@ export interface NowButton {
   hint: string | null;
   /** Its words; for another rogue's hand, what follows their name ("can respond"); null for a rogue an answer picks. */
   label: string | null;
+  /** What its answer would do to a roll. */
+  odds?: Odds | null;
   /** The rogue an answer picks, or whose hand it shows. */
   who: RogueBadge | null;
   /** Another rogue's hand ("Lydia can respond"), rather than an answer. */
@@ -417,8 +423,15 @@ function windowHead(
 }
 
 /** One plain line on how to respond, when the rogue on screen has a card lit up. */
-function hintFor(prompt: GameState["pending"], ready: CardState[], sheet: boolean): string | null {
+function hintFor(
+  prompt: GameState["pending"],
+  ready: CardState[],
+  sheet: boolean,
+  pile: PileChoice | null,
+): string | null {
   if (prompt?.kind === "choice") {
+    if (pile?.max === null) return "To choose, click a card in the list";
+    if (pile) return "To choose, click cards in the list, and again to unmark one";
     const on = prompt.options;
     if (on.some((o) => o.card !== undefined)) return "To choose, click a card that's lit up";
     if (on.some((o) => o.cell !== undefined)) return "To choose, click a room that's ringed";
@@ -438,11 +451,12 @@ function entryRogue(state: GameState, entry: PanelEntry): RogueBadge | null {
   return id ? rogueBadge(rogueById(state, id)) : null;
 }
 
-/** What an answer's button says. Replace says how many cards are marked for it: "Replace: 2", or "Keep hand" with none. */
+/** What an answer's button says. One answered with cards says how many are marked for it: "Replace: 2", "Shuffle back: 2"; with none, "Keep hand", "Shuffle none back". */
 function optionLabel(option: Option, marked: readonly Uid[]): string {
   if (!option.pick) return option.label;
   const n = marksFor(option, marked).length;
-  return n === 0 ? "Keep hand" : `${option.label}: ${n}`;
+  if (n > 0) return `${option.label}: ${n}`;
+  return option.kind === "replace" ? "Keep hand" : "Shuffle none back";
 }
 
 /**
@@ -469,7 +483,7 @@ function backButton({ ui }: Scene): NowButton {
 function entryButtons(scene: Scene, viewed: string | null): NowButton[] {
   const { state, ui, seats } = scene;
   const confirm = CONFIRM_HINT[ui.device];
-  const main = (option: Option) => option.kind === "roll" || option.kind === "replace";
+  const main = (option: Option) => option.kind === "roll" || option.pick !== undefined;
   return panelEntries(state, viewed, seats).flatMap((entry, i) =>
     entry.kind === "option" && answersOnMap(entry.option)
       ? []
@@ -489,6 +503,7 @@ function entryButtons(scene: Scene, viewed: string | null): NowButton[] {
                 : entry.option.rogue
                   ? null
                   : optionLabel(entry.option, ui.marked),
+            odds: entry.kind === "option" ? oddsOf(scene.previews(entry.option)) : null,
             who: entryRogue(state, entry),
             view: entry.kind === "view",
             action: { kind: "entry", entry },
@@ -564,7 +579,7 @@ function promptNow(scene: Scene, prompt: Prompt): NowData {
     label: prompt.message,
     stage: promptStage(state, prompt, test),
     why: promptNote(state),
-    hint: hintFor(prompt, ready, sheet),
+    hint: hintFor(prompt, ready, sheet, pileChoice(state)),
     // The default comes first and is drawn rightmost: Back, last, is at the left.
     buttons: [
       ...entryButtons(scene, viewed?.id ?? null),
@@ -645,7 +660,7 @@ function turnNow(scene: Scene, prompt: Prompt): NowData {
   const badge = rogueBadge(rogue);
   // Only for whoever plays the acting rogue: anyone else sees the turn, with nothing to press.
   const offered = (kind: "endTurn" | "hold") =>
-    generalOptions(prompt).some((o) => o.kind === kind && seats.includes(o.player));
+    generalOptions(prompt).find((o) => o.kind === kind && seats.includes(o.player));
   const endTurn = offered("endTurn");
   // How much is left of the turn is the engine's to say: the options here are only this player's.
   const left = turnLeft(state, rogue.id);
@@ -671,6 +686,8 @@ function turnNow(scene: Scene, prompt: Prompt): NowData {
             focused: false,
             hint: END_TURN_HINT[ui.device],
             label: "End turn",
+            // An injury can ask for a roll as the turn ends.
+            odds: oddsOf(scene.previews(endTurn)),
             who: null,
             view: false,
             action: { kind: "endTurn" },
@@ -733,6 +750,11 @@ function moveOn(scene: Scene, label: string): NowButton {
 function nameOfCard(state: GameState, uid: Uid): string {
   const card = state.cards[uid];
   return card ? getCardDef(card.defId).name : "A card";
+}
+
+/** Whether an event is about a rogue's health: damage, what stopped it, or a death. */
+function hurts(e: GameEvent): boolean {
+  return ["fatigue", "damage", "damagePrevented", "died"].includes(e.type);
 }
 
 /**
@@ -878,9 +900,28 @@ function stepNow(scene: Scene, step: StepShown): NowData {
         kicker: [`Round ${state.round}`, "Refresh"],
         title: `Round ${state.round} begins`,
         summary: refreshNote(state),
+        // What Refresh always gives is summed up; what it did to anyone's health is told in full.
+        effects: effectLines(state, events.filter(hurts)),
       };
-    case "phaseEnd":
-      return { ...base, label: "Phase end", kicker: ["Phase end"], title: "Nothing to resolve" };
+    case "phaseEnd": {
+      const end = { ...base, label: "Phase end", kicker: ["Phase end"] };
+      const [first, ...rest] = effectLines(state, events);
+      if (first === undefined) return { ...end, title: "Nothing to resolve" };
+      // The cards attached to rooms that took effect: each leaves its room as it does.
+      const cards = events.flatMap((e) =>
+        e.type === "cardMoved" && e.from.kind === "attached" ? [e.card] : [],
+      );
+      const [card] = cards;
+      if (card === undefined) return { ...end, title: first, effects: rest };
+      const names = [...new Set(cards.map((uid) => nameOfCard(state, uid)))];
+      return {
+        ...end,
+        stage: cardPiece(state, card),
+        title: listed(names),
+        summary: sourceText(state, { kind: "card", card }),
+        effects: [first, ...rest],
+      };
+    }
     case "noMove":
       return {
         ...base,
@@ -1131,6 +1172,7 @@ function Buttons({
           ) : (
             b.label
           )}
+          <OddsMark odds={b.odds ?? null} />
         </Button>
       ))}
     </ActionRow>

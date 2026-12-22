@@ -251,7 +251,9 @@ little smaller than a card, so a card has somewhere to come from and go to:
   is scrapped: dropped on it (see [Playing cards](#playing-cards)).
 
 One viewer lists either pile, over the map's free area: whose pile it is, how
-many cards, how they're sorted, and each card large with its rules. Its
+many cards, how they're sorted, and each card large with its rules. A choice about
+the cards in a pile is answered in it (see
+[Choosing from a pile](#choosing-from-a-pile)). Its
 **Close** button closes it, as do back and pressing the pile again. What's in a
 pile comes from the engine (`deckContents`, `discardPile`), so the client
 never holds a deck's order to show.
@@ -436,8 +438,11 @@ direction, whether or not it connects to the room the cursor is on: the cursor
 navigates the screen, it doesn't follow the map's connections.
 
 Selecting a location opens its menu: what it is, its full rules text, and what
-can be done there now. Options that roll show the target, the bonus and the
-chance of success before you commit.
+can be done there now. An option that rolls shows the target, the bonus and the
+chance of success beside it ("8 vs 2d6+2 · 72%"), in place of its cost; one
+that asks a choice first shows the spread of its answers ("42–58%"); and a move
+into a room that asks for a roll shows both ("1 action, then 8 vs 2d6+1 ·
+58%"). A partner's table shows the same (see [Odds](#odds)).
 
 Back never passes a window or skips a choice: passing is a button of its own, so
 it never happens by accident. While a window, test or choice waits, back only
@@ -498,6 +503,49 @@ rogue whose own ability is used in play (Falo) has it there too, in the first
 place: a card face with their token for its art and "Ability" for its type,
 which shows the ability's words when hovered or focused. It keeps that place
 whatever comes and goes.
+
+**A card that rolls says what it would roll.** A ready card, item or ability
+has its odds on a strip along its foot, inside its edge, from side to side: a
+die, then the figure. On a turn that is the roll it starts ("92%"); before a
+roll it is the odds now and with it ("72% → 97%"); after a roll it is how the
+roll would come out. The strip is pale, as a die is, or in the outcome's
+colour. It can't be read as the card's cost, which is a round badge in the
+class colour at the opposite end, with a bare number. The art draws up a little
+to make room, and the strip's words sit at its right, the part that shows when
+cards overlap. A card that can do several things has its odds in its menu.
+
+## Odds
+
+A player never has to commit to an option to find out what its chances are.
+Whatever starts a roll or changes one carries its odds, on the option itself
+and always in view:
+
+| The option | Where its odds are |
+|---|---|
+| A card in hand, an item, Falo's ability | A strip along the card's foot |
+| A room that answers a choice | A large mark over its art |
+| An enemy that answers a choice | A figure standing on its token |
+| A room's own action | At the end of its pill |
+| A button in the "now" box | After its words: "Will", "Might", "Yes"; Pass, when passing leads to a roll; End turn, when an injury asks for one |
+| A row of a room's or a card's menu | At its right, with the dice |
+
+One mark says it everywhere (`view/Odds.tsx`): a die and a chance; the spread,
+when the option asks a choice first and its answers differ ("58–83%"); the
+chance now and with it, for an option that changes a roll. An option that asks
+a choice with an answer that rolls nothing has none: its answers have their
+own when it is asked. Hovering the mark gives the sum ("Pick a lock: 8 vs
+2d6+5, 97% (now 72%)"), and so does the option's description for screen readers.
+
+**Once the dice are down nothing is left to chance**, so a response says how
+the roll would come out: a tick and "Succeeds", or a cross and how far short it
+stays ("2 short"). When it would still fail but for less, the damage is there
+too, a heart and "2 → 1" (Hail of Arrows). Pass has no mark then: it leaves
+the roll as the box shows it.
+
+**A mark never tells what a player couldn't know.** Moving into a face-down
+room, or anything that draws a card, has none. The odds are the engine's
+(`optionPreviews`, see [tech-stack.md](tech-stack.md#engine-design)); the
+client words them (`game/odds.ts`).
 
 ## Playing cards
 
@@ -641,7 +689,8 @@ precedence:
   8**, the sum ("2d6 + 2 Dexterity + 1 Good Luck Charm"), an odds bar with "72%
   chance to succeed", and **Roll**, with its key. The cards that can boost the
   test light up where they are: Fast cards rise in hand, ready items in play
-  get a ring, and so does a rogue's own ability. The box says "Boost before
+  get a ring, and so does a rogue's own ability, each with what it would make
+  the odds (see [Odds](#odds)). The box says "Boost before
   rolling: click a card that's lit up"; it has no boost buttons. A boost added
   shows as a small row: the card's art (or the rogue's token, for their own
   ability), its name and what it adds ("+1", "+1 damage", "+1 lock"), and the
@@ -654,7 +703,8 @@ precedence:
 - **A window** shows what opened it on stage: the encounter card drawn, with
   its text; the dice of a roll, with the outcome as it stands, outlined
   ("Failing"); the damage about to land; the move just made. Its responses
-  light up where they are, and the box offers only
+  light up where they are, each saying how the roll would come out with it, and
+  the box offers only
   **Pass**. When another rogue the player holds can respond too, the box names
   them ("Lydia can respond"), and choosing that brings their cards on screen.
   The rogue asked first is on screen (the tester, or the active rogue), and
@@ -672,9 +722,12 @@ precedence:
   says which ("To choose, click a room that's ringed"). A rogue is picked with a
   button, their token and name ("Treat whom?"); their token on the map doesn't
   answer. Answers with nothing to click ("Yes", "Gain 5 gear", "Will") are
-  buttons too. That includes a card that isn't on screen to click, wherever it
-  lies: an injury First Aid can treat (on any rogue, not only the one shown)
-  and a card in a discard pile (Cool Head) are buttons, every time.
+  buttons too, and so is an injury First Aid can treat: it lies in front of a
+  rogue who may not be the one on screen. An answer that rolls carries its odds,
+  on the button, the room or the enemy.
+- **A choice about the cards in a pile** is answered in that pile's list, the
+  same list a player looks through the pile in (see
+  [Choosing from a pile](#choosing-from-a-pile)).
 - **The result** of a test just resolved: **Success** or **Failure** in its
   colour, the dice (on stage for a basic action, small in the sum otherwise),
   the sum against the target ("5 + 2 + 2 Dexterity = 9 vs 8"), and its effect
@@ -719,6 +772,31 @@ happened, has a dashed ring on the map.
 
 Motion, all short: a boost's row slides in, the dice tumble and land, the roll
 bar fills to the total, and the outcome settles.
+
+### Choosing from a pile
+
+Cool Head shuffles cards of a discard pile back into their deck, and Holding
+Cells lets a rogue take an item from their own deck. The question is about the
+pile, so the pile's list opens with it, over the map and clear of the "now"
+box, and is where it's answered. The cards that can be picked are ringed, and
+the rest are dimmed.
+
+- **One card** (Holding Cells' item): "To choose, click a card in the list".
+  Clicking it answers. "Gain 5 gear" is a button in the box, as ever.
+- **Several cards** (Cool Head, up to three): clicking a card marks it, and
+  again takes the mark off, as in an opening hand, with the same badge. Once as
+  many are marked as the card takes, the rest are dimmed. The box's main
+  button answers with them all at once and counts them, **Shuffle back: 2**,
+  or **Shuffle none back** when none is marked.
+- **Whose pile:** Cool Head asks "Whose discard pile?" first, answered with a
+  rogue's button; then the list is that rogue's, whoever is on screen.
+- **The list is still the player's to close**, to look at the map: its Close,
+  back, or the pile itself. The question waits, the marks stay, and the pile
+  (the deck's Look tab, for the deck) is ringed: pressing it opens the list
+  again. While the question waits, that is the list it opens, another rogue's
+  included. Answering closes it.
+- **A partner** sees the question in the box, with nothing to press and no
+  list opened for them.
 
 ### The opening hands
 
@@ -776,7 +854,8 @@ is asking.
 A step **passes** by itself, after about half a second to a second, when all it
 does is what the game always does:
 
-- the end of the player phase with nothing to resolve ("Nothing to resolve");
+- the end of the player phase, when nothing resolved in it ("Nothing to
+  resolve");
 - enemies moving or attacking when none does ("No enemy moves", "No enemy
   attacks");
 - the Alarm rising without reaching a threshold ("The Alarm rises to 7", with
@@ -808,6 +887,14 @@ couldn't have known before it happened:
   then says what came of it. Every encounter card is shown, whether or not
   anyone could answer it: one that asks nothing still holds, after it has taken effect;
 - the Alarm reaches a threshold, with what that set off;
+- a card attached to a room took effect at the end of the player phase: the
+  card on stage and named (Grasping Shadows), its text, and what it did
+  ("Spider took 2 damage from a danger");
+- Refresh hurt someone: a rogue with no card left to draw took damage, which
+  is told under what Refresh gave;
+- the last rogue died. Whatever killed them is shown as its own step, wherever
+  in the round it happened, and only **Continue** from it brings the game
+  over;
 - a rogue this player holds replaced cards of their opening hand: the new
   cards stand out in the hand (see [The opening hands](#the-opening-hands));
 - a test has resolved and what comes next isn't the tester's own turn going

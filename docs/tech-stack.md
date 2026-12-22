@@ -188,9 +188,11 @@ front.
   `engine/prompt.ts`), so the same action always takes the same commands; a rule
   with no answers to offer asks nothing.
 - **An answer can carry cards.** An option with `pick` is answered with any
-  number of the cards it lists, none included, as one command (`cards` in the
-  command; the rule receives them as `picked`). The driver refuses a card the
-  option doesn't list and a card named twice. Which cards a player has in mind
+  number of the cards it lists, none included and `pickMax` at most, as one
+  command (`cards` in the command; the rule receives them as `picked`). The
+  driver refuses a card the option doesn't list, a card named twice and a card
+  too many. A rule asks for cards this way with `chooseCards`
+  (`engine/prompt.ts`), as Cool Head does. Which cards a player has in mind
   before answering is the UI's business: the game hears only the answer.
 - **The opening hands.** Round 1 begins with a `mulligan` prompt in place of a
   Refresh (`engine/openingHands.ts`, phase `openingHands`). It asks every rogue
@@ -220,6 +222,19 @@ front.
   terms added to the dice (each stat, each boost, the round bonus), their sum,
   the total, the odds before the roll and the outcome after it. The client
   shows these numbers; it never adds them up itself.
+- **What an option would do to a roll.** `optionPreviews(game)`
+  (`optionPreview.ts`) answers, for any option of the pending prompt, what
+  choosing it leads to: a test waiting for its roll, with where it stands now if
+  the option only changes it; the outcome of a roll already made, with the
+  damage it deals, as it stands and with the option; or another choice, with a
+  preview for each of its answers. It is built on replay: a copy of the game
+  takes the option and the test is read from it, so it is exact for every card
+  with nothing written per card. It looks one choice ahead at most. An
+  option has no preview when anything random or hidden comes out before the
+  roll (`reveals` in `backOut.ts`, and the RNG), so none tells that a face-down
+  room is a trap. A replay takes a millisecond or two, so the game store makes
+  the previews once for each prompt, and each option is worked out the first
+  time it is drawn.
 - **The round as steps.** `roundProgress(state)` (`round.ts`) lays the round
   out for a UI: Refresh (`opening` says when it is the opening hands in its
   place: round 1), the end of the player phase and the threat phase, each

@@ -201,6 +201,27 @@
   background: linear-gradient(transparent, var(--r-card-scrim-foot) 40px);
 }
 
+/*
+ * What using the card would do to a roll: a strip along the card's foot, inside
+ * its edge, from side to side. The cost is a round badge at the other end of
+ * the card, so the two are never read for each other. When the cards overlap,
+ * the strip's right end is what shows, so its words sit there.
+ */
+.r-face-foot > .r-odds-mark {
+  margin: 2px -7px -7px;
+  /* Narrow enough for "72% → 97%" on the narrowest card; only the damage takes a line of its own. */
+  padding: 2px 3px;
+  gap: 0 2px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-radius: 0 0 7px 7px;
+  font-size: 10.5px;
+  line-height: 15px;
+}
+.r-face-foot > .r-odds-mark > .r-glyph {
+  margin-right: auto;
+}
+
 /* A rogue's own ability among their cards in play: their token where a card's art would be. */
 .r-face-art-rogue {
   display: grid;
@@ -246,4 +267,9 @@
   display: inline-flex;
   font-size: 11px;
   color: var(--r-card-ink);
+}
+/* The strip takes some of the foot, so the art draws up, clear of the type. */
+.r-face:has(> .r-face-foot > .r-odds-mark) > .r-face-art > .r-face-icon {
+  top: 41%;
+  width: 44%;
 }

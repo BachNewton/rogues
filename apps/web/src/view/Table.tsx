@@ -11,16 +11,10 @@
  * Pure views: they draw only their props, which `tableData` and `readingData`
  * derive from a scene.
  */
-import {
-  type GameState,
-  getCardDef,
-  getRogueDef,
-  type Option,
-  previewOption,
-  type RogueId,
-} from "@rogues/engine";
+import { getCardDef, getRogueDef, type RogueId } from "@rogues/engine";
 import cardBackUrl from "../assets/branding/card-back.svg";
-import { percent, shownSide } from "../game/describe.ts";
+import { shownSide } from "../game/describe.ts";
+import { optionSide } from "../game/odds.ts";
 import { cellOptions } from "../game/options.ts";
 import { CardFace } from "./Card.tsx";
 import { type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
@@ -136,16 +130,6 @@ export function tableData(scene: Scene): TableSeat[] {
   });
 }
 
-/** A test's side line for an option, as a room's menu shows it: its odds, or what it costs. */
-function sideOf(state: GameState, option: Option): string {
-  const preview = previewOption(state, option);
-  if (preview) return `${preview.target} vs 2d6+${preview.modifier} · ${percent(preview.chance)}`;
-  if (option.actionCost === undefined) return "";
-  return option.actionCost === 0
-    ? "free"
-    : `${option.actionCost} action${option.actionCost === 1 ? "" : "s"}`;
-}
-
 /**
  * What the one partner the game is on is reading: the room whose menu they
  * have open, with what it offers them, or the enemy they're pointing at.
@@ -168,7 +152,7 @@ export function readingData(scene: Scene, table: TableSeat[]): Reading | null {
       cell: target.cell,
       defId: null,
       name: shownSide(room).name,
-      rows: options.map((o) => ({ label: o.label, side: sideOf(state, o) })),
+      rows: options.map((o) => ({ label: o.label, side: optionSide(o, scene.previews(o)) })),
     };
   }
   if (target.kind === "enemy") {

@@ -234,7 +234,9 @@ export function checkMoves(state: GameState): string | null {
 
 /** Answers the prompt with an option as a bot does: one answered with cards gets some of them, picked with `random` (none without it). */
 export function answer(game: Game, option: Option, random?: () => number): void {
-  const cards = option.pick?.filter(() => random !== undefined && random() < 0.4);
+  const cards = option.pick
+    ?.filter(() => random !== undefined && random() < 0.4)
+    .slice(0, option.pickMax);
   game.choose(option.player, option.id, cards);
 }
 

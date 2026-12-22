@@ -5,6 +5,7 @@ import { loadReportFromUrl } from "./report/report.ts";
 import "./styles/index.ts";
 import "./ui/sync.ts";
 import "./ui/handOver.ts";
+import "./ui/pileList.ts";
 import { openAddress } from "./ui/rooms.ts";
 
 const root = document.getElementById("root");

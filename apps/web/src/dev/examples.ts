@@ -17,6 +17,7 @@ import {
   type GameSetup,
   type GameState,
   type Option,
+  optionPreviews,
   type RogueId,
 } from "@rogues/engine";
 import type { LastResult } from "../game/lastResult.ts";
@@ -108,6 +109,7 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
       seats,
       online: online ? { players: online.players } : null,
       canBackOut: backOutFor(game, seats) !== null,
+      previews: shown ? () => null : optionPreviews(game),
     },
   };
 }
@@ -233,6 +235,18 @@ function marks(rogue: RogueId, ...defIds: string[]) {
 const give = (rogue: RogueId, ...defIds: string[]): Step[] =>
   defIds.map((defId) => debug({ op: "giveCard", rogue, defId }));
 
+/** Discards the top card of a rogue's deck. */
+const discardTop =
+  (rogue: RogueId): Step =>
+  (game) => {
+    const uid = game.state.rogues.find((r) => r.id === rogue)?.deck.at(-1) ?? -1;
+    const defId = game.state.cards[uid]?.defId ?? "";
+    return { type: "debug", change: { op: "discardCard", rogue, defId } };
+  };
+
+/** How many cards are left in Spider's deck once his opening hand is dealt. */
+const SPIDERS_DECK = 25;
+
 // ── Setups ───────────────────────────────────────────────────────────────────
 
 /** Opening hands (and the draws after them) with no Fast cards, so no window opens unasked. */
@@ -352,6 +366,41 @@ const SPYCRAFT_ROLLED: Step[] = [
   debug({ op: "forceDice", values: [6, 6] }),
   roll,
 ];
+
+/** Spider uses Lockpicks with two locked rooms in reach: which one is still to choose. */
+const LOCKPICKS_WHERE: Step[] = [
+  debug({ op: "placeRogue", rogue: "spider", cell: "C1" }),
+  debug({ op: "setLocks", cell: "C2", locks: 2 }),
+  play("spider", "lockpicks"),
+  use("spider", "lockpicks"),
+];
+
+/** Cool Head is played on Spider's own discard pile, of six cards. */
+const COOL_HEAD: Step[] = [
+  ...["crowbar", "rusty-sword", "shiv", "lockpicks", "hidden-cache", "skillful"].map((defId) =>
+    debug({ op: "discardCard", rogue: "spider", defId }),
+  ),
+  ...give("spider", "cool-head"),
+  play("spider", "cool-head"),
+  onlyAnswer,
+];
+
+/** Holding Cells' deal succeeded: what Spider takes is still to choose. */
+const DEAL_MADE: Step[] = [
+  debug({ op: "placeRogue", rogue: "spider", cell: "C1" }),
+  debug({ op: "reveal", cell: "C1" }),
+  debug({ op: "forceDice", values: [6, 6] }),
+  choose("spider", "location:deal"),
+  roll,
+];
+
+/** These cards of a rogue's discard pile, marked. */
+function marksInDiscard(rogue: RogueId, ...defIds: string[]) {
+  return (state: GameState): Partial<SceneUi> => {
+    const pile = state.rogues.find((r) => r.id === rogue)?.discard ?? [];
+    return { marked: pile.filter((uid) => defIds.includes(state.cards[uid]?.defId ?? "")) };
+  };
+}
 
 /** Spends all four of a rogue's actions, drawing cards. */
 const spendTurn = (rogue: RogueId): Step[] =>
@@ -709,6 +758,43 @@ const ROOM: Example[] = [
     cell: "B1",
   },
   {
+    name: "choice-odds",
+    about: "Lockpicks asks where, with two locked rooms: the odds in the room next door",
+    setup: quiet(),
+    steps: LOCKPICKS_WHERE,
+    cell: "C2",
+  },
+  {
+    name: "choice-odds-here",
+    about: "Lockpicks asks where, with two locked rooms: the odds in the room he is in",
+    setup: quiet(),
+    steps: LOCKPICKS_WHERE,
+    cell: "C1",
+  },
+  {
+    name: "choice-odds-enemies",
+    about: "The Shiv asks which enemy: each has its odds on its token",
+    setup: quiet(),
+    steps: [
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      debug({ op: "spawnEnemy", defId: "imperial-official", cell: "B1" }),
+      debug({ op: "spawnEnemy", defId: "shadow-servitor", cell: "B1" }),
+      play("spider", "shiv"),
+      use("spider", "shiv"),
+    ],
+    cell: "B1",
+  },
+  {
+    name: "own-action-odds",
+    about: "Barlo's Cell on Zara's turn: its action says what it would take",
+    setup: quiet({ rogues: ["zara", "spider"] }),
+    steps: [
+      debug({ op: "placeRogue", rogue: "zara", cell: "A1" }),
+      debug({ op: "reveal", cell: "A1" }),
+    ],
+    cell: "A1",
+  },
+  {
     name: "cell-block-used",
     about: "Cell Block A with its action already used this turn",
     setup: quiet(),
@@ -1013,6 +1099,35 @@ const NOW: Example[] = [
     step: "noMove",
   },
   {
+    name: "step-phase-end",
+    about: "The end of the player phase: Grasping Shadows hurts both rogues in its room",
+    setup: quiet({ encounters: ["grasping-shadows", "heightened-security"] }),
+    steps: [...endRound(["spider", "lydia"]), ...endRound(["spider", "lydia"])],
+    step: "phaseEnd",
+  },
+  {
+    name: "step-phase-end-last-death",
+    about: "Grasping Shadows kills the last rogue: held for Continue, before the game is over",
+    setup: quiet({ rogues: ["spider"], encounters: ["grasping-shadows"] }),
+    steps: [
+      ...endRound(["spider"]),
+      debug({ op: "setHealth", rogue: "spider", value: 2 }),
+      ...endRound(["spider"]),
+    ],
+    step: "phaseEnd",
+  },
+  {
+    name: "step-refresh-last-death",
+    about: "Fatigue kills the last rogue at Refresh: held for Continue, before the game is over",
+    setup: quiet({ rogues: ["spider"], encounters: ["heightened-security"] }),
+    steps: [
+      debug({ op: "setHealth", rogue: "spider", value: 1 }),
+      ...Array.from({ length: SPIDERS_DECK }, () => discardTop("spider")),
+      ...endRound(["spider"]),
+    ],
+    step: "refresh",
+  },
+  {
     name: "test",
     about: "A lock pick waiting for its roll, nothing to boost it: Roll, and Back beside it",
     setup: quiet(),
@@ -1115,6 +1230,26 @@ const NOW: Example[] = [
       debug({ op: "setHealth", rogue: "spider", value: 5 }),
       ...give("spider", "first-aid"),
       play("spider", "first-aid"),
+    ],
+  },
+  {
+    name: "choice-odds",
+    about: "Convince Barlo with Will or Might: each answer's odds are on its button",
+    setup: quiet({ rogues: ["zara", "spider"] }),
+    steps: [
+      debug({ op: "placeRogue", rogue: "zara", cell: "A1" }),
+      debug({ op: "reveal", cell: "A1" }),
+      choose("zara", "location:convince"),
+    ],
+  },
+  {
+    name: "pass-odds",
+    about: "Raise the Alarm drawn, with Not Today in hand: Pass says what the card's test would be",
+    setup: quiet({ encounters: ["raise-the-alarm", "heightened-security"] }),
+    steps: [
+      ...give("spider", "not-today"),
+      debug({ op: "setGear", rogue: "spider", value: 5 }),
+      ...endRound(["spider", "lydia"]),
     ],
   },
   {
@@ -1248,36 +1383,23 @@ const NOW: Example[] = [
     ],
   },
   {
-    name: "choice-cool-head",
-    about: 'Extreme: Cool Head\'s "Shuffle a card back" with 21 cards in the discard pile',
+    name: "choice-pile",
+    about: "Cool Head asks for up to three cards of the discard pile, two marked in its list",
     setup: quiet(),
-    steps: [
-      ...[
-        "crowbar",
-        "rusty-sword",
-        "shiv",
-        "lockpicks",
-        "hidden-cache",
-        "smash-in-the-door",
-        "chokehold",
-        "hand-crossbow",
-        "silent-boots",
-        "spycraft",
-        "they-went-that-way",
-        "stolen-uniform",
-        "plans-within-plans",
-        "good-luck-charm",
-        "skillful",
-        "finesse",
-        "brute-force",
-        "first-aid",
-        "not-today",
-        "all-according-to-plan",
-        "masterstroke",
-      ].map((defId) => debug({ op: "discardCard", rogue: "spider", defId })),
-      ...give("spider", "cool-head"),
-      play("spider", "cool-head"),
-    ],
+    steps: COOL_HEAD,
+    ui: marksInDiscard("spider", "lockpicks", "hidden-cache"),
+  },
+  {
+    name: "choice-pile-none",
+    about: "Cool Head with nothing marked",
+    setup: quiet(),
+    steps: COOL_HEAD,
+  },
+  {
+    name: "choice-deck",
+    about: "Holding Cells: 5 gear on a button, or an item picked in the deck's list",
+    setup: quiet(),
+    steps: DEAL_MADE,
   },
   {
     name: "choice-focused",
@@ -1504,6 +1626,59 @@ const BAND: Example[] = [
     steps: [choose("falo", "pickLock:B1")],
   },
   {
+    name: "odds-boosts",
+    about: "A lock pick waits for its roll: two boosts lit, each with the odds now and with it",
+    setup: quiet(),
+    steps: [
+      ...give("spider", "good-luck-charm", "skillful"),
+      debug({ op: "setGear", rogue: "spider", value: 10 }),
+      play("spider", "good-luck-charm"),
+      choose("spider", "pickLock:B1"),
+    ],
+  },
+  {
+    name: "odds-turn",
+    about: "Spider's turn with a guard here: the Shiv and Lockpicks in play say what they'd roll",
+    setup: quiet(),
+    steps: [
+      debug({ op: "setGear", rogue: "spider", value: 10 }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      play("spider", "shiv"),
+      play("spider", "lockpicks"),
+    ],
+  },
+  {
+    name: "odds-falo",
+    about: "Falo's ability at his own test, with what discarding a card would make the odds",
+    setup: quiet({ rogues: ["falo", "spider"] }),
+    steps: [choose("falo", "pickLock:B1")],
+  },
+  {
+    name: "odds-after-roll",
+    about: "A lock pick rolled 2 short: All According to Plan would make it",
+    setup: quiet(),
+    steps: [
+      ...give("spider", "all-according-to-plan"),
+      debug({ op: "setGear", rogue: "spider", value: 5 }),
+      debug({ op: "forceDice", values: [2, 2] }),
+      choose("spider", "pickLock:B1"),
+      roll,
+    ],
+  },
+  {
+    name: "odds-after-roll-less",
+    about:
+      "Hail of Arrows missed by 4: All According to Plan would still miss, for 1 damage, not 2",
+    setup: quiet({ encounters: ["hail-of-arrows", "heightened-security"] }),
+    steps: [
+      ...give("spider", "all-according-to-plan", "sleight-of-hand"),
+      debug({ op: "setGear", rogue: "spider", value: 5 }),
+      ...endRound(["spider", "lydia"]),
+      debug({ op: "forceDice", values: [1, 2] }),
+      roll,
+    ],
+  },
+  {
     name: "crowded",
     about: "Extreme: four in play and a hand of fourteen, so the cards shrink and overlap",
     setup: quiet(),
@@ -1603,6 +1778,33 @@ const PILE_VIEWER: Example[] = [
     setup: quiet(),
     steps: SOME_DISCARDS,
     ui: { pileOpen: "discard" },
+  },
+  {
+    name: "choice",
+    about: "Cool Head is answered in the list: two cards marked, and one more can be",
+    setup: quiet(),
+    steps: COOL_HEAD,
+    ui: (state) => ({
+      ...marksInDiscard("spider", "lockpicks", "hidden-cache")(state),
+      pileOpen: "discard",
+    }),
+  },
+  {
+    name: "choice-full",
+    about: "Three cards marked, the most Cool Head takes: the rest are dimmed",
+    setup: quiet(),
+    steps: COOL_HEAD,
+    ui: (state) => ({
+      ...marksInDiscard("spider", "lockpicks", "hidden-cache", "shiv")(state),
+      pileOpen: "discard",
+    }),
+  },
+  {
+    name: "choice-deck",
+    about: "Holding Cells' item is picked in the deck's list: only the items are lit",
+    setup: quiet(),
+    steps: DEAL_MADE,
+    ui: { pileOpen: "deck" },
   },
   {
     name: "discard-empty",

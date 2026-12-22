@@ -1374,7 +1374,60 @@ describe("discardCard", () => {
     game.debug({ op: "giveCard", rogue: "spider", defId: "cool-head" });
     game.choose("spider", `play:${inHand(game, "spider", "cool-head")}`);
     onlyAnswer(game);
-    expect(optionIds(game)).toEqual([`choice:${discard[0]}`, "choice:done"]);
+    expect(pending(game).options).toMatchObject([
+      { id: "choice:cards", pick: discard, pickMax: 1 },
+    ]);
+  });
+});
+
+describe("Cool Head", () => {
+  /** Spider plays it on Lydia's discard pile, which holds these cards. */
+  function played(...discards: string[]) {
+    const game = newGame();
+    for (const defId of discards) game.debug({ op: "discardCard", rogue: "lydia", defId });
+    game.debug({ op: "giveCard", rogue: "spider", defId: "cool-head" });
+    game.choose("spider", `play:${inHand(game, "spider", "cool-head")}`);
+    onlyAnswer(game);
+    const lydia = rogue(game, "lydia");
+    return { game, lydia, pile: [...lydia.discard], deck: lydia.deck.length };
+  }
+  const FOUR = ["shiv", "lockpicks", "spycraft", "silent-boots"];
+
+  it("asks once, for up to three cards of the pile chosen", () => {
+    const { game, pile } = played(...FOUR);
+    expect(pending(game)).toMatchObject({
+      kind: "choice",
+      players: ["spider"],
+      message: "Shuffle up to 3 cards back",
+      options: [{ id: "choice:cards", label: "Shuffle back", pick: pile, pickMax: 3 }],
+    });
+    expect(() => game.choose("spider", "choice:cards", pile)).toThrow(/at most 3/);
+    expect(pending(game).options[0]?.pick).toEqual(pile);
+  });
+
+  it("shuffles back none, one or three, in one answer, whatever order they are named in", () => {
+    for (const n of [0, 1, 3]) {
+      const { game, lydia, pile, deck } = played(...FOUR);
+      const picked = pile.slice(0, n);
+      game.choose("spider", "choice:cards", picked);
+      expect(pending(game).kind).toBe("action");
+      expect(lydia.discard).toEqual(pile.slice(n));
+      expect(lydia.deck).toHaveLength(deck + n);
+      const again = played(...FOUR);
+      again.game.choose("spider", "choice:cards", picked.toReversed());
+      expect(again.lydia.deck).toEqual(lydia.deck);
+      expect(misplacedCard(game.state)).toBeNull();
+    }
+  });
+
+  it("asks for no more than a small pile holds", () => {
+    const { game, lydia, pile } = played("shiv", "lockpicks");
+    expect(pending(game)).toMatchObject({
+      message: "Shuffle up to 2 cards back",
+      options: [{ pickMax: 2 }],
+    });
+    game.choose("spider", "choice:cards", pile);
+    expect(lydia.discard).toEqual([]);
   });
 });
 

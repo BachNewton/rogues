@@ -3,10 +3,11 @@
  * with it now. A rogue's menu is `RogueMenu.tsx`. A pure view
  * (`ContextMenuView`), drawn from a scene by `contextMenuData`.
  */
-import { getCardDef, locationText, type Option, previewOption } from "@rogues/engine";
+import { getCardDef, locationText, type Option } from "@rogues/engine";
 import type { CSSProperties } from "react";
 import { reasonLine, stateOfCard } from "../game/cardStatus.ts";
-import { cardDef, location, percent, shownSide } from "../game/describe.ts";
+import { cardDef, location, shownSide } from "../game/describe.ts";
+import { optionSide } from "../game/odds.ts";
 import { openOptions } from "../ui/menuModel.ts";
 import { CardFace } from "./Card.tsx";
 import { MenuItem } from "./kit.tsx";
@@ -16,20 +17,12 @@ import type { Scene } from "./scene.ts";
 export interface OptionRowData {
   option: Option;
   label: string;
-  /** "8 vs 2d6+2 · 72%", "1 action", "free"; "" for nothing. */
+  /** "8 vs 2d6+2 · 72%", "58–83%", "1 action", "free"; "" for nothing (`optionSide`). */
   side: string;
 }
 
-export function optionRow(state: Scene["state"], option: Option): OptionRowData {
-  const preview = previewOption(state, option);
-  const side = preview
-    ? `${preview.target} vs 2d6+${preview.modifier} · ${percent(preview.chance)}`
-    : option.actionCost === undefined
-      ? ""
-      : option.actionCost === 0
-        ? "free"
-        : `${option.actionCost} action${option.actionCost === 1 ? "" : "s"}`;
-  return { option, label: option.label, side };
+function optionRow({ previews }: Scene, option: Option): OptionRowData {
+  return { option, label: option.label, side: optionSide(option, previews(option)) };
 }
 
 export function OptionRow({
@@ -83,7 +76,7 @@ export function contextMenuData(scene: Scene): ContextMenuData | null {
   // A rogue's menu sits under their step in the round strip, drawn with it (`Hud.tsx`).
   if (!menu || menu.kind === "rogue") return null;
   if (state.pending && state.pending.kind !== "action") return null;
-  const options = openOptions(state, menu).map((o) => optionRow(state, o));
+  const options = openOptions(state, menu).map((o) => optionRow(scene, o));
   if (menu.kind === "cell") {
     const l = location(state, menu.cell);
     const side = shownSide(l);

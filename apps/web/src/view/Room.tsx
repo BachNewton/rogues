@@ -18,11 +18,13 @@ import {
 } from "@rogues/engine";
 import { useLayoutEffect, useRef } from "react";
 import { location, shownSide } from "../game/describe.ts";
+import { type Odds, oddsOf } from "../game/odds.ts";
 import { cellOptions } from "../game/options.ts";
 import { stepCell } from "../game/steps.ts";
 import { scaled } from "../ui/settings.ts";
 import { cardIcon, locationArt } from "./cardArt.ts";
 import { Glyph } from "./Glyph.tsx";
+import { OddsMark } from "./Odds.tsx";
 import { classColours, type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
 
@@ -42,6 +44,8 @@ export interface RoomPiece {
   hidden: boolean;
   /** The pending choice's answer that picks this piece, if one does: clicking it answers. */
   answer: Option | null;
+  /** The odds of that answer. */
+  odds: Odds | null;
   /** The answer that is focused in the "now" box picks this piece. */
   focused: boolean;
   /** An enemy's card and its health now, for the card shown large on hover. */
@@ -76,6 +80,8 @@ export interface RoomAction {
   label: string;
   /** The option that takes it now, if it can be taken now: clicking the action takes it. */
   option: Option | null;
+  /** The odds of the roll taking it starts. */
+  odds: Odds | null;
 }
 
 export interface RoomData {
@@ -107,6 +113,8 @@ export interface RoomData {
   selected: boolean;
   /** The pending choice picks it, or a piece in it. */
   target: boolean;
+  /** The odds of the answer that picks the room itself. */
+  odds: Odds | null;
   /** The answer focused in the "now" box picks it, or a piece in it. */
   targetFocused: boolean;
   /** What's being resolved happens here. */
@@ -153,6 +161,7 @@ export function spotOf({ state, step, lastResult, ui }: Scene): CellId | null {
 
 export function roomData(scene: Scene, cell: CellId): RoomData {
   const { state, ui } = scene;
+  const odds = (option: Option | null) => option && oddsOf(scene.previews(option));
   const l = location(state, cell);
   const side = shownSide(l);
   const targets = choiceTargets(state);
@@ -172,6 +181,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         unique: false,
         hidden: r.hidden,
         answer: null,
+        odds: null,
         focused: false,
         enemy: null,
         rogue: r.id,
@@ -193,6 +203,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         unique: def.category === "enemy" && def.unique,
         hidden: false,
         answer,
+        odds: odds(answer),
         focused: answer !== null && answer === focusedTarget,
         enemy:
           def.category === "enemy"
@@ -214,11 +225,10 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
     name: side.name,
     art: locationArt(side.id),
     text: locationText(side),
-    actions: (faceUp ? (side.actions ?? []) : []).map((a) => ({
-      key: a.id,
-      label: a.label,
-      option: options.find((o) => o.kind === "locationAction" && o.ability === a.id) ?? null,
-    })),
+    actions: (faceUp ? (side.actions ?? []) : []).map((a) => {
+      const option = options.find((o) => o.kind === "locationAction" && o.ability === a.id) ?? null;
+      return { key: a.id, label: a.label, option, odds: odds(option) };
+    }),
     defense: defenseAt(state, cell),
     locks: l.locks,
     attachments: l.attachments.reduce<RoomAttachment[]>((out, uid) => {
@@ -248,6 +258,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
     cursor: ui.cursorVisible && ui.cursor.zone === "map" && ui.cursor.cell === cell,
     selected: ui.menu?.kind === "cell" && ui.menu.cell === cell,
     target: targets.cells.has(cell) || pieces.some((p) => p.answer !== null),
+    odds: odds(targets.cells.get(cell) ?? null),
     targetFocused:
       focusedTarget !== undefined &&
       (focusedTarget.cell === cell ||
@@ -313,6 +324,7 @@ function label(room: RoomData): string {
   return [
     room.name,
     lockLabel(room),
+    ...(room.odds ? [room.odds.label] : []),
     ...(room.text ? [room.text] : []),
     ...room.attachments.map((a) => `${a.count > 1 ? `${a.count} × ${a.name}` : a.name}: ${a.text}`),
     ...room.pieces.map(pieceName),
@@ -320,7 +332,8 @@ function label(room: RoomData): string {
 }
 
 function pieceName(p: RoomPiece): string {
-  return p.count > 1 ? `${p.count} × ${p.name}` : p.hidden ? `${p.name} (hidden)` : p.name;
+  const name = p.count > 1 ? `${p.count} × ${p.name}` : p.hidden ? `${p.name} (hidden)` : p.name;
+  return p.odds ? `${name} (${p.odds.label})` : name;
 }
 
 /** How long a room takes to turn face up. */
@@ -448,8 +461,10 @@ export function Room({
           onClick={answerWith(a.option)}
         >
           {a.label}
+          <OddsMark odds={a.odds} />
         </span>
       ))}
+      <OddsMark odds={room.odds} />
       {room.watchers.map((w, i) => (
         <span
           key={w.who.id}
@@ -497,6 +512,7 @@ export function Room({
               ) : (
                 p.name[0]
               )}
+              <OddsMark odds={p.odds} />
               {p.count > 1 && <span className="r-token-count">{p.count}</span>}
             </span>
           );

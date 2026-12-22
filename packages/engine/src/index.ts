@@ -25,6 +25,12 @@ export { connections } from "./engine/state.ts";
 export { sameZone, zoneOf } from "./engine/zones.ts";
 export { type Command, type CommandMark, Game, type Update } from "./game.ts";
 export {
+  type OptionPreview,
+  type OptionPreviews,
+  type Outcome,
+  optionPreviews,
+} from "./optionPreview.ts";
+export {
   deckContents,
   deckCount,
   discardCount,
@@ -36,10 +42,8 @@ export {
   defenseAt,
   injuriesOf,
   nextRogue,
-  previewOption,
   resolvedTestTerms,
   successChance,
-  type TestPreview,
   type TestStatus,
   type TestTerm,
   type TurnState,

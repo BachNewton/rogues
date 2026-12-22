@@ -387,6 +387,7 @@ export function Hud() {
           viewer={viewer}
           hint={BACK_HINT[scene.ui.device]}
           onClose={() => useUi.getState().togglePile(null)}
+          onPick={activateCard}
         />
       )}
       <Band scene={scene} rogue={focus} handOver={handOver} />

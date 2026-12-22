@@ -93,6 +93,12 @@
 .r-pile[data-pile="deck"][data-ready="false"] > .r-pile-back {
   filter: var(--r-card-dim);
 }
+/* A choice is answered in the pile's list, which is closed: pressing here opens it again. */
+.r-pile[data-asked="true"],
+.r-pile-look[data-asked="true"] {
+  outline: 3px solid var(--r-focus);
+  outline-offset: 3px;
+}
 /* What pressing the deck does, said while it's hovered or focused. */
 .r-pile-tip {
   position: absolute;
@@ -193,7 +199,23 @@
 .r-viewer-cards > li {
   display: block;
 }
+/* A choice answered in the list: a card that can be picked is ringed, and one marked rests, dimmed, under its mark. */
+.r-viewer .r-card[data-state="ready"] > .r-face {
+  box-shadow:
+    0 0 0 2px var(--r-focus),
+    var(--r-card-ready-glow);
+}
+.r-viewer .r-card[data-state="blocked"] {
+  cursor: default;
+}
+.r-viewer .r-card[data-marked="true"] > .r-face > :not(.r-face-cost),
+.r-viewer .r-card[data-marked="true"] > .r-face::after {
+  filter: var(--r-card-dim);
+}
 .r-viewer-empty {
   margin: 0;
   color: var(--r-muted);
+}
+.r-viewer .r-card-mark > .r-glyph {
+  width: 64px;
 }

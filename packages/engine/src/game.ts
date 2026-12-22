@@ -180,5 +180,8 @@ function pickedCards(option: Option, cards: readonly Uid[] | undefined): Uid[] |
   if (new Set(picked).size !== picked.length || picked.some((uid) => !allowed.has(uid))) {
     throw new Error(`${option.player} can't answer "${option.id}" with those cards`);
   }
+  if (picked.length > (option.pickMax ?? allowed.size)) {
+    throw new Error(`"${option.id}" is answered with at most ${option.pickMax} cards`);
+  }
   return [...picked];
 }

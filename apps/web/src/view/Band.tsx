@@ -22,9 +22,11 @@ import {
 import type { Attention } from "@rogues/server/protocol";
 import cardBackUrl from "../assets/branding/card-back.svg";
 import { reasonLine, statesByCard } from "../game/cardStatus.ts";
-import { choiceFor, markOption, sheetOption } from "../ui/menuModel.ts";
+import { type Odds, oddsOf } from "../game/odds.ts";
+import { choiceFor, directOption, markOption, sheetOption } from "../ui/menuModel.ts";
 import { CardFace, Peek, type Refusal, RefusalNote } from "./Card.tsx";
 import { Glyph } from "./Glyph.tsx";
+import { OddsMark } from "./Odds.tsx";
 import { ACTIONS, LOW_HEALTH, Mark, type PartyMember, partyData } from "./Party.tsx";
 import { type PilesData, PilesView, pilesData } from "./Pile.tsx";
 import { type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
@@ -45,6 +47,8 @@ export interface CardLook {
   description: string | undefined;
   /** What its peek says under it: the reason, for waiting and blocked cards (and every card in detail mode). */
   note: string | null;
+  /** What a click on it would do to a roll; null when it wouldn't, or does several things. */
+  odds: Odds | null;
   /** Its menu is open. */
   selected: boolean;
   /** The keyboard or gamepad cursor is on it. */
@@ -77,6 +81,8 @@ export interface AbilityCard {
   text: string;
   /** Its option's label when it can be used now; null otherwise. */
   ready: string | null;
+  /** What it would do to the test waiting. */
+  odds: Odds | null;
   /** The keyboard or gamepad cursor is on it. */
   cursor: boolean;
 }
@@ -114,7 +120,7 @@ function noteFor(card: CardState | undefined, detail: boolean): string | null {
 
 /** How a card in a rogue's hand or in play looks in a scene. */
 function cardLook(
-  { state, ui }: Scene,
+  { state, ui, previews }: Scene,
   states: Map<Uid, CardState>,
   uid: Uid,
   zone: "hand" | "table",
@@ -125,13 +131,17 @@ function cardLook(
   // A card that can be marked says that, not why it can't be played yet.
   const marking = markOption(state, uid) !== null;
   const mark = ui.marked.includes(uid) ? MARKED : UNMARKED;
+  const option = directOption(state, uid);
+  const odds = option && oddsOf(previews(option));
+  const reason = card ? reasonLine(card, ui.detailMode) : undefined;
   return {
     uid,
     defId,
     name: defId ? getCardDef(defId).name : "",
     state: choiceFor(state, uid) || marking ? "ready" : card?.status,
-    description: marking ? mark : card ? reasonLine(card, ui.detailMode) : undefined,
+    description: marking ? mark : odds ? `${odds.label}. ${reason ?? ""}`.trim() : reason,
     note: marking ? (ui.marked.includes(uid) ? mark : null) : noteFor(card, ui.detailMode),
+    odds,
     selected: ui.menu?.kind === "card" && ui.menu.uid === uid,
     cursor:
       ui.cursorVisible &&
@@ -163,6 +173,7 @@ export function rowData(scene: Scene, rogue: RogueState, lifted: Uid | null = nu
   const fresh = drawnIn(scene);
   const states = statesByCard(state, rogue.id);
   const def = getRogueDef(rogue.defId);
+  const ability = sheetOption(state, rogue.id);
   const owner = partyData(scene, rogue.id).find((m) => m.id === rogue.id);
   if (!owner) throw new Error(`No rogue ${rogue.id}`);
   return {
@@ -171,7 +182,8 @@ export function rowData(scene: Scene, rogue: RogueState, lifted: Uid | null = nu
       ? {
           badge: rogueBadge(rogue),
           text: def.ability,
-          ready: sheetOption(state, rogue.id)?.label ?? null,
+          ready: ability?.label ?? null,
+          odds: ability && oddsOf(scene.previews(ability)),
           cursor: ui.cursorVisible && ui.cursor.zone === "sheet",
         }
       : null,
@@ -284,7 +296,11 @@ export function RowView({
               data-cursor={ability.cursor}
               aria-disabled={!ability.ready}
               aria-label={`${ability.badge.name}'s ability`}
-              aria-description={ability.ready ?? ability.text}
+              aria-description={
+                ability.odds
+                  ? `${ability.ready}. ${ability.odds.label}`
+                  : (ability.ready ?? ability.text)
+              }
               onClick={() => ability.ready && onUseAbility?.()}
               onPointerEnter={() => onHover?.({ kind: "ability" }, true)}
               onPointerLeave={() => onHover?.({ kind: "ability" }, false)}
@@ -300,6 +316,7 @@ export function RowView({
                   <span className="r-face-line">
                     <span className="r-face-type">Ability</span>
                   </span>
+                  <OddsMark odds={ability.odds} />
                 </span>
               </span>
               <span className="r-card-peek" aria-hidden="true">
@@ -323,7 +340,7 @@ export function RowView({
               aria-description={card.description}
               {...inPlayEvents?.(card.uid)}
             >
-              <CardFace defId={card.defId} size="hand" item={card} />
+              <CardFace defId={card.defId} size="hand" item={card} odds={card.odds} />
               <Peek defId={card.defId} note={card.note} />
               <RefusalNote refusal={card.refusal} />
             </button>
@@ -357,7 +374,7 @@ export function RowView({
               aria-pressed={card.marked ?? undefined}
               {...handEvents?.(card.uid)}
             >
-              <CardFace defId={card.defId} size="hand" />
+              <CardFace defId={card.defId} size="hand" odds={card.odds} />
               {card.marked && (
                 <span className="r-card-mark" aria-hidden="true">
                   <Glyph name="swap" />

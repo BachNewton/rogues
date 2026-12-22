@@ -16,7 +16,7 @@ import {
   randomSource,
   type TestSetup,
 } from "../../../../packages/engine/src/testing.ts";
-import { playback } from "./steps.ts";
+import { playback, stepHolds } from "./steps.ts";
 
 /** The steps the screen shows of the last command. */
 const shown = (game: Game) => playback(game, game.state.log.length).steps;
@@ -171,6 +171,39 @@ describe("a test's result", () => {
     expect(pending(game).players).toEqual(["lydia"]);
     expect(told(game)).toEqual([["testStarted", "rolled", "testResolved", "cardMoved"]]);
     expect(shown(game)[0]?.state.activeRogue).toBe("spider");
+  });
+});
+
+describe("the step that killed the last rogue", () => {
+  it("is shown, and holds, before the game is over", () => {
+    const game = newGame({ rogues: ["spider"], encounters: ["grasping-shadows"] });
+    game.record = true;
+    endTurn(game);
+    game.debug({ op: "setHealth", rogue: "spider", value: 1 });
+    endTurn(game);
+    expect(game.over).toBe(true);
+    const [step, ...rest] = shown(game);
+    expect(rest).toEqual([]);
+    expect(step?.state.result).toBeNull();
+    expect(step?.events.map((e) => e.type)).toContain("died");
+    expect(stepHolds(step?.events ?? [])).toBe(true);
+  });
+
+  it("is what an attack back did, once the window on it is passed", () => {
+    const game = newGame({ rogues: ["spider"] });
+    game.record = true;
+    game.debug({ op: "giveCard", rogue: "spider", defId: "dodge" });
+    game.debug({ op: "setGear", rogue: "spider", value: 5 });
+    game.debug({ op: "setHealth", rogue: "spider", value: 1 });
+    game.debug({ op: "spawnEnemy", defId: "varick", cell: "B1" });
+    game.choose("spider", `attack:${game.state.enemies[0]?.uid}`);
+    game.debug({ op: "forceDice", values: [1, 2] });
+    game.choose("spider", "roll");
+    game.choose("spider", "pass:spider");
+    expect(game.over).toBe(true);
+    expect(shown(game).map(({ events }) => events.map((e) => e.type))).toEqual([
+      ["damage", "died"],
+    ]);
   });
 });
 

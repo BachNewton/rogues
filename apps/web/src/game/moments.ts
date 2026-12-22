@@ -54,7 +54,7 @@ interface Division {
   upTo?: EventType;
 }
 
-/** Each part's division; null for one with no moments but the tests and reveals in it. */
+/** Each part's division; null for one with no moments but the tests and reveals in it, and the death that ends the game. */
 const ROUND: Record<Part, Division | null> = {
   openingHands: { each: "handReplaced" },
   refresh: {},
@@ -135,10 +135,13 @@ function finished(
   division: Division | null,
   stop: Stop | undefined,
 ): boolean {
+  const over = partBegun(next) === "over";
+  // What killed the last rogue is a moment, wherever it happened; a test on a turn is one already.
+  if (over && has(events, "died")) return division !== null || !has(events, "testResolved");
   if (!division) return false;
   if (division.upTo) return events.at(-1)?.type === division.upTo;
-  // A part that is one moment never got to its end if the game ended in it.
-  if (partBegun(next) === "over") return has(events, division.each);
+  // Otherwise a part that is one moment never got to its end if the game ended in it.
+  if (over) return has(events, division.each);
   return stop === "free" || partBegun(next) !== null || (!!next && next.type === division.each);
 }
 

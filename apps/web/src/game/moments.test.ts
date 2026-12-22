@@ -29,6 +29,14 @@ function rollDice(game: Game, a: number, b: number): void {
   game.choose(pending(game).players[0] as string, "roll");
 }
 
+/** Discards every card left in Spider's deck, so his next draw deals him damage. */
+function emptyDeck(game: Game): void {
+  const { deck } = game.state.rogues[0] as GameState["rogues"][number];
+  for (let uid = deck.at(-1); uid !== undefined; uid = deck.at(-1)) {
+    game.debug({ op: "discardCard", rogue: "spider", defId: game.state.cards[uid]?.defId ?? "" });
+  }
+}
+
 const types = (events: readonly GameEvent[]) => events.map((e) => e.type);
 /** Each moment of the last command: its kind, and what was logged in it. */
 const told = (game: Game) => moments(game).map(({ kind, events }) => [kind, types(events)]);
@@ -166,14 +174,35 @@ describe("the round's own moments", () => {
     expect(told(game)[0]).toEqual(["round", ["enemyAttacked", "damage"]]);
   });
 
-  it("don't include a part the game ended in", () => {
+  it("include the part the last rogue died in: the end of the player phase", () => {
     const game = recorded({ rogues: ["spider"], encounters: ["grasping-shadows"] });
     endTurn(game);
     game.debug({ op: "setHealth", rogue: "spider", value: 1 });
     endTurn(game);
     expect(game.over).toBe(true);
-    expect(types(game.updates.map((u) => u.event))).toContain("died");
-    expect(told(game)).toEqual([]);
+    expect(told(game)).toEqual([["round", ["phase", "damage", "died", "cardMoved"]]]);
+    expect(moments(game)[0]?.state.result).toBeNull();
+  });
+
+  it("include the Refresh the last rogue died in", () => {
+    const game = recorded({ rogues: ["spider"], encounters: ["heightened-security"] });
+    emptyDeck(game);
+    game.debug({ op: "setHealth", rogue: "spider", value: 1 });
+    endTurn(game);
+    expect(game.over).toBe(true);
+    expect(told(game).at(-1)).toEqual([
+      "round",
+      ["roundStarted", "phase", "fatigue", "damage", "died"],
+    ]);
+  });
+
+  it("include a last death on a turn, with no test in it", () => {
+    const game = recorded({ rogues: ["spider"] });
+    emptyDeck(game);
+    game.debug({ op: "setHealth", rogue: "spider", value: 1 });
+    game.choose("spider", "draw");
+    expect(game.over).toBe(true);
+    expect(told(game)).toEqual([["round", ["actionsSpent", "fatigue", "damage", "died"]]]);
   });
 });
 
@@ -272,7 +301,11 @@ describe("in every game", () => {
       for (const { start, end } of found.map(span)) {
         for (let at = start; at < end; at++) untold.delete(at);
       }
-      if (!game.over && !ROUND_PHASES.includes(game.state.phase)) expect([...untold]).toEqual([]);
+      if (!ROUND_PHASES.includes(game.state.phase)) expect([...untold]).toEqual([]);
+      // A game that ends in a death tells it before it is over.
+      if (game.over && game.updates.some((u) => u.event.type === "died")) {
+        expect(types(found.at(-1)?.events ?? [])).toContain("died");
+      }
       // A test resolved is in one moment, and told once: in one shown, or as the result beside the turn.
       const { steps, lastResult } = playback(game, from);
       const shown = steps.flatMap((s) => s.events);

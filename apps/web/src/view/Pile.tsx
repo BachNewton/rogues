@@ -34,8 +34,10 @@ import {
 import type { Attention } from "@rogues/server/protocol";
 import cardBackUrl from "../assets/branding/card-back.svg";
 import { drawOption, scrapOption } from "../game/options.ts";
+import { canMark, choiceFor, markOption, pileChoice } from "../ui/menuModel.ts";
 import type { PileName } from "../ui/store.ts";
 import { CardFace } from "./Card.tsx";
+import { Glyph } from "./Glyph.tsx";
 import { Panel } from "./kit.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 import { type DropState, dropState, type Scene } from "./scene.ts";
@@ -48,6 +50,8 @@ export interface PilesData {
     open: boolean;
     /** The keyboard or gamepad cursor is on it. */
     cursor: boolean;
+    /** A choice is answered in its list, which is closed. */
+    asked: boolean;
     /** Whether the card being dragged can be scrapped here, or is over it now. */
     drop: DropState;
     /** What dropping the card being dragged here does: "Scrap · +2 gear · 1 action". Null unless it can be dropped here. */
@@ -59,7 +63,7 @@ export interface PilesData {
     draw: string | null;
     cursor: boolean;
     /** The Look tab: null for a deck this player may not look through (another player's rogue). */
-    look: { open: boolean; cursor: boolean } | null;
+    look: { open: boolean; cursor: boolean; asked: boolean } | null;
   };
 }
 
@@ -71,6 +75,8 @@ export function pilesData(scene: Scene, rogue: RogueState | null): PilesData {
   const offered = drawOption(state.pending, rogue?.id);
   const draw = offered && seats.includes(offered.player) ? offered : null;
   const drop = dropState(ui.dragging, "discard");
+  const choice = pileChoice(state);
+  const asked = (pile: PileName) => choice?.pile === pile && ui.pileOpen !== pile;
   const lifted = ui.dragging?.uid ?? null;
   const scrap = drop !== "none" && lifted !== null ? scrapOption(state.pending, lifted) : null;
   return {
@@ -79,6 +85,7 @@ export function pilesData(scene: Scene, rogue: RogueState | null): PilesData {
       count: rogue ? discardCount(state, rogue.id) : 0,
       open: ui.pileOpen === "discard",
       cursor: at?.zone === "pile" && at.pile === "discard",
+      asked: asked("discard"),
       drop,
       scrap: scrap ? `Scrap · +${SCRAP_GEAR} gear · ${costOf(scrap)}` : null,
     },
@@ -89,7 +96,7 @@ export function pilesData(scene: Scene, rogue: RogueState | null): PilesData {
       // A rogue's deck is theirs to look through, and no one else's.
       look:
         rogue && seats.includes(rogue.id)
-          ? { open: ui.pileOpen === "deck", cursor: at?.zone === "look" }
+          ? { open: ui.pileOpen === "deck", cursor: at?.zone === "look", asked: asked("deck") }
           : null,
     },
   };
@@ -133,6 +140,7 @@ export function PilesView({
         data-pile="discard"
         data-open={discard.open}
         data-cursor={discard.cursor}
+        data-asked={discard.asked}
         data-empty={discard.count === 0}
         data-drop={discard.drop !== "none"}
         data-over={discard.drop === "over"}
@@ -153,6 +161,7 @@ export function PilesView({
             className="r-pile-look"
             data-open={deck.look.open}
             data-cursor={deck.look.cursor}
+            data-asked={deck.look.asked}
             aria-expanded={deck.look.open}
             aria-label={`Look through ${whose}deck`}
             onClick={() => onPile?.("deck")}
@@ -191,14 +200,37 @@ export interface PileViewerData {
   what: string;
   /** How the cards are listed, and what that leaves out. */
   note: string;
-  cards: { uid: Uid; defId: string }[];
+  cards: ListedCard[];
 }
 
-/** The open pile's list, for the rogue on screen; null when none is open, or the pile isn't theirs to look through. */
-export function pileViewerData(scene: Scene, rogue: RogueState | null): PileViewerData | null {
+export interface ListedCard {
+  uid: Uid;
+  defId: string;
+  /** While a choice is answered in the list: whether this card can be picked, and whether it's marked. Null when the list only shows things. */
+  pick: { ready: boolean; marked: boolean } | null;
+}
+
+/**
+ * The open pile's list, for the rogue on screen; null when none is open, or
+ * the pile isn't theirs to look through. While a choice picks from a pile, it
+ * is the pile the choice is about, whoever's that is.
+ */
+export function pileViewerData(scene: Scene, viewed: RogueState | null): PileViewerData | null {
   const { state, ui, seats } = scene;
+  const choice = pileChoice(state);
+  const asked = choice !== null && choice.pile === ui.pileOpen;
+  const rogue = asked ? (state.rogues.find((r) => r.id === choice.rogue) ?? null) : viewed;
   if (!rogue || !ui.pileOpen) return null;
-  const faces = (uids: Uid[]) => uids.map((uid) => ({ uid, defId: state.cards[uid]?.defId ?? "" }));
+  const pickOf = (uid: Uid): ListedCard["pick"] => {
+    if (!asked) return null;
+    const marking = markOption(state, uid);
+    return {
+      ready: marking ? canMark(marking, uid, ui.marked) : choiceFor(state, uid) !== null,
+      marked: marking !== null && ui.marked.includes(uid),
+    };
+  };
+  const faces = (uids: Uid[]) =>
+    uids.map((uid) => ({ uid, defId: state.cards[uid]?.defId ?? "", pick: pickOf(uid) }));
   if (ui.pileOpen === "discard") {
     return {
       pile: "discard",
@@ -226,17 +258,21 @@ export function pileViewerData(scene: Scene, rogue: RogueState | null): PileView
  * A pile's cards, listed over the map's free area, each shown large with its
  * rules. Its header (whose pile, how many, how they're sorted, and Close)
  * never scrolls; the cards do. Close, back, or pressing the pile again closes
- * it.
+ * it. While a choice is answered in it, the cards that can be picked are lit
+ * and clicking one picks it.
  */
 export function PileViewerView({
   viewer,
   hint = null,
   onClose,
+  onPick,
 }: {
   viewer: PileViewerData;
   /** The key or button that closes it. */
   hint?: string | null;
   onClose?: () => void;
+  /** A card that can be picked was: it answers, or is marked or unmarked. */
+  onPick?: (uid: Uid, el: Element) => void;
 }) {
   return (
     <Panel
@@ -260,11 +296,55 @@ export function PileViewerView({
         <ul className="r-viewer-cards">
           {viewer.cards.map((card) => (
             <li key={card.uid}>
-              <CardFace defId={card.defId} size="large" />
+              {card.pick ? (
+                <PickCard defId={card.defId} uid={card.uid} pick={card.pick} onPick={onPick} />
+              ) : (
+                <CardFace defId={card.defId} size="large" />
+              )}
             </li>
           ))}
         </ul>
       )}
     </Panel>
+  );
+}
+
+/** A card of the list while a choice is answered in it: lit when it can be picked, dimmed when it can't. */
+function PickCard({
+  uid,
+  defId,
+  pick,
+  onPick,
+}: {
+  uid: Uid;
+  defId: string;
+  pick: NonNullable<ListedCard["pick"]>;
+  onPick: ((uid: Uid, el: Element) => void) | undefined;
+}) {
+  return (
+    <button
+      type="button"
+      className="r-card"
+      data-uid={uid}
+      data-state={pick.ready ? "ready" : "blocked"}
+      data-marked={pick.marked}
+      aria-label={getCardDef(defId).name}
+      aria-pressed={pick.marked}
+      aria-disabled={!pick.ready}
+      // The pointer leaves the keyboard's focus alone: Enter goes on answering in the "now" box.
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={(e) => pick.ready && onPick?.(uid, e.currentTarget)}
+      onKeyDown={(e) => {
+        // Enter on a card reached with Tab picks it, and nothing in the "now" box.
+        if (e.key === "Enter") e.stopPropagation();
+      }}
+    >
+      <CardFace defId={defId} size="large" />
+      {pick.marked && (
+        <span className="r-card-mark" aria-hidden="true">
+          <Glyph name="swap" />
+        </span>
+      )}
+    </button>
   );
 }

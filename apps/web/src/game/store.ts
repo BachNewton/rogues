@@ -25,6 +25,8 @@ import {
   type GameSetup,
   type GameState,
   type Option,
+  type OptionPreviews,
+  optionPreviews,
   type Rebuilt,
   type Replay,
   type RogueId,
@@ -52,6 +54,8 @@ export interface GameStore {
   seats: readonly RogueId[];
   /** Whether this player can back out of the test waiting for its roll (`backOut`). */
   canBackOut: boolean;
+  /** What each option of the prompt waiting would do to a roll (`previewsOf`). None while a step is being shown. */
+  previews: OptionPreviews;
   /** Where the game on screen came from: a room, a replay loaded with no room, or none yet (the title screen). */
   source: "none" | "room" | "replay";
   /** Set when a command was refused; cleared by the next change. */
@@ -123,6 +127,20 @@ export function backOutFor(game: Game, seats: readonly RogueId[]): BackOut | nul
   return out && seats.includes(out.rogue) ? out : null;
 }
 
+const NO_PREVIEWS: OptionPreviews = () => null;
+/** The previews of each game's prompt, and how many commands it had then. */
+const previewed = new WeakMap<Game, { commands: number; previews: OptionPreviews }>();
+
+/** The previews of a game's pending prompt: made once for each prompt, and each option worked out once, when it's first drawn. */
+function previewsOf(game: Game): OptionPreviews {
+  const commands = game.commands.length;
+  const kept = previewed.get(game);
+  if (kept?.commands === commands) return kept.previews;
+  const previews = optionPreviews(game);
+  previewed.set(game, { commands, previews });
+  return previews;
+}
+
 /** What the screen shows of a state: only the options of the rogues this player holds. */
 function narrowed(state: GameState): Pick<GameStore, "state" | "seats"> {
   const seats = link.seats(state);
@@ -153,10 +171,15 @@ export function sincePlayback(): number {
 }
 
 /** What the screen offers of something shown. A test can be backed out of only once the screen has caught up with the game. */
-function shownOf(shown: Shown): Pick<GameStore, "state" | "seats" | "canBackOut"> {
+function shownOf(shown: Shown): Pick<GameStore, "state" | "seats" | "canBackOut" | "previews"> {
   const view = narrowed(shown.state);
   const { game } = useGame.getState();
-  return { ...view, canBackOut: shown.step === null && backOutFor(game, view.seats) !== null };
+  const caughtUp = shown.step === null;
+  return {
+    ...view,
+    canBackOut: caughtUp && backOutFor(game, view.seats) !== null,
+    previews: caughtUp ? previewsOf(game) : NO_PREVIEWS,
+  };
 }
 
 /** Puts the head of the queue on screen, and starts its timer if it's a step that passes by itself. */
@@ -245,6 +268,7 @@ export const useGame = create<GameStore>((set, get) => {
     game: initial,
     ...narrowed(initial.snapshot()),
     canBackOut: false,
+    previews: NO_PREVIEWS,
     step: null,
     source: "none",
     error: null,

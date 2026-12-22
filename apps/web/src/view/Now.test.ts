@@ -169,6 +169,34 @@ describe("a result held before the game moves on", () => {
   });
 });
 
+describe("a part of the round that hurt someone, as a step", () => {
+  it("names the card that did it, with its text and what it did, at the end of the player phase", () => {
+    const { data } = box("step-phase-end");
+    expect(data).toMatchObject({
+      showing: "step",
+      stage: { kind: "card", defId: "grasping-shadows" },
+      kicker: ["Phase end"],
+      title: "Grasping Shadows",
+      effects: ["Spider took 2 damage from a danger", "Lydia took 2 damage from a danger"],
+      why: "Lydia has 4 of 6 health left.",
+    });
+    expect(data.summary).toMatch(/^Attach to your location/);
+    expect(data.buttons.map((b) => b.label)).toEqual(["Continue"]);
+  });
+
+  it("says what killed the last rogue, at the phase's end and at Refresh", () => {
+    const end = box("step-phase-end-last-death").data;
+    expect(end.title).toBe("Grasping Shadows");
+    expect(end.effects).toEqual(["Spider took 2 damage from a danger", "Spider died"]);
+    const refresh = box("step-refresh-last-death").data;
+    expect(refresh.effects).toEqual([
+      "Spider had no card left to draw",
+      "Spider took 1 damage from fatigue",
+      "Spider died",
+    ]);
+  });
+});
+
 describe("a room's On Reveal, as a step", () => {
   it("shows the room, who revealed it, its On Reveal as printed and what it did", () => {
     for (const [name, title, text, effects, why] of [

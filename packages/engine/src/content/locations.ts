@@ -136,7 +136,11 @@ const ROOMS: LocationDef[] = [
           });
           const answer = yield* choose(rogue.id, "Your end of the deal", [
             { value: "gear", label: "Gain 5 gear" },
-            ...items.map((uid) => ({ value: String(uid), label: `Take ${cardName(state, uid)}` })),
+            ...items.map((uid) => ({
+              value: String(uid),
+              label: `Take ${cardName(state, uid)}`,
+              card: uid,
+            })),
           ]);
           if (answer === "gear") {
             gainGear(state, rogue, 5);

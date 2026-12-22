@@ -10,7 +10,7 @@ import type { Option, Uid } from "@rogues/engine";
 import { reasonLine, stateOfCard } from "../game/cardStatus.ts";
 import { scrapOption } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
-import { directOption, markOption, marksFor } from "../ui/menuModel.ts";
+import { canMark, directOption, markOption, marksFor, pileChoice } from "../ui/menuModel.ts";
 import { type DropZone, useUi } from "../ui/store.ts";
 import { FLY_MS, flyFrom, riffle } from "./motion.ts";
 
@@ -34,8 +34,9 @@ export function activateCard(uid: Uid, el?: Element | null): void {
   const { state } = useGame.getState();
   const ui = useUi.getState();
   // A mark commits to nothing: only the answer it is marked for does.
-  if (markOption(state, uid)) {
-    ui.toggleMark(uid);
+  const marking = markOption(state, uid);
+  if (marking) {
+    if (canMark(marking, uid, ui.marked)) ui.toggleMark(uid);
     return;
   }
   const option = directOption(state, uid);
@@ -68,8 +69,8 @@ export function activateCard(uid: Uid, el?: Element | null): void {
 
 /**
  * Answers the prompt with one of its options, as its button in the "now" box
- * does. An option answered with cards (Replace) takes the ones marked for it,
- * which leave the hand for the deck.
+ * does. An option answered with cards (Replace, Shuffle back) takes the ones
+ * marked for it, which are seen going into the deck when it is the one on screen.
  */
 export function answerOption(option: Option): void {
   const game = useGame.getState();
@@ -79,13 +80,14 @@ export function answerOption(option: Option): void {
   }
   const ui = useUi.getState();
   const cards = marksFor(option, ui.marked);
-  for (const uid of cards) {
-    flyFrom(document.querySelector(`.r-hand .r-card[data-uid="${uid}"] > .r-face`), [
-      { selector: '.r-pile[data-pile="deck"]', fade: true },
-    ]);
+  const pile = pileChoice(game.state);
+  const ours = pile === null || pile.rogue === ui.shownRogue;
+  for (const uid of ours ? cards : []) {
+    const card = `:is(.r-hand, .r-viewer) .r-card[data-uid="${uid}"] > .r-face`;
+    flyFrom(document.querySelector(card), [{ selector: '.r-pile[data-pile="deck"]', fade: true }]);
   }
   // The deck is shuffled once they are in it.
-  if (cards.length > 0) {
+  if (ours && cards.length > 0) {
     riffle(document.querySelector('.r-pile[data-pile="deck"] > .r-pile-back'), FLY_MS);
   }
   ui.clearMarks();

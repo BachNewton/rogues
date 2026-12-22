@@ -6,10 +6,11 @@ import {
   type RogueId,
   type RogueState,
   type Uid,
+  zoneOf,
 } from "@rogues/engine";
 import { stateOfCard } from "../game/cardStatus.ts";
 import { cardOptions, cellOptions, scrapOption } from "../game/options.ts";
-import type { Cursor, DropZone, Menu } from "./store.ts";
+import type { Cursor, DropZone, Menu, PileName } from "./store.ts";
 
 /** The card of the rogue on screen under the keyboard and gamepad cursor, if it's on one: confirm acts on it. */
 export function cardUnder(cursor: Cursor, rogue: RogueState | null): Uid | null {
@@ -61,7 +62,7 @@ export function answersOnMap(option: Option): boolean {
  * pending, in order; the "now" box draws as buttons those that aren't
  * on the map (`answersOnMap`). A choice offers its answers, except those that
  * pick a card: a card is chosen from the card itself, lit where it is
- * (`choiceFor`). A test offers Roll, a window the viewed rogue's
+ * (`choiceFor`), or in its pile's list (`pileChoice`). A test offers Roll, a window the viewed rogue's
  * Pass: their responses are played from the cards themselves. The opening
  * hands offer the viewed rogue's Replace: the cards it replaces are marked on
  * the cards themselves. Any other rogue asked that the player holds (`held`)
@@ -96,10 +97,41 @@ export function choiceFor(state: GameState, uid: Uid): Option | null {
   return prompt.options.find((o) => o.card === uid) ?? null;
 }
 
+/** A choice about the cards of a pile: whose pile, and how many of its cards the answer may name. */
+export interface PileChoice {
+  rogue: RogueId;
+  pile: PileName;
+  /** For cards marked and answered with together: the most that can be. Null when picking one card answers. */
+  max: number | null;
+}
+
+/**
+ * The pile the pending choice picks cards from, if it does (Cool Head's
+ * discard pile, the deck Holding Cells takes an item from): it is answered in
+ * that pile's list.
+ */
+export function pileChoice(state: GameState): PileChoice | null {
+  if (state.pending?.kind !== "choice") return null;
+  for (const option of state.pending.options) {
+    const uid = option.card ?? option.pick?.[0];
+    const zone = uid === undefined ? null : zoneOf(state, uid);
+    if (zone?.kind !== "deck" && zone?.kind !== "discard") continue;
+    const max = option.pick ? (option.pickMax ?? option.pick.length) : null;
+    return { rogue: zone.rogue, pile: zone.kind, max };
+  }
+  return null;
+}
+
+/** Whether a card can be marked, or its mark taken off: a mark past the most the answer takes can't be added. */
+export function canMark(option: Option, uid: Uid, marked: readonly Uid[]): boolean {
+  const most = option.pickMax ?? option.pick?.length ?? 0;
+  return marked.includes(uid) || marksFor(option, marked).length < most;
+}
+
 /**
  * The answer a card can be marked for: the pending prompt's option that is
  * answered with cards and may be answered with this one (Replace, for a card
- * of an opening hand). Clicking the card marks it, and again takes the mark off.
+ * of an opening hand; Shuffle back, for one in a discard pile). Clicking the card marks it, and again takes the mark off.
  */
 export function markOption(state: GameState, uid: Uid): Option | null {
   return state.pending?.options.find((o) => o.pick?.includes(uid)) ?? null;

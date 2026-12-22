@@ -3,7 +3,7 @@
  * they yield a Prompt and receive the chosen Option back. The Game driver stores
  * the prompt as `state.pending` and resumes the generator when a player answers.
  */
-import type { Option, Prompt, RogueId } from "../types.ts";
+import type { Option, Prompt, RogueId, Uid } from "../types.ts";
 
 /** A rule that may ask players questions and eventually returns T. */
 export type Gen<T = void> = Generator<Prompt, T, Option>;
@@ -37,6 +37,33 @@ export function* choose(player: RogueId, message: string, options: ChoiceAnswer[
   let answer = yield prompt;
   while (answer.kind === "refresh") answer = yield prompt;
   return answer.value ?? "";
+}
+
+/**
+ * Asks one rogue to pick up to `max` of these cards, all in one answer, none
+ * included. `label` is what answering does with them ("Shuffle back"). Gives
+ * the cards picked in the order they were listed, so the same set always makes
+ * the same game.
+ */
+export function* chooseCards(
+  player: RogueId,
+  message: string,
+  label: string,
+  cards: readonly Uid[],
+  max: number,
+): Gen<Uid[]> {
+  const prompt: Prompt = {
+    kind: "choice",
+    players: [player],
+    message,
+    options: [
+      { id: "choice:cards", player, kind: "choice", label, pick: [...cards], pickMax: max },
+    ],
+  };
+  let answer = yield prompt;
+  while (answer.kind === "refresh") answer = yield prompt;
+  const picked = answer.picked ?? [];
+  return cards.filter((uid) => picked.includes(uid));
 }
 
 /** Asks a yes/no question. */

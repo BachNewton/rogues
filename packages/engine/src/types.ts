@@ -252,6 +252,8 @@ export interface Option {
    * command), and takes effect all at once.
    */
   pick?: Uid[];
+  /** The most cards an answer to an option with `pick` may name; unset, as many as it lists. */
+  pickMax?: number;
   /** On the answer a rule receives for an option with `pick`: the cards the answer named. */
   picked?: Uid[];
 }

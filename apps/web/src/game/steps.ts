@@ -183,7 +183,7 @@ export function stepTime(events: readonly GameEvent[]): number {
   }
 }
 
-/** The room where a step happened, if it happened in one: the room revealed, where an enemy moved to or attacked, where an encounter landed. */
+/** The room where a step happened, if it happened in one: the room revealed, where an enemy moved to or attacked, where an encounter landed, where a card attached to a room took effect. */
 export function stepCell(state: GameState, events: readonly GameEvent[]): CellId | null {
   const revealed = events.find((e) => e.type === "revealed");
   if (revealed?.type === "revealed") return revealed.cell;
@@ -192,6 +192,7 @@ export function stepCell(state: GameState, events: readonly GameEvent[]): CellId
     if (e.type === "enemyMoved") return e.to;
     if (e.type === "cardMoved" && e.to.kind === "enemies") return e.to.cell;
     if (e.type === "cardMoved" && e.to.kind === "attached") return e.to.cell;
+    if (e.type === "cardMoved" && e.from.kind === "attached") return e.from.cell;
     if (e.type === "locks") return e.cell;
     if (e.type === "enemyAttacked") {
       return state.enemies.find((x) => x.uid === e.enemy)?.location ?? where(e.rogue);
