@@ -113,7 +113,10 @@ export function CardFace({
   /** The card's definition id (`state.cards[uid].defId`). */
   defId: string;
   size: CardSize;
-  /** For a card in play: its uses and whether it's exhausted. */
+  /**
+   * For a card in play: its uses and whether it's exhausted. A card in play
+   * has no cost on its face, since it's paid; its peek still shows it.
+   */
   item?: ItemMarks;
   /** For an enemy in play: its health now, shown with its numbers when large. */
   enemy?: EnemyMarks;
@@ -161,7 +164,7 @@ export function CardFace({
           <span className="r-face-rules">{rulesText(def)}</span>
         )}
       </span>
-      {cost !== null && (
+      {cost !== null && !item && (
         <span className="r-face-cost" role="img" aria-label={`Costs ${cost} gear`}>
           {cost}
         </span>

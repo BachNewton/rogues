@@ -19,8 +19,8 @@ import type { Scene } from "./scene.ts";
 
 /** Health at or under this shows in the danger colour. */
 export const LOW_HEALTH = 2;
-/** Actions in a turn: one pip each on the acting rogue's frame. */
-const ACTIONS = 4;
+/** Actions in a turn: one pip each on the acting rogue's frame and plate. */
+export const ACTIONS = 4;
 /** Players' names show beside the rogue's while they fit in this many characters; past it, a count. */
 const NAMES_FIT = 10;
 
@@ -157,7 +157,7 @@ const OPENING = {
 const OPEN_SEAT = "no player: nobody can act for them until someone takes this seat";
 
 /** A status mark: its icon, with its name as the tooltip. */
-function Mark({ glyph, label, kind }: { glyph: GlyphName; label: string; kind: string }) {
+export function Mark({ glyph, label, kind }: { glyph: GlyphName; label: string; kind: string }) {
   return (
     <span className="r-frame-mark" data-kind={kind} title={label}>
       <Glyph name={glyph} />

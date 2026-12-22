@@ -132,7 +132,7 @@ nothing moves when something appears, goes or changes.
 | The "now" box | Right, just above the band, with the column under the strip to itself: 384 × 360px | The same, a little smaller |
 | The log's button | Top left, under the round: 36px tall | The same |
 | The log (only while it's open) | A panel down the left side, under its button, to the band: 340px wide | The same |
-| The band: the discard pile, the rogue on screen's cards in play, their hand, the deck | Along the bottom, the full width: a card's height and 42px | The same, with smaller cards and the piles above the row |
+| The band: the discard pile, the rogue on screen's cards in play, their plate, their hand, the deck | Along the bottom, the full width: a card's height and 42px | The same, with smaller cards and the piles above the row |
 | A pile's list (only while it's open) | Over the map's free area | The same, to the right edge |
 | Location or card menu | Next to the location, or above the band, inside the map's free area | A sheet from the bottom |
 | The hand-over's label (while the rogue on screen changes) | Centred across the top of the band | The same |
@@ -188,12 +188,26 @@ steps, and with four rogues their steps narrow, the health bar giving way
 first.
 
 **The band** (`view/Band.tsx`) holds one rogue's things, the rogue on screen's,
-left to right: their discard pile; their cards in play; a divider, which
-carries that rogue's token; their hand; and their deck. Nothing is written
-over the row, so the band is only as tall as its cards need, with room above
-them for a ready card to rise and for the cost at its corner. Whose cards
-they are shows in the token on the divider, in the ringed frame in the strip,
-and in the hand-over when the rogue on screen changes.
+left to right: their discard pile; their cards in play; their plate; their
+hand; and their deck. Nothing is written over the row, so the band is only as
+tall as its cards need, with room above them for a ready card to rise and for
+the cost at its corner. Whose cards they are shows in the name on the plate,
+in the ringed frame in the strip, and in the hand-over when the rogue on
+screen changes.
+
+**The plate** is what a player needs beside their cards to decide what to do
+with them, which is why it sits between what's in play and what's in hand:
+from top to bottom, the rogue's name, ruled off; their health, a heart and a
+segment per point with the number (the danger colour at 2 or less, as on
+their frame); their gear, large; a pip per action, lit for each action left
+while they act and dimmed while anyone else does; and their status marks
+(hidden, each injury, Barlo), as on their frame. It divides the row, so it
+must never read as one more card: it's the row's full height but narrower
+than a card (104px), with square corners, set into the band's glass like an
+inset rather than lying on it, and with no number at a corner, where every
+card has its cost. Their stats and ability aren't on it: they are for
+reference, in the rogue's menu, one press away. The numbers come from the
+engine, as the frame's do (`turnState` for whether they act).
 The cards in play and the hand are one row of card faces, and its layout comes
 from the window's size and the number of cards alone:
 
@@ -214,9 +228,9 @@ from the window's size and the number of cards alone:
 - The row is centred between the piles.
 
 The cards in play always have a place, even when there are none: an empty
-outline that says **In play**, which is where an item goes. At 1280 × 720, eight places fit at full
-size with their full gap (that place and seven cards, say) and eleven before
-they overlap; at 1920 × 1080, eleven and eighteen.
+outline that says **In play**, which is where an item goes. At 1280 × 720, seven places fit at full
+size with their full gap (that place and six cards, say) and ten before
+they overlap; at 1920 × 1080, ten and seventeen.
 
 **The piles** (`view/Pile.tsx`) are real places on screen, a card's shape and a
 little smaller than a card, so a card has somewhere to come from and go to:
@@ -460,9 +474,11 @@ for the designer and the engineer: "First Aid targets a Rogue at your location
 (B1) who is damaged or injured. Spider: 8/8 health, no injuries. Lydia is at
 C2."
 
-**Cards in play** are in the same row, left of the divider, as full card
+**Cards in play** are in the same row, left of the plate, as full card
 faces: the same face as in hand, with a pip per use left under its type, and a
-recharge mark beside them when it's exhausted. Injuries on the rogue are there
+recharge mark beside them when it's exhausted. They have no cost badge: it's
+paid, so it no longer matters, and the corner is quieter for it. Hovering or
+focusing one still shows its cost, on the card shown large. Injuries on the rogue are there
 too. They take the same states, from the engine's states for their abilities:
 a ready item, which keeps its place rather than rising as a card in hand does,
 gets a ring in the focus colour and a glow, and a blocked or exhausted one is
@@ -484,7 +500,7 @@ has a button.
   the test as a boost. A card that can do several things now opens its menu
   instead.
 - **Dragging** works too, for a ready card in hand: an item or ally across the
-  divider to the cards in play, which puts it into play; anything else onto
+  plate to the cards in play, which puts it into play; anything else onto
   the map or the "now" box. While a card is dragged, the places it can go are
   outlined, and the one under it is outlined solid. Dropped anywhere else, it
   snaps back to the hand.
@@ -504,7 +520,7 @@ has a button.
   and clicking it, or confirming on it, uses it. Otherwise it's dimmed, like a
   blocked item.
 
-A card played from hand flies to where it went: across the divider to its
+A card played from hand flies to where it went: across the plate to its
 place in play, to its row in the "now" box, or into the box. A card drawn
 arrives from the deck: its back travels from the pile to its place in hand,
 where the card then shows.
@@ -861,8 +877,9 @@ it. The designer is still to confirm this for the printed cards too.
 - **Costs go at the top, what a card gives at the bottom.** The cost is a
   badge over the card's top right corner, half off the card (about 10px past
   its top and right edges): a circle of the class colour, ringed in white,
-  with a small drop shadow. It is there wherever a card shows its cost, in
-  hand, in play, shown large and in a pile's list. The name keeps the whole
+  with a small drop shadow. It is there wherever a card's cost still matters:
+  in hand, shown large and in a pile's list; a card in play has paid it, so
+  its face has none. The name keeps the whole
   top row, so it wraps only when it's long. A dimmed card's cost stays bright:
   it is often why the card can't be played.
 - **The class colour is the card's edge.** The figure on a cost badge passes

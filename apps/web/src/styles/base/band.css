@@ -1,4 +1,4 @@
-/* The band along the bottom: its row of cards (in play, a divider, the hand), and how the row is laid out from the window's width. */
+/* The band along the bottom: its row of cards (in play, the rogue's plate, the hand), and how the row is laid out from the window's width. */
 
 /*
  * The band has the full width of the screen. It is glass, like the strip: the
@@ -23,7 +23,7 @@
 }
 
 /*
- * The row: the rogue's cards in play, a divider, then their hand, between the
+ * The row: the rogue's cards in play, their plate, then their hand, between the
  * two piles. Its cards are full size when they fit, with a gap wide enough
  * that the cost at a card's corner is clear of the next card; when they
  * don't, they shrink to --r-card-min, and only then overlap, each covering the
@@ -36,8 +36,9 @@
 .r-row {
   /* A cost hangs 12px off its card's corner, ring and all. */
   --gap: 16px;
-  /* The divider and the space either side of it. */
-  --div: 33px;
+  /* The rogue's plate and the space either side of it. */
+  --plate: 104px;
+  --div: calc(var(--plate) + 32px);
   --side-l: calc(var(--r-edge) + var(--r-pile-w) + 16px);
   --side-r: calc(var(--r-edge) + var(--r-pile-w) + var(--r-look-w) + 16px);
   --avail: min(100vw - var(--side-l) - var(--side-r), 100vh * 16 / 9 - 2 * var(--r-edge));
@@ -76,25 +77,78 @@
   align-items: flex-end;
 }
 /*
- * The divider between the cards in play and the hand. It carries the token of
- * the rogue whose cards these are, which is all the row says about itself.
+ * The rogue's plate, between the cards in play and the hand: the row's full
+ * height and narrower than a card, set into the band rather than lying on it,
+ * with its parts spread down it. It has no number at a corner, so it divides
+ * the row without reading as one more card.
  */
-.r-row-divider {
-  position: relative;
+.r-plate {
   flex: none;
-  width: 1px;
-  height: calc(var(--c) * 1.4 + 12px);
+  box-sizing: border-box;
+  width: var(--plate);
+  height: calc(var(--c) * 1.4);
   margin: 0 16px;
-  background: var(--r-link);
+  padding: 10px 8px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  border: var(--r-plate-edge);
+  border-radius: var(--r-plate-radius);
+  background: var(--r-plate-bg);
+  box-shadow: var(--r-plate-inset);
+  font-variant-numeric: tabular-nums;
 }
-.r-row-divider > .r-rogue-token[data-size="inline"] {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  width: 18px;
-  height: 18px;
-  font-size: 10px;
+.r-plate-name {
+  box-sizing: border-box;
+  width: 100%;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--r-link);
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.r-plate > .r-frame-health {
+  width: 100%;
+}
+.r-plate .r-frame-bar {
+  flex: 1;
+  width: auto;
+}
+.r-plate > .r-frame-gear {
+  font-size: 24px;
+  font-weight: 700;
+}
+.r-plate > .r-frame-gear > .r-glyph {
+  font-size: 18px;
+}
+.r-plate-pips {
+  display: flex;
+  gap: 6px;
+}
+.r-plate-pip {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 1px solid var(--r-muted);
+}
+.r-plate-pip[data-on="true"] {
+  border-color: var(--r-fg);
+  background: var(--r-fg);
+}
+/* While another rogue acts, the pips rest dimmed. */
+.r-plate[data-acting="false"] .r-plate-pips {
+  opacity: 0.35;
+}
+.r-plate-marks {
+  min-height: 15px;
+  display: flex;
+  gap: 4px;
+  font-size: 15px;
+  color: var(--r-muted);
 }
 /* With nothing in play, the place is still there, and says what it is: it's where an item goes. */
 .r-inplay-empty {
