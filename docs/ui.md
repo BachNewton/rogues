@@ -76,7 +76,9 @@ decides a rule itself.
   rooms by clicking the room, enemies by clicking the enemy. Buttons are only for
   decisions with no object: Roll, Pass, End turn, Hold, the menu.
 - **The default action is on the right.** Where actions sit side by side, the
-  one Enter picks is rightmost.
+  one Enter picks is rightmost, and it alone is filled. Every panel and button
+  is built from one kit that puts them there (see
+  [Panels and controls](#panels-and-controls)).
 - **The game is played with a keyboard and mouse, together.** A player at a
   computer always has both, so neither has to be a complete way to play by
   itself. A controller and a touch screen aren't supported for now (see
@@ -493,9 +495,10 @@ has a button.
 - **A blocked or waiting card refuses**: clicked or dragged, it gives a small
   shake and shows its reason line beside it for a moment ("Needs 2 gear", "Waits
   for an attack"), and nothing else happens.
-- **A card's menu** (right-click, long press, F or R3) shows the card large with
-  its reason when there is one, and whatever else it can do now that a click
-  doesn't: scrapping it for gear, or each of its uses when it has several.
+- **A card's menu** (right-click, long press, F or R3) shows the card large on
+  its own, with a menu beside it: its reason when there is one, and whatever
+  else it can do now that a click doesn't, scrapping it for gear, or each of its
+  uses when it has several. The card is never drawn inside the menu's panel.
 - **A choice that picks a card** (which card to discard, which item to lose)
   lights those cards up where they are, in the hand or in play, even when it's
   a single card, and clicking one (or confirming on it with the cursor) answers it. The "now" box shows
@@ -1054,12 +1057,13 @@ between them. The names are the people in
   rogues, then its round, when it was last played, who is in it and which
   rogues nobody plays ("Alex as Spider · Lydia open", "Sarah spectating", "Tom
   choosing a seat", "Nobody in it"). Games someone is in come first. The list
-  scrolls inside the panel. **Refresh** empties the list while it reloads, then
-  shows the time it was updated, so a press always visibly does something.
+  scrolls inside the panel. **Refresh**, at its bottom right, empties the list
+  while it reloads, then shows at its left the time it was updated, so a press
+  always visibly does something.
   Picking a game goes to it. **Back** returns to the two choices.
 
 **The team picker** (`view/TeamPicker.tsx`) is a panel under the brand, with
-**Back** in its header and **Start** at its bottom right. A game has one to four
+**Back** in its header and **Start**, its main button, at its bottom right. A game has one to four
 rogues, any of them, each at most once, so the picker has a tile per rogue, side
 by side (two by two in a window under about 920px wide), and pressing a tile
 adds that rogue to the team or takes them out. Each tile shows what there is to
@@ -1099,8 +1103,8 @@ everything, and the same key closes it. It opens even while a prompt is waiting
 for an answer: the prompt stays pending underneath, unchanged. While the menu
 is open, nothing else reaches the game: no map, band or "now" box. Up and
 down move through its items and confirm picks one. Its header (the title, the
-report button and Close) never scrolls, nor a screen's footer (such as
-Refresh): only the content between them does, and never sideways. Its screens are a series of
+report button and Close) never scrolls, nor a screen's footer (Save report,
+Spectate and Hold all): only the content between them does, and never sideways. Its screens are a series of
 decisions, not a stack: back (Esc, Backspace, B), the header's **Close** and
 clicking outside all close the whole menu from any screen, and the player
 reopens it to choose differently.
@@ -1152,7 +1156,8 @@ to the left of Close, on every screen of the menu but the report's own. Its
 name ("Report a bug or give feedback") is its tooltip. With a keyboard or
 gamepad, up from the menu's first item reaches it (and down from its last),
 and confirm presses it. It opens a form with a choice of Bug or Feedback and a
-text area for what happened. **Save report** downloads
+text area for what happened. **Save report**, the form's main button at its
+bottom right, downloads
 `rogues-report-<YYYY-MM-DD-HHmm>.json` to the player's computer, which they
 send to the engineer. There is no server: the file is made in the browser.
 The text stays as a draft if the menu is closed before saving.
@@ -1165,7 +1170,7 @@ reads one is in [tech-stack.md](tech-stack.md#bug-reports).
 reachable, only that something failed, so nothing on screen claims a connection.
 A notice at the top centre, under the round strip, appears only when something is known to be wrong:
 the connection closed or a message couldn't be sent ("The game can't be
-reached", with **Reconnect**; the game takes no input until the room is reached
+reached", with **Reconnect** under it at the right; the game takes no input until the room is reached
 again), players are on different builds, or this build can't replay the room's
 game. How rooms work is in [tech-stack.md](tech-stack.md#online-play).
 
@@ -1174,7 +1179,7 @@ game. How rooms work is in [tech-stack.md](tech-stack.md#online-play).
 When the game ends, a panel in the centre says how it went
 (`view/GameOver.tsx`): who escaped and who died, each objective with a tick or
 a cross and the XP it gave, and the total. Its one action is **Title screen**,
-which takes the player who presses it back to the title screen. Each player
+at its bottom right as its main button, which takes the player who presses it back to the title screen. Each player
 leaves when they have read it; the finished game stays in its room. There is no
 restart here: a new game is made from the title screen.
 
@@ -1190,6 +1195,40 @@ The build number counts the commits leading up to the build, so a later build
 always has a higher number; the short commit and its date identify it exactly. A
 build made with uncommitted changes says so.
 
+## Panels and controls
+
+Every dialog, panel, menu and button is built from one kit
+(`apps/web/src/view/kit.tsx`), so where a control sits is decided once, not by
+each view:
+
+- **`Panel`**: a dialog (the game menu, game over, the team picker), a panel
+  of the HUD (a pile's list, the log, the debug panel) or a notice. Its
+  **header** has its title at the left and, at the right, any tools (the
+  report button) and then the one control that leaves it, with its key: Close,
+  or Back on the title screen's panels. Its **body** is the only part that
+  scrolls, and never sideways. Its **footer** is a row of actions.
+- **`ActionRow`**: buttons right-aligned, in reading order with the default
+  last, so it is rightmost; a line of status at the row's left ("Updated
+  8:00 PM", "Saved …"). The "now" box's actions are one.
+- **`Button`**: plain, or primary, filled, for the default of its row and no
+  other. The key that presses it follows its words, inside it, for the device
+  used last. One that can't be used now stays where it is, dimmed
+  (`aria-disabled`, so it keeps its place in the focus order), and a press does
+  nothing. A button can be an icon alone (the report button, the log's), with
+  its name as its tooltip.
+- **`MenuItem`**: a row of a list (the game menu, a room's, card's or rogue's
+  menu, the seats, the list of games): its words at the left, and at the right
+  what it costs, its odds, who holds it, or its key.
+
+A thing the player acts on is not a button in this sense, and is drawn by its
+own component: a card, a room, a rogue's frame, the round's number, a pile and
+its Look tab, a team tile. A test (`view/kit.test.ts`) fails when a view writes
+a `<button>` or the `r-button` class by hand outside the kit, except for those,
+which it names, or brings back a header, footer or button class of its own.
+
+The kit's layout is `styles/base/kit.css`, and its look is in `look.css` with
+everything else's.
+
 ## Styles
 
 The game has one look, and its styles are in two layers, so the look can change
@@ -1201,7 +1240,7 @@ without touching layout or logic.
   order, so where two rules tie, the later file's wins: a new part's file goes
   where its rules should fall in that order. Layout styles a fixed set of parts
   (`r-panel`, `r-room`, `r-token`, `r-card`, `r-face`, `r-menu`,
-  `r-option`, `r-seg` and the rest) and uses only `--r-*` tokens for colour,
+  `r-seg` and the rest, and the kit's `r-sheet`, `r-button` and `r-option`) and uses only `--r-*` tokens for colour,
   type, borders and shadows. State is carried by `data-*` attributes
   (`data-shown`, `data-active`, `data-selected`, `data-class`,
   `data-state`, `data-size`, …), so a state gets its look without a new
