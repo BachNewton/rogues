@@ -182,9 +182,20 @@ front.
   and when the RNG moved. The client drops the commands the way it undoes.
 - **What such an action costs is held.** The rules pay costs when an action is
   chosen, so the state has them paid already. `heldCosts(game)`, beside
-  `backOut`, reads from the log what backing out would give back: actions, gear,
+  `backOut`, reads from the log what backing out would give back: actions
+  (Whisper's for an event counted apart), gear,
   the uses and exhausts of items, and the cards that go back to the hand. The
   client shows those as held (`game/held.ts`) and works out none of it.
+- **An action for an event is counted apart.** A rogue has `actionsLeft` and
+  `eventActionsLeft`, and the engine alone decides which an option spends: the
+  option says so (`eventAction`), and `actionsSpent` says which it was. The
+  client shows both and never works out which goes first.
+- **A Spell's effect and its price.** A test may carry a `price` (`SkillTest`):
+  what happens as it is rolled, which the test applies once the rogue commits
+  and before any die is thrown, and what a failure costs. Its two clauses are
+  the words the client shows (`priceNote`, `resultNote` in `why.ts`). A card with
+  `endOfTurn` leaves something `owed` on the rogue instead: it is in the state
+  until their turn ends, and its coming and going are events.
 - **Prompts are the legal moves.** Every prompt lists exactly the options its
   players may choose, with who may choose each. The UI's action menu on a map
   location is built from the current prompt's options, so the client never
@@ -294,6 +305,8 @@ front.
   it, which are moments wherever they happen: a reveal from the move into the
   room to `revealResolved`, and a test from its start to all it did, unless it
   is told as part of something larger, such as the encounter that asked for it.
+  What a Spell does as it is rolled is shown as a step of its own ahead of the
+  dice (`ahead`, in `game/steps.ts`): the game store plays it, then the roll.
   A moment ends only where the rules have finished something, so its state is
   whole, and it may have begun before a prompt it asked on the way. All of it is
   read from the game alone (the log, the prompts its commands answered, the
@@ -369,8 +382,10 @@ front.
   They never draw on the RNG or change the state: the threat phase and
   `enemyMove` read one rule, `planMove` (`engine/enemies.ts`), and only the
   threat phase makes its random picks.
-- **Who can't leave.** One check says whether a piece, rogue or enemy, can leave
+- **Who can't leave, or come in.** One check says whether a piece, rogue or enemy, can leave
   its room, and what keeps it there: `keptBy(state, piece)` (`engine/leaving.ts`).
+  Beside it is the check for a room an enemy can't enter (Grav, while hidden), and
+  `heldEnemies(state, events)` (`sight.ts`) names the enemies either one held back.
   Every movement consults it: the Move options, a card's move, the threat phase's
   plan (so `enemyMove` says why an enemy stays) and a location that calls enemies
   in. A card keeps pieces in a room with `holdRoom`, which lasts until the round

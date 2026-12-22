@@ -18,6 +18,8 @@ item's bottom-right corner; "—" means none. **×N** is the number of copies.
 | **Lydia, The Master Thief** | Burglar / Grifter | 1 | 3 | 2 | 2 | 6 | When you remove the last lock from a location, your next move this turn doesn't cost an action. |
 | **Zara, The Assassin** | Brute / Burglar | 2 | 2 | 3 | 1 | 7 | When you attack while hidden, you deal +1 damage. |
 | **Falo, The Charlatan** | Grifter / Mastermind | 1 | 2 | 2 | 3 | 6 | Before rolling a skill test, you can discard a card from your hand to get +2 to the test. |
+| **Whisper, The Thaumaturge** | Mage / Mastermind | 2 | 2 | 1 | 3 | 7 | You have an additional action each turn that can only be used to play an Event. |
+| **Grav, The Occultist** | Mage / Grifter | 1 | 3 | 2 | 2 | 6 | While you are hidden, non-unique enemies cannot enter or leave your location. |
 
 ## Decks
 
@@ -27,6 +29,8 @@ A deck is 10 cards of each of its rogue's classes plus 10 neutral cards.
 - **Lydia:** Burglar ×10, Grifter ×10, neutral ×10.
 - **Zara:** Brute ×10, Burglar ×10, neutral ×10.
 - **Falo:** Grifter ×10, Mastermind ×10, neutral ×10.
+- **Whisper:** Mage ×10, Mastermind ×10, neutral ×10.
+- **Grav:** Mage ×10, Grifter ×10, neutral ×10.
 
 Each deck's 10 neutral cards are Shiv ×2, Lockpicks ×2, Hidden Cache ×2,
 Skillful ×2, Good Luck Charm ×1 and First Aid ×1 (the print run holds both sets).
@@ -70,6 +74,19 @@ Skillful ×2, Good Luck Charm ×1 and First Aid ×1 (the print run holds both se
 | Lure | Event — Scheme | 1 | — | 2 | **Action.** You may move an enemy from an adjacent location to your location. You and enemies can't leave your location this round. |
 | They Went That Way | Event — Trick | 2 | — | 2 | **Action.** Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, discard them. If they are **Unique**, you become **Hidden** instead. |
 | Stolen Uniform | Item — Clothing | 3 | 3 | 2 | As an action, spend a use: **Sneak**, adding your Will to the total. |
+
+### Mage (violet)
+
+From the designer's Pactmage expansion. How a Spell's test works is in
+[rules.md](rules.md#spells).
+
+| Card | Type | Cost | Uses | ×N | Text |
+|---|---|---|---|---|---|
+| Knock | Event — Spell | 2 | — | 2 | **Action.** Pick two locks. Test 9 Dexterity or increase the Alarm by 1. |
+| Blood Lance | Event — Spell | 2 | — | 2 | **Action.** Deal 2 damage to an enemy at your location. Test 9 Might or take 1 damage. |
+| Invisibility | Event — Spell | 1 | — | 2 | **Action.** You become **Hidden**. Test 9 Will or discard 5 cards from your deck. |
+| Transmutation | Event — Spell | 1 | — | 2 | **Action.** You gain 5 Gear. At the end of your turn, test 9 Agility or lose 5 Gear. |
+| Arcane Focus | Item — Charm | 3 | 4 | 2 | Spend a use: You get +2 on a test on a Spell card. |
 
 ### Neutral (grey)
 
