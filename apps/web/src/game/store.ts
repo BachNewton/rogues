@@ -40,6 +40,7 @@ import { scaled } from "../ui/settings.ts";
 import { mayBackOut } from "./held.ts";
 import type { LastResult } from "./lastResult.ts";
 import { type Plan, plan, planBack, planMs } from "./motions.ts";
+import { offeredTo } from "./options.ts";
 import { playback, type StepShown, stepHolds, stepIsFor, stepTime } from "./steps.ts";
 
 export interface GameStore {
@@ -159,11 +160,7 @@ function previewsOf(game: Game): OptionPreviews {
 /** What the screen shows of a state: only the options of the rogues this player holds. */
 function narrowed(state: GameState): Pick<GameStore, "state" | "seats"> {
   const seats = link.seats(state);
-  const pending = state.pending && {
-    ...state.pending,
-    options: state.pending.options.filter((o) => seats.includes(o.player)),
-  };
-  return { state: { ...state, pending }, seats };
+  return { state: offeredTo(state, seats), seats };
 }
 
 /** Something for the screen to show: a step of the rules' own, or (last) the game as it stands. */

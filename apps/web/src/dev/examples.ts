@@ -22,6 +22,7 @@ import {
   type RogueId,
 } from "@rogues/engine";
 import type { LastResult } from "../game/lastResult.ts";
+import { offeredTo } from "../game/options.ts";
 import { playback, type StepKind, stepHolds, stepKind, stepTime } from "../game/steps.ts";
 import { dropZonesFor } from "../ui/menuModel.ts";
 import type { DropZone } from "../ui/store.ts";
@@ -105,7 +106,7 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
   return {
     game,
     scene: {
-      state,
+      state: offeredTo(state, seats),
       step: shown
         ? { n: 1, events: shown.events, hold: stepHolds(shown.events), ms: stepTime(shown.events) }
         : null,
