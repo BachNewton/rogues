@@ -367,9 +367,10 @@ nothing appears or disappears with zoom.
     a gold edge, over a plate with a pip per health point (two rows of half
     each past eight; never red, since an enemy's full health can be 2). A red
     sword badge at its top right means it sees a rogue in its room and will
-    attack every rogue there who isn't hidden. Footprints at its top left, with
-    an arrow on the side it leaves by, mean it will move when enemies next move
-    (an arrow for each room it might go to). A chip in a rogue's colour with
+    attack every rogue there who isn't hidden. A white badge at its top left
+    means it will move when enemies next move: its arrow points to the side of
+    the room it leaves by, or it shows footprints when the room it goes to will
+    be picked at random (its details card names the rooms). A chip in a rogue's colour with
     their initial struck through, inside its bottom-left corner, means it is
     fooled into ignoring that rogue (Spycraft, They Went That Way), who isn't
     hidden from anyone else. The engine says each (`enemySight`, `enemyMove`,

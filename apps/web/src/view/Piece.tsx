@@ -10,8 +10,9 @@
  *
  * An enemy: its card's icon on a square, a unique one's edged gold; its
  * health likewise, never red, as its full health can be low; a red sword
- * badge at the top right when it will attack, footprints at the top left and
- * an arrow on the side it leaves by when it will move, and a struck-through
+ * badge at the top right when it will attack, a badge at the top left when it
+ * will move, with an arrow pointing the way it goes (footprints when the room
+ * it goes to will be picked at random), and a struck-through
  * chip in a rogue's colour inside its bottom-left corner for a rogue it is
  * fooled into ignoring. Every mark stays inside or on the token's own outline,
  * so neighbours never cover each other.
@@ -48,6 +49,20 @@ function Plate({ health, max, low }: { health: number; max: number; low: boolean
         // biome-ignore lint/suspicious/noArrayIndexKey: pips are positional
         <span key={i} className="r-piece-pip" data-on={i < health} />
       ))}
+    </span>
+  );
+}
+
+/** An enemy's move to come: an arrow the way it goes, or footprints when the room will be picked at random. */
+function MoveMark({ sides }: { sides: Side[] }) {
+  const [side] = sides;
+  return (
+    <span
+      className="r-piece-mark"
+      data-mark="move"
+      data-side={sides.length === 1 ? side : undefined}
+    >
+      <Glyph name={sides.length === 1 ? "toward" : "move"} />
     </span>
   );
 }
@@ -139,14 +154,7 @@ export function Piece({
             <Glyph name="attack" />
           </span>
         )}
-        {p.moves && (
-          <span className="r-piece-mark" data-mark="move">
-            <Glyph name="move" />
-          </span>
-        )}
-        {p.moves?.map((side: Side) => (
-          <span key={side} className="r-piece-arrow" data-side={side} />
-        ))}
+        {p.moves && <MoveMark sides={p.moves} />}
         {p.count > 1 && <span className="r-piece-count">{p.count}</span>}
         <OddsMark odds={p.odds} />
       </span>

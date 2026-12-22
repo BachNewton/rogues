@@ -527,31 +527,15 @@
   text-align: center;
 }
 
-/* Where an enemy moves: an arrow on the side of its token it leaves by. */
-.r-piece-arrow {
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
+/* The way an enemy moves: its badge's arrow points to the side of its room it leaves by. */
+.r-piece > .r-piece-mark[data-side="down"] > .r-glyph {
+  rotate: 90deg;
 }
-.r-piece-arrow[data-side="right"] {
-  left: calc(100% + 2px);
-  top: 11px;
-}
-.r-piece-arrow[data-side="left"] {
-  right: calc(100% + 2px);
-  top: 11px;
+.r-piece > .r-piece-mark[data-side="left"] > .r-glyph {
   rotate: 180deg;
 }
-.r-piece-arrow[data-side="up"] {
-  bottom: calc(100% + 3px);
-  left: 12px;
+.r-piece > .r-piece-mark[data-side="up"] > .r-glyph {
   rotate: -90deg;
-}
-.r-piece-arrow[data-side="down"] {
-  top: calc(100% + 2px);
-  left: 12px;
-  rotate: 90deg;
 }
 
 /* A rogue the enemy is fooled into ignoring: their colour and initial, struck through, inside its bottom-left corner. */

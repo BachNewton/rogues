@@ -282,9 +282,6 @@
   background: var(--r-mark-edge);
   color: var(--r-mark-ink);
 }
-.r-app .r-piece-arrow {
-  background: var(--r-move-bg);
-}
 .r-app .r-piece-ignores {
   background: var(--r-own);
   color: var(--r-on-rogue);

@@ -64,6 +64,8 @@ const PATHS = {
       <path d="M14.8 18.9h3.8l-.1 1.2c-.1 1.2-.9 1.9-1.8 1.9s-1.8-.8-1.9-2.1Z" />
     </>
   ),
+  /** Where something goes: an arrow, pointing right until turned. */
+  toward: <path d="M4 12h14.5M12.5 5.5 19 12l-6.5 6.5" {...STROKE} strokeWidth={3} />,
   /** A skill test or its roll: a die. */
   test: (
     <>
