@@ -402,8 +402,5 @@ export function JoinGames() {
 export function Details() {
   const scene = useScene();
   const viewport = useUi((s) => s.viewport);
-  // The game menu isn't in a scene: drawn again as it opens, closes and its cursor moves.
-  useUi((s) => s.system);
-  useUi((s) => s.systemIndex);
   return <DetailsLayer scene={scene} viewport={viewport} onMove={onCameraMove} />;
 }

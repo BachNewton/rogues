@@ -28,6 +28,8 @@ export type SceneUi = Pick<
   | "dragging"
   | "leftPanel"
   | "pileOpen"
+  | "system"
+  | "systemIndex"
 >;
 
 /** Someone else in the game's room who has chosen seats or to spectate. */
@@ -99,6 +101,8 @@ export const RESTING_UI: SceneUi = {
   dragging: null,
   leftPanel: null,
   pileOpen: null,
+  system: null,
+  systemIndex: 0,
 };
 
 /** Where a dragged card is, for one place it might go: it can't go there, it can, or it's over it now. */

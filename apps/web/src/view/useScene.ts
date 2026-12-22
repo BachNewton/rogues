@@ -46,6 +46,8 @@ export function useScene(): Scene {
         dragging: s.dragging,
         leftPanel: s.leftPanel,
         pileOpen: s.pileOpen,
+        system: s.system,
+        systemIndex: s.systemIndex,
       }),
     ),
   );
