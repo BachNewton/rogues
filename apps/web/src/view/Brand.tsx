@@ -1,7 +1,7 @@
 /**
  * The game's branding as the UI draws it: the mark (a keyhole in a gold pip),
- * and the wordmark, the game's name in the brand's face (`--r-font-brand`,
- * Bebas Neue) and the text colour.
+ * and the wordmark, the game's name in Bebas Neue and the text colour. Both are
+ * drawings, so the brand needs no font to load.
  */
 import markUrl from "../assets/branding/mark.svg";
 
@@ -10,7 +10,18 @@ export function Mark({ className }: { className?: string }) {
   return <img className={className} src={markUrl} alt="" />;
 }
 
-/** The game's name as its wordmark. The part that styles it (`r-title-wordmark`) sets it in capitals. */
+/**
+ * ROGUES in Bebas Neue, as outlines: its kerning and 0.06em tracking are in the
+ * path. A unit is a thousandth of the type's size, and the box is 0.82 of it high.
+ */
+const WORDMARK =
+  "M41 10H204Q289 10 328 49.5Q367 89 367 171V214Q367 323 295 352V354Q335 366 351.5 403Q368 440 368 502V625Q368 655 370 673.5Q372 692 380 710H268Q262 693 260 678Q258 663 258 624V496Q258 448 242.5 429Q227 410 189 410H151V710H41ZM191 310Q224 310 240.5 293Q257 276 257 236V182Q257 144 243.5 127Q230 110 201 110H151V310ZM496 544V176Q496 92 539 46Q582 0 663 0Q744 0 787 46Q830 92 830 176V544Q830 628 787 674Q744 720 663 720Q582 720 539 674Q496 628 496 544ZM720 551V169Q720 100 663 100Q606 100 606 169V551Q606 620 663 620Q720 620 720 551ZM956 544V176Q956 91 998 45.5Q1040 0 1120 0Q1200 0 1242 45.5Q1284 91 1284 176V236H1180V169Q1180 100 1123 100Q1066 100 1066 169V552Q1066 620 1123 620Q1180 620 1180 552V415H1125V315H1284V544Q1284 629 1242 674.5Q1200 720 1120 720Q1040 720 998 674.5Q956 629 956 544ZM1411 544V10H1521V552Q1521 588 1535.5 604Q1550 620 1577 620Q1604 620 1618.5 604Q1633 588 1633 552V10H1739V544Q1739 629 1697 674.5Q1655 720 1575 720Q1495 720 1453 674.5Q1411 629 1411 544ZM1877 10H2177V110H1987V295H2138V395H1987V610H2177V710H1877ZM2283 544V504H2387V552Q2387 620 2444 620Q2472 620 2486.5 603.5Q2501 587 2501 550Q2501 506 2481 472.5Q2461 439 2407 392Q2339 332 2312 283.5Q2285 235 2285 174Q2285 91 2327 45.5Q2369 0 2449 0Q2528 0 2568.5 45.5Q2609 91 2609 176V205H2505V169Q2505 133 2491 116.5Q2477 100 2450 100Q2395 100 2395 167Q2395 205 2415.5 238Q2436 271 2490 318Q2559 378 2585 427Q2611 476 2611 542Q2611 628 2568.5 674Q2526 720 2445 720Q2365 720 2324 674.5Q2283 629 2283 544Z";
+
+/** The game's name as its wordmark, in the text colour. The part that styles it (`r-title-wordmark`) sizes it. */
 export function Wordmark({ className }: { className?: string }) {
-  return <span className={className}>Rogues</span>;
+  return (
+    <svg className={className} viewBox="0 0 2633 820" role="img" aria-label="Rogues">
+      <path d={WORDMARK} fill="currentColor" />
+    </svg>
+  );
 }

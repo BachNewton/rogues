@@ -846,9 +846,9 @@ each file and how the PNGs are rendered):
   shows it.
 
 The wordmark is ROGUES in Bebas Neue, tall condensed capitals, tracked a
-little apart. It is the one place that font is used, as the token
-`--r-font-brand`, and the font ships with the game under the SIL Open Font
-License (it's in the Credits).
+little apart. It is drawn as outlines, so it appears with the rest of the
+screen and no font has to load. It is the one place that font is used, under
+the SIL Open Font License (it's in the Credits).
 
 Beside the mark's gold the brand has a small palette, set as tokens: the gold for rules (`--r-brand`), a faint gold for the lattice
 (`--r-brand-line`), a stronger one for frames and dividers (`--r-brand-rule`),
@@ -1139,8 +1139,8 @@ without touching layout or logic.
 The look: dark slate surfaces with a faint light dot grid on the map, one blue
 accent for focus, rounded parts, weight rather than size for hierarchy, and
 deep shadows that lift whatever can be acted on (rooms with something to do,
-cards in hand, menus and prompts). Text is in system type; the wordmark has its
-own face. Cards are full-art and dark. Muted text keeps 4.5:1 contrast on
+cards in hand, menus and prompts). Text is in system type; the wordmark is a
+drawing. Cards are full-art and dark. Muted text keeps 4.5:1 contrast on
 panels.
 
 The class colours (`--r-class-mastermind`, `-brute`, `-burglar`,
@@ -1153,16 +1153,6 @@ requirement of the design: cards and the two-colour rogue tokens all use them.
   of each card after the first lies under the card before it, and with it the
   start of its name and type ("wbar" for Crowbar) until the card is hovered or
   focused. The art, the class edge and the cost still tell cards apart.
-- **The wordmark flashes in the wrong font when the title screen loads.** It
-  is live text in Bebas Neue, and the font's stylesheet (from
-  `@fontsource/bebas-neue`) is set to `font-display: swap`: the browser
-  paints ROGUES in the fallback face, which is wider, then swaps when the font
-  file arrives, a frame or two later even from the cache. Ways out: draw the
-  six letters as shapes, converted once from the font, so the title screen
-  loads no font at all, as the mark already is a drawing (the better fix for a
-  logo, and the font stays credited); or preload the font file from
-  `index.html` and give it `font-display: block`, which is a smaller change
-  but leaves the wordmark blank for a moment on a slow connection.
 
 ## Ideas to explore later
 

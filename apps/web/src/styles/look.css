@@ -1,7 +1,7 @@
 /*
  * The game's look. Calm dark slate surfaces, one blue accent for
  * focus, rounded parts, type weight for hierarchy, and deep shadows under
- * whatever can be acted on. System type for text; the wordmark has its own face.
+ * whatever can be acted on. System type for text; the wordmark is a drawing.
  * Layout is in base/: this file sets the tokens it uses and each part's look.
  */
 .r-app {
@@ -99,8 +99,6 @@
   --r-brand-rule: rgba(212, 155, 23, 0.55);
   --r-brand-glow: rgba(212, 155, 23, 0.35);
   --r-brand-steel: #93a4b8;
-  /* The wordmark's face. */
-  --r-font-brand: "Bebas Neue", "Arial Narrow", Impact, sans-serif;
 
   color-scheme: dark;
   font-variant-numeric: tabular-nums;

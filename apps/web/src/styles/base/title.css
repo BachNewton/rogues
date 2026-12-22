@@ -53,16 +53,11 @@
   margin: 4px 0 0;
   font-weight: normal;
 }
-/* The wordmark: the game's name in the brand's face, in capitals. */
+/* The wordmark, a drawing of type: font-size is the size of that type, and the box is 0.82 of it high. */
 .r-title-wordmark {
   display: block;
-  font-family: var(--r-font-brand);
   font-size: 104px;
-  line-height: 0.82;
-  letter-spacing: 0.06em;
-  /* Tracking leaves a gap after the last letter: take it back, so the word sits centred. */
-  margin-right: -0.06em;
-  text-transform: uppercase;
+  height: 0.82em;
 }
 .r-title-rule {
   width: 144px;

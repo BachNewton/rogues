@@ -2,7 +2,8 @@ The Rogues mark: a keyhole cut from a gold, hollow-sided pip, the game's own sui
 Drawn for this project, with no third-party shapes.
 
 The wordmark is ROGUES in Bebas Neue (SIL Open Font License 1.1, The Bebas Neue
-Project Authors), which the app loads from the @fontsource/bebas-neue package.
+Project Authors), drawn as outlines with 0.06em tracking. The same path is in
+link-preview.svg and apps/web/src/view/Brand.tsx, which the title screen draws.
 
 mark.svg          the mark alone
 card-back.svg     the back of every card in a rogue's deck (5:7, drawn at 375 x 523)
@@ -15,7 +16,4 @@ og.png            link-preview.svg at 1200 x 630; link previews don't take SVG
 
 After changing link-preview.svg or favicon.svg, render its PNG again with any
 headless Chromium (--screenshot, at the sizes above, favicon.png on a transparent
-background). link-preview.svg names Bebas Neue without carrying it, and a file
-opened on its own can't load a web font: render a copy with the font inside it,
-as an @font-face rule in a <style> in its <defs>, whose src is the package's
-latin woff2 as a data: URI.
+background).
