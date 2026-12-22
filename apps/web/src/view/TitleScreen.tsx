@@ -1,7 +1,9 @@
 /**
- * The title screen, drawn from its props: the brand, then its two choices, the
- * team picker or the list of games, and who made the game at the foot. A pure
- * view; `Title.tsx` draws it from the stores.
+ * The title screen, a poster: the game's name and its two choices at the left,
+ * the mark large at the right, and who made the game along the foot, the studio
+ * in the left corner and the people in the right. With the team picker or the
+ * list of games open, the brand is centred and small above it. A pure view;
+ * `Title.tsx` draws it from the stores.
  */
 import type { ReactNode } from "react";
 import { PEOPLE } from "../credits.ts";
@@ -13,17 +15,6 @@ export const TITLE_ITEMS = [
   { id: "new", label: "New game" },
   { id: "join", label: "Join a game" },
 ] as const;
-
-/**
- * How the screen is composed and where the studio is credited:
- * - "a": centred, the studio's lockup in the middle of the credits at the foot;
- * - "b": centred, the lockup set into the top of the gold frame as a nameplate,
- *   the people into the bottom of it;
- * - "c": the brand and the choices at the left with the mark large at the
- *   right, the lockup in the bottom left corner and the people in the right.
- */
-export type TitleDesign = "a" | "b" | "c";
-const DESIGN: TitleDesign = "c";
 
 export type TitleItemId = (typeof TITLE_ITEMS)[number]["id"];
 
@@ -39,7 +30,6 @@ export function TitleScreenView({
   games,
   onRun,
   onHover,
-  design = DESIGN,
 }: {
   view: TitleScreen;
   /** The choice the keyboard or gamepad cursor is on; null when hidden. */
@@ -52,17 +42,9 @@ export function TitleScreenView({
   games?: ReactNode;
   onRun?: (id: TitleItemId) => void;
   onHover?: (index: number) => void;
-  design?: TitleDesign;
 }) {
-  const [designer, engineer] = PEOPLE.map((person) => (
-    <span key={person.role} className="r-title-credit">
-      <span className="r-title-role">{person.role}</span>
-      <span className="r-title-who">{person.name}</span>
-    </span>
-  ));
-  const studio = <Studio className="r-title-studio" />;
   return (
-    <main className="r-title" data-view={view} data-design={design}>
+    <main className="r-title" data-view={view}>
       <div className="r-title-centre">
         <div className="r-title-brand">
           <Mark className="r-title-mark" />
@@ -100,21 +82,15 @@ export function TitleScreenView({
       </div>
       {/* Who made the game: the studio, the designer and the engineer. */}
       <footer className="r-title-credits">
-        {design === "a" ? (
-          <>
-            {designer}
-            {studio}
-            {engineer}
-          </>
-        ) : (
-          <>
-            {studio}
-            <span className="r-title-people">
-              {designer}
-              {engineer}
+        <Studio className="r-title-studio" />
+        <span className="r-title-people">
+          {PEOPLE.map((person) => (
+            <span key={person.role} className="r-title-credit">
+              <span className="r-title-role">{person.role}</span>
+              <span className="r-title-who">{person.name}</span>
             </span>
-          </>
-        )}
+          ))}
+        </span>
       </footer>
     </main>
   );

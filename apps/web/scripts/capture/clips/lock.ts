@@ -1,29 +1,29 @@
 import { clip } from "../clip.ts";
 
 export default clip({
-  about:
-    "Odds: a room's menu shows the chance, then the roll waits and each card says what it adds",
+  about: "A lock pick from start to finish: weighed in the menu, boosted, then rolled",
   start: { example: "Band/odds-boosts", drop: 1, more: [{ op: "forceDice", values: [3, 3] }] },
   async play(d) {
     d.caption("Spider's turn. She is in Cell Block A, which has 4 locks.");
     await d.hold(2400);
     d.caption(
-      "She clicks the room. Its menu shows what Pick a lock would roll, and the chance, before she commits.",
+      "She opens the room's menu and points at Pick a lock. The box shows what it would roll.",
     );
     await d.click("room:B1");
-    await d.hold(4000);
-    d.caption(
-      "She clicks Pick a lock. The roll waits, and each card that would help shows the chance now and with it.",
-    );
+    await d.hover("option:Pick a lock");
+    await d.hold(3400);
+    d.caption("She clicks it. The roll waits, and each card that would help is lit.");
     await d.click("option:Pick a lock");
     await d.away();
-    await d.hold(4500);
-    d.caption("She plays Skillful. The chance goes up, and the figure on the other card updates.");
+    await d.hold(3000);
+    d.caption("Pointing at Skillful shows what it would add. Clicking it locks that in.");
+    await d.hover("hand:Skillful");
+    await d.hold(2600);
     await d.click("hand:Skillful", { after: 900 });
     await d.away();
-    await d.hold(3800);
-    d.caption("She rolls.");
+    await d.hold(2800);
+    d.caption("She rolls, and the dice fill the bar on from there.");
     await d.click("button:Roll", { after: 1500 });
-    await d.hold(2200);
+    await d.hold(2600);
   },
 });

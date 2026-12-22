@@ -153,7 +153,9 @@ export function PilesView({
         onPointerEnter={() => onHover?.({ kind: "pile", pile: "discard" }, true)}
         onPointerLeave={() => onHover?.({ kind: "pile", pile: "discard" }, false)}
       >
-        <span className="r-pile-count">{discard.count}</span>
+        <span className="r-pile-count" data-pile-count="">
+          {discard.count}
+        </span>
         <span className="r-pile-name">Discard</span>
         {discard.scrap && (
           <span className="r-pile-tip" data-transient="">
@@ -192,7 +194,9 @@ export function PilesView({
           onPointerLeave={() => onHover?.({ kind: "pile", pile: "deck" }, false)}
         >
           <img className="r-pile-back" src={cardBackUrl} alt="" draggable={false} />
-          <span className="r-pile-count">{deck.count}</span>
+          <span className="r-pile-count" data-pile-count="">
+            {deck.count}
+          </span>
           <span className="r-pile-name">Deck</span>
           {deck.draw && (
             <span className="r-pile-tip" data-transient="">

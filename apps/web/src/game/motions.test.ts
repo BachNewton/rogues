@@ -3,7 +3,7 @@
  * planned from what was logged in between. Playing them on the page is
  * `view/Motion.tsx`'s.
  */
-import { type Game, heldCosts, type Uid } from "@rogues/engine";
+import { type Game, type GameEvent, heldCosts, type Uid, type Zone } from "@rogues/engine";
 import { describe, expect, it } from "vitest";
 import {
   endTurn,
@@ -12,6 +12,7 @@ import {
   type TestSetup,
 } from "../../../../packages/engine/src/testing.ts";
 import {
+  APART_MS,
   anchor,
   MOTION_MS,
   type Motion,
@@ -129,6 +130,97 @@ describe("a card", () => {
   });
 });
 
+describe("cards leaving a deck", () => {
+  it("to the discard pile, go one after another, face up, and each pile's count follows them", () => {
+    const game = recorded({ encounters: ["crack-under-pressure", "heightened-security"] });
+    endTurn(game);
+    endTurn(game);
+    game.debug({ op: "forceDice", values: [1, 2] });
+    const deck = game.state.rogues[0]?.deck.slice(-3).reverse() ?? [];
+    const from = game.state.log.length;
+    game.choose("spider", "roll");
+    // As far as the card's own step goes: Refresh draws from the deck after it.
+    const events = game.state.log.slice(from);
+    const own = events.slice(
+      0,
+      events.findIndex((e) => e.type === "encounterResolved"),
+    );
+    const p = plan(own, game.state);
+    const lost = only(p, "card").filter((m) => m.lost);
+    expect(lost).toEqual(
+      deck.map((card, i) => ({
+        kind: "card",
+        card,
+        from: anchor.deck("spider"),
+        to: anchor.discard("spider"),
+        back: { from: true, to: false },
+        lost: true,
+        ...(i > 0 && { after: i * APART_MS }),
+      })),
+    );
+    const beat = p.beats.findIndex((b) => b.motions.includes(lost[0] as Motion));
+    expect(p.beats[beat]?.ms).toBe(2 * APART_MS + MOTION_MS.lost);
+    expect(p.holds).toEqual(
+      expect.arrayContaining([
+        { anchor: anchor.deck("spider"), beat, at: "start", after: 2 * APART_MS },
+        { anchor: anchor.discard("spider"), beat, at: "end" },
+      ]),
+    );
+  });
+
+  // Every zone there is: a new one fails to compile here until it is listed.
+  const ZONES: Record<Zone["kind"], Zone> = {
+    deck: { kind: "deck", rogue: "lydia" },
+    hand: { kind: "hand", rogue: "spider" },
+    discard: { kind: "discard", rogue: "spider" },
+    inPlay: { kind: "inPlay", rogue: "spider" },
+    encounterDeck: { kind: "encounterDeck" },
+    encounterDiscard: { kind: "encounterDiscard" },
+    resolving: { kind: "resolving" },
+    setAside: { kind: "setAside" },
+    enemies: { kind: "enemies", cell: "B1" },
+    attached: { kind: "attached", cell: "B1" },
+    removed: { kind: "removed", rogue: "spider" },
+  };
+  const moving = (from: Zone, to: Zone) => {
+    const game = newGame();
+    const card = game.state.rogues[0]?.deck.at(-1) ?? -1;
+    const event: GameEvent = { type: "cardMoved", card, from, to };
+    return { card, motions: plan([event], game.state).beats.flatMap((b) => b.motions) };
+  };
+  const shows = (m: Motion, card: Uid) =>
+    (m.kind === "card" && m.card === card) ||
+    (m.kind === "enter" && [anchor.enemy(card), anchor.attachment(card)].includes(m.piece));
+
+  it("are seen to move, wherever they go", () => {
+    for (const from of [{ kind: "deck", rogue: "spider" }, ZONES.encounterDeck] as const) {
+      for (const to of Object.values(ZONES)) {
+        if (from.kind === to.kind && from.kind === "encounterDeck") continue;
+        const { card, motions } = moving(from, to);
+        const where = `${from.kind} to ${to.kind}`;
+        expect(motions.filter((m) => shows(m, card)).length, where).toBe(1);
+        const [motion] = motions;
+        // It comes out of its deck, face down.
+        if (motion?.kind === "card") {
+          expect(motion.from, where).toBe(
+            from.kind === "deck" ? anchor.deck("spider") : anchor.encounters,
+          );
+          expect(motion.back.from, where).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("and cards entering a rogue's deck are too", () => {
+    for (const from of Object.values(ZONES)) {
+      // An enemy leaving the map is told by its token.
+      if (from.kind === "enemies") continue;
+      const { card, motions } = moving(from, { kind: "deck", rogue: "spider" });
+      expect(motions.filter((m) => shows(m, card)).length, from.kind).toBe(1);
+    }
+  });
+});
+
 describe("what an action being built up to costs", () => {
   /** Chokehold in Spider's hand, with a guard to use it on: an action, its gear and the card. */
   function chokehold(): { game: Game; uid: Uid } {
@@ -181,6 +273,23 @@ describe("what an action being built up to costs", () => {
     ]);
     expect(dice).toMatchObject({ motions: [{ kind: "dice" }], at: spend?.at });
     expect(p.holds).toContainEqual({ anchor: anchor.discard("spider"), beat: 0, at: "end" });
+  });
+
+  it("goes out of sight when it is a card spent for good, and the cards it shuffles back follow it", () => {
+    const game = recorded();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "cool-head" });
+    game.debug({ op: "discardCard", rogue: "spider", defId: "crowbar" });
+    const uid = inHand(game, "spider", "cool-head");
+    playCard(game, "spider", uid);
+    // Whose pile, if it asks, then the card.
+    if (!pending(game).options.some((o) => o.pick)) answer(game);
+    const option = pending(game).options.find((o) => o.pick);
+    if (!option) throw new Error("Nothing to shuffle back");
+    const p = planned(game, () => game.choose("spider", option.id, option.pick?.slice(0, 1)));
+    expect(only(p, "card")).toMatchObject([
+      { card: uid, from: anchor.stage, to: null, leaves: true },
+      { from: anchor.discard("spider"), to: anchor.deck("spider"), back: { to: true } },
+    ]);
   });
 
   it("comes back when it is backed out of: the card to the hand, the rest where it shows", () => {

@@ -10,7 +10,7 @@ import type { Option, Uid } from "@rogues/engine";
 import { reasonLine, stateOfCard } from "../game/cardStatus.ts";
 import { scrapOption } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
-import { canMark, directOption, markOption, marksFor } from "../ui/menuModel.ts";
+import { canMark, clickedOption, markOption, marksFor } from "../ui/menuModel.ts";
 import { type DropZone, useUi } from "../ui/store.ts";
 
 /** Dropping a dragged card on a place it can go. */
@@ -35,7 +35,7 @@ export function activateCard(uid: Uid): void {
     if (canMark(marking, uid, ui.marked)) ui.toggleMark(uid);
     return;
   }
-  const option = directOption(state, uid);
+  const option = clickedOption(state, uid);
   if (option) {
     ui.closeMenu();
     useGame.getState().choose(option);
@@ -43,12 +43,8 @@ export function activateCard(uid: Uid): void {
   }
   const card = stateOfCard(state, uid);
   if (card?.status === "ready") {
-    // Several things it can do now: its menu says which.
-    if (state.pending?.kind === "action") ui.openMenu({ kind: "card", uid });
-    else {
-      const first = state.pending?.options.find((o) => o.id === card.options[0]);
-      if (first) useGame.getState().choose(first);
-    }
+    // Several things it can do on this turn: its menu says which.
+    ui.openMenu({ kind: "card", uid });
     return;
   }
   if (card) ui.refuse(uid, reasonLine(card, ui.detailMode));

@@ -231,9 +231,9 @@ front.
   started it, each boost added before or after the roll, a rogue's own ability).
   `testStatus(state, test)` (`preview.ts`) turns that into what a UI shows: the
   terms added to the dice (each stat, each boost, the round bonus), their sum,
-  the total, the odds before the roll and the outcome after it. `rollBand` says
-  where a roll falls among all 36, in line with `successChance`. The client
-  shows these numbers; it never adds them up itself.
+  the total, the odds before the roll and the outcome after it. A term added
+  once the dice were down is marked (`afterRoll`), and `rollVerdict` words how a
+  roll came out ("2 short of 8"). The client shows these numbers; it never adds them up itself.
 - **What an option would do to a roll.** `optionPreviews(game)`
   (`optionPreview.ts`) answers, for any option of the pending prompt, what
   choosing it leads to: a test waiting for its roll, with where it stands now if
@@ -246,7 +246,8 @@ front.
   roll (`reveals` in `backOut.ts`, and the RNG), so none tells that a face-down
   room is a trap. A replay takes a millisecond or two, so the game store makes
   the previews once for each prompt, and each option is worked out the first
-  time it is drawn.
+  time it is asked about: a menu's rows as the menu opens, a choice's answers as it
+  is asked, and anything else only once a player points at it.
 - **The round as steps.** `roundProgress(state)` (`round.ts`) lays the round
   out for a UI: Refresh (`opening` says when it is the opening hands in its
   place: round 1), the end of the player phase and the threat phase, each

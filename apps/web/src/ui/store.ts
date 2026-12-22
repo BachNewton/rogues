@@ -113,9 +113,21 @@ export interface UiStore {
   dragging: { uid: Uid | null; zones: DropZone[]; over: DropZone | null } | null;
   /**
    * What the pointer rests on: a card, a room, an enemy, the rogue's ability
-   * or a pile. Only the other players hear of it (`net/attention.ts`).
+   * or a pile. The "now" box shows what clicking it would roll
+   * (`ui/weighing.ts`), and the other players see it too (`net/attention.ts`).
    */
   hover: Attention["target"] | null;
+  /**
+   * The option the pointer is on, where it is on the option itself: a menu's
+   * row, a room's own action, an answer's button. Its id; null for none.
+   */
+  over: string | null;
+  /**
+   * What the player last pointed at something with: the pointer, or the
+   * keyboard's or gamepad's cursor. Null from when a roll's result comes in
+   * until they point again, so a pointer left where it was doesn't cover it.
+   */
+  pointing: "pointer" | "cursor" | null;
   /** Show each card state's detail line instead of its plain one (debug menu; not saved). */
   detailMode: boolean;
   system: SystemView;
@@ -157,6 +169,8 @@ export interface UiStore {
   /** The pointer came onto something (`hover`), or left it: leaving clears it only if it's still what's hovered. */
   setHover(hover: Attention["target"] | null): void;
   leaveHover(hover: Attention["target"]): void;
+  /** The pointer came onto an option itself, or left it (null). */
+  setOver(option: string | null): void;
   toggleDetailMode(): void;
   setSystem(view: SystemView): void;
   setSystemIndex(index: number): void;
@@ -191,6 +205,8 @@ export const useUi = create<UiStore>((set) => ({
   refusal: null,
   dragging: null,
   hover: null,
+  over: null,
+  pointing: null,
   detailMode: false,
   system: null,
   systemIndex: 0,
@@ -204,10 +220,11 @@ export const useUi = create<UiStore>((set) => ({
   reportDraft: { kind: "bug", text: "" },
   loadedReport: null,
   setViewport: (viewport) => set({ viewport }),
-  openMenu: (menu) => set({ menu, menuIndex: 0 }),
-  closeMenu: () => set({ menu: null, menuIndex: 0 }),
-  setMenuIndex: (menuIndex) => set({ menuIndex }),
-  setCursor: (cursor, visible = true) => set({ cursor, cursorVisible: visible }),
+  openMenu: (menu) => set({ menu, menuIndex: 0, over: null }),
+  closeMenu: () => set({ menu: null, menuIndex: 0, over: null }),
+  setMenuIndex: (menuIndex) => set({ menuIndex, pointing: "cursor" }),
+  setCursor: (cursor, visible = true) =>
+    set({ cursor, cursorVisible: visible, pointing: "cursor" }),
   setDevice: (device) =>
     set((s) =>
       s.device === device
@@ -225,10 +242,11 @@ export const useUi = create<UiStore>((set) => ({
     })),
   clearMarks: () => set((s) => (s.marked.length === 0 ? s : { marked: [] })),
   refuse: (uid, text) => set({ refusal: { uid, text, at: Date.now() } }),
-  setDragging: (dragging) => set({ dragging }),
-  setHover: (hover) => set({ hover }),
+  setDragging: (dragging) => set(dragging ? { dragging, pointing: "pointer" } : { dragging }),
+  setHover: (hover) => set(hover ? { hover, pointing: "pointer" } : { hover }),
   leaveHover: (hover) =>
     set((s) => (JSON.stringify(s.hover) === JSON.stringify(hover) ? { hover: null } : s)),
+  setOver: (over) => set(over === null ? { over } : { over, pointing: "pointer" }),
   toggleDetailMode: () => set((s) => ({ detailMode: !s.detailMode })),
   setSystem: (system) => set({ system, systemIndex: 0, systemNotice: null }),
   setSystemIndex: (systemIndex) => set({ systemIndex }),

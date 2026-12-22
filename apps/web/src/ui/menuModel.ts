@@ -172,6 +172,19 @@ export function directOption(state: GameState, uid: Uid): Option | null {
 }
 
 /**
+ * The option a click on a card chooses now, if it chooses one: what the card
+ * does directly, or, while something waits for an answer, the first it can
+ * do. On a turn, a card with several things to do opens its menu instead.
+ */
+export function clickedOption(state: GameState, uid: Uid): Option | null {
+  const direct = directOption(state, uid);
+  if (direct || state.pending?.kind === "action") return direct;
+  const card = stateOfCard(state, uid);
+  if (card?.status !== "ready") return null;
+  return state.pending?.options.find((o) => o.id === card.options[0]) ?? null;
+}
+
+/**
  * Where a card can be dropped now: a ready card where it's played (an item or
  * ally among the cards in play, anything else onto the map or the "now"
  * box), and a card the engine lets the rogue scrap on the discard pile. None:

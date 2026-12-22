@@ -8,7 +8,6 @@ import { getScenario } from "./content/registry.ts";
 import { turnOptions } from "./engine/actions.ts";
 import { isPinned } from "./engine/effects.ts";
 import { enemyHealth, visibleRogues } from "./engine/enemies.ts";
-import { evaluate } from "./engine/skillTest.ts";
 import {
   defOf,
   enemiesAt,
@@ -139,23 +138,8 @@ function stakes(state: GameState, test: SkillTest): string | null {
   }
 }
 
-/** A roll as it stands, while responses can still change it. */
-function rollNote(state: GameState, test: SkillTest): string | null {
-  if (!test.dice) return null;
-  const [a, b] = test.dice;
-  if (a === 1 && b === 1) return "Double 1: a failure, whatever it adds up to.";
-  if (a === 6 && b === 6) return "Double 6: a success, whatever it adds up to.";
-  const { margin } = evaluate(state, getRogue(state, test.rogue), test);
-  if (margin === 0) return `The roll makes ${test.target} exactly.`;
-  return margin > 0
-    ? `The roll beats ${test.target} by ${margin}.`
-    : `The roll is ${-margin} short of ${test.target}.`;
-}
-
 function windowNote(state: GameState, trigger: Trigger): string | null {
   switch (trigger.kind) {
-    case "afterRoll":
-      return rollNote(state, trigger.test);
     case "wouldTakeDamage": {
       const rogue = getRogue(state, trigger.rogue);
       const left = rogue.health - trigger.amount;

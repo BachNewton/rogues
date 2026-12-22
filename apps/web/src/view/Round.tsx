@@ -198,6 +198,7 @@ export function RoundView({
                 key={s.id}
                 className="r-threat-step"
                 data-step={s.status}
+                data-motion={s.id === "encounters" ? anchor.encounters : undefined}
                 aria-current={s.status === "now" ? "step" : undefined}
               >
                 {s.label}

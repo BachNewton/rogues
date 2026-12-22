@@ -136,16 +136,30 @@ describe("a roll", () => {
     }
   });
 
-  it("lands on the bar, inside the filled part when it succeeded and outside it when it failed", () => {
-    expect(box("test").html).not.toContain("r-odds-pin");
+  it("fills its bar on from what the rogue brings, to the mark or past it only when it succeeds", () => {
+    const fill = (name: string) => {
+      const { data } = box(name);
+      const parts = data.test?.bar.parts ?? [];
+      return {
+        data,
+        kinds: parts.map((p) => p.kind),
+        sum: parts.reduce((n, p) => n + p.amount, 0),
+      };
+    };
+    expect(fill("test")).toMatchObject({ kinds: ["mine"], sum: 2 });
     for (const name of ["success", "failure", "after-roll"]) {
-      const { data, html } = box(name);
-      const filled = Number(html.match(/r-odds-fill[^>]*width:([\d.]+)%/)?.[1]);
-      const pin = Number(html.match(/r-odds-pin[^>]*left:([\d.]+)%/)?.[1]);
-      // The filled part is the chance there was before the roll.
-      expect(filled, name).toBeCloseTo((box("test").data.test?.chance ?? 0) * 100);
-      expect(pin < filled, name).toBe(data.test?.outcome?.success);
+      const { data, kinds, sum } = fill(name);
+      expect(kinds, name).toEqual(["mine", "dice"]);
+      expect(sum, name).toBe(data.test?.total);
+      expect(sum >= 8, name).toBe(data.test?.outcome?.success);
     }
+    // Reaching the mark isn't enough with double 1s, which the words say.
+    const ones = fill("double-ones");
+    expect(ones.sum).toBe(8);
+    expect(ones.data.test).toMatchObject({
+      outcome: { success: false },
+      words: "Double 1s always fail",
+    });
   });
 
   it("is on the tester's side of the table while it lands, whoever's turn it is", () => {
@@ -173,7 +187,8 @@ describe("a roll", () => {
     expect(data.buttons).toEqual([]);
     // Then what is short, and that a card can answer it.
     const window = box("after-roll").data;
-    expect(window.why).toMatch(/short of 8/);
+    expect(window.test?.words).toBe("1 short of 8");
+    expect(window.why).toBeNull();
     expect(window.hint).toMatch(/^To respond, click a card/);
   });
 });
@@ -479,5 +494,119 @@ describe("backing out of an action still being built up to", () => {
 
   it("isn't offered on a test the rogue didn't choose", () => {
     expect(box("encounter-test").data.buttons.map((b) => b.kind)).toEqual(["roll"]);
+  });
+});
+
+describe("something being weighed", () => {
+  it("shows the roll it would start, marked as only considered, with the turn's own buttons", () => {
+    const { data, html } = box("propose-action");
+    expect(data).toMatchObject({
+      showing: "turn",
+      kicker: ["You're considering", "Pick a lock", "Cell Block A"],
+      title: "Need 8",
+      stage: { kind: "location", name: "Cell Block A" },
+      test: null,
+      proposal: {
+        more: 0,
+        rolls: [{ head: null, numbers: { words: "72% chance to succeed", sum: "+ 2 Dexterity" } }],
+      },
+    });
+    expect(data.buttons.map((b) => b.kind)).toEqual(["endTurn", "hold"]);
+    expect(html).toContain('data-proposal="true"');
+    expect(html).not.toContain("r-die");
+    expect(pill(html)).toBeNull();
+    // Nothing of it moves as a roll does: none of it has happened.
+    expect(html).not.toContain('data-motion="roll:');
+  });
+
+  it("covers the last roll's result, which is there again once it isn't pointed at", () => {
+    const { data } = box("propose-over-result");
+    expect(data).toMatchObject({ title: "Need 8", test: null, effects: [] });
+    expect(data.proposal?.rolls).toHaveLength(1);
+    expect(data.buttons.map((b) => b.kind)).toEqual(["done"]);
+    const example = findExample("Now", "propose-over-result");
+    if (!example) throw new Error("No example");
+    const { scene } = runExample(example);
+    const back = nowData({ ...scene, weighing: null });
+    expect(back).toEqual({ ...box("success").data, test: back.test });
+    expect(back.test?.outcome).toEqual({ success: true });
+  });
+
+  it("shows a roll for each answer that differs, when it would ask something first", () => {
+    const ways = box("propose-two-ways").data;
+    expect(ways.title).toBe("Convince Barlo with…");
+    expect(ways.proposal?.rolls.map((r) => [r.head, r.numbers.words])).toEqual([
+      ["Will: need 9", "42% chance to succeed"],
+      ["Might: need 9", "58% chance to succeed"],
+    ]);
+    // Where they come to the same, it is one roll.
+    expect(box("propose-card").data).toMatchObject({
+      title: "Need 8",
+      stage: { kind: "card", defId: "lockpicks" },
+      proposal: { rolls: [{ head: null }] },
+    });
+  });
+
+  it("keeps a choice's question, with the roll of the answer pointed at under it", () => {
+    const { data } = box("propose-enemy");
+    expect(data).toMatchObject({
+      showing: "choice",
+      title: "Attack which enemy?",
+      stage: { kind: "card", defId: "shiv" },
+      proposal: { rolls: [{ head: "Need 12", numbers: { words: "58% chance to succeed" } }] },
+    });
+    expect(data.kicker[0]).toBe("You're considering");
+    expect(data.buttons.map((b) => b.kind)).toEqual(["back"]);
+  });
+
+  it("keeps a roll that waits, with what a boost would add on its bar and in words", () => {
+    const { data } = box("propose-boost");
+    expect(data).toMatchObject({
+      showing: "test",
+      kicker: ["Spider", "Pick a lock", "Cell Block A"],
+      test: { weighed: true, words: "72% now, 97% with this", bar: { ghost: { amount: 3 } } },
+    });
+    expect(data.proposal ?? null).toBeNull();
+    expect(data.buttons.map((b) => b.kind)).toEqual(["roll", "back"]);
+    expect(box("propose-boost-extra").data.test?.words).toBe("72% now, 92% with this, +1 lock");
+  });
+
+  it("says what a card would make of a roll already failed", () => {
+    const rescue = box("propose-rescue");
+    expect(rescue.data.test).toMatchObject({
+      words: "Would succeed with this",
+      bar: { ghost: { amount: 2 } },
+    });
+    // It still stands as it is until the card is played.
+    expect(pill(rescue.html)).toBe("Failure");
+    expect(box("propose-rescue-less").data.test?.words).toBe(
+      "Would still be 1 short: 1 damage, not 2",
+    );
+  });
+
+  it("changes nothing for what rolls nothing, or while a step is shown", () => {
+    expect(box("propose-nothing").data).toMatchObject({ showing: "turn", title: "4 actions left" });
+    const example = findExample("Now", "propose-rescue");
+    if (!example) throw new Error("No example");
+    const { scene } = runExample({ ...example, step: "roll" });
+    expect(scene.weighing).toBeNull();
+    expect(nowData(scene)).toMatchObject({ showing: "step", test: { weighed: false } });
+  });
+
+  it("is on a partner's screen the same, with who is considering it, and never which card of their hand", () => {
+    const partner = box("propose-partner").data;
+    expect(partner.kicker).toEqual(["Spider is considering", "Pick a lock", "Cell Block A"]);
+    expect(partner.proposal).toEqual(box("propose-action").data.proposal);
+    expect(partner).toMatchObject({ buttons: [], reading: null, spoken: null });
+    const { data, html } = box("propose-partner-hidden");
+    expect(data.kicker).toContain("A card in hand");
+    expect(html).not.toContain("Chokehold");
+    // With nothing weighed, the menu they have open: what each option rolls, and no odds.
+    const menu = box("partner-menu");
+    expect(menu.data.reading?.rows[0]).toEqual({
+      label: "Attack Varick, the Prison Warden",
+      side: "1 action · 2d6 + Might",
+    });
+    expect(menu.html).not.toMatch(/\d%</);
   });
 });

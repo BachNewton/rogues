@@ -269,7 +269,7 @@ export function ReportBanner() {
 }
 
 /** A menu's width, as `.r-menu` sets it in the stylesheets. */
-const MENU_W = 340;
+const MENU_W = 424;
 /** A card's menu: the card large, the gap, and the menu beside it, as `.r-card-menu` sets them. */
 const CARD_MENU_W = 190 + 16 + MENU_W;
 /** The least height a room's menu is given before it gives up keeping clear of the band. */
@@ -330,7 +330,11 @@ export function ContextMenu() {
         useUi.getState().closeMenu();
         useGame.getState().choose(option);
       }}
-      onHover={(i) => useUi.getState().setMenuIndex(i)}
+      onHover={(on) => {
+        const ui = useUi.getState();
+        if (on) ui.setMenuIndex(on.index);
+        ui.setOver(on?.option.id ?? null);
+      }}
     />
   );
 }

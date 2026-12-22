@@ -69,7 +69,7 @@
 /*
  * A piece a choice picks can be clicked. The one whose answer is focused, and
  * only that one, has a ring round the whole of it: its marks, plate and actions
- * included. The others are known by their odds.
+ * included.
  */
 .r-piece[data-target="true"] {
   cursor: pointer;
@@ -297,33 +297,6 @@
   color: var(--r-on-focus);
   background: var(--r-room-action-ready-bg);
   box-shadow: 0 0 0 1px var(--r-focus);
-}
-
-/*
- * The odds of an answer picked on the map. A room's sits over its art, large
- * enough to read with the whole map in view; an enemy's stands on its token,
- * narrow enough for the token beside it to have one too.
- */
-.r-room > .r-odds-mark {
-  position: absolute;
-  right: 12px;
-  bottom: 54px;
-  font-size: 24px;
-}
-.r-piece > .r-odds-mark {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 12px);
-  translate: -50% 0;
-  padding: 1px 3px;
-  font-size: 14px;
-}
-.r-piece > .r-odds-mark > .r-glyph {
-  display: none;
-}
-.r-room-action > .r-odds-mark {
-  margin-left: 5px;
-  font-size: 9px;
 }
 
 /* A token: a rogue's disc or an enemy's square. The standalone one marks an attack out of view (map.css). */

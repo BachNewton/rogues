@@ -3,8 +3,9 @@
  * their room (the cursor, never the camera, which only the player moves); a new or changed prompt clears the picked
  * hand, and a window, test or choice starts with its first button focused and
  * the cursor off the cards, so a stray confirm can't play a card it didn't mean to.
+ * What the pointer was on is forgotten once it has gone from under it.
  */
-import type { Prompt } from "@rogues/engine";
+import { type Prompt, zoneOf } from "@rogues/engine";
 import { useGame } from "../game/store.ts";
 import { useUi } from "./store.ts";
 
@@ -17,8 +18,26 @@ useGame.subscribe((now, before) => {
   const { activeRogue, rogues } = now.state;
   if (activeRogue === before.state.activeRogue) return;
   const cell = rogues.find((r) => r.id === activeRogue)?.location;
-  const ui = useUi.getState();
-  if (cell) ui.setCursor({ zone: "map", cell }, ui.cursorVisible);
+  if (cell) useUi.setState({ cursor: { zone: "map", cell } });
+});
+
+// A thing that went from under the pointer (a card played, an enemy defeated) says nothing of leaving.
+useGame.subscribe((now, before) => {
+  if (now.state === before.state) return;
+  const { hover, over } = useUi.getState();
+  const at = (state: typeof now.state, uid: number) => JSON.stringify(zoneOf(state, uid));
+  const gone =
+    hover?.kind === "card"
+      ? at(now.state, hover.card) !== at(before.state, hover.card)
+      : hover?.kind === "enemy" && !now.state.enemies.some((e) => e.uid === hover.enemy);
+  if (gone) useUi.setState({ hover: null });
+  if (over !== null && promptKey(now.state.pending) !== promptKey(before.state.pending))
+    useUi.setState({ over: null });
+});
+
+// A roll's result just came in: it shows until the player points at something anew.
+useGame.subscribe((now, before) => {
+  if (now.lastResult && now.lastResult !== before.lastResult) useUi.setState({ pointing: null });
 });
 
 useGame.subscribe((now, before) => {

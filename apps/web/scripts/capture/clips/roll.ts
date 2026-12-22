@@ -2,42 +2,44 @@ import { clip } from "../clip.ts";
 
 export default clip({
   about:
-    "A roll: the dice land, the pin finds its place on the bar, then Success or Failure, then what it did",
+    "The roll's bar: a success, then a boost weighed, a failure, and a rescue weighed and played",
   start: {
     example: "Band/odds-after-roll",
     drop: 3,
-    more: [{ op: "forceDice", values: [5, 4, 2, 2] }],
+    more: [
+      { op: "giveCard", rogue: "spider", defId: "good-luck-charm" },
+      { op: "setGear", rogue: "spider", value: 10 },
+      { op: "forceDice", values: [5, 4, 2, 2] },
+    ],
   },
   async play(d) {
+    await d.click("hand:Good Luck Charm", { after: 900 });
     d.caption(
-      "Spider picks a lock. The bar is every roll there is, best at the left: 72% of them succeed, so 72% is filled.",
+      "Spider picks a lock. Blue is what she brings, locked in. The dice have to take it to the mark at 8, and the stripes are how far they can.",
     );
     await d.click("room:B1");
     await d.click("option:Pick a lock");
     await d.away();
-    await d.hold(2600);
-    d.caption(
-      "She rolls. The dice land, the pin finds the roll's place on the same bar, then Success, then what it did.",
-    );
+    await d.hold(4200);
+    d.caption("She rolls 9. The dice fill the bar on, past the mark: Success.");
     await d.click("button:Roll", { after: 1800 });
     await d.away();
-    await d.hold(3400);
-    d.caption("She picks another lock. Before the roll, nothing in her hand is lit.");
+    await d.hold(3000);
+    d.caption("Another lock. Pointing at the Good Luck Charm shows, hollow, what it would add.");
     await d.click("room:B1");
     await d.click("option:Pick a lock");
-    await d.away();
-    await d.hold(2200);
-    d.caption(
-      "2 short: the pin stops outside the filled part. Only after Failure shows does a card light up to answer it.",
-    );
+    await d.hover("inplay:Good Luck Charm");
+    await d.hold(3200);
+    d.caption("She leaves it, and rolls 4. The fill stops 2 short of the mark: Failure.");
     await d.click("button:Roll", { after: 1800 });
-    await d.away();
-    await d.hold(3800);
-    d.caption(
-      "She plays All According to Plan. The filled part grows until it covers the pin, and Failure becomes Success.",
-    );
-    await d.click("hand:All According to Plan", { after: 2200 });
     await d.away();
     await d.hold(3200);
+    d.caption("Pointing at All According to Plan shows that it would reach the mark.");
+    await d.hover("hand:All According to Plan");
+    await d.hold(3200);
+    d.caption("She plays it. It is locked in on the end, and Failure becomes Success.");
+    await d.click("hand:All According to Plan", { after: 2400 });
+    await d.away();
+    await d.hold(3000);
   },
 });

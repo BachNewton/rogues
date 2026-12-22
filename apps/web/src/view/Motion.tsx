@@ -18,10 +18,11 @@
  */
 import { useLayoutEffect } from "react";
 import cardBackUrl from "../assets/branding/card-back.svg";
-import { anchor, MOTION_MS, type Motion, type Plan, planMs } from "../game/motions.ts";
+import { anchor, MOTION_MS, type Motion, motionMs, type Plan, planMs } from "../game/motions.ts";
 import { onSettleMotion, type Transition, useGame } from "../game/store.ts";
 import { cameraNow } from "../ui/camera.ts";
 import { scaled } from "../ui/settings.ts";
+import { CardFace } from "./Card.tsx";
 
 /** Where a thing is: on the screen, or in the map's world, which the camera moves. */
 interface Box {
@@ -336,7 +337,55 @@ function takeHeld(p: Played, name: string): HTMLElement | undefined {
   return copies?.[0];
 }
 
-/** A card travelling from where it was shown to where it is shown next, turning over on the way when its two ends differ. */
+/**
+ * A card's face as a place would show it (small and with no text on a partner's
+ * pile), for a card that isn't shown anywhere: one from a deck, or under the top
+ * of a pile. The layer keeps the faces of the cards a plan moves
+ * (`MotionLayer`); one is put in the place only while its look is copied.
+ */
+function faceIn(card: number, place: HTMLElement | undefined): HTMLElement | null {
+  const face = document.querySelector<HTMLElement>(
+    `.r-motion-faces > [data-face="${card}"] > .r-face`,
+  );
+  if (!face) return null;
+  if (!place?.isConnected) return copyOf(face);
+  const guest = face.cloneNode(true) as HTMLElement;
+  place.appendChild(guest);
+  const copy = copyOf(guest);
+  guest.remove();
+  return copy;
+}
+
+/**
+ * A card has left a pile, or landed on it, while the pile still shows how it
+ * was because others are yet to: its count goes with each, and where it shows
+ * its top card (a partner's discard pile) that is the one that landed.
+ */
+function countCard(p: Played, pile: string | null, by: 1 | -1, top?: HTMLElement | null): void {
+  for (const copy of (pile !== null && p.held.get(pile)) || []) {
+    const count = copy.querySelector<HTMLElement>("[data-pile-count]");
+    if (!count) continue;
+    const n = Number(count.textContent) + by;
+    count.textContent = String(n);
+    copy.dataset.empty = String(n === 0);
+    if (!top) continue;
+    copy.querySelector(".r-face")?.remove();
+    copy.prepend(top);
+  }
+}
+
+/** Where a card comes from when that isn't a card's shape: a card's place in the middle of it. */
+function cardShaped(box: Box): Box {
+  if (box.w <= box.h) return box;
+  const h = box.w * 1.4;
+  return { ...box, y: box.y + box.h / 2 - h / 2, h };
+}
+
+/** The part of a lost card's way spent turning face up over its deck, and then resting there. */
+const LOST_TURN = 0.26;
+const LOST_REST = 0.4;
+
+/** A card travelling from where it was shown to where it is shown next, turning over on the way when its two ends differ. One that goes nowhere on screen rises and fades. */
 function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
   const name = `card:${m.card}`;
   const was = firstOf(p.before.seen, name);
@@ -344,18 +393,42 @@ function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
   const into = is ? undefined : firstOf(p.after, m.to);
   // Where it isn't shown itself, it lands as its place shows it: a partner's discard pile shows its face.
   const face = into?.el.querySelector<HTMLElement>(".r-face");
-  const from = was?.box ?? firstOf(p.before.seen, m.from)?.box;
-  const to = is?.box ?? (face ? boxOf(face) : null) ?? into?.box;
-  if (!from || !to || from.world || to.world) return;
+  // A partner's deck may have come on screen only now.
+  const out = was ? undefined : (firstOf(p.before.seen, m.from) ?? firstOf(p.after, m.from));
+  const from = was?.box ?? (out && cardShaped(out.box));
+  const away = m.to === null && !is;
+  const to = away
+    ? from && { ...from, y: from.y - from.h * 0.8 }
+    : (is?.box ?? (face ? boxOf(face) : null) ?? into?.box);
+  countCard(p, m.from, -1);
+  if (!from || !to || from.world || to.world) {
+    countCard(p, m.to, 1);
+    return;
+  }
   const startBack = was ? isBack(was.el) : m.back.from;
   const endBack = is ? isBack(is.el) : m.back.to || (!face && was !== undefined && isBack(was.el));
   const oldLook = was?.look;
-  const newLook = is ? cardCopy(is.el) : face ? copyOf(face) : null;
-  const start = startBack ? backCopy() : (oldLook ?? newLook);
+  const newLook = is
+    ? cardCopy(is.el)
+    : face || !oldLook || startBack
+      ? faceIn(m.card, into?.el)
+      : null;
+  const start = startBack ? backCopy() : (oldLook ?? faceIn(m.card, out?.el) ?? newLook);
   const end = endBack ? backCopy() : (newLook ?? oldLook);
-  if (!start || !end) return;
+  if (!start || !end) {
+    countCard(p, m.to, 1);
+    return;
+  }
   if (is) hide(is.el);
-  const ms = MOTION_MS.card;
+  const ms = motionMs(m);
+  /** Out of sight, over the end of the way. */
+  const fade = (copy: HTMLElement) => {
+    if (away)
+      animate(copy, [{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], {
+        duration: scaled(ms),
+        fill: "forwards",
+      });
+  };
   /**
    * Where the card is a part `t` of the way, on a rising arc, for a copy laid
    * out at `box`. Each copy is laid out at the size it shows at (the face it
@@ -375,6 +448,7 @@ function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
   };
   const land = () => {
     if (is) show(is.el);
+    countCard(p, m.to, 1, face && faceIn(m.card, into?.el));
   };
   if (startBack === endBack) {
     const copy = place(start, from);
@@ -382,6 +456,7 @@ function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
       land();
       return;
     }
+    fade(copy);
     const path = (box: Box) => [0, 0.5, 1].map((t) => ({ transform: pose(box, t, 0) }));
     // A face that changes on the way (a card going into play loses its cost, gains its uses) changes as it goes.
     const arriving = end !== start && !startBack ? place(end, to) : null;
@@ -431,17 +506,27 @@ function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
     return;
   }
   second.style.visibility = "hidden";
-  animate(first, [{ transform: pose(from, 0, 0) }, { transform: pose(from, 0.5, 90) }], {
-    duration: scaled(ms / 2),
+  fade(second);
+  // A lost card is face up before it has gone far, and rests there: what it was is what there is to see.
+  const half = m.lost ? LOST_TURN / 2 : 0.5;
+  const edge = m.lost ? 0.05 : 0.5;
+  const since = (part: number) => (part - half) / (1 - half);
+  const arrive: Keyframe[] = m.lost
+    ? [
+        { transform: pose(to, edge, -90), easing: "ease-out" },
+        { transform: pose(to, 0.1, 0), offset: since(LOST_TURN), easing: "linear" },
+        { transform: pose(to, 0.13, 0), offset: since(LOST_REST), easing: "ease-in-out" },
+        { transform: pose(to, 1, 0) },
+      ]
+    : [{ transform: pose(to, edge, -90), easing: "ease-out" }, { transform: pose(to, 1, 0) }];
+  animate(first, [{ transform: pose(from, 0, 0) }, { transform: pose(from, edge, 90) }], {
+    duration: scaled(ms * half),
     easing: "ease-in",
   }).finished.then(
     () => {
       drop(first);
       second.style.visibility = "visible";
-      animate(second, [{ transform: pose(to, 0.5, -90) }, { transform: pose(to, 1, 0) }], {
-        duration: scaled(ms / 2),
-        easing: "ease-out",
-      }).finished.then(
+      animate(second, arrive, { duration: scaled(ms * (1 - half)) }).finished.then(
         () => {
           drop(second);
           land();
@@ -676,11 +761,11 @@ function playShuffle(m: Extract<Motion, { kind: "shuffle" }>, p: Played): void {
   );
 }
 
-/** How long the dice take to land, the second a little after the first; then the pin travels until their beat ends. */
+/** How long the dice take to land, the second a little after the first; then they fill the bar until their beat ends. */
 const DICE_LAND = 500;
 const DICE_APART = 120;
 
-/** A roll's dice landing one after the other; then their values and the total show, as the pin travels from the bar's worst end to the roll's place. */
+/** A roll's dice landing one after the other; then their values and the total show, as they fill the bar on from what the rogue brought, and how far they could have gone fades. */
 function playDice(p: Played): void {
   p.after.get(anchor.die)?.forEach(({ el }, i) => {
     animate(
@@ -704,35 +789,34 @@ function playDice(p: Played): void {
       fill: "backwards",
     });
   }
-  const pin = firstOf(p.after, anchor.rollPin);
-  const bar = firstOf(p.after, anchor.rollBar);
-  if (!pin || !bar) return;
-  const worst = bar.box.x + bar.box.w - (pin.box.x + pin.box.w / 2);
-  animate(
-    pin.el,
-    [
-      { opacity: 0, transform: `translateX(${worst}px)` },
-      { opacity: 1, offset: 0.15 },
-      { opacity: 1, transform: "translateX(0)" },
-    ],
-    {
-      duration: scaled(MOTION_MS.dice - DICE_LAND),
-      delay: scaled(DICE_LAND),
-      easing: "cubic-bezier(0.2, 0.8, 0.3, 1)",
-      fill: "backwards",
-    },
-  );
+  const timing = {
+    duration: scaled(MOTION_MS.dice - DICE_LAND),
+    delay: scaled(DICE_LAND),
+    fill: "backwards" as const,
+  };
+  const reach = firstOf(p.after, anchor.rollReach);
+  if (reach) animate(reach.el, [{ opacity: 1 }, { opacity: 0 }], timing);
+  const fill = firstOf(p.after, anchor.rollFill);
+  const dice = firstOf(p.after, anchor.rollDice);
+  if (fill && dice) growFrom(fill, dice.box.x - fill.box.x, timing);
 }
 
-/** The filled part of a roll's bar growing, with the pin where it is, from the rolls that succeeded to those a card just made succeed. */
+/** What fills a bar growing rightward to all of it, from its first `width` pixels. */
+function growFrom({ el, box }: Seen, width: number, timing: KeyframeAnimationOptions): void {
+  if (box.w === 0) return;
+  const hidden = Math.max(0, 1 - width / box.w) * 100;
+  animate(el, [{ clipPath: `inset(0 ${hidden}% 0 0)` }, { clipPath: "inset(0 0% 0 0)" }], {
+    easing: "cubic-bezier(0.2, 0.8, 0.3, 1)",
+    ...timing,
+  });
+}
+
+/** A roll's bar filling further, from where it stopped to where a card just took it. */
 function playFill(p: Played): void {
   const was = firstOf(p.before.seen, anchor.rollFill);
   const is = firstOf(p.after, anchor.rollFill);
-  if (!was || !is || is.box.w === 0) return;
-  animate(is.el, [{ transform: `scaleX(${was.box.w / is.box.w})` }, { transform: "none" }], {
-    duration: scaled(MOTION_MS.fill),
-    easing: "ease-in-out",
-  });
+  if (was && is)
+    growFrom(is, was.box.w, { duration: scaled(MOTION_MS.fill), easing: "ease-in-out" });
 }
 
 /** A roll's outcome appearing. */
@@ -890,7 +974,8 @@ function play(transition: Transition): void {
     if (copies.length > 0) p.held.set(hold.anchor, copies);
     for (const is of now) hide(is.el);
     const ms =
-      (starts[hold.beat] ?? 0) + (hold.at === "end" ? (plan.beats[hold.beat]?.ms ?? 0) : 0);
+      (starts[hold.beat] ?? 0) +
+      (hold.at === "end" ? (plan.beats[hold.beat]?.ms ?? 0) : (hold.after ?? 0));
     releases.push({
       ms,
       release: () => {
@@ -921,9 +1006,17 @@ function play(transition: Transition): void {
   }
   slideTheRest(plan, p);
   plan.beats.forEach((beat, i) => {
-    later(starts[i] ?? 0, () => {
-      for (const m of beat.motions) playMotion(m, p);
-    });
+    for (const m of beat.motions) {
+      const at = (starts[i] ?? 0) + (m.kind === "card" ? (m.after ?? 0) : 0);
+      // A card yet to come from its deck isn't where it is going until it gets there.
+      const name = m.kind === "card" ? `card:${m.card}` : null;
+      const coming = at > 0 && name && !was.seen.has(name) ? firstOf(p.after, name)?.el : null;
+      if (coming) hide(coming);
+      later(at, () => {
+        if (coming) show(coming);
+        playMotion(m, p);
+      });
+    }
   });
   // After the beats starting at the same moment, which may take a held copy for themselves.
   for (const { ms, release } of releases) later(ms, release);
@@ -952,11 +1045,35 @@ useGame.subscribe((s, prev) => {
 });
 onSettleMotion(settle);
 
-/** Mounted once, after the map and the HUD: plays each transition once the screen shows its new state. */
+/**
+ * Mounted once, after the map and the HUD: plays each transition once the
+ * screen shows its new state. It draws, out of sight, the face of each card the
+ * plan moves, since one that comes from a deck or lies in a pile is shown
+ * nowhere to copy it from (`faceIn`).
+ */
 export function MotionLayer() {
   const transition = useGame((s) => s.transition);
+  const cards = useGame((s) => s.state.cards);
   useLayoutEffect(() => {
     if (transition) play(transition);
   }, [transition]);
-  return null;
+  const moving = new Set(
+    transition?.plan.beats.flatMap((b) =>
+      b.motions.flatMap((m) => (m.kind === "card" ? [m.card] : [])),
+    ),
+  );
+  return (
+    <div className="r-motion-faces" aria-hidden="true">
+      {[...moving].map((uid) => {
+        const defId = cards[uid]?.defId;
+        return (
+          defId && (
+            <span key={uid} data-face={uid}>
+              <CardFace defId={defId} size="hand" />
+            </span>
+          )
+        );
+      })}
+    </div>
+  );
 }

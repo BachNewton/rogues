@@ -23,11 +23,10 @@ import {
   shownDiscard,
 } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
-import { type OptionSide, optionSide } from "../game/odds.ts";
+import { optionSide } from "../game/odds.ts";
 import { cellOptions } from "../game/options.ts";
 import { CardFace } from "./Card.tsx";
 import { detailsKey } from "./detailsKey.ts";
-import { OptionSideView } from "./Menus.tsx";
 import { ActionPips, GearCount, gearWords } from "./Party.tsx";
 import { type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
@@ -72,29 +71,31 @@ export interface TableSeat {
   hand: SeatBack[];
 }
 
-/** What a partner is reading, in their box: a room's options with their odds, or an enemy's card. */
+/** What a partner is reading, in their box: a room's options with what they roll, or an enemy's card. */
 export interface Reading {
   kind: "location" | "enemy";
   /** The room's cell, or the enemy's card, for the stage. */
   cell: string;
   defId: string | null;
   name: string;
-  rows: { label: string; side: OptionSide }[];
+  rows: { label: string; side: string }[];
 }
 
 /**
  * The rogues the game is on that this player doesn't hold, in seat order: the
  * ones the prompt asks, or while the rules play a step of their own, the rogue
- * whose roll or whose turn it is. None during the opening hands, which everyone settles at
+ * whose roll it is, or was in it, or whose turn it is. None during the opening hands, which everyone settles at
  * once.
  */
 export function tableRogues(scene: Scene): RogueId[] {
   const { state, seats } = scene;
   const prompt = state.pending;
   if (prompt?.kind === "mulligan") return [];
-  // Dice being watched are the tester's, whoever's turn it is.
-  const rolled = scene.step?.events.find((e) => e.type === "rolled");
-  const acting = rolled?.type === "rolled" ? rolled.test.rogue : state.activeRogue;
+  // Dice being watched, and what came of them, are the tester's, whoever's turn it is.
+  const tested = scene.step?.events.findLast(
+    (e) => e.type === "rolled" || e.type === "testResolved",
+  );
+  const acting = tested && "test" in tested ? tested.test.rogue : state.activeRogue;
   const on = prompt ? prompt.players : acting ? [acting] : [];
   return state.rogues
     .filter((r) => on.includes(r.id) && !seats.includes(r.id) && r.status === "active")
@@ -194,22 +195,17 @@ export function readingData(scene: Scene, table: TableSeat[]): Reading | null {
       defId: target.defId,
       name: def.name,
       rows: [
-        { label: "Defense", side: plain(String(def.defense)) },
-        { label: "Awareness", side: plain(String(def.awareness)) },
-        { label: "Damage", side: plain(String(def.damage)) },
+        { label: "Defense", side: String(def.defense) },
+        { label: "Awareness", side: String(def.awareness) },
+        { label: "Damage", side: String(def.damage) },
         {
           label: "Health",
-          side: plain(enemy ? `${def.health(state) - enemy.damage} of ${def.health(state)}` : ""),
+          side: enemy ? `${def.health(state) - enemy.damage} of ${def.health(state)}` : "",
         },
       ],
     };
   }
   return null;
-}
-
-/** A row's side that is only words. */
-function plain(text: string): OptionSide {
-  return { text, odds: null };
 }
 
 function AbilityFace({ who }: { who: RogueBadge }) {
@@ -269,7 +265,9 @@ export function SeatView({ seat, compact }: { seat: TableSeat; compact: boolean 
           aria-label={`${name}'s discard pile: ${seat.discard.count}`}
         >
           {seat.discard.top && <CardFace defId={seat.discard.top} size="hand" />}
-          <span className="r-seat-count">{seat.discard.count}</span>
+          <span className="r-seat-count" data-pile-count="">
+            {seat.discard.count}
+          </span>
         </span>
       )}
       <span className="r-seat-cards">
@@ -332,7 +330,9 @@ export function SeatView({ seat, compact }: { seat: TableSeat; compact: boolean 
           aria-label={`${name}'s deck: ${seat.deck.count}`}
         >
           <img src={cardBackUrl} alt="" draggable={false} />
-          <span className="r-seat-count">{seat.deck.count}</span>
+          <span className="r-seat-count" data-pile-count="">
+            {seat.deck.count}
+          </span>
         </span>
       )}
     </section>
@@ -358,9 +358,7 @@ export function ReadingView({ reading }: { reading: Reading }) {
       {reading.rows.map((row) => (
         <div key={row.label} className="r-reading-row">
           <span>{row.label}</span>
-          <span className="r-reading-side">
-            <OptionSideView side={row.side} />
-          </span>
+          <span className="r-reading-side">{row.side}</span>
         </div>
       ))}
     </div>

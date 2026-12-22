@@ -9,7 +9,7 @@ description: Take a captioned still of Rogues with `pnpm shot` and show it in th
 per capture, its caption on a note above it:
 
 ```
-pnpm shot Band/odds-boosts --caption "Spider waits to roll: each card that would help shows the chance with it."
+pnpm shot Band/odds-boosts --caption "Spider waits to roll: each card that would help is lit."
 ```
 
 It starts the dev server of the checkout it runs in, on a port of its own, and
@@ -59,7 +59,7 @@ Several captures go in one command, and come out numbered in that order:
 
 ```
 pnpm shot Now/choice-odds --caption "The choice alone: each answer shows its own chance." \
-  game:Band/odds-boosts --drop 1 --do "click room:B1" --caption "In the game: the room's menu shows the chance before she commits."
+  game:Band/odds-boosts --drop 1 --do "click room:B1" --do "hover option:Pick a lock" --caption "In the game: pointing at an option shows its roll in the box."
 ```
 
 ## Checking and showing them
@@ -122,7 +122,7 @@ a game setup plus a few steps, run through the real engine:
   `cursorOnTable`, or a pile or the Look tab), an open menu, the highlighted
   button of the "now" box, the open panel at the left (`leftPanel`: the log or
   the objectives) or pile's list (`pileOpen`), the device, detail mode. `cell` names a Room's room; `rogue`
-  names whose cards and piles to show. `details` gives the key (`view/detailsKey.ts`)
+  names whose cards and piles to show. `pointing` is what the player points at, for the roll the "now" box shows of it (`onCard`, `onEnemy`, `onOption`). `details` gives the key (`view/detailsKey.ts`)
   of the thing a details card is about, and `attention` what the other players are on.
 - If a state truly can't be reached, add a debug op to the engine
   (`packages/engine/src/engine/debug.ts`): plain data, recorded and replayed like

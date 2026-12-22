@@ -1,10 +1,11 @@
 /**
- * What an option would do to a roll, in the few words that fit on the option
- * itself: its chance, the chance it changes from and to, or, once the dice are
- * down, how the roll would come out. Every number is the engine's
- * (`optionPreviews`); this only words them.
+ * What an option would do to a roll, in few words. Its odds, for a button of
+ * the "now" box and for screen readers: its chance, the chance it changes from
+ * and to, or, once the dice are down, how the roll would come out. And for a
+ * menu's row, only what is rolled: the dice and what is added to them. Every
+ * number is the engine's (`optionPreviews`); this only words them.
  */
-import type { Option, OptionPreview, SuccessGains, TestStatus } from "@rogues/engine";
+import type { Option, OptionPreview, SuccessGains, TestStatus, TestTerm } from "@rogues/engine";
 import { percent } from "./describe.ts";
 
 export interface Odds {
@@ -24,17 +25,17 @@ function against({ target, modifier }: TestStatus): string {
   return `2d6${added} against ${target}`;
 }
 
-type TestPreview = Extract<OptionPreview, { kind: "test" }>;
+export type TestPreview = Extract<OptionPreview, { kind: "test" }>;
 
 /** The least and the greatest of some chances, as one figure: "72%", or "58–83%". */
-function range(chances: number[]): string {
+export function range(chances: number[]): string {
   const least = percent(Math.min(...chances));
   const most = percent(Math.max(...chances));
   return least === most ? least : `${least.slice(0, -1)}–${most}`;
 }
 
 /** What a success does beyond the usual: "+1 damage", "+1 lock"; "" for nothing. */
-function extras({ bonusDamage, extraLocks }: SuccessGains): string {
+export function extras({ bonusDamage, extraLocks }: SuccessGains): string {
   return [
     ...(bonusDamage > 0 ? [`+${bonusDamage} damage`] : []),
     ...(extraLocks > 0 ? [`+${extraLocks} lock${extraLocks === 1 ? "" : "s"}`] : []),
@@ -102,10 +103,8 @@ export function oddsOf(preview: OptionPreview | null): Odds | null {
       return chanceOdds([preview]);
     case "outcome":
       return outcomeOdds(preview);
-    case "choice": {
-      const tests = preview.answers.flatMap(({ preview: p }) => (p?.kind === "test" ? [p] : []));
-      return tests.length === preview.answers.length ? chanceOdds(tests) : null;
-    }
+    case "choice":
+      return chanceOdds(testsOf(preview) ?? []);
     default:
       return null;
   }
@@ -117,16 +116,50 @@ function costOf({ actionCost }: Option): string {
   return actionCost === 0 ? "free" : `${actionCost} action${actionCost === 1 ? "" : "s"}`;
 }
 
-/** An option's side in a menu's row: in quiet words what it costs, or its odds, as the mark they have everywhere. */
-export interface OptionSide {
-  /** "1 action"; "1 action, then" before the odds of a move whose room asks for a roll; "" for nothing. */
-  text: string;
-  odds: Odds | null;
+/**
+ * What a roll adds to its dice, by name: its stat, then everything else as one
+ * number, since that is an item's or the round's. "Dexterity + 2".
+ */
+function adds(terms: readonly TestTerm[]): { stats: string; bonus: number } {
+  const stats = terms.filter((t) => t.kind === "stat").map((t) => t.label);
+  const bonus = terms.reduce((sum, t) => (t.kind === "stat" ? sum : sum + t.value), 0);
+  return { stats: stats.join(" + "), bonus };
 }
 
-export function optionSide(option: Option, preview: OptionPreview | null): OptionSide {
-  const odds = oddsOf(preview);
-  if (!odds) return { text: costOf(option), odds: null };
+/**
+ * What an option rolls: "2d6 + Dexterity", "2d6 + Dexterity + 2" with an
+ * item's bonus, "2d6 + Will or Might" when it asks which. Null for one that
+ * rolls nothing, or that asks something an answer of which rolls nothing.
+ */
+export function rollOf(preview: OptionPreview | null): string | null {
+  const tests = testsOf(preview);
+  if (!tests) return null;
+  // Which stats go with each bonus: answers that differ only in the stat share it.
+  const byBonus = new Map<number, Set<string>>();
+  for (const { chosen } of tests) {
+    const { stats, bonus } = adds(chosen.terms);
+    byBonus.set(bonus, (byBonus.get(bonus) ?? new Set()).add(stats));
+  }
+  const ways = [...byBonus].map(([bonus, stats]) => {
+    const sign = bonus < 0 ? ` − ${-bonus}` : bonus > 0 ? ` + ${bonus}` : "";
+    return `${[...stats].join(" or ")}${sign}`;
+  });
+  return `2d6 + ${ways.join(" or ")}`;
+}
+
+/** The rolls an option leads to: its own, or one for each answer of what it asks first. Null when there are none, or an answer rolls nothing. */
+export function testsOf(preview: OptionPreview | null): TestPreview[] | null {
+  if (preview?.kind === "test") return [preview];
+  if (preview?.kind !== "choice") return null;
+  const tests = preview.answers.flatMap(({ preview: p }) => (p?.kind === "test" ? [p] : []));
+  return tests.length > 0 && tests.length === preview.answers.length ? tests : null;
+}
+
+/** An option's side in a menu's row, in quiet words: what it costs, then what it rolls. "1 action · 2d6 + Dexterity"; "" for nothing. */
+export function optionSide(option: Option, preview: OptionPreview | null): string {
+  const cost = costOf(option);
+  const roll = rollOf(preview);
+  if (!roll || !cost) return roll ?? cost;
   // A move isn't what is rolled for: it costs what it costs, and then the room asks for a roll.
-  return { text: option.kind === "move" ? `${costOf(option)}, then` : "", odds };
+  return option.kind === "move" ? `${cost}, then ${roll}` : `${cost} · ${roll}`;
 }

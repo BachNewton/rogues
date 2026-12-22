@@ -81,9 +81,9 @@
 }
 
 /*
- * An option's odds, on the option itself (view/Odds.tsx): pale, as a die is,
- * with a die and a chance; or in the outcome's colour, with a tick or a cross,
- * once the dice are down. Each part's stylesheet places it.
+ * An option's odds, on its button in the "now" box (view/Odds.tsx): pale, as
+ * a die is, with a die and a chance; or in the outcome's colour, with a tick
+ * or a cross, once the dice are down.
  */
 .r-odds-mark {
   box-sizing: border-box;
@@ -116,12 +116,6 @@
   width: 1.05em;
   height: 1.05em;
 }
-/* In a menu's row: what it costs, quiet, and its odds' mark. */
-.r-odds-side {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
 .r-odds-damage {
   display: inline-flex;
   align-items: center;
@@ -142,5 +136,15 @@
   font-size: 11px;
   font-weight: 700;
   line-height: 14px;
+  white-space: nowrap;
+}
+
+/* Said to a screen reader, and not drawn. */
+.r-spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
 }

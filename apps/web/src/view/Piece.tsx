@@ -22,7 +22,6 @@ import { anchor } from "../game/motions.ts";
 import { cardIcon } from "./cardArt.ts";
 import { Glyph } from "./Glyph.tsx";
 import type { Side } from "./geometry.ts";
-import { OddsMark } from "./Odds.tsx";
 import { ActionPips, LOW_HEALTH } from "./Party.tsx";
 import { ownColour } from "./RogueBadge.tsx";
 import type { RoomPiece } from "./Room.tsx";
@@ -150,7 +149,6 @@ export function Piece({
         )}
         {p.moves && <MoveMark sides={p.moves} />}
         {p.count > 1 && <span className="r-piece-count">{p.count}</span>}
-        <OddsMark odds={p.odds} />
       </span>
     </span>
   );
