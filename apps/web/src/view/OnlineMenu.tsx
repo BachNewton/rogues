@@ -1,7 +1,7 @@
 /** The screens about a game's room: the list of games to join, and who plays which rogue in this one. Pure views. */
 import { getRogueDef, type RogueId, type RogueState } from "@rogues/engine";
 import type { Player, RoomSummary } from "@rogues/server/protocol";
-import { Glyph } from "./Glyph.tsx";
+import { Button, MenuItem } from "./kit.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 
 function rogueName(defId: string): string {
@@ -59,49 +59,42 @@ export interface JoinListData {
   now: number;
 }
 
-/** The games anyone can join, and Refresh. A pure view. */
+/** The games anyone can join. A pure view; its footer is `JoinListActions` and `joinListNote`. */
 export function JoinListView({
   list,
   onJoin,
-  onRefresh,
 }: {
   list: JoinListData;
   onJoin?: (code: string) => void;
-  onRefresh?: () => void;
 }) {
-  const { rooms, updated, error, now } = list;
+  const { rooms, error, now } = list;
   return (
-    <div className="r-system-split" data-native-keys>
-      <div className="r-system-scroll r-online-list">
-        {error && <span className="r-menu-empty r-report-warning">{error}</span>}
-        {rooms === null && !error && <span className="r-menu-empty">Loading games…</span>}
-        {rooms?.length === 0 && <span className="r-menu-empty">No games to join right now.</span>}
-        {rooms?.map((room) => (
-          <button
-            key={room.code}
-            type="button"
-            className="r-option r-online-room"
-            onClick={() => onJoin?.(room.code)}
-          >
-            <span>
-              <span className="r-online-code">{room.code}</span> {team(room.rogues)}
-            </span>
-            <span className="r-online-detail">
-              Round {room.round} · {ago(room.lastPlayed, now)} · {whoIsIn(room)}
-            </span>
-          </button>
-        ))}
-      </div>
-      <div className="r-system-foot r-field">
-        <button type="button" className="r-button" onClick={() => onRefresh?.()}>
-          Refresh
-        </button>
-        {rooms && updated !== null && (
-          <span className="r-muted">Updated {new Date(updated).toLocaleTimeString()}</span>
-        )}
-      </div>
+    <div className="r-online-list" data-native-keys>
+      {error && <span className="r-menu-empty r-report-warning">{error}</span>}
+      {rooms === null && !error && <span className="r-menu-empty">Loading games…</span>}
+      {rooms?.length === 0 && <span className="r-menu-empty">No games to join right now.</span>}
+      {rooms?.map((room) => (
+        <MenuItem key={room.code} className="r-online-room" onPress={() => onJoin?.(room.code)}>
+          <span>
+            <span className="r-online-code">{room.code}</span> {team(room.rogues)}
+          </span>
+          <span className="r-online-detail">
+            Round {room.round} · {ago(room.lastPlayed, now)} · {whoIsIn(room)}
+          </span>
+        </MenuItem>
+      ))}
     </div>
   );
+}
+
+/** When the list was last loaded, at its footer's left; null while it loads. */
+export function joinListNote({ rooms, updated }: JoinListData): string | null {
+  return rooms && updated !== null ? `Updated ${new Date(updated).toLocaleTimeString()}` : null;
+}
+
+/** Refresh: empties the list while it reloads, so a press always visibly does something. */
+export function JoinListActions({ onRefresh }: { onRefresh?: (() => void) | undefined }) {
+  return <Button onPress={onRefresh}>Refresh</Button>;
 }
 
 /** Who plays which rogue in this room, as the Players and seats screen shows it. */
@@ -172,8 +165,6 @@ export function PlayersView({
   onName,
   onNameDone,
   onToggle,
-  onSpectate,
-  onHoldAll,
 }: {
   players: PlayersData;
   /** The invite link was just copied. */
@@ -182,19 +173,15 @@ export function PlayersView({
   onName?: (name: string) => void;
   onNameDone?: () => void;
   onToggle?: (rogue: RogueId) => void;
-  onSpectate?: () => void;
-  onHoldAll?: () => void;
 }) {
   return (
-    <div className="r-system-split" data-native-keys>
+    <div data-native-keys>
       <div className="r-system-form">
-        <span className="r-field r-seat-room">
+        <span className="r-seat-room">
           <span>
             Room <span className="r-online-code">{players.room}</span>
           </span>
-          <button type="button" className="r-button" onClick={() => onCopy?.()}>
-            {copied ? "Link copied" : "Copy invite link"}
-          </button>
+          <Button onPress={onCopy}>{copied ? "Link copied" : "Copy invite link"}</Button>
         </span>
         <label className="r-system-label" htmlFor="player-name">
           Your name
@@ -214,50 +201,45 @@ export function PlayersView({
       ) : players.connection === "connecting" ? (
         <span className="r-menu-empty">Joining…</span>
       ) : (
-        <>
-          <div className="r-system-scroll r-online-list">
-            {players.seats.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                role="switch"
-                className="r-option r-seat"
-                aria-checked={r.mine}
-                aria-label={`${r.name}: ${r.who}`}
-                data-selected={r.mine}
-                onClick={() => onToggle?.(r.id)}
-              >
-                <span className="r-seat-who">
-                  <span className="r-seat-check" data-on={r.mine}>
-                    {r.mine && <Glyph name="success" />}
-                  </span>
-                  <RogueName who={r.badge} />
-                </span>
-                <span className="r-option-side">{r.who}</span>
-              </button>
-            ))}
-            {players.watching && <span className="r-menu-empty">{players.watching}</span>}
-          </div>
-          <div className="r-system-foot r-field r-seat-foot">
-            <button
-              type="button"
-              className="r-button"
-              aria-pressed={players.spectating}
-              onClick={() => onSpectate?.()}
+        <div className="r-online-list">
+          {players.seats.map((r) => (
+            <MenuItem
+              key={r.id}
+              checked={r.mine}
+              selected={r.mine}
+              label={`${r.name}: ${r.who}`}
+              detail={r.who}
+              onPress={() => onToggle?.(r.id)}
             >
-              Spectate
-            </button>
-            <button
-              type="button"
-              className="r-button"
-              aria-disabled={players.holdsAll}
-              onClick={() => onHoldAll?.()}
-            >
-              Hold all
-            </button>
-          </div>
-        </>
+              <RogueName who={r.badge} />
+            </MenuItem>
+          ))}
+          {players.watching && <span className="r-menu-empty">{players.watching}</span>}
+        </div>
       )}
     </div>
+  );
+}
+
+/** Spectate and Hold all, once the room is reached; neither is a default. */
+export function PlayersActions({
+  players,
+  onSpectate,
+  onHoldAll,
+}: {
+  players: PlayersData;
+  onSpectate?: (() => void) | undefined;
+  onHoldAll?: (() => void) | undefined;
+}) {
+  if (players.connection !== "online") return null;
+  return (
+    <>
+      <Button pressed={players.spectating} onPress={onSpectate}>
+        Spectate
+      </Button>
+      <Button disabled={players.holdsAll} onPress={onHoldAll}>
+        Hold all
+      </Button>
+    </>
   );
 }

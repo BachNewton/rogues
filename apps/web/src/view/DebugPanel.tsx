@@ -4,6 +4,7 @@
  */
 import { allCardDefs, type DebugChange, type GameState } from "@rogues/engine";
 import { useState } from "react";
+import { Button, Panel } from "./kit.tsx";
 
 function num(value: string, fallback = 0): number {
   const n = Number.parseInt(value, 10);
@@ -65,24 +66,20 @@ export function DebugPanelView({
   const send = (change: DebugChange) => onDebug?.(change);
 
   return (
-    <div className="r-sidepanel r-panel" role="dialog" aria-label="Debug">
-      <div className="r-field" style={{ justifyContent: "space-between" }}>
-        <h2>Debug</h2>
-        <button type="button" className="r-button" onClick={() => onClose?.()}>
-          Close <span className="r-key">~</span>
-        </button>
-      </div>
+    <Panel
+      className="r-sidepanel"
+      role="dialog"
+      label="Debug"
+      title="Debug"
+      leave={{ label: "Close", hint: "~", onPress: onClose }}
+      bodyClassName="r-sidepanel-body"
+    >
       <span className="r-muted r-build">{build}</span>
-      {error && <div style={{ color: "var(--r-danger)" }}>{error}</div>}
+      {error && <div className="r-report-warning">{error}</div>}
       <div className="r-field">
-        <button
-          type="button"
-          className="r-button"
-          onClick={() => onUndo?.()}
-          disabled={commands === 0}
-        >
+        <Button onPress={() => onUndo?.()} disabled={commands === 0}>
           Undo
-        </button>
+        </Button>
         <span className="r-muted">
           Seed {seed} · {commands} commands
         </span>
@@ -94,12 +91,8 @@ export function DebugPanelView({
           onChange={(e) => setNewSeed(e.target.value)}
           style={{ width: 120 }}
         />
-        <button type="button" className="r-button" onClick={() => onNewGame?.(num(newSeed, seed))}>
-          Restart with seed
-        </button>
-        <button type="button" className="r-button" onClick={() => onNewGame?.()}>
-          New random game
-        </button>
+        <Button onPress={() => onNewGame?.(num(newSeed, seed))}>Restart with seed</Button>
+        <Button onPress={() => onNewGame?.()}>New random game</Button>
       </div>
       <div className="r-field">
         <input
@@ -108,10 +101,8 @@ export function DebugPanelView({
           onChange={(e) => setDice(e.target.value)}
           style={{ width: 80 }}
         />
-        <button
-          type="button"
-          className="r-button"
-          onClick={() =>
+        <Button
+          onPress={() =>
             send({
               op: "forceDice",
               values: dice
@@ -122,17 +113,11 @@ export function DebugPanelView({
           }
         >
           Force next dice
-        </button>
+        </Button>
       </div>
       <div className="r-field">
         <input aria-label="Alarm" value={alarm} onChange={(e) => setAlarm(e.target.value)} />
-        <button
-          type="button"
-          className="r-button"
-          onClick={() => send({ op: "setAlarm", value: num(alarm) })}
-        >
-          Set Alarm
-        </button>
+        <Button onPress={() => send({ op: "setAlarm", value: num(alarm) })}>Set Alarm</Button>
       </div>
       <div className="r-field">
         <select aria-label="Rogue" value={rogue} onChange={(e) => setRogue(e.target.value)}>
@@ -143,20 +128,10 @@ export function DebugPanelView({
           ))}
         </select>
         <input aria-label="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
-        <button
-          type="button"
-          className="r-button"
-          onClick={() => send({ op: "setGear", rogue, value: num(amount) })}
-        >
-          Set gear
-        </button>
-        <button
-          type="button"
-          className="r-button"
-          onClick={() => send({ op: "setHealth", rogue, value: num(amount) })}
-        >
+        <Button onPress={() => send({ op: "setGear", rogue, value: num(amount) })}>Set gear</Button>
+        <Button onPress={() => send({ op: "setHealth", rogue, value: num(amount) })}>
           Set health
-        </button>
+        </Button>
       </div>
       <div className="r-field">
         <select aria-label="Card" value={cardId} onChange={(e) => setCardId(e.target.value)}>
@@ -166,13 +141,9 @@ export function DebugPanelView({
             </option>
           ))}
         </select>
-        <button
-          type="button"
-          className="r-button"
-          onClick={() => send({ op: "giveCard", rogue, defId: cardId })}
-        >
+        <Button onPress={() => send({ op: "giveCard", rogue, defId: cardId })}>
           Give to {rogue}
-        </button>
+        </Button>
       </div>
       <div className="r-field">
         <select aria-label="Injury" value={injuryId} onChange={(e) => setInjuryId(e.target.value)}>
@@ -182,13 +153,9 @@ export function DebugPanelView({
             </option>
           ))}
         </select>
-        <button
-          type="button"
-          className="r-button"
-          onClick={() => send({ op: "giveInjury", rogue, defId: injuryId })}
-        >
+        <Button onPress={() => send({ op: "giveInjury", rogue, defId: injuryId })}>
           Injure {rogue}
-        </button>
+        </Button>
       </div>
       <div className="r-field">
         <select aria-label="Cell" value={cell} onChange={(e) => setCell(e.target.value)}>
@@ -198,23 +165,11 @@ export function DebugPanelView({
             </option>
           ))}
         </select>
-        <button
-          type="button"
-          className="r-button"
-          onClick={() => send({ op: "setLocks", cell, locks: num(amount) })}
-        >
+        <Button onPress={() => send({ op: "setLocks", cell, locks: num(amount) })}>
           Set locks
-        </button>
-        <button type="button" className="r-button" onClick={() => send({ op: "reveal", cell })}>
-          Reveal
-        </button>
-        <button
-          type="button"
-          className="r-button"
-          onClick={() => send({ op: "placeRogue", rogue, cell })}
-        >
-          Place {rogue}
-        </button>
+        </Button>
+        <Button onPress={() => send({ op: "reveal", cell })}>Reveal</Button>
+        <Button onPress={() => send({ op: "placeRogue", rogue, cell })}>Place {rogue}</Button>
       </div>
       <div className="r-field">
         <select aria-label="Enemy" value={enemyId} onChange={(e) => setEnemyId(e.target.value)}>
@@ -224,19 +179,13 @@ export function DebugPanelView({
             </option>
           ))}
         </select>
-        <button
-          type="button"
-          className="r-button"
-          onClick={() => send({ op: "spawnEnemy", defId: enemyId, cell })}
-        >
+        <Button onPress={() => send({ op: "spawnEnemy", defId: enemyId, cell })}>
           Spawn at {cell}
-        </button>
+        </Button>
       </div>
       <div className="r-field">
-        <button
-          type="button"
-          className="r-button"
-          onClick={() => {
+        <Button
+          onPress={() => {
             void onCopyLog?.().then(
               () => setCopied(true),
               () => {},
@@ -244,15 +193,15 @@ export function DebugPanelView({
           }}
         >
           {copied ? "Copied" : "Copy command log"}
-        </button>
-        <button type="button" className="r-button" onClick={() => onLog?.()}>
-          Log <span className="r-key">L</span>
-        </button>
+        </Button>
+        <Button hint="L" onPress={() => onLog?.()}>
+          Log
+        </Button>
       </div>
       <label className="r-field r-check">
         <input type="checkbox" checked={detailMode} onChange={() => onDetailMode?.()} />
         Detail mode: card reasons as the rules word them
       </label>
-    </div>
+    </Panel>
   );
 }

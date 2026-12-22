@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { AI_USE, ART } from "../credits.ts";
 import { SETTINGS, SPEED, speedLabel } from "../ui/settings.ts";
 import type { Device, ReportKind, SystemView } from "../ui/store.ts";
-import { Glyph } from "./Glyph.tsx";
+import { Button, MenuItem, Panel } from "./kit.tsx";
 
 /** Everything the menu can list, in its order; a game with no room lists only Settings and Credits (`systemItems`). */
 export const SYSTEM_ITEMS = [
@@ -44,16 +44,14 @@ export function MenuListView({
   return (
     <>
       {items.map((item, i) => (
-        <button
+        <MenuItem
           key={item.id}
-          type="button"
-          className="r-option"
-          data-focused={focused === i}
-          onClick={() => onRun?.(item.id)}
+          focused={focused === i}
+          onPress={() => onRun?.(item.id)}
           onPointerEnter={() => onHover?.(i)}
         >
-          <span>{item.label}</span>
-        </button>
+          {item.label}
+        </MenuItem>
       ))}
     </>
   );
@@ -126,17 +124,13 @@ export function SettingsView({
   );
 }
 
+/** The report's form; Save report is its footer's (`ReportFormActions`). */
 export function ReportFormView({
   draft,
-  saved,
   onDraft,
-  onSave,
 }: {
   draft: { kind: ReportKind; text: string };
-  /** The file the report was just saved as. */
-  saved: string | null;
   onDraft?: (draft: Partial<{ kind: ReportKind; text: string }>) => void;
-  onSave?: () => void;
 }) {
   return (
     // Keys typed here stay with the form; only Esc reaches the game, to close the menu.
@@ -171,18 +165,22 @@ export function ReportFormView({
         Saving downloads a file with your note and this game, so it can be replayed exactly. Send
         the file to the engineer.
       </span>
-      {saved && <span>Saved {saved}.</span>}
-      <div className="r-field">
-        <button
-          type="button"
-          className="r-button"
-          onClick={() => onSave?.()}
-          disabled={draft.text.trim() === ""}
-        >
-          Save report
-        </button>
-      </div>
     </div>
+  );
+}
+
+/** Save report: the form's one action, once there is something to send. */
+export function ReportFormActions({
+  draft,
+  onSave,
+}: {
+  draft: { text: string };
+  onSave?: (() => void) | undefined;
+}) {
+  return (
+    <Button kind="primary" disabled={draft.text.trim() === ""} onPress={onSave}>
+      Save report
+    </Button>
   );
 }
 
@@ -230,16 +228,8 @@ const TITLES: Record<SystemScreen, string> = {
   players: "Players and seats",
 };
 
-/** The menu's panel: its header (the title, the report button and Close), then the screen. */
-export function SystemMenuView({
-  screen,
-  hint,
-  reportFocused = false,
-  onReport,
-  onReportHover,
-  onClose,
-  children,
-}: {
+/** What every screen of the menu shares: which it is, and its header's controls. */
+export interface SystemMenuFrame {
   screen: SystemScreen;
   /** The key or button that closes it. */
   hint: string | null;
@@ -248,38 +238,46 @@ export function SystemMenuView({
   onReport?: () => void;
   onReportHover?: () => void;
   onClose?: () => void;
-  children: ReactNode;
-}) {
+}
+
+/**
+ * The menu's panel: its header (the title, the report button and Close), the
+ * screen, and the screen's actions in its footer.
+ */
+export function SystemMenuView({
+  screen,
+  hint,
+  reportFocused = false,
+  onReport,
+  onReportHover,
+  onClose,
+  actions,
+  note,
+  children,
+}: SystemMenuFrame & { actions?: ReactNode; note?: ReactNode; children: ReactNode }) {
   return (
-    <div
-      className="r-system r-panel"
+    <Panel
+      className="r-system"
       role="dialog"
-      aria-label={screen === "menu" ? "Game menu" : TITLES[screen]}
+      label={screen === "menu" ? "Game menu" : TITLES[screen]}
+      title={TITLES[screen]}
+      tools={
+        // A report can be filed from any of the menu's screens but its own.
+        screen !== "report" && (
+          <Button
+            icon="bug"
+            label={REPORT_LABEL}
+            focused={reportFocused}
+            onPress={onReport}
+            onPointerEnter={() => onReportHover?.()}
+          />
+        )
+      }
+      leave={{ label: "Close", hint, onPress: onClose }}
+      actions={actions}
+      note={note}
     >
-      <div className="r-menu-head r-system-head">
-        <span className="r-menu-title">{TITLES[screen]}</span>
-        <span className="r-system-tools">
-          {/* A report can be filed from any of the menu's screens but its own. */}
-          {screen !== "report" && (
-            <button
-              type="button"
-              className="r-button r-icon-button"
-              data-focused={reportFocused}
-              aria-label={REPORT_LABEL}
-              title={REPORT_LABEL}
-              onClick={() => onReport?.()}
-              onPointerEnter={() => onReportHover?.()}
-            >
-              <Glyph name="bug" />
-            </button>
-          )}
-          <button type="button" className="r-button" onClick={() => onClose?.()}>
-            Close {hint && <span className="r-key">{hint}</span>}
-          </button>
-        </span>
-      </div>
-      {/* The header stays put; only what's under it scrolls. */}
-      <div className="r-system-body">{children}</div>
-    </div>
+      {children}
+    </Panel>
   );
 }

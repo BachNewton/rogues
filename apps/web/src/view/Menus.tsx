@@ -9,6 +9,7 @@ import { reasonLine, stateOfCard } from "../game/cardStatus.ts";
 import { cardDef, location, percent, shownSide } from "../game/describe.ts";
 import { openOptions } from "../ui/menuModel.ts";
 import { CardFace } from "./Card.tsx";
+import { MenuItem } from "./kit.tsx";
 import type { Scene } from "./scene.ts";
 
 /** One thing a menu can do: its words, and at its side what it costs or its odds. */
@@ -43,16 +44,14 @@ export function OptionRow({
   onHover?: () => void;
 }) {
   return (
-    <button
-      type="button"
-      className="r-option"
-      data-focused={focused}
-      onClick={() => onChoose?.(row.option)}
+    <MenuItem
+      focused={focused}
+      detail={row.side}
+      onPress={() => onChoose?.(row.option)}
       onPointerEnter={() => onHover?.()}
     >
-      <span>{row.label}</span>
-      {row.side && <span className="r-option-side">{row.side}</span>}
-    </button>
+      {row.label}
+    </MenuItem>
   );
 }
 

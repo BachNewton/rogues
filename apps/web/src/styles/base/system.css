@@ -12,72 +12,17 @@
   justify-content: center;
   background: rgba(0, 0, 0, 0.3);
 }
-/*
- * The game menu: its header never scrolls, nor a screen's footer
- * (.r-system-foot); only the content between them does, and never sideways.
- * A screen with a footer puts its long part in .r-system-scroll.
- */
+/* The game menu: the kit's panel, sized as a dialog over the game. */
 .r-system {
   width: min(460px, calc(100vw - 32px));
   /* At least 80px clear above and below, so it reads as a dialog over the game. */
   max-height: max(240px, calc(100vh - 160px));
-  overflow: hidden;
-  padding-top: 12px;
-  display: flex;
-  flex-direction: column;
   font-size: 14px;
 }
-.r-system-head {
-  flex: none;
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: center;
-}
-/* Beside the title: the report button, then Close. */
-.r-system-tools {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-/* A button that is only an icon: square, with its name a hover or a focus away. */
-.r-icon-button {
-  width: 44px;
-  padding: 0;
-  justify-content: center;
-}
-.r-icon-button > .r-glyph {
-  width: 22px;
-  height: 22px;
-}
-/* The gaps above and below the content sit outside the scrolling part, so a hovered row never touches the header or the footer. */
-.r-system-body {
-  flex: 1 1 auto;
-  min-height: 0;
+.r-system .r-sheet-body {
   padding: 6px 0 8px;
   display: flex;
   flex-direction: column;
-}
-.r-system-body,
-.r-system-scroll {
-  overflow-x: hidden;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--r-link) transparent;
-}
-.r-system-split,
-.r-system-scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-}
-.r-system-split {
-  display: flex;
-  flex-direction: column;
-}
-.r-system-foot {
-  flex: none;
-  margin-top: 6px;
-  padding: 8px 12px 0;
-  border-top: var(--r-panel-border);
 }
 /* Which build is running, at the top of the debug panel. */
 .r-build {
@@ -190,15 +135,7 @@
   top: calc(var(--r-strip-h) + 12px);
   width: min(340px, calc(100vw - 32px));
   max-height: calc(100vh - 360px);
-  min-height: 0;
-  overflow-y: auto;
-  box-sizing: border-box;
-  padding: 10px 12px;
   font-size: 13px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
   -webkit-user-select: text;
   user-select: text;
 }

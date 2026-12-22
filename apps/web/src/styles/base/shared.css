@@ -1,4 +1,4 @@
-/* What every part shares: class colours, a rogue's name and token, panels, buttons, key hints and glyphs. */
+/* What every part shares: class colours, a rogue's name and token, panels and glyphs. Buttons and the rest of the kit are kit.css. */
 
 /* Class colours, shared by every part that shows a class. */
 [data-class="mastermind"] {
@@ -53,52 +53,13 @@
   font-size: 13px;
 }
 
-/* ── Panels and buttons ───────────────────────────────────────────────── */
+/* ── Panels ───────────────────────────────────────────────── */
 
 .r-panel {
   background: var(--r-panel-bg);
   border: var(--r-panel-border);
   border-radius: var(--r-panel-radius);
   box-shadow: var(--r-panel-shadow);
-}
-
-.r-button {
-  min-height: 44px;
-  padding: 0 14px;
-  background: var(--r-panel-bg);
-  border: var(--r-panel-border);
-  border-radius: var(--r-panel-radius);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.r-button:hover {
-  background: var(--r-hover);
-}
-.r-button[data-focused="true"],
-.r-button:focus-visible {
-  outline: 3px solid var(--r-focus);
-  outline-offset: 2px;
-}
-
-/* A control that can't be used now stays in its place, dimmed, with its key. */
-.r-button:disabled,
-.r-button[aria-disabled="true"] {
-  cursor: default;
-  color: var(--r-muted);
-}
-.r-button:disabled:hover,
-.r-button[aria-disabled="true"]:hover {
-  background: var(--r-panel-bg);
-}
-
-.r-key {
-  font-size: 0.75em;
-  color: var(--r-muted);
-  border: 1px solid currentColor;
-  padding: 0 4px;
-  border-radius: 3px;
 }
 
 .r-muted {

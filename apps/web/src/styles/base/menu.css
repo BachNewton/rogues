@@ -40,36 +40,6 @@
   align-self: center;
   margin-bottom: 4px;
 }
-.r-option {
-  min-height: 44px;
-  padding: 4px 12px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  background: none;
-  border: none;
-  text-align: left;
-  cursor: pointer;
-}
-.r-option:hover {
-  background: var(--r-hover);
-}
-.r-option[data-focused="true"] {
-  background: var(--r-selected);
-  outline: 2px solid var(--r-focus);
-  outline-offset: -2px;
-}
-.r-option-side {
-  font-size: 12px;
-  color: var(--r-muted);
-  white-space: nowrap;
-}
-/* A notice in a menu's list, such as the list of games' "Loading games…". */
-.r-menu-empty {
-  padding: 10px 12px;
-  color: var(--r-muted);
-}
 /* A gap under the head's rule, so an option's hover or focus never touches it. */
 .r-menu-head:not(:last-child) {
   margin-bottom: 6px;

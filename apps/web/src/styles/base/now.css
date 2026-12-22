@@ -397,32 +397,3 @@
   white-space: nowrap;
 }
 /* The actions: always at the box's bottom right, the default one rightmost. */
-.r-now-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
-.r-now-button {
-  white-space: nowrap;
-}
-.r-now-button[data-primary="true"] {
-  min-width: 108px;
-  justify-content: center;
-  background: var(--r-focus);
-  color: var(--r-on-focus);
-  border-color: transparent;
-}
-/* All that's left to do: it dips once as it becomes so (it can't grow: the foot would clip it), and its ring stays. */
-.r-now-button[data-calling="true"] {
-  animation: r-nudge calc(420 * var(--r-ms)) ease-in-out;
-}
-.r-now-button[data-primary="true"]:hover {
-  background: var(--r-focus);
-  filter: brightness(1.1);
-}
-.r-now-button[data-primary="true"] .r-key {
-  color: inherit;
-  background: none;
-  border: 1px solid currentColor;
-}

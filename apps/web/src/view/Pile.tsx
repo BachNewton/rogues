@@ -29,6 +29,7 @@ import cardBackUrl from "../assets/branding/card-back.svg";
 import { generalOptions } from "../game/options.ts";
 import type { PileName } from "../ui/store.ts";
 import { CardFace } from "./Card.tsx";
+import { Panel } from "./kit.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
 
@@ -206,36 +207,32 @@ export function PileViewerView({
   onClose?: () => void;
 }) {
   return (
-    <section
-      className="r-viewer r-panel"
-      data-pile={viewer.pile}
-      aria-label={`${viewer.owner.name}'s ${viewer.what}`}
-    >
-      <header className="r-viewer-head">
-        <h2 className="r-viewer-title">
+    <Panel
+      as="section"
+      className="r-viewer"
+      label={`${viewer.owner.name}'s ${viewer.what}`}
+      title={
+        <span className="r-viewer-title">
           <RogueName who={viewer.owner} />
           's {viewer.what}
-          <span className="r-viewer-count">{count(viewer.cards.length)}</span>
-        </h2>
-        <span className="r-viewer-note">{viewer.note}</span>
-        <button type="button" className="r-button r-viewer-close" onClick={() => onClose?.()}>
-          Close
-          {hint && <span className="r-key">{hint}</span>}
-        </button>
-      </header>
-      <div className="r-viewer-scroll">
-        {viewer.cards.length === 0 ? (
-          <p className="r-viewer-empty">No cards.</p>
-        ) : (
-          <ul className="r-viewer-cards">
-            {viewer.cards.map((card) => (
-              <li key={card.uid}>
-                <CardFace defId={card.defId} size="large" />
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </section>
+        </span>
+      }
+      aside={`${count(viewer.cards.length)} · ${viewer.note}`}
+      leave={{ label: "Close", hint, onPress: onClose }}
+      bodyClassName="r-viewer-scroll"
+      data={{ "data-pile": viewer.pile }}
+    >
+      {viewer.cards.length === 0 ? (
+        <p className="r-viewer-empty">No cards.</p>
+      ) : (
+        <ul className="r-viewer-cards">
+          {viewer.cards.map((card) => (
+            <li key={card.uid}>
+              <CardFace defId={card.defId} size="large" />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }

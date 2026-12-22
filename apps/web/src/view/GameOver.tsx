@@ -4,6 +4,8 @@
  */
 import type { GameState } from "@rogues/engine";
 import { rogueById, rogueName } from "../game/describe.ts";
+import { Glyph } from "./Glyph.tsx";
+import { Button, Panel } from "./kit.tsx";
 
 export interface GameOverData {
   escaped: boolean;
@@ -28,40 +30,38 @@ export function gameOverData(state: GameState): GameOverData | null {
   };
 }
 
-export function GameOverView({
-  over,
-  onNewGame,
-  onUndo,
-}: {
-  over: GameOverData;
-  onNewGame?: () => void;
-  onUndo?: () => void;
-}) {
+/**
+ * The game is over: what came of it, and the one way on. The game stays in its
+ * room; Title screen takes this player back to the title screen.
+ */
+export function GameOverView({ over, onLeave }: { over: GameOverData; onLeave?: () => void }) {
   return (
-    <div className="r-over-panel r-panel" role="dialog" aria-label="Game over">
-      <span className="r-menu-title">{over.escaped ? "Escaped" : "Caught in the cells"}</span>
-      {over.lines.map((line) => (
-        <span key={line}>{line}</span>
-      ))}
-      <div>
-        {over.objectives.map((o) => (
-          <div key={o.id} className="r-field" style={{ justifyContent: "space-between" }}>
-            <span>
-              {o.achieved ? "✓" : "✗"} {o.label}
-            </span>
-            <span className="r-muted">{o.achieved ? `+${o.xp} XP` : "—"}</span>
-          </div>
+    <Panel
+      className="r-over-panel"
+      role="dialog"
+      label="Game over"
+      title={over.escaped ? "Escaped" : "Caught in the cells"}
+      actions={
+        <Button kind="primary" onPress={onLeave}>
+          Title screen
+        </Button>
+      }
+    >
+      <div className="r-over-body">
+        {over.lines.map((line) => (
+          <p key={line}>{line}</p>
         ))}
+        <ul className="r-over-objectives">
+          {over.objectives.map((o) => (
+            <li key={o.id} data-achieved={o.achieved}>
+              <Glyph name={o.achieved ? "success" : "failure"} />
+              <span className="r-over-label">{o.label}</span>
+              <span className="r-over-xp">{o.achieved ? `+${o.xp} XP` : "—"}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="r-over-total">Total {over.xp} XP</p>
       </div>
-      <span className="r-menu-title">Total {over.xp} XP</span>
-      <div className="r-field">
-        <button type="button" className="r-button" onClick={() => onNewGame?.()}>
-          New game
-        </button>
-        <button type="button" className="r-button" onClick={() => onUndo?.()}>
-          Undo last move
-        </button>
-      </div>
-    </div>
+    </Panel>
   );
 }

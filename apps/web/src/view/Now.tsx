@@ -65,6 +65,7 @@ import {
 import type { Device } from "../ui/store.ts";
 import { CardFace, CardThumb, Peek } from "./Card.tsx";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
+import { ActionRow, Button } from "./kit.tsx";
 import { type RogueBadge, RogueName, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import { type Scene, viewerOf } from "./scene.ts";
 
@@ -1088,21 +1089,19 @@ function Buttons({
   onPress: ((action: NowAction) => void) | undefined;
 }) {
   // The first is the default (what Enter picks before anything is highlighted):
-  // drawn last, so it sits rightmost, at the box's corner.
-  const drawn = [...buttons].reverse();
+  // last in the row, so it sits rightmost, at the box's corner.
   return (
-    <div className="r-now-buttons">
-      {drawn.map((b) => (
-        <button
+    <ActionRow>
+      {[...buttons].reverse().map((b) => (
+        <Button
           key={b.key}
-          type="button"
-          className="r-button r-now-button"
-          data-kind={b.kind}
-          data-primary={b.primary}
-          data-calling={b.calling ?? false}
-          data-focused={b.focused}
+          kind={b.primary ? "primary" : "plain"}
+          name={b.kind}
+          hint={b.hint}
+          focused={b.focused}
+          attention={b.calling ?? false}
           onPointerEnter={() => b.index >= 0 && onHover?.(b.index)}
-          onClick={() => onPress?.(b.action)}
+          onPress={() => onPress?.(b.action)}
         >
           {b.view && b.who ? (
             <>
@@ -1113,10 +1112,9 @@ function Buttons({
           ) : (
             b.label
           )}
-          {b.hint && <span className="r-key">{b.hint}</span>}
-        </button>
+        </Button>
       ))}
-    </div>
+    </ActionRow>
   );
 }
 

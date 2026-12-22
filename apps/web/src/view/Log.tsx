@@ -11,6 +11,7 @@ import { rogueById } from "../game/describe.ts";
 import { type LogLine, logRounds } from "../game/log.ts";
 import type { Device } from "../ui/store.ts";
 import { Glyph } from "./Glyph.tsx";
+import { Button, Panel } from "./kit.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 
 /** The key or button that opens and closes the log. */
@@ -96,45 +97,47 @@ export function LogView({
 }) {
   return (
     <div className="r-log" data-open={open}>
-      <button
-        type="button"
-        className="r-log-button r-panel"
-        aria-expanded={open}
-        aria-label={open ? "Close the log" : "Open the log"}
-        title={open ? "Close the log" : "Open the log"}
-        onClick={() => onToggle?.()}
-      >
-        <Glyph name="log" />
-        {hint && <span className="r-key">{hint}</span>}
-      </button>
+      <Button
+        className="r-log-button"
+        icon="log"
+        label={open ? "Close the log" : "Open the log"}
+        hint={hint}
+        expanded={open}
+        onPress={onToggle}
+      />
       {open && (
-        <section className="r-log-panel r-panel" aria-label="Log">
-          <h2 className="r-log-title">Log</h2>
-          <div className="r-log-scroll" ref={scrollRef} onScroll={onScroll}>
-            {log.rounds.map((round) => (
-              <section key={round.key} className="r-log-round">
-                <h3 className="r-log-round-title">{round.title}</h3>
-                {round.sections.map((s) => (
-                  <div key={s.key} className="r-log-section">
-                    {s.who ? (
-                      <h4 className="r-log-section-title">
-                        <RogueName who={s.who} />
-                        's turn
-                      </h4>
-                    ) : (
-                      s.title && <h4 className="r-log-section-title">{s.title}</h4>
-                    )}
-                    <ul className="r-log-lines">
-                      {s.lines.map((line) => (
-                        <Line key={line.index} line={line} fresh={line.index >= freshFrom} />
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </section>
-            ))}
-          </div>
-        </section>
+        <Panel
+          as="section"
+          className="r-log-panel"
+          label="Log"
+          title="Log"
+          bodyClassName="r-log-scroll"
+          bodyRef={scrollRef}
+          onBodyScroll={onScroll}
+        >
+          {log.rounds.map((round) => (
+            <section key={round.key} className="r-log-round">
+              <h3 className="r-log-round-title">{round.title}</h3>
+              {round.sections.map((s) => (
+                <div key={s.key} className="r-log-section">
+                  {s.who ? (
+                    <h4 className="r-log-section-title">
+                      <RogueName who={s.who} />
+                      's turn
+                    </h4>
+                  ) : (
+                    s.title && <h4 className="r-log-section-title">{s.title}</h4>
+                  )}
+                  <ul className="r-log-lines">
+                    {s.lines.map((line) => (
+                      <Line key={line.index} line={line} fresh={line.index >= freshFrom} />
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </section>
+          ))}
+        </Panel>
       )}
     </div>
   );

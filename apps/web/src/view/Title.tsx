@@ -5,7 +5,7 @@
  */
 import { useUi } from "../ui/store.ts";
 import { openTeam } from "../ui/team.ts";
-import { JoinList, TeamPicker } from "./Connected.tsx";
+import { JoinGames, TeamPicker } from "./Connected.tsx";
 import { TITLE_ITEMS, type TitleItemId, TitleScreenView } from "./TitleScreen.tsx";
 
 export { TITLE_ITEMS };
@@ -26,10 +26,9 @@ export function Title() {
       focused={cursorVisible ? index : null}
       notice={notice}
       team={view === "team" && <TeamPicker />}
-      games={view === "join" && <JoinList />}
+      games={view === "join" && <JoinGames />}
       onRun={runTitleItem}
       onHover={(i) => useUi.getState().setTitleIndex(i)}
-      onBack={() => useUi.getState().setTitle("menu")}
     />
   );
 }

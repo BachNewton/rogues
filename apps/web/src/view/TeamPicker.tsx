@@ -5,6 +5,7 @@
  */
 import { type CardClass, getRogueDef, type RogueId, type Stat } from "@rogues/engine";
 import { Glyph } from "./Glyph.tsx";
+import { Button, Panel } from "./kit.tsx";
 import { type RogueBadge, RogueToken } from "./RogueBadge.tsx";
 import { classLabel, StatsView } from "./RogueMenu.tsx";
 
@@ -58,76 +59,67 @@ export function TeamPickerView({
   const start = rogues.length;
   const canStart = team.length > 0;
   return (
-    <div className="r-team r-panel">
-      <div className="r-menu-head r-system-head">
-        <span className="r-menu-title">Choose your rogues</span>
-        <button type="button" className="r-button" onClick={() => onBack?.()}>
-          Back
-        </button>
-      </div>
-      <div className="r-team-rogues">
-        {rogues.map((r, i) => {
-          const picked = team.includes(r.badge.id);
-          return (
-            <button
-              key={r.badge.id}
-              type="button"
-              className="r-team-rogue"
-              aria-pressed={picked}
-              data-picked={picked}
-              data-focused={focused === i}
-              onClick={() => onToggle?.(r.badge.id)}
-              onPointerEnter={() => onHover?.(i)}
-              onFocus={() => onHover?.(i)}
-            >
-              <span className="r-team-check" aria-hidden="true">
-                <Glyph name="success" />
-              </span>
-              <RogueToken who={r.badge} size="pick" />
-              <span className="r-team-name">{r.badge.name}</span>
-              <span className="r-team-title">{r.title}</span>
-              <span className="r-team-classes">
-                {r.classes.map((c) => (
-                  <span key={c} className="r-team-class" data-class={c}>
-                    {classLabel(c)}
-                  </span>
-                ))}
-                <span
-                  className="r-team-health"
-                  role="img"
-                  title={`${r.health} health`}
-                  aria-label={`${r.health} health`}
-                >
-                  <Glyph name="damage" />
-                  <span aria-hidden="true">{r.health}</span>
-                </span>
-              </span>
-              <StatsView stats={r.stats} />
-              <span className="r-team-ability">{r.ability}</span>
-            </button>
-          );
-        })}
-      </div>
-      <div className="r-team-foot">
-        {notice && (
-          <span className="r-muted" role="status">
-            {notice}
-          </span>
-        )}
-        <button
-          type="button"
-          className="r-button r-team-start"
-          aria-disabled={!canStart}
-          data-focused={focused === start}
-          onClick={() => {
-            if (canStart) onStart?.();
-          }}
+    <Panel
+      className="r-team"
+      label="Choose your rogues"
+      title="Choose your rogues"
+      leave={{ label: "Back", onPress: onBack }}
+      note={notice}
+      actions={
+        <Button
+          kind="primary"
+          disabled={!canStart}
+          focused={focused === start}
+          onPress={onStart}
           onPointerEnter={() => onHover?.(start)}
           onFocus={() => onHover?.(start)}
         >
           Start
-        </button>
-      </div>
-    </div>
+        </Button>
+      }
+      bodyClassName="r-team-rogues"
+    >
+      {rogues.map((r, i) => {
+        const picked = team.includes(r.badge.id);
+        return (
+          <button
+            key={r.badge.id}
+            type="button"
+            className="r-team-rogue"
+            aria-pressed={picked}
+            data-picked={picked}
+            data-focused={focused === i}
+            onClick={() => onToggle?.(r.badge.id)}
+            onPointerEnter={() => onHover?.(i)}
+            onFocus={() => onHover?.(i)}
+          >
+            <span className="r-team-check" aria-hidden="true">
+              <Glyph name="success" />
+            </span>
+            <RogueToken who={r.badge} size="pick" />
+            <span className="r-team-name">{r.badge.name}</span>
+            <span className="r-team-title">{r.title}</span>
+            <span className="r-team-classes">
+              {r.classes.map((c) => (
+                <span key={c} className="r-team-class" data-class={c}>
+                  {classLabel(c)}
+                </span>
+              ))}
+              <span
+                className="r-team-health"
+                role="img"
+                title={`${r.health} health`}
+                aria-label={`${r.health} health`}
+              >
+                <Glyph name="damage" />
+                <span aria-hidden="true">{r.health}</span>
+              </span>
+            </span>
+            <StatsView stats={r.stats} />
+            <span className="r-team-ability">{r.ability}</span>
+          </button>
+        );
+      })}
+    </Panel>
   );
 }

@@ -16,7 +16,14 @@ import { LOG_HINT, LogView, logData } from "../view/Log.tsx";
 import { ContextMenuView, contextMenuData } from "../view/Menus.tsx";
 import { NowView, nowData } from "../view/Now.tsx";
 import { RoomNoticeView } from "../view/OnlineBanner.tsx";
-import { JoinListView, PlayersView, playersData } from "../view/OnlineMenu.tsx";
+import {
+  JoinListActions,
+  JoinListView,
+  joinListNote,
+  PlayersActions,
+  PlayersView,
+  playersData,
+} from "../view/OnlineMenu.tsx";
 import { PilesView, PileViewerView, pilesData, pileViewerData } from "../view/Pile.tsx";
 import { ReportBannerView } from "../view/ReportBanner.tsx";
 import { RogueMenuView, rogueMenuData } from "../view/RogueMenu.tsx";
@@ -27,6 +34,7 @@ import {
   CreditsView,
   MENU_HINT,
   MenuListView,
+  ReportFormActions,
   ReportFormView,
   SettingsView,
   SYSTEM_ITEMS,
@@ -35,7 +43,7 @@ import {
 } from "../view/SystemMenu.tsx";
 import { type Scene, viewerOf } from "../view/scene.ts";
 import { TeamPickerView, teamChoice } from "../view/TeamPicker.tsx";
-import { type TitleItemId, TitleScreenView } from "../view/TitleScreen.tsx";
+import { JoinPanelView, type TitleItemId, TitleScreenView } from "../view/TitleScreen.tsx";
 import type { ComponentName, Example } from "./examples.ts";
 
 export interface IsolatedComponent {
@@ -113,53 +121,64 @@ function screenProblem(example: Example, screens: string[]): string | null {
     : `No screen "${example.screen ?? ""}": one of ${screens.join(", ")}`;
 }
 
+const REPORT_DRAFT = {
+  kind: "bug" as const,
+  text: "The guard attacked Spider while she was hidden.",
+};
+
 /** The game menu on one of its screens. */
 function gameMenu(scene: Scene, example: Example): ReactNode {
   const screen = example.screen as SystemScreen;
   const online = example.online;
-  const body =
-    screen === "players" ? (
-      <PlayersView
-        players={playersData(scene.state.rogues, {
-          room: "K7QM",
-          connection: "online",
-          name: "Sam",
-          seats: online?.seats ?? [],
+  const frame = { screen, hint: MENU_HINT[scene.ui.device] };
+  if (screen === "players") {
+    const players = playersData(scene.state.rogues, {
+      room: "K7QM",
+      connection: "online",
+      name: "Sam",
+      seats: online?.seats ?? [],
+      chosen: true,
+      me: "me",
+      players: (online?.players ?? []).map(
+        (p, i): Player => ({
+          id: String(i),
+          name: p.name,
+          seats: [...p.seats],
           chosen: true,
-          me: "me",
-          players: (online?.players ?? []).map(
-            (p, i): Player => ({
-              id: String(i),
-              name: p.name,
-              seats: [...p.seats],
-              chosen: true,
-              build: "",
-            }),
-          ),
-        })}
-        copied={false}
-      />
-    ) : screen === "settings" ? (
-      <SettingsView speed={1.5} focused={cursorAt(scene)} />
-    ) : screen === "credits" ? (
-      <CreditsView />
-    ) : screen === "report" ? (
-      <ReportFormView
-        draft={{ kind: "bug", text: "The guard attacked Spider while she was hidden." }}
-        saved={null}
-      />
-    ) : (
-      <MenuListView
-        items={online ? SYSTEM_ITEMS : SYSTEM_ITEMS.filter((i) => i.id !== "players")}
-        focused={cursorAt(scene)}
-      />
+          build: "",
+        }),
+      ),
+    });
+    return (
+      <SystemMenuView {...frame} actions={<PlayersActions players={players} />}>
+        <PlayersView players={players} copied={false} />
+      </SystemMenuView>
     );
+  }
+  if (screen === "report") {
+    return (
+      <SystemMenuView {...frame} actions={<ReportFormActions draft={REPORT_DRAFT} />}>
+        <ReportFormView draft={REPORT_DRAFT} />
+      </SystemMenuView>
+    );
+  }
   return (
-    <SystemMenuView screen={screen} hint={MENU_HINT[scene.ui.device]}>
-      {body}
+    <SystemMenuView {...frame}>
+      {screen === "settings" ? (
+        <SettingsView speed={1.5} focused={cursorAt(scene)} />
+      ) : screen === "credits" ? (
+        <CreditsView />
+      ) : (
+        <MenuListView
+          items={online ? SYSTEM_ITEMS : SYSTEM_ITEMS.filter((i) => i.id !== "players")}
+          focused={cursorAt(scene)}
+        />
+      )}
     </SystemMenuView>
   );
 }
+
+const JOIN_LIST = { rooms: ROOMS, updated: NOW, error: null, now: NOW };
 
 export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
   Room: {
@@ -292,7 +311,11 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
             notice={null}
           />
         }
-        games={<JoinListView list={{ rooms: ROOMS, updated: NOW, error: null, now: NOW }} />}
+        games={
+          <JoinPanelView note={joinListNote(JOIN_LIST)} actions={<JoinListActions />}>
+            <JoinListView list={JOIN_LIST} />
+          </JoinPanelView>
+        }
         onRun={(_: TitleItemId) => {}}
       />
     ),

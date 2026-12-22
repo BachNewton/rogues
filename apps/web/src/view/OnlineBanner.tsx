@@ -5,6 +5,8 @@
  * the room is assumed to be there.
  */
 
+import { Button, Panel } from "./kit.tsx";
+
 export interface RoomNoticeData {
   /** The connection closed, or a message couldn't be sent. */
   offline: boolean;
@@ -22,21 +24,21 @@ export function RoomNoticeView({
   onReconnect?: () => void;
 }) {
   return (
-    <aside className="r-online-banner r-panel" aria-label="The game's room">
-      {notice.offline && (
-        <span className="r-online-line">
-          <span className="r-report-warning">The game can't be reached.</span>
-          <button type="button" className="r-button" onClick={() => onReconnect?.()}>
-            Reconnect
-          </button>
-        </span>
-      )}
-      {notice.divergence && <span className="r-report-warning">{notice.divergence}</span>}
-      {notice.otherBuild && (
-        <span className="r-report-warning">
-          Players are on different versions of the game. Reload the page to get the latest.
-        </span>
-      )}
-    </aside>
+    <Panel
+      as="aside"
+      className="r-online-banner"
+      label="The game's room"
+      actions={notice.offline ? <Button onPress={onReconnect}>Reconnect</Button> : undefined}
+    >
+      <div className="r-notice-lines">
+        {notice.offline && <p className="r-report-warning">The game can't be reached.</p>}
+        {notice.divergence && <p className="r-report-warning">{notice.divergence}</p>}
+        {notice.otherBuild && (
+          <p className="r-report-warning">
+            Players are on different versions of the game. Reload the page to get the latest.
+          </p>
+        )}
+      </div>
+    </Panel>
   );
 }

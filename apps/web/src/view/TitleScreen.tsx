@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { PEOPLE } from "../credits.ts";
 import type { TitleView as TitleScreen } from "../ui/store.ts";
 import { Mark, Wordmark } from "./Brand.tsx";
+import { MenuItem, Panel } from "./kit.tsx";
 
 export const TITLE_ITEMS = [
   { id: "new", label: "New game" },
@@ -27,7 +28,6 @@ export function TitleScreenView({
   games,
   onRun,
   onHover,
-  onBack,
 }: {
   view: TitleScreen;
   /** The choice the keyboard or gamepad cursor is on; null when hidden. */
@@ -36,11 +36,10 @@ export function TitleScreenView({
   notice: string | null;
   /** The team picker, while it's open. */
   team?: ReactNode;
-  /** The list of games, while it's open. */
+  /** The list of games in its panel (`JoinPanelView`), while it's open. */
   games?: ReactNode;
   onRun?: (id: TitleItemId) => void;
   onHover?: (index: number) => void;
-  onBack?: () => void;
 }) {
   return (
     <main className="r-title" data-view={view}>
@@ -56,17 +55,16 @@ export function TitleScreenView({
         {view === "menu" ? (
           <div className="r-title-menu">
             {TITLE_ITEMS.map((item, i) => (
-              <button
+              <MenuItem
                 key={item.id}
-                type="button"
-                className="r-option r-title-option"
-                data-focused={focused === i}
-                onClick={() => onRun?.(item.id)}
+                className="r-title-option"
+                focused={focused === i}
+                onPress={() => onRun?.(item.id)}
                 onPointerEnter={() => onHover?.(i)}
                 onFocus={() => onHover?.(i)}
               >
-                <span>{item.label}</span>
-              </button>
+                {item.label}
+              </MenuItem>
             ))}
             {notice && (
               <span className="r-menu-empty" role="status">
@@ -77,16 +75,7 @@ export function TitleScreenView({
         ) : view === "team" ? (
           team
         ) : (
-          // The list of games takes its keys natively (Tab, Enter); only Esc reaches the game, to go back.
-          <div className="r-title-panel r-panel" data-native-keys="">
-            <div className="r-menu-head r-system-head">
-              <span className="r-menu-title">Join a game</span>
-              <button type="button" className="r-button" onClick={() => onBack?.()}>
-                Back
-              </button>
-            </div>
-            <div className="r-system-body">{games}</div>
-          </div>
+          games
         )}
       </div>
       {/* Who made the game, as a colophon at the foot of the screen. */}
@@ -99,5 +88,33 @@ export function TitleScreenView({
         ))}
       </footer>
     </main>
+  );
+}
+
+/** The list of games' panel: Back in its header, Refresh and when it was updated in its footer. */
+export function JoinPanelView({
+  note,
+  actions,
+  onBack,
+  children,
+}: {
+  note?: ReactNode;
+  actions?: ReactNode;
+  onBack?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Panel
+      className="r-title-panel"
+      label="Join a game"
+      title="Join a game"
+      leave={{ label: "Back", onPress: onBack }}
+      note={note}
+      actions={actions}
+      // The list of games takes its keys natively (Tab, Enter); only Esc reaches the game, to go back.
+      data={{ "data-native-keys": "" }}
+    >
+      {children}
+    </Panel>
   );
 }

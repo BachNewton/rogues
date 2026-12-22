@@ -12,7 +12,7 @@ import { listRooms } from "../net/api.ts";
 import { announceName, holdSeats, reconnect, setName, useOnline } from "../net/online.ts";
 import { buildReport, downloadReport } from "../report/report.ts";
 import { freeArea } from "../ui/freeArea.ts";
-import { joinGame } from "../ui/rooms.ts";
+import { joinGame, leaveGame } from "../ui/rooms.ts";
 import { useSettings } from "../ui/settings.ts";
 import { useUi } from "../ui/store.ts";
 import {
@@ -28,42 +28,61 @@ import { GameOverView, gameOverData } from "./GameOver.tsx";
 import { type Area, CELL_W, cellPos, toScreen } from "./geometry.ts";
 import { ContextMenuView, contextMenuData } from "./Menus.tsx";
 import { RoomNoticeView } from "./OnlineBanner.tsx";
-import { JoinListView, PlayersView, playersData } from "./OnlineMenu.tsx";
+import {
+  JoinListActions,
+  JoinListView,
+  joinListNote,
+  PlayersActions,
+  PlayersView,
+  playersData,
+} from "./OnlineMenu.tsx";
 import { ReportBannerView } from "./ReportBanner.tsx";
 import {
   CreditsView,
   MENU_HINT,
   MenuListView,
+  ReportFormActions,
   ReportFormView,
   SettingsView,
+  type SystemMenuFrame,
   SystemMenuView,
 } from "./SystemMenu.tsx";
 import { TeamPickerView, teamChoice } from "./TeamPicker.tsx";
+import { JoinPanelView } from "./TitleScreen.tsx";
 import { useScene } from "./useScene.ts";
 
 // ── The game menu ────────────────────────────────────────────────────────────
 
-function ReportForm() {
+function ReportScreen({ frame }: { frame: SystemMenuFrame }) {
   const draft = useUi((s) => s.reportDraft);
   const [saved, setSaved] = useState<string | null>(null);
   return (
-    <ReportFormView
-      draft={draft}
-      saved={saved}
-      onDraft={(change) => {
-        if (change.text !== undefined) setSaved(null);
-        useUi.getState().setReportDraft(change);
-      }}
-      onSave={() => {
-        const name = downloadReport(buildReport(draft.kind, draft.text.trim(), clientAtOpen()));
-        useUi.getState().setReportDraft({ text: "" });
-        setSaved(name);
-      }}
-    />
+    <SystemMenuView
+      {...frame}
+      note={saved && `Saved ${saved}.`}
+      actions={
+        <ReportFormActions
+          draft={draft}
+          onSave={() => {
+            const name = downloadReport(buildReport(draft.kind, draft.text.trim(), clientAtOpen()));
+            useUi.getState().setReportDraft({ text: "" });
+            setSaved(name);
+          }}
+        />
+      }
+    >
+      <ReportFormView
+        draft={draft}
+        onDraft={(change) => {
+          if (change.text !== undefined) setSaved(null);
+          useUi.getState().setReportDraft(change);
+        }}
+      />
+    </SystemMenuView>
   );
 }
 
-function Players() {
+function PlayersScreen({ frame }: { frame: SystemMenuFrame }) {
   const rogues = useGame((s) => s.state.rogues);
   const room = useOnline((s) => s.room);
   const connection = useOnline((s) => s.connection);
@@ -75,21 +94,33 @@ function Players() {
   const [copied, setCopied] = useState(false);
   // The room hears a new name when the field is left, or the screen is.
   useEffect(() => announceName, []);
+  const data = playersData(rogues, { room, connection, name, seats, chosen, players, me });
   return (
-    <PlayersView
-      players={playersData(rogues, { room, connection, name, seats, chosen, players, me })}
-      copied={copied}
-      onCopy={() => {
-        void navigator.clipboard?.writeText(location.href).then(() => setCopied(true));
-      }}
-      onName={setName}
-      onNameDone={announceName}
-      onToggle={(id) =>
-        holdSeats(seats.includes(id) ? seats.filter((s) => s !== id) : [...seats, id])
+    <SystemMenuView
+      {...frame}
+      actions={
+        data.connection === "online" ? (
+          <PlayersActions
+            players={data}
+            onSpectate={() => holdSeats([])}
+            onHoldAll={() => holdSeats(rogues.map((r) => r.id))}
+          />
+        ) : undefined
       }
-      onSpectate={() => holdSeats([])}
-      onHoldAll={() => holdSeats(rogues.map((r) => r.id))}
-    />
+    >
+      <PlayersView
+        players={data}
+        copied={copied}
+        onCopy={() => {
+          void navigator.clipboard?.writeText(location.href).then(() => setCopied(true));
+        }}
+        onName={setName}
+        onNameDone={announceName}
+        onToggle={(id) =>
+          holdSeats(seats.includes(id) ? seats.filter((s) => s !== id) : [...seats, id])
+        }
+      />
+    </SystemMenuView>
   );
 }
 
@@ -102,6 +133,16 @@ export function SystemMenu() {
   if (!view) return null;
   const focused = cursorVisible ? index : null;
   const setIndex = (i: number) => useUi.getState().setSystemIndex(i);
+  const frame: SystemMenuFrame = {
+    screen: view,
+    hint: MENU_HINT[device],
+    reportFocused: view === "menu" && focused === REPORT_INDEX,
+    onReport: openReport,
+    onReportHover: () => {
+      if (view === "menu") setIndex(REPORT_INDEX);
+    },
+    onClose: () => useUi.getState().setSystem(null),
+  };
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the backdrop; Esc closes the menu through the global keyboard handler
     // biome-ignore lint/a11y/useKeyWithClickEvents: Esc closes the menu through the global keyboard handler
@@ -111,37 +152,30 @@ export function SystemMenu() {
         if (e.target === e.currentTarget) useUi.getState().setSystem(null);
       }}
     >
-      <SystemMenuView
-        screen={view}
-        hint={MENU_HINT[device]}
-        reportFocused={view === "menu" && focused === REPORT_INDEX}
-        onReport={openReport}
-        onReportHover={() => {
-          if (view === "menu") setIndex(REPORT_INDEX);
-        }}
-        onClose={() => useUi.getState().setSystem(null)}
-      >
-        {view === "settings" ? (
-          <SettingsView
-            speed={speed}
-            focused={focused}
-            onSpeed={(s) => useSettings.getState().setGameSpeed(s)}
-          />
-        ) : view === "report" ? (
-          <ReportForm />
-        ) : view === "credits" ? (
-          <CreditsView />
-        ) : view === "players" ? (
-          <Players />
-        ) : (
-          <MenuListView
-            items={systemItems()}
-            focused={focused}
-            onRun={runSystemItem}
-            onHover={setIndex}
-          />
-        )}
-      </SystemMenuView>
+      {view === "report" ? (
+        <ReportScreen frame={frame} />
+      ) : view === "players" ? (
+        <PlayersScreen frame={frame} />
+      ) : (
+        <SystemMenuView {...frame}>
+          {view === "settings" ? (
+            <SettingsView
+              speed={speed}
+              focused={focused}
+              onSpeed={(s) => useSettings.getState().setGameSpeed(s)}
+            />
+          ) : view === "credits" ? (
+            <CreditsView />
+          ) : (
+            <MenuListView
+              items={systemItems()}
+              focused={focused}
+              onRun={runSystemItem}
+              onHover={setIndex}
+            />
+          )}
+        </SystemMenuView>
+      )}
     </div>
   );
 }
@@ -154,11 +188,7 @@ export function GameOver() {
   if (!over) return null;
   return (
     <div className="r-over">
-      <GameOverView
-        over={over}
-        onNewGame={() => useGame.getState().newGame()}
-        onUndo={() => useGame.getState().undo()}
-      />
+      <GameOverView over={over} onLeave={leaveGame} />
     </div>
   );
 }
@@ -306,8 +336,11 @@ export function TeamPicker() {
   );
 }
 
-/** The games anyone can join: unfinished ones, those someone is in first, then those played recently. */
-export function JoinList() {
+/**
+ * The list of games, in its panel under the title: the games anyone can join,
+ * unfinished ones, those someone is in first, then those played recently.
+ */
+export function JoinGames() {
   const [rooms, setRooms] = useState<Awaited<ReturnType<typeof listRooms>> | null>(null);
   const [updated, setUpdated] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -324,11 +357,14 @@ export function JoinList() {
     );
   }, []);
   useEffect(refresh, [refresh]);
+  const list = { rooms, updated, error, now: Date.now() };
   return (
-    <JoinListView
-      list={{ rooms, updated, error, now: Date.now() }}
-      onJoin={joinGame}
-      onRefresh={refresh}
-    />
+    <JoinPanelView
+      note={joinListNote(list)}
+      actions={<JoinListActions onRefresh={refresh} />}
+      onBack={() => useUi.getState().setTitle("menu")}
+    >
+      <JoinListView list={list} onJoin={joinGame} />
+    </JoinPanelView>
   );
 }

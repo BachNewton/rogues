@@ -11,8 +11,40 @@
 }
 .r-over-panel {
   width: min(460px, calc(100vw - 32px));
-  padding: 16px 20px;
+  max-height: calc(100vh - 160px);
+}
+.r-over-body {
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+.r-over-body p {
+  margin: 0;
+}
+/* Each objective: met or not, what it is, and the XP it brought. */
+.r-over-objectives {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.r-over-objectives > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.r-over-objectives > li[data-achieved="false"] {
+  color: var(--r-muted);
+}
+.r-over-label {
+  flex: 1;
+}
+.r-over-xp {
+  color: var(--r-muted);
+}
+.r-over-total {
+  font-weight: 600;
 }

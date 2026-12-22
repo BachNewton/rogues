@@ -20,6 +20,7 @@ import {
 import type { ReactNode } from "react";
 import { canView } from "../game/describe.ts";
 import { Glyph } from "./Glyph.tsx";
+import { MenuItem } from "./kit.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
 
@@ -196,25 +197,18 @@ export function RogueMenuView({
     >
       <RogueDetailsView rogue={menu} />
       {menu.switchTo && (
-        <button
-          type="button"
-          className="r-option"
-          data-focused={focused === "switch"}
-          onClick={() => onSwitch?.()}
+        <MenuItem
+          focused={focused === "switch"}
+          hint={menu.switchTo.key}
+          onPress={() => onSwitch?.()}
         >
-          <span>Switch to {menu.badge.name}</span>
-          {menu.switchTo.key && <span className="r-key">{menu.switchTo.key}</span>}
-        </button>
+          Switch to {menu.badge.name}
+        </MenuItem>
       )}
       {menu.showOnMap && (
-        <button
-          type="button"
-          className="r-option"
-          data-focused={focused === "showOnMap"}
-          onClick={() => onShowOnMap?.()}
-        >
-          <span>Show on map</span>
-        </button>
+        <MenuItem focused={focused === "showOnMap"} onPress={() => onShowOnMap?.()}>
+          Show on map
+        </MenuItem>
       )}
     </div>
   );
