@@ -134,7 +134,7 @@ const inPlayEvents: CardEvents = (uid) => ({
   },
 });
 
-/** A rogue's menu, under their step in the round strip: switching to them (one the player holds) and finding them on the map. */
+/** A rogue's menu, under their frame in the round strip: switching to them (one the player holds) and finding them on the map. */
 function RogueMenu({
   scene,
   rogue,
@@ -159,27 +159,27 @@ function RogueMenu({
   );
 }
 
-/** The round strip: pressing a rogue's step opens their menu under it, and closes it again. */
+/** The round strip: pressing a rogue's frame opens their menu under it, and closes it again. */
 function Round({ scene, viewed }: { scene: Scene; viewed: RogueId | null }) {
   const open = scene.ui.menu?.kind === "rogue" ? scene.ui.menu.rogue : null;
+  const menu = open
+    ? { rogue: open, view: <RogueMenu scene={scene} rogue={open} viewed={viewed} /> }
+    : null;
+  const onSelect = (id: RogueId) => {
+    const ui = useUi.getState();
+    if (ui.menu?.kind === "rogue" && ui.menu.rogue === id) ui.closeMenu();
+    else {
+      // Opened by pointer: no button is focused until an arrow key or the d-pad moves in.
+      ui.openMenu({ kind: "rogue", rogue: id });
+      useUi.setState({ cursorVisible: false });
+    }
+  };
   return (
     <RoundView
       round={roundData(scene, viewed)}
-      menu={
-        open
-          ? { rogue: open, view: <RogueMenu scene={scene} rogue={open} viewed={viewed} /> }
-          : null
-      }
+      menu={menu}
       touch={scene.ui.device === "touch"}
-      onSelect={(id) => {
-        const ui = useUi.getState();
-        if (ui.menu?.kind === "rogue" && ui.menu.rogue === id) ui.closeMenu();
-        else {
-          // Opened by pointer: no button is focused until an arrow key or the d-pad moves in.
-          ui.openMenu({ kind: "rogue", rogue: id });
-          useUi.setState({ cursorVisible: false });
-        }
-      }}
+      onSelect={onSelect}
       onMenu={() => dispatch({ type: "systemMenu" })}
       onLongPress={() => useUi.getState().toggleDebug()}
     />

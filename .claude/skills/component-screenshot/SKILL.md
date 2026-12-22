@@ -40,7 +40,8 @@ Options after a capture are that capture's; before the first, every capture's:
 - `--do "<step>"`: a step to play before the capture, as a player would, with a
   pointer drawn where their hand is. Repeat it for several, in order: `click
   room:B1`, `hover hand:Skillful` (its details card opens), `key l`, `drag
-  hand:Shiv to discard`, `away` (move the pointer off things), `hold 800`.
+  hand:Shiv to discard`, `away` (move the pointer off things), `hold 800`, `until text:No enemy moves` (wait for
+  something to come on screen, for a step that passes by itself).
   A target names a thing by what it is, never by where: `room:<cell>`,
   `rogue:<id>`, `enemy`, `card:<name>`, `hand:<name>`, `inplay:<name>`, `deck`,
   `discard`, `button:<name>`, `option:<name>` (of the open menu),

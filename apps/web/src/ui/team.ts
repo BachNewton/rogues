@@ -16,6 +16,13 @@ export function teamChoices(): RogueId[] {
   return allRogueDefs().map((r) => r.id);
 }
 
+/** How many tiles the picker has to a row, as it is laid out now: fewer in a narrow window. */
+export function teamColumns(): number {
+  // Nothing is laid out outside a browser.
+  const tiles = [...(document.querySelectorAll?.<HTMLElement>(".r-team-rogue") ?? [])];
+  return tiles.filter((tile) => tile.offsetTop === tiles[0]?.offsetTop).length || 3;
+}
+
 function savedTeam(): RogueId[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(TEAM_KEY) ?? "[]");

@@ -34,7 +34,7 @@ A capture is one image:
 Options after a capture are that capture's; before the first, they are every capture's:
   --caption "text"          what the image shows, on a note above it
   --size 1280x720           the window. A component has a size of its own; the game's is 1280x720
-  --do "click room:B1"      a step to play first, in order: click, hover, drag <a> to <b>, key, away, hold <ms>
+  --do "click room:B1"      a step to play first, in order: click, hover, drag <a> to <b>, key, away, hold <ms>, until <target>
   --drop <n>                game: stop the example n steps short of its end
   --more '<json>'           game: a debug change to make after the steps, as {"op":"setAlarm","value":5}
   --before <checkout>       also capture it in another checkout, and set the two side by side

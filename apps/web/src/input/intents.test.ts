@@ -476,19 +476,26 @@ describe("choosing the team", () => {
     expect(useUi.getState().team).toEqual(["zara"]);
   });
 
-  it("goes down to Start and back up to the rogue it left", () => {
+  it("goes down a row at a time to Start, and back up from the rogue it left", () => {
+    const at = () => useUi.getState().titleIndex;
     dispatch({ type: "move", dir: "left" });
-    expect(useUi.getState().titleIndex).toBe(3);
-    dispatch({ type: "move", dir: "down" });
-    expect(useUi.getState().titleIndex).toBe(4);
-    dispatch({ type: "move", dir: "right" });
-    expect(useUi.getState().titleIndex).toBe(4);
+    expect(at()).toBe(5);
     dispatch({ type: "move", dir: "up" });
-    expect(useUi.getState().titleIndex).toBe(3);
+    expect(at()).toBe(2);
+    dispatch({ type: "move", dir: "up" });
+    expect(at()).toBe(2);
+    dispatch({ type: "move", dir: "down" });
+    expect(at()).toBe(5);
+    dispatch({ type: "move", dir: "down" });
+    expect(at()).toBe(6);
+    dispatch({ type: "move", dir: "right" });
+    expect(at()).toBe(6);
+    dispatch({ type: "move", dir: "up" });
+    expect(at()).toBe(5);
   });
 
   it("doesn't start with no rogue chosen, and back returns to the title's choices", () => {
-    useUi.setState({ titleIndex: 4 });
+    useUi.setState({ titleIndex: 6 });
     dispatch({ type: "confirm" });
     expect(useUi.getState().title).toBe("team");
     expect(useUi.getState().titleNotice).toBeNull();

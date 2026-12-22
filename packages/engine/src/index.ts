@@ -64,10 +64,13 @@ export {
   toReplay,
 } from "./replay.ts";
 export {
+  PHASE_RULES,
+  type RoundPhase,
   type RoundProgress,
+  roundOutlook,
   roundProgress,
+  type StepOutlook,
   type StepStatus,
-  threatSummary,
 } from "./round.ts";
 export {
   type EnemyMove,

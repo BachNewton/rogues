@@ -34,7 +34,7 @@ import {
   SETTINGS,
   systemItems,
 } from "../ui/systemMenu.ts";
-import { startTeam, teamChoices, toggleTeamRogue } from "../ui/team.ts";
+import { startTeam, teamChoices, teamColumns, toggleTeamRogue } from "../ui/team.ts";
 import { activateCard, answerOption } from "../view/cardActions.ts";
 import { areaCentre, cellCenter, cellInDirection } from "../view/geometry.ts";
 import { unclaimed } from "../view/OnlineMenu.tsx";
@@ -131,11 +131,16 @@ function dispatchTeam(intent: Intent): void {
   const start = choices.length;
   const at = ui.titleIndex;
   if (intent.type === "move") {
+    const across = teamColumns();
     if (at === start) {
       if (intent.dir === "up") ui.setTitleIndex(ui.teamTile);
+    } else if (intent.dir === "up") {
+      if (at >= across) ui.setTitleIndex(at - across);
     } else if (intent.dir === "down") {
-      ui.setTeamTile(at);
-      ui.setTitleIndex(start);
+      // A row down, or to the last tile where the row under is shorter; from the last row, to Start.
+      const lastRow = Math.floor(at / across) === Math.floor((start - 1) / across);
+      if (lastRow) ui.setTeamTile(at);
+      ui.setTitleIndex(lastRow ? start : Math.min(at + across, start - 1));
     } else if (intent.dir === "left" || intent.dir === "right") {
       const step = intent.dir === "left" ? -1 : 1;
       ui.setTitleIndex((at + step + start) % start);

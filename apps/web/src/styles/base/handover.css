@@ -62,7 +62,7 @@
     opacity: 0;
   }
 }
-/* On the strip, the ring arrives on the rogue's step as their cards do. */
+/* On the strip, the ring arrives on the rogue's frame as their cards do. */
 @keyframes r-frame-arrive {
   0% {
     outline-offset: 10px;

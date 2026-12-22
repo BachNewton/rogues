@@ -14,6 +14,7 @@ import {
 import {
   APART_MS,
   anchor,
+  leadMs,
   MOTION_MS,
   type Motion,
   type Plan,
@@ -422,6 +423,64 @@ describe("pieces on the map", () => {
     // When it lands, it lands as a blow.
     const after = planned(game, () => game.choose("lydia", "pass:lydia"));
     expect(kinds(after)[0]).toEqual(["hit"]);
+  });
+});
+
+describe("the round's phases", () => {
+  const events = (...list: GameEvent[]) => list;
+  const { state } = newGame();
+  const none = { was: null, now: null };
+
+  it("the light goes to the next phase before what that phase does, and nothing else waits longer for it", () => {
+    const p = plan(
+      events(
+        { type: "phase", phase: "threat" },
+        { type: "threatStep", step: "move" },
+        { type: "enemyMoved", enemy: 1, from: "A1", to: "B1" },
+      ),
+      state,
+      none,
+      { was: "turns", now: "move" },
+    );
+    expect(kinds(p)).toEqual([["phase"], ["carry"]]);
+    expect(only(p, "phase")).toEqual([{ kind: "phase", from: "turns", to: "move", wraps: false }]);
+    expect(leadMs(p)).toBe(MOTION_MS.phase);
+    expect(p.beats[1]?.at).toBe(MOTION_MS.phase + REST_MS);
+  });
+
+  it("the Alarm rises as the light reaches it", () => {
+    const p = plan(
+      events({ type: "threatStep", step: "alarm" }, { type: "alarm", level: 3 }),
+      state,
+      none,
+      { was: "attack", now: "alarm" },
+    );
+    expect(p.holds).toContainEqual({ anchor: anchor.alarm, beat: 0, at: "end" });
+  });
+
+  it("a new round begins at the start again", () => {
+    const p = plan(events({ type: "phase", phase: "refresh" }), state, none, {
+      was: "encounters",
+      now: "refresh",
+    });
+    expect(only(p, "phase")).toMatchObject([{ wraps: true }]);
+  });
+
+  it("stays where it is while the phase goes on, and what comes first keeps the old phase lit", () => {
+    const turn = events({ type: "turnStarted", rogue: "lydia" });
+    expect(plan(turn, state, none, { was: "turns", now: "turns" }).beats).toEqual([]);
+    const p = plan(
+      events(
+        { type: "enemyMoved", enemy: 1, from: "A1", to: "B1" },
+        { type: "phase", phase: "threat" },
+      ),
+      state,
+      none,
+      { was: "turns", now: "move" },
+    );
+    expect(kinds(p)).toEqual([["carry"], ["phase"]]);
+    expect(leadMs(p)).toBe(0);
+    expect(p.holds).toContainEqual({ anchor: anchor.phases, beat: 1, at: "start" });
   });
 });
 

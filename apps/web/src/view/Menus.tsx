@@ -122,7 +122,7 @@ export function RoomCardView({ room }: { room: RoomCardData }) {
 export function contextMenuData(scene: Scene): ContextMenuData | null {
   const { state, ui } = scene;
   const menu = ui.menu;
-  // A rogue's menu sits under their step in the round strip, drawn with it (`Hud.tsx`).
+  // A rogue's menu sits under their frame in the round strip, drawn with it (`Hud.tsx`).
   if (!menu || menu.kind === "rogue") return null;
   if (state.pending && state.pending.kind !== "action") return null;
   const options = openOptions(state, menu).map((o) => optionRow(scene, o));

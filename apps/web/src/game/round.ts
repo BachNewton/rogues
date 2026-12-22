@@ -1,9 +1,21 @@
 /**
- * What a finished step of the round did, in a few words, for the round strip:
- * read back from the events the engine logged this round. It tells what
- * happened; it decides nothing.
+ * The round's phases in a few words each, for the round strip and their
+ * details cards. What one did, or has done so far, is read back from the
+ * events the engine logged this round; what to expect of one still to come,
+ * and why one does nothing, are the engine's words (`roundOutlook`). It tells
+ * what happened and what will; it decides nothing.
  */
-import type { GameEvent, GameState } from "@rogues/engine";
+import {
+  type GameEvent,
+  type GameState,
+  type RoundPhase,
+  roundOutlook,
+  roundProgress,
+  type StepOutlook,
+  type StepStatus,
+  type ThreatStep,
+  turnState,
+} from "@rogues/engine";
 import { PHASE_NAMES } from "./describe.ts";
 import { logRounds } from "./log.ts";
 
@@ -64,11 +76,8 @@ export function refreshNote(state: GameState): string | null {
   return draws.size > 0 ? `Drew ${said}` : said[0]?.toUpperCase() + said.slice(1);
 }
 
-/**
- * What the end of the player phase did, as the log tells it: its one line, or
- * how many things it resolved. "Nothing to resolve" when it passed with nothing.
- */
-export function phaseEndNote(state: GameState): string {
+/** What the end of the player phase did, as the log tells it: its one line, or how many things it resolved. Null when it did nothing. */
+export function phaseEndNote(state: GameState): string | null {
   const title = PHASE_NAMES.endOfPlayerPhase;
   const lines =
     logRounds(state)
@@ -76,6 +85,129 @@ export function phaseEndNote(state: GameState): string {
       ?.sections.filter((s) => s.title === title)
       .flatMap((s) => s.lines) ?? [];
   const [only] = lines;
-  if (!only) return "Nothing to resolve";
+  if (!only) return null;
   return lines.length === 1 ? only.text : `${lines.length} things resolved`;
+}
+
+/** What one step of this round's threat phase has logged. */
+function threatEvents(state: GameState, step: ThreatStep): GameEvent[] {
+  const events = roundEvents(state);
+  const from = events.findIndex((e) => e.type === "threatStep" && e.step === step);
+  if (from < 0) return [];
+  const rest = events.slice(from + 1);
+  const to = rest.findIndex((e) => e.type === "threatStep" || e.type === "phase");
+  return to < 0 ? rest : rest.slice(0, to);
+}
+
+/** How many enemies something in `events` happened to. */
+function enemiesIn(events: GameEvent[], type: "enemyMoved" | "enemyAttacked"): number {
+  return new Set(events.flatMap((e) => (e.type === type ? [e.enemy] : []))).size;
+}
+
+/** Enemies moving or attacking: what is to come, "2 moved, 1 to go", "2 moved", or why none do. */
+function enemiesNote(
+  did: string | null,
+  none: string,
+  outlook: StepOutlook,
+  status: StepStatus,
+): string {
+  if (status === "next") return outlook.short;
+  if (did === null) return status === "now" ? outlook.short : none;
+  return status === "now" && outlook.count > 0 ? `${did}, ${outlook.count} to go` : did;
+}
+
+export interface PhaseData {
+  id: RoundPhase;
+  name: string;
+  status: StepStatus;
+  /** A few words: what it did, what it is doing, or what to expect of it. */
+  note: string | null;
+  /** The same for its details card, in a sentence where there is more to say. */
+  text: string | null;
+}
+
+/** The phase the strip shows as happening; null once the game is over. */
+export function phaseNow(state: GameState): RoundPhase | null {
+  return roundPhases(state).find((p) => p.status === "now")?.id ?? null;
+}
+
+/**
+ * The round's phases, in the order they come. The end of the player phase is
+ * one only in a round where a card on the map has to do with it: in most
+ * rounds nothing does.
+ */
+export function roundPhases(state: GameState): PhaseData[] {
+  const progress = roundProgress(state);
+  const outlook = roundOutlook(state);
+  const phases: PhaseData[] = [];
+  const add = (id: RoundPhase, name: string, status: StepStatus, note: string | null) => {
+    const ahead = id in outlook ? outlook[id as keyof typeof outlook].text : null;
+    phases.push({ id, name, status, note, text: status === "next" ? (ahead ?? note) : note });
+  };
+
+  if (progress.opening) {
+    add("openingHands", "Opening hands", progress.refresh, openingNote(state));
+  } else {
+    add("refresh", "Refresh", progress.refresh, refreshNote(state));
+  }
+
+  const ended = phaseEndNote(state);
+  const endActs =
+    progress.phaseEnd === "next"
+      ? state.locations.some((l) => l.attachments.length > 0)
+      : ended !== null;
+  const rogues = state.rogues.filter((r) => r.status === "active");
+  const taken = rogues.filter((r) => turnState(state, r.id) === "done").length;
+  // With no step of its own on screen, the end of the player phase is the end of the turns.
+  const turns: StepStatus =
+    progress.refresh === "now"
+      ? "next"
+      : progress.phaseEnd === "next" || (progress.phaseEnd === "now" && !endActs)
+        ? "now"
+        : "done";
+  add(
+    "turns",
+    "Turns",
+    turns,
+    turns === "next"
+      ? `${rogues.length} rogue${rogues.length === 1 ? "" : "s"}`
+      : turns === "done"
+        ? "All done"
+        : `${taken} of ${rogues.length} done`,
+  );
+  if (endActs) {
+    add("phaseEnd", "Phase end", progress.phaseEnd, ended ?? outlook.phaseEnd.short);
+  }
+
+  for (const { id, label, status } of progress.threatSteps) {
+    const events = threatEvents(state, id);
+    switch (id) {
+      case "move": {
+        const moved = enemiesIn(events, "enemyMoved");
+        const did = moved > 0 ? `${moved} moved` : null;
+        add(id, label, status, enemiesNote(did, "None moved", outlook.move, status));
+        break;
+      }
+      case "attack": {
+        const attacked = enemiesIn(events, "enemyAttacked");
+        const did = attacked > 0 ? `${attacked} attacked` : null;
+        add(id, label, status, enemiesNote(did, "None attacked", outlook.attack, status));
+        break;
+      }
+      case "alarm": {
+        const rose = events.findLast((e) => e.type === "alarm");
+        const note = rose?.type === "alarm" ? `Rose to ${rose.level}` : outlook.alarm.short;
+        add(id, label, status, note);
+        break;
+      }
+      case "encounters": {
+        const drawn = new Set(events.flatMap((e) => (e.type === "encounterDrawn" ? [e.rogue] : [])))
+          .size;
+        const note = drawn > 0 ? `${drawn} drawn` : outlook.encounters.short;
+        add(id, label, status, note);
+        break;
+      }
+    }
+  }
+  return phases;
 }

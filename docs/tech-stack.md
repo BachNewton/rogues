@@ -254,8 +254,11 @@ front.
   done, now or still to come, and the threat phase's own steps (Move,
   Attack, Alarm, Encounters), which the engine logs as it reaches each
   (`threatStep`). With `turnState` for each rogue's turn and `nextRogue` for
-  who it goes to next, that is the whole order of play; `threatSummary(state)` counts the enemies in one line. The
-  client never works out what comes next.
+  who it goes to next, that is the whole order of play. `roundOutlook(state)`
+  says what the end of the player phase and each of the threat phase's steps
+  will do as things stand, or why it will do nothing ("No one in reach"), and
+  `PHASE_RULES` what each part of the round is. The client never works out what
+  comes next.
 - **Updates: what a command did, one event at a time.** With `record` on, a
   `Game` keeps an update for each event the last command logged
   (`Game.updates`): the event, and a copy of the state just after it, with
@@ -312,7 +315,8 @@ front.
   debug change) has no transition. What an action held (`heldCosts`) is planned
   from what the screen held before and holds now, since no event says that a cost
   became final: `plan` spends it, and `planBack` gives it back when the game
-  shown is the one on screen backed out of, whoever backed out. A passing step's timer includes its motion,
+  shown is the one on screen backed out of, whoever backed out. A passing step's timer includes its motion
+  (all but the light going to its phase, `leadMs`),
   and the store's `acknowledge` moves on from a step only once its motion has
   ended. How it looks is in [ui.md](ui.md#motion).
 - **Objectives.** A scenario's `objectives` (`content/jailbreak.ts`) are data
