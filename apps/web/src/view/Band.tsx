@@ -1,7 +1,8 @@
 /**
  * The band along the bottom, the full width of the screen: the discard pile at
- * its left end, then the rogue on screen's cards in play, a divider that
- * carries their token, their hand, and their deck at its right end. Nothing is
+ * its left end, then the rogue on screen's cards in play, their plate (name,
+ * health, gear, actions and status marks), their hand, and their deck at its
+ * right end. Nothing is
  * written over the row: the band is only as tall as its cards need. Cards in play and cards in hand are
  * one row of card faces, each in its state from the engine (ready, waiting or
  * blocked); playing an item moves it across the divider.
@@ -24,6 +25,7 @@ import { reasonLine, statesByCard } from "../game/cardStatus.ts";
 import { choiceFor, markOption, sheetOption } from "../ui/menuModel.ts";
 import { CardFace, Peek, type Refusal, RefusalNote } from "./Card.tsx";
 import { Glyph } from "./Glyph.tsx";
+import { ACTIONS, LOW_HEALTH, Mark, type PartyMember, partyData } from "./Party.tsx";
 import { type PilesData, PilesView, pilesData } from "./Pile.tsx";
 import { type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import { type DropState, dropState, type Scene } from "./scene.ts";
@@ -81,7 +83,8 @@ export interface AbilityCard {
 
 /** One rogue's cards, as the band's row shows them. */
 export interface RowData {
-  owner: RogueBadge;
+  /** Whose cards these are, with the numbers and marks their plate shows, as their frame in the round strip has them. */
+  owner: PartyMember;
   /** The rogue's own ability, for a rogue whose ability is used in play; it keeps the first place. */
   ability: AbilityCard | null;
   inPlay: InPlayCard[];
@@ -160,8 +163,10 @@ export function rowData(scene: Scene, rogue: RogueState, lifted: Uid | null = nu
   const fresh = drawnIn(scene);
   const states = statesByCard(state, rogue.id);
   const def = getRogueDef(rogue.defId);
+  const owner = partyData(scene, rogue.id).find((m) => m.id === rogue.id);
+  if (!owner) throw new Error(`No rogue ${rogue.id}`);
   return {
-    owner: rogueBadge(rogue),
+    owner,
     ability: def.beforeOwnTest
       ? {
           badge: rogueBadge(rogue),
@@ -325,9 +330,7 @@ export function RowView({
           ))}
         </div>
       </section>
-      <span className="r-row-divider" title={`${row.owner.name}'s hand`} aria-hidden="true">
-        <RogueToken who={row.owner} />
-      </span>
+      <PlateView m={row.owner} />
       <section
         className="r-hand"
         data-drop={drop.hand !== "none"}
@@ -434,5 +437,61 @@ export function BandView({
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * The rogue's plate, between their cards in play and their hand: their name,
+ * health, gear, a pip per action (lit while they act) and their status marks.
+ * It's set into the band, the row's full height and narrower than a card, with
+ * no number at a corner, so it divides the row without reading as a card.
+ */
+function PlateView({ m }: { m: PartyMember }) {
+  // The turn is theirs whether or not they have done anything with it yet.
+  const acting = m.turn === "offered" || m.turn === "acting";
+  return (
+    <section
+      className="r-plate"
+      data-low={m.health <= LOW_HEALTH}
+      data-acting={acting}
+      aria-label={`${m.name}: ${m.health} of ${m.maxHealth} health, ${m.gear} gear${
+        acting ? `, ${m.actionsLeft} of ${ACTIONS} actions left` : ""
+      }`}
+    >
+      <span className="r-plate-name">{m.name}</span>
+      <span className="r-plate-health" title={`${m.health} of ${m.maxHealth} health`}>
+        <span className="r-plate-heart">
+          <Glyph name="damage" />
+        </span>
+        <span className="r-plate-bar">
+          {Array.from({ length: m.maxHealth }, (_, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: segments are positional
+            <span key={i} className="r-plate-seg" data-on={i < m.health} />
+          ))}
+        </span>
+        <span className="r-plate-n">{m.health}</span>
+      </span>
+      <span className="r-plate-gear" title={`${m.gear} gear`}>
+        <Glyph name="gear" />
+        <b>{m.gear}</b>
+      </span>
+      <span
+        className="r-plate-pips"
+        title={acting ? `${m.actionsLeft} of ${ACTIONS} actions left` : "Not acting now"}
+      >
+        {Array.from({ length: ACTIONS }, (_, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: pips are positional
+          <span key={i} className="r-plate-pip" data-on={acting && i < m.actionsLeft} />
+        ))}
+      </span>
+      <span className="r-plate-marks">
+        {m.hidden && <Mark glyph="hidden" kind="hidden" label="Hidden" />}
+        {m.injuries.map((name, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: two copies of one injury share a name
+          <Mark key={i} glyph="injury" kind="injury" label={name} />
+        ))}
+        {m.withBarlo && <Mark glyph="ally" kind="ally" label="With Barlo" />}
+      </span>
+    </section>
   );
 }

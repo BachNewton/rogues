@@ -88,6 +88,11 @@
   --r-glass: rgba(13, 17, 22, 0.24);
   --r-glass-blur: blur(4px);
   --r-glass-edge: 1px solid rgba(180, 190, 205, 0.14);
+  /* The rogue's plate in the band: set into the glass, not lying on it like a card. */
+  --r-plate-bg: rgba(6, 8, 11, 0.62);
+  --r-plate-edge: 1px solid #3a4352;
+  --r-plate-radius: 3px;
+  --r-plate-inset: inset 0 2px 6px rgba(0, 0, 0, 0.7);
   --r-card-ready-glow: 0 0 16px rgba(47, 111, 228, 0.55);
   --r-card-cast: 10px 4px 18px rgba(0, 0, 0, 0.85), 3px 1px 4px rgba(0, 0, 0, 0.7);
   --r-card-badge-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);

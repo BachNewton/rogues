@@ -1292,6 +1292,51 @@ const NOW: Example[] = [
 
 const BAND: Example[] = [
   {
+    name: "plate-acting",
+    about: "Spider's plate on his turn: two actions left, an item and an injury in play",
+    setup: quiet(),
+    steps: [
+      debug({ op: "setGear", rogue: "spider", value: 6 }),
+      play("spider", "lockpicks"),
+      choose("spider", "draw"),
+      debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" }),
+    ],
+    rogue: "spider",
+  },
+  {
+    name: "plate-waiting",
+    about: "Lydia's plate while Spider acts: her pips rest dimmed",
+    setup: quiet(),
+    steps: [debug({ op: "setGear", rogue: "lydia", value: 3 })],
+    rogue: "lydia",
+  },
+  {
+    name: "plate-low",
+    about: "Spider's plate at 2 health, in a row of three in play and a hand of eleven",
+    setup: quiet(),
+    steps: [
+      debug({ op: "setGear", rogue: "spider", value: 20 }),
+      play("spider", "crowbar"),
+      play("spider", "rusty-sword"),
+      play("spider", "shiv"),
+      ...give(
+        "spider",
+        "all-according-to-plan",
+        "good-luck-charm",
+        "silent-boots",
+        "brute-force",
+        "first-aid",
+        "finesse",
+        "not-today",
+        "skillful",
+        "masterstroke",
+      ),
+      debug({ op: "setGear", rogue: "spider", value: 4 }),
+      debug({ op: "setHealth", rogue: "spider", value: 2 }),
+    ],
+    rogue: "spider",
+  },
+  {
     name: "opening",
     about: "Spider's opening hand: every card can be marked",
     setup: quiet(),
