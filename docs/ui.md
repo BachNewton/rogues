@@ -985,10 +985,12 @@ Four rules cover every case:
   card dragged starts where it was let go.
 - **A card shows the side its destination shows**, and turns over on the way
   when they differ: a card drawn turns face up in flight; a partner's stays a
-  back; a card a partner plays turns face up as it leaves their hand. A face
-  that changes on the way changes as it goes: a card going into play loses
-  its cost and gains its uses in flight, and lands as its place shows it (on a
-  partner's discard pile, small, with no text).
+  back; a card a partner plays turns face up as it leaves their hand. It
+  turns over into the look it lands in, and a look that changes on the way
+  changes as it goes: a card going into play loses its cost, gains its uses
+  and dims if it can't be used yet, in flight, and a card lands as its place
+  shows it (on a partner's discard pile, small, with no text). Nothing
+  changes once it has landed.
 - **What stays slides**: the cards in a row and the plate between them make
   room for one arriving and close up after one leaving, and so do the tokens
   in a room. Nothing jumps.

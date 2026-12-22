@@ -375,8 +375,10 @@
   border-radius: 4px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
+/* An empty pile's edge takes no room, so the pile and its count stay where they are when a card lands. */
 .r-app .r-seat-pile[data-empty="true"] {
-  border: 1px dashed #3a4352;
+  outline: 1px dashed #3a4352;
+  outline-offset: -1px;
   border-radius: 4px;
 }
 .r-app .r-seat-count {

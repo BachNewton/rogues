@@ -132,6 +132,7 @@ const LOOK = [
   "line-height",
   "font-weight",
   "letter-spacing",
+  "box-shadow",
   "white-space",
   "text-align",
   "align-items",
@@ -164,9 +165,22 @@ function copyOf(el: HTMLElement): HTMLElement {
   return copy;
 }
 
-/** A copy of how a card looks where it is: its face, or its back. */
+/**
+ * A copy of how a card looks where it is: its face (or back) in a bare shell
+ * of what holds it, so the look its state gives it comes too (dimmed while it
+ * can't be used, lit while it can), and it travels as it will land.
+ */
 function cardCopy(el: HTMLElement): HTMLElement {
-  return copyOf(lookOf(el));
+  const look = lookOf(el);
+  if (look === el) return copyOf(el);
+  const shell = el.cloneNode(false) as HTMLElement;
+  for (const attr of ["data-motion", "id", "data-cursor", "data-selected", "tabindex"]) {
+    shell.removeAttribute(attr);
+  }
+  shell.setAttribute("aria-hidden", "true");
+  Object.assign(shell.style, { padding: "0", border: "none", outline: "none", background: "none" });
+  shell.appendChild(copyOf(look));
+  return shell;
 }
 
 /** The anchors whose old look a plan needs. */
@@ -760,12 +774,28 @@ function play(transition: Transition): void {
     releases.push({
       ms,
       release: () => {
+        // Where it shows now may have moved meanwhile (a partner's pointer lifting their pile): it slides there from its copy.
+        const ours = p.held.get(hold.anchor) === copies;
+        now.forEach((is, i) => {
+          const copy = ours ? copies[i] : undefined;
+          const from = copy ? boxOf(copy) : null;
+          const to = boxOf(is.el);
+          show(is.el);
+          if (!from || !to || from.world !== to.world) return;
+          const dx = from.x - to.x;
+          const dy = from.y - to.y;
+          if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+          animate(is.el, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
+            duration: scaled(MOTION_MS.card / 2),
+            easing: EASE,
+            composite: "add",
+          });
+        });
         // A motion may have taken the copies for itself (a room turning, a piece leaving).
-        if (p.held.get(hold.anchor) === copies) {
+        if (ours) {
           p.held.delete(hold.anchor);
           for (const copy of copies) drop(copy);
         }
-        for (const is of now) show(is.el);
       },
     });
   }
