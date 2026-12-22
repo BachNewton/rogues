@@ -1064,8 +1064,7 @@ The order rogues are chosen in is their seat order, but the picker shows no
 order: turn order is still an open question for the designer. The picker opens
 on the last team started on this device (`ui/team.ts`), so starting the same
 team again is one press; on a device that has never started a game, nothing is
-chosen. Restarting a game (the game-over screen's New game, or the debug menu's)
-keeps its rogues and their seats.
+chosen. Restarting a game from the debug menu keeps its rogues and their seats.
 
 - **Keyboard and mouse:** click a tile, Start or Back. The arrow keys move a
   cursor: left and right step through the rogues, down goes to Start and up
@@ -1160,6 +1159,15 @@ reached", with **Reconnect**; the game takes no input until the room is reached
 again), players are on different builds, or this build can't replay the room's
 game. How rooms work is in [tech-stack.md](tech-stack.md#online-play).
 
+## Game over
+
+When the game ends, a panel in the centre says how it went
+(`view/GameOver.tsx`): who escaped and who died, each objective with a tick or
+a cross and the XP it gave, and the total. Its one action is **Title screen**,
+which takes the player who presses it back to the title screen. Each player
+leaves when they have read it; the finished game stays in its room. There is no
+restart here: a new game is made from the title screen.
+
 ## Debug menu
 
 `~` toggles a panel over everything. It sends the engine's debug commands (force
@@ -1222,12 +1230,15 @@ requirement of the design: cards and the two-colour rogue tokens all use them.
 
 ## Ideas to explore later
 
-- **A lobby before the game.** New game would open the room first, before
-  there is a game in it: players gather there, each picks the rogue they'll
-  play, and the game starts once the team is set, rather than its maker
-  choosing every rogue and the others taking seats afterwards. The room needs a
-  pre-game state for it: the players and their picks, but no setup or command
-  log yet.
+- **A lobby, before a game and between games.** New game would open the room
+  first, before there is a game in it: players gather there, each picks the
+  rogue they'll play, and the game starts once the team is set, rather than
+  its maker choosing every rogue and the others taking seats afterwards. When
+  a game ends, its players would go back to that lobby together, where they
+  pick the next scenario or new rogues and see their progress through the
+  objectives, where today each returns to the title screen alone. The room
+  needs a state with no game in it for this: the players and their picks, but
+  no setup or command log yet.
 
 - **Diegetic controls.** Pass, End turn and Roll are buttons. Each could become
   an object in the game's world instead:

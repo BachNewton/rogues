@@ -285,6 +285,12 @@ designer's confirmation.
   after, and never takes a Patrol Route's set-aside guard. Should it bring its two
   in from outside the deck instead, as Patrol Route does?
 
+**Objectives**
+
+- **A scenario's objectives are public** from its start: every player can read
+  all of them, and what each is worth, at any time. May a scenario have an
+  objective that stays hidden until something in play reveals it?
+
 **Decks and discard piles**
 
 - **Your own deck:** a player may look through the cards left in their own deck

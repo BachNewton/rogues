@@ -1,6 +1,10 @@
-/** The end of a game: who got out, the objectives, and the XP earned. */
+/**
+ * The end of a game: who got out, the objectives, and the XP earned. Its one
+ * action takes this player back to the title screen; the game stays in its room.
+ */
 import { rogueById, rogueName } from "../game/describe.ts";
 import { useGame } from "../game/store.ts";
+import { leaveGame } from "../ui/rooms.ts";
 
 export function GameOver() {
   const state = useGame((s) => s.state);
@@ -27,11 +31,8 @@ export function GameOver() {
         </div>
         <span className="r-menu-title">Total {result.xp} XP</span>
         <div className="r-field">
-          <button type="button" className="r-button" onClick={() => useGame.getState().newGame()}>
-            New game
-          </button>
-          <button type="button" className="r-button" onClick={() => useGame.getState().undo()}>
-            Undo last move
+          <button type="button" className="r-button" onClick={leaveGame}>
+            Title screen
           </button>
         </div>
       </div>
