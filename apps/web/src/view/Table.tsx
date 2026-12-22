@@ -175,7 +175,7 @@ export function readingData(scene: Scene, table: TableSeat[]): Reading | null {
   if (target.kind === "location" && on.how === "menu") {
     const room = state.locations.find((l) => l.cell === target.cell);
     if (!room) return null;
-    const prompt = { ...state.pending, options: [...(scene.others ?? [])] };
+    const prompt = { ...state.pending, options: [...scene.others] };
     const options = cellOptions(state, prompt, target.cell).filter((o) => o.player === seat.who.id);
     return {
       kind: "location",

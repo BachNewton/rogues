@@ -28,6 +28,11 @@ export interface StepShown {
   ms: number;
 }
 
+/** The `n`th step shown, from what the engine logged in it. */
+export function stepShown(n: number, events: GameEvent[]): StepShown {
+  return { n, events, hold: stepHolds(events), ms: stepTime(events) };
+}
+
 /**
  * How long after the screen catches up with the game a press of the control
  * that moves on is still taken as meant for the last step, in milliseconds: a

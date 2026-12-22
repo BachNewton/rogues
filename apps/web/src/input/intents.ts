@@ -279,6 +279,7 @@ export function dispatch(intent: Intent): void {
       online: null,
       held: null,
       previews: () => null,
+      others: [],
     };
     const menu = rogueMenuData(scene, rogue, viewed?.id ?? null);
     const actions = menu ? rogueMenuActions(menu) : [];

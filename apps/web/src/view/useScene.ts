@@ -2,12 +2,13 @@
 import type { Option } from "@rogues/engine";
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
+import type { OnScreen } from "../game/onScreen.ts";
 import { useGame } from "../game/store.ts";
 import { useAttention } from "../net/attention.ts";
 import { useOnline } from "../net/online.ts";
 import { useUi } from "../ui/store.ts";
 import { weighedOption } from "../ui/weighing.ts";
-import type { Scene, ScenePlayer, SceneUi } from "./scene.ts";
+import { type Scene, type ScenePlayer, type SceneUi, sceneOf } from "./scene.ts";
 
 /** The option the player is weighing now: drawn again only when that changes, however the pointer moves. */
 export function useWeighing(scene: Scene): Option | null {
@@ -15,9 +16,19 @@ export function useWeighing(scene: Scene): Option | null {
 }
 
 export function useScene(): Scene {
-  const state = useGame((s) => s.state);
-  const step = useGame((s) => s.step);
-  const lastResult = useGame((s) => s.lastResult);
+  const game = useGame(
+    useShallow(
+      (s): OnScreen => ({
+        state: s.state,
+        step: s.step,
+        lastResult: s.lastResult,
+        seats: s.seats,
+        held: s.held,
+        previews: s.previews,
+        others: s.others,
+      }),
+    ),
+  );
   const ui = useUi(
     useShallow(
       (s): SceneUi => ({
@@ -38,10 +49,7 @@ export function useScene(): Scene {
       }),
     ),
   );
-  const seats = useGame((s) => s.seats);
-  const held = useGame((s) => s.held);
-  const previews = useGame((s) => s.previews);
-  const watching = useAttention((s) => s.others);
+  const attention = useAttention((s) => s.others);
   const reached = useOnline((s) => s.room !== null && s.connection === "online");
   const players = useOnline((s) => s.players);
   const me = useOnline((s) => s.me);
@@ -56,23 +64,5 @@ export function useScene(): Scene {
         : null,
     [reached, players, me],
   );
-  // What a partner is on is about the game as it stands: shown only once the screen has caught up.
-  const attention = step === null ? watching : undefined;
-  return useMemo(() => {
-    // The live game's prompt, for what a partner's menus offer them: the screen's offers only this player's.
-    const pending = step === null ? useGame.getState().game.state.pending : null;
-    const others = (pending?.options ?? []).filter((o) => !seats.includes(o.player));
-    return {
-      state,
-      step,
-      lastResult,
-      ui,
-      seats,
-      online,
-      held,
-      previews,
-      ...(attention ? { attention } : {}),
-      others,
-    };
-  }, [state, step, lastResult, ui, seats, online, held, previews, attention]);
+  return useMemo(() => sceneOf(game, ui, online, attention), [game, ui, online, attention]);
 }
