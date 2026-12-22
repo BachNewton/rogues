@@ -13,7 +13,14 @@
  * which steps the screen shows at all (`playback`), and which of those hold
  * (`stepHolds`), is decided here.
  */
-import type { CellId, Game, GameEvent, GameState } from "@rogues/engine";
+import {
+  type CellId,
+  type Game,
+  type GameEvent,
+  type GameState,
+  heldEnemies,
+  type SkillTest,
+} from "@rogues/engine";
 import { type LastResult, resultIn } from "./lastResult.ts";
 import { type Moment, moments } from "./moments.ts";
 
@@ -23,6 +30,8 @@ export interface StepShown {
   n: number;
   /** What the engine logged in it. */
   events: GameEvent[];
+  /** The roll it comes just ahead of (`PlayedStep.ahead`). */
+  ahead?: SkillTest;
   /** It waits for the player; otherwise it passes after `ms`. */
   hold: boolean;
   ms: number;
@@ -40,6 +49,8 @@ export const PLAYBACK_GUARD_MS = 350;
 export interface PlayedStep {
   state: GameState;
   events: GameEvent[];
+  /** For what a card does as its test is rolled, ahead of the dice (a Spell): the test, still to be rolled. */
+  ahead?: SkillTest;
 }
 
 /**
@@ -47,16 +58,25 @@ export interface PlayedStep {
  * long: the steps worth showing, in order, then the test's result to show with
  * the game as it stands, if one was resolved after them. A roll is a step of
  * its own, before anything it leads to: the dice, their place on the bar and the outcome are
- * seen before what the roll did, and before anyone is asked to answer it.
+ * seen before what the roll did, and before anyone is asked to answer it. What a
+ * Spell does as it is rolled is a step before that, so it is seen to come
+ * whatever the dice say.
  */
 export function playback(
   game: Game,
   from: number,
 ): { steps: PlayedStep[]; lastResult: LastResult | null } {
   const { log, pending } = game.state;
-  const rolls = game.updates
-    .filter(({ event }) => event.type === "rolled")
-    .map(({ event, state }): PlayedStep => ({ state, events: [event] }));
+  const rolls = game.updates.flatMap(({ event, state }, i): PlayedStep[] => {
+    if (event.type !== "rolled") return [];
+    const before = game.updates[i - 1];
+    const events = game.updates.slice(0, i).map((u) => u.event);
+    const ahead = { ...event.test, dice: null };
+    return [
+      ...(before ? [{ state: before.state, events, ahead }] : []),
+      { state, events: [event] },
+    ];
+  });
   const played = moments(game)
     .filter((moment) => isNews(moment, moment.state.log.length === log.length ? pending : null))
     .map(({ state, events }): PlayedStep => ({ state, events }));
@@ -153,6 +173,8 @@ function quiet(e: GameEvent): boolean {
     case "freeMove":
     case "roomReleased":
     case "actionsSpent":
+    case "owed":
+    case "owedDue":
     case "revealResolved":
     case "abilityLost":
     case "objectiveSettled":
@@ -204,6 +226,19 @@ export function stepTime(events: readonly GameEvent[]): number {
     default:
       return 800;
   }
+}
+
+/** How long what comes ahead of a roll stays once its motion has played, as designed: a beat, then the dice. */
+const AHEAD_MS = 700;
+/** How long the enemies' move stays when something held any of them back, as designed: long enough to read what. */
+const HELD_BACK_MS = 3200;
+
+/** Whether a step holds, and how long it stays if it doesn't. */
+export function stepPace({ state, events, ahead }: PlayedStep): Pick<StepShown, "hold" | "ms"> {
+  // The player chose it, and its roll comes next.
+  if (ahead) return { hold: false, ms: AHEAD_MS };
+  const ms = heldEnemies(state, events).length > 0 ? HELD_BACK_MS : stepTime(events);
+  return { hold: stepHolds(events), ms };
 }
 
 /** The room where a step happened, if it happened in one: the room revealed, a roll's room, where an enemy moved to or attacked, where an encounter landed, where a card attached to a room took effect. */

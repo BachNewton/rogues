@@ -46,6 +46,7 @@ export const CLASS_NAMES: Record<CardClass, string> = {
   brute: "Brute",
   burglar: "Burglar",
   grifter: "Grifter",
+  mage: "Mage",
   neutral: "Neutral",
 };
 

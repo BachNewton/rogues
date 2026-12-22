@@ -7,24 +7,38 @@
 import {
   discardPile,
   type GameState,
+  getRogueDef,
   type HeldCosts,
   type RogueId,
+  type RogueState,
   type Uid,
 } from "@rogues/engine";
 
-/** The actions and gear held of a rogue. */
-export interface HeldTally {
-  actions: number;
-  gear: number;
+/** The actions of a rogue's turn: those left, and those held for the action being built up to. */
+export interface TurnActions {
+  left: number;
+  held: number;
+  /** The same of those that only an event can spend, for a rogue who gets them (Whisper); null for any other. */
+  event: { left: number; held: number } | null;
 }
 
 /** What is held of an item in play: the uses it spends, and whether it exhausts. */
 export type HeldItem = Pick<HeldCosts["items"][number], "uses" | "exhausts">;
 
-export function heldOf(held: HeldCosts | null, rogue: RogueId): HeldTally {
-  return held?.rogue === rogue
-    ? { actions: held.actions, gear: held.gear }
-    : { actions: 0, gear: 0 };
+export function turnActions(rogue: RogueState, held: HeldCosts | null): TurnActions {
+  const own = held?.rogue === rogue.id ? held : null;
+  return {
+    left: rogue.actionsLeft,
+    held: own?.actions ?? 0,
+    event: getRogueDef(rogue.defId).eventActions
+      ? { left: rogue.eventActionsLeft, held: own?.eventActions ?? 0 }
+      : null,
+  };
+}
+
+/** The gear held of a rogue. */
+export function heldGear(held: HeldCosts | null, rogue: RogueId): number {
+  return held?.rogue === rogue ? held.gear : 0;
 }
 
 /** What is held of an item in play; null for one the action doesn't use. */

@@ -500,6 +500,9 @@ export function BandView({
   );
 }
 
+/** No action left, nor any held. */
+const NONE = { left: 0, held: 0 };
+
 /**
  * The rogue's plate, between their cards in play and their hand: their name,
  * health, gear, a pip per action (lit while they act) and their status marks.
@@ -518,7 +521,7 @@ function PlateView({ m, anchored }: { m: PartyMember; anchored: boolean }) {
       data-low={m.health <= LOW_HEALTH}
       data-acting={acting}
       aria-label={`${m.name}: ${m.health} of ${m.maxHealth} health, ${gearWords(m)}${
-        acting ? `, ${actionWords(m)}` : ""
+        acting ? `, ${actionWords(m.actions)}` : ""
       }`}
     >
       <span className="r-plate-name">{m.name}</span>
@@ -536,13 +539,12 @@ function PlateView({ m, anchored }: { m: PartyMember; anchored: boolean }) {
       </span>
       <span className="r-plate-gear" data-motion={motion(anchor.gear(m.id))}>
         <Glyph name="gear" />
-        <GearCount gear={m.gear} held={m.held.gear} />
+        <GearCount gear={m.gear} held={m.heldGear} />
       </span>
       <span className="r-plate-pips" data-motion={motion(anchor.actions(m.id))}>
         <ActionPips
           className="r-plate-pip"
-          left={acting ? m.actionsLeft : 0}
-          held={m.held.actions}
+          actions={acting ? m.actions : { ...m.actions, left: 0, event: m.actions.event && NONE }}
         />
       </span>
       <span className="r-plate-marks">

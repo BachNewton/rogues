@@ -16,7 +16,7 @@ import {
   type TurnState,
   turnState,
 } from "@rogues/engine";
-import { type HeldTally, heldOf, heldWords, markAt } from "../game/held.ts";
+import { heldGear, heldWords, markAt, type TurnActions, turnActions } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
@@ -37,13 +37,13 @@ export interface PartyMember extends RogueBadge {
   health: number;
   maxHealth: number;
   gear: number;
-  /** What is held of their gear and actions, on top of what is left (`heldCosts`). */
-  held: HeldTally;
+  /** What is held of their gear, on top of what is left (`heldCosts`). */
+  heldGear: number;
   hidden: boolean;
   /** The injuries in front of this rogue: each card's uid and name. */
   injuries: { uid: number; name: string }[];
   withBarlo: boolean;
-  /** What is true of them for now: a free move waiting, something keeping them in their room. */
+  /** What is true of them for now: a free move waiting, something keeping them in their room, a test their turn ends with. */
   notes: RogueNote[];
   turn: TurnState;
   /**
@@ -51,7 +51,7 @@ export interface PartyMember extends RogueBadge {
    * choosing cards to replace, or has settled theirs. Null at any other time.
    */
   opening: "choosing" | "ready" | null;
-  actionsLeft: number;
+  actions: TurnActions;
   /** This rogue's hand and cards in play are on screen. */
   viewing: boolean;
   /** A hand-over just brought this rogue on screen: their frame says so for a moment. */
@@ -103,7 +103,7 @@ export function partyData(scene: Scene, viewed: RogueId | null): PartyMember[] {
     health: r.health,
     maxHealth: r.maxHealth,
     gear: r.gear,
-    held: heldOf(scene.held, r.id),
+    heldGear: heldGear(scene.held, r.id),
     hidden: r.hidden,
     injuries: injuriesOf(state, r.id).map((c) => {
       const card = state.cards[c.uid];
@@ -113,7 +113,7 @@ export function partyData(scene: Scene, viewed: RogueId | null): PartyMember[] {
     notes: r.status === "active" ? rogueNotes(state, r.id) : [],
     turn: turnState(state, r.id),
     opening: settled === null ? null : settled.has(r.id) ? "ready" : "choosing",
-    actionsLeft: r.actionsLeft,
+    actions: turnActions(r, scene.held),
     viewing: r.id === viewed,
     arriving: scene.ui.handOver?.to === r.id,
     ...seatOf(scene, r.id),
@@ -129,28 +129,35 @@ export function partyData(scene: Scene, viewed: RogueId | null): PartyMember[] {
 }
 
 /** A rogue's gear in words, with what of it is held: "5 gear, 2 held". */
-export function gearWords(m: Pick<PartyMember, "gear" | "held">): string {
-  return `${m.gear + m.held.gear} gear${heldWords(m.held.gear)}`;
+export function gearWords(m: Pick<PartyMember, "gear" | "heldGear">): string {
+  return `${m.gear + m.heldGear} gear${heldWords(m.heldGear)}`;
 }
 
-/** The acting rogue's actions in words, with what of them is held: "4 of 4 actions left, 1 held". */
-export function actionWords(m: Pick<PartyMember, "actionsLeft" | "held">): string {
-  return `${m.actionsLeft + m.held.actions} of ${ACTIONS} actions left${heldWords(m.held.actions)}`;
+/** The acting rogue's actions in words, with what of them is held: "4 of 4 actions left, 1 held", "4 of 4 actions left, and 1 for an event". */
+export function actionWords({ left, held, event }: TurnActions): string {
+  const own = `${left + held} of ${ACTIONS} actions left${heldWords(held)}`;
+  if (!event) return own;
+  const forEvent = event.left + event.held;
+  return `${own}, and ${forEvent || "none"} for an event${heldWords(event.held)}`;
 }
 
-/** The pips of a turn's actions: each one left, held for the action being built up to, or spent. */
-export function ActionPips({
-  className,
-  left,
-  held,
-}: {
-  className: string;
-  left: number;
-  held: number;
-}) {
-  return Array.from({ length: ACTIONS }, (_, n) => n).map((i) => (
-    <span key={i} className={className} data-on={markAt(i, left, held)} />
-  ));
+/**
+ * The pips of a turn's actions: each one left, held for the action being built
+ * up to, or spent. One that only an event can spend comes last, a diamond
+ * where the rest are round.
+ */
+export function ActionPips({ className, actions }: { className: string; actions: TurnActions }) {
+  const { left, held, event } = actions;
+  return (
+    <>
+      {Array.from({ length: ACTIONS }, (_, n) => n).map((i) => (
+        <span key={i} className={className} data-on={markAt(i, left, held)} />
+      ))}
+      {event && (
+        <span className={className} data-for="event" data-on={markAt(0, event.left, event.held)} />
+      )}
+    </>
+  );
 }
 
 /** A rogue's gear: what they have, and how much of it is held for the action being built up to. */
@@ -171,7 +178,7 @@ function describe(m: PartyMember): string {
   else {
     if (m.opening) bits.push(OPENING[m.opening].said);
     else if (m.turn === "offered" || m.turn === "acting") {
-      bits.push(`acting, ${actionWords(m)}`);
+      bits.push(`acting, ${actionWords(m.actions)}`);
     } else if (m.turn === "held") bits.push(HELD.said);
     else bits.push(m.turn === "done" ? "turn done" : "waiting");
     bits.push(`${m.health} of ${m.maxHealth} health`, gearWords(m));
@@ -191,7 +198,7 @@ export function VitalsView({
   m,
   who,
 }: {
-  m: Pick<PartyMember, "health" | "maxHealth" | "gear" | "held">;
+  m: Pick<PartyMember, "health" | "maxHealth" | "gear" | "heldGear">;
   /** Whose they are, on their frame: what changes them moves to them (`game/motions.ts`). */
   who?: RogueId;
 }) {
@@ -213,7 +220,7 @@ export function VitalsView({
       </span>
       <span className="r-frame-gear" data-motion={who && anchor.gear(who)}>
         <Glyph name="gear" />
-        <GearCount gear={m.gear} held={m.held.gear} />
+        <GearCount gear={m.gear} held={m.heldGear} />
       </span>
     </>
   );
@@ -232,7 +239,7 @@ const HELD = {
 
 /** Where a rogue's turn stands, in words, for their card: what their frame's pips, hourglass and tick mean. Null once they're out of the game. */
 export function turnWords(
-  m: Pick<PartyMember, "turn" | "opening" | "actionsLeft" | "held">,
+  m: Pick<PartyMember, "turn" | "opening" | "actions">,
 ): { glyph: GlyphName; text: string } | null {
   if (m.turn === "out") return null;
   if (m.opening) {
@@ -242,7 +249,7 @@ export function turnWords(
   switch (m.turn) {
     case "offered":
     case "acting":
-      return { glyph: "round", text: `Acting: ${actionWords(m)}` };
+      return { glyph: "round", text: `Acting: ${actionWords(m.actions)}` };
     case "held":
       return { glyph: "held", text: HELD.label };
     case "done":
@@ -258,7 +265,7 @@ const OPEN_SEAT = "no player: nobody can act for them until someone takes this s
 /**
  * A status mark: its icon. One that is a card (an injury, Barlo) shows that
  * card when hovered; one that isn't (hidden, a free move, being kept in their
- * room) is on the rogue's own card.
+ * room, a test their turn ends with) is on the rogue's own card.
  */
 export function Mark({
   glyph,
@@ -289,6 +296,7 @@ export function Mark({
 export const NOTE_GLYPH: Record<RogueNote["kind"], GlyphName> = {
   freeMove: "move",
   kept: "kept",
+  owed: "owed",
 };
 
 /** A rogue's status marks, as their frame and their plate show them. */
@@ -300,7 +308,7 @@ export function Marks({
   return (
     <>
       {m.notes.map((n) => (
-        <Mark key={n.kind} glyph={NOTE_GLYPH[n.kind]} kind={n.kind} label={n.text} />
+        <Mark key={n.text} glyph={NOTE_GLYPH[n.kind]} kind={n.kind} label={n.text} />
       ))}
       {m.hidden && <Mark glyph="hidden" kind="hidden" label="Hidden" />}
       {m.injuries.map((injury) => (
@@ -393,7 +401,7 @@ export function FrameView({
           )}
           {(m.turn === "offered" || m.turn === "acting") && (
             <span className="r-frame-pips" data-motion={anchor.actions(m.id)}>
-              <ActionPips className="r-frame-pip" left={m.actionsLeft} held={m.held.actions} />
+              <ActionPips className="r-frame-pip" actions={m.actions} />
             </span>
           )}
           {m.turn === "held" && (

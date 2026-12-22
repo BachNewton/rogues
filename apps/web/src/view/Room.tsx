@@ -24,7 +24,7 @@ import {
 } from "@rogues/engine";
 import { attackOn } from "../game/attack.ts";
 import { location, shownSide } from "../game/describe.ts";
-import { heldOf } from "../game/held.ts";
+import { type TurnActions, turnActions } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { oddsOf } from "../game/odds.ts";
 import { cellOptions } from "../game/options.ts";
@@ -67,8 +67,8 @@ export interface RoomPiece {
   struck: boolean;
   health: number;
   maxHealth: number;
-  /** The acting rogue's actions: left, and held for the action being built up to; null for anyone not acting. */
-  actions: { left: number; held: number } | null;
+  /** The acting rogue's actions; null for anyone not acting. */
+  actions: TurnActions | null;
   /** A rogue's injuries in play, each card's uid and card. */
   injuries: { uid: number; defId: string }[];
   /** An enemy sees a rogue in its room: it will attack them in the threat phase. */
@@ -216,10 +216,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         struck: attack?.rogue === r.id,
         health: r.health,
         maxHealth: r.maxHealth,
-        actions:
-          turn === "acting" || turn === "offered"
-            ? { left: r.actionsLeft, held: heldOf(scene.held, r.id).actions }
-            : null,
+        actions: turn === "acting" || turn === "offered" ? turnActions(r, scene.held) : null,
         injuries: injuriesOf(state, r.id).map((c) => ({
           uid: c.uid,
           defId: state.cards[c.uid]?.defId ?? "",
@@ -486,9 +483,9 @@ export function Room({
             <span className="r-room-attachments">
               {room.notes.map((n) => (
                 <span
-                  key={n.card}
+                  key={n.name}
                   className="r-room-kept"
-                  data-details={detailsKey.kept(room.cell, n.card)}
+                  data-details={detailsKey.kept(room.cell, n.by)}
                 >
                   <Glyph name="kept" />
                 </span>

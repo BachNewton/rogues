@@ -42,7 +42,7 @@ import { mayBackOut } from "./held.ts";
 import type { LastResult } from "./lastResult.ts";
 import { type Plan, plan, planBack, planMs } from "./motions.ts";
 import { offeredTo } from "./options.ts";
-import { playback, type StepShown, stepHolds, stepIsFor, stepTime } from "./steps.ts";
+import { playback, type StepShown, stepIsFor, stepPace } from "./steps.ts";
 
 export interface GameStore {
   game: Game;
@@ -295,9 +295,10 @@ function sharedCommands(a: Game, b: Game): number {
 function showPlayed(game: Game, from: number): void {
   const seats = link.seats(game.state);
   const { steps: played, lastResult } = playback(game, from);
-  const steps = played.flatMap(({ state, events }): Shown[] => {
-    if (!stepIsFor(events, seats)) return [];
-    const step = { n: ++stepsShown, events, hold: stepHolds(events), ms: stepTime(events) };
+  const steps = played.flatMap((each): Shown[] => {
+    const { state, ...shown } = each;
+    if (!stepIsFor(shown.events, seats)) return [];
+    const step = { n: ++stepsShown, ...shown, ...stepPace(each) };
     return [{ state, step, lastResult: null, cut: false }];
   });
   const head = queue[0];

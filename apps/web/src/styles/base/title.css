@@ -136,7 +136,7 @@
   padding: 6px 0 8px;
 }
 /*
- * Choosing the team: a tile per rogue, side by side (two by two in a narrower
+ * Choosing the team: a tile per rogue, three to a row (two in a narrower
  * window, one above another on a phone), then Start at the bottom right. The
  * tiles scroll when the window is too short for them.
  */
@@ -148,11 +148,11 @@
 .r-team-rogues {
   padding: 12px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
-/* Four side by side need about 920px; under that, two by two, never three and one. */
-@media (max-width: 920px) {
+/* Three side by side need about 760px. */
+@media (max-width: 760px) {
   .r-team-rogues {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

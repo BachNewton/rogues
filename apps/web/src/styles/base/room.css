@@ -471,6 +471,12 @@
   box-sizing: border-box;
   border-radius: 50%;
 }
+/* The action only an event can spend, as on the plate. */
+.r-piece-action[data-for="event"] {
+  margin-left: 1px;
+  border-radius: 0;
+  rotate: 45deg;
+}
 
 /*
  * A mark on a token's corner: an injury or an attack to come at the top right,

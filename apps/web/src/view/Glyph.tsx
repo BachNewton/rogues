@@ -71,6 +71,17 @@ const PATHS = {
       <path d="M12 7.4V21M7.5 11h9M3.5 13.5c.4 4.4 3.8 7.5 8.5 7.5s8.100-3.1 8.5-7.5" {...STROKE} />
     </>
   ),
+  /** A card played that has more to do as its rogue's turn ends: a card, and a clock on its corner. */
+  owed: (
+    <>
+      <path
+        d="M8.5 20H6a1.5 1.5 0 0 1-1.5-1.5v-14A1.5 1.5 0 0 1 6 3h8.5A1.5 1.5 0 0 1 16 4.5V7"
+        {...STROKE}
+      />
+      <circle cx="15.5" cy="15.5" r="5.5" {...STROKE} />
+      <path d="M15.5 12.5v3.200l2 1.400" {...STROKE} />
+    </>
+  ),
   /** Where something goes: an arrow, pointing right until turned. */
   toward: <path d="M4 12h14.5M12.5 5.5 19 12l-6.5 6.5" {...STROKE} strokeWidth={3} />,
   /** A skill test or its roll: a die. */

@@ -330,6 +330,12 @@ button.r-round {
   border-color: var(--r-fg);
   background: var(--r-pip-held);
 }
+/* The action only an event can spend, as on the plate. */
+.r-frame-pip[data-for="event"] {
+  margin-left: 2px;
+  border-radius: 1px;
+  rotate: 45deg;
+}
 
 /*
  * The threat phase's step takes the room that's left: the Alarm and a count of

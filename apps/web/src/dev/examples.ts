@@ -23,7 +23,7 @@ import {
 } from "@rogues/engine";
 import type { LastResult } from "../game/lastResult.ts";
 import { offeredTo } from "../game/options.ts";
-import { playback, type StepKind, stepHolds, stepKind, stepTime } from "../game/steps.ts";
+import { playback, type StepKind, stepKind, stepPace } from "../game/steps.ts";
 import { dropZonesFor } from "../ui/menuModel.ts";
 import type { DropZone, UiStore } from "../ui/store.ts";
 import { weighedOption } from "../ui/weighing.ts";
@@ -114,7 +114,7 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
   const { attention } = example;
   const on = typeof attention === "function" ? attention(state) : attention;
   const step = shown
-    ? { n: 1, events: shown.events, hold: stepHolds(shown.events), ms: stepTime(shown.events) }
+    ? { n: 1, events: shown.events, ...(shown.ahead && { ahead: shown.ahead }), ...stepPace(shown) }
     : null;
   const offered = offeredTo(state, seats);
   const shownUi = { ...RESTING_UI, ...ui };
@@ -2799,7 +2799,7 @@ const DETAILS: Example[] = [
     about: "The mark on a room pieces can't leave: the card that keeps them, and whom",
     setup: quiet({ rogues: ["lydia", "spider"] }),
     steps: LURED,
-    details: (state) => detailsKey.kept("B1", state.holds[0]?.card ?? -1),
+    details: (state) => detailsKey.kept("B1", { card: state.holds[0]?.card ?? -1 }),
   },
   {
     name: "card-keywords",

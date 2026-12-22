@@ -3,7 +3,7 @@
  * location's front and back are separate ids, each with its own art). Art is
  * presentation, so it lives in the client rather than in the engine's content.
  * A card's art is the icon named after its id in `assets/card-icons/`
- * (game-icons.net); a location's is the engraving named after its id in
+ * (game-icons.net, or drawn for the game); a location's is the engraving named after its id in
  * `assets/location-art/`. Both are credited in `credits.ts`, and `sources.txt`
  * beside each set names every file's source.
  */

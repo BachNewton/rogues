@@ -120,16 +120,12 @@ export function Piece({
           max={p.maxHealth}
           low={p.kind === "rogue" && p.health <= LOW_HEALTH}
         />
-        {p.actions !== null && (
+        {p.actions && (
           <span
             className="r-piece-actions"
             data-motion={p.rogue === null ? undefined : anchor.actions(p.rogue)}
           >
-            <ActionPips
-              className="r-piece-action"
-              left={p.actions?.left ?? 0}
-              held={p.actions?.held ?? 0}
-            />
+            <ActionPips className="r-piece-action" actions={p.actions} />
           </span>
         )}
         {injury && (

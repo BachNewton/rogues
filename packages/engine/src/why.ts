@@ -197,12 +197,8 @@ function turnNote(state: GameState, rogue: RogueState): string | null {
 
 /** A test before its roll: what a success does; for one with a price, what comes whatever the dice say, and what a failure costs. */
 function stakes(state: GameState, test: SkillTest): string | null {
+  if (test.price) return priceNote(state, [test]);
   const rogue = getRogue(state, test.rogue);
-  if (test.price) {
-    const { effect, cost } = test.price;
-    const sure = effect ? `As ${nameOf(rogue)} rolls, ${effect}. ` : "";
-    return `${sure}On a failure, ${cost}.`;
-  }
   switch (test.kind) {
     case "pickLock": {
       if (!test.cell) return null;
@@ -266,6 +262,22 @@ export function promptNote(state: GameState): string | null {
     default:
       return null;
   }
+}
+
+/**
+ * What is at stake in tests with a price: what comes as the rogue rolls,
+ * whatever the dice say, and what a failure costs. For the answers of a choice
+ * that do different things, only what they share. Null for any other tests.
+ */
+export function priceNote(state: GameState, tests: readonly SkillTest[]): string | null {
+  const [first] = tests;
+  if (!first?.price) return null;
+  const { effect, cost } = first.price;
+  if (tests.some((t) => t.price?.cost !== cost)) return null;
+  const failure = `On a failure, ${cost}.`;
+  return effect !== null && tests.every((t) => t.price?.effect === effect)
+    ? `As ${nameOf(getRogue(state, first.rogue))} rolls, ${effect}. ${failure}`
+    : failure;
 }
 
 /**

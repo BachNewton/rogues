@@ -18,7 +18,7 @@ export {
   onRevealText,
 } from "./content/registry.ts";
 export type * from "./defs.ts";
-export { SCRAP_GEAR } from "./engine/actions.ts";
+export { actionsLeftText, SCRAP_GEAR } from "./engine/actions.ts";
 export type { DebugChange } from "./engine/debug.ts";
 export { missionScore } from "./engine/objectives.ts";
 export type { GameSetup } from "./engine/setup.ts";
@@ -84,6 +84,7 @@ export { HIDDEN_CARD, seesMove, seesZone, viewFor } from "./view.ts";
 export {
   cantMoveTo,
   enemyNote,
+  priceNote,
   promptNote,
   type RogueNote,
   type RoomNote,

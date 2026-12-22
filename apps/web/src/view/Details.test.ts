@@ -75,7 +75,7 @@ describe("what is true for now", () => {
     const scene = sceneOf("room-kept");
     const [note] = roomData(scene, "B1").notes;
     expect(roomData(scene, "B2").notes).toEqual([]);
-    expect(detailsData(scene, detailsKey.kept("B1", note?.card ?? -1))).toMatchObject({
+    expect(detailsData(scene, detailsKey.kept("B1", note?.by ?? { card: -1 }))).toMatchObject({
       kind: "card",
       defId: "lure",
       note: "Lydia and enemies can't leave this room until the round ends.",

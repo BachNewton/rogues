@@ -268,7 +268,7 @@ const SPEND = "spend";
 /** Where what is held shows, besides the cards played: the rogue's pips, their gear, the items used. */
 function tallies(held: HeldCosts, spent: boolean): Motion[] {
   return [
-    ...(held.actions > 0 ? [anchor.actions(held.rogue)] : []),
+    ...(held.actions + held.eventActions > 0 ? [anchor.actions(held.rogue)] : []),
     ...(held.gear > 0 ? [anchor.gear(held.rogue)] : []),
     ...held.items.map((item) => anchor.uses(item.card)),
   ].map((what) => ({ kind: "tally", what, spent }));
