@@ -22,7 +22,7 @@ export interface TeamChoice {
 export function teamChoice(id: RogueId): TeamChoice {
   const def = getRogueDef(id);
   return {
-    badge: { id: def.id, name: def.name, classes: def.classes },
+    badge: { id: def.id, defId: def.id, name: def.name, classes: def.classes },
     title: def.title,
     classes: def.classes,
     stats: def.stats,

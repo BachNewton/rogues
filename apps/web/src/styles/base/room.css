@@ -66,20 +66,25 @@
 .r-room[data-target-focused="true"] {
   outline-width: 5px;
 }
-.r-token[data-target="true"] {
+/* A piece a choice picks: one ring round the whole of it, its marks, plate and actions included. */
+.r-piece[data-target="true"] {
   cursor: pointer;
-  outline: 3px solid var(--r-focus);
-  outline-offset: 1px;
 }
-.r-token[data-target-focused="true"] {
-  outline-width: 5px;
+.r-piece[data-target="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 12px;
+  pointer-events: none;
+}
+.r-piece[data-target="true"][data-acting="true"]::after {
+  top: -18px;
 }
 /*
  * The attack on screen: the enemy attacking stands out above the rest for as
  * long as its attack is shown, and the rogue it attacks is marked too.
  */
-.r-token[data-attacking="true"] {
-  position: relative;
+.r-piece[data-attacking="true"] {
   z-index: 2;
   scale: 1.15;
 }
@@ -153,15 +158,25 @@
   box-shadow: var(--r-room-shadows);
 }
 
-/* The name, with any attached card's icon beside it. */
-.r-room-head {
+/*
+ * The room's top: its name, rules and own actions at the left; its Defense and
+ * locks in the top-right corner, where they read with the whole map on screen.
+ */
+.r-room-top {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: 10px;
 }
-.r-room-name {
+.r-room-head {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.r-room-name {
+  max-width: 100%;
   font-family: var(--r-font-heading);
   font-size: 19px;
   line-height: 21px;
@@ -170,28 +185,24 @@
 .r-room[data-shown="down"] .r-room-name {
   color: var(--r-room-down-ink);
 }
-.r-room-attachment {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  margin: -2px -2px 0 0;
-  background: var(--r-room-shadows-ink);
-  mask-position: center;
-  mask-size: contain;
-  mask-repeat: no-repeat;
-}
 
-/* Locks: a padlock carrying the Defense, the number to beat to pick each lock, then a mark per lock. Unlocked: a dimmed shield with the Defense. */
+/*
+ * Locks: a padlock carrying the Defense, the number to beat to pick each lock,
+ * fixed in the corner, and a mark per lock growing to its left, six to a row,
+ * the rows centred on the padlock. Unlocked: a dimmed shield with the Defense.
+ */
 .r-room-locks {
+  position: relative;
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 .r-lock-badge {
   position: relative;
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   color: var(--r-lock-badge);
 }
 .r-lock-badge .r-glyph {
@@ -202,10 +213,10 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: 13px;
-  font-size: 11px;
+  top: 15px;
+  font-size: 12px;
   font-weight: 700;
-  line-height: 13px;
+  line-height: 14px;
   text-align: center;
   text-shadow: none;
   color: var(--r-lock-badge-ink);
@@ -215,23 +226,25 @@
   opacity: var(--r-room-unlocked-opacity);
 }
 .r-room-locks[data-locked="false"] .r-lock-badge-n {
-  top: 7px;
+  top: 8px;
 }
 .r-locks {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(6, auto);
   gap: 3px;
+  /* Filled from the padlock outwards. */
+  direction: rtl;
   /* Remounted when the count changes, so a lock removed or added shows in place. */
   animation: r-pop calc(450 * var(--r-ms)) ease-out;
 }
 .r-locks-more {
-  margin-left: 2px;
-  font-size: 12px;
+  grid-column: 1 / -1;
+  font-size: 10px;
   line-height: 10px;
+  text-align: right;
   color: var(--r-room-muted);
 }
 .r-lock {
-  flex: none;
   width: 9px;
   height: 11px;
   border: 1.5px solid var(--r-lock);
@@ -239,14 +252,32 @@
   box-sizing: border-box;
 }
 
+/* A card attached here (Grasping Shadows): its icon in a column under the padlock, one per copy. */
+.r-room-attachments {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.r-room-attachment {
+  width: 22px;
+  height: 22px;
+  background: var(--r-room-shadows-ink);
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+
 /* The rules as printed and the room's own actions: small print, readable as you zoom in. */
 .r-room-rules {
-  font-size: 7.5px;
-  line-height: 1.25;
+  max-width: 230px;
+  font-size: 6.5px;
+  line-height: 1.3;
   color: var(--r-room-muted);
 }
 .r-room-action {
-  align-self: flex-start;
   max-width: 100%;
   box-sizing: border-box;
   padding: 3px 7px;
@@ -275,15 +306,15 @@
   bottom: 54px;
   font-size: 24px;
 }
-.r-token > .r-odds-mark {
+.r-piece > .r-odds-mark {
   position: absolute;
   left: 50%;
-  bottom: calc(100% + 7px);
+  bottom: calc(100% + 12px);
   translate: -50% 0;
   padding: 1px 3px;
   font-size: 14px;
 }
-.r-token > .r-odds-mark > .r-glyph {
+.r-piece > .r-odds-mark > .r-glyph {
   display: none;
 }
 .r-room-action > .r-odds-mark {
@@ -291,34 +322,22 @@
   font-size: 9px;
 }
 
+/* A token: a rogue's disc or an enemy's square. The standalone one marks an attack out of view (map.css). */
 .r-token {
+  position: relative;
   width: 28px;
   height: 28px;
   box-sizing: border-box;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   font-size: 13px;
   border: 1px solid var(--r-fg);
 }
-.r-token[data-kind="rogue"] {
-  border-radius: 50%;
-  background: linear-gradient(90deg, var(--r-k1) 50%, var(--r-k2) 50%);
-  color: #fff;
-  text-shadow:
-    0 0 2px #000,
-    0 0 2px #000;
-}
-.r-token[data-kind="rogue"][data-hidden="true"] {
-  opacity: 0.45;
-  border-style: dashed;
-}
 .r-token[data-kind="enemy"] {
   background: var(--r-enemy-bg);
   color: var(--r-enemy-fg);
-}
-.r-token[data-unique="true"] {
-  border-color: var(--r-enemy-unique);
 }
 /* An enemy shows its card's icon. */
 .r-token-icon {
@@ -329,63 +348,239 @@
   mask-size: contain;
   mask-repeat: no-repeat;
 }
-/* How many identical enemies one token stands for. */
-.r-token-count {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  min-width: 15px;
-  height: 15px;
-  box-sizing: border-box;
-  padding: 0 3px;
-  border-radius: 8px;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 15px;
-  text-align: center;
-  text-shadow: none;
-  color: var(--r-bg);
-  background: var(--r-fg);
-}
 
 /*
- * The pieces: a token of one size each while they fit in the row. Past that,
- * identical enemies share a token (in Room.tsx), then every token shrinks
- * together, then they overlap, as cards in hand do.
+ * The pieces along the room's foot: rogues in from the left, enemies in from
+ * the right, open floor between. Each stands in a slot that shrinks when the
+ * row is full, so a crowded room spreads them evenly and they touch.
  */
 .r-room-pieces {
   margin-top: auto;
-  padding-top: 5px;
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  align-items: center;
-}
-.r-room-pieces > .r-token {
-  position: relative;
-  flex: none;
-  width: 32px;
-  height: 32px;
-  font-size: 15px;
-}
-.r-room-pieces > .r-token:hover {
-  z-index: 1;
-}
-.r-room-pieces[data-crowd="many"] > .r-token,
-.r-room-pieces[data-crowd="packed"] > .r-token {
-  width: 28px;
-  height: 28px;
-  font-size: 13px;
+  align-items: flex-end;
+  /* Room above for the acting rogue's actions and the marks. */
+  padding-top: 14px;
+  --r-slot: 46px;
 }
 .r-room-pieces[data-crowd="many"],
 .r-room-pieces[data-crowd="packed"] {
-  gap: 3px;
+  --r-slot: 40px;
+}
+.r-room-floor {
+  flex: 1 1 0;
+}
+.r-piece-slot {
+  flex: 0 1 var(--r-slot);
+  min-width: 0;
+  display: flex;
+}
+.r-piece-slot[data-kind="enemy"] {
+  justify-content: flex-end;
+}
+.r-room-pieces[data-crowd="packed"] > .r-piece-slot {
+  flex-basis: 32px;
+}
+.r-room-pieces[data-crowd="packed"] > .r-room-floor {
+  display: none;
 }
 .r-room-pieces[data-crowd="packed"] {
-  flex-wrap: nowrap;
+  justify-content: space-between;
 }
-.r-room-pieces[data-crowd="packed"] > .r-token + .r-token {
-  margin-left: -10px;
+.r-room-pieces[data-crowd="packed"] > .r-piece-slot[data-kind="enemy"] {
+  justify-content: flex-start;
+}
+
+/* A piece: its token over its health plate, with its marks on and around the token. */
+.r-piece {
+  position: relative;
+  flex: none;
+  width: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  border-radius: 9px;
+}
+.r-piece:hover {
+  z-index: 1;
+}
+.r-piece > .r-token {
+  width: 32px;
+  height: 32px;
+  font-size: 17px;
+}
+.r-piece > .r-token[data-kind="enemy"] {
+  width: 30px;
+  height: 30px;
+}
+.r-token-initial {
+  line-height: 1;
+}
+
+/* A mark's glyph or card icon (below). */
+.r-piece > .r-piece-mark > .r-glyph,
+.r-piece-mark-icon {
+  width: 9px;
+  height: 9px;
+}
+
+/* A rogue's token: their initial on a disc of their own colour. */
+.r-piece > .r-token[data-kind="rogue"] {
+  border-radius: 50%;
+}
+/* Hidden: the disc empties, its rim dashed in their colour, the initial in it under a struck eye. */
+.r-piece > .r-token[data-hidden="true"] {
+  gap: 0;
+}
+.r-piece > .r-token[data-hidden="true"] > .r-glyph {
+  width: 12px;
+  height: 12px;
+  margin-top: -2px;
+}
+.r-piece > .r-token[data-hidden="true"] > .r-token-initial {
+  font-size: 12px;
+}
+
+/* The health plate: a pip per point; past eight, two rows of half each. */
+.r-piece-plate {
+  box-sizing: border-box;
+  width: 32px;
+  display: grid;
+  grid-template-columns: repeat(var(--per), minmax(0, 1fr));
+  gap: 1px;
+  padding: 2px;
+  border-radius: 3px;
+}
+.r-piece-pip {
+  height: 3px;
+  border-radius: 1px;
+}
+
+/* The acting rogue's actions left, above their token. */
+.r-piece-actions {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: 2px;
+  padding: 2px 3px;
+  border-radius: 4px;
+}
+.r-piece-action {
+  width: 4px;
+  height: 4px;
+  box-sizing: border-box;
+  border-radius: 50%;
+}
+
+/*
+ * A mark on a token's corner: an injury or an attack to come at the top right,
+ * a move to come at the top left.
+ */
+.r-piece-mark {
+  position: absolute;
+  top: -5px;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.r-piece-mark[data-mark="injury"],
+.r-piece-mark[data-mark="attack"] {
+  right: -5px;
+}
+.r-piece-mark[data-mark="move"] {
+  left: -5px;
+}
+.r-piece-mark-icon {
+  background: currentColor;
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+.r-piece-mark-n {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  min-width: 9px;
+  height: 9px;
+  border-radius: 5px;
+  font-size: 7px;
+  font-weight: 700;
+  line-height: 9px;
+  text-align: center;
+}
+
+/* Where an enemy moves: an arrow on the side of its token it leaves by. */
+.r-piece-arrow {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.r-piece-arrow[data-side="right"] {
+  left: calc(100% + 2px);
+  top: 11px;
+}
+.r-piece-arrow[data-side="left"] {
+  right: calc(100% + 2px);
+  top: 11px;
+  rotate: 180deg;
+}
+.r-piece-arrow[data-side="up"] {
+  bottom: calc(100% + 3px);
+  left: 12px;
+  rotate: -90deg;
+}
+.r-piece-arrow[data-side="down"] {
+  top: calc(100% + 2px);
+  left: 12px;
+  rotate: 90deg;
+}
+
+/* A rogue the enemy is fooled into ignoring: their colour and initial, struck through, inside its bottom-left corner. */
+.r-piece-ignores {
+  position: absolute;
+  left: 1px;
+  bottom: calc(1px + var(--i) * 10px);
+  width: 13px;
+  height: 13px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 8px;
+  line-height: 1;
+}
+.r-piece-ignores::after {
+  content: "";
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  top: 50%;
+  height: 1.5px;
+  margin-top: -0.75px;
+  rotate: -45deg;
+}
+
+/* How many identical enemies one token stands for: at its bottom-right corner. */
+.r-piece-count {
+  position: absolute;
+  top: 20px;
+  right: -6px;
+  min-width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  padding: 0 3px;
+  border-radius: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  text-shadow: none;
 }
 
 /*
