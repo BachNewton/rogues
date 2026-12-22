@@ -184,7 +184,9 @@ front.
   its roll), `choice` (a card or rule needs an answer) and `mulligan` (the
   opening hands). A choice's answers name the map cell, enemy, rogue or card
   each one picks, when it picks one, so the UI can offer the answer on that
-  thing.
+  thing. A choice with one answer is asked like any other (`choose` in
+  `engine/prompt.ts`), so the same action always takes the same commands; a rule
+  with no answers to offer asks nothing.
 - **An answer can carry cards.** An option with `pick` is answered with any
   number of the cards it lists, none included, as one command (`cards` in the
   command; the rule receives them as `picked`). The driver refuses a card the
@@ -232,16 +234,36 @@ front.
   cards of their opening hand, after Refresh, after
   the end of the player phase, after each enemy's move and each attack (or
   once for a step in which nothing moves or attacks), after the Alarm rises,
+  after a room's On Reveal that did something (`moveRogue`: it logged
+  something; the step begins with the move),
   and after each encounter card is resolved (`encounterResolved` names the
   card). The state is whole at a beat, and `from` is where the step began in
   the log, which may be before a prompt it asked on the way (a window on an
   attack, an encounter's test): what the step did is everything logged from
-  there. A beat changes nothing, not the state, the log or the RNG, so a game
+  there. Steps never overlap: none begins before the last beat. A test's result
+  is a step too, from `testStarted` to what the roll did, unless the tester's
+  own turn is what comes next. The driver marks it just before it puts any
+  other prompt to a player, the one place every prompt passes through, and
+  `playTurn` marks it with `resultBeat(state)` where a turn can end with no
+  prompt after a test: a roll that kills the tester, and an injury's test. A beat changes nothing, not the state, the log or the RNG, so a game
   plays the same whether or not anyone listens. A driver with `record` on
   keeps each beat of the last command (`Game.beats`: the state as it stood,
   with `pending` null, and `from`), which is what a UI needs to show the game
   one step at a time. `stepNote(state, events)` (`why.ts`) says why a step
   matters.
+- **What is left of a turn.** A turn ends only when its rogue chooses End turn
+  or is out of the game, so with nothing else to do it waits with End turn as
+  its one option. `turnLeft(state, rogue)` (`why.ts`) says what the acting
+  rogue has left, in words: the actions, none but something free still to do, or
+  nothing but ending the turn (`onlyEndTurn`). It reads the rules, not the
+  prompt's options, which the game store narrows to the player's own seats, so a
+  partner's screen says the same.
+- **What a location says.** A location keeps its card's text in parts:
+  `revealText`, `text` (its rules and actions) and `setupText`.
+  `locationText(def)` (`content/registry.ts`) is what a player is shown
+  wherever a location's text appears: its On Reveal, labelled, then its rules.
+  The setup line is kept as the card prints it, but it's for laying out a
+  physical board, so nothing shows it.
 - **Why a prompt matters.** `promptNote(state)` (`why.ts`) says in one plain
   line why the pending prompt matters, or null when it has nothing to add: what
   a test's success does, how a roll stands while it can still be changed, what
@@ -413,7 +435,8 @@ as it was.
   commands are applied as they arrive, so everyone sees every step: each boost, pass, move
   and roll.
 - **The screen plays the rules' own steps at each player's pace.** A command
-  that makes the rules play steps of their own (the threat phase, a Refresh)
+  that makes the rules play steps of their own (the threat phase, a Refresh, a
+  test's result before the next question)
   is applied to the game at once, like any other, with its beats recorded;
   the game store then shows those steps one at a time, some passing on a
   timer and some held until this player acknowledges them (`game/store.ts`,

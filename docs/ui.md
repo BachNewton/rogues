@@ -13,10 +13,24 @@ decides a rule itself.
   Alarm, the cards of the rogue on screen and whatever the engine is asking.
   Anything else (another rogue's hand, a card's rules text, what's in a pile,
   the whole log) is one press away, not on screen.
-  What the engine handles and the player never needs for a decision isn't shown at
-  all: setup text such as "Rogues start here", or a line saying there's nothing to
-  do (no options already says it). The full card text stays in the card's
-  inspect view, for reference.
+  A line saying there's nothing to do isn't shown: no options already says it.
+- **The source is always readable.** When something happens, a player looks for
+  what caused it. So a room or a card keeps its text where it can be read, the
+  parts the engine carries out included: Sudden Portcullis still says why it has
+  locks long after it added them.
+  What isn't shown is text that tells a tabletop player how to arrange, set up
+  or operate the physical board ("Rogues start here"). The engine does that for
+  them: that's what makes the game digital. Players are shown what is relevant
+  to them as players, what the game does to them and what they can do.
+- **The unexpected is acknowledged.** The test is surprise, not that something
+  happened. What the game always does needs no press: the Alarm rising by one,
+  a room turning over when a rogue walks in, Refresh. What a player couldn't
+  have known before it happened waits until they acknowledge it: a roll's
+  result, what a room's On Reveal did, an encounter card, the Alarm rising by
+  more than its usual one. It shows them that a choice of theirs set off
+  something outside their control, which their next decisions rest on. A
+  decision is different: it's always the player's to make, however few options
+  it has.
 - **Weight follows attention.** What is happening now is the loudest thing on
   screen, what you can do next comes second, status (health, gear, Alarm, actions)
   is a glance, and reference is on demand. Nothing gets equal weight just because
@@ -25,6 +39,10 @@ decides a rule itself.
   confusing, so each action has one control: a dialog has its Close button and
   no Back or Done beside it, and a list has no Close item when its header has
   one.
+- **The camera is the player's.** The map moves only when the player moves it, or
+  picks something that says it will (Show on map). Nothing that happens in the
+  game pans, zooms or centres it for them: not a turn beginning, not an enemy
+  moving out of view.
 - **Show things where they happen.** A guard moving is shown on the map, damage
   lands on the rogue, a played card leaves the hand. The "now" box explains the
   one event in focus; it doesn't replace the map.
@@ -39,13 +57,12 @@ decides a rule itself.
   off the "now" box and the band.
 - **The game goes at the pace of understanding.** A player who is watching
   should be able to follow everything as it happens. What the rules do on
-  their own is shown a step at a time. A step that tells the player nothing
-  new, with nothing to act on, passes on a timer. A step that tells them
-  something that could change what they decide (an enemy moving, attacking or
-  appearing, an encounter card, an Alarm threshold) holds until they have
-  acknowledged it, with no time limit; and anything to decide waits for the
-  decision. One control acknowledges a step, and held or pressed again and
-  again it runs through them, so a player who knows the game isn't slowed
+  their own is shown a step at a time. A step that does only what the game
+  always does passes on a timer. A step with a surprise in it (an enemy moving,
+  attacking or appearing, an encounter card, a roll's result, what a room's On
+  Reveal did, an Alarm threshold) holds until they have acknowledged it, with
+  no time limit; and anything to decide waits for the decision. One control
+  acknowledges a step, and held or pressed again and again it runs through them, so a player who knows the game isn't slowed
   down. Each player goes at their own pace: one player's screen never holds
   another's.
 - **Nothing is missed for good.** A player watching can follow everything from
@@ -60,8 +77,11 @@ decides a rule itself.
   decisions with no object: Roll, Pass, End turn, the menu.
 - **The default action is on the right.** Where actions sit side by side, the
   one Enter picks is rightmost.
-- **Every input is first-class.** Keyboard and mouse, touch and gamepad each get
-  a complete way to play, not a translation of another one.
+- **The game is played with a keyboard and mouse, together.** A player at a
+  computer always has both, so neither has to be a complete way to play by
+  itself. A controller and a touch screen aren't supported for now (see
+  [Input](#input)); when they are, each gets a complete way to play of its
+  own, not a translation of this one.
 - **Retro by feel, never by ASCII.** The game should feel like 1980s computer
   dungeon games through its palette, type, sound, framing and motion, never through
   text-character art.
@@ -125,9 +145,8 @@ the "now" column and above the band (880 × 464px in a 1280 × 720 window, 1520
 × 784px at 1920 × 1080). The open log lies over its left side and takes
 nothing from it. The map fills the whole screen, behind the HUD, but
 it's the free area that it is centred in:
-fitting the map when a game first shows, the start of a rogue's turn, Show on
-map and the map cursor all put their room in the middle of the free area, not
-the middle of the screen. Whatever opens over the map keeps inside it where it
+fitting the map when a game first shows, Show on map and the map cursor all put
+their room in the middle of the free area, not the middle of the screen. Whatever opens over the map keeps inside it where it
 can: a room's menu sits beside its room on whichever side has room there, a
 card's menu is centred in it, and a token's hover card stays within it. The
 camera asks the page where the strip, the column and the band are
@@ -231,7 +250,14 @@ input stops: no smoothing and no momentum.
   middle of the map's free area. A gamepad's **right stick** pans and its **triggers**
   zoom. All of them go by time, so they're as fast at any frame rate.
 - **Centring** is a jump, at once, to the middle of the map's free area: the
-  map cursor moving to a room, Show on map, and the start of a rogue's turn.
+  map cursor moving to a room, and Show on map.
+
+Nothing else moves the map: it's the player's (see [Principles](#principles)). When a
+game first shows, the camera has to start somewhere: the whole map fitted to the
+free area, on the acting rogue. That happens once for each game, so a turn, a
+step the rules play, a resize, an undo or a reconnect leaves the map where the
+player put it. When a rogue's turn begins, the map cursor goes to their room,
+and the camera stays.
 
 The camera's centre stays within the map, and the zoom within its limits.
 
@@ -271,11 +297,12 @@ nothing appears or disappears with zoom.
   name ("Passage", "Prison Cell") where a revealed room has its own, so nothing
   moves when it's revealed. Revealed, it turns over like a card: its face swings
   in from edge-on in about 0.8s.
-- **Text a room shows** is what matters in play: its rules and actions. What
-  the engine does on its own, with nothing for a player to decide, isn't shown
-  once it's done: a scenario's setup ("Rogues start here") and a room's On
-  Reveal. The engine keeps those apart (`setupText`, `revealText`), and the
-  "now" box shows the whole printed text while its On Reveal resolves.
+- **Text a room shows** is what its card says to a player, for as long as it's
+  face up: its On Reveal, labelled as printed ("On Reveal: Place 1P locks on
+  this location."), then its rules and actions. The engine puts it together
+  (`locationText`), and the room, its menu, its label for screen readers and
+  the "now" box all show that. The card's setup line ("Rogues start here") is
+  for laying out a physical board, so it isn't shown.
 - **Locks and Defense** are one badge: a padlock with the room's Defense on it,
   the number to beat to pick each lock, then a mark per lock (up to fourteen,
   then the rest as a count). An unlocked room shows a dimmed shield with its
@@ -320,9 +347,17 @@ far.
 
 ## Input
 
-The three input methods share one set of intents: point at or select something,
-confirm, back, open the game menu, pan, zoom, end turn. Button hints always show
-the device that was used last.
+The game is played with a keyboard and mouse, which a player at a computer
+always has together: the two are one way to play, and neither has to reach
+everything by itself. Controllers aren't supported: they aren't the priority,
+though the game should support them one day, as it should phones and their
+touch screens. A controller player has only the controller, so it will have to
+reach everything alone. The gamepad and touch controls below are left as they
+were, and are neither checked nor developed.
+
+Every device shares one set of intents: point at or select something, confirm,
+back, open the game menu, pan, zoom, end turn. Button hints always show the
+device that was used last.
 
 | Intent | Keyboard and mouse | Touch | Gamepad |
 |---|---|---|---|
@@ -460,8 +495,8 @@ has a button.
   its reason when there is one, and whatever else it can do now that a click
   doesn't: scrapping it for gear, or each of its uses when it has several.
 - **A choice that picks a card** (which card to discard, which item to lose)
-  lights those cards up where they are, in the hand or in play, and clicking
-  one (or confirming on it with the cursor) answers it. The "now" box shows
+  lights those cards up where they are, in the hand or in play, even when it's
+  a single card, and clicking one (or confirming on it with the cursor) answers it. The "now" box shows
   the question and "To choose, click a card that's lit up", with no button for
   those answers.
 - **A rogue's own ability** is a card among their cards in play: when it can
@@ -508,7 +543,7 @@ It always has the same parts, in the same places:
 - **What this is**, across its top, each on one line of the box's whole
   width: a line in small capitals ("Spider's turn", "Spider · Pick a lock ·
   Cell Block A", "Threat · Lydia's encounter"), and the one thing to read in
-  large type ("2 actions left", "Need 8", "Success", a choice's question, what
+  large type ("2 actions left", "Nothing left to do", "Need 8", "Success", a choice's question, what
   an enemy did). The box is as wide as it is so that these don't wrap; the
   small capitals keep their line when there's nothing to say there.
 - **The stage**, under that at the left, a small card's size whatever it holds: what
@@ -544,8 +579,8 @@ do so); a roll while it can still be changed ("The roll is 2 short of 10.");
 damage about to land ("It would leave Spider with 7 of 8 health."); an enemy
 just drawn ("It appears in Cell Block A, with Spider and Lydia."); and a turn
 with an enemy in the acting rogue's room ("Imperial Guard is here, and attacks
-in the threat phase unless Spider is hidden or gone by then."), or with no
-actions left. Where it has none, the line is left out. An enemy's card that
+in the threat phase unless Spider is hidden or gone by then."), while there is
+still something the rogue can do. Where it has none, the line is left out. An enemy's card that
 has no text of its own says what an enemy does (`enemyNote`).
 
 One function fills the box from a scene (`nowData`), and from nothing else, so
@@ -583,8 +618,12 @@ precedence:
   once they pass the next one is.
 - **An encounter** stays on stage while it's resolved: its test shows beside
   it, with the rogue's odds, and its text under the test.
-- **A choice** ("Treat whom?", "Pick a lock where?") shows its question. An
-  answer that's a card, a room or an enemy is chosen on that thing and has no
+- **A choice** ("Treat whom?", "Pick a lock where?") shows its question, and
+  waits for the player to answer it even when there is only one answer: the one
+  room is ringed, the one card lit. A new player learns from it what the card
+  does, and a player who knows the game can count on the same action always
+  taking the same steps. With no answer at all there is no choice, and no step.
+  An answer that's a card, a room or an enemy is chosen on that thing and has no
   button: a room or an enemy is ringed on the map and clicking it answers; a
   card lights up where it is (see [Playing cards](#playing-cards)). The box
   says which ("To choose, click a room that's ringed"). A rogue is picked with a
@@ -604,13 +643,25 @@ precedence:
   **Done**, a plain button with its key, quieter than Roll: it puts the result
   away. It's the box's default action, so Enter (A on a gamepad) picks it,
   unless the cursor is on something in the band, which Enter acts on; Done then
-  shows no key. Back reaches Done too. The result stays until the player puts
-  it away, or a new prompt takes the box. Put away, the box goes back to the
-  turn; the log keeps the result.
+  shows no key. Back reaches Done too. While the tester's turn goes on, the
+  result holds nothing up: it stays until the player puts it away or does
+  something else, End turn included, which says they have seen it. Put away, the box goes back to
+  the turn; the log keeps the result. When anything else comes next, the result
+  is a step that holds for Done first (see
+  [The rules' own steps](#the-rules-own-steps)).
 - **A turn** with nothing waiting: "Spider's turn", "2 actions left", and,
   for whoever plays that rogue, "Act on a room, a card or the deck." and **End
-  turn**, with its key. A player who doesn't hold the acting rogue sees whose
-  turn it is and what they have left, with nothing to press.
+  turn**, with its key. A turn ends only when its player ends it. With the
+  actions spent, the box says which of two things that leaves, in the engine's
+  words (`turnLeft`):
+  - **Nothing left to do**, "All that's left is for Spider to end the turn.":
+    End turn has a ring, and dips once as it comes to this;
+  - **No actions left**, "Spider can still do what costs no action.", when
+    something free is there to do (Quick, Stolen Uniform, Barlo), with "To do
+    it, click a card that's lit up.". End turn looks as it always does.
+
+  A player who doesn't hold the acting rogue sees whose turn it is and what
+  they have left, in the same words, with nothing to press.
 - **Nobody being asked**: the phase the game is in, and the last thing that
   happened.
 
@@ -665,16 +716,16 @@ holds that rogue, and the first turn begins when all are.
 ### The rules' own steps
 
 Between one decision and the next the rules often do several things on their
-own: the end of the player phase, every enemy moving and attacking, the Alarm
-rising, each rogue's encounter card, the next round's Refresh. The screen
-plays them one at a time, in order. While a step is shown, the whole screen is
-the game as it stood at that step: the map, the round strip (its step lit),
+own: a roll's result, a room's On Reveal, the end of the player phase, every
+enemy moving and attacking, the Alarm rising, each rogue's encounter card, the
+next round's Refresh. The screen plays them one at a time, in order. While a
+step is shown, the whole screen is the game as it stood at that step: the map, the round strip (its step lit),
 the rogues' health, the cards, and the log up to there. Nothing can be played
 until the screen has caught up, and then the "now" box shows whatever the game
 is asking.
 
-A step **passes** by itself, after about half a second to a second, when it
-tells a watching player nothing new:
+A step **passes** by itself, after about half a second to a second, when all it
+does is what the game always does:
 
 - the end of the player phase with nothing to resolve ("Nothing to resolve");
 - enemies moving or attacking when none does ("No enemy moves", "No enemy
@@ -685,9 +736,17 @@ tells a watching player nothing new:
 - Refresh ("Round 4 begins", "Drew a card, +1 gear"), during which the card
   each rogue drew travels from their deck to their hand.
 
-A step **holds**, with no time limit, when it tells them something that could
-change what they decide:
+A step **holds**, with no time limit, when it has something in it that a player
+couldn't have known before it happened:
 
+- a room's On Reveal did something: the room on stage, who revealed it, its On
+  Reveal as printed, and what it did ("2 locks added at Sudden Portcullis",
+  "Imperial Guard appeared at Patrol Route"). It comes right after the move,
+  before anything the room does on entering and any window after the move, and
+  it holds even though the mover's turn goes on: their eyes are on the map, so
+  doing something else wouldn't show they had seen it. A room with no On
+  Reveal, or whose On Reveal did nothing this time (the Front Office at Alarm
+  10), just turns over, with no step;
 - an enemy moves ("Imperial Guard moves to Passage"), one step for each enemy
   that does;
 - an enemy attacks ("Imperial Guard attacks Spider", "Spider took 1 damage
@@ -695,11 +754,18 @@ change what they decide:
 - an encounter card has been resolved: the card on stage, its text, and what
   it did ("2 locks added at Cell Block A", "Cell Block A now has 6 locks to
   pick."). A card that asked for a roll shows as that test's result, with
-  **Done**. Every encounter card is shown, whether or not anyone could answer
-  it: one that asks nothing still holds, after it has taken effect;
+  **Done**. If the card asks something after the roll (Hail of Arrows, then a
+  chance to Dodge), the result is held before that, and the card's own step
+  then says what came of it. Every encounter card is shown, whether or not
+  anyone could answer it: one that asks nothing still holds, after it has taken effect;
 - the Alarm reaches a threshold, with what that set off;
 - a rogue this player holds replaced cards of their opening hand: the new
   cards stand out in the hand (see [The opening hands](#the-opening-hands));
+- a test has resolved and what comes next isn't the tester's own turn going
+  on: the tester died, the same action or card asks something else (Spycraft's
+  "Remove two locks where?", a window on the damage an attack back would do), or
+  it was an injury's test at the end of the turn. It shows as the test's result, with what the roll did
+  and **Done**, before the next prompt, turn or step;
 - anything else that isn't on the passing list: damage, a death, locks.
 
 The engine says where each step ends and what happened in it (see
@@ -716,8 +782,8 @@ never answer a prompt by accident: a held key only moves on from steps, and
 for a third of a second after the last step a press of it does nothing, so
 one press too many doesn't roll a test or pass a window. Back doesn't move on.
 
-**Where it happens.** The step's room has the dashed ring. If that room is out
-of the map's free area, the map centres on it, at once. A piece that changes
+**Where it happens.** The step's room has the dashed ring. The map stays where
+the player has it, whether or not that room is in view. A piece that changes
 rooms, an enemy in its step or a rogue on their turn, slides from where it was
 to where it is.
 

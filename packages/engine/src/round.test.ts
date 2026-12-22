@@ -1,7 +1,20 @@
 import { describe, expect, it } from "vitest";
+import { getLocationDef, locationText } from "./content/registry.ts";
+import { Game } from "./game.ts";
 import { roundProgress, threatSummary } from "./round.ts";
-import { endTurn, newGame, pending } from "./testing.ts";
-import { enemyNote, promptNote, stepNote } from "./why.ts";
+import {
+  answer,
+  endTurn,
+  inHand,
+  newGame,
+  onlyAnswer,
+  pending,
+  randomOption,
+  randomSource,
+  type TestSetup,
+} from "./testing.ts";
+import type { Prompt } from "./types.ts";
+import { enemyNote, promptNote, stepNote, turnLeft } from "./why.ts";
 
 describe("roundProgress", () => {
   it("has Refresh done and the rest to come during the turns", () => {
@@ -117,6 +130,60 @@ describe("promptNote", () => {
     const trigger = pending(game).trigger;
     expect(trigger?.kind).toBe("wouldTakeDamage");
     expect(promptNote(game.state)).toMatch(/^It would leave \w+ with \d of \d health\.$/);
+  });
+});
+
+describe("turnLeft", () => {
+  /** A game at the end of Spider's four actions, with these cards added to his hand first. */
+  function spent(...defIds: string[]) {
+    const game = newGame();
+    for (const defId of defIds) game.debug({ op: "giveCard", rogue: "spider", defId });
+    game.debug({ op: "setLocks", cell: "B1", locks: 0 });
+    for (let i = 0; i < 4; i++) game.choose("spider", "draw");
+    return game;
+  }
+
+  it("counts the actions left", () => {
+    const game = newGame();
+    expect(turnLeft(game.state, "spider")).toEqual({
+      title: "4 actions left",
+      detail: null,
+      onlyEndTurn: false,
+    });
+    for (let i = 0; i < 3; i++) game.choose("spider", "draw");
+    expect(turnLeft(game.state, "spider").title).toBe("1 action left");
+  });
+
+  it("says when ending the turn is all that's left, whoever is looking", () => {
+    const { state } = spent();
+    const nothing = {
+      title: "Nothing left to do",
+      detail: "All that's left is for Spider to end the turn.",
+      onlyEndTurn: true,
+    };
+    expect(turnLeft(state, "spider")).toEqual(nothing);
+    // A partner's screen has none of Spider's options.
+    const partner = { ...state, pending: state.pending && { ...state.pending, options: [] } };
+    expect(turnLeft(partner, "spider")).toEqual(nothing);
+  });
+
+  it("says when something free can still be done", () => {
+    const game = spent("quick");
+    expect(pending(game).options.map((o) => o.kind)).toEqual(["play", "endTurn"]);
+    expect(turnLeft(game.state, "spider")).toEqual({
+      title: "No actions left",
+      detail: "Spider can still do what costs no action.",
+      onlyEndTurn: false,
+    });
+  });
+
+  it("leaves out the warning about an enemy once nothing can be done about it", () => {
+    const quick = spent("quick");
+    quick.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    expect(promptNote(quick.state)).toMatch(/^Imperial Guard is here/);
+    const nothing = spent();
+    nothing.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    expect(promptNote(nothing.state)).toBeNull();
   });
 });
 
@@ -246,5 +313,310 @@ describe("a step that asked something on the way", () => {
     const [attack] = game.beats;
     const types = attack?.state.log.slice(attack.from).map((e) => e.type);
     expect(types).toEqual(["enemyAttacked", "damage"]);
+  });
+});
+
+describe("a test's result", () => {
+  /** A recorded game. */
+  function recorded(setup: TestSetup = {}) {
+    const game = newGame(setup);
+    game.record = true;
+    return game;
+  }
+  type Recorded = ReturnType<typeof recorded>;
+  /** Rolls these dice for the test waiting. */
+  function rollDice(game: Recorded, a: number, b: number) {
+    game.debug({ op: "forceDice", values: [a, b] });
+    const [player] = pending(game).players;
+    if (!player) throw new Error("nobody to roll");
+    game.choose(player, "roll");
+  }
+  /** What each step of the last command logged. */
+  const told = (game: Recorded) =>
+    game.beats.map(({ state, from }) => state.log.slice(from).map((e) => e.type));
+  const resolved = (steps: string[][]) =>
+    steps.filter((types) => types.includes("testResolved")).length;
+  it("has no beat when the tester's own turn goes on", () => {
+    const game = recorded();
+    game.choose("spider", "pickLock:B1");
+    rollDice(game, 6, 5);
+    expect(pending(game)).toMatchObject({ kind: "action", players: ["spider"] });
+    expect(game.beats).toEqual([]);
+    // Ending the turn afterwards doesn't bring it back.
+    game.choose("spider", "endTurn");
+    expect(game.beats).toEqual([]);
+  });
+
+  it("has no beat when the roll spent the last action: the turn waits for its rogue to end it", () => {
+    const game = recorded();
+    for (let i = 0; i < 3; i++) game.choose("spider", "draw");
+    game.choose("spider", "pickLock:B1");
+    rollDice(game, 6, 5);
+    expect(pending(game).options.map((o) => o.id)).toEqual(["endTurn"]);
+    expect(game.beats).toEqual([]);
+    game.choose("spider", "endTurn");
+    expect(pending(game).players).toEqual(["lydia"]);
+    expect(game.beats).toEqual([]);
+  });
+
+  it("comes before the steps that follow the last turn of the round", () => {
+    const game = recorded({ encounters: ["heightened-security", "heightened-security"] });
+    game.debug({ op: "giveInjury", rogue: "lydia", defId: "sprained-ankle" });
+    endTurn(game);
+    endTurn(game);
+    rollDice(game, 1, 2);
+    const steps = told(game);
+    expect(steps[0]).toContain("testResolved");
+    expect(steps[1]).toEqual(["phase"]);
+    expect(resolved(steps)).toBe(1);
+  });
+
+  it("is a beat when the roll got the tester killed, the end of the game included", () => {
+    const game = recorded({ rogues: ["spider"] });
+    game.debug({ op: "spawnEnemy", defId: "varick", cell: "B1" });
+    game.debug({ op: "setHealth", rogue: "spider", value: 1 });
+    game.choose("spider", `attack:${game.state.enemies[0]?.uid}`);
+    rollDice(game, 1, 2);
+    expect(game.over).toBe(true);
+    expect(told(game)).toHaveLength(1);
+    expect(told(game)[0]).toEqual(expect.arrayContaining(["testResolved", "damage", "died"]));
+    expect(game.beats[0]?.state.result).toBeNull();
+  });
+
+  it("is a beat before a choice the same card asks, which answering doesn't repeat", () => {
+    const game = recorded({ rogues: ["falo", "spider"] });
+    game.debug({ op: "setGear", rogue: "falo", value: 5 });
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    // A second locked room next door, so there is a choice to make.
+    game.debug({ op: "setLocks", cell: "B2", locks: 2 });
+    game.choose("falo", `play:${inHand(game, "falo", "spycraft")}`);
+    onlyAnswer(game);
+    rollDice(game, 6, 6);
+    expect(pending(game).message).toBe("Remove two locks where?");
+    expect(told(game)).toEqual([["testStarted", "rolled", "testResolved", "hidden"]]);
+    game.choose("falo", "choice:B1");
+    expect(pending(game).kind).toBe("action");
+    expect(game.beats).toEqual([]);
+  });
+
+  it("is a beat before Holding Cells' choice", () => {
+    const game = recorded();
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "C1" });
+    game.choose("spider", "location:deal");
+    rollDice(game, 6, 6);
+    expect(pending(game).message).toBe("Your end of the deal");
+    expect(resolved(told(game))).toBe(1);
+  });
+
+  it("is a beat before the damage window an attack back opens", () => {
+    const game = recorded();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "dodge" });
+    game.debug({ op: "setGear", rogue: "spider", value: 5 });
+    game.debug({ op: "spawnEnemy", defId: "varick", cell: "B1" });
+    game.choose("spider", `attack:${game.state.enemies[0]?.uid}`);
+    rollDice(game, 1, 2);
+    expect(pending(game).trigger?.kind).toBe("wouldTakeDamage");
+    expect(told(game)).toEqual([["testStarted", "rolled", "testResolved", "enemyAttacked"]]);
+    game.choose("spider", "pass:spider");
+    expect(game.beats).toEqual([]);
+  });
+
+  it("is a beat before the window after a move", () => {
+    const game = recorded({ rogues: ["lydia", "spider"] });
+    game.debug({ op: "setGear", rogue: "lydia", value: 5 });
+    game.debug({ op: "setLocks", cell: "B1", locks: 0 });
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    game.choose("lydia", `play:${inHand(game, "lydia", "silent-boots")}`);
+    game.choose("lydia", "move:B2");
+    rollDice(game, 1, 2);
+    expect(pending(game).trigger?.kind).toBe("afterMove");
+    expect(told(game)).toEqual([["testStarted", "rolled", "testResolved", "alarm"]]);
+    // The Boots' own test is followed by Lydia's turn: no beat.
+    const boots = pending(game).options.find((o) => o.kind === "ability");
+    game.choose("lydia", boots?.id ?? "");
+    rollDice(game, 6, 6);
+    expect(pending(game).kind).toBe("action");
+    expect(game.beats).toEqual([]);
+  });
+
+  it("splits an encounter that asks something after its test, whether or not anyone was recording", () => {
+    const play = (record: boolean) => {
+      const game = newGame({ encounters: ["hail-of-arrows", "heightened-security"] });
+      game.debug({ op: "giveCard", rogue: "spider", defId: "dodge" });
+      game.debug({ op: "setGear", rogue: "spider", value: 5 });
+      game.record = record;
+      endTurn(game);
+      game.choose("lydia", "endTurn");
+      rollDice(game, 1, 2);
+      return game;
+    };
+    const game = play(true);
+    expect(pending(game).trigger?.kind).toBe("wouldTakeDamage");
+    expect(told(game)).toEqual([["testStarted", "rolled", "testResolved"]]);
+    game.choose("spider", "pass:spider");
+    // What came of it is the encounter's own step, without the test again.
+    expect(told(game)[0]).toEqual(["damage", "cardMoved", "encounterResolved"]);
+    expect(resolved(told(game))).toBe(0);
+    // A game rebuilt at the window, with nobody recording until then, says the same.
+    const rebuilt = play(false);
+    rebuilt.record = true;
+    rebuilt.choose("spider", "pass:spider");
+    expect(told(rebuilt)).toEqual(told(game));
+  });
+
+  it("is told once in every game: in one step, or on the tester's own turn", () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const game = new Game({ seed, rogues: ["spider", "lydia", "zara", "falo"] });
+      game.record = true;
+      const random = randomSource(seed);
+      for (let n = 0; n < 400 && game.state.pending; n++) {
+        const before = game.state.log.length;
+        let end = before;
+        answer(game, randomOption(game.state.pending, random), random);
+        for (const { state, from } of game.beats) {
+          // Steps never overlap, so nothing in the log is told twice.
+          if (end !== before) expect(from).toBeGreaterThanOrEqual(end);
+          end = state.log.length;
+        }
+        const last = game.state.log.slice(before).find((e) => e.type === "testResolved");
+        if (last?.type !== "testResolved") continue;
+        const showing = told(game).filter((types) => types.includes("testResolved")).length;
+        const next: Prompt | null = game.state.pending;
+        const ownTurn = next?.kind === "action" && next.players[0] === last.test.rogue;
+        if (showing === 0) expect(ownTurn).toBe(true);
+        else expect(showing).toBe(1);
+      }
+    }
+  });
+
+  it("is a beat after Sprained Ankle's test, at the end of the turn", () => {
+    const game = recorded();
+    game.debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" });
+    game.choose("spider", "endTurn");
+    expect(pending(game).message).toContain("Sprained Ankle");
+    rollDice(game, 6, 5);
+    expect(pending(game).players).toEqual(["lydia"]);
+    expect(told(game)).toEqual([["testStarted", "rolled", "testResolved", "cardMoved"]]);
+    expect(game.beats[0]?.state.activeRogue).toBe("spider");
+  });
+});
+
+describe("a room's On Reveal", () => {
+  /** Spider about to walk from one room, face up, into the next, with every step recorded. */
+  function beside(from: string, to: string, setup: TestSetup = {}) {
+    const game = newGame(setup);
+    game.debug({ op: "placeRogue", rogue: "spider", cell: from });
+    game.debug({ op: "reveal", cell: from });
+    game.debug({ op: "setLocks", cell: from, locks: 0 });
+    game.debug({ op: "setLocks", cell: to, locks: 0 });
+    game.record = true;
+    return game;
+  }
+  type Recorded = ReturnType<typeof beside>;
+  const told = (game: Recorded) =>
+    game.beats.map(({ state, from }) => state.log.slice(from).map((e) => e.type));
+  const note = (game: Recorded) => {
+    const [beat] = game.beats;
+    return beat ? stepNote(beat.state, beat.state.log.slice(beat.from)) : null;
+  };
+
+  it("is a beat when it did something, from the move on, though the mover's turn goes on", () => {
+    const portcullis = beside("D4", "C4");
+    portcullis.choose("spider", "move:C4");
+    expect(told(portcullis)).toEqual([["moved", "revealed", "locks"]]);
+    expect(portcullis.beats[0]?.state.pending).toBeNull();
+    expect(pending(portcullis)).toMatchObject({ kind: "action", players: ["spider"] });
+    expect(note(portcullis)).toBe("Sudden Portcullis now has 2 locks to pick.");
+
+    const patrol = beside("D2", "C2");
+    patrol.choose("spider", "move:C2");
+    expect(told(patrol)).toEqual([["moved", "revealed", "cardMoved"]]);
+    expect(note(patrol)).toMatch(/^It attacks Spider in the threat phase/);
+
+    const barracks = beside("D4", "E4");
+    barracks.choose("spider", "move:E4");
+    expect(told(barracks)).toEqual([["moved", "revealed", "cardMoved", "cardMoved", "shuffled"]]);
+    expect(note(barracks)).toMatch(/^They attack Spider in the threat phase/);
+  });
+
+  it("is a beat when it moved an enemy in: Barracks, and Front Office with Varick elsewhere", () => {
+    const barracks = beside("D4", "E4");
+    barracks.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "A1" });
+    barracks.choose("spider", "move:E4");
+    expect(told(barracks)).toEqual([["moved", "revealed", "enemyMoved"]]);
+    expect(note(barracks)).toMatch(/^It attacks Spider/);
+
+    const office = beside("C4", "B4");
+    office.debug({ op: "spawnEnemy", defId: "varick", cell: "A1" });
+    office.choose("spider", "move:B4");
+    expect(told(office)).toEqual([["moved", "revealed", "enemyMoved"]]);
+  });
+
+  it("is a beat in the Front Office with the Alarm low, and none with it high", () => {
+    const low = beside("C4", "B4");
+    low.choose("spider", "move:B4");
+    expect(told(low)).toEqual([["moved", "revealed", "cardMoved"]]);
+
+    const high = beside("C4", "B4");
+    high.debug({ op: "setAlarm", value: 10 });
+    high.choose("spider", "move:B4");
+    expect(high.state.enemies).toEqual([]);
+    expect(high.beats).toEqual([]);
+  });
+
+  it("is no beat in a room without one, nor in a room already face up", () => {
+    const hall = beside("B2", "A2");
+    hall.choose("spider", "move:A2");
+    expect(hall.beats).toEqual([]);
+
+    const trapped = beside("B1", "B2");
+    trapped.choose("spider", "move:B2");
+    expect(pending(trapped).kind).toBe("test");
+    expect(trapped.beats).toEqual([]);
+
+    const again = beside("D2", "C2");
+    again.debug({ op: "reveal", cell: "C2" });
+    again.choose("spider", "move:C2");
+    expect(again.beats).toEqual([]);
+  });
+
+  it("comes before the window after the move", () => {
+    const game = beside("D2", "C2");
+    game.debug({ op: "giveCard", rogue: "spider", defId: "silent-boots" });
+    game.debug({ op: "setGear", rogue: "spider", value: 9 });
+    game.choose("spider", `play:${inHand(game, "spider", "silent-boots")}`);
+    game.choose("spider", "move:C2");
+    expect(pending(game).trigger?.kind).toBe("afterMove");
+    expect(told(game)).toEqual([["moved", "revealed", "cardMoved"]]);
+  });
+
+  it("is a beat for a move made by a card, and by an answer after a test already told", () => {
+    const quick = beside("D2", "C2");
+    quick.debug({ op: "giveCard", rogue: "spider", defId: "quick" });
+    quick.debug({ op: "setGear", rogue: "spider", value: 9 });
+    quick.choose("spider", `play:${inHand(quick, "spider", "quick")}`);
+    quick.choose("spider", "choice:C2");
+    expect(told(quick)).toEqual([["moved", "revealed", "cardMoved"]]);
+
+    // Lydia removes the last lock and moves in: the roll's result, then the reveal.
+    const lydia = beside("D2", "C2", { rogues: ["lydia", "spider"] });
+    lydia.debug({ op: "placeRogue", rogue: "lydia", cell: "D2" });
+    lydia.debug({ op: "setLocks", cell: "C2", locks: 1 });
+    lydia.debug({ op: "forceDice", values: [6, 5] });
+    lydia.choose("lydia", "pickLock:C2");
+    lydia.choose("lydia", "roll");
+    expect(told(lydia)).toEqual([["testStarted", "rolled", "testResolved", "locks"]]);
+    lydia.choose("lydia", "choice:yes");
+    expect(told(lydia)).toEqual([["moved", "revealed", "cardMoved"]]);
+  });
+});
+
+describe("locationText", () => {
+  it("is a room's On Reveal and its rules, without what a tabletop player sets up", () => {
+    const text = (id: string) => locationText(getLocationDef(id));
+    expect(text("sudden-portcullis")).toBe("On Reveal: Place 1P locks on this location.");
+    expect(text("barracks")).toMatch(/^On Reveal: Move all Imperial Guards .* As an action: /);
+    expect(text("cell-block-a")).toMatch(/^As an action, draw a card/);
+    expect(text("cell-block-gate")).toBe("");
   });
 });

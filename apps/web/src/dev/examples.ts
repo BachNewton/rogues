@@ -178,6 +178,20 @@ const answerCard =
     return pendingOption(game, player, `pick ${defId}`, (o) => o.card === uid);
   };
 
+/** Gives the choice waiting its one answer. */
+const onlyAnswer: Step = (game) => {
+  const prompt = game.state.pending;
+  if (prompt?.kind !== "choice" || prompt.options.length !== 1)
+    throw new Error(`"${prompt?.message}" isn't a choice with one answer`);
+  return pendingOption(game, null, "answer", () => true);
+};
+
+/** Attacks, with the action, an enemy in the rogue's room. */
+const attack =
+  (player: RogueId): Step =>
+  (game) =>
+    pendingOption(game, player, "attack", (o) => o.kind === "attack");
+
 /** Rolls the test waiting for its roll. */
 const roll: Step = (game) => pendingOption(game, null, "roll", (o) => o.kind === "roll");
 
@@ -319,6 +333,37 @@ const EVERY_ENEMY = [
 /** Ends the turn of every rogue still to play this round, passing anything in the way, until the threat phase asks something. */
 const endRound = (rogues: RogueId[]): Step[] => rogues.map((r) => choose(r, "endTurn"));
 
+/** Spider walks from one room, face up, into the next, which turns over. */
+const intoRoom = (from: CellId, to: CellId): Step[] => [
+  debug({ op: "placeRogue", rogue: "spider", cell: from }),
+  debug({ op: "reveal", cell: from }),
+  debug({ op: "setLocks", cell: from, locks: 0 }),
+  debug({ op: "setLocks", cell: to, locks: 0 }),
+  choose("spider", `move:${to}`),
+];
+
+/** Falo's Spycraft has succeeded, with two locked rooms to choose from. */
+const SPYCRAFT_ROLLED: Step[] = [
+  debug({ op: "setGear", rogue: "falo", value: 5 }),
+  debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+  debug({ op: "setLocks", cell: "B2", locks: 2 }),
+  play("falo", "spycraft"),
+  onlyAnswer,
+  debug({ op: "forceDice", values: [6, 6] }),
+  roll,
+];
+
+/** Spends all four of a rogue's actions, drawing cards. */
+const spendTurn = (rogue: RogueId): Step[] =>
+  Array.from({ length: 4 }, () => choose(rogue, "draw"));
+
+/** Spider's four actions are spent, but Quick would move him for none. */
+const FREE_LEFT: Step[] = [
+  ...give("spider", "quick"),
+  debug({ op: "setLocks", cell: "B1", locks: 0 }),
+  ...spendTurn("spider"),
+];
+
 /** The keyboard cursor on a card in a rogue's hand. */
 function cursorOnHand(rogue: RogueId, defId: string) {
   return (state: GameState): Partial<SceneUi> => {
@@ -360,6 +405,20 @@ const ROOM: Example[] = [
     setup: quiet(),
     steps: [debug({ op: "reveal", cell: "C2" })],
     cell: "C2",
+  },
+  {
+    name: "sudden-portcullis",
+    about: "Sudden Portcullis once revealed: its On Reveal still says where its locks came from",
+    setup: quiet(),
+    steps: intoRoom("D4", "C4"),
+    cell: "C4",
+  },
+  {
+    name: "barracks",
+    about: "The longest text: Barracks revealed, its On Reveal, its action and two guards",
+    setup: quiet(),
+    steps: intoRoom("D4", "E4"),
+    cell: "E4",
   },
   {
     name: "no-locks",
@@ -695,6 +754,43 @@ const NOW: Example[] = [
     steps: [choose("spider", "draw"), choose("spider", "draw")],
   },
   {
+    name: "turn-nothing-left",
+    about: "All four actions spent and nothing free to do: End turn stands out",
+    setup: quiet(),
+    steps: spendTurn("spider"),
+  },
+  {
+    name: "turn-nothing-left-not-yours",
+    about: "The same, for a player holding Lydia: the same words, with nothing to press",
+    setup: quiet(),
+    steps: spendTurn("spider"),
+    online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
+  },
+  {
+    name: "turn-free-left",
+    about: "All four actions spent, with Quick still to play for none",
+    setup: quiet(),
+    steps: FREE_LEFT,
+  },
+  {
+    name: "turn-free-left-not-yours",
+    about: "The same, for a player holding Lydia",
+    setup: quiet(),
+    steps: FREE_LEFT,
+    online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
+  },
+  {
+    name: "result-last-action",
+    about: "The roll that spent Spider's last action: its result, with the turn still his to end",
+    setup: quiet(),
+    steps: [
+      ...spendTurn("spider").slice(1),
+      debug({ op: "forceDice", values: [6, 5] }),
+      choose("spider", "pickLock:B1"),
+      roll,
+    ],
+  },
+  {
     name: "turn-enemy-here",
     about: "Spider's turn with a guard in his room: why it matters, from the engine",
     setup: quiet(),
@@ -783,6 +879,86 @@ const NOW: Example[] = [
     step: "result",
   },
   {
+    name: "step-reveal-locks",
+    about: "Sudden Portcullis revealed: its On Reveal and the locks it added, held for Continue",
+    setup: quiet(),
+    steps: intoRoom("D4", "C4"),
+    step: "reveal",
+  },
+  {
+    name: "step-reveal-guard",
+    about: "Patrol Route revealed: the guard it brought in",
+    setup: quiet(),
+    steps: intoRoom("D2", "C2"),
+    step: "reveal",
+  },
+  {
+    name: "step-reveal-guards",
+    about: "Barracks revealed: the two guards it called up",
+    setup: quiet(),
+    steps: intoRoom("D4", "E4"),
+    step: "reveal",
+  },
+  {
+    name: "step-reveal-varick",
+    about: "Front Office revealed with the Alarm low: Varick arrives",
+    setup: quiet(),
+    steps: intoRoom("C4", "B4"),
+    step: "reveal",
+  },
+  {
+    name: "step-result-before-choice",
+    about: "Spycraft succeeded: its result held for Done, before it asks where to remove two locks",
+    setup: quiet({ rogues: ["falo", "spider"] }),
+    steps: SPYCRAFT_ROLLED,
+    step: "result",
+  },
+  {
+    name: "choice-after-result",
+    about: "The choice that follows, once Spycraft's result has been taken in",
+    setup: quiet({ rogues: ["falo", "spider"] }),
+    steps: SPYCRAFT_ROLLED,
+  },
+  {
+    name: "step-result-killed",
+    about: "A failed attack that got Spider killed: its result held for Done, before Lydia's turn",
+    setup: quiet(),
+    steps: [
+      debug({ op: "spawnEnemy", defId: "varick", cell: "B1" }),
+      debug({ op: "setHealth", rogue: "spider", value: 1 }),
+      attack("spider"),
+      debug({ op: "forceDice", values: [1, 2] }),
+      roll,
+    ],
+    step: "result",
+  },
+  {
+    name: "step-result-injury",
+    about: "Sprained Ankle's test at the end of Spider's turn: its result held for Done",
+    setup: quiet(),
+    steps: [
+      debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" }),
+      choose("spider", "endTurn"),
+      debug({ op: "forceDice", values: [6, 5] }),
+      roll,
+    ],
+    step: "result",
+  },
+  {
+    name: "step-encounter-after-result",
+    about: "Hail of Arrows once its result has been shown and Dodge passed: the damage it did",
+    setup: quiet({ encounters: ["hail-of-arrows", "heightened-security"] }),
+    steps: [
+      ...give("spider", "dodge"),
+      debug({ op: "setGear", rogue: "spider", value: 5 }),
+      ...endRound(["spider", "lydia"]),
+      debug({ op: "forceDice", values: [1, 2] }),
+      roll,
+      pass("spider"),
+    ],
+    step: "encounter",
+  },
+  {
     name: "step-refresh",
     about: "A step that passes on a timer: the next round's Refresh",
     setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
@@ -848,6 +1024,49 @@ const NOW: Example[] = [
     steps: [
       debug({ op: "setHealth", rogue: "spider", value: 5 }),
       debug({ op: "setHealth", rogue: "lydia", value: 3 }),
+      ...give("spider", "first-aid"),
+      play("spider", "first-aid"),
+    ],
+  },
+  {
+    name: "choice-one-room",
+    about: "Lockpicks with one lock in reach: still asked where, with the one room ringed",
+    setup: quiet(),
+    steps: [
+      debug({ op: "setGear", rogue: "spider", value: 9 }),
+      play("spider", "lockpicks"),
+      use("spider", "lockpicks"),
+    ],
+  },
+  {
+    name: "choice-one-enemy",
+    about: "A Shiv with one enemy here: still asked which",
+    setup: quiet(),
+    steps: [
+      debug({ op: "setGear", rogue: "spider", value: 9 }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      play("spider", "shiv"),
+      use("spider", "shiv"),
+    ],
+  },
+  {
+    name: "choice-one-card",
+    about: "Encumbered with one item in play: still asked which to discard",
+    setup: quiet({ encounters: ["encumbered", "heightened-security"] }),
+    steps: [
+      debug({ op: "setGear", rogue: "spider", value: 9 }),
+      play("spider", "shiv"),
+      ...endRound(["spider", "lydia"]),
+      debug({ op: "forceDice", values: [1, 2] }),
+      roll,
+    ],
+  },
+  {
+    name: "choice-one-rogue",
+    about: "First Aid with one wounded rogue: still asked whom, with their one button",
+    setup: quiet(),
+    steps: [
+      debug({ op: "setHealth", rogue: "spider", value: 5 }),
       ...give("spider", "first-aid"),
       play("spider", "first-aid"),
     ],
@@ -932,6 +1151,7 @@ const NOW: Example[] = [
       play("falo", "good-luck-charm"),
       play("falo", "lockpicks"),
       use("falo", "lockpicks"),
+      onlyAnswer,
       play("falo", "finesse"),
       play("falo", "skillful"),
       play("falo", "skillful"),
@@ -1099,15 +1319,12 @@ const BAND: Example[] = [
   },
   {
     name: "blocked-no-actions",
-    about: "Blocked: no actions left (Lydia's Quick keeps her turn open)",
+    about: "Blocked: no actions left (Lydia's Quick can still be played)",
     setup: quiet({ rogues: ["lydia", "spider"] }),
     steps: [
       ...give("lydia", "quick"),
       debug({ op: "setLocks", cell: "B1", locks: 0 }),
-      choose("lydia", "draw"),
-      choose("lydia", "draw"),
-      choose("lydia", "draw"),
-      choose("lydia", "draw"),
+      ...spendTurn("lydia"),
     ],
     ui: cursorOnHand("lydia", "hand-crossbow"),
   },

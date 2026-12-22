@@ -55,7 +55,9 @@ Each rogue has:
 1. **Refresh** — each rogue draws a card, gains 1 gear, and readies exhausted items.
    Round 1 has no Refresh: it begins with the opening hands (see Setup), and
    nobody draws or gains gear before the first turn.
-2. **Player turns** — each rogue takes a turn of four actions.
+2. **Player turns** — each rogue takes a turn of up to four actions, and ends it
+   when they choose. Running out of actions doesn't end it: the turn waits for
+   its rogue to end it, and what costs no action can still be done.
 3. **End of the player phase** — once every rogue has taken their turn, effects
    that say "at the end of the player phase" resolve, such as Grasping Shadows
    attached to a location.

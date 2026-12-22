@@ -200,13 +200,9 @@ export interface LocationDef {
   defense: number | null;
   /** Locks printed on the card: a count, per rogue when perRogue. */
   locks: { count: number; perRogue: boolean } | null;
-  /**
-   * What the card says that matters in play: its rules and actions. The parts
-   * the engine carries out on its own, with no decision for a player, are kept
-   * apart (setupText, revealText); printedText joins them back.
-   */
+  /** Its rules and actions, as printed; `locationText` puts its On Reveal before them, for a player to read. */
   text: string;
-  /** Setup the scenario does ("Rogues start here."). */
+  /** What the card tells a tabletop player to set up ("Rogues start here."). The engine does it, so no player is shown it. */
   setupText?: string;
   /** What happens as it's revealed, printed after "On Reveal:". */
   revealText?: string;

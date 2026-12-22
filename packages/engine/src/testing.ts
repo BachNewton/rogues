@@ -120,6 +120,16 @@ export function roll(game: Game): void {
   game.choose(prompt.players[0] as RogueId, "roll");
 }
 
+/** Gives the choice waiting its one answer (an item's only target). Throws if it has several. */
+export function onlyAnswer(game: Game): void {
+  const { kind, message, options } = pending(game);
+  const [answer, ...others] = options;
+  if (kind !== "choice" || !answer || others.length > 0) {
+    throw new Error(`Not a choice with one answer: "${message}", ${options.length} options`);
+  }
+  game.choose(answer.player, answer.id);
+}
+
 /** Passes every open reaction window and rolls every test waiting for its roll, until something else is asked. */
 export function passWindows(game: Game): void {
   while (game.state.pending?.kind === "window" || game.state.pending?.kind === "test") {

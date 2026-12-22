@@ -5,6 +5,7 @@
  * saying: a UI leaves the line out.
  */
 import { getScenario } from "./content/registry.ts";
+import { turnOptions } from "./engine/actions.ts";
 import { isPinned } from "./engine/effects.ts";
 import { enemyHealth, seenBy } from "./engine/enemies.ts";
 import { evaluate } from "./engine/skillTest.ts";
@@ -19,7 +20,16 @@ import {
   roguesAt,
   visibleSide,
 } from "./engine/state.ts";
-import type { CellId, GameEvent, GameState, RogueState, SkillTest, Trigger, Uid } from "./types.ts";
+import type {
+  CellId,
+  GameEvent,
+  GameState,
+  RogueId,
+  RogueState,
+  SkillTest,
+  Trigger,
+  Uid,
+} from "./types.ts";
 
 function nameOf(rogue: RogueState): string {
   return rogueDef(rogue).name;
@@ -35,8 +45,47 @@ function listed(names: string[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
-/** A rogue's turn: what stands over them while they decide. */
+/** What a rogue has left of their turn, in words for whoever is looking at it. */
+export interface TurnLeft {
+  /** "2 actions left", "No actions left", or "Nothing left to do". */
+  title: string;
+  /** With no actions left, what that leaves the rogue; null while they have some. */
+  detail: string | null;
+  /** Ending the turn is all that is left: no action, and nothing free. */
+  onlyEndTurn: boolean;
+}
+
+/**
+ * What the acting rogue has left of their turn. It reads the rules, not the
+ * pending prompt's options, which a UI may have narrowed to its player's own.
+ */
+export function turnLeft(state: GameState, id: RogueId): TurnLeft {
+  const rogue = getRogue(state, id);
+  const left = rogue.actionsLeft;
+  if (turnOptions(state, rogue).every((o) => o.kind === "endTurn")) {
+    return {
+      title: "Nothing left to do",
+      detail: `All that's left is for ${nameOf(rogue)} to end the turn.`,
+      onlyEndTurn: true,
+    };
+  }
+  if (left === 0) {
+    return {
+      title: "No actions left",
+      detail: `${nameOf(rogue)} can still do what costs no action.`,
+      onlyEndTurn: false,
+    };
+  }
+  return {
+    title: `${left} action${left === 1 ? "" : "s"} left`,
+    detail: null,
+    onlyEndTurn: false,
+  };
+}
+
+/** A rogue's turn: what stands over them while they decide. Nothing does once ending it is all they can do. */
 function turnNote(state: GameState, rogue: RogueState): string | null {
+  if (turnLeft(state, rogue.id).onlyEndTurn) return null;
   const name = nameOf(rogue);
   if (rogue.location) {
     const here = enemiesAt(state, rogue.location);
@@ -54,7 +103,6 @@ function turnNote(state: GameState, rogue: RogueState): string | null {
       return `${seeing.length} enemies are here, and attack in the threat phase unless ${name} is hidden or gone by then.`;
     }
   }
-  if (rogue.actionsLeft === 0) return "No actions left. What costs no action can still be done.";
   return null;
 }
 
@@ -170,14 +218,22 @@ export function stepNote(state: GameState, events: readonly GameEvent[]): string
     const locks = getLocation(state, locked.cell).locks;
     return `${placeName(state, locked.cell)} now has ${locks} lock${locks === 1 ? "" : "s"} to pick.`;
   }
-  const appeared = events.findLast((e) => e.type === "cardMoved" && e.to.kind === "enemies");
-  if (appeared?.type === "cardMoved" && appeared.to.kind === "enemies") {
-    // The rogues it can see where it appeared are who it attacks, come the threat phase.
-    const enemy = state.enemies.find((e) => e.uid === appeared.card);
+  // Enemies that appeared, and those a room's On Reveal moved into it.
+  const revealed = last("revealed") !== undefined;
+  const arrived = new Set(
+    events.flatMap((e) => {
+      if (e.type === "cardMoved" && e.to.kind === "enemies") return [e.card];
+      return revealed && e.type === "enemyMoved" ? [e.enemy] : [];
+    }),
+  );
+  const newest = [...arrived].at(-1);
+  if (newest !== undefined) {
+    // The rogues it can see where it stands are who it attacks, come the threat phase.
+    const enemy = state.enemies.find((e) => e.uid === newest);
     const there = enemy ? seenBy(state, enemy).filter((r) => r.location === enemy.location) : [];
     return there.length > 0
-      ? `It attacks ${listed(there.map(nameOf))} in the threat phase, unless ${there.length === 1 ? "they are" : "each is"} hidden or gone by then.`
-      : enemyNote(state, appeared.card);
+      ? `${arrived.size === 1 ? "It attacks" : "They attack"} ${listed(there.map(nameOf))} in the threat phase, unless ${there.length === 1 ? "they are" : "each is"} hidden or gone by then.`
+      : enemyNote(state, newest);
   }
   const moved = last("enemyMoved");
   if (moved) return enemyNote(state, moved.enemy);

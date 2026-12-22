@@ -28,6 +28,7 @@ import {
   locks,
   misplacedCard,
   newGame,
+  onlyAnswer,
   optionIds,
   passWindows,
   pending,
@@ -242,9 +243,12 @@ describe("skill tests and basic actions", () => {
     expect(rogue(game, "spider").actionsLeft).toBe(2);
   });
 
-  it("ends the turn after four actions and passes to the next rogue", () => {
+  it("leaves the turn to its rogue to end, with nothing else left once four actions are spent", () => {
     const game = newGame();
     for (let i = 0; i < 4; i++) game.choose("spider", "draw");
+    expect(game.state.activeRogue).toBe("spider");
+    expect(optionIds(game)).toEqual(["endTurn"]);
+    game.choose("spider", "endTurn");
     expect(game.state.activeRogue).toBe("lydia");
   });
 
@@ -344,6 +348,7 @@ describe("rogue abilities", () => {
     game.choose("zara", `play:${sword}`);
     game.debug({ op: "forceDice", values: [3, 2] }); // 5 + Might 2 + 1 = 8 vs Defense 8
     game.choose("zara", `ability:${sword}:attack`);
+    onlyAnswer(game);
     roll(game);
     expect(lastHit(game)).toMatchObject({ enemy: guard, amount: 3 }); // 1 + Rusty Sword 1 + Zara 1
   });
@@ -717,6 +722,7 @@ describe("enemies and the threat phase", () => {
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
     game.debug({ op: "forceDice", values: [4, 4] }); // 8 + 3 + 2 = 13 vs 8; 2 damage
     game.choose("spider", `play:${inHand(game, "spider", "chokehold")}`);
+    onlyAnswer(game);
     roll(game);
     expect(pending(game).message).toMatch(/Spare/);
     game.choose("spider", "choice:yes");
@@ -1363,6 +1369,7 @@ describe("discardCard", () => {
     expect(discard.map((uid) => game.state.cards[uid]?.defId)).toEqual(["skillful"]);
     game.debug({ op: "giveCard", rogue: "spider", defId: "cool-head" });
     game.choose("spider", `play:${inHand(game, "spider", "cool-head")}`);
+    onlyAnswer(game);
     expect(optionIds(game)).toEqual([`choice:${discard[0]}`, "choice:done"]);
   });
 });
@@ -1376,7 +1383,9 @@ describe("injuries", () => {
     const injury = rogue(game, "lydia").inPlay[0]?.uid as number;
     expect(game.state.cards[injury]?.defId).toBe("sprained-ankle");
     game.choose("spider", `play:${inHand(game, "spider", "first-aid")}`);
-    // Lydia is the only rogue here who needs treatment, so First Aid goes straight to her.
+    // Lydia is the only rogue here who needs treatment.
+    expect(optionIds(game)).toEqual(["choice:lydia"]);
+    onlyAnswer(game);
     expect(optionIds(game)).toEqual(["choice:heal", `choice:${injury}`]);
     game.choose("spider", `choice:${injury}`);
     expect(rogue(game, "lydia").inPlay).toHaveLength(0);
@@ -1441,6 +1450,7 @@ describe("Sprained Ankle", () => {
     game.choose("spider", "move:A2");
     passWindows(game);
     expect(rogue(game, "spider").actionsLeft).toBe(0);
+    endTurn(game);
     expect(game.state.activeRogue).toBe("lydia");
     expect(ankleTests(game)).toHaveLength(0);
     expect(rogue(game, "spider").inPlay).toHaveLength(1);
@@ -1676,5 +1686,103 @@ describe("turn state", () => {
     });
     const names = injuriesOf(game.state, "spider").map((c) => game.state.cards[c.uid]?.defId);
     expect(names).toEqual(["sprained-ankle"]);
+  });
+});
+
+describe("a choice with one answer is asked like any other", () => {
+  /** Spider with a card in hand and gear to spare, in a room with this many guards. */
+  function holding(defId: string, guards = 0) {
+    const game = newGame();
+    game.debug({ op: "giveCard", rogue: "spider", defId });
+    game.debug({ op: "setGear", rogue: "spider", value: 9 });
+    for (let i = 0; i < guards; i++) {
+      game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    }
+    return { game, uid: inHand(game, "spider", defId) };
+  }
+  const asked = (game: Game) => [pending(game).kind, pending(game).message, optionIds(game)];
+
+  it("where: Smash in the Door, a lock tool and Quick", () => {
+    const smash = holding("smash-in-the-door");
+    smash.game.choose("spider", `play:${smash.uid}`);
+    expect(asked(smash.game)).toEqual(["choice", "Smash which door?", ["choice:B1"]]);
+    expect(locks(smash.game, "B1")).toBe(4);
+    onlyAnswer(smash.game);
+    expect(locks(smash.game, "B1")).toBe(2);
+
+    const tool = holding("lockpicks");
+    tool.game.choose("spider", `play:${tool.uid}`);
+    tool.game.choose("spider", `ability:${tool.uid}:pick`);
+    expect(asked(tool.game)).toEqual(["choice", "Pick a lock where?", ["choice:B1"]]);
+
+    // From A1, with every other way out locked.
+    const quick = holding("quick");
+    quick.game.debug({ op: "placeRogue", rogue: "spider", cell: "A1" });
+    quick.game.debug({ op: "setLocks", cell: "A1", locks: 0 });
+    quick.game.debug({ op: "setLocks", cell: "A2", locks: 0 });
+    quick.game.choose("spider", `play:${quick.uid}`);
+    expect(asked(quick.game)).toEqual(["choice", "Move where?", ["choice:A2"]]);
+  });
+
+  it("which enemy: a weapon and They Went That Way", () => {
+    const shiv = holding("shiv", 1);
+    const guard = shiv.game.state.enemies[0]?.uid;
+    shiv.game.choose("spider", `play:${shiv.uid}`);
+    shiv.game.choose("spider", `ability:${shiv.uid}:attack`);
+    expect(asked(shiv.game)).toEqual(["choice", "Attack which enemy?", [`choice:${guard}`]]);
+    onlyAnswer(shiv.game);
+    expect(pending(shiv.game).kind).toBe("test");
+
+    const trick = holding("they-went-that-way", 1);
+    trick.game.choose("spider", `play:${trick.uid}`);
+    expect(pending(trick.game).options).toHaveLength(1);
+    expect(pending(trick.game).message).toBe("They Went That Way: which enemy?");
+  });
+
+  it("whom, and how: First Aid with one wounded rogue and one thing to treat", () => {
+    const { game, uid } = holding("first-aid");
+    game.debug({ op: "setHealth", rogue: "spider", value: 5 });
+    game.choose("spider", `play:${uid}`);
+    expect(asked(game)).toEqual(["choice", "Treat whom?", ["choice:spider"]]);
+    onlyAnswer(game);
+    expect(asked(game)).toEqual(["choice", "Heal or treat an injury?", ["choice:heal"]]);
+    expect(rogue(game, "spider").health).toBe(5);
+    onlyAnswer(game);
+    expect(rogue(game, "spider").health).toBe(7);
+  });
+
+  /** Encumbered drawn and failed by Spider, with these cards in play. */
+  function encumbered(...items: string[]) {
+    const game = newGame({ encounters: ["encumbered", "heightened-security"] });
+    game.debug({ op: "setGear", rogue: "spider", value: 9 });
+    for (const defId of items) game.choose("spider", `play:${inHand(game, "spider", defId)}`);
+    endTurn(game);
+    endTurn(game);
+    game.debug({ op: "forceDice", values: [1, 2] });
+    roll(game);
+    return game;
+  }
+
+  it("which item: Encumbered with one in play", () => {
+    const game = encumbered("shiv");
+    const shiv = rogue(game, "spider").inPlay[0]?.uid;
+    expect(asked(game)).toEqual(["choice", "Encumbered: discard an item", [`choice:${shiv}`]]);
+    onlyAnswer(game);
+    expect(rogue(game, "spider").inPlay).toEqual([]);
+    expect(rogue(game, "spider").discard).toContain(shiv);
+  });
+
+  it("asks nothing when there is no answer: Encumbered with no item, Spycraft with no lock", () => {
+    const none = encumbered();
+    expect(none.state.log.some((e) => e.type === "gear" && e.amount === -3)).toBe(true);
+    expect(pending(none).kind).toBe("action");
+
+    const { game, uid } = holding("spycraft", 1);
+    for (const { cell } of game.state.locations) game.debug({ op: "setLocks", cell, locks: 0 });
+    game.choose("spider", `play:${uid}`);
+    onlyAnswer(game);
+    game.debug({ op: "forceDice", values: [6, 6] });
+    roll(game);
+    expect(pending(game).kind).toBe("action");
   });
 });

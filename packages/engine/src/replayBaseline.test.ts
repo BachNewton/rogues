@@ -153,6 +153,8 @@ describe("replay baseline: searches", () => {
     expect(guards(game.state.encounterDeck)).toBe(1);
     expect(guards(game.state.encounterDiscard)).toBe(2);
 
+    // Whoever is up may have spent their last action on the second guard.
+    if (optionIds(game).length === 1) endTurn(game);
     const player = game.state.activeRogue as string;
     game.debug({ op: "placeRogue", rogue: player, cell: "D4" });
     game.debug({ op: "reveal", cell: "D4" });

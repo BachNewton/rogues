@@ -1,5 +1,5 @@
 /** The menu for a selected location or card: what it is, and what can be done with it now. A rogue's menu is `RogueMenu.tsx`. */
-import { getCardDef, type Option, previewOption } from "@rogues/engine";
+import { getCardDef, locationText, type Option, previewOption } from "@rogues/engine";
 import { reasonLine, stateOfCard } from "../game/cardStatus.ts";
 import { cardDef, location, percent, shownSide } from "../game/describe.ts";
 import { useGame } from "../game/store.ts";
@@ -85,7 +85,7 @@ export function ContextMenu() {
     // The room itself shows its locks, Defense and whether it's explored, so
     // the menu doesn't repeat them: it adds the rules at a readable size, the
     // enemies' numbers and what can be done. With none of those, it doesn't open.
-    const text = faceDown ? null : side.text;
+    const text = faceDown ? null : locationText(side);
     if (!text && enemies.length === 0 && options.length === 0) return null;
     return (
       <div className="r-menu r-panel" style={place(room, freeArea(viewport))} role="menu">

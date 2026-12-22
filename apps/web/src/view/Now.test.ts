@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { NowView, nowData } from "./Now.tsx";
+import { Room, roomData } from "./Room.tsx";
 
 function box(name: string) {
   const example = findExample("Now", name);
@@ -35,6 +36,38 @@ describe("the now box", () => {
     expect(data.hint).toBeNull();
   });
 
+  it("says when ending the turn is all that's left, and has End turn stand out", () => {
+    const { data, html } = box("turn-nothing-left");
+    expect(data).toMatchObject({
+      showing: "turn",
+      title: "Nothing left to do",
+      summary: "All that's left is for Spider to end the turn.",
+      hint: null,
+    });
+    expect(buttons(html)).toHaveLength(1);
+    expect(buttons(html)[0]).toContain('data-calling="true"');
+    // Someone who doesn't hold Spider reads the same, with nothing to press.
+    const partner = box("turn-nothing-left-not-yours").data;
+    expect(partner).toMatchObject({ title: data.title, summary: data.summary, buttons: [] });
+  });
+
+  it("doesn't call for the end of a turn while something free can be done", () => {
+    const { data, html } = box("turn-free-left");
+    expect(data).toMatchObject({
+      title: "No actions left",
+      summary: "Spider can still do what costs no action.",
+      hint: "To do it, click a card that's lit up.",
+    });
+    expect(buttons(html)[0]).toContain('data-calling="false"');
+    const partner = box("turn-free-left-not-yours").data;
+    expect(partner).toMatchObject({
+      title: data.title,
+      summary: data.summary,
+      buttons: [],
+      hint: null,
+    });
+  });
+
   it("says why a test matters, in the engine's words", () => {
     const { data } = box("test");
     expect(data).toMatchObject({ showing: "test", title: "Need 8" });
@@ -63,6 +96,134 @@ describe("a finished test's result", () => {
   it("shows no key on Done while the cursor is on a card, which confirm acts on", () => {
     const { data } = box("result-cursor-on-card");
     expect(data.buttons[0]).toMatchObject({ kind: "done", hint: null, focused: false });
+  });
+});
+
+describe("a result held before the game moves on", () => {
+  it("is shown with what the roll did and Done, whatever comes next", () => {
+    for (const [name, title, kicker, effect] of [
+      ["step-result-before-choice", "Success", "Spycraft", /hidden/],
+      ["step-result-killed", "Failure", "Attack Varick, the Prison Warden", /damage/],
+      ["step-result-injury", "Success", "Sprained Ankle", /^$/],
+    ] as const) {
+      const { data } = box(name);
+      expect(data, name).toMatchObject({ showing: "step", title });
+      expect(data.kicker, name).toContain(kicker);
+      expect(data.effects.join("\n"), name).toMatch(effect);
+      expect(data.buttons, name).toMatchObject([
+        { kind: "done", label: "Done", action: { kind: "continue" } },
+      ]);
+    }
+  });
+
+  it("gives way to the choice that follows, with no trace of the result", () => {
+    const { data } = box("choice-after-result");
+    expect(data).toMatchObject({ showing: "choice", title: "Remove two locks where?" });
+  });
+
+  it("isn't shown again by the encounter it belongs to, which says what came of it", () => {
+    const { data } = box("step-encounter-after-result");
+    expect(data).toMatchObject({ showing: "step", title: "Hail of Arrows", test: null });
+    expect(data.effects.join("\n")).toMatch(/damage/);
+    expect(data.buttons.map((b) => b.label)).toEqual(["Continue"]);
+  });
+});
+
+describe("a room's On Reveal, as a step", () => {
+  it("shows the room, who revealed it, its On Reveal as printed and what it did", () => {
+    for (const [name, title, text, effects, why] of [
+      [
+        "step-reveal-locks",
+        "Sudden Portcullis",
+        "On Reveal: Place 1P locks on this location.",
+        ["2 locks added at Sudden Portcullis"],
+        /2 locks to pick/,
+      ],
+      [
+        "step-reveal-guard",
+        "Patrol Route",
+        "On Reveal: Put an Imperial Guard into play at this location.",
+        ["Imperial Guard appeared at Patrol Route"],
+        /^It attacks Spider/,
+      ],
+      [
+        "step-reveal-guards",
+        "Barracks",
+        "On Reveal: Move all Imperial Guards to this location. If there are none, search the encounter deck and discard pile for two to play here.",
+        ["Imperial Guard appeared at Barracks ×2"],
+        /^They attack Spider/,
+      ],
+      [
+        "step-reveal-varick",
+        "Front Office",
+        "On Reveal: If Alarm is 9 or lower, put Varick into play here. If he is already in play at another location, move him here.",
+        ["Varick, the Prison Warden appeared at Front Office"],
+        /^It attacks Spider/,
+      ],
+    ] as const) {
+      const { data } = box(name);
+      expect(data, name).toMatchObject({
+        showing: "step",
+        stage: { kind: "location", name: title },
+        kicker: ["Spider", "Room revealed"],
+        title,
+        summary: text,
+        effects,
+      });
+      expect(data.why, name).toMatch(why);
+      expect(
+        data.buttons.map((b) => b.label),
+        name,
+      ).toEqual(["Continue"]);
+    }
+  });
+});
+
+describe("what a room says", () => {
+  it("keeps its On Reveal once it's face up, on the room and for a screen reader", () => {
+    const example = findExample("Room", "sudden-portcullis");
+    if (!example) throw new Error("No example");
+    const room = roomData(runExample(example).scene, "C4");
+    expect(room.text).toBe("On Reveal: Place 1P locks on this location.");
+    const html = renderToStaticMarkup(createElement(Room, { room }));
+    expect(html.match(/On Reveal: Place 1P locks/g)).toHaveLength(2);
+  });
+
+  it("leaves out what only a tabletop player would do", () => {
+    const example = findExample("Room", "four-rogues");
+    if (!example) throw new Error("No example");
+    expect(roomData(runExample(example).scene, "B1").text).toMatch(/^As an action, draw/);
+  });
+});
+
+describe("a choice with one answer", () => {
+  it("is asked as any other: answered on the one room, enemy or card, with no button for it", () => {
+    for (const [name, title, hint] of [
+      ["choice-one-room", "Pick a lock where?", "To choose, click a room that's ringed"],
+      ["choice-one-enemy", "Attack which enemy?", "To choose, click an enemy on the map"],
+      ["choice-one-card", "Encumbered: discard an item", "To choose, click a card that's lit up"],
+    ] as const) {
+      expect(box(name).data, name).toMatchObject({ showing: "choice", title, hint, buttons: [] });
+    }
+  });
+
+  it("rings the one room, and makes the one enemy the thing to click", () => {
+    const scene = (name: string) => {
+      const example = findExample("Now", name);
+      if (!example) throw new Error(`No example ${name}`);
+      return runExample(example).scene;
+    };
+    const ringed = (name: string) =>
+      scene(name).state.locations.filter((l) => roomData(scene(name), l.cell).target);
+    expect(ringed("choice-one-room").map((l) => l.cell)).toEqual(["B1"]);
+    const enemy = roomData(scene("choice-one-enemy"), "B1").pieces.filter((p) => p.answer);
+    expect(enemy.map((p) => p.name)).toEqual(["Imperial Guard"]);
+  });
+
+  it("gives a rogue their button, though it is the only one", () => {
+    const { data } = box("choice-one-rogue");
+    expect(data).toMatchObject({ showing: "choice", title: "Treat whom?" });
+    expect(data.buttons).toMatchObject([{ who: { name: "Spider" }, focused: false }]);
   });
 });
 

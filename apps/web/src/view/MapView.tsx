@@ -6,16 +6,15 @@
  */
 import { type CellId, connections, type Option } from "@rogues/engine";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { stepCell } from "../game/steps.ts";
 import { useGame } from "../game/store.ts";
 import {
   attachMapLayer,
   cameraMoving,
   cameraNow,
   dragCamera,
-  focusCamera,
   onCameraMove,
   pinchCamera,
+  placeCamera,
   releaseCamera,
   zoomCamera,
 } from "../ui/camera.ts";
@@ -23,16 +22,7 @@ import { freeArea } from "../ui/freeArea.ts";
 import { isModal } from "../ui/menuModel.ts";
 import { useUi } from "../ui/store.ts";
 import { EnemyPeek } from "./Card.tsx";
-import {
-  type Bounds,
-  CELL_H,
-  CELL_W,
-  cellCenter,
-  cellPos,
-  fitZoom,
-  toScreen,
-  worldBounds,
-} from "./geometry.ts";
+import { type Bounds, CELL_H, CELL_W, cellPos, worldBounds } from "./geometry.ts";
 import { arriveFrom } from "./motion.ts";
 import { RoguePeekView, roguePeekData } from "./RoguePeek.tsx";
 import { choiceTargets, Room, type RoomData, type RoomPiece, roomData } from "./Room.tsx";
@@ -171,51 +161,18 @@ export function MapView() {
     return () => observer.disconnect();
   }, []);
 
-  // Fit the map to its free area on first show, on the acting rogue, or whoever is being asked.
-  useEffect(() => {
-    if (placed || viewport.width === 0) return;
-    const who = state.activeRogue ?? state.pending?.players[0];
-    const rogue = state.rogues.find((r) => r.id === who);
-    const focus = rogue?.location
-      ? cellCenter(rogue.location)
-      : { x: world.width / 2, y: world.height / 2 };
-    focusCamera(focus, fitZoom(world, freeArea(viewport)));
-  }, [placed, viewport, world, state.activeRogue, state.pending, state.rogues]);
-
-  // Follow the active rogue when the turn changes.
-  const activeRogue = state.activeRogue;
-  useEffect(() => {
-    const ui = useUi.getState();
-    const rogue = useGame.getState().state.rogues.find((r) => r.id === activeRogue);
-    if (!cameraNow() || !rogue?.location) return;
-    focusCamera(cellCenter(rogue.location));
-    ui.setCursor({ zone: "map", cell: rogue.location }, ui.cursorVisible);
-  }, [activeRogue]);
+  // Where the camera starts, for a game not shown before. Nothing else here moves it: it's the player's.
+  const setup = useGame((s) => s.game.setup);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: for each game shown, once the map has a size
+  useLayoutEffect(placeCamera, [setup, viewport]);
 
   const links = useMemo(() => corridors(connections(state)), [state]);
-
-  // A step the rules played on their own is shown where it happened: if its
-  // room is out of the map's free area, the map centres on it, at once.
-  const step = scene.step;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each step shown, with the game as it stood then
-  useLayoutEffect(() => {
-    const camera = cameraNow();
-    const cell = step ? stepCell(state, step.events) : null;
-    if (!camera || !cell) return;
-    const free = freeArea(viewport);
-    const corner = cellPos(cell);
-    const a = toScreen(camera, viewport, corner);
-    const b = toScreen(camera, viewport, { x: corner.x + CELL_W, y: corner.y + CELL_H });
-    const inView =
-      a.x >= free.x && a.y >= free.y && b.x <= free.x + free.width && b.y <= free.y + free.height;
-    if (!inView) focusCamera(cellCenter(cell));
-  }, [step?.n]);
 
   // A piece that changed rooms is seen going: its token slides from where it
   // was to where it is. Where each token was is kept in the map's own
   // coordinates, so panning or zooming in between makes nothing slide.
   const places = useRef(new Map<string, { x: number; y: number; w: number; h: number }>());
-  // biome-ignore lint/correctness/useExhaustiveDependencies: after every change to the game, and after the step's camera move above
+  // biome-ignore lint/correctness/useExhaustiveDependencies: after every change to the game
   useLayoutEffect(() => {
     const layer = ref.current?.querySelector<HTMLElement>(".r-world");
     const zoom = cameraNow()?.zoom;

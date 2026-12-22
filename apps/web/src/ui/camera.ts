@@ -1,7 +1,9 @@
 /**
- * The map's camera, outside React. Every way of moving the map comes through
- * here: a drag, the wheel, a pinch, the keys, a gamepad, and the jumps that
- * centre it on a room or a rogue. The map goes exactly where the input puts
+ * The map's camera, outside React. It is the player's: it moves only when they
+ * move it, or choose something that does, and never because of what happens in
+ * the game. Every way of moving the map comes through here: a drag, the wheel,
+ * a pinch, the keys, a gamepad, and the jumps that centre it on a room or a
+ * rogue the player picked. The map goes exactly where the input puts
  * it: nothing is eased and nothing carries on after the input stops. While the
  * map moves, the camera lives here and is written straight to the map layer's
  * `transform`, once an animation frame, so no React render happens on the way.
@@ -16,7 +18,9 @@ import { useGame } from "../game/store.ts";
 import {
   type Bounds,
   type Camera,
+  cellCenter,
   clampCamera,
+  fitZoom,
   focusOn,
   panBy,
   worldBounds,
@@ -169,6 +173,31 @@ export function focusCamera(point: Point, zoom?: number): void {
   if (z === undefined) return;
   const { viewport } = useUi.getState();
   jumpCamera(focusOn(point, z, viewport, freeArea(viewport)));
+}
+
+/** The setup of the game the camera was last placed for: what tells one game from another, however often it's rebuilt. */
+let placedFor = "";
+
+/**
+ * Where the camera starts: a game's map fitted to its free area, on the acting
+ * rogue, or whoever is being asked. Once for each game shown. After that the
+ * camera is the player's, so asking again for the same game does nothing: a
+ * turn, a resize, an undo or a reconnect leaves it where they put it.
+ */
+export function placeCamera(): void {
+  const { viewport } = useUi.getState();
+  if (viewport.width === 0) return;
+  const { game, state } = useGame.getState();
+  const shown = JSON.stringify(game.setup);
+  if (shown === placedFor) return;
+  placedFor = shown;
+  const who = state.activeRogue ?? state.pending?.players[0];
+  const cell = state.rogues.find((r) => r.id === who)?.location;
+  const { width, height } = world();
+  focusCamera(
+    cell ? cellCenter(cell) : { x: width / 2, y: height / 2 },
+    fitZoom({ width, height }, freeArea(viewport)),
+  );
 }
 
 /** Pans by a distance in screen pixels: the keys, a gamepad's stick. */

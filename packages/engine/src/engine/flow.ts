@@ -11,7 +11,16 @@ import { drawEncounter } from "./encounters.ts";
 import { enemiesMoveAndAttack } from "./enemies.ts";
 import { openingHands } from "./openingHands.ts";
 import type { Gen } from "./prompt.ts";
-import { activeRogues, beat, dangerDefOf, defOf, isOver, log, rogueDef } from "./state.ts";
+import {
+  activeRogues,
+  beat,
+  dangerDefOf,
+  defOf,
+  isOver,
+  log,
+  resultBeat,
+  rogueDef,
+} from "./state.ts";
 import { ENCOUNTER_DISCARD, moveCard } from "./zones.ts";
 
 export function* runGame(state: GameState): Gen {
@@ -88,6 +97,7 @@ function* playRound(state: GameState): Gen {
   }
 }
 
+/** A rogue's turn. It is theirs to end: with nothing left to do, it waits for them to. */
 function* playTurn(state: GameState, rogue: RogueState): Gen {
   state.activeRogue = rogue.id;
   log(state, { type: "turnStarted", rogue: rogue.id });
@@ -95,26 +105,26 @@ function* playTurn(state: GameState, rogue: RogueState): Gen {
   rogue.movedThisTurn = false;
 
   while (rogue.status === "active") {
-    const options = turnOptions(state, rogue);
-    if (options.length === 1) break; // nothing left but ending the turn
     const answer = yield {
       kind: "action",
       players: [rogue.id],
       message: `${rogueDef(rogue).name}: ${rogue.actionsLeft} action${rogue.actionsLeft === 1 ? "" : "s"} left`,
-      options,
+      options: turnOptions(state, rogue),
     };
     if (answer.kind === "refresh") continue;
     if (answer.kind === "endTurn") break;
     rogue.actionsLeft -= answer.actionCost ?? 0;
     yield* performTurnOption(state, rogue, answer);
-    if (isOver(state)) return;
   }
+  // A roll that killed the rogue ended the turn with nobody asked.
+  resultBeat(state);
 
   if (rogue.status !== "active") return;
   for (const card of [...rogue.inPlay]) {
     const def = defOf(state, card.uid);
     if (def.category === "danger" && def.injury?.endOfTurn) {
       yield* def.injury.endOfTurn({ state, rogue, uid: card.uid });
+      resultBeat(state);
     }
   }
 }

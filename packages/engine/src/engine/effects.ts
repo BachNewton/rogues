@@ -3,6 +3,7 @@ import { getLocationDef, getScenario } from "../content/registry.ts";
 import type { CellId, GameState, RogueState, Uid, Zone } from "../types.ts";
 import type { Gen } from "./prompt.ts";
 import {
+  beat,
   defOf,
   enemiesAt,
   enemyDef,
@@ -198,6 +199,7 @@ export function* moveRogue(state: GameState, rogue: RogueState, to: CellId): Gen
   if (!from) throw new Error(`${rogue.id} is not on the map`);
   rogue.location = to;
   rogue.movedThisTurn = true;
+  const moved = state.log.length;
   log(state, { type: "moved", rogue: rogue.id, from, to });
   unhide(state, rogue);
 
@@ -207,7 +209,10 @@ export function* moveRogue(state: GameState, rogue: RogueState, to: CellId): Gen
     location.revealed = true;
     log(state, { type: "revealed", cell: to, location: location.front });
     const front = getLocationDef(location.front);
+    const revealed = state.log.length;
     if (front.onReveal) yield* front.onReveal(ctx);
+    // A room turning over is expected; what its On Reveal then did is not. One that did nothing logged nothing.
+    if (state.log.length > revealed) beat(state, moved);
   }
   const front = getLocationDef(location.front);
   if (front.onEnter && !location.disabled.includes("onEnter") && rogue.status === "active") {

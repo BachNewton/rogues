@@ -14,7 +14,8 @@ export {
   getLocationDef,
   getRogueDef,
   getScenario,
-  printedText,
+  locationText,
+  onRevealText,
 } from "./content/registry.ts";
 export type * from "./defs.ts";
 export type { DebugChange } from "./engine/debug.ts";
@@ -61,4 +62,4 @@ export {
 export type * from "./types.ts";
 export { STATS } from "./types.ts";
 export { HIDDEN_CARD, seesMove, seesZone, viewFor } from "./view.ts";
-export { enemyNote, promptNote, stepNote } from "./why.ts";
+export { enemyNote, promptNote, stepNote, type TurnLeft, turnLeft } from "./why.ts";

@@ -413,6 +413,10 @@
   color: var(--r-on-focus);
   border-color: transparent;
 }
+/* All that's left to do: it dips once as it becomes so (it can't grow: the foot would clip it), and its ring stays. */
+.r-now-button[data-calling="true"] {
+  animation: r-nudge calc(420 * var(--r-ms)) ease-in-out;
+}
 .r-now-button[data-primary="true"]:hover {
   background: var(--r-focus);
   filter: brightness(1.1);

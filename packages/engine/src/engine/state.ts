@@ -26,7 +26,10 @@ export function log(state: GameState, event: GameEvent): void {
 
 // ── Beats ─────────────────────────────────────────────────────────────────────
 
-let onBeat: ((state: GameState, from: number) => void) | null = null;
+/** Hears of a beat. `from` is where its step began in the log; null for a `resultBeat`, which is a beat only if a test's result has yet to have one. */
+type BeatListener = (state: GameState, from: number | null) => void;
+
+let onBeat: BeatListener | null = null;
 
 /**
  * Marks the end of a step the rules play on their own, with nobody asked: an
@@ -43,11 +46,19 @@ export function beat(state: GameState, from: number): void {
   onBeat?.(state, from);
 }
 
+/**
+ * Marks a moment when play moves on by itself after what may have been a test:
+ * the tester died, or their injury's test at the end of the turn is done. If a test has just resolved and nothing has shown its
+ * result, that is a beat, whose step is the test and what it did; otherwise it
+ * is nothing. The driver does the same before a prompt (`Game`), so a rule
+ * needs this only where no prompt comes first.
+ */
+export function resultBeat(state: GameState): void {
+  onBeat?.(state, null);
+}
+
 /** Runs rules with every beat reported to `record`. */
-export function recordingBeats<T>(
-  record: (state: GameState, from: number) => void,
-  run: () => T,
-): T {
+export function recordingBeats<T>(record: BeatListener, run: () => T): T {
   const before = onBeat;
   onBeat = record;
   try {

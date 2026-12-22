@@ -27,14 +27,16 @@ import {
   getCardDef,
   getRogueDef,
   getScenario,
+  locationText,
   type Option,
+  onRevealText,
   type Prompt,
-  printedText,
   promptNote,
   type SkillTest,
   stepNote,
   type TestResult,
   testStatus,
+  turnLeft,
   type Uid,
 } from "@rogues/engine";
 import {
@@ -138,6 +140,8 @@ export interface NowButton {
   kind: string;
   /** Roll, Replace and End turn: the box's main button. */
   primary: boolean;
+  /** End turn, when it is all that's left to do: it stands out. */
+  calling?: boolean;
   /** Highlighted for the keyboard and gamepad, with the cursor ring shown. */
   focused: boolean;
   /** The key that presses it: confirm on the highlighted button, End turn's own. */
@@ -327,7 +331,7 @@ function sourceName(state: GameState, source: EffectSource): string {
 /**
  * What a source says, for the line under the title, when it's what is
  * happening and the player didn't choose it: an encounter card's text, a
- * location's printed card, a rogue's ability. A card the player played says
+ * location's, a rogue's ability. A card the player played says
  * nothing here: they chose it, and it's on stage.
  */
 function sourceText(state: GameState, source: EffectSource): string | null {
@@ -341,7 +345,7 @@ function sourceText(state: GameState, source: EffectSource): string | null {
     case "rogue":
       return getRogueDef(rogueById(state, source.rogue).defId).ability;
     case "location":
-      return printedText(shownSide(location(state, source.cell)));
+      return locationText(shownSide(location(state, source.cell)));
   }
 }
 
@@ -605,6 +609,14 @@ function resultNow(scene: Scene, result: LastResult): NowData {
   };
 }
 
+/** How to act on a turn: what costs no action is always on a card. Null with only End turn left, which is the button. */
+function turnHint(actionsLeft: number, onlyEndTurn: boolean): string | null {
+  if (onlyEndTurn) return null;
+  return actionsLeft > 0
+    ? "Act on a room, a card or the deck."
+    : "To do it, click a card that's lit up.";
+}
+
 /** A rogue's turn with nothing waiting: whose it is, what they have left, and End turn for whoever plays them. */
 function turnNow(scene: Scene, prompt: Prompt): NowData {
   const { state, ui, seats } = scene;
@@ -614,16 +626,18 @@ function turnNow(scene: Scene, prompt: Prompt): NowData {
   const endTurn = generalOptions(prompt).some(
     (o) => o.kind === "endTurn" && seats.includes(o.player),
   );
-  const left = rogue.actionsLeft;
+  // How much is left of the turn is the engine's to say: the options here are only this player's.
+  const left = turnLeft(state, rogue.id);
   return {
     ...NOTHING,
     showing: "turn",
     label: `${badge.name}'s turn`,
     stage: { kind: "rogue", who: badge },
     kicker: [`${badge.name}'s turn`],
-    title: `${left} action${left === 1 ? "" : "s"} left`,
+    title: left.title,
+    summary: left.detail,
     why: promptNote(state),
-    hint: endTurn ? "Act on a room, a card or the deck." : null,
+    hint: endTurn ? turnHint(rogue.actionsLeft, left.onlyEndTurn) : null,
     buttons: endTurn
       ? [
           {
@@ -631,6 +645,7 @@ function turnNow(scene: Scene, prompt: Prompt): NowData {
             index: -1,
             kind: "endTurn",
             primary: true,
+            calling: left.onlyEndTurn,
             focused: false,
             hint: END_TURN_HINT[ui.device],
             label: "End turn",
@@ -717,6 +732,21 @@ function stepNow(scene: Scene, step: StepShown): NowData {
         showing: "step",
         why: stepNote(state, events),
         buttons: [{ ...moveOn(scene, "Done"), kind: "done" }],
+      };
+    }
+    case "reveal": {
+      const revealed = events.find((e) => e.type === "revealed");
+      if (revealed?.type !== "revealed") break;
+      const side = shownSide(location(state, revealed.cell));
+      const move = events.find((e) => e.type === "moved");
+      return {
+        ...base,
+        label: `${side.name} revealed`,
+        stage: { kind: "location", name: side.name, type: side.type },
+        kicker: [...(move?.type === "moved" ? [who(move.rogue)] : []), "Room revealed"],
+        title: side.name,
+        summary: onRevealText(side),
+        effects: after(revealed),
       };
     }
     case "encounter": {
@@ -1043,6 +1073,7 @@ function Buttons({
           className="r-button r-now-button"
           data-kind={b.kind}
           data-primary={b.primary}
+          data-calling={b.calling ?? false}
           data-focused={b.focused}
           onPointerEnter={() => b.index >= 0 && onHover?.(b.index)}
           onClick={() => onPress?.(b.action)}

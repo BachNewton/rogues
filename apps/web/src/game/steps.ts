@@ -4,9 +4,9 @@
  * taken it in.
  *
  * The rule: a player who is watching should be able to follow everything as it
- * happens. A step that tells them nothing new, with nothing to act on, passes
- * on a timer. A step that tells them something that could change what they
- * decide holds until they acknowledge it, with no time limit.
+ * happens. A step that does only what the game always does passes on a timer.
+ * A step with something in it that a player couldn't have known before it
+ * happened holds until they acknowledge it, with no time limit.
  *
  * The engine says where each step ends (its beats) and what happened in it
  * (the events it logged); this only sorts those events into the two kinds.
@@ -44,6 +44,7 @@ export type StepKind =
   | "noMove"
   | "noAttack"
   | "handReplaced"
+  | "reveal"
   | "other";
 
 function has(events: readonly GameEvent[], type: GameEvent["type"]): boolean {
@@ -52,6 +53,8 @@ function has(events: readonly GameEvent[], type: GameEvent["type"]): boolean {
 
 export function stepKind(events: readonly GameEvent[]): StepKind {
   if (has(events, "handReplaced")) return "handReplaced";
+  // First of what can happen in a move: a reveal can bring enemies in, or move them.
+  if (has(events, "revealed")) return "reveal";
   if (has(events, "testResolved")) return "result";
   if (has(events, "encounterResolved")) return "encounter";
   if (has(events, "enemyAttacked")) return "enemyAttacked";
@@ -122,8 +125,10 @@ export function stepTime(events: readonly GameEvent[]): number {
   }
 }
 
-/** The room where a step happened, if it happened in one: where an enemy moved to or attacked, where an encounter landed. */
+/** The room where a step happened, if it happened in one: the room revealed, where an enemy moved to or attacked, where an encounter landed. */
 export function stepCell(state: GameState, events: readonly GameEvent[]): CellId | null {
+  const revealed = events.find((e) => e.type === "revealed");
+  if (revealed?.type === "revealed") return revealed.cell;
   const where = (rogue: string) => state.rogues.find((r) => r.id === rogue)?.location ?? null;
   for (const e of events.toReversed()) {
     if (e.type === "enemyMoved") return e.to;

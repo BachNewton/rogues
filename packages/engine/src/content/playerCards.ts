@@ -60,7 +60,6 @@ import {
 // ── Shared pieces ─────────────────────────────────────────────────────────────
 
 function* chooseCell(ctx: CardContext, cells: CellId[], message: string): Gen<CellId> {
-  if (cells.length === 1) return cells[0] as CellId;
   return yield* choose(
     ctx.rogue.id,
     message,
@@ -73,7 +72,6 @@ function* chooseCell(ctx: CardContext, cells: CellId[], message: string): Gen<Ce
 }
 
 function* chooseEnemy(ctx: CardContext, enemies: Uid[], message: string): Gen<Uid> {
-  if (enemies.length === 1) return enemies[0] as Uid;
   const answer = yield* choose(
     ctx.rogue.id,
     message,
@@ -87,7 +85,6 @@ function* chooseEnemy(ctx: CardContext, enemies: Uid[], message: string): Gen<Ui
 }
 
 function* chooseRogue(ctx: CardContext, rogues: RogueState[], message: string): Gen<RogueState> {
-  if (rogues.length === 1) return rogues[0] as RogueState;
   const answer = yield* choose(
     ctx.rogue.id,
     message,
@@ -958,10 +955,7 @@ const NEUTRAL: PlayerCardDef[] = [
             label: `Discard ${cardName(ctx.state, uid)}`,
           })),
         ];
-        const answer =
-          choices.length === 1
-            ? (choices[0] as { value: string }).value
-            : yield* choose(ctx.rogue.id, "Heal or treat an injury?", choices);
+        const answer = yield* choose(ctx.rogue.id, "Heal or treat an injury?", choices);
         if (answer === "heal") heal(ctx.state, target, 2);
         else discardFromPlay(ctx.state, target, Number(answer));
       },

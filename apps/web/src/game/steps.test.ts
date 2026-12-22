@@ -34,6 +34,20 @@ describe("which steps hold", () => {
     }
   });
 
+  it("takes a reveal as its own kind, whatever it brought in, in the room revealed", () => {
+    for (const [name, cell] of [
+      ["step-reveal-locks", "C4"],
+      ["step-reveal-guard", "C2"],
+      ["step-reveal-guards", "E4"],
+      ["step-reveal-varick", "B4"],
+    ] as const) {
+      const shown = step(name);
+      expect(stepKind(shown.step.events), name).toBe("reveal");
+      expect(shown.step.hold, name).toBe(true);
+      expect(stepCell(shown.state, shown.step.events), name).toBe(cell);
+    }
+  });
+
   it("says where a step happened", () => {
     const moved = step("step-enemy-moves");
     expect(stepKind(moved.step.events)).toBe("enemyMoved");
@@ -177,6 +191,188 @@ describe("playing the rules' own steps back", () => {
     // On a turn, nothing follows the roll: the result is the game as it stands.
     expect(useGame.getState().step).toBeNull();
     expect(useGame.getState().lastResult?.result.success).toBe(true);
+  });
+});
+
+describe("a test's result, in the store", () => {
+  /** Puts an example's game in the store as it stood before its last command, then makes that command. */
+  function playLast(name: string): void {
+    const example = findExample("Now", name);
+    if (!example) throw new Error(`No example ${name}`);
+    const { game } = runExample(example);
+    const { setup, commands } = toReplay(game);
+    useGame.getState().loadReplay({ setup, commands: commands.slice(0, -1) });
+    const last = commands.at(-1);
+    if (last?.type !== "choose") throw new Error("not an answer");
+    answer(last.option);
+  }
+  function answer(id: string): void {
+    const option = useGame.getState().state.pending?.options.find((o) => o.id === id);
+    if (!option) throw new Error(`No option ${id}`);
+    useGame.getState().choose(option);
+  }
+  /** What is on screen: a step's kind and whether it holds, or the prompt. */
+  const onScreen = () => {
+    const { step, state } = useGame.getState();
+    return step ? { step: stepKind(step.events), hold: step.hold } : state.pending?.kind;
+  };
+  /** Moves on through every step waiting, and says what they were. */
+  const runThrough = () => {
+    const kinds: string[] = [];
+    for (let { step } = useGame.getState(); step; { step } = useGame.getState()) {
+      kinds.push(stepKind(step.events));
+      useGame.getState().advance();
+    }
+    return kinds;
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("stays with the turn, holding nothing up, when the tester's turn goes on", () => {
+    playLast("success");
+    expect(onScreen()).toBe("action");
+    expect(useGame.getState().lastResult?.result.success).toBe(true);
+    answer("draw");
+    expect(useGame.getState().lastResult).toBeNull();
+  });
+
+  it("holds before the choice, the next turn or the next rogue that follows it, and shows once", () => {
+    for (const [name, next] of [
+      ["step-result-before-choice", "choice"],
+      ["step-result-killed", "action"],
+      ["step-result-injury", "action"],
+    ] as const) {
+      playLast(name);
+      vi.advanceTimersByTime(60_000);
+      expect(onScreen(), name).toEqual({ step: "result", hold: true });
+      expect(useGame.getState().state.pending, name).toBeNull();
+      useGame.getState().advance();
+      expect(onScreen(), name).toBe(next);
+      expect(useGame.getState().lastResult, name).toBeNull();
+    }
+  });
+
+  it("doesn't hold up the end of a turn whose last action was the roll, nor come back after it", () => {
+    playLast("result-last-action");
+    expect(onScreen()).toBe("action");
+    expect(useGame.getState().lastResult?.result.success).toBe(true);
+    answer("endTurn");
+    expect(onScreen()).toBe("action");
+    expect(useGame.getState().state.activeRogue).toBe("lydia");
+    expect(useGame.getState().lastResult).toBeNull();
+  });
+
+  it("isn't how a reveal goes: that holds until it's moved on from, on the mover's own turn", () => {
+    playLast("step-reveal-guard");
+    vi.advanceTimersByTime(60_000);
+    expect(onScreen()).toEqual({ step: "reveal", hold: true });
+    // Nothing else can be done meanwhile.
+    expect(useGame.getState().state.pending).toBeNull();
+    useGame.getState().advance();
+    expect(onScreen()).toBe("action");
+  });
+
+  it("isn't shown again by the encounter it belongs to", () => {
+    playLast("step-encounter-after-result");
+    const kinds = runThrough();
+    expect(kinds[0]).toBe("encounter");
+    expect(kinds).not.toContain("result");
+    expect(useGame.getState().lastResult).toBeNull();
+  });
+
+  it("stays on the tester's own turn when the round's last roll leaves them nothing to do", () => {
+    // From a playtest: Falo's second Lockpicks roll spends his last action.
+    const commands: [string, string, number[]?][] = [
+      ["falo", "replace", [55, 42, 30, 34]],
+      ["zara", "replace", []],
+      ["zara", "location:scrounge"],
+      ["zara", "pickLock:B1"],
+      ["zara", "roll"],
+      ["falo", "pass:falo"],
+      ["zara", "pickLock:B1"],
+      ["zara", "roll"],
+      ["falo", "pass:falo"],
+      ["zara", "pickLock:B1"],
+      ["zara", "roll"],
+      ["falo", "pass:falo"],
+      ["zara", "endTurn"],
+      ["falo", "location:scrounge"],
+      ["falo", "play:52"],
+      ["falo", "ability:52:pick"],
+      ["falo", "choice:B1"],
+      ["falo", "roll"],
+      ["falo", "ability:52:pick"],
+      ["falo", "choice:B1"],
+      ["falo", "roll"],
+      ["falo", "endTurn"],
+      ["falo", "roll"],
+      ["zara", "location:scrounge"],
+      ["zara", "hide"],
+      ["zara", "roll"],
+      ["zara", "play:15"],
+      ["zara", "play:6"],
+      ["zara", "endTurn"],
+      ["falo", "play:35"],
+      ["falo", "choice:64"],
+      ["falo", "roll"],
+      ["falo", "choice:B1"],
+      ["falo", "location:scrounge"],
+      ["falo", "move:B2"],
+      ["falo", "play:38"],
+      ["falo", "ability:38:hide"],
+      ["falo", "roll"],
+      ["falo", "endTurn"],
+      ["zara", "play:0"],
+      ["zara", "choice:B2"],
+      ["zara", "move:B2"],
+      ["zara", "move:C2"],
+      ["zara", "roll"],
+      ["zara", "ability:6:pick"],
+      ["zara", "choice:C1"],
+      ["zara", "roll"],
+      ["zara", "endTurn"],
+      ["falo", "move:C2"],
+      ["falo", "rogueAbility:falo"],
+      ["falo", "choice:45"],
+      ["falo", "roll"],
+      ["falo", "ability:52:pick"],
+      ["falo", "choice:C1"],
+      ["falo", "roll"],
+      ["falo", "ability:52:pick"],
+      ["falo", "choice:D2"],
+      ["falo", "roll"],
+    ];
+    const replay = {
+      setup: { seed: 919992434, rogues: ["zara", "falo"] },
+      commands: commands.slice(0, -1).map(([player, option, cards]) => ({
+        type: "choose" as const,
+        player,
+        option,
+        ...(cards ? { cards } : {}),
+      })),
+    };
+    expect(useGame.getState().loadReplay(replay).divergence).toBeNull();
+    answer("roll");
+    vi.advanceTimersByTime(60_000);
+    expect(onScreen()).toBe("action");
+    const { state, lastResult } = useGame.getState();
+    expect(state.activeRogue).toBe("falo");
+    expect(state.pending?.options.map((o) => o.id)).toEqual(["endTurn"]);
+    expect(lastResult).toMatchObject({
+      test: { rogue: "falo", label: "Lockpicks" },
+      result: { success: true, total: 14 },
+    });
+    expect(lastResult?.effects).toContainEqual({ type: "locks", cell: "D2", change: -1 });
+    // Ending the turn plays the round on, without the result.
+    answer("endTurn");
+    const kinds = runThrough();
+    expect(kinds[0]).toBe("phaseEnd");
+    expect(kinds).not.toContain("result");
   });
 });
 

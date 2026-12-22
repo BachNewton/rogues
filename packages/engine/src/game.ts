@@ -26,7 +26,7 @@ export type Command =
 export interface Beat {
   /** The state at the step's end, with nobody asked: `pending` is null. */
   state: GameState;
-  /** The length of the log when the step began: what the step did is everything logged from there. */
+  /** The length of the log when the step began: what the step did is everything logged from there. Never before the last beat. */
   from: number;
 }
 
@@ -59,6 +59,12 @@ export class Game {
    * one's beat. Empty unless `record` is on.
    */
   beats: Beat[] = [];
+  /**
+   * The length of the log at the last beat. No later step begins before it, so
+   * nothing is told twice: an encounter whose test has had its result shown
+   * goes on from there. Kept whether or not `record` is on.
+   */
+  private told = 0;
   private readonly rules: Gen;
 
   constructor(setup: GameSetup) {
@@ -128,15 +134,43 @@ export class Game {
 
   private resume(answer: Option | undefined): void {
     const beats: Beat[] = [];
-    const run = () => (answer === undefined ? this.rules.next() : this.rules.next(answer));
-    const step = this.record
-      ? recordingBeats((state, from) => {
-          if (state !== this.state) return;
-          beats.push({ state: { ...structuredClone(state), pending: null }, from });
-        }, run)
-      : run();
+    const resumed = this.state.log.length;
+    const onBeat = (state: GameState, from: number | null) => {
+      if (state !== this.state) return;
+      const began = from ?? this.untoldTest(resumed)?.from;
+      if (began === undefined) return;
+      if (this.record) {
+        beats.push({
+          state: { ...structuredClone(state), pending: null },
+          from: Math.max(began, this.told),
+        });
+      }
+      this.told = state.log.length;
+    };
+    const step = recordingBeats(onBeat, () =>
+      answer === undefined ? this.rules.next() : this.rules.next(answer),
+    );
+    // A test's result is a step of its own before anything is asked, except the
+    // tester's own turn: whatever they do next, they have seen it.
+    if (!step.done) {
+      const { kind, players } = step.value;
+      const tester = this.untoldTest(resumed)?.rogue;
+      if (kind !== "action" || players[0] !== tester) onBeat(this.state, null);
+    }
     this.beats = beats;
     this.state.pending = step.done ? null : step.value;
+  }
+
+  /** The test resolved since the log was `since` long that no beat has shown: who took it, and where it began in the log. */
+  private untoldTest(since: number): { rogue: RogueId; from: number } | null {
+    const { log } = this.state;
+    for (let i = log.length - 1; i >= Math.max(since, this.told); i--) {
+      const e = log[i];
+      if (e?.type !== "testResolved") continue;
+      const from = log.findLastIndex((x) => x.type === "testStarted" && x.test.id === e.test.id);
+      return { rogue: e.test.rogue, from };
+    }
+    return null;
   }
 }
 

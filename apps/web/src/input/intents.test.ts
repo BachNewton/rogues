@@ -54,6 +54,41 @@ describe("a finished test's result", () => {
   });
 });
 
+describe("a choice with one answer", () => {
+  const map = { zone: "map", cell: "B1" } as const;
+
+  it("waits for confirm, which picks the one room, enemy or rogue", () => {
+    for (const [name, answer] of [
+      ["choice-one-room", "choice:B1"],
+      ["choice-one-enemy", null],
+      ["choice-one-rogue", "choice:spider"],
+    ] as const) {
+      show(name);
+      useUi.setState({ menu: null, menuIndex: 0, cursor: map, cursorVisible: true });
+      const { state, game } = useGame.getState();
+      expect(state.pending?.options, name).toHaveLength(1);
+      const id = answer ?? state.pending?.options[0]?.id;
+      // A key still held from the press before answers nothing.
+      dispatch({ type: "confirm", held: true });
+      expect(useGame.getState().state.pending, name).toEqual(state.pending);
+      dispatch({ type: "confirm" });
+      expect(game.commands.at(-1), name).toMatchObject({ option: id });
+    }
+  });
+
+  it("waits for confirm on the one card it lights up", () => {
+    show("choice-one-card");
+    useUi.setState({ menu: null, menuIndex: 0, cursor: map, cursorVisible: true });
+    const { state, game } = useGame.getState();
+    const [answer] = state.pending?.options ?? [];
+    dispatch({ type: "confirm" });
+    expect(useGame.getState().state.pending).toEqual(state.pending);
+    useUi.setState({ cursor: { zone: "table", index: 0 } });
+    dispatch({ type: "confirm" });
+    expect(game.commands.at(-1)).toMatchObject({ option: answer?.id });
+  });
+});
+
 describe("the log, open while the game is played", () => {
   beforeEach(() => {
     withResult();

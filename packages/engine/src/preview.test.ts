@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { previewOption, resolvedTestTerms, successChance, testStatus } from "./preview.ts";
-import { inHand, newGame, pending, roll } from "./testing.ts";
+import { inHand, newGame, onlyAnswer, pending, roll } from "./testing.ts";
 
 describe("successChance", () => {
   it("counts double 1s as failure and double 6s as success", () => {
@@ -73,6 +73,7 @@ describe("testStatus", () => {
     const lockpicks = inHand(game, "spider", "lockpicks");
     game.choose("spider", `play:${lockpicks}`);
     game.choose("spider", `ability:${lockpicks}:pick`);
+    onlyAnswer(game);
     const trigger = pending(game).trigger;
     if (trigger?.kind !== "beforeTest") throw new Error("no test waiting");
     expect(trigger.test.boosts).toEqual([
@@ -121,6 +122,7 @@ describe("what is being resolved", () => {
     const lockpicks = inHand(game, "spider", "lockpicks");
     game.choose("spider", `play:${lockpicks}`);
     game.choose("spider", `ability:${lockpicks}:pick`);
+    onlyAnswer(game);
     const source = { kind: "card", card: lockpicks };
     expect(game.state.effects).toEqual([source]);
     const trigger = pending(game).trigger;

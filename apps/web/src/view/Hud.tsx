@@ -327,7 +327,7 @@ function Band({
  * of the column under it at the right, the log's button under it at the left,
  * the band along the bottom. The band's row
  * of cards is laid out by its stylesheet from the window's width and the number
- * of cards. The map's free area is what's left, and the camera centres there
+ * of cards. The map's free area is what's left, and what the player centres goes there
  * (`ui/freeArea.ts`).
  */
 export function Hud() {

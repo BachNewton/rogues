@@ -12,6 +12,7 @@ import {
   type GameState,
   getCardDef,
   getRogueDef,
+  locationText,
   type Option,
   type RogueId,
 } from "@rogues/engine";
@@ -85,7 +86,7 @@ export interface RoomData {
   name: string;
   /** The art of the side players can see. */
   art: string | null;
-  /** The rules of the side players can see, as printed. */
+  /** What the side players can see says: its On Reveal and its rules (`locationText`). */
   text: string;
   /** Its own actions, when face up. */
   actions: RoomAction[];
@@ -207,7 +208,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
     faceUp,
     name: side.name,
     art: locationArt(side.id),
-    text: side.text,
+    text: locationText(side),
     actions: (faceUp ? (side.actions ?? []) : []).map((a) => ({
       key: a.id,
       label: a.label,
@@ -295,6 +296,7 @@ function label(room: RoomData): string {
   return [
     room.name,
     lockLabel(room),
+    ...(room.text ? [room.text] : []),
     ...room.attachments.map((a) => `${a.count > 1 ? `${a.count} × ${a.name}` : a.name}: ${a.text}`),
     ...room.pieces.map(pieceName),
   ].join(", ");

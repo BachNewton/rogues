@@ -1,5 +1,6 @@
 /**
- * Keeps the UI in step with the game: a new or changed prompt clears the picked
+ * Keeps the UI in step with the game: a rogue's turn puts the map cursor on
+ * their room (the cursor, never the camera, which only the player moves); a new or changed prompt clears the picked
  * hand, and a window, test or choice starts with its first button focused and
  * the cursor off the cards, so a stray confirm can't play a card it didn't mean to.
  */
@@ -11,6 +12,14 @@ function promptKey(prompt: Prompt | null): string {
   if (!prompt) return "";
   return `${prompt.kind}|${prompt.message}|${prompt.options.map((o) => o.id).join(",")}`;
 }
+
+useGame.subscribe((now, before) => {
+  const { activeRogue, rogues } = now.state;
+  if (activeRogue === before.state.activeRogue) return;
+  const cell = rogues.find((r) => r.id === activeRogue)?.location;
+  const ui = useUi.getState();
+  if (cell) ui.setCursor({ zone: "map", cell }, ui.cursorVisible);
+});
 
 useGame.subscribe((now, before) => {
   const prompt = now.state.pending;

@@ -115,7 +115,7 @@ function lineFor(
  * lock left.", "Lydia discarded Finesse". Worded as the log words them.
  */
 export function effectLines(state: GameState, events: readonly GameEvent[]): string[] {
-  return events.flatMap((e, i) => {
+  const lines = events.flatMap((e, i) => {
     if (e.type === "locks" && e.change < 0) {
       const removed = -e.change;
       const left = location(state, e.cell).locks;
@@ -128,6 +128,14 @@ export function effectLines(state: GameState, events: readonly GameEvent[]): str
     // A test has its own place in the box: its sum and its outcome.
     return line && !line.test ? [line.text] : [];
   });
+  // The same thing twice running (two guards called to one room) is one line, counted, as in the log.
+  const counted: { text: string; times: number }[] = [];
+  for (const text of lines) {
+    const last = counted.at(-1);
+    if (last?.text === text) last.times += 1;
+    else counted.push({ text, times: 1 });
+  }
+  return counted.map(({ text, times }) => (times > 1 ? `${text} ×${times}` : text));
 }
 
 /**

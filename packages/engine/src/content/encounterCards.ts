@@ -186,14 +186,11 @@ const DANGERS: DangerDef[] = [
         loseGear(state, rogue, 3);
         return "discard";
       }
-      const answer =
-        items.length === 1
-          ? String(items[0])
-          : yield* choose(
-              rogue.id,
-              "Encumbered: discard an item",
-              items.map((uid) => ({ value: String(uid), label: cardName(state, uid), card: uid })),
-            );
+      const answer = yield* choose(
+        rogue.id,
+        "Encumbered: discard an item",
+        items.map((uid) => ({ value: String(uid), label: cardName(state, uid), card: uid })),
+      );
       discardFromPlay(state, rogue, Number(answer));
       return "discard";
     },

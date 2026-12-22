@@ -51,11 +51,18 @@ export function allCardDefs(): CardDef[] {
   return [...PLAYER_CARDS, ...ENCOUNTER_CARDS];
 }
 
-/** A location's text as printed: setup, then "On Reveal:", then its play text. */
-export function printedText(def: LocationDef): string {
-  return [def.setupText, def.revealText && `On Reveal: ${def.revealText}`, def.text]
-    .filter(Boolean)
-    .join(" ");
+/** A location's On Reveal as the card prints it; null for one without. */
+export function onRevealText(def: LocationDef): string | null {
+  return def.revealText ? `On Reveal: ${def.revealText}` : null;
+}
+
+/**
+ * What a location says to a player: its On Reveal, then its other rules, as
+ * printed. Every place that shows a location's text shows this. Its setup line
+ * is left out: it says how to lay out a physical board.
+ */
+export function locationText(def: LocationDef): string {
+  return [onRevealText(def), def.text].filter(Boolean).join(" ");
 }
 
 export function allLocationDefs(): LocationDef[] {

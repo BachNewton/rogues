@@ -120,8 +120,15 @@ in `packages/engine`) only for a deliberate rule or content change.
   with nothing to click (Roll, Pass, End turn, "Yes") and for picking a rogue
   (their token and name). Each input device reaches that one control its own
   way.
-- Every input device (keyboard, mouse, touch, gamepad) dispatches the same intents
-  (`input/intents.ts`). A new control gets an intent, not a device-specific path.
+- **The game is played with a keyboard and mouse, together.** A player at a
+  computer always has both, so the two are one way to play and neither has to
+  be complete by itself. Controllers and phones aren't supported for now: both
+  are wanted later and neither is a priority, so their code is left as it is,
+  neither checked nor developed, and no decision is made for their sake. A
+  controller player will have only the controller, which has to reach
+  everything alone. Every device dispatches the same intents
+  (`input/intents.ts`): a new control gets an intent, not a device-specific
+  path.
 - The game has one look, in two layers. `styles/base/` holds all layout, one
   stylesheet per part of the UI (`map.css`, `band.css`, …), imported in
   cascade order by `styles/base.css`, and uses only `--r-*` tokens and
@@ -195,5 +202,9 @@ How it works is in "Online play" in [docs/tech-stack.md](docs/tech-stack.md).
 
 - **Everything stays free.** Cloudflare stays on the Free plan (never Workers
   Paid), with a `workers.dev` address. No paid service, domain or tool.
+- **No backwards compatibility.** The game is a prototype in development. A
+  change never has to keep a game in progress, a room or a saved bug report
+  playable on the new build: one that no longer replays is expected, not
+  something to prevent or work around.
 - The repo is `BachNewton/rogues` on GitHub (public). The live site is
   https://rogues.shipwright-studios.workers.dev/.

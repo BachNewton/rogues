@@ -257,6 +257,12 @@
 .r-app .r-now {
   border-radius: 12px;
 }
+/* End turn, when it's all that's left to do: a ring of its own colour, off its edge, within the 4px the foot leaves for one. */
+.r-app .r-now-button[data-calling="true"] {
+  box-shadow:
+    0 0 0 2px var(--r-panel-bg),
+    0 0 0 4px var(--r-focus);
+}
 .r-app .r-menu-head {
   padding-bottom: 10px;
 }

@@ -14,7 +14,12 @@ export type ChoiceAnswer = { value: string; label: string } & Pick<
   "cell" | "enemy" | "rogue" | "card"
 >;
 
-/** Asks one rogue to pick one of several answers. */
+/**
+ * Asks one rogue to pick an answer. It asks even when there is only one: the
+ * player is shown what they can choose and chooses it, so the same action
+ * always takes the same steps. A rule with no answers to offer has no choice to
+ * make, and doesn't call this.
+ */
 export function* choose(player: RogueId, message: string, options: ChoiceAnswer[]): Gen<string> {
   const prompt: Prompt = {
     kind: "choice",

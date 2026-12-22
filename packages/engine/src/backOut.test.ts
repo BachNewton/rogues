@@ -2,7 +2,16 @@ import { describe, expect, it } from "vitest";
 import { backOut } from "./backOut.ts";
 import { deckOf } from "./engine/zones.ts";
 import { Game } from "./game.ts";
-import { endTurn, inHand, newGame, passWindows, pending, rogue, roll } from "./testing.ts";
+import {
+  endTurn,
+  inHand,
+  newGame,
+  onlyAnswer,
+  passWindows,
+  pending,
+  rogue,
+  roll,
+} from "./testing.ts";
 import type { GameState, RogueId } from "./types.ts";
 
 /** Plays one card from a rogue's hand onto their table (an item), by def id, and returns its uid. */
@@ -93,6 +102,25 @@ describe("backing out of a test", () => {
 
     const back = backsOutTo(game, before, "spider", 2);
     expect(rogue(back, "spider").inPlay.find((c) => c.uid === lockpicks)?.usesLeft).toBe(4);
+  });
+
+  it("an item with one target (Lockpicks, Shiv), past the question it still asks", () => {
+    const lock = newGame();
+    const lockpicks = playItem(lock, "spider", "lockpicks");
+    const beforeLock = lock.snapshot();
+    lock.choose("spider", `ability:${lockpicks}:pick`);
+    onlyAnswer(lock);
+    const unpicked = rogue(backsOutTo(lock, beforeLock, "spider", 2), "spider");
+    expect(unpicked.inPlay.find((c) => c.uid === lockpicks)?.usesLeft).toBe(4);
+    expect(unpicked.actionsLeft).toBe(3);
+
+    const attack = newGame();
+    const shiv = playItem(attack, "spider", "shiv");
+    attack.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    const beforeAttack = attack.snapshot();
+    attack.choose("spider", `ability:${shiv}:attack`);
+    onlyAnswer(attack);
+    backsOutTo(attack, beforeAttack, "spider", 2);
   });
 
   it("an Action card (Chokehold): the card and its cost come back", () => {
