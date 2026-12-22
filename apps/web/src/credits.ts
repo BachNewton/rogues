@@ -6,7 +6,7 @@
 
 /** Shown on the title screen, beside the studio's lockup (`view/Brand.tsx`). The Credits screen is for AI use and third-party work. */
 export const PEOPLE = [
-  { role: "Game design", name: "Dice Rule" },
+  { role: "Game design", name: "Dice" },
   { role: "Engineering", name: "Kyle Hutchinson" },
 ] as const;
 
