@@ -352,7 +352,7 @@ export const useGame = create<GameStore>((set, get) => {
     showNow(kept, null);
   };
   // Stands in until a room's game arrives; the title screen shows none of it.
-  const initial = new Game(freshSetup(allRogueDefs().map((r) => r.id)));
+  const initial = new Game(freshSetup([allRogueDefs()[0]?.id ?? ""]));
   queue = [{ state: initial.snapshot(), step: null, lastResult: null, cut: true }];
   return {
     game: initial,

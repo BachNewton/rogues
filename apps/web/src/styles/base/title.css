@@ -140,19 +140,30 @@
  * window, one above another on a phone), then Start at the bottom right. The
  * tiles scroll when the window is too short for them.
  */
+.r-title[data-view="team"] {
+  padding-top: 34px;
+}
+/* The mark stands beside the name here, which leaves the height to the tiles. */
+.r-title[data-view="team"] .r-title-brand {
+  flex-direction: row;
+}
+.r-title[data-view="team"] .r-title-mark {
+  width: 48px;
+  height: 48px;
+}
 .r-team {
   width: min(1040px, calc(100vw - 64px));
-  max-height: max(320px, calc(100vh - 308px));
+  max-height: max(320px, calc(100vh - 204px));
   font-size: 14px;
 }
 .r-team-rogues {
-  padding: 12px;
+  padding: 10px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
-/* Three side by side need about 760px. */
-@media (max-width: 760px) {
+/* Three side by side need about 900px. */
+@media (max-width: 900px) {
   .r-team-rogues {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -165,11 +176,11 @@
 /* A rogue's tile: the whole tile is the toggle. */
 .r-team-rogue {
   position: relative;
-  padding: 14px 14px 16px;
+  padding: 10px 14px 12px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: 5px;
   text-align: left;
   font: inherit;
   color: inherit;
@@ -185,6 +196,11 @@
 .r-team-rogue[data-picked="true"] {
   background: var(--r-selected);
   box-shadow: inset 0 0 0 2px var(--r-focus);
+}
+/* The team is full: only those in it can still be pressed to any effect. */
+.r-team-rogue[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
 }
 .r-team-rogue[data-focused="true"],
 .r-team-rogue:focus-visible {
@@ -210,8 +226,26 @@
   background: var(--r-focus);
   color: var(--r-on-focus);
 }
-.r-team-rogue > .r-rogue-token {
-  margin-bottom: 2px;
+/* The token, with the name and title over the classes beside it. */
+.r-team-head {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: center;
+  column-gap: 12px;
+  row-gap: 5px;
+}
+/* Clear of the tick. */
+.r-team-who {
+  align-self: end;
+  padding-right: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+}
+.r-team-head > .r-rogue-token {
+  grid-row: 1 / 3;
 }
 .r-team-name {
   font-family: var(--r-font-heading);
@@ -252,7 +286,7 @@
 }
 .r-team-rogue > .r-stats {
   align-self: stretch;
-  margin: 6px 0 2px;
+  margin: 2px 0;
 }
 .r-team-ability {
   font-size: 13px;

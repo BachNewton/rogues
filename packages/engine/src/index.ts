@@ -21,7 +21,7 @@ export type * from "./defs.ts";
 export { actionsLeftText, SCRAP_GEAR } from "./engine/actions.ts";
 export type { DebugChange } from "./engine/debug.ts";
 export { missionScore } from "./engine/objectives.ts";
-export type { GameSetup } from "./engine/setup.ts";
+export { type GameSetup, MAX_ROGUES } from "./engine/setup.ts";
 export { connections } from "./engine/state.ts";
 export { sameZone, zoneOf } from "./engine/zones.ts";
 export { type Command, type CommandMark, Game, type Update } from "./game.ts";

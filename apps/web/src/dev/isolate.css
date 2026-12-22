@@ -38,6 +38,28 @@
   padding-right: 0;
   align-items: stretch;
 }
+/* A set of colours: two rooms, the rogues' tokens, and a card of each class. */
+.r-isolate-colours {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+.r-isolate-colours > div {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+}
+.r-isolate-rogue {
+  width: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.r-isolate-rogue > .r-team-classes {
+  align-self: center;
+  justify-content: center;
+}
 /* Room under the strip for a rogue's menu. */
 .r-isolate-frame[data-component="Round"] {
   min-height: 460px;

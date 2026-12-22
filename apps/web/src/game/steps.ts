@@ -113,6 +113,7 @@ function isNews({ kind, events }: Moment, next: GameState["pending"]): boolean {
 
 /** What a step is, for how the "now" box words it. */
 export type StepKind =
+  | "ahead"
   | "roll"
   | "result"
   | "encounter"
@@ -129,6 +130,11 @@ export type StepKind =
 
 function has(events: readonly GameEvent[], type: GameEvent["type"]): boolean {
   return events.some((e) => e.type === type);
+}
+
+/** The kind of a step, with one that comes just ahead of a roll told apart: its events alone don't say so. */
+export function kindOf({ events, ahead }: Pick<StepShown, "events" | "ahead">): StepKind {
+  return ahead ? "ahead" : stepKind(events);
 }
 
 export function stepKind(events: readonly GameEvent[]): StepKind {

@@ -193,6 +193,54 @@ describe("a roll", () => {
   });
 });
 
+describe("a spell that does its work as it is rolled", () => {
+  it("says before the roll what will happen either way, and what a failure costs", () => {
+    const { data } = box("spell-waiting");
+    expect(data).toMatchObject({ showing: "test", effects: [] });
+    expect(data.why).toBe(
+      "As Whisper rolls, Varick, the Prison Warden takes 2 damage. On a failure, Whisper takes 1 damage.",
+    );
+  });
+
+  it("does it ahead of the dice, with nothing to press", () => {
+    const { data, html } = box("spell-ahead");
+    expect(data.effects).toEqual(["Varick, the Prison Warden took 2 damage"]);
+    expect(pill(html)).toBeNull();
+    expect(data.buttons).toEqual([]);
+  });
+
+  it("says on a failure that it worked, and lists only the price", () => {
+    const { data, html } = box("spell-failed");
+    expect(pill(html)).toBe("Failure");
+    expect(data.effects).toEqual(["Whisper took 1 damage"]);
+    expect(data.why).toBe("Blood Lance worked all the same. This is its price.");
+  });
+
+  it("states only the price of a test that comes later", () => {
+    expect(box("owed-due").data.why).toBe(
+      "On a failure, Grav loses 5 gear, or what they have if it is less.",
+    );
+  });
+});
+
+describe("Whisper's action for an event", () => {
+  it("is told apart from the others, and keeps End turn plain while it is left", () => {
+    const { data } = box("event-action-left");
+    expect(data.title).toBe("1 action left, for an event");
+    expect(data.buttons.find((b) => b.kind === "endTurn")).toMatchObject({ primary: false });
+  });
+});
+
+describe("enemies that a hidden Grav holds back", () => {
+  it("are named in the step in which no enemy moves, with why", () => {
+    const { data } = box("enemies-held-back");
+    expect(data.title).toBe("No enemy moves");
+    expect(data.effects.join("\n")).toBe(
+      "Imperial Guard stays in Trapped Hallway: Grav keeps it out of Cell Block A while hidden.",
+    );
+  });
+});
+
 describe("a finished test's result", () => {
   it("has one action, Done, a plain button with the confirm key", () => {
     const { data, html } = box("success");

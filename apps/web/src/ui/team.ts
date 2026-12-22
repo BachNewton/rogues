@@ -1,10 +1,10 @@
 /**
  * Choosing the rogues for a new game, on the title screen: any of them, from
- * one to all, each at most once. The order they're chosen in is their seat
+ * one to `MAX_ROGUES`, each at most once. The order they're chosen in is their seat
  * order. The last team this device started with is kept on it, so the picker
  * opens on it next time.
  */
-import { allRogueDefs, type RogueId } from "@rogues/engine";
+import { allRogueDefs, MAX_ROGUES, type RogueId } from "@rogues/engine";
 import { newGame } from "./rooms.ts";
 import { useUi } from "./store.ts";
 
@@ -28,7 +28,10 @@ function savedTeam(): RogueId[] {
     const saved: unknown = JSON.parse(localStorage.getItem(TEAM_KEY) ?? "[]");
     if (!Array.isArray(saved)) return [];
     const choices = teamChoices();
-    return [...new Set(saved.filter((id): id is RogueId => choices.includes(id)))];
+    return [...new Set(saved.filter((id): id is RogueId => choices.includes(id)))].slice(
+      0,
+      MAX_ROGUES,
+    );
   } catch {
     return [];
   }
@@ -49,9 +52,12 @@ export function openTeam(): void {
   useUi.setState({ team, teamTile: 0, titleIndex: team.length > 0 ? teamChoices().length : 0 });
 }
 
-/** Adds a rogue to the team, in the next seat, or takes them out of it. */
+/** Adds a rogue to the team, in the next seat, or takes them out of it. A full team takes no more, and says so. */
 export function toggleTeamRogue(rogue: RogueId): void {
   const { team, setTeam } = useUi.getState();
+  const full = team.length >= MAX_ROGUES && !team.includes(rogue);
+  useUi.setState({ titleNotice: full ? "Four rogues at most: take one out first." : null });
+  if (full) return;
   setTeam(team.includes(rogue) ? team.filter((r) => r !== rogue) : [...team, rogue]);
 }
 

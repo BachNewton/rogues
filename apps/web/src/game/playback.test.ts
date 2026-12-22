@@ -15,7 +15,7 @@ import {
   randomSource,
   type TestSetup,
 } from "../../../../packages/engine/src/testing.ts";
-import { playback, stepHolds, stepKind, stepTime } from "./steps.ts";
+import { kindOf, playback, stepHolds, stepKind, stepPace, stepTime } from "./steps.ts";
 
 /** The steps the screen shows of the last command, but for the dice landing, which every roll has. */
 const shown = (game: Game) =>
@@ -395,5 +395,49 @@ describe("a rogue's opening hand", () => {
     expect(step?.events[0]).toEqual({ type: "handReplaced", rogue: "spider", count: 2 });
     game.choose("lydia", "replace");
     expect(shown(game)).toEqual([]);
+  });
+});
+
+describe("a spell that does its work as it is rolled", () => {
+  /** Whisper's Blood Lance on Varick, rolled for these. */
+  function lanced(values: [number, number]) {
+    const game = newGame({
+      rogues: ["whisper", "spider"],
+      decks: { whisper: ["blood-lance"] },
+    });
+    game.record = true;
+    game.debug({ op: "spawnEnemy", defId: "varick", cell: "B1" });
+    game.choose("whisper", `play:${inHand(game, "whisper", "blood-lance")}`);
+    const target = pending(game).options[0];
+    if (!target) throw new Error("No enemy to pick");
+    game.choose("whisper", target.id);
+    game.debug({ op: "forceDice", values });
+    game.choose("whisper", "roll");
+    return game;
+  }
+  const varick = (state: Game["state"]) => state.enemies[0]?.damage;
+  const health = (state: Game["state"]) => state.rogues[0]?.health;
+
+  it("shows that work in a step before the dice, and what they cost only after them", () => {
+    const game = lanced([1, 2]);
+    const { steps, lastResult } = playback(game, 0);
+    expect(steps.map(kindOf)).toEqual(["ahead", "roll"]);
+    const [ahead, roll] = steps;
+    if (!ahead || !roll) throw new Error("No steps");
+    // The damage is done, no die has been thrown, and nothing has come of the test.
+    expect(ahead.events.map((e) => e.type)).not.toContain("rolled");
+    expect(varick(ahead.state)).toBe(2);
+    expect(health(ahead.state)).toBe(7);
+    expect(stepPace(ahead).hold).toBe(false);
+    expect(health(roll.state)).toBe(7);
+    expect(health(game.state)).toBe(6);
+    expect(lastResult?.result.success).toBe(false);
+  });
+
+  it("is the same on a success, which costs nothing", () => {
+    const game = lanced([6, 6]);
+    expect(playback(game, 0).steps.map(kindOf)).toEqual(["ahead", "roll"]);
+    expect(varick(game.state)).toBe(2);
+    expect(health(game.state)).toBe(7);
   });
 });

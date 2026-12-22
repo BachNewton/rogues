@@ -19,7 +19,7 @@ export interface GameSetup {
   seed: number;
   /** Scenario id; Jailbreak by default. */
   scenario?: string;
-  /** Rogue def ids in seat order: one or more of the rogues, each at most once. */
+  /** Rogue def ids in seat order: one to `MAX_ROGUES` of them, each at most once. */
   rogues: string[];
   /** Fixes what setup would otherwise shuffle, for tests and debugging. */
   arrange?: {
@@ -51,9 +51,13 @@ function checkedConnections(scenario: ScenarioDef): [CellId, CellId][] {
   return scenario.connections.map(([a, b]) => [a, b]);
 }
 
-/** A game's rogues, checked: at least one, each a rogue there is, none twice. */
+/** The most rogues a game has: there are more to choose from. */
+export const MAX_ROGUES = 4;
+
+/** A game's rogues, checked: one to four, each a rogue there is, none twice. */
 function checkedRogues(rogues: readonly string[]): void {
   if (rogues.length === 0) throw new Error("A game needs at least one rogue");
+  if (rogues.length > MAX_ROGUES) throw new Error(`A game has at most ${MAX_ROGUES} rogues`);
   const seen = new Set<string>();
   for (const id of rogues) {
     getRogueDef(id);

@@ -23,12 +23,13 @@ import {
 } from "@rogues/engine";
 import type { LastResult } from "../game/lastResult.ts";
 import { offeredTo } from "../game/options.ts";
-import { playback, type StepKind, stepKind, stepPace } from "../game/steps.ts";
+import { kindOf, playback, type StepKind, stepPace } from "../game/steps.ts";
 import { dropZonesFor } from "../ui/menuModel.ts";
 import type { DropZone, UiStore } from "../ui/store.ts";
 import { weighedOption } from "../ui/weighing.ts";
 import { detailsKey } from "../view/detailsKey.ts";
 import { RESTING_UI, type Scene, type ScenePlayer, type SceneUi } from "../view/scene.ts";
+import { PALETTES } from "./palettes.ts";
 
 /** One step of an example: the command it sends, worked out from the game as it stands. */
 export type Step = (game: Game) => Command;
@@ -100,9 +101,9 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
   });
   // The step asked for, of those the screen shows of the last command.
   const played = playback(game, from).steps;
-  const shown = example.step ? played.find((p) => stepKind(p.events) === example.step) : undefined;
+  const shown = example.step ? played.find((p) => kindOf(p) === example.step) : undefined;
   if (example.step && !shown) {
-    const kinds = played.map((p) => stepKind(p.events)).join(", ");
+    const kinds = played.map((p) => kindOf(p)).join(", ");
     throw new Error(
       `${example.name}: the last command played no "${example.step}" step (${kinds})`,
     );
@@ -317,6 +318,26 @@ const QUIET_DECKS: Record<string, string[]> = {
     "they-went-that-way",
     "cool-head",
     "plans-within-plans",
+  ],
+  whisper: [
+    "blood-lance",
+    "hidden-cache",
+    "transmutation",
+    "arcane-focus",
+    "invisibility",
+    "knock",
+    "lockpicks",
+    "shiv",
+  ],
+  grav: [
+    "transmutation",
+    "invisibility",
+    "lure",
+    "arcane-focus",
+    "knock",
+    "blood-lance",
+    "shiv",
+    "hidden-cache",
   ],
 };
 
@@ -548,7 +569,46 @@ const BOOTS_MOVED: Step[] = [
   choose("lydia", "move:C2"),
 ];
 
+/** Whisper has played Hidden Cache, on the action only an event can spend: their other four are untouched. */
+const EVENT_PLAYED: Step[] = [play("whisper", "hidden-cache")];
+
+/** Whisper's Blood Lance is on a guard and waits to be rolled: nothing has come of it yet. */
+const LANCE_WAITING: Step[] = [
+  debug({ op: "setGear", rogue: "whisper", value: 5 }),
+  debug({ op: "spawnEnemy", defId: "varick", cell: "B1" }),
+  play("whisper", "blood-lance"),
+  onlyAnswer,
+];
+
+/** Grav, hidden in Cell Block A with Spider, and a guard next door that sees Spider. */
+const WARDED: Step[] = [
+  debug({ op: "setGear", rogue: "grav", value: 5 }),
+  debug({ op: "setLocks", cell: "B1", locks: 0 }),
+  debug({ op: "reveal", cell: "B2" }),
+  debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
+  play("grav", "invisibility"),
+  debug({ op: "forceDice", values: [6, 6] }),
+  roll,
+];
+
+/** Grav has made 5 gear with Transmutation, and its test waits for the end of the turn. */
+const TRANSMUTED: Step[] = [play("grav", "transmutation")];
+
 const ROOM: Example[] = [
+  {
+    name: "warded",
+    about: "Grav hidden: the mark on a room that enemies can't enter or leave meanwhile",
+    setup: quiet({ rogues: ["grav", "spider"] }),
+    steps: WARDED,
+    cell: "B1",
+  },
+  {
+    name: "kept-out",
+    about: "The guard next door to it: it sees Spider in there, and doesn't show a move",
+    setup: quiet({ rogues: ["grav", "spider"] }),
+    steps: WARDED,
+    cell: "B2",
+  },
   {
     name: "face-down",
     about: "A passage not yet explored: its back",
@@ -1232,6 +1292,56 @@ const PROPOSALS: Example[] = [
 ];
 
 const NOW: Example[] = [
+  {
+    name: "spell-waiting",
+    about: "Blood Lance waits to be rolled: what will happen either way, and what a failure costs",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: LANCE_WAITING,
+  },
+  {
+    name: "spell-ahead",
+    about: "It is rolled, and does what it does ahead of the dice",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: [...LANCE_WAITING, debug({ op: "forceDice", values: [1, 2] }), roll],
+    step: "ahead",
+  },
+  {
+    name: "spell-failed",
+    about: "The dice fail: the spell worked all the same, and this is what it costs",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: [...LANCE_WAITING, debug({ op: "forceDice", values: [1, 2] }), roll],
+  },
+  {
+    name: "spell-discards",
+    about: "Invisibility failed: hidden, for the top five cards of the deck",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: [play("whisper", "invisibility"), debug({ op: "forceDice", values: [1, 2] }), roll],
+  },
+  {
+    name: "owed-turn",
+    about: "Grav's turn, with Transmutation's test to come as it ends",
+    setup: quiet({ rogues: ["grav", "spider"] }),
+    steps: TRANSMUTED,
+  },
+  {
+    name: "owed-due",
+    about: "The turn has ended, and the test is due",
+    setup: quiet({ rogues: ["grav", "spider"] }),
+    steps: [...TRANSMUTED, choose("grav", "endTurn")],
+  },
+  {
+    name: "event-action-left",
+    about: "Whisper's turn with only the action for an event left",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: spendTurn("whisper"),
+  },
+  {
+    name: "enemies-held-back",
+    about: "Enemies move, and the one a hidden Grav keeps out doesn't: who, and why",
+    setup: quiet({ rogues: ["grav", "spider"] }),
+    steps: [...WARDED, ...endRound(["grav", "spider"])],
+    step: "noMove",
+  },
   ...PROPOSALS,
   {
     name: "opening",
@@ -1889,6 +1999,36 @@ const NOW: Example[] = [
 // ── The band: cards in play and in hand ──────────────────────────────────────
 
 const BAND: Example[] = [
+  {
+    name: "event-action",
+    about: "Whisper's turn: four actions, and one more, a diamond, for an event",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: [],
+  },
+  {
+    name: "event-action-spent",
+    about: "The same once an event has been played: the diamond has gone first",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: EVENT_PLAYED,
+  },
+  {
+    name: "event-action-held",
+    about: "The same with a Spell waiting to be rolled: the diamond is held",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: LANCE_WAITING,
+  },
+  {
+    name: "event-action-last",
+    about: "Only the diamond is left: events can be played, and nothing else",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: spendTurn("whisper"),
+  },
+  {
+    name: "owed",
+    about: "Grav's plate with a test waiting for the end of the turn",
+    setup: quiet({ rogues: ["grav", "spider"] }),
+    steps: TRANSMUTED,
+  },
   {
     name: "plate-acting",
     about: "Spider's plate on his turn: two actions left, an item and an injury in play",
@@ -2655,6 +2795,12 @@ const ROUND: Example[] = [
     ],
   },
   {
+    name: "four-mages",
+    about: "Whisper and Grav with two others: Whisper acting, a diamond among their actions",
+    setup: quiet({ rogues: ["whisper", "grav", "falo", "lydia"] }),
+    steps: [],
+  },
+  {
     name: "four-marks",
     about:
       "The most marks a frame holds: Lydia with a free move, kept by Lure, hidden, hurt, and gear and an action held",
@@ -2851,6 +2997,27 @@ const ROGUE_MENU: Example[] = [
 ];
 
 const DETAILS: Example[] = [
+  {
+    name: "enemy-kept-out",
+    about: "A guard a hidden Grav keeps out of the room where it sees Spider",
+    setup: quiet({ rogues: ["grav", "spider"] }),
+    steps: WARDED,
+    cell: "B2",
+  },
+  {
+    name: "room-warded",
+    about: "The mark on Grav's room while hidden: Grav's own card, which says why",
+    setup: quiet({ rogues: ["grav", "spider"] }),
+    steps: WARDED,
+    details: () => detailsKey.kept("B1", { rogue: "grav" }),
+  },
+  {
+    name: "rogue-owed",
+    about: "Grav with Transmutation's test still to come, in words",
+    setup: quiet({ rogues: ["grav", "spider"] }),
+    steps: TRANSMUTED,
+    rogue: "grav",
+  },
   {
     name: "phase-next",
     about: "A phase of the round still to come: what it is, and what it will do as things stand",
@@ -3130,6 +3297,14 @@ const GAME_MENU: Example[] = [
     online: IN_A_ROOM,
   },
   {
+    name: "players-four",
+    about: "Players and seats with four rogues, Whisper and Grav among them",
+    setup: quiet({ rogues: ["whisper", "grav", "falo", "lydia"] }),
+    steps: [],
+    screen: "players",
+    online: { seats: ["whisper", "grav"], players: [{ name: "Sarah", seats: ["falo"] }] },
+  },
+  {
     name: "settings",
     about: "Settings: the game speed",
     setup: quiet(),
@@ -3271,6 +3446,15 @@ const CONTEXT_MENU: Example[] = [
   },
 ];
 
+/** Each set of colours to choose between (`palettes.ts`), over the game's own components. */
+const COLOURS: Example[] = Object.entries(PALETTES).map(([name, { about }]) => ({
+  name,
+  about,
+  setup: quiet(),
+  steps: [],
+  screen: name,
+}));
+
 const DEBUG: Example[] = [{ name: "open", about: "The debug panel", setup: quiet(), steps: [] }];
 
 const ROOM_NOTICE: Example[] = [
@@ -3327,6 +3511,7 @@ export const EXAMPLES = {
   GameOver: GAME_OVER,
   GameMenu: GAME_MENU,
   Title: TITLE,
+  Colours: COLOURS,
   ContextMenu: CONTEXT_MENU,
   Debug: DEBUG,
   RoomNotice: ROOM_NOTICE,
