@@ -69,6 +69,11 @@ settled one way or the other. In Jailbreak:
   Officials and Varick.
 - XP a location gives (the Barracks) is secured when it is gained, and counts
   beside the objectives.
+- Objectives count even when no rogue escapes: if every rogue dies, Value of Life
+  and Value of Justice still give their XP, and so does what the Barracks gave.
+  ([Issue #19](https://github.com/BachNewton/rogues/issues/19))
+- Barlo is lost with the rogue he is with: when that rogue dies, nobody else can
+  take him along. ([Issue #18](https://github.com/BachNewton/rogues/issues/18))
 
 ## Round structure
 
@@ -100,6 +105,7 @@ in seat order. That rogue either takes it or **holds** it:
 - **Doing anything takes the turn**: an action, a play or an ability that costs
   no action (Quick, Silent Boots, Barlo), or ending the turn. From then on it
   can't be held, and the rogue finishes it before anyone else acts.
+  ([Issue #15](https://github.com/BachNewton/rogues/issues/15))
 - **When a turn ends**, the next rogue after that one who hasn't taken theirs is
   offered the turn, rogues who held included. They may hold again: there is no
   limit.
@@ -134,6 +140,14 @@ Location cards can also grant actions ("As an action, …").
 
 A card that picks or removes locks, without saying where, reaches the same
 locations as picking a lock: yours or an adjacent one.
+
+- **Sprained Ankle** raises the cost of the Move action only. Moves that use no
+  action stay free (Quick, and the one Lydia's ability gives), and count as
+  having moved for its test. ([Issue #14](https://github.com/BachNewton/rogues/issues/14))
+- **Lydia's free move** can go anywhere she could move, at any time later in that
+  turn, even with no actions left. Her next move uses it up, even one that costs
+  nothing already (Quick), and she has at most one waiting.
+  ([Issue #13](https://github.com/BachNewton/rogues/issues/13))
 
 ## Card timing
 
@@ -171,7 +185,8 @@ first is still being built up to, and the rogue may back out of it.
   which room ("Pick a lock where?"), which enemy, which stat (Barlo's Cell), whom
   (First Aid), which cards of a pile (Cool Head), and the test waiting for its
   roll. It covers the basic actions (Attack, Pick a lock, Sneak), an item's
-  ability, an Action card and a location's action alike.
+  ability, an Action card and a location's action alike, with a roll or without.
+  ([Issue #16](https://github.com/BachNewton/rogues/issues/16))
 - **Backing out goes all the way back**, from any of its questions: to the moment
   before the rogue chose the action, with everything it cost given back.
 - **What it costs is held, not spent**, until the rogue can no longer back out:
@@ -209,7 +224,8 @@ even with every lock gone:
   pick locks.
 - **Lure:** the rogue who played it, and every enemy at the location, can't leave
   it until the round ends, so the enemies are still there to attack in that
-  round's threat phase.
+  round's threat phase. Moving an enemy is optional: Lure can be played with none
+  next door. ([Issue #12](https://github.com/BachNewton/rogues/issues/12))
 
 A piece that can't leave isn't moved by anything: not by its own Move, not by a
 card (Quick), not by the threat phase, and not by a location that calls enemies
@@ -293,8 +309,8 @@ designer's confirmation.
 - **Turn order** is the players' choice, by holding (see
   [Holding a turn](#holding-a-turn)): our reading of your "Hold Turn button". The
   turn is offered in seat order, the order the rogues were picked in; anything a
-  rogue does with it, a free play included, takes it; the last rogue left can't
-  hold; and a rogue may hold any number of times. Is that the rule you want?
+  rogue does with it takes it; the last rogue left can't hold; and a rogue may
+  hold any number of times. Is that the rule you want?
 - **Quick** ("Fast. Move to an adjacent location") can be played any time during
   your own turn.
 - **Barlo** can be used any time during your own turn.
@@ -306,11 +322,6 @@ designer's confirmation.
   stays open until each has passed since the last card was played, or until a
   card settles it: once Dodge prevents the damage or Not Today cancels the
   encounter card, nobody is asked again about it.
-- **Backing out** (see [Backing out](#backing-out)) covers every question an
-  action asks before it takes effect, card tests and location actions as well as
-  the basic actions, and gives back the boosts added before the roll. Tests and
-  choices the rogue didn't bring on themselves are excluded. Is that the rule
-  you want?
 - **Before the roll**, the moment belongs to the testing rogue: once they roll,
   other rogues can no longer respond to that test before the roll, even if they
   hadn't passed. (No card in Jailbreak lets another rogue respond before someone
@@ -342,17 +353,12 @@ designer's confirmation.
 - **"Become Hidden"** (They Went That Way) needs no test, and hides you exactly as
   a successful Sneak does: from every enemy, until the next round starts or you
   move or attack.
-- **Lure's move is optional**, and it can be played with no enemy next door, just
-  to keep everyone where they are. Or does it need an enemy to move?
 - **Which enemies Lure can move:** any, Unique ones included, and locks don't stop
   it. Not a Shadow Servitor that isn't moving yet (Alarm below 5), nor an enemy
   another Lure keeps in its location.
 - **Whom Lure keeps:** the rogue who played it, and every enemy at the location,
   one that arrives later in the round included. Other rogues there can leave.
 - **Lure's type** is ours, Event — Scheme.
-- **Sprained Ankle** still makes the Move action cost 2 actions. Moves that use no
-  action stay free (Quick, and the one Lydia's ability gives), and count as having
-  moved for its test.
 - **They Went That Way** can't pick a Unique enemy from Empty Hall, where the
   success it tests for, becoming Hidden, can't happen.
 
@@ -360,10 +366,6 @@ designer's confirmation.
 
 - **Lydia's ability** needs her to remove the lock herself, on her own turn, by
   any means: a pick, or a card such as Smash in the Door.
-- **Lydia's free move** can go anywhere she could move, at any time later in that
-  turn, even with no actions left. Her next move uses it up, even one that costs
-  nothing already (Quick), and a second last lock before it adds no second free
-  move. Should they add up?
 - **Zara's ability** applies to every attack she makes while hidden: the Attack
   action, weapons and attack cards.
 - **Falo's ability** applies to his own skill tests only, not other rogues', and
@@ -396,9 +398,8 @@ designer's confirmation.
   discarded, like any set-aside enemy, rather than going to the encounter discard
   pile and from there into the encounter deck.
 - **Barracks' search** ("search the encounter deck and discard pile for two")
-  still takes two of the encounter deck's three guards and shuffles the deck
-  after, and never takes a Patrol Route's set-aside guard. Should it bring its two
-  in from outside the deck instead, as Patrol Route does?
+  takes two of the encounter deck's three guards and shuffles the deck after, and
+  never takes a Patrol Route's set-aside guard. ([Issue #17](https://github.com/BachNewton/rogues/issues/17))
 
 **Objectives**
 
@@ -409,12 +410,6 @@ designer's confirmation.
   Value of Life, unless he is spared: an enemy spared with Chokehold is
   defeated but not killed, which achieves the one and keeps the other. Is that
   what you want?
-- **Barlo is lost with the rogue he is with:** when that rogue dies, nobody
-  else can take him along, and Rescue Barlo is lost. Should he go back to his
-  cell, or stay where they died, instead?
-- **Objectives count even when no rogue escapes:** if every rogue dies, Value of
-  Life and Value of Justice still give their XP, and so does what the Barracks
-  gave. Should they need a rogue to escape?
 
 **Decks and discard piles**
 
