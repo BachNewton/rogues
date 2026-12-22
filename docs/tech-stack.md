@@ -205,7 +205,9 @@ front.
 - **Reaction windows.** At each timing point (after a roll, damage incoming,
   encounter drawn, after moving) every rogue with something playable may
   respond. The window closes once each of them has passed since the last
-  response, and a window nobody can respond to is skipped without asking.
+  response, or as soon as a response settles it (the damage is prevented, the
+  encounter card cancelled), and a window nobody can respond to is skipped
+  without asking.
 - **No die rolls without the player.** Every skill test, from an action, a card,
   an item or an encounter card, first stops on a `test` prompt for the testing
   rogue (`awaitRoll` in `engine/skillTest.ts`). It carries the test in its

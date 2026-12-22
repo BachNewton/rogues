@@ -632,6 +632,42 @@ describe("reaction windows", () => {
     expect(rogue(game, "lydia").health).toBe(6);
   });
 
+  it("Dodge: a second one isn't asked for once the damage is prevented", () => {
+    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    game.debug({ op: "giveCard", rogue: "lydia", defId: "dodge" });
+    game.debug({ op: "giveCard", rogue: "lydia", defId: "dodge" });
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    endTurn(game);
+    endTurn(game);
+    game.choose("lydia", `play:${inHand(game, "lydia", "dodge")}`);
+    const next = game.state.pending;
+    expect(next?.trigger?.kind).not.toBe("wouldTakeDamage");
+    const dodges = rogue(game, "lydia").hand.filter(
+      (uid) => game.state.cards[uid]?.defId === "dodge",
+    );
+    expect(dodges).toHaveLength(1);
+    expect(rogue(game, "lydia").health).toBe(6);
+  });
+
+  it("Not Today: a second one isn't asked for on a card already cancelled", () => {
+    const game = newGame({
+      encounters: ["heightened-security", "raise-the-alarm", "heightened-security"],
+    });
+    game.debug({ op: "giveCard", rogue: "spider", defId: "not-today" });
+    game.debug({ op: "giveCard", rogue: "spider", defId: "not-today" });
+    endTurn(game);
+    endTurn(game);
+    const first = pending(game).trigger;
+    if (first?.kind !== "encounterDrawn") {
+      throw new Error("expected the window on Spider's encounter card");
+    }
+    const cancelled = first.card;
+    game.choose("spider", `play:${inHand(game, "spider", "not-today")}`);
+    const next = game.state.pending?.trigger;
+    const again = next?.kind === "encounterDrawn" && next.card === cancelled;
+    expect(again).toBe(false);
+  });
+
   it("Not Today: cancels an encounter card and draws another", () => {
     const game = newGame({
       encounters: ["heightened-security", "raise-the-alarm", "heightened-security"],

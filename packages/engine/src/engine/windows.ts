@@ -95,8 +95,16 @@ export function* openWindow(
       continue;
     }
     yield* respond(state, answer, trigger);
+    if (settled(trigger)) return;
     passed.clear();
   }
+}
+
+/** Nothing is left to respond to: the damage was prevented, or the encounter card cancelled. */
+function settled(trigger: Trigger): boolean {
+  if (trigger.kind === "wouldTakeDamage") return trigger.prevented;
+  if (trigger.kind === "encounterDrawn") return trigger.cancelled;
+  return false;
 }
 
 /** Carries out a reaction chosen from reactionOptions. */

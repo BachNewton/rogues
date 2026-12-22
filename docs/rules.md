@@ -237,7 +237,9 @@ designer's confirmation.
 - **Skillful, Finesse and Brute Force** are played before the roll, on your own
   test.
 - **Reaction windows:** every rogue may respond, in any order, and the window
-  stays open until each has passed since the last card was played.
+  stays open until each has passed since the last card was played, or until a
+  card settles it: once Dodge prevents the damage or Not Today cancels the
+  encounter card, nobody is asked again about it.
 - **Backing out of a test** (see Skill tests) refunds the boosts added before
   the roll too, and covers card tests and location actions, not only the basic
   actions. Tests the rogue didn't choose to start are excluded. Is that the rule
