@@ -30,6 +30,7 @@ How the digital prototype is built. The rules it implements are in
 | Client state | **Zustand**: one store for the game (the engine Game, which lives in its room and is never saved on the device), one for UI state (menus, cursor, the rogue on screen, the map's camera at rest; while the map moves its camera lives in a controller outside React, `ui/camera.ts`, see [ui.md](ui.md#screen-layout)), one for the room (its code, the seats this tab holds, who's connected) |
 | Tests | **Vitest** for the engine; **Playwright** for a few end-to-end smoke tests once the UI exists |
 | Lint / format | **Biome** |
+| Screenshots and recordings | **playwright-core** driving its own headless Chromium, and **ffmpeg** (see [Screenshots and recordings](#screenshots-and-recordings)) |
 | Hosting | **Cloudflare Workers** static assets on the Free plan, at a `workers.dev` address, with a preview URL per branch |
 | Rooms | **Cloudflare Durable Objects** (SQLite-backed, the kind the Free plan allows): one object per game and one for the list of games, WebSockets with hibernation. The room orders and stores commands; every client runs the engine (see [Online play](#online-play)) |
 | Source and CI | **GitHub** public repo; **GitHub Actions** for tests and deploys |
@@ -472,7 +473,8 @@ reports stay on the engineer's machine.
   so its changes go nowhere and whoever opens it plays every rogue.
 
 Both are made for an agent as much as a person: one reads the text summary, the
-other opens the URL and takes a screenshot.
+other opens the URL and takes a screenshot. The `bug-report` skill
+(`.claude/skills/bug-report/SKILL.md`) says how an agent reads a report.
 
 ## Views in isolation
 
@@ -489,8 +491,92 @@ with optional `&caption=`, `&width=` and `&height=`; `/?render` lists
 them all. Each example (`apps/web/src/dev/examples.ts`) is a setup plus commands
 run through the engine, never a hand-written state, and a test runs every one of
 them. The route never loads the game, so no room is made or joined, and nothing
-from it reaches a production build. The `component-screenshot` skill
-(`.claude/skills/component-screenshot/SKILL.md`) says how an agent screenshots one.
+from it reaches a production build. `pnpm shot` takes a still of one (below).
+
+## Screenshots and recordings
+
+Two commands show the game without anyone opening a browser. Both are made for
+an agent to run and for a person to look at what they make:
+
+| Command | Makes |
+|---|---|
+| `pnpm shot <capture> …` | Stills: one PNG per capture, with its caption on a note above it |
+| `pnpm film <clip> …` | Short films: one MP4 per clip, with captions that change as the player acts |
+
+`pnpm shot --help` and `pnpm film --help` list the options. The two skills say
+how an agent uses them and shows the result: `component-screenshot`
+(`.claude/skills/component-screenshot/SKILL.md`) for stills, `film-clip`
+(`.claude/skills/film-clip/SKILL.md`) for films.
+
+**What is captured.** A still is one component alone, on the isolation route
+(`Band/odds-boosts`), or the whole game (`game:Band/odds-boosts`, or
+`report:<file>` for a saved bug report), with steps played first if a menu, a
+panel or a details card should be open (`--do "click room:B1"`). A film is a
+*clip*: a file in `apps/web/scripts/capture/clips/` that says where the game
+starts and what a player then does, in a few lines. A new film is a new clip,
+never a new recorder.
+
+**The game's state always comes from the engine.** A capture of the whole game
+starts from a component example (`apps/web/src/dev/examples.ts`), optionally
+some steps short of its end so the capture plays the rest by hand, with debug
+changes added, or from a saved report. The page of the checkout being captured
+runs the example through its own engine, and the game is loaded the way a bug
+report is (`/?report=`): detached, in no room, its viewer holding every rogue.
+
+**Things are found by what they are.** A step names its target as `room:B1`,
+`hand:Skillful`, `button:Roll`, `option:Pick a lock`: these resolve through the
+anchors the views put on things (`data-motion`, `data-details`) and their roles
+and accessible names, never through a position on the screen. A pointer drawn
+on the page shows where the player's hand is, and each press.
+
+**Its own server, its own browser.** Each run starts the dev server of the
+checkout it captures (Vite with the rooms' Worker, as `pnpm dev` runs it) on a
+free port from 5400 up, and stops it when done, so it never goes through a
+server someone is using and never needs `pnpm dev`. The browser is
+playwright-core's headless Chromium, never the user's Chrome. If a file the
+page uses is saved while a capture is being made, the page is redrawn under
+it: the capture is still written, and the command says which files changed,
+that the result can't be trusted, and exits with an error.
+
+**The caption is the isolation route's note**, drawn by the browser with that
+route's stylesheet and set above the capture, never over it: under the note is
+the whole window at the size the device shows it (1280 × 720 for the game unless
+`--size` says otherwise; a component has a size it reads well at). A before and
+an after (`--before <checkout>`) are captured in two checkouts, each through
+its own server, and set together under one caption: stills side by side, films
+side by side when both fit the width of one window, else one above the other,
+with each moment lined up on the player's act.
+
+**How a film is made** (`record.ts`, `plan.ts`, `encode.ts`):
+
+- The page runs slower than life while it is filmed, its timers and its
+  animations both (half speed; a quarter for slow motion), and every frame the
+  browser draws is kept with the time it was drawn. Played back at the game's
+  speed, there are frames to spare.
+- The film is cut at its captions. Each stretch plays at the game's speed; in
+  slow motion (a clip's `slow`, or `--slow`), a stretch in which the player
+  acts plays again, slower, from just before the act until the screen stops
+  changing, and the note says which pass it is.
+- The colours are the page's. The frames are lossless PNGs and stay RGB until
+  the last step; every pixel is doubled before the film's 4:2:0, so thin
+  coloured edges keep their colour; RGB is converted to BT.709 limited range
+  explicitly and the stream is tagged as that. (Lossy frames, or ffmpeg's
+  untagged default conversion, give colours that are visibly off.)
+- Beside each film, `checks/` holds one still per caption, taken from the film
+  itself, and the command prints what each step did and what the "now" box
+  said after it, so a film can be checked without playing it.
+
+Everything is written to the gitignored `reports/` of the checkout the command
+runs in, in a folder per run (`reports/shots/<run>/`, `reports/film/<run>/`),
+with files numbered in the order asked for, and the command prints their
+absolute paths.
+
+It needs the checkout's dependencies installed (`pnpm install`), `ffmpeg` on the
+PATH for films, and playwright-core's headless Chromium, which is downloaded
+once per machine: `pnpm --filter @rogues/web exec playwright-core install
+chromium-headless-shell`. The pinned playwright-core version decides which
+Chromium that is. All of it is a dev dependency under `apps/web/scripts/`: none
+of it reaches a build or the Worker.
 
 ## Online play
 
