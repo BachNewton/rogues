@@ -26,7 +26,16 @@ describe("the now box", () => {
     });
     const endTurn = buttons(html).at(-1);
     expect(endTurn).toContain("End turn");
-    expect(endTurn).toContain('data-kind="primary"');
+    // With actions still to take, ending the turn isn't the box's main action.
+    expect(endTurn).toContain('data-kind="plain"');
+  });
+
+  it("makes End turn the main action once the actions are spent", () => {
+    for (const spent of ["turn-nothing-left", "turn-free-left"]) {
+      const endTurn = buttons(box(spent).html).at(-1);
+      expect(endTurn).toContain("End turn");
+      expect(endTurn).toContain('data-kind="primary"');
+    }
   });
 
   it("offers Hold to the left of End turn until the turn is taken, and says who it passes to", () => {

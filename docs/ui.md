@@ -694,7 +694,9 @@ precedence:
   [The rules' own steps](#the-rules-own-steps)).
 - **A turn** with nothing waiting: "Spider's turn", "2 actions left", and,
   for whoever plays that rogue, "Act on a room, a card or the deck." and **End
-  turn**, with its key. Until the rogue does something with the turn, it can be
+  turn**, with its key. While the rogue has actions left, End turn is a plain
+  button: ending the turn isn't what comes next. Once the actions are spent it
+  is the box's main button, filled. Until the rogue does something with the turn, it can be
   held instead (see [rules.md](rules.md#holding-a-turn)): the box says "Spider
   can act now, or hold and pass the turn to Lydia.", in the engine's words, and
   **Hold**, a plain button with its key, is to the left of End turn. The last
@@ -705,7 +707,7 @@ precedence:
     End turn has a ring, and dips once as it comes to this;
   - **No actions left**, "Spider can still do what costs no action.", when
     something free is there to do (Quick, Stolen Uniform, Barlo), with "To do
-    it, click a card that's lit up.". End turn looks as it always does.
+    it, click a card that's lit up.". End turn is filled, with no ring.
 
   A player who doesn't hold the acting rogue sees whose turn it is and what
   they have left, in the same words, with nothing to press.

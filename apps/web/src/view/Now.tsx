@@ -664,7 +664,8 @@ function turnNow(scene: Scene, prompt: Prompt): NowData {
             key: "endTurn",
             index: -1,
             kind: "endTurn",
-            primary: true,
+            // Plain while there are actions to take: ending the turn isn't what comes next yet.
+            primary: rogue.actionsLeft === 0,
             calling: left.onlyEndTurn,
             focused: false,
             hint: END_TURN_HINT[ui.device],
