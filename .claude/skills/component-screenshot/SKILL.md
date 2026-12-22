@@ -1,73 +1,93 @@
 ---
 name: component-screenshot
-description: Render one Rogues UI component (a Room, the round strip, the "now" box, the log, the band, the piles, a pile's list, a rogue's menu, a details card, a room's or card's menu, the game menu and its screens, the title screen, game over, the debug panel, the room's and a report's notices) alone, in a named example state run through the real engine, and screenshot it to show in the chat. Use when asked to show, review or screenshot a component or a state of one, or to add an example state for a component.
+description: Take a captioned still of Rogues with `pnpm shot` and show it in the chat. Either one UI component alone (a Room, the round strip, the "now" box, the log, the band, the piles, a pile's list, a rogue's menu, a details card, a room's or card's menu, the game menu and its screens, the title screen, game over, the debug panel, the room's and a report's notices) in a named example state run through the real engine, or the whole game in such a state with a menu, a panel or a details card open. Use when asked to show, review or screenshot a component, a state of one, or a screen of the game, to show a before and after of one, or to add an example state for a component. For a moving picture, use the film-clip skill.
 ---
 
-# Screenshot a component in isolation
+# Screenshot a component, or the whole game
 
-Every HUD part is a pure view: it draws only its props, which a function derives
-from a *scene* (the game state, the last result, and UI state such as the cursor
-or an open menu). In `pnpm dev`, the isolation route draws one view alone, in an
-example state, centred on the map's background:
+`pnpm shot` takes stills with a headless browser of its own and writes one PNG
+per capture, its caption on a note above it:
 
 ```
-http://localhost:5173/?render=<Component>&example=<name>
+pnpm shot Band/odds-boosts --caption "Spider waits to roll: each card that would help shows the chance with it."
 ```
 
-Optional: `&caption=<url-encoded text>` (a note across the top of the window, styled as
-dev chrome, a sticky note, so it can't be taken for part of the game),
-`&width=` and `&height=` (a fixed frame, in pixels). `/?render` alone lists every
-component and its examples as links, with the window size each reads well at.
+It starts the dev server of the checkout it runs in, on a port of its own, and
+stops it afterwards: don't start `pnpm dev`, and don't use the built-in browser
+or the user's Chrome for this. Run it in the checkout you want to see (a
+worktree shows itself; it needs `pnpm install` there first). `pnpm shot --help`
+lists every option; how it works is in "Screenshots and recordings" in
+`docs/tech-stack.md`.
 
-The route never loads the game or its stores, so no room is made or joined, and
-nothing in `apps/web/src/dev/` reaches a production build. It shows
-every motion at its end (entrances, dice, outcomes), so a still is never caught
-half way.
+## What a capture can be
 
-## Taking the screenshots
+- **`Component/example`**: one view alone, in an example state, centred on the
+  map's background, in a window of the size that component reads well at. Every
+  HUD part is a pure view that draws only its props, and the isolation route
+  (`/?render=<Component>&example=<name>` in `pnpm dev`) draws one without
+  loading the game, with every motion at its end. `pnpm shot --list` prints
+  every component and example; `pnpm shot --list Band` prints one component's.
+  If the state you need isn't there, add it first (below).
+- **`game:Component/example`**: the whole game at 1280 × 720, in the state that
+  example's steps leave, as a player sees it. A menu the example has open is
+  open.
+- **`report:<file>`**: the whole game as a saved bug report rebuilds it (a
+  path, or a file name in `reports/`).
 
-Use the built-in browser (`mcp__Claude_Browser__*`; load the `built-in-browser`
-skill first), never the user's own Chrome.
+Options after a capture are that capture's; before the first, every capture's:
 
-1. **Start or reuse the dev server:** `preview_start` with `name: "web"` (from
-   `.claude/launch.json`). If it's already running, it's reused.
-2. **Pick the examples.** Read `apps/web/src/dev/examples.ts`, or open
-   `http://localhost:5173/?render` and `get_page_text`. If the state you need
-   isn't there, add it first (below).
-3. **Open one tab per image**, in the order they'll be shown:
-   `preview_start` with `url` set to the isolation URL, with a `&caption=` that
-   says what the image shows. Then, in each tab:
-   - `resize_window` to the size the index lists for that component. Keep it
-     landscape and over 500px tall, or the HUD switches to its phone layout. The
-     round strip, the band and a pile's list need about 1280px of width, and
-     the band's cards follow the window's height, because their sizes come
-     from the window, as in the game.
-   - Check it rendered: `get_page_text`. A refused example or a wrong name shows
-     an error instead of the view.
-4. **Capture them all in one `browser_batch`** that holds nothing but one
-   `computer` action per image, `action: "screenshot"`, with that tab's `tabId`
-   and no `scale`. Each image is that tab's whole viewport: the caption's note
-   along the top, and the component centred on the map's background. (Don't
-   crop with `zoom`: under a resized viewport, the coordinates it takes don't
-   match the page's pixels.)
-5. **Send them to the user.** A screenshot comes back to you alone; the user
-   doesn't see it until it's sent. Each one's result names the file it was
-   saved to (`[Image: source: …]`): copy those, numbered in order, into the
-   scratchpad, and send them all in one `SendUserFile` call with `display:
-   "render"`.
-6. **Clean up:** `resize_window` with `preset: "desktop"` in each tab, then close
-   the tabs you opened (`tabs_close`).
+- `--caption "…"`: what the image shows. Always give one.
+- `--do "<step>"`: a step to play before the capture, as a player would, with a
+  pointer drawn where their hand is. Repeat it for several, in order: `click
+  room:B1`, `hover hand:Skillful` (its details card opens), `key l`, `drag
+  hand:Shiv to discard`, `away` (move the pointer off things), `hold 800`.
+  A target names a thing by what it is, never by where: `room:<cell>`,
+  `rogue:<id>`, `enemy`, `card:<name>`, `hand:<name>`, `inplay:<name>`, `deck`,
+  `discard`, `button:<name>`, `option:<name>` (of the open menu),
+  `motion:<data-motion anchor>`, `details:<data-details key>`, `text:<text>`;
+  add ` #2` for the second match.
+- `--drop <n>` and `--more '<json>'`, for a game: stop the example `n` steps
+  short of its end, and make debug changes after its steps, when the state you
+  want is near an example but isn't one.
+- `--size 1280x720`: another window. Keep it landscape and over 500px tall, or
+  the HUD switches to its phone layout.
+- `--before <checkout>`: capture it in another checkout too (one with the old
+  code, and `pnpm install` run), and set the two side by side as Before and
+  After under the one caption.
+
+Several captures go in one command, and come out numbered in that order:
+
+```
+pnpm shot Now/choice-odds --caption "The choice alone: each answer shows its own chance." \
+  game:Band/odds-boosts --drop 1 --do "click room:B1" --caption "In the game: the room's menu shows the chance before she commits."
+```
+
+## Checking and showing them
+
+1. The command prints each image's absolute path, in `reports/shots/<run>/`,
+   and under it what each step did and what the "now" box said after it. A
+   capture it couldn't take says why (a wrong example name, a target that isn't
+   on screen) and the command exits with an error.
+2. **Look at each image yourself** (`Read` the PNG) before showing it: check it
+   is the state you meant and the caption is true of it.
+3. **Send them to the user**: all of a request's images in one `SendUserFile`
+   call, in order, with `display: "render"`.
+
+If a line under a path says **NOT TO BE SHOWN AS IT IS**, files were saved in
+that checkout while the capture was made (another session is editing it), and
+the page was redrawn under it: take it again.
 
 ### Rules for showing screenshots
 
 - **One capture per image.** Never a sheet that tiles several captures. The one
-  exception is a before and after of the same view, side by side in one image.
+  exception is a before and after of the same screen, side by side in one
+  image: `--before`.
 - **All of a request's images in one send, in order, with nothing between
-  them.** That's why step 4 is a single batch of screenshots and nothing else: no
-  navigation, text or commentary between the images.
+  them.** No text or commentary between the images.
 - **Whatever needs saying about an image goes inside it, as its caption**
-  (`&caption=`), not in the message around it. The caption is a sticky note,
-  not part of the game: keep it that way, so no one reads it as UI.
+  (`--caption`), not in the message around it. The caption is a sticky note
+  above the capture, not part of the game: under it is the whole window, at
+  the size the device shows it.
 
 ## Adding an example
 
