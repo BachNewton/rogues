@@ -126,6 +126,11 @@ in `packages/engine`) only for a deliberate rule or content change.
   default rightmost and the only primary. Never write a `<button>` or
   `r-button` by hand: `kit.test.ts` names the things that are clickable on
   their own (cards, rooms, piles) and fails on anything else.
+- **More about a thing is on its details card** (`DetailsCard` in
+  `view/kit.tsx`): put `data-details` on the thing (`view/detailsKey.ts`) and
+  the one layer shows its card and places it. Never give a view a hover card
+  of its own, or a `title` that explains a game thing: `kit.test.ts` lists the
+  tooltips allowed, which only name.
 - **The game is played with a keyboard and mouse, together.** A player at a
   computer always has both, so the two are one way to play and neither has to
   be complete by itself. Controllers and phones aren't supported for now: both
