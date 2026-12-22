@@ -101,6 +101,13 @@ describe("the now box", () => {
     });
   });
 
+  it("names a room's own test once, though the test and its room share the name", () => {
+    const { data, html } = box("test-room-own");
+    expect(data.kicker).toEqual(["Spider", "Trapped Hallway"]);
+    const heading = html.match(/<div class="r-now-kicker">(.*?)<\/div>/)?.[1] ?? "";
+    expect(heading.match(/Trapped Hallway/g)).toHaveLength(1);
+  });
+
   it("says why a test matters, in the engine's words", () => {
     const { data } = box("test");
     expect(data).toMatchObject({ showing: "test", title: "Need 8" });

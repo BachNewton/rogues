@@ -83,7 +83,9 @@ function lineFor(
     case "testResolved": {
       const [a, b] = e.result.dice;
       const terms = termsText(resolvedTestTerms(state, e.test, e.result));
-      const where = e.test.cell ? ` · ${place(e.test.cell)}` : "";
+      // A room's own test is named after the room: say the name once.
+      const room = e.test.cell ? place(e.test.cell) : null;
+      const where = room && room !== e.test.label ? ` · ${room}` : "";
       return {
         text: `${who(e.test.rogue)} · ${e.test.label}${where}`,
         test: {

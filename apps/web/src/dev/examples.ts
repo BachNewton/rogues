@@ -1019,6 +1019,12 @@ const NOW: Example[] = [
     steps: [choose("spider", "pickLock:B1")],
   },
   {
+    name: "test-room-own",
+    about: "A room's own test, named after the room: Trapped Hallway on entering it",
+    setup: quiet(),
+    steps: [debug({ op: "setLocks", cell: "B1", locks: 0 }), choose("spider", "move:B2")],
+  },
+  {
     name: "test-boosted",
     about: "Skillful added as a boost, with the Good Luck Charm in play",
     setup: quiet(),

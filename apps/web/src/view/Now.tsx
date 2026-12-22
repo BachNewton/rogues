@@ -226,7 +226,8 @@ export interface NowData {
 function testKicker(state: GameState, test: SkillTest): string[] {
   const who = rogueBadge(rogueById(state, test.rogue)).name;
   const place = test.cell ? shownSide(location(state, test.cell)).name : null;
-  return [who, test.label, ...(place ? [place] : [])];
+  // A room's own test is named after the room: say the name once.
+  return [who, test.label, ...(place && place !== test.label ? [place] : [])];
 }
 
 /**
@@ -1167,8 +1168,9 @@ export function NowView({
       <div className="r-now-head">
         {/* Always there, so what's under it never moves. */}
         <div className="r-now-kicker">
-          {data.kicker.map((part) => (
-            <span key={part}>{part}</span>
+          {data.kicker.map((part, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the parts are positional, and two can read the same
+            <span key={i}>{part}</span>
           ))}
         </div>
         <div
@@ -1207,8 +1209,9 @@ export function NowView({
             <Boosts boosts={data.boosts} />
             {data.effects.length > 0 && (
               <div className="r-now-effects">
-                {data.effects.map((line) => (
-                  <div key={line}>{line}</div>
+                {data.effects.map((line, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the lines are in order, and two can read the same
+                  <div key={i}>{line}</div>
                 ))}
               </div>
             )}
