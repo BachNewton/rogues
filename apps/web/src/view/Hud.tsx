@@ -11,12 +11,12 @@ import { viewedRogue } from "../game/describe.ts";
 import { generalOptions } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
 import { dispatch } from "../input/intents.ts";
-import { sheetOption } from "../ui/menuModel.ts";
+import { dropZonesFor, sheetOption } from "../ui/menuModel.ts";
 import { runRogueAction } from "../ui/rogueActions.ts";
 import { scaled } from "../ui/settings.ts";
-import { type Device, useUi } from "../ui/store.ts";
+import { type Device, type DropZone, useUi } from "../ui/store.ts";
 import { BandView, bandData, type CardEvents } from "./Band.tsx";
-import { activateCard, dropZoneFor, openCardMenu } from "./cardActions.ts";
+import { activateCard, dropCard } from "./cardActions.ts";
 import {
   type HandOverData,
   HandOverView,
@@ -45,8 +45,6 @@ const BACK_HINT: Record<Device, string | null> = {
 const REFUSAL_MS = 1800;
 /** How far a press moves before it's a drag. */
 const DRAG_PX = 10;
-/** How long a touch holds still to open a card's menu. */
-const LONG_PRESS_MS = 500;
 
 /**
  * Shakes a refused card's face, and clears the refusal once it has been read.
@@ -75,15 +73,7 @@ function useRefusal(): void {
   }, [refusal]);
 }
 
-/** Right-click (mouse) opens a card's menu: what it is, and what else it can do now. */
-function onCardMenu(uid: Uid) {
-  return (e: React.MouseEvent) => {
-    e.preventDefault();
-    openCardMenu(uid);
-  };
-}
-
-/** Clicking, Enter and right-click on a card in play. */
+/** Clicking and Enter on a card in play. */
 const inPlayEvents: CardEvents = (uid) => ({
   onClick: (e) => activateCard(uid, e.currentTarget),
   onKeyDown: (e) => {
@@ -91,7 +81,6 @@ const inPlayEvents: CardEvents = (uid) => ({
     e.preventDefault();
     activateCard(uid, e.currentTarget);
   },
-  onContextMenu: onCardMenu(uid),
 });
 
 /** A rogue's menu, under their step in the round strip: switching to them (one the player holds) and finding them on the map. */
@@ -144,12 +133,17 @@ function Round({ scene, viewed }: { scene: Scene; viewed: RogueId | null }) {
   );
 }
 
-/** Whether the point is over a place a card can be dropped. */
-function overDrop(zone: "table" | "play", x: number, y: number): boolean {
+/** What on screen each place a card can be dropped is. */
+const DROP_SELECTOR: Record<DropZone, string> = {
+  table: ".r-inplay",
+  play: ".r-map, .r-now",
+  discard: '.r-pile[data-pile="discard"]',
+};
+
+/** Which of the places a card can go the point is over, if any. */
+function overDrop(zones: readonly DropZone[], x: number, y: number): DropZone | null {
   const target = document.elementFromPoint(x, y);
-  return zone === "table"
-    ? target?.closest(".r-inplay") != null
-    : target?.closest(".r-map, .r-now") != null;
+  return zones.find((zone) => target?.closest(DROP_SELECTOR[zone]) != null) ?? null;
 }
 
 interface Press {
@@ -158,16 +152,16 @@ interface Press {
   x: number;
   y: number;
   dragging: boolean;
-  /** Set once the press has done something (a refusal, a long press), so letting go does nothing more. */
+  /** Set once the press has done something (a refusal), so letting go does nothing more. */
   done: boolean;
-  timer: ReturnType<typeof setTimeout> | null;
 }
 
 /**
- * The band. Clicking a card acts on it (`activateCard`). A ready card in hand
- * can also be dragged to where it goes: an item across the divider to the
- * cards in play, anything else onto the map or the "now" box; those places
- * light up while it's dragged. The deck draws; the discard pile and the deck's
+ * The band. Clicking a card acts on it (`activateCard`). A card in hand can
+ * also be dragged to where it goes: a ready item across the divider to the
+ * cards in play, anything else ready onto the map or the "now" box, and a card
+ * the rogue can scrap onto the discard pile; those places light up while it's
+ * dragged. The deck draws; the discard pile and the deck's
  * Look tab open a pile's list.
  */
 function Band({
@@ -183,8 +177,6 @@ function Band({
   const press = useRef<Press | null>(null);
 
   const release = () => {
-    const p = press.current;
-    if (p?.timer) clearTimeout(p.timer);
     press.current = null;
     setGhost(null);
     useUi.getState().setDragging(null);
@@ -192,53 +184,43 @@ function Band({
 
   const onPointerDown = (uid: Uid) => (e: React.PointerEvent<HTMLElement>) => {
     if (e.button !== 0) return;
-    const touch = e.pointerType === "touch";
-    useUi.getState().setDevice(touch ? "touch" : "mouse");
-    const p: Press = {
+    useUi.getState().setDevice(e.pointerType === "touch" ? "touch" : "mouse");
+    press.current = {
       uid,
       el: e.currentTarget,
       x: e.clientX,
       y: e.clientY,
       dragging: false,
       done: false,
-      timer: null,
     };
-    if (touch) {
-      p.timer = setTimeout(() => {
-        p.done = true;
-        openCardMenu(uid);
-      }, LONG_PRESS_MS);
-    }
-    press.current = p;
   };
   const onPointerMove = (e: React.PointerEvent) => {
     const p = press.current;
     if (!p || p.done) return;
     if (!p.dragging && Math.hypot(e.clientX - p.x, e.clientY - p.y) > DRAG_PX) {
-      if (p.timer) clearTimeout(p.timer);
-      const zone = dropZoneFor(p.uid);
-      if (!zone) {
-        // Only a card that's ready can be picked up: any other refuses.
+      const zones = dropZonesFor(useGame.getState().state, p.uid);
+      if (zones.length === 0) {
+        // Only a card that has somewhere to go can be picked up: any other refuses.
         p.done = true;
         activateCard(p.uid, p.el);
         return;
       }
       p.dragging = true;
       p.el.setPointerCapture(e.pointerId);
-      useUi.getState().setDragging({ uid: p.uid, zone, over: false });
+      useUi.getState().setDragging({ uid: p.uid, zones, over: null });
     }
     if (p.dragging) {
       setGhost({ uid: p.uid, x: e.clientX, y: e.clientY });
       const dragging = useUi.getState().dragging;
       if (dragging) {
-        const over = overDrop(dragging.zone, e.clientX, e.clientY);
+        const over = overDrop(dragging.zones, e.clientX, e.clientY);
         if (over !== dragging.over) useUi.getState().setDragging({ ...dragging, over });
       }
     }
   };
   const onPointerUp = (e: React.PointerEvent) => {
     const p = press.current;
-    const zone = useUi.getState().dragging?.zone;
+    const zones = useUi.getState().dragging?.zones ?? [];
     const ghostEl = document.querySelector(".r-ghost");
     if (!p || p.done) {
       release();
@@ -249,9 +231,10 @@ function Band({
       activateCard(p.uid, p.el);
       return;
     }
-    if (zone && overDrop(zone, e.clientX, e.clientY)) {
+    const zone = overDrop(zones, e.clientX, e.clientY);
+    if (zone) {
       release();
-      activateCard(p.uid, ghostEl ?? p.el);
+      dropCard(p.uid, zone, ghostEl ?? p.el);
       return;
     }
     // Dropped where it can't go: it snaps back to the hand.
@@ -268,7 +251,6 @@ function Band({
     onPointerMove,
     onPointerUp,
     onPointerCancel: release,
-    onContextMenu: onCardMenu(uid),
     onKeyDown: (e) => {
       if (e.key !== "Enter") return;
       e.preventDefault();
@@ -298,11 +280,9 @@ function Band({
     }
   }, [rogue?.id, handNow]);
 
-  const dragging = scene.ui.dragging;
   return (
     <BandView
       band={bandData(scene, rogue, ghost)}
-      drop={dragging?.zone !== "table" ? "none" : dragging.over ? "over" : "drop"}
       slide={rogue ? slideOf(scene, rogue.id) : undefined}
       leaving={handOver && <LeavingRowView data={handOver} />}
       handEvents={handEvents}

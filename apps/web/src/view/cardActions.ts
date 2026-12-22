@@ -3,27 +3,30 @@
  * where it can go. A ready card does its one thing (plays, is used, or is added
  * to the test); one with several things to do opens its menu; a card of an
  * opening hand is marked to be replaced, or unmarked; any other card refuses,
- * with the reason the engine gives.
+ * with the reason the engine gives. A card in hand dropped on the discard pile
+ * is scrapped, when the engine offers that.
  */
-import { getCardDef, type Option, type Uid } from "@rogues/engine";
+import type { Option, Uid } from "@rogues/engine";
 import { reasonLine, stateOfCard } from "../game/cardStatus.ts";
+import { scrapOption } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
-import { directOption, isModal, markOption, marksFor } from "../ui/menuModel.ts";
+import { directOption, markOption, marksFor } from "../ui/menuModel.ts";
 import { type DropZone, useUi } from "../ui/store.ts";
 import { FLY_MS, flyFrom, riffle } from "./motion.ts";
 
-/** Where a ready card goes when it's played: an item or ally among the cards in play, anything else onto the map or the "now" box. */
-export function dropZoneFor(uid: Uid): DropZone | null {
-  const state = useGame.getState().state;
-  const option = directOption(state, uid);
-  if (!option) return null;
-  const card = state.cards[uid];
-  const def = card ? getCardDef(card.defId) : null;
-  const toTable =
-    option.kind === "play" &&
-    def?.category === "player" &&
-    (def.type === "item" || def.type === "ally");
-  return toTable ? "table" : "play";
+/** Dropping a dragged card on a place it can go. `el` is the card under the pointer, for its motion. */
+export function dropCard(uid: Uid, zone: DropZone, el: Element): void {
+  if (zone !== "discard") {
+    activateCard(uid, el);
+    return;
+  }
+  const option = scrapOption(useGame.getState().state.pending, uid);
+  if (!option) return;
+  useUi.getState().closeMenu();
+  flyFrom(el.querySelector(".r-face") ?? el, [
+    { selector: '.r-pile[data-pile="discard"]', fade: true },
+  ]);
+  useGame.getState().choose(option);
 }
 
 /** Clicking, tapping or confirming on a card in hand or in play. `el` is the card on screen, for its motion. */
@@ -87,11 +90,4 @@ export function answerOption(option: Option): void {
   }
   ui.clearMarks();
   game.choose(option, cards);
-}
-
-/** Opens a card's menu: what it is, and everything else it can do now (such as scrapping it). */
-export function openCardMenu(uid: Uid): void {
-  // While a window, test or choice waits, that is answered first.
-  if (isModal(useGame.getState().state)) return;
-  useUi.getState().openMenu({ kind: "card", uid });
 }

@@ -19,10 +19,20 @@ export function cellOptions(state: GameState, prompt: Prompt | null, cell: CellI
   });
 }
 
-/** Options about one card: playing or scrapping it from hand, or using it in play. */
+/**
+ * Options about one card: playing it from hand, or using it in play.
+ * Scrapping it is dropping it on the discard pile (`scrapOption`), not one of
+ * its uses.
+ */
 export function cardOptions(prompt: Prompt | null, uid: Uid): Option[] {
   if (prompt?.kind !== "action") return [];
-  return prompt.options.filter((o) => o.card === uid);
+  return prompt.options.filter((o) => o.card === uid && o.kind !== "scrap");
+}
+
+/** The option to scrap this card from hand for gear, when the engine offers it now. */
+export function scrapOption(prompt: Prompt | null, uid: Uid): Option | null {
+  if (prompt?.kind !== "action") return null;
+  return prompt.options.find((o) => o.kind === "scrap" && o.card === uid) ?? null;
 }
 
 /** Turn controls not tied to a location or card. */

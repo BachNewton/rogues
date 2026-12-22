@@ -229,6 +229,26 @@
   opacity: 0.95;
   transform: translate(-50%, -60%) rotate(-3deg);
 }
+/*
+ * What dropping the dragged card where it is does, beside it, where the card
+ * can't cover it. Only the discard pile, at the band's left end, has words,
+ * so they go to the card's right.
+ */
+.r-ghost-label {
+  position: absolute;
+  left: calc(100% + 12px);
+  top: 50%;
+  transform: translateY(-50%) rotate(3deg);
+  padding: 6px 10px;
+  white-space: nowrap;
+  background: var(--r-panel-bg);
+  border: var(--r-panel-border);
+  border-radius: var(--r-panel-radius);
+  box-shadow: var(--r-panel-shadow);
+  color: var(--r-fg);
+  font-size: 12.5px;
+  line-height: 16px;
+}
 /* A copy of something on screen, flying to where it went (view/motion.ts). */
 .r-flying {
   z-index: 55;

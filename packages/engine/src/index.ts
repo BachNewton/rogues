@@ -18,6 +18,7 @@ export {
   onRevealText,
 } from "./content/registry.ts";
 export type * from "./defs.ts";
+export { SCRAP_GEAR } from "./engine/actions.ts";
 export type { DebugChange } from "./engine/debug.ts";
 export type { GameSetup } from "./engine/setup.ts";
 export { connections } from "./engine/state.ts";

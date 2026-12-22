@@ -202,10 +202,6 @@ export function FrameView({
       aria-label={label}
       title={label}
       onClick={() => onSelect?.(m.id)}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        onSelect?.(m.id);
-      }}
     >
       <span className="r-frame-head">
         <RogueName who={m} />

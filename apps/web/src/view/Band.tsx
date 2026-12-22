@@ -23,7 +23,7 @@ import { CardFace, Peek, type Refusal, RefusalNote } from "./Card.tsx";
 import { Glyph } from "./Glyph.tsx";
 import { type PilesData, PilesView, pilesData } from "./Pile.tsx";
 import { type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
-import type { Scene } from "./scene.ts";
+import { type DropState, dropState, type Scene } from "./scene.ts";
 
 /** A card's look, in hand or in play: its state, its reason, and the cursor and menu on it. */
 export interface CardLook {
@@ -89,8 +89,14 @@ export interface BandData {
   /** The rogue on screen's cards; null for one who is out of the game. */
   row: RowData | null;
   piles: PilesData;
-  /** The card being dragged, under the pointer. */
-  ghost: { defId: string; x: number; y: number } | null;
+  /** Whether the card being dragged can go into play, or is over the cards in play now. */
+  drop: DropState;
+  /**
+   * The card being dragged, under the pointer, with what dropping it where it
+   * is now does when that needs saying: over the discard pile, which it
+   * covers, it carries the pile's "Scrap · +2 gear · 1 action".
+   */
+  ghost: { defId: string; x: number; y: number; label: string | null } | null;
 }
 
 /** What a card's peek says about its state: the reason, for waiting and blocked cards (and every card in detail mode). */
@@ -180,10 +186,19 @@ export function bandData(
   rogue: RogueState | null,
   ghost: { uid: Uid; x: number; y: number } | null = null,
 ): BandData {
+  const piles = pilesData(scene, rogue);
   return {
     row: rogue?.status === "active" ? rowData(scene, rogue, ghost?.uid ?? null) : null,
-    piles: pilesData(scene, rogue),
-    ghost: ghost ? { defId: scene.state.cards[ghost.uid]?.defId ?? "", ...ghost } : null,
+    piles,
+    drop: dropState(scene.ui.dragging, "table"),
+    ghost: ghost
+      ? {
+          defId: scene.state.cards[ghost.uid]?.defId ?? "",
+          x: ghost.x,
+          y: ghost.y,
+          label: piles.discard.drop === "over" ? piles.discard.scrap : null,
+        }
+      : null,
   };
 }
 
@@ -191,9 +206,6 @@ export function bandData(
 export type CardEvents = (
   uid: Uid,
 ) => Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "type" | "className" | "style">;
-
-/** Where a dragged item can be dropped: not here, here, or it's over here now. */
-export type DropState = "none" | "drop" | "over";
 
 /**
  * A rogue's cards: those in play, a divider, then their hand, as one row. Each
@@ -336,7 +348,6 @@ export function RowView({
 
 export function BandView({
   band,
-  drop = "none",
   slide,
   leaving,
   handEvents,
@@ -346,7 +357,6 @@ export function BandView({
   onPile,
 }: {
   band: BandData;
-  drop?: DropState;
   slide?: "in" | undefined;
   /** During a hand-over, the row that was on screen, sliding away under the new one. */
   leaving?: React.ReactNode;
@@ -367,7 +377,7 @@ export function BandView({
           <RowView
             key={band.row.owner.id}
             row={band.row}
-            drop={drop}
+            drop={band.drop}
             dragging={band.ghost !== null}
             slide={slide}
             {...(handEvents ? { handEvents } : {})}
@@ -378,6 +388,7 @@ export function BandView({
       </div>
       {band.ghost && (
         <div className="r-ghost" style={{ left: band.ghost.x, top: band.ghost.y }}>
+          {band.ghost.label && <span className="r-ghost-label">{band.ghost.label}</span>}
           <CardFace defId={band.ghost.defId} size="hand" />
         </div>
       )}

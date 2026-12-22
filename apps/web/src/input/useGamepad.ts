@@ -1,8 +1,7 @@
 /**
  * Gamepad input (standard mapping): D-pad or left stick moves the cursor, A
  * confirms (held, it runs through the steps the rules play on their own), B
- * goes back, X draws, Y opens the log, LB/RB step along the band, R3 opens the
- * card's menu, triggers zoom, right stick pans, Start ends the turn. Select (Back, View) opens the game menu when released,
+ * goes back, X draws, Y opens the log, LB/RB step along the band, triggers zoom, right stick pans, Start ends the turn. Select (Back, View) opens the game menu when released,
  * unless another button was pressed while it was held: Select + LB/RB brings
  * the previous or next rogue on screen (as [ and ]), and Select + Start opens
  * the debug menu.
@@ -73,7 +72,6 @@ export function useGamepad(): void {
       if (down(1)) dispatch({ type: "back" });
       if (down(2)) dispatch({ type: "draw" });
       if (down(3)) dispatch({ type: "log" });
-      if (down(11)) dispatch({ type: "cardMenu" });
       if (down(12)) dispatch({ type: "move", dir: "up" });
       if (down(13)) dispatch({ type: "move", dir: "down" });
       if (down(14)) dispatch({ type: "move", dir: "left" });

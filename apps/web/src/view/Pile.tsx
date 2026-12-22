@@ -9,6 +9,8 @@
  *   it's hovered or focused; otherwise pressing it does nothing. A Look tab
  *   beside it, not on it, lists the cards left in it.
  * - The discard pile shows how many cards are in it; pressing it lists them.
+ *   While a card the rogue can scrap is dragged, it's where that card can go,
+ *   and it says what dropping it there does: "Scrap · +2 gear · 1 action".
  *
  * What's in a pile comes from the engine (`deckContents`, `discardPile`): a
  * deck's cards are never listed in the order they will be drawn in.
@@ -22,15 +24,17 @@ import {
   discardCount,
   discardPile,
   getCardDef,
+  type Option,
   type RogueState,
+  SCRAP_GEAR,
   type Uid,
 } from "@rogues/engine";
 import cardBackUrl from "../assets/branding/card-back.svg";
-import { generalOptions } from "../game/options.ts";
+import { generalOptions, scrapOption } from "../game/options.ts";
 import type { PileName } from "../ui/store.ts";
 import { CardFace } from "./Card.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
-import type { Scene } from "./scene.ts";
+import { type DropState, dropState, type Scene } from "./scene.ts";
 
 export interface PilesData {
   owner: RogueBadge | null;
@@ -40,6 +44,10 @@ export interface PilesData {
     open: boolean;
     /** The keyboard or gamepad cursor is on it. */
     cursor: boolean;
+    /** Whether the card being dragged can be scrapped here, or is over it now. */
+    drop: DropState;
+    /** What dropping the card being dragged here does: "Scrap · +2 gear · 1 action". Null unless it can be dropped here. */
+    scrap: string | null;
   };
   deck: {
     count: number;
@@ -59,21 +67,20 @@ export function pilesData(scene: Scene, rogue: RogueState | null): PilesData {
   const draw = generalOptions(state.pending).find(
     (o) => o.kind === "draw" && o.player === rogue?.id && seats.includes(o.player),
   );
-  const cost = draw?.actionCost ?? 0;
+  const drop = dropState(ui.dragging, "discard");
+  const scrap = drop !== "none" && ui.dragging ? scrapOption(state.pending, ui.dragging.uid) : null;
   return {
     owner: rogue ? rogueBadge(rogue) : null,
     discard: {
       count: rogue ? discardCount(state, rogue.id) : 0,
       open: ui.pileOpen === "discard",
       cursor: at?.zone === "pile" && at.pile === "discard",
+      drop,
+      scrap: scrap ? `Scrap · +${SCRAP_GEAR} gear · ${costOf(scrap)}` : null,
     },
     deck: {
       count: rogue ? deckCount(state, rogue.id) : 0,
-      draw: draw
-        ? cost === 0
-          ? "Draw · free"
-          : `Draw · ${cost} action${cost === 1 ? "" : "s"}`
-        : null,
+      draw: draw ? `Draw · ${costOf(draw)}` : null,
       cursor: at?.zone === "pile" && at.pile === "deck",
       // A rogue's deck is theirs to look through, and no one else's.
       look:
@@ -82,6 +89,12 @@ export function pilesData(scene: Scene, rogue: RogueState | null): PilesData {
           : null,
     },
   };
+}
+
+/** What an option costs of the turn: "1 action", or "free". */
+function costOf(option: Option): string {
+  const cost = option.actionCost ?? 0;
+  return cost === 0 ? "free" : `${cost} action${cost === 1 ? "" : "s"}`;
 }
 
 function count(n: number): string {
@@ -109,12 +122,15 @@ export function PilesView({
         data-open={discard.open}
         data-cursor={discard.cursor}
         data-empty={discard.count === 0}
+        data-drop={discard.drop !== "none"}
+        data-over={discard.drop === "over"}
         aria-expanded={discard.open}
         aria-label={`${whose}discard pile: ${count(discard.count)}. Show them`}
         onClick={() => onPile?.("discard")}
       >
         <span className="r-pile-count">{discard.count}</span>
         <span className="r-pile-name">Discard</span>
+        {discard.scrap && <span className="r-pile-tip">{discard.scrap}</span>}
       </button>
       <div className="r-deck">
         {deck.look && (

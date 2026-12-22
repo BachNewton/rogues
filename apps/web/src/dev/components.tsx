@@ -3,7 +3,7 @@
  * scene. Each entry renders the view alone, with no store and no callbacks.
  */
 
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useState } from "react";
 import { rogueById, viewedRogue } from "../game/describe.ts";
 import { BandView, bandData } from "../view/Band.tsx";
 import { CELL_H, CELL_W } from "../view/geometry.ts";
@@ -37,6 +37,24 @@ function subject(scene: Scene, example: Example) {
   return example.rogue
     ? rogueById(scene.state, example.rogue)
     : viewedRogue(scene.state, viewerOf(scene));
+}
+
+/**
+ * The band, with the card being dragged (an example's `dragging`) drawn where
+ * the pointer would be: over the place it's over, or above its place in hand.
+ */
+function IsolatedBand({ scene, example }: { scene: Scene; example: Example }) {
+  const drag = scene.ui.dragging;
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!drag) return;
+    const over = drag.over === "discard" ? '.r-pile[data-pile="discard"]' : null;
+    const el = document.querySelector(over ?? `.r-hand .r-card[data-uid="${drag.uid}"]`);
+    const box = el?.getBoundingClientRect();
+    if (box) setAt({ x: box.left + box.width / 2, y: box.top + (over ? box.height / 2 : -40) });
+  }, [drag]);
+  const ghost = drag && at ? { uid: drag.uid, ...at } : null;
+  return <BandView band={bandData(scene, subject(scene, example), ghost)} />;
 }
 
 export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
@@ -93,7 +111,7 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     about: "The band: the piles, the rogue's cards in play and their hand, each card in its state",
     viewport: { width: 1280, height: 640 },
     problem: (scene, example) => (subject(scene, example) ? null : "No rogue to show"),
-    render: (scene, example) => <BandView band={bandData(scene, subject(scene, example))} />,
+    render: (scene, example) => <IsolatedBand scene={scene} example={example} />,
     peek: ({ ui }) => (ui.cursorVisible && ui.cursor.zone !== "map" ? "above" : null),
   },
   Piles: {

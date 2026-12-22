@@ -9,7 +9,7 @@ import type { GameState } from "@rogues/engine";
 import type { Viewer } from "../game/describe.ts";
 import type { LastResult } from "../game/lastResult.ts";
 import type { StepShown } from "../game/steps.ts";
-import type { UiStore } from "../ui/store.ts";
+import type { DropZone, UiStore } from "../ui/store.ts";
 
 export type SceneUi = Pick<
   UiStore,
@@ -78,3 +78,12 @@ export const RESTING_UI: SceneUi = {
   logOpen: false,
   pileOpen: null,
 };
+
+/** Where a dragged card is, for one place it might go: it can't go there, it can, or it's over it now. */
+export type DropState = "none" | "drop" | "over";
+
+/** The drop state of one place, from the card being dragged. */
+export function dropState(dragging: SceneUi["dragging"], zone: DropZone): DropState {
+  if (!dragging?.zones.includes(zone)) return "none";
+  return dragging.over === zone ? "over" : "drop";
+}
