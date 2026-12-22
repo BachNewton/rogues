@@ -1,10 +1,11 @@
 /** Where map cells sit in world space, and the camera that views them. */
 import type { CellId } from "@rogues/engine";
 
-export const CELL_W = 280;
-export const CELL_H = 210;
-export const PITCH_X = 344;
-export const PITCH_Y = 274;
+/** A room: its location card, in the 4:3 shape of the engravings it shows. */
+export const CELL_W = 320;
+export const CELL_H = 240;
+export const PITCH_X = 384;
+export const PITCH_Y = 304;
 /** Empty world margin around the map, so edge rooms can be panned to the middle. */
 export const MARGIN = 120;
 
@@ -21,6 +22,23 @@ export function cellPos(cell: CellId): { x: number; y: number } {
 export function cellCenter(cell: CellId): { x: number; y: number } {
   const p = cellPos(cell);
   return { x: p.x + CELL_W / 2, y: p.y + CELL_H / 2 };
+}
+
+/** A side of a room, which a corridor leaves it by. */
+export type Side = "up" | "down" | "left" | "right";
+
+/**
+ * The side of room `from` that the corridor to the connected room `to` leaves
+ * by, as `corridors` in `MapView.tsx` draws it: straight across or along when
+ * they share a row or column; otherwise an elbow, which leaves the room on the
+ * left by its side and the room on the right by its top or bottom.
+ */
+export function sideToward(from: CellId, to: CellId): Side {
+  const [r1, c1] = cellRowCol(from);
+  const [r2, c2] = cellRowCol(to);
+  if (r1 === r2) return c2 > c1 ? "right" : "left";
+  if (c1 === c2 || c2 < c1) return r2 > r1 ? "down" : "up";
+  return "right";
 }
 
 export interface Bounds {
@@ -126,10 +144,16 @@ export function hangWithin(left: number, width: number, area: Area, margin = 8):
   return Math.max(area.x + margin, Math.min(left, most));
 }
 
-/** A zoom that shows as much of the map as reads well in the free area: never so far out that a room's text is lost. */
-export function fitZoom(world: Bounds, free: Area): number {
-  const z = Math.min(free.width / world.width, free.height / world.height);
-  return Math.min(1, Math.max(0.7, z));
+/**
+ * The zoom a game opens at: one room, with half of the room above it and half
+ * of the room below in view, the corridors between included. It follows the
+ * free area's height, so every screen opens on that much of the map; a free
+ * area too narrow for a room and its corridors on either side is fitted by its
+ * width instead.
+ */
+export function openingZoom(free: Area): number {
+  const z = Math.min(free.height / (2 * PITCH_Y), free.width / PITCH_X);
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 }
 
 /**

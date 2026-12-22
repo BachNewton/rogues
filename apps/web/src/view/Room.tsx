@@ -5,7 +5,6 @@
  * derives from a scene. Where the room sits is the map's job.
  */
 import {
-  type CardClass,
   type CellId,
   defenseAt,
   type EnemyState,
@@ -14,9 +13,12 @@ import {
   type GameState,
   getCardDef,
   getRogueDef,
+  hidingOf,
+  injuriesOf,
   locationText,
   type Option,
   type RogueId,
+  turnState,
 } from "@rogues/engine";
 import { attackOn } from "../game/attack.ts";
 import { location, shownSide } from "../game/describe.ts";
@@ -27,8 +29,10 @@ import { stepCell } from "../game/steps.ts";
 import { cardIcon, locationArt } from "./cardArt.ts";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph } from "./Glyph.tsx";
+import { type Side, sideToward } from "./geometry.ts";
 import { OddsMark } from "./Odds.tsx";
-import { classColours, type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
+import { Piece } from "./Piece.tsx";
+import { ownColour, type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
 
 /** A rogue or enemy token in a room: identical enemies share one, with a count. */
@@ -36,8 +40,8 @@ export interface RoomPiece {
   key: string;
   kind: "rogue" | "enemy";
   name: string;
-  /** A rogue's two class colours. */
-  classes: readonly [CardClass, CardClass] | null;
+  /** A rogue's card, which picks their own colour. */
+  own: string | null;
   /** An enemy's card icon. */
   icon: string | null;
   /** How many identical enemies the token stands for. */
@@ -59,6 +63,18 @@ export interface RoomPiece {
   attacking: boolean;
   /** A rogue the attack on screen is aimed at. */
   struck: boolean;
+  health: number;
+  maxHealth: number;
+  /** The acting rogue's actions left; null for anyone not acting. */
+  actions: number | null;
+  /** A rogue's injuries in play, each card's uid and card. */
+  injuries: { uid: number; defId: string }[];
+  /** An enemy sees a rogue in its room: it will attack them in the threat phase. */
+  attacks: boolean;
+  /** The sides an enemy leaves by when enemies next move, one per room it may go to; null when it stays. */
+  moves: Side[] | null;
+  /** The rogues in its room an enemy is fooled into ignoring (Spycraft), though they aren't hidden. */
+  ignores: { defId: string; name: string }[];
 }
 
 /** What an enemy's card shows beyond its printed face: its card, and its health now. */
@@ -118,11 +134,11 @@ export interface RoomData {
   cursor: boolean;
   /** Its menu is open. */
   selected: boolean;
-  /** The pending choice picks it, or a piece in it. */
+  /** The pending choice picks the room itself: a piece it picks is marked on the piece. */
   target: boolean;
   /** The odds of the answer that picks the room itself. */
   odds: Odds | null;
-  /** The answer focused in the "now" box picks it, or a piece in it. */
+  /** The answer focused in the "now" box picks the room itself. */
   targetFocused: boolean;
   /** What's being resolved happens here. */
   spot: boolean;
@@ -179,11 +195,12 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
   const pieces: RoomPiece[] = [
     ...rogues.map((r): RoomPiece => {
       const def = getRogueDef(r.defId);
+      const turn = turnState(state, r.id);
       return {
         key: `rogue:${r.id}`,
         kind: "rogue",
         name: def.name,
-        classes: def.classes,
+        own: def.id,
         icon: null,
         count: 1,
         unique: false,
@@ -195,6 +212,16 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         rogue: r.id,
         attacking: false,
         struck: attack?.rogue === r.id,
+        health: r.health,
+        maxHealth: r.maxHealth,
+        actions: turn === "acting" || turn === "offered" ? r.actionsLeft : null,
+        injuries: injuriesOf(state, r.id).map((c) => ({
+          uid: c.uid,
+          defId: state.cards[c.uid]?.defId ?? "",
+        })),
+        attacks: false,
+        moves: null,
+        ignores: [],
       };
     }),
     ...(rogues.length + enemies.length > FULL_ROW
@@ -203,11 +230,13 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
     ).map(({ enemy: e, count }): RoomPiece => {
       const answer = targets.enemies.get(e.uid) ?? null;
       const def = getCardDef(e.defId);
+      const health = def.category === "enemy" ? def.health(state) : 0;
+      const move = enemyMove(state, e.uid);
       return {
         key: `enemy:${e.uid}`,
         kind: "enemy",
         name: def.name,
-        classes: null,
+        own: null,
         icon: cardIcon(def.id),
         count,
         unique: def.category === "enemy" && def.unique,
@@ -226,6 +255,18 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         rogue: null,
         attacking: attack?.enemy === e.uid,
         struck: false,
+        health: health - e.damage,
+        maxHealth: health,
+        actions: null,
+        injuries: [],
+        attacks: enemySight(state, e.uid).here.length > 0,
+        moves: move.moves ? [...new Set(move.rooms.map((to) => sideToward(cell, to)))] : null,
+        ignores: rogues
+          .filter((r) => !r.hidden && hidingOf(state, r.id).from.includes(e.uid))
+          .map((r) => {
+            const rd = getRogueDef(r.defId);
+            return { defId: rd.id, name: rd.name };
+          }),
       };
     }),
   ];
@@ -269,13 +310,9 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
     ownAction: options.some((o) => o.kind === "locationAction"),
     cursor: ui.cursorVisible && ui.cursor.zone === "map" && ui.cursor.cell === cell,
     selected: ui.menu?.kind === "cell" && ui.menu.cell === cell,
-    target: targets.cells.has(cell) || pieces.some((p) => p.answer !== null),
+    target: targets.cells.has(cell),
     odds: odds(targets.cells.get(cell) ?? null),
-    targetFocused:
-      focusedTarget !== undefined &&
-      (focusedTarget.cell === cell ||
-        rogues.some((r) => r.id === focusedTarget.rogue) ||
-        enemies.some((e) => e.uid === focusedTarget.enemy)),
+    targetFocused: focusedTarget !== undefined && focusedTarget.cell === cell,
     spot: spotOf(scene) === cell,
     watchers: watchersOf(scene, cell),
   };
@@ -321,16 +358,16 @@ function stackEnemies(
   return [...stacks.values()];
 }
 
-/** More locks than this show as a count: as many marks as fit the room's width. */
-const LOCKS_SHOWN = 14;
+/** More locks than this show as a count: three rows of marks beside the padlock. */
+const LOCKS_SHOWN = 18;
 
 /**
- * How the pieces fit: one full-size token each while they fit in the row;
- * then identical enemies stack (in `roomData`); then every token shrinks;
- * then they overlap, as cards in hand do.
+ * How the pieces stand: apart while there are few; closer when there are
+ * more; when even then they don't fit, identical enemies share a token (in
+ * `roomData`), and past that they spread evenly across the room and touch.
  */
 function crowding(pieces: number): "few" | "many" | "packed" {
-  return pieces <= FULL_ROW ? "few" : pieces <= FULL_ROW + 1 ? "many" : "packed";
+  return pieces <= 5 ? "few" : pieces <= FULL_ROW ? "many" : "packed";
 }
 
 function lockLabel(room: RoomData): string {
@@ -405,107 +442,91 @@ export function Room({
       <span className="r-room-face" aria-hidden="true">
         {room.art && <img className="r-room-art" src={room.art} alt="" draggable={false} />}
       </span>
-      <span className="r-room-head">
-        <span className="r-room-name">{room.name}</span>
-        {room.attachments.flatMap((a) => {
-          const icon = cardIcon(a.defId);
-          const mask = icon ? `url("${icon}")` : undefined;
-          return a.copies.map((uid) => (
+      <span className="r-room-top">
+        <span className="r-room-head">
+          <span className="r-room-name">{room.name}</span>
+          {room.text && <span className="r-room-rules">{room.text}</span>}
+          {room.actions.map((a) => (
+            // biome-ignore lint/a11y/noStaticElementInteractions: the room's menu offers the same action by keyboard
+            // biome-ignore lint/a11y/useKeyWithClickEvents: as above
             <span
-              key={uid}
-              className="r-room-attachment"
-              data-details={detailsKey.card(uid)}
-              data-motion={anchor.attachment(Number(uid))}
-              style={{ maskImage: mask, WebkitMaskImage: mask }}
-            />
-          ));
-        })}
-      </span>
-      <span
-        className="r-room-locks"
-        data-motion={anchor.locks(room.cell)}
-        data-locked={room.locks > 0}
-        aria-hidden="true"
-      >
-        <span className="r-lock-badge">
-          <Glyph name={room.locks > 0 ? "locked" : "defense"} />
-          <span className="r-lock-badge-n">{room.defense}</span>
+              key={a.key}
+              className="r-room-action"
+              data-ready={a.option !== null}
+              onClick={answerWith(a.option)}
+            >
+              {a.label}
+              <OddsMark odds={a.odds} />
+            </span>
+          ))}
         </span>
-        {room.locks > 0 && (
-          // Keyed by the count, so a change of locks shows where it happens.
-          <span key={room.locks} className="r-locks">
-            {Array.from({ length: Math.min(room.locks, LOCKS_SHOWN) }, (_, n) => n).map((i) => (
-              <span key={i} className="r-lock" />
-            ))}
-            {room.locks > LOCKS_SHOWN && (
-              <span className="r-locks-more">+{room.locks - LOCKS_SHOWN}</span>
-            )}
-          </span>
-        )}
-      </span>
-      {room.text && <span className="r-room-rules">{room.text}</span>}
-      {room.actions.map((a) => (
-        // biome-ignore lint/a11y/noStaticElementInteractions: the room's menu offers the same action by keyboard
-        // biome-ignore lint/a11y/useKeyWithClickEvents: as above
         <span
-          key={a.key}
-          className="r-room-action"
-          data-ready={a.option !== null}
-          onClick={answerWith(a.option)}
+          className="r-room-locks"
+          data-motion={anchor.locks(room.cell)}
+          data-locked={room.locks > 0}
+          aria-hidden="true"
         >
-          {a.label}
-          <OddsMark odds={a.odds} />
+          {room.locks > 0 && (
+            // Keyed by the count, so a change of locks shows where it happens.
+            <span key={room.locks} className="r-locks">
+              {Array.from({ length: Math.min(room.locks, LOCKS_SHOWN) }, (_, n) => n).map((i) => (
+                <span key={i} className="r-lock" />
+              ))}
+              {room.locks > LOCKS_SHOWN && (
+                <span className="r-locks-more">+{room.locks - LOCKS_SHOWN}</span>
+              )}
+            </span>
+          )}
+          <span className="r-lock-badge">
+            <Glyph name={room.locks > 0 ? "locked" : "defense"} />
+            <span className="r-lock-badge-n">{room.defense}</span>
+          </span>
+          {room.attachments.length > 0 && (
+            <span className="r-room-attachments">
+              {room.attachments.flatMap((a) => {
+                const icon = cardIcon(a.defId);
+                const mask = icon ? `url("${icon}")` : undefined;
+                return a.copies.map((uid) => (
+                  <span
+                    key={uid}
+                    className="r-room-attachment"
+                    data-details={detailsKey.card(uid)}
+                    data-motion={anchor.attachment(Number(uid))}
+                    style={{ maskImage: mask, WebkitMaskImage: mask }}
+                  />
+                ));
+              })}
+            </span>
+          )}
         </span>
-      ))}
+      </span>
       <OddsMark odds={room.odds} />
       {room.watchers.map((w, i) => (
         <span
           key={w.who.id}
           className="r-room-watch"
           data-strong={w.strong}
-          style={{ ...classColours(w.who.classes), "--w": i } as React.CSSProperties}
+          style={{ ...ownColour(w.who.defId), "--w": i } as React.CSSProperties}
         >
           <span className="r-room-watch-pin">
             <RogueToken who={w.who} />
           </span>
         </span>
       ))}
+      {/* Face-off: rogues in from the left, enemies in from the right, open floor between. */}
       <span className="r-room-pieces" data-crowd={crowding(room.pieces.length)}>
-        {room.pieces.map((p) => {
-          return (
-            // biome-ignore lint/a11y/noStaticElementInteractions: the choice's buttons in the "now" box answer it by keyboard
-            // biome-ignore lint/a11y/useKeyWithClickEvents: as above
-            <span
-              key={p.key}
-              className="r-token"
-              data-piece={p.key}
-              data-motion={`piece:${p.key}`}
-              data-attacking={p.attacking || undefined}
-              data-struck={p.struck || undefined}
-              data-kind={p.kind}
-              data-hidden={p.kind === "rogue" ? p.hidden : undefined}
-              data-unique={p.unique || undefined}
-              data-target={p.answer !== null}
-              data-target-focused={p.focused}
-              onClick={answerWith(p.answer)}
-              data-details={detailsKey.piece(room.cell, p.key)}
-              onPointerEnter={onPiece && (() => onPiece(p))}
-              onPointerLeave={onPiece && (() => onPiece(null))}
-              style={p.classes ? classColours(p.classes) : undefined}
-            >
-              {p.icon ? (
-                <span
-                  className="r-token-icon"
-                  style={{ maskImage: `url("${p.icon}")`, WebkitMaskImage: `url("${p.icon}")` }}
-                />
-              ) : (
-                p.name[0]
-              )}
-              <OddsMark odds={p.odds} />
-              {p.count > 1 && <span className="r-token-count">{p.count}</span>}
-            </span>
-          );
-        })}
+        {room.pieces.map((p, i) => [
+          p.kind === "enemy" && room.pieces[i - 1]?.kind !== "enemy" && (
+            <span key="floor" className="r-room-floor" />
+          ),
+          <Piece
+            key={p.key}
+            piece={p}
+            onAnswer={answerWith}
+            onPiece={onPiece}
+            details={detailsKey.piece(room.cell, p.key)}
+          />,
+        ])}
       </span>
     </button>
   );

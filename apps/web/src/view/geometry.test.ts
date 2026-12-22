@@ -3,10 +3,12 @@ import {
   type Camera,
   cellInDirection,
   clampCamera,
-  fitZoom,
   focusOn,
   hangWithin,
   MAX_ZOOM,
+  openingZoom,
+  PITCH_X,
+  PITCH_Y,
   panBy,
   toScreen,
   zoomAt,
@@ -51,10 +53,13 @@ describe("the free area", () => {
     expect(at.y).toBeCloseTo(78 + 224);
   });
 
-  it("fits the map no further out than a room's text reads", () => {
-    expect(fitZoom({ width: 1552, height: 1546 }, free)).toBe(0.7);
-    expect(fitZoom({ width: 624, height: 484 }, free)).toBeCloseTo(448 / 484);
-    expect(fitZoom({ width: 300, height: 200 }, free)).toBe(1);
+  it("opens on a room and half of the rooms above and below it", () => {
+    expect(openingZoom(free)).toBeCloseTo(448 / (2 * PITCH_Y));
+    expect(openingZoom({ x: 0, y: 78, width: 1520, height: 784 })).toBeCloseTo(784 / (2 * PITCH_Y));
+  });
+
+  it("opens no closer than a room and its corridors fit the free area's width", () => {
+    expect(openingZoom({ x: 0, y: 0, width: 300, height: 900 })).toBeCloseTo(300 / PITCH_X);
   });
 });
 

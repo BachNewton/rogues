@@ -22,11 +22,19 @@
   --r-on: var(--r-on-neutral);
 }
 
-/* A rogue wherever the HUD names them: their map token, then their name. */
+/* A rogue wherever the HUD names them: their token, then their name. */
 .r-rogue-name {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+/* A rogue's token: their initial on a disc of their own colour. */
+.r-rogue-token {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
 }
 .r-rogue-token[data-size="inline"] {
   flex: none;

@@ -1,45 +1,48 @@
-/** A rogue as the HUD names them: their name, initial and two class colours. */
+/** A rogue as the HUD names them: their name, initial and their own colour. */
 import { type CardClass, getRogueDef, type RogueId, type RogueState } from "@rogues/engine";
 
 export interface RogueBadge {
   id: RogueId;
+  /** Their rogue card: it picks their own colour. */
+  defId: string;
   name: string;
+  /** Their two classes: their cards' colours, not their token's. */
   classes: readonly [CardClass, CardClass];
 }
 
 export function rogueBadge(rogue: RogueState): RogueBadge {
   const def = getRogueDef(rogue.defId);
-  return { id: rogue.id, name: def.name, classes: def.classes };
-}
-
-/** The two class colours as the tokens' `--r-k1` and `--r-k2`, for a rogue's token or mark. */
-export function classColours(classes: readonly [CardClass, CardClass]): React.CSSProperties {
-  return {
-    "--r-k1": `var(--r-class-${classes[0]})`,
-    "--r-k2": `var(--r-class-${classes[1]})`,
-  } as React.CSSProperties;
+  return { id: rogue.id, defId: def.id, name: def.name, classes: def.classes };
 }
 
 /**
- * A rogue's token, as on the map: a circle split in their two class colours,
- * with their initial. `inline` sits in a line of text; `thumb` takes a card
- * thumbnail's place; `pick` heads their tile when choosing the team; `stage`
- * stands on the "now" box's stage, and in for a card's art.
+ * A rogue's own colour as the token `--r-own`, for anything drawn in it: their
+ * token, a ring of theirs, a mark naming them. Each rogue's is set in the look
+ * (`--r-rogue-<card>`).
+ */
+export function ownColour(defId: string): React.CSSProperties {
+  return { "--r-own": `var(--r-rogue-${defId})` } as React.CSSProperties;
+}
+
+/**
+ * A rogue's token: their initial on a disc of their own colour. `inline` sits
+ * in a line of text; `thumb` takes a card thumbnail's place; `pick` heads their
+ * tile when choosing the team; `stage` stands on the "now" box's stage, and in
+ * for a card's art. On the map the token carries more (`view/Piece.tsx`).
  */
 export function RogueToken({
   who,
   size = "inline",
 }: {
-  who: RogueBadge;
+  who: Pick<RogueBadge, "defId" | "name">;
   size?: "inline" | "thumb" | "pick" | "stage";
 }) {
   return (
     <span
-      className="r-token r-rogue-token"
-      data-kind="rogue"
+      className="r-rogue-token"
       data-size={size}
       aria-hidden="true"
-      style={classColours(who.classes)}
+      style={ownColour(who.defId)}
     >
       {who.name[0]}
     </span>

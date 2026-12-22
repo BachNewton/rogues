@@ -20,8 +20,8 @@ import {
   type Camera,
   cellCenter,
   clampCamera,
-  fitZoom,
   focusOn,
+  openingZoom,
   panBy,
   worldBounds,
   zoomAt,
@@ -179,8 +179,8 @@ export function focusCamera(point: Point, zoom?: number): void {
 let placedFor = "";
 
 /**
- * Where the camera starts: a game's map fitted to its free area, on the acting
- * rogue, or whoever is being asked. Once for each game shown. After that the
+ * Where the camera starts: on the acting rogue's room, or whoever is being
+ * asked, at the zoom that shows it and half the rooms above and below it. Once for each game shown. After that the
  * camera is the player's, so asking again for the same game does nothing: a
  * turn, a resize, an undo or a reconnect leaves it where they put it.
  */
@@ -196,7 +196,7 @@ export function placeCamera(): void {
   const { width, height } = world();
   focusCamera(
     cell ? cellCenter(cell) : { x: width / 2, y: height / 2 },
-    fitZoom({ width, height }, freeArea(viewport)),
+    openingZoom(freeArea(viewport)),
   );
 }
 

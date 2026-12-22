@@ -76,6 +76,26 @@
   --r-on-grifter: #1b2330;
   --r-on-neutral: #0b0e12;
 
+  /* Each rogue's own colour: their token, their rings, a mark naming them. Cards keep the class colours. */
+  --r-rogue-spider: #37c0ad;
+  --r-rogue-lydia: #ec7fae;
+  --r-rogue-zara: #cad94e;
+  --r-rogue-falo: #b48cff;
+  --r-on-rogue: #0b0e12;
+  --r-rogue-rim: #e6eaf0;
+
+  /* A piece on the map: its health plate, its marks and the acting rogue's halo. */
+  --r-piece-plate-bg: #0b0e12;
+  --r-piece-plate-edge: #3a4352;
+  --r-pip-on: #e6eaf0;
+  --r-pip-off: #2a313c;
+  --r-mark-ink: #ffffff;
+  --r-mark-edge: #0b0e12;
+  --r-move-bg: #e6eaf0;
+  --r-move-ink: #0b0e12;
+  --r-halo: rgba(255, 244, 214, 0.85);
+  --r-hidden-bg: #0b0e12;
+
   --r-card-art-base: #0e1218;
   --r-card-scrim: rgba(8, 11, 16, 0.85);
   --r-card-scrim-foot: rgba(8, 11, 16, 0.88);
@@ -193,7 +213,99 @@
 .r-app .r-token[data-kind="enemy"] {
   border-radius: 6px;
 }
+.r-app .r-token[data-unique="true"] {
+  border-color: var(--r-enemy-unique);
+}
+/* A rogue's token: their initial, dark, on a disc of their own colour with a thin light rim. */
+.r-app .r-rogue-token {
+  background: var(--r-own);
+  color: var(--r-on-rogue);
+  border: 1.5px solid var(--r-rogue-rim);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  font-weight: 800;
+  text-shadow: none;
+}
+/* A piece on the map: a rogue's disc in their own colour, an enemy's square, and the marks on them. */
+.r-app .r-piece > .r-token[data-kind="rogue"] {
+  background: var(--r-own);
+  color: var(--r-on-rogue);
+  border: 1.5px solid var(--r-rogue-rim);
+  font-weight: 800;
+  text-shadow: none;
+}
+.r-app .r-piece > .r-token[data-acting="true"] {
+  box-shadow:
+    0 0 0 2px var(--r-halo),
+    0 0 12px 3px var(--r-halo);
+}
+.r-app .r-piece > .r-token[data-hidden="true"] {
+  background: var(--r-hidden-bg);
+  color: var(--r-own);
+  border: 2.5px dashed var(--r-own);
+}
+.r-app .r-piece-plate {
+  background: var(--r-piece-plate-bg);
+  box-shadow: 0 0 0 1px var(--r-piece-plate-edge);
+}
+.r-app .r-piece-pip {
+  background: var(--r-pip-off);
+}
+.r-app .r-piece-pip[data-on="true"] {
+  background: var(--r-pip-on);
+}
+.r-app .r-piece-plate[data-low="true"] {
+  box-shadow: 0 0 0 1px var(--r-danger);
+}
+.r-app .r-piece-plate[data-low="true"] > .r-piece-pip[data-on="true"] {
+  background: var(--r-danger);
+}
+.r-app .r-piece-actions {
+  background: var(--r-piece-plate-bg);
+  box-shadow: 0 0 0 1px var(--r-piece-plate-edge);
+}
+.r-app .r-piece-action {
+  border: 1px solid var(--r-pip-on);
+}
+.r-app .r-piece-action[data-on="true"] {
+  background: var(--r-pip-on);
+}
+.r-app .r-piece-mark {
+  border: 1.5px solid var(--r-mark-edge);
+  color: var(--r-mark-ink);
+  background: var(--r-danger);
+}
+.r-app .r-piece-mark[data-mark="move"] {
+  background: var(--r-move-bg);
+  color: var(--r-move-ink);
+}
+.r-app .r-piece-mark-n {
+  background: var(--r-mark-edge);
+  color: var(--r-mark-ink);
+}
+.r-app .r-piece-ignores {
+  background: var(--r-own);
+  color: var(--r-on-rogue);
+  box-shadow: 0 0 0 1px var(--r-mark-edge);
+  font-weight: 800;
+}
+.r-app .r-piece-ignores::after {
+  background: var(--r-danger);
+}
+.r-app .r-piece-count {
+  color: var(--r-bg);
+  background: var(--r-fg);
+  box-shadow: 0 0 0 1.5px var(--r-mark-edge);
+}
+/* The piece whose answer is focused: the focus colour's ring, edged dark so it reads on any art. */
+.r-app .r-piece[data-target-focused="true"]::after {
+  border: 3px solid var(--r-focus);
+  box-shadow:
+    0 0 0 1.5px var(--r-mark-edge),
+    inset 0 0 0 1.5px var(--r-mark-edge);
+}
+
 /* The enemy attacking, and the rogue it attacks: the danger colour, a ring on one and a dashed ring on the other. */
+.r-app .r-piece[data-attacking="true"] > .r-token,
 .r-app .r-token[data-attacking="true"] {
   outline: 3px solid var(--r-danger);
   outline-offset: 2px;
@@ -201,7 +313,7 @@
     0 0 0 6px rgba(239, 90, 79, 0.28),
     0 2px 8px rgba(0, 0, 0, 0.6);
 }
-.r-app .r-token[data-struck="true"] {
+.r-app .r-piece[data-struck="true"] > .r-token {
   outline: 2px dashed var(--r-danger);
   outline-offset: 2px;
 }
@@ -426,17 +538,15 @@
   color: var(--r-muted);
 }
 .r-app .r-room-watch {
-  border: 2px solid var(--r-k1);
-  outline: 2px solid var(--r-k2);
+  border: 2px solid var(--r-own);
   opacity: 0.75;
 }
 .r-app .r-room-watch[data-strong="true"] {
   border-width: 3px;
-  outline-width: 3px;
   opacity: 1;
-  box-shadow: 0 0 22px color-mix(in srgb, var(--r-k1) 55%, transparent);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--r-own) 55%, transparent);
 }
-.r-app .r-room-watch-pin > .r-token {
+.r-app .r-room-watch-pin > .r-rogue-token {
   box-shadow:
     0 0 0 2px var(--r-bg),
     0 1px 4px rgba(0, 0, 0, 0.5);

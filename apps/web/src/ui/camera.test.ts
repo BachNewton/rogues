@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { stepCell } from "../game/steps.ts";
 import { useGame } from "../game/store.ts";
-import { cellCenter, fitZoom, worldBounds } from "../view/geometry.ts";
+import { cellCenter, openingZoom } from "../view/geometry.ts";
 import {
   attachMapLayer,
   cameraMoving,
@@ -208,14 +208,12 @@ describe("whose the camera is", () => {
     useUi.setState({ viewport: { width: 1000, height: 800 }, menu: null });
   });
 
-  it("starts fitted to the free area on the acting rogue, once for each game shown", () => {
+  it("starts on the acting rogue's room at the opening zoom, once for each game shown", () => {
     load("turn", 101);
     placeCamera();
-    const { locations } = useGame.getState().state;
-    const world = worldBounds(locations.map((l) => l.cell));
     const start = {
       ...cellCenter("B1"),
-      zoom: fitZoom(world, { x: 0, y: 0, width: 1000, height: 800 }),
+      zoom: openingZoom({ x: 0, y: 0, width: 1000, height: 800 }),
     };
     expect(cameraNow()).toEqual(start);
 

@@ -286,8 +286,12 @@ input stops: no smoothing and no momentum.
   map cursor moving to a room, and Show on map.
 
 Nothing else moves the map: it's the player's (see [Principles](#principles)). When a
-game first shows, the camera has to start somewhere: the whole map fitted to the
-free area, on the acting rogue. That happens once for each game, so a turn, a
+game first shows, the camera has to start somewhere: on the acting rogue's
+room, at the zoom that shows that room and half of the rooms above and below
+it (`openingZoom` in `view/geometry.ts`). The zoom follows the free area's
+height, so every screen opens on that much of the map, and a free area too
+narrow for a room and its corridors is fitted by its width. That happens once
+for each game, so a turn, a
 step the rules play, a resize, an undo or a reconnect leaves the map where the
 player put it. When a rogue's turn begins, the map cursor goes to their room,
 and the camera stays.
@@ -311,10 +315,10 @@ its own data changes (`MapRoom` in `view/MapView.tsx`). While the map moves,
 the browser slides and scales the layer as it was last drawn, so text is a
 little soft mid-zoom, and draws it sharp again at rest.
 
-**Rooms.** A room is its location card on the map: 280 × 210, the 4:3 shape of
-the engravings it shows. Its name, locks, rules and actions sit along the top,
-the pieces in it along the bottom, each on a darkened edge, and its art fills
-the rest. Its type isn't shown: no decision needs it. Every room shows all of
+**Rooms.** A room is its location card on the map: 320 × 240, the 4:3 shape of
+the engravings it shows. Its name, rules and actions sit at the top left, its
+Defense and locks in its top-right corner, the pieces in it along the bottom,
+each on a darkened edge, and its art fills the rest. Its type isn't shown: no decision needs it. Every room shows all of
 this at every zoom, each part sized by how much it matters: the pieces and the
 name largest, the rules smallest. Zooming in makes the small print readable;
 nothing appears or disappears with zoom.
@@ -337,42 +341,71 @@ nothing appears or disappears with zoom.
   (`locationText`), and the room, the card at the head of its menu, its label
   for screen readers and the "now" box all show that. The card's setup line ("Rogues start here") is
   for laying out a physical board, so it isn't shown.
-- **Locks and Defense** are one badge: a padlock with the room's Defense on it,
-  the number to beat to pick each lock, then a mark per lock (up to fourteen,
-  then the rest as a count). An unlocked room shows a dimmed shield with its
-  Defense instead, since cards like Hail of Arrows still test against it. The
-  number comes from the engine (`defenseAt`).
+- **Locks and Defense** sit in the room's top-right corner, readable with the
+  whole map on screen: a padlock with the room's Defense on it, the number to
+  beat to pick each lock, and a mark per lock growing to its left, six to a
+  row, the rows centred on the padlock (up to eighteen, then the rest as a
+  count). The padlock never moves. An unlocked room shows a dimmed shield with
+  its Defense instead, since cards like Hail of Arrows still test against it,
+  and a face-down room shows its Defense too. The number comes from the engine
+  (`defenseAt`).
 - **Rules and actions.** The card's rules, as printed, in small print. Each of
   its own actions is a pill with the action's name: when it can be taken now,
   the pill is lit in the focus colour and clicking it takes it, and the whole
   room lights like a ready card (a ring in the focus colour and its glow). A
   room with anything else to do (a move, a lock to pick) has the plainer active
   border.
-- **Pieces** are tokens of one size: a rogue's initial on its two class colours
-  (dashed and faded when hidden), an enemy's card icon on the enemy colour, a
-  unique enemy (Varick) ringed in its own colour. Hovering a token shows its
+- **Pieces** stand along the room's foot, rogues in from the left and enemies
+  in from the right, with open floor between. Each is a token that says what
+  is happening to it, each part sized by how much it matters; what is printed
+  on its card and never changes is on its details card instead
+  (`view/Piece.tsx`):
+  - **A rogue's token** is their initial, dark, on a disc of their own colour
+    with a thin light rim. A plate beneath has a pip per health point, red at
+    2 or less. The acting rogue has a light halo and, above, a pip per action
+    left. An injury in play is a red badge at the disc's top right with its
+    card's icon, and a count for two. Hidden, the token empties to a dark disc
+    with a thick dashed rim in their colour, the initial in it under a struck
+    eye.
+  - **An enemy's token** is its card's icon on the enemy colour, Varick's with
+    a gold edge, over a plate with a pip per health point (two rows of half
+    each past eight; never red, since an enemy's full health can be 2). A red
+    sword badge at its top right means it sees a rogue in its room and will
+    attack every rogue there who isn't hidden. A white badge at its top left
+    means it will move when enemies next move: its arrow points to the side of
+    the room it leaves by, or it shows footprints when the room it goes to will
+    be picked at random (its details card names the rooms). A chip in a rogue's colour with
+    their initial struck through, inside its bottom-left corner, means it is
+    fooled into ignoring that rogue (Spycraft, They Went That Way), who isn't
+    hidden from anyone else. The engine says each (`enemySight`, `enemyMove`,
+    `hidingOf`); every mark stays on the token's own outline, so neighbours
+    never cover each other.
+  - **A piece a choice picks** has one ring in the focus colour round the whole
+    of it, its marks, plate and actions included, edged dark to read on any
+    art.
+
+  Hovering a token shows its
   card beside the room (see [Panels and controls](#panels-and-controls)). An
   enemy's is its card, large: its Defense, Awareness, Damage, its health now
   (red when it's hurt) and its rules, and under it whom it sees and what it
   does next, with "N of these here" for a stacked token. A rogue's is the card their frame shows. Hover is the mouse's: the
   cursor doesn't reach a token, and a rogue's card is also on their frame in
-  the strip. When they don't all fit in the room's row at full size (seven), the
-  room makes room in this order, as the band's row does: identical enemies (same card,
-  same damage, seeing the same rogues) share one token with a count; then every
-  token shrinks together (eight to a row); then they overlap. In Jailbreak the
-  first two suffice unless a rogue is hidden from only some of the enemies of
-  one kind; no piece ever leaves the room.
+  the strip. Pieces stand 46 apart, 40 when there are more than five. When more
+  than seven share a room, identical enemies (same card, same damage, seeing the
+  same rogues and moving the same way) share one token with a count at its
+  bottom-right corner; past that, the pieces spread evenly across the room and
+  touch. No piece ever leaves the room.
 - **Another player's attention** is a ring round the room they're on, in their
-  rogue's colours, with that rogue's token standing on it, above the room. It
+  rogue's colour, with that rogue's token standing on it, above the room. It
   never gets in the way: it covers no room, lets the pointer through and has no
   card. Who plays the rogue is on the rogue's own card. The same holds wherever
   a partner looks: a card they're on rises on their side of the table, and what
   they're reading shows in the "now" box, and neither catches the pointer or
   opens a card.
 - **An attached card** (Grasping Shadows) is a danger to anyone in the room: a
-  haze in its colour creeps in from the room's edges and its icon sits beside
-  the name, one per copy. Hovering an icon shows its card; its name and rules
-  are also in the room's menu and its label for screen readers.
+  haze in its colour creeps in from the room's edges and its icon sits in a
+  column under the padlock, one per copy. Hovering an icon shows its card; its
+  name and rules are also in the room's menu and its label for screen readers.
 
 **Phones in landscape** (under 500px tall). The HUD shrinks: the strip is
 lower and scrolls sideways, the "now" box is narrower and as tall as the
@@ -1254,8 +1287,8 @@ bug is [Lucide](https://lucide.dev/icons/bug)'s (ISC), credited with the rest.
 
 ## Rogues on screen
 
-A rogue is shown one way wherever the HUD names them: their map token (a
-circle split in their two class colours, with their initial), then their name
+A rogue is shown one way wherever the HUD names them: their token (their
+initial on a disc of their own colour), then their name
 (`RogueName` in `view/RogueBadge.tsx`). Where a card's art would sit, as for a
 rogue's own ability boosting a test, the token alone stands in, at a
 thumbnail's size (`RogueToken`).
@@ -1630,7 +1663,12 @@ panels.
 
 The class colours (`--r-class-mastermind`, `-brute`, `-burglar`,
 `-grifter`, `-neutral`, plus a readable text colour on each) are a
-requirement of the design: cards and the two-colour rogue tokens all use them.
+requirement of the design: cards use them. Each rogue also has a colour of
+their own (`--r-rogue-spider`, `-lydia`, `-zara`, `-falo`), used wherever that
+rogue is drawn: their token, the rings of the player looking through them, the
+chip on an enemy fooled into ignoring them. Checking the four for colour-blind
+players waits with phone and controller support: wanted later, not a priority
+now.
 
 ## Known bugs
 

@@ -460,6 +460,20 @@ function cursorOnTable(rogue: RogueId, defId: string) {
 
 // ── Room ─────────────────────────────────────────────────────────────────────
 
+/** Falo has hidden from the Imperial Guard in his room, with Spycraft, and not from the Official beside it. */
+const HIDDEN_FROM_ONE: Step[] = [
+  debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+  debug({ op: "spawnEnemy", defId: "imperial-official", cell: "B1" }),
+  play("falo", "spycraft"),
+  (game) =>
+    pendingOption(game, "falo", "pick the guard", (o) =>
+      game.state.enemies.some((e) => e.uid === o.enemy && e.defId === "imperial-guard"),
+    ),
+  debug({ op: "forceDice", values: [6, 6] }),
+  roll,
+  onlyAnswer,
+];
+
 const ROOM: Example[] = [
   {
     name: "face-down",
@@ -600,6 +614,56 @@ const ROOM: Example[] = [
       debug({ op: "spawnEnemy", defId: "shadow-servitor", cell: "D2" }),
     ],
     cell: "D2",
+  },
+  {
+    name: "misdirected",
+    about: "Spycraft fooled the guard: it ignores Falo, and still sees Spider, so it will attack",
+    setup: quiet({ rogues: ["falo", "spider"] }),
+    steps: HIDDEN_FROM_ONE,
+    cell: "B1",
+  },
+  {
+    name: "enemy-moves",
+    about: "A guard next door sees the rogues in Cell Block A: it will move there",
+    setup: quiet(),
+    steps: [
+      debug({ op: "reveal", cell: "B2" }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
+    ],
+    cell: "B2",
+  },
+  {
+    name: "enemies-move",
+    about:
+      "Four enemies in the Trapped Hallway see rogues in three rooms around it: each may move to any of them",
+    setup: quiet({ rogues: FOUR }),
+    steps: [
+      debug({ op: "reveal", cell: "B2" }),
+      debug({ op: "reveal", cell: "A2" }),
+      debug({ op: "reveal", cell: "C2" }),
+      debug({ op: "placeRogue", rogue: "lydia", cell: "A2" }),
+      debug({ op: "placeRogue", rogue: "zara", cell: "C2" }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
+      debug({ op: "spawnEnemy", defId: "imperial-official", cell: "B2" }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
+    ],
+    cell: "B2",
+  },
+  {
+    name: "enemies-move-down",
+    about: "Three enemies in the Trapped Hallway all move down, to the rogues in the room below",
+    setup: quiet(),
+    steps: [
+      debug({ op: "reveal", cell: "B2" }),
+      debug({ op: "reveal", cell: "C2" }),
+      debug({ op: "placeRogue", rogue: "spider", cell: "C2" }),
+      debug({ op: "placeRogue", rogue: "lydia", cell: "C2" }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
+      debug({ op: "spawnEnemy", defId: "imperial-official", cell: "B2" }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
+    ],
+    cell: "B2",
   },
   {
     name: "stacked-enemies",
@@ -2213,20 +2277,6 @@ const ROGUE_MENU: Example[] = [
     ui: { menu: { kind: "rogue", rogue: "spider" } },
     online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
   },
-];
-
-/** Falo has hidden from the Imperial Guard in his room, with Spycraft, and not from the Official beside it. */
-const HIDDEN_FROM_ONE: Step[] = [
-  debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
-  debug({ op: "spawnEnemy", defId: "imperial-official", cell: "B1" }),
-  play("falo", "spycraft"),
-  (game) =>
-    pendingOption(game, "falo", "pick the guard", (o) =>
-      game.state.enemies.some((e) => e.uid === o.enemy && e.defId === "imperial-guard"),
-    ),
-  debug({ op: "forceDice", values: [6, 6] }),
-  roll,
-  onlyAnswer,
 ];
 
 const DETAILS: Example[] = [
