@@ -32,6 +32,8 @@ import { PileViewerView, pileViewerData } from "./Pile.tsx";
 import { RogueMenuView, rogueMenuActions, rogueMenuData } from "./RogueMenu.tsx";
 import { RoundView, roundData } from "./Round.tsx";
 import { type Scene, viewerOf } from "./scene.ts";
+import { StripOption } from "./strip/StripOption.tsx";
+import { stripVariant } from "./strip/variant.ts";
 import { useScene } from "./useScene.ts";
 
 /** The key or button that goes back, which closes a pile's list. */
@@ -163,24 +165,36 @@ function RogueMenu({
 /** The round strip: pressing a rogue's step opens their menu under it, and closes it again. */
 function Round({ scene, viewed }: { scene: Scene; viewed: RogueId | null }) {
   const open = scene.ui.menu?.kind === "rogue" ? scene.ui.menu.rogue : null;
+  const menu = open
+    ? { rogue: open, view: <RogueMenu scene={scene} rogue={open} viewed={viewed} /> }
+    : null;
+  const onSelect = (id: RogueId) => {
+    const ui = useUi.getState();
+    if (ui.menu?.kind === "rogue" && ui.menu.rogue === id) ui.closeMenu();
+    else {
+      // Opened by pointer: no button is focused until an arrow key or the d-pad moves in.
+      ui.openMenu({ kind: "rogue", rogue: id });
+      useUi.setState({ cursorVisible: false });
+    }
+  };
+  const variant = stripVariant();
+  if (variant !== "today") {
+    return (
+      <StripOption
+        variant={variant}
+        scene={scene}
+        viewed={viewed}
+        menu={menu}
+        onSelect={onSelect}
+      />
+    );
+  }
   return (
     <RoundView
       round={roundData(scene, viewed)}
-      menu={
-        open
-          ? { rogue: open, view: <RogueMenu scene={scene} rogue={open} viewed={viewed} /> }
-          : null
-      }
+      menu={menu}
       touch={scene.ui.device === "touch"}
-      onSelect={(id) => {
-        const ui = useUi.getState();
-        if (ui.menu?.kind === "rogue" && ui.menu.rogue === id) ui.closeMenu();
-        else {
-          // Opened by pointer: no button is focused until an arrow key or the d-pad moves in.
-          ui.openMenu({ kind: "rogue", rogue: id });
-          useUi.setState({ cursorVisible: false });
-        }
-      }}
+      onSelect={onSelect}
       onMenu={() => dispatch({ type: "systemMenu" })}
       onLongPress={() => useUi.getState().toggleDebug()}
     />

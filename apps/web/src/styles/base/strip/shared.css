@@ -1,0 +1,64 @@
+/*
+ * The options for the strip (`?strip=a`, `b`, `c`): what they share. Each
+ * option's own layout is in its own file, scoped by `data-strip`, and sets the
+ * strip's height, which the rest of the HUD is laid out from.
+ */
+.r-app:has(> .r-hud > .r-strip[data-strip="a"]) {
+  --r-strip-h: 98px;
+}
+.r-app:has(> .r-hud > .r-strip[data-strip="b"]) {
+  --r-strip-h: 90px;
+}
+.r-app:has(> .r-hud > .r-strip[data-strip="c"]) {
+  --r-strip-h: 78px;
+}
+/* On the isolation route the strip is inside a frame, not the HUD. */
+.r-isolate-subject > .r-strip[data-strip="a"] {
+  height: 98px;
+}
+.r-isolate-subject > .r-strip[data-strip="b"] {
+  height: 90px;
+}
+
+.r-strip-rogue {
+  flex: 1;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.r-strip-rogue:hover,
+.r-strip-rogue[data-open="true"] {
+  background: var(--r-hover);
+}
+.r-strip-rogue:focus-visible {
+  outline: 3px solid var(--r-focus);
+  outline-offset: 2px;
+}
+.r-strip-rogue[data-status="dead"],
+.r-strip-rogue[data-status="escaped"] {
+  opacity: 0.62;
+}
+.r-strip-rogue[data-low="true"] .r-frame-heart {
+  color: var(--r-danger);
+}
+.r-strip-rogue[data-low="true"] .r-frame-seg[data-on="true"] {
+  background: var(--r-danger);
+}
+.r-strip-rogue[data-asked="true"] {
+  animation: r-frame-asked calc(1600 * var(--r-ms)) ease-in-out infinite;
+}
+.r-turn-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--r-fg);
+}
+.r-turn-mark[data-kind="done"],
+.r-turn-mark[data-kind="ready"] {
+  color: var(--r-muted);
+}
+.r-turn-mark > .r-glyph {
+  font-size: 13px;
+}

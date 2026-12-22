@@ -40,7 +40,8 @@ Options after a capture are that capture's; before the first, every capture's:
 - `--do "<step>"`: a step to play before the capture, as a player would, with a
   pointer drawn where their hand is. Repeat it for several, in order: `click
   room:B1`, `hover hand:Skillful` (its details card opens), `key l`, `drag
-  hand:Shiv to discard`, `away` (move the pointer off things), `hold 800`.
+  hand:Shiv to discard`, `away` (move the pointer off things), `hold 800`, `until text:No enemy moves` (wait for
+  something to come on screen, for a step that passes by itself).
   A target names a thing by what it is, never by where: `room:<cell>`,
   `rogue:<id>`, `enemy`, `card:<name>`, `hand:<name>`, `inplay:<name>`, `deck`,
   `discard`, `button:<name>`, `option:<name>` (of the open menu),
@@ -49,6 +50,7 @@ Options after a capture are that capture's; before the first, every capture's:
 - `--drop <n>` and `--more '<json>'`, for a game: stop the example `n` steps
   short of its end, and make debug changes after its steps, when the state you
   want is near an example but isn't one.
+- `--query "strip=a"`: more for the page's address, for what an address can pick.
 - `--size 1280x720`: another window. Keep it landscape and over 500px tall, or
   the HUD switches to its phone layout.
 - `--before <checkout>`: capture it in another checkout too (one with the old

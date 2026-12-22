@@ -12,6 +12,10 @@
 @import "./base/room.css";
 @import "./base/hud.css";
 @import "./base/strip.css";
+@import "./base/strip/shared.css";
+@import "./base/strip/a.css";
+@import "./base/strip/b.css";
+@import "./base/strip/c.css";
 @import "./base/now.css";
 @import "./base/left.css";
 @import "./base/log.css";

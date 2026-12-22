@@ -104,7 +104,7 @@ function PlainStep({
 }
 
 /** The Alarm: its level, and a segment per level with the thresholds marked. */
-function AlarmMeter({ alarm }: { alarm: AlarmData }) {
+export function AlarmMeter({ alarm }: { alarm: AlarmData }) {
   const length = Math.max(20, alarm.level);
   return (
     <span className="r-meter" aria-hidden="true">

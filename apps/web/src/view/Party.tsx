@@ -120,7 +120,7 @@ export function partyData(scene: Scene, viewed: RogueId | null): PartyMember[] {
 }
 
 /** Everything a frame shows, in words: its name for screen readers. */
-function describe(m: PartyMember): string {
+export function describe(m: PartyMember): string {
   const bits: string[] = [];
   if (m.status === "dead") bits.push("dead");
   else if (m.status === "escaped") bits.push("escaped");
@@ -261,7 +261,7 @@ export function Marks({ m }: { m: Pick<PartyMember, "hidden" | "injuries" | "wit
 }
 
 /** Where a rogue's turn stands, as a step of the round: finished, now, or still to come. */
-const STEP: Record<TurnState, "done" | "now" | "next"> = {
+export const STEP: Record<TurnState, "done" | "now" | "next"> = {
   offered: "now",
   acting: "now",
   waiting: "next",

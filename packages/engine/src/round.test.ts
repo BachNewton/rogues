@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getLocationDef, locationText } from "./content/registry.ts";
 import type { Game } from "./game.ts";
-import { roundProgress, threatSummary } from "./round.ts";
+import { roundOutlook, roundProgress, threatSummary } from "./round.ts";
 import { endTurn, newGame, pending } from "./testing.ts";
 import type { GameEvent } from "./types.ts";
 import { enemyNote, promptNote, stepNote, turnLeft } from "./why.ts";
@@ -263,5 +263,60 @@ describe("locationText", () => {
     expect(text("barracks")).toMatch(/^On Reveal: Move all Imperial Guards .* As an action: /);
     expect(text("cell-block-a")).toMatch(/^As an action, draw a card/);
     expect(text("cell-block-gate")).toBe("");
+  });
+});
+
+describe("roundOutlook", () => {
+  const shorts = (game: Game) => {
+    const { phaseEnd, move, attack, alarm, encounters } = roundOutlook(game.state);
+    return [phaseEnd, move, attack, alarm, encounters].map((o) => o.short);
+  };
+
+  it("says a threat phase with no enemies does nothing but raise the Alarm and deal cards", () => {
+    const game = newGame();
+    expect(shorts(game)).toEqual([
+      "Nothing to resolve",
+      "No enemies",
+      "No enemies",
+      "Rises to 1",
+      "2 cards",
+    ]);
+    game.debug({ op: "setAlarm", value: 9 });
+    expect(roundOutlook(game.state).alarm.text).toBe(
+      "It reaches 10: Put Varick into play in the Front Office.",
+    );
+  });
+
+  it("counts an enemy that will move in on a rogue as one that will then attack", () => {
+    const game = newGame();
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" });
+    expect(shorts(game).slice(1, 3)).toEqual(["1 will move", "1 will attack"]);
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    expect(shorts(game).slice(1, 3)).toEqual(["1 will move", "2 will attack"]);
+  });
+
+  it("says why nothing moves or attacks", () => {
+    const far = newGame();
+    far.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "D3" });
+    expect(shorts(far).slice(1, 3)).toEqual(["No one in reach", "No one beside them"]);
+    const near = newGame();
+    near.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    expect(shorts(near).slice(1, 3)).toEqual(["All stay to attack", "1 will attack"]);
+  });
+
+  it("counts only what a step being played has left, and never changes the game", () => {
+    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" });
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" });
+    game.record = true;
+    endTurn(game);
+    endTurn(game);
+    const at = (type: GameEvent["type"]) =>
+      game.updates.filter((u) => u.event.type === type).map((u) => u.state);
+    const before = JSON.stringify(at("enemyMoved"));
+    expect(at("enemyMoved").map((s) => roundOutlook(s).move.count)).toEqual([1, 0]);
+    expect(at("enemyMoved").map((s) => roundOutlook(s).attack.count)).toEqual([2, 2]);
+    expect(at("enemyAttacked").at(-1)).toBeDefined();
+    expect(JSON.stringify(at("enemyMoved"))).toBe(before);
   });
 });

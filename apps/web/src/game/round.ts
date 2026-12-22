@@ -8,7 +8,7 @@ import { PHASE_NAMES } from "./describe.ts";
 import { logRounds } from "./log.ts";
 
 /** This round's events, from the one that started it. */
-function roundEvents(state: GameState): GameEvent[] {
+export function roundEvents(state: GameState): GameEvent[] {
   for (let i = state.log.length - 1; i >= 0; i--) {
     if (state.log[i]?.type === "roundStarted") return state.log.slice(i);
   }

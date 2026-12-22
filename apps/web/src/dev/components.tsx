@@ -51,6 +51,8 @@ import {
   type SystemScreen,
 } from "../view/SystemMenu.tsx";
 import { type Scene, viewerOf } from "../view/scene.ts";
+import { StripOption } from "../view/strip/StripOption.tsx";
+import { stripVariant } from "../view/strip/variant.ts";
 import { TeamPickerView, teamChoice } from "../view/TeamPicker.tsx";
 import { JoinPanelView, type TitleItemId, TitleScreenView } from "../view/TitleScreen.tsx";
 import type { ComponentName, Example } from "./examples.ts";
@@ -274,12 +276,13 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     render: (scene, example) => {
       const viewed = subject(scene, example)?.id ?? null;
       const open = scene.ui.menu?.kind === "rogue" ? scene.ui.menu.rogue : null;
-      const menu = open ? rogueMenuData(scene, open, viewed) : null;
-      return (
-        <RoundView
-          round={roundData(scene, viewed)}
-          menu={open && menu ? { rogue: open, view: <RogueMenuView menu={menu} /> } : null}
-        />
+      const data = open ? rogueMenuData(scene, open, viewed) : null;
+      const menu = open && data ? { rogue: open, view: <RogueMenuView menu={data} /> } : null;
+      const variant = stripVariant();
+      return variant === "today" ? (
+        <RoundView round={roundData(scene, viewed)} menu={menu} />
+      ) : (
+        <StripOption variant={variant} scene={scene} viewed={viewed} menu={menu} />
       );
     },
   },

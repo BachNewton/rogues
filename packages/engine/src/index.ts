@@ -63,7 +63,9 @@ export {
 } from "./replay.ts";
 export {
   type RoundProgress,
+  roundOutlook,
   roundProgress,
+  type StepOutlook,
   type StepStatus,
   threatSummary,
 } from "./round.ts";
