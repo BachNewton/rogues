@@ -86,6 +86,10 @@ export function describeEvent(state: GameState, e: GameEvent): string | null {
       return `Barlo joined ${who(e.rogue)}`;
     case "xp":
       return `${e.reason}: +${e.amount} XP`;
+    case "objectiveSettled": {
+      const objective = getScenario(state.scenario).objectives.find((o) => o.id === e.objective);
+      return `Objective ${e.standing === "done" ? "achieved" : "lost"}: ${objective?.name}`;
+    }
     case "gameOver":
       return "The game is over";
     default:

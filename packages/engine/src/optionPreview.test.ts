@@ -201,6 +201,23 @@ describe("a roll an option changes", () => {
   });
 });
 
+describe("what a success gains", () => {
+  it("is what the option itself adds, not what the roll already had", () => {
+    const g = game({}, gear(), give("finesse"), give("finesse"), give("skillful"));
+    const gains = (id: string) => {
+      const p = preview(g, id);
+      return p?.kind === "test" ? p.gains : null;
+    };
+    expect(gains("pickLock:B1")).toEqual({ bonusDamage: 0, extraLocks: 0 });
+    g.choose("spider", "pickLock:B1");
+    const play = (defId: string) => `play:${inHand(g, "spider", defId)}`;
+    expect(gains(play("finesse"))).toEqual({ bonusDamage: 0, extraLocks: 1 });
+    g.choose("spider", play("finesse"));
+    expect(gains(play("finesse"))).toEqual({ bonusDamage: 0, extraLocks: 1 });
+    expect(gains(play("skillful"))).toEqual({ bonusDamage: 0, extraLocks: 0 });
+  });
+});
+
 describe("a roll already made", () => {
   /** A lock pick of Spider's rolled, with cards in hand to answer it. */
   function rolled(dice: [number, number], ...cards: string[]): Game {
@@ -218,10 +235,7 @@ describe("a roll already made", () => {
       now: { status: { result: { success: false, margin: -2 } } },
       chosen: { status: { chance: 1, result: { success: true, margin: 0 } } },
     });
-    const short = rolled([1, 2], "all-according-to-plan", "sleight-of-hand");
-    expect(
-      preview(short, `play:${inHand(short, "spider", "all-according-to-plan")}`),
-    ).toMatchObject({ chosen: { status: { chance: 0, result: { success: false, margin: -1 } } } });
+    const short = rolled([1, 2], "sleight-of-hand");
     expect(preview(short, `play:${inHand(short, "spider", "sleight-of-hand")}`)).toMatchObject({
       chosen: { status: { result: { success: true, total: 10 } } },
     });
@@ -237,15 +251,16 @@ describe("a roll already made", () => {
       const g = game(
         { encounters: ["hail-of-arrows", "heightened-security"] },
         gear(),
-        give("all-according-to-plan"),
+        give("sleight-of-hand"),
+        { op: "placeRogue", rogue: "spider", cell: "B4" },
         ...(dodge ? [give("dodge")] : []),
       );
       endTurn(g);
       g.choose("lydia", "endTurn");
-      // 1 + 2 + 1 is 4 short of 8; with 2 more, 2 short.
+      // 1 + 2 + 1 is 6 short of 10; with a 6 for the 1, 1 short.
       g.debug({ op: "forceDice", values: [1, 2] });
       g.choose("spider", "roll");
-      expect(told(preview(g, `play:${inHand(g, "spider", "all-according-to-plan")}`))).toEqual([
+      expect(told(preview(g, `play:${inHand(g, "spider", "sleight-of-hand")}`))).toEqual([
         { made: false, damage: 2 },
         { made: false, damage: 1 },
       ]);

@@ -5,9 +5,11 @@
  * a key (`detailsKey.ts`); `DetailsLayer` finds the key under the pointer, the
  * focus or the cursor and draws what `detailsData` makes of it.
  *
- * What changes during play and matters now is on the thing itself (health,
- * locks, hidden, uses); what is fixed is on its card (stats, ability, rules,
- * Defense, Awareness and Damage). A card also says what follows from the game as
+ * What changes during play and matters now is on the thing itself, as a mark
+ * (health, locks, hidden, uses); its card says what those marks mean in words,
+ * and what is fixed (stats, ability, rules, Defense, Awareness and Damage). A
+ * thing that is no card (an objective, a partner's pile, a
+ * button that is only an icon) has a small one. A card also says what follows from the game as
  * it stands and no mark shows: whom a rogue is hidden from when only some
  * enemies there can't see them, whom an enemy sees and what it does next. Those
  * are the engine's answers (`hidingOf`, `enemySight`, `enemyMove`). `DetailsView` draws only its props, which
@@ -27,22 +29,33 @@ import {
   type RogueId,
   type Uid,
 } from "@rogues/engine";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
+import { stateOfCard } from "../game/cardStatus.ts";
 import { freeArea } from "../ui/freeArea.ts";
 import { cardNote } from "./Band.tsx";
 import { CardFace } from "./Card.tsx";
-import { Glyph } from "./Glyph.tsx";
+import { Glyph, type GlyphName } from "./Glyph.tsx";
 import type { Bounds } from "./geometry.ts";
 import { type Box, DetailsCard } from "./kit.tsx";
 import { listed } from "./Now.tsx";
+import { ObjectiveCardView, type ObjectiveData, objectivesData } from "./Objectives.tsx";
+import { partyData, turnWords } from "./Party.tsx";
+import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 import { type RogueDetails, RogueDetailsView, rogueDetails } from "./RogueMenu.tsx";
 import { type EnemyMarks, roomData } from "./Room.tsx";
 import type { Scene } from "./scene.ts";
 
 export interface RogueCardData extends RogueDetails {
+  /** Their health, while they're in the game. */
+  health: { now: number; max: number } | null;
   gear: number;
   withBarlo: boolean;
-  /** The enemies in their room they are hidden from, in words, when others there see them; null otherwise: their token and frame say it. */
+  /** Where their turn stands; null once they're out of the game. */
+  turn: { glyph: GlyphName; text: string } | null;
+  /** Who plays them, in words, when that tells rogues apart: "you and Sam". */
+  playedBy: string | null;
+  hidden: boolean;
+  /** The enemies in their room they are hidden from, in words, when others there see them; null otherwise. */
   hiddenFrom: string | null;
   /** Their items in play: what each is, its uses left and whether it's exhausted. */
   items: {
@@ -72,7 +85,11 @@ export type DetailsData =
       facts?: EnemyFacts | null;
       note: string | null;
     }
-  | { kind: "rogue"; rogue: RogueCardData };
+  | { kind: "rogue"; rogue: RogueCardData }
+  | { kind: "objective"; objective: ObjectiveData }
+  /** A partner's pile or hand. */
+  | { kind: "pile"; who: RogueBadge; what: string; count: number }
+  | { kind: "button"; name: string; hint: string | null };
 
 /** The enemies in a rogue's room they are hidden from, when others there see them: "Varick and 1 of 2 Imperial Guards". */
 function hiddenFrom(state: GameState, id: RogueId): string | null {
@@ -108,13 +125,20 @@ function rogueCard(scene: Scene, id: string): DetailsData | null {
   const { state } = scene;
   const r = state.rogues.find((x) => x.id === id);
   if (!r) return null;
+  const m = partyData(scene, null).find((x) => x.id === id);
+  if (!m) return null;
+  const players = [...(m.you ? ["you"] : []), ...m.players];
   const injuries = new Set(injuriesOf(state, r.id).map((c) => c.uid));
   return {
     kind: "rogue",
     rogue: {
       ...rogueDetails(state, r),
+      health: r.status === "active" ? { now: r.health, max: r.maxHealth } : null,
       gear: r.gear,
       withBarlo: r.withBarlo,
+      turn: turnWords(m),
+      playedBy: players.length > 0 ? listed(players) : null,
+      hidden: r.status === "active" && r.hidden,
       hiddenFrom: hiddenFrom(state, r.id),
       items: r.inPlay
         .filter((c) => !injuries.has(c.uid))
@@ -132,26 +156,49 @@ function rogueCard(scene: Scene, id: string): DetailsData | null {
   };
 }
 
+/** What a card in play's marks say, in words: its uses left, and that it's exhausted, unless its state already gives that as the reason it can't be used. */
+function playNote(state: GameState, uid: Uid): string | null {
+  const item = state.rogues.flatMap((r) => r.inPlay).find((c) => c.uid === uid);
+  if (!item) return null;
+  const def = getCardDef(state.cards[uid]?.defId ?? "");
+  const uses = def.category === "player" ? def.uses : null;
+  const why = stateOfCard(state, uid);
+  const saysExhausted = why?.status === "blocked" && why.reason.kind === "exhausted";
+  const said = [
+    ...(item.usesLeft !== null && uses !== null ? [`${item.usesLeft} of ${uses} uses left`] : []),
+    ...(item.exhausted && !saysExhausted ? ["Exhausted until the next round"] : []),
+  ];
+  return said.length > 0 ? said.join(" · ") : null;
+}
+
+const PILE_NAMES = { discard: "discard pile", deck: "deck", hand: "hand" } as const;
+
 /** What a key's details card shows, from the game as it stands; null for a key that names nothing now. */
 export function detailsData(scene: Scene, key: string): DetailsData | null {
   const { state } = scene;
-  const [kind, a = ""] = key.split(":");
+  const [kind, a = "", b = ""] = key.split(":");
+  // An id or a name after the second part may hold a colon of its own.
+  const rest = key.slice(`${kind}:${a}:`.length);
   switch (kind) {
     case "card": {
       const uid = Number(a);
       const defId = state.cards[uid]?.defId;
       if (!defId) return null;
-      // Its uses and whether it's exhausted are on the card where it lies: this shows its cost and rules.
-      return { kind: "card", defId, facts: enemyFacts(state, uid), note: cardNote(scene, uid) };
+      const play = playNote(state, uid);
+      const why = cardNote(scene, uid);
+      return {
+        kind: "card",
+        defId,
+        facts: enemyFacts(state, uid),
+        note: [play, why].filter(Boolean).join("\n") || null,
+      };
     }
     case "def":
       return { kind: "card", defId: a, note: null };
     case "rogue":
       return rogueCard(scene, a);
     case "piece": {
-      const piece = roomData(scene, a).pieces.find(
-        (p) => p.key === key.slice(`piece:${a}:`.length),
-      );
+      const piece = roomData(scene, a).pieces.find((p) => p.key === rest);
       if (piece?.rogue) return rogueCard(scene, piece.rogue);
       if (piece?.enemy) {
         return {
@@ -164,17 +211,35 @@ export function detailsData(scene: Scene, key: string): DetailsData | null {
       }
       return null;
     }
+    case "objective": {
+      const objective = objectivesData(state).all.find((o) => o.id === a);
+      return objective ? { kind: "objective", objective } : null;
+    }
+    case "pile": {
+      const r = state.rogues.find((x) => x.id === a);
+      if (!r || !(b === "discard" || b === "deck" || b === "hand")) return null;
+      return { kind: "pile", who: rogueBadge(r), what: PILE_NAMES[b], count: r[b].length };
+    }
+    case "button":
+      return { kind: "button", name: rest, hint: a || null };
     default:
       return null;
   }
 }
 
-/** A rogue's card: who they are, and what they carry that their token doesn't show. */
+/** A rogue's card: who they are, what their frame's marks say in words, and what they carry. */
 export function RogueCardView({ rogue }: { rogue: RogueCardData }) {
   return (
     <div className="r-panel r-details-face" data-status={rogue.status}>
       <RogueDetailsView rogue={rogue}>
         <span className="r-details-line">
+          {rogue.health && (
+            <>
+              <Glyph name="damage" />
+              {rogue.health.now} of {rogue.health.max} health
+              <span className="r-details-sep" />
+            </>
+          )}
           <Glyph name="gear" />
           {rogue.gear} gear
           {rogue.withBarlo && (
@@ -185,10 +250,22 @@ export function RogueCardView({ rogue }: { rogue: RogueCardData }) {
             </>
           )}
         </span>
-        {rogue.hiddenFrom && (
+        {rogue.turn && (
+          <span className="r-details-line">
+            <Glyph name={rogue.turn.glyph} />
+            {rogue.turn.text}
+          </span>
+        )}
+        {rogue.playedBy && (
+          <span className="r-details-line">
+            <Glyph name="player" />
+            Played by {rogue.playedBy}
+          </span>
+        )}
+        {(rogue.hidden || rogue.hiddenFrom) && (
           <span className="r-details-line">
             <Glyph name="hidden" />
-            Hidden from {rogue.hiddenFrom}
+            {rogue.hiddenFrom ? `Hidden from ${rogue.hiddenFrom}` : "Hidden"}
           </span>
         )}
       </RogueDetailsView>
@@ -236,6 +313,16 @@ export function EnemyFactsView({ facts }: { facts: EnemyFacts }) {
   );
 }
 
+/** A small card, for a thing that is no card: what it is, and a line about it. */
+function SmallCard({ title, children }: { title: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="r-panel r-details-small">
+      <span className="r-details-title">{title}</span>
+      {children && <span className="r-details-line">{children}</span>}
+    </div>
+  );
+}
+
 /** The face a details card shows. */
 export function DetailsView({ data }: { data: DetailsData }) {
   switch (data.kind) {
@@ -252,6 +339,32 @@ export function DetailsView({ data }: { data: DetailsData }) {
       );
     case "rogue":
       return <RogueCardView rogue={data.rogue} />;
+    case "objective":
+      return <ObjectiveCardView objective={data.objective} />;
+    case "pile":
+      return (
+        <SmallCard
+          title={
+            <span>
+              <RogueName who={data.who} />
+              's {data.what}
+            </span>
+          }
+        >
+          {data.count} {data.count === 1 ? "card" : "cards"}
+        </SmallCard>
+      );
+    case "button":
+      return (
+        <SmallCard
+          title={
+            <>
+              {data.name}
+              {data.hint && <span className="r-key">{data.hint}</span>}
+            </>
+          }
+        />
+      );
   }
 }
 
@@ -271,14 +384,20 @@ function boxOf(el: Element): Box {
   return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
 }
 
-/** The thing a `data-details` element is part of, for placing: a room's whole card for anything in it. */
+/**
+ * The thing a `data-details` element is part of, for placing, so its card never
+ * covers the rest of it: a room's whole card for anything in it, the whole
+ * summary for an objective's mark, all of a dialog's header controls for one.
+ */
 function anchorOf(el: Element): Element {
-  return el.closest(".r-room") ?? el;
+  return el.closest(".r-room, .r-left-button, .r-sheet-tools") ?? el;
 }
 
-/** The thing with details under the keyboard's or gamepad's cursor, if any. */
+/** The thing with details under the keyboard's or gamepad's cursor, if any: a button in a menu that's open, then a thing in the game. */
 function underCursor(): DetailsOn | null {
-  const el = document.querySelector('[data-cursor="true"][data-details]');
+  const el =
+    document.querySelector('[data-focused="true"][data-details]') ??
+    document.querySelector('[data-cursor="true"][data-details]');
   const key = el?.getAttribute("data-details");
   return el && key ? { key, el } : null;
 }
@@ -300,7 +419,12 @@ export function DetailsLayer({
   onMove?: (fn: () => void) => () => void;
 }) {
   const [pointed, setPointed] = useState<DetailsOn | null>(null);
-  const [shown, setShown] = useState<{ on: DetailsOn; at: Box; avoid: Box[] } | null>(null);
+  const [shown, setShown] = useState<{
+    on: DetailsOn;
+    at: Box;
+    avoid: Box[];
+    dialog: boolean;
+  } | null>(null);
 
   useEffect(() => {
     const on = (target: EventTarget | null): DetailsOn | null => {
@@ -336,9 +460,12 @@ export function DetailsLayer({
   }, [onMove]);
 
   const { ui } = scene;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again after every change on screen
+  // Measured again after every change on screen; it settles, since an unchanged place sets nothing.
   useLayoutEffect(() => {
-    const on = pointed?.el.isConnected ? pointed : ui.cursorVisible ? underCursor() : null;
+    const found = pointed?.el.isConnected ? pointed : ui.cursorVisible ? underCursor() : null;
+    // What a thing is can change while it's pointed at: a button that opens becomes one that closes.
+    const key = found?.el.getAttribute("data-details");
+    const on = found && key ? { ...found, key } : null;
     if (!on || ui.dragging) {
       setShown(null);
       return;
@@ -348,7 +475,12 @@ export function DetailsLayer({
     const avoid = [...document.querySelectorAll('[data-target="true"], .r-menu, .r-card-menu')]
       .filter((el) => !el.contains(anchor) && !anchor.contains(el))
       .map(boxOf);
-    const next = { on, at: boxOf(anchor), avoid };
+    const next = {
+      on,
+      at: boxOf(anchor),
+      avoid,
+      dialog: anchor.closest('[role="dialog"]') !== null,
+    };
     setShown((was) =>
       was?.on.el === on.el &&
       was.on.key === on.key &&
@@ -356,7 +488,7 @@ export function DetailsLayer({
         ? was
         : next,
     );
-  }, [pointed, scene, viewport]);
+  });
 
   if (!shown) return null;
   const data = detailsData(scene, shown.on.key);
@@ -371,7 +503,9 @@ export function DetailsLayer({
   return (
     <DetailsCard
       at={shown.at}
-      within={freeArea(viewport)}
+      // A dialog is over the whole HUD, so its card has the whole window.
+      within={shown.dialog ? { x: 0, y: 0, ...viewport } : freeArea(viewport)}
+      overDialog={shown.dialog}
       avoid={shown.avoid}
       note={detailsNote(data)}
       kind={data.kind}

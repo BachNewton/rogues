@@ -129,8 +129,9 @@ in `packages/engine`) only for a deliberate rule or content change.
 - **More about a thing is on its details card** (`DetailsCard` in
   `view/kit.tsx`): put `data-details` on the thing (`view/detailsKey.ts`) and
   the one layer shows its card and places it. Never give a view a hover card
-  of its own, or a `title` that explains a game thing: `kit.test.ts` lists the
-  tooltips allowed, which only name.
+  of its own. **No tooltips:** nothing sets a `title`, and `kit.test.ts` fails
+  on any. What a thing would say on hover is on its details card; a name for
+  screen readers is its `aria-label`.
 - **The game is played with a keyboard and mouse, together.** A player at a
   computer always has both, so the two are one way to play and neither has to
   be complete by itself. Controllers and phones aren't supported for now: both
@@ -156,10 +157,10 @@ in `packages/engine`) only for a deliberate rule or content change.
 - **The screen has three fixed HUD regions**: the round strip across the top
   (`view/Round.tsx`), the "now" box in the column at the right
   (`view/Now.tsx`), and the band along the bottom with the rogue on screen's
-  piles and cards (`view/Band.tsx`, `view/Pile.tsx`). The log is one press
-  away: a button under the round opens it down the left side
-  (`view/Log.tsx`). What
-  is happening now, and why, is said in the "now" box, which one function
+  piles and cards (`view/Band.tsx`, `view/Pile.tsx`). The objectives and the
+  log are one press away: their controls at the top left, under the round,
+  open them in one place down the left side, one at a time (`view/Left.tsx`).
+  What is happening now, and why, is said in the "now" box, which one function
   fills from a scene (`nowData`); nothing pops up over the map to say it.
 - **Everything that moves because the game changed moves in one layer**
   (`view/Motion.tsx`), planned from the events between what the screen showed

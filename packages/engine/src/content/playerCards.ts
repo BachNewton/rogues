@@ -308,12 +308,13 @@ const MASTERMIND: PlayerCardDef[] = [
     cardClass: "mastermind",
     cost: 1,
     uses: null,
-    text: "Fast. Play when a Rogue would fail a skill test at your location. They get +2 to that test.",
+    text: "Fast. Play when a Rogue at your location fails a skill test by 2 or less. They get +2 to that test.",
     fast: {
       trigger: "afterRoll",
-      waitsFor: "a failing test at your location",
+      waitsFor: "a test at your location failing by 2 or less",
       whyNot(ctx, trigger) {
-        const rule = "when a Rogue at your location would fail a skill test, after the roll";
+        const rule =
+          "when a Rogue at your location fails a skill test by 2 or less, after the roll";
         const test = triggerTest(trigger);
         if (!test?.dice) {
           return {
@@ -329,24 +330,25 @@ const MASTERMIND: PlayerCardDef[] = [
             detail: `All According to Plan is played ${rule}. ${what} at ${tested.location ?? "nowhere"}, and ${nameOf(ctx.rogue)} is at ${ctx.rogue.location ?? "nowhere"}.`,
           };
         }
-        if (test.dice[0] === 1 && test.dice[1] === 1) {
+        const { success, total, margin } = evaluate(ctx.state, tested, test);
+        if (!success) {
           return {
-            plain: "Double 1s always fail",
-            detail: `All According to Plan is played ${rule}. ${what}: double 1s fail whatever the total, so +2 can't save it.`,
+            plain: `Failing by ${-margin}`,
+            detail: `All According to Plan is played ${rule}. ${what} and is failing by ${-margin} (total ${total}, needs ${test.target}).`,
           };
         }
         return {
           plain: "The test is succeeding",
-          detail: `All According to Plan is played ${rule}. ${what} and is succeeding (total ${evaluate(ctx.state, tested, test).total}).`,
+          detail: `All According to Plan is played ${rule}. ${what} and is succeeding (total ${total}).`,
         };
       },
       canPlay(ctx, trigger) {
         if (trigger?.kind !== "afterRoll" || !trigger.test.dice) return false;
         const tested = getRogue(ctx.state, trigger.test.rogue);
         if (tested.location !== ctx.rogue.location) return false;
-        const [a, b] = trigger.test.dice;
-        if (a === 1 && b === 1) return false;
-        return !evaluate(ctx.state, tested, trigger.test).success;
+        // By the total alone: double 1s fail even when it meets the target, and this can be played then too.
+        const { success, margin } = evaluate(ctx.state, tested, trigger.test);
+        return !success && margin >= -2;
       },
       *resolve(_ctx, trigger) {
         if (trigger?.kind === "afterRoll") trigger.test.bonus += 2;

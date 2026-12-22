@@ -1,4 +1,4 @@
-/** What a rogue's and an enemy's details cards say of who sees whom, from examples run through the engine. */
+/** What details cards say, from examples run through the engine. */
 import { describe, expect, it } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { detailsData } from "./Details.tsx";
@@ -45,5 +45,41 @@ describe("an enemy's card", () => {
     expect(facts?.sees).toEqual(["Spider", "Lydia"]);
     expect(facts?.move).toMatch(/picked at random/);
     expect(facts?.keywords.map((k) => k.name)).toEqual(["Hunter", "Retaliate"]);
+  });
+});
+
+describe("the card of a thing that is no card", () => {
+  const of = (name: string) => {
+    const key = findExample("Details", name)?.details;
+    const scene = sceneOf(name);
+    return detailsData(scene, key?.(scene.state) ?? "");
+  };
+
+  it("says how many cards a partner holds", () => {
+    expect(of("pile")).toMatchObject({ who: { name: "Lydia" }, what: "hand", count: 5 });
+  });
+
+  it("is an objective in full, and a button's name and key", () => {
+    expect(of("objective-lost")).toMatchObject({
+      objective: { name: "Value of Life", standing: "lost" },
+    });
+    expect(of("button")).toEqual({ kind: "button", name: "Open the log", hint: "L" });
+  });
+});
+
+describe("what a mark means", () => {
+  it("is in words on the card of the thing it's on", () => {
+    const held = detailsData(sceneOf("rogue-held"), detailsKey.rogue("spider"));
+    expect(held).toMatchObject({
+      rogue: {
+        turn: { text: "Held their turn: still to act this round" },
+        playedBy: "Sam and Alex",
+      },
+    });
+    const scene = sceneOf("card-in-play");
+    const item = scene.state.rogues[0]?.inPlay[0];
+    expect(detailsData(scene, detailsKey.card(item?.uid ?? ""))).toMatchObject({
+      note: expect.stringMatching(/^4 of 4 uses left/),
+    });
   });
 });

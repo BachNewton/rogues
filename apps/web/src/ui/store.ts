@@ -11,6 +11,8 @@ export type Menu =
   | { kind: "card"; uid: Uid }
   | { kind: "rogue"; rogue: RogueId }
   | null;
+/** What opens down the left side of the map, one at a time. */
+export type LeftPanelName = "log" | "objectives";
 /** A rogue's pile of cards, at either end of the band. */
 export type PileName = "discard" | "deck";
 /**
@@ -85,7 +87,8 @@ export interface UiStore {
   cursorVisible: boolean;
   device: Device;
   debugOpen: boolean;
-  logOpen: boolean;
+  /** The panel open down the left side; null: none. */
+  leftPanel: LeftPanelName | null;
   /** The pile whose cards are listed in the viewer, of the rogue on screen; null: none. */
   pileOpen: PileName | null;
   /**
@@ -139,7 +142,8 @@ export interface UiStore {
   setCursor(cursor: Cursor, visible?: boolean): void;
   setDevice(device: Device): void;
   toggleDebug(): void;
-  toggleLog(): void;
+  /** Opens a panel down the left side, in place of the one open there, or closes it if it's that one. */
+  toggleLeftPanel(panel: LeftPanelName): void;
   /** Opens a pile's viewer, or closes it if it's the one open; null closes whichever is. */
   togglePile(pile: PileName | null): void;
   setViewRogue(rogue: RogueId | null): void;
@@ -175,7 +179,7 @@ export const useUi = create<UiStore>((set) => ({
   cursorVisible: false,
   device: "mouse",
   debugOpen: false,
-  logOpen: false,
+  leftPanel: null,
   pileOpen: null,
   viewRogue: null,
   shownRogue: null,
@@ -207,7 +211,7 @@ export const useUi = create<UiStore>((set) => ({
         : { device, cursorVisible: device === "keyboard" || device === "gamepad" },
     ),
   toggleDebug: () => set((s) => ({ debugOpen: !s.debugOpen })),
-  toggleLog: () => set((s) => ({ logOpen: !s.logOpen })),
+  toggleLeftPanel: (panel) => set((s) => ({ leftPanel: s.leftPanel === panel ? null : panel })),
   togglePile: (pile) =>
     set((s) => ({ pileOpen: pile === null || s.pileOpen === pile ? null : pile })),
   setViewRogue: (viewRogue) => set({ viewRogue, menuIndex: 0 }),

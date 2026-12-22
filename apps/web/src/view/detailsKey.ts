@@ -12,4 +12,9 @@ export const detailsKey = {
   rogue: (rogue: RogueId) => `rogue:${rogue}`,
   /** A token in a room: an enemy (its card) or a rogue (theirs). */
   piece: (cell: CellId, piece: string) => `piece:${cell}:${piece}`,
+  /** A partner's pile or hand, which shows only its count. */
+  pile: (rogue: RogueId, pile: "discard" | "deck" | "hand") => `pile:${rogue}:${pile}`,
+  objective: (id: string) => `objective:${id}`,
+  /** A button with no words on it: its name, and the key that presses it. Only the kit's `Button` uses it. */
+  button: (name: string, hint: string | null) => `button:${hint ?? ""}:${name}`,
 };

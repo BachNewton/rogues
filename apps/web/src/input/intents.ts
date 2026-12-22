@@ -57,7 +57,10 @@ export type Intent =
   | { type: "holdTurn" }
   | { type: "draw" }
   | { type: "debug" }
+  /** Opens or closes the log. */
   | { type: "log" }
+  /** Opens or closes the objectives. */
+  | { type: "objectives" }
   /** Opens the game menu, or closes it if it's open, whatever else is on screen. */
   | { type: "systemMenu" };
 
@@ -177,8 +180,8 @@ export function dispatch(intent: Intent): void {
     ui.toggleDebug();
     return;
   }
-  if (intent.type === "log") {
-    ui.toggleLog();
+  if (intent.type === "log" || intent.type === "objectives") {
+    ui.toggleLeftPanel(intent.type);
     return;
   }
   if (ui.debugOpen) {
@@ -208,13 +211,13 @@ export function dispatch(intent: Intent): void {
     }
     if (intent.held || sincePlayback() < PLAYBACK_GUARD_MS) return;
   }
-  // The log stays open while the game is played: back closes it only once it
-  // has nothing else to close or put away.
-  const closeLog = () => {
-    if (ui.logOpen) ui.toggleLog();
+  // The log or the objectives stay open while the game is played: back closes
+  // them only once it has nothing else to close or put away.
+  const closeLeft = () => {
+    if (ui.leftPanel) ui.toggleLeftPanel(ui.leftPanel);
   };
   if (state.result) {
-    if (intent.type === "back") closeLog();
+    if (intent.type === "back") closeLeft();
     return;
   }
 
@@ -326,11 +329,11 @@ export function dispatch(intent: Intent): void {
     }
     // Back leaves the cards, and never passes: Pass is a button of its own. Off
     // the cards, it backs out of a test the player chose to start, when the
-    // engine allows it (the panel's Back), before it closes the log.
+    // engine allows it (the panel's Back), before it closes the log or the objectives.
     if (intent.type === "back") {
       if (onRing) leaveCards(viewed?.location);
       else if (useGame.getState().canBackOut) useGame.getState().backOut();
-      else closeLog();
+      else closeLeft();
     }
     return;
   }
@@ -432,7 +435,7 @@ export function dispatch(intent: Intent): void {
   }
   if (intent.type === "back") {
     if (result) useGame.getState().dismissResult();
-    else closeLog();
+    else closeLeft();
   }
 }
 

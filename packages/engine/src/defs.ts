@@ -7,9 +7,10 @@ import type {
   CardClass,
   CellId,
   EnemyState,
-  GameResult,
   GameState,
   InPlayCard,
+  Objective,
+  ObjectiveStatus,
   RogueState,
   SkillTest,
   Stat,
@@ -228,6 +229,15 @@ export interface AlarmThreshold {
   effect?(state: GameState): Gen;
 }
 
+/** An objective and its rule. */
+export interface ObjectiveDef extends Objective {
+  /**
+   * Where it stands. Once done or lost it stays so. With no rogue left in play
+   * (`isOver`) nothing more can happen, so it is one or the other.
+   */
+  check(state: GameState): Pick<ObjectiveStatus, "standing" | "progress">;
+}
+
 export interface ScenarioDef {
   id: string;
   name: string;
@@ -241,5 +251,5 @@ export interface ScenarioDef {
   setAside: string[];
   /** In ascending order of level. */
   alarmThresholds: AlarmThreshold[];
-  objectives(state: GameState): GameResult["objectives"];
+  objectives: ObjectiveDef[];
 }

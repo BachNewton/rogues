@@ -19,6 +19,10 @@
 .r-details[data-anchored="false"] {
   position: relative;
 }
+/* One about a control in a dialog is drawn over it. */
+.r-details[data-over-dialog] {
+  z-index: 61;
+}
 /* Measured before it's placed: drawn, but not seen, for that one frame. */
 .r-details[data-placed="false"] {
   visibility: hidden;
@@ -36,6 +40,7 @@
   font-size: 12.5px;
   line-height: 16px;
   text-align: center;
+  white-space: pre-line;
 }
 
 /* Under an enemy's face, what is true of it now: a line for each fact, wide enough that Varick's fit the free area. */
@@ -48,11 +53,36 @@
   text-align: left;
 }
 
+/* A thing that is no card: what it is, and a line about it. */
+.r-details-small {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 280px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.r-details-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-weight: 600;
+}
+/* An objective's: its row, as wide as in the panel. */
+.r-details-face.r-objectives {
+  width: var(--r-left-w);
+  padding: 10px 14px;
+}
+
 /* A rogue's card: a panel the width of a large card and a half, for its words. */
 .r-details-face {
   box-sizing: border-box;
   width: 280px;
-  padding-bottom: 10px;
+  padding: 10px 0;
 }
 .r-details-face .r-menu-title {
   display: flex;

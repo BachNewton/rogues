@@ -103,6 +103,21 @@ describe("the log", () => {
     expect(lines).toContain(`Spider discarded ${name}`);
   });
 
+  it("says an objective was achieved or lost, after what settled it", () => {
+    const lines = (name: string) => {
+      const example = findExample("Objectives", name);
+      if (!example) throw new Error("No example");
+      return logRounds(runExample(example).scene.state)
+        .flatMap((r) => r.sections.flatMap((s) => s.lines.map((l) => l.text)))
+        .slice(-2);
+    };
+    expect(lines("done")).toEqual(["Spider escaped", "Objective achieved: Escape"]);
+    expect(lines("lost")).toEqual([
+      "Imperial Official was killed",
+      "Objective lost: Value of Life",
+    ]);
+  });
+
   it("keeps every line's place in the engine's log, in order", () => {
     const { state, rounds } = log("rounds");
     const places = rounds.flatMap((r) => r.sections.flatMap((s) => s.lines.map((l) => l.index)));

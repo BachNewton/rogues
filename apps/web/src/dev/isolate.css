@@ -172,12 +172,15 @@
   color: var(--r-focus);
 }
 
-/* The log alone: its button and its panel, at the height they have in a 720px window. */
-.r-isolate-log {
-  width: var(--r-log-w);
+/* The top left alone: its controls and the open panel, at the height they have in a 720px window. */
+.r-isolate-left {
+  width: var(--r-left-w);
   height: 440px;
 }
-.r-isolate-log > .r-log {
+.r-isolate-left[data-open="false"] {
+  height: auto;
+}
+.r-isolate-left > .r-left {
   position: static;
   width: 100%;
   height: 100%;

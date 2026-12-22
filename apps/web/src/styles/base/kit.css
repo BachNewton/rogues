@@ -48,7 +48,7 @@
   background: var(--r-selected);
   border-color: var(--r-focus);
 }
-/* A button that is only an icon: square, with its name a hover or a focus away. */
+/* A button that is only an icon: square, with its name and key on its details card. */
 .r-button[data-icon="true"] {
   min-width: var(--r-button-h);
   padding: 0 10px;

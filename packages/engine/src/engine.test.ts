@@ -619,6 +619,81 @@ describe("reaction windows", () => {
     expect(locks(game, "B1")).toBe(3);
   });
 
+  describe("All According to Plan: only while failing by 2 or less", () => {
+    const plan = "all-according-to-plan";
+    /** Spider picks a lock at `cell` with these cards given and these dice, playing the boosts first. */
+    function picked(
+      dice: [number, number],
+      { cards, boosts = [], cell = "B1" }: { cards: string[]; boosts?: string[]; cell?: string },
+    ): Game {
+      const game = newGame();
+      game.debug({ op: "setGear", rogue: "spider", value: 10 });
+      game.debug({ op: "placeRogue", rogue: "spider", cell });
+      for (const defId of [...cards, ...boosts]) {
+        game.debug({ op: "giveCard", rogue: "spider", defId });
+      }
+      game.debug({ op: "forceDice", values: dice });
+      game.choose("spider", `pickLock:${cell}`);
+      for (const defId of boosts) game.choose("spider", `play:${inHand(game, "spider", defId)}`);
+      roll(game);
+      return game;
+    }
+    const offered = (game: Game) =>
+      optionIds(game).includes(`play:${inHand(game, "spider", plan)}`);
+
+    it("two copies: neither can be played when failing by 3", () => {
+      const game = picked([1, 2], { cards: [plan, plan] }); // 3 + 2 = 5 against 8
+      expect(pending(game).kind).toBe("action");
+      expect(locks(game, "B1")).toBe(4);
+    });
+
+    it("can be played when failing by exactly 2", () => {
+      expect(offered(picked([2, 2], { cards: [plan] }))).toBe(true); // 4 + 2 = 6 against 8
+    });
+
+    it("after Sleight of Hand brings the roll within 2, not before", () => {
+      // 1 + 1 + 2 = 4 against 10, then 6 + 1 + 2 = 9.
+      const game = picked([1, 1], { cards: [plan, "sleight-of-hand"], cell: "B4" });
+      expect(offered(game)).toBe(false);
+      const card = cardStates(game.state, "spider").find(
+        (c) => c.uid === inHand(game, "spider", plan),
+      );
+      expect(card).toMatchObject({
+        status: "waiting",
+        detail: expect.stringContaining("failing by 6 (total 4, needs 10)"),
+      });
+      const before = locks(game, "B4");
+      game.choose("spider", `play:${inHand(game, "spider", "sleight-of-hand")}`);
+      expect(offered(game)).toBe(true);
+      game.choose("spider", `play:${inHand(game, "spider", plan)}`);
+      expect(locks(game, "B4")).toBe(before - 1);
+    });
+
+    it("can't soften a failure by more than 2: Hail of Arrows", () => {
+      const game = newGame({ encounters: ["hail-of-arrows", "heightened-security"] });
+      game.debug({ op: "setGear", rogue: "spider", value: 10 });
+      game.debug({ op: "giveCard", rogue: "spider", defId: plan });
+      endTurn(game);
+      endTurn(game);
+      const { health } = rogue(game, "spider");
+      game.debug({ op: "forceDice", values: [1, 2] }); // 3 + 1 = 4 against 8
+      roll(game);
+      expect(optionIds(game)).not.toContain(`play:${inHand(game, "spider", plan)}`);
+      expect(rogue(game, "spider").health).toBe(health - 2);
+    });
+
+    it("on double 1s, goes by the total, and changes nothing", () => {
+      // 2 + 2 = 4 against 8, then with Skillful 7, then with Finesse too 9: past the target, and still a failure.
+      expect(pending(picked([1, 1], { cards: [plan] })).kind).toBe("action");
+      for (const boosts of [["skillful"], ["skillful", "finesse"]]) {
+        const game = picked([1, 1], { cards: [plan], boosts });
+        expect(offered(game)).toBe(true);
+        game.choose("spider", `play:${inHand(game, "spider", plan)}`);
+        expect(locks(game, "B1")).toBe(4);
+      }
+    });
+  });
+
   it("Dodge: prevents an enemy's damage", () => {
     const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
     game.debug({ op: "giveCard", rogue: "lydia", defId: "dodge" });

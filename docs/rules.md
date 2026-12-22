@@ -50,6 +50,26 @@ Each rogue has:
   cost is the number in its top-right corner).
 - The scenario provides objectives, a map, alarm thresholds and an encounter deck.
 
+## Objectives
+
+Each objective is worth XP. During the scenario it is **open** while it can
+still be achieved, **done** once it is secured, and **lost** once it can't be
+achieved any more. When the last rogue dies or escapes, each one still open is
+settled one way or the other. In Jailbreak:
+
+| Objective | Done | Lost |
+|---|---|---|
+| **Escape**, at least one rogue | when a rogue escapes | when the last rogue dies and none escaped |
+| **Escape**, all rogues | when the last rogue escapes, none having died | when a rogue dies |
+| **Rescue Barlo** | when the rogue he is with escapes | when that rogue dies, or the scenario ends without him |
+| **Value of Life** | when the scenario ends with no human enemy killed | when a human enemy is killed |
+| **Value of Justice** | when Varick is defeated | when the scenario ends and he wasn't |
+
+- **Human** enemies are those with the Human trait: Imperial Guards, Imperial
+  Officials and Varick.
+- XP a location gives (the Barracks) is secured when it is gained, and counts
+  beside the objectives.
+
 ## Round structure
 
 1. **Refresh** — each rogue draws a card, gains 1 gear, and readies exhausted items.
@@ -249,17 +269,16 @@ designer's confirmation.
   other rogues can no longer respond to that test before the roll, even if they
   hadn't passed. (No card in Jailbreak lets another rogue respond before someone
   else's roll yet.)
-- **A response that can't save a failing roll** can still be played: All
-  According to Plan is offered whenever a test at your location is failing,
-  even when its +2 leaves the total short. Should a card be playable after a
-  roll only when it could change the outcome? Three cases bear on it: two
-  responses can add up (two copies of All According to Plan, or one with
-  Sleight of Hand); how far a roll fails by can matter (Hail of Arrows deals 2
-  damage on a failure by 3 or more, and 1 otherwise); and double 1s fails
-  whatever is added.
+- **All According to Plan on double 1s:** "fails by 2 or less" goes by the total
+  alone. Double 1s fail whatever the total, so when boosts bring it to within 2
+  of the target, or to the target and past it, the card can be played, though it
+  changes nothing. Should it be playable when the total meets the target?
 
 **Cards**
 
+- **All According to Plan's type** is Event — Trick, as printed. Your message on
+  playing it only when failing by 2 or less wrote "Event - Scheme". Is it to
+  become a Scheme?
 - **Masterstroke's text** is ours: "Action. Rogues get +2 to all of their skill
   tests this round."
 - **Masterstroke's +2** lasts until the next Refresh, so it also covers the
@@ -328,6 +347,16 @@ designer's confirmation.
 - **A scenario's objectives are public** from its start: every player can read
   all of them, and what each is worth, at any time. May a scenario have an
   objective that stays hidden until something in play reveals it?
+- **Varick is human**, so defeating him achieves Value of Justice and loses
+  Value of Life, unless he is spared: an enemy spared with Chokehold is
+  defeated but not killed, which achieves the one and keeps the other. Is that
+  what you want?
+- **Barlo is lost with the rogue he is with:** when that rogue dies, nobody
+  else can take him along, and Rescue Barlo is lost. Should he go back to his
+  cell, or stay where they died, instead?
+- **Objectives count even when no rogue escapes:** if every rogue dies, Value of
+  Life and Value of Justice still give their XP, and so does what the Barracks
+  gave. Should they need a rogue to escape?
 
 **Decks and discard piles**
 

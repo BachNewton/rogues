@@ -1,6 +1,7 @@
 /** The basic changes rules and cards make to the game. */
 import { getLocationDef, getScenario } from "../content/registry.ts";
 import type { CellId, GameState, RogueState, Uid, Zone } from "../types.ts";
+import { settlingObjectives } from "./objectives.ts";
 import type { Gen } from "./prompt.ts";
 import {
   defOf,
@@ -91,9 +92,11 @@ export function* dealDamage(
   rogue.health = Math.max(0, rogue.health - amount);
   log(state, { type: "damage", rogue: rogue.id, amount, source });
   if (rogue.health === 0) {
-    rogue.status = "dead";
-    rogue.location = null;
-    log(state, { type: "died", rogue: rogue.id });
+    settlingObjectives(state, () => {
+      rogue.status = "dead";
+      rogue.location = null;
+      log(state, { type: "died", rogue: rogue.id });
+    });
   }
 }
 
@@ -227,9 +230,11 @@ export function* moveRogue(state: GameState, rogue: RogueState, to: CellId): Gen
 
 /** Takes a rogue off the map as escaped. */
 export function escapeScenario(state: GameState, rogue: RogueState): void {
-  rogue.status = "escaped";
-  rogue.location = null;
-  rogue.hidden = false;
-  rogue.hiddenFrom = [];
-  log(state, { type: "escaped", rogue: rogue.id });
+  settlingObjectives(state, () => {
+    rogue.status = "escaped";
+    rogue.location = null;
+    rogue.hidden = false;
+    rogue.hiddenFrom = [];
+    log(state, { type: "escaped", rogue: rogue.id });
+  });
 }

@@ -128,9 +128,13 @@ function lineFor(
  * What a run of events did, a line each, for the "now" box: what a resolved
  * test or a step the rules played led to. "A lock is removed. Front Office: 1
  * lock left.", "Lydia discarded Finesse". Worded as the log words them.
+ * What the last rogue's end settled is left out: the game-over screen, which
+ * comes next, lists every objective.
  */
 export function effectLines(state: GameState, events: readonly GameEvent[]): string[] {
+  const ended = state.rogues.every((r) => r.status !== "active");
   const lines = events.flatMap((e, i) => {
+    if (e.type === "objectiveSettled" && ended) return [];
     if (e.type === "locks" && e.change < 0) {
       const removed = -e.change;
       const left = location(state, e.cell).locks;

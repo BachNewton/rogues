@@ -20,6 +20,7 @@ export {
 export type * from "./defs.ts";
 export { SCRAP_GEAR } from "./engine/actions.ts";
 export type { DebugChange } from "./engine/debug.ts";
+export { missionScore } from "./engine/objectives.ts";
 export type { GameSetup } from "./engine/setup.ts";
 export { connections } from "./engine/state.ts";
 export { sameZone, zoneOf } from "./engine/zones.ts";
@@ -29,6 +30,7 @@ export {
   type OptionPreviews,
   type Outcome,
   optionPreviews,
+  type SuccessGains,
 } from "./optionPreview.ts";
 export {
   deckContents,

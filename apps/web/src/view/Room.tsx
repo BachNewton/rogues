@@ -347,6 +347,7 @@ function label(room: RoomData): string {
     ...(room.text ? [room.text] : []),
     ...room.attachments.map((a) => `${a.count > 1 ? `${a.count} × ${a.name}` : a.name}: ${a.text}`),
     ...room.pieces.map(pieceName),
+    ...room.watchers.map((w) => `${w.who.name} is looking here`),
   ].join(", ");
 }
 
@@ -463,7 +464,6 @@ export function Room({
           className="r-room-watch"
           data-strong={w.strong}
           style={{ ...classColours(w.who.classes), "--w": i } as React.CSSProperties}
-          title={`${w.who.name} is looking here`}
         >
           <span className="r-room-watch-pin">
             <RogueToken who={w.who} />

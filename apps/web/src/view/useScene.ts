@@ -26,7 +26,7 @@ export function useScene(): Scene {
         marked: s.marked,
         refusal: s.refusal,
         dragging: s.dragging,
-        logOpen: s.logOpen,
+        leftPanel: s.leftPanel,
         pileOpen: s.pileOpen,
       }),
     ),

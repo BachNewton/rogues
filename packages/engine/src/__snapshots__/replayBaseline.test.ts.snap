@@ -3,7 +3,7 @@
 exports[`replay baseline: debug commands > every debug change that moves a card 1`] = `
 {
   "commands": 62,
-  "final": "281fe18798ed3",
+  "final": "4770aa44772ae",
   "states": [
     "1c41618452ba2d",
     "102f60ef207df6",
@@ -39,7 +39,7 @@ exports[`replay baseline: exit bot > falo + spider + zara 1`] = `
   "seed 101": {
     "choices": "46a7abbdbba30",
     "commands": 154,
-    "final": "bc8029af26950",
+    "final": "52ceee3fd4b57",
     "over": true,
     "states": [
       "5db404be781c",
@@ -54,7 +54,7 @@ exports[`replay baseline: exit bot > falo + spider + zara 1`] = `
   "seed 11": {
     "choices": "421cae16a10ad",
     "commands": 144,
-    "final": "137a2fe8037dca",
+    "final": "1788c130d0950e",
     "over": true,
     "states": [
       "1b628c803e1e2e",
@@ -69,7 +69,7 @@ exports[`replay baseline: exit bot > falo + spider + zara 1`] = `
   "seed 19": {
     "choices": "81131f458c9b6",
     "commands": 170,
-    "final": "1a97c175654922",
+    "final": "153d996234a564",
     "over": true,
     "states": [
       "1b2236a581a3b",
@@ -83,23 +83,24 @@ exports[`replay baseline: exit bot > falo + spider + zara 1`] = `
     ],
   },
   "seed 27": {
-    "choices": "9a915abb40542",
-    "commands": 129,
-    "final": "19604a3cb3a9b8",
+    "choices": "1530bef21ffe7",
+    "commands": 140,
+    "final": "17be30706ce7df",
     "over": true,
     "states": [
-      "838c3dcb57fd2",
-      "8e094f2da08cb",
-      "1d582277484e01",
-      "a892ae6065512",
-      "175b5ff9d051f",
-      "ebd218c0aa3ce",
+      "8269e2be5cea7",
+      "1a5cf509d195cd",
+      "a7c21f7a5e308",
+      "16a334957896d3",
+      "17de591219fada",
+      "18b5cbe04f7299",
+      "17be30706ce7df",
     ],
   },
   "seed 3": {
     "choices": "da455e3dfe2df",
     "commands": 187,
-    "final": "3d6f64478ccd",
+    "final": "1ab9270d4af935",
     "over": true,
     "states": [
       "1efea76986b510",
@@ -116,7 +117,7 @@ exports[`replay baseline: exit bot > falo + spider + zara 1`] = `
   "seed 42": {
     "choices": "169710edb042a3",
     "commands": 171,
-    "final": "fa14390112519",
+    "final": "607037541cadd",
     "over": true,
     "states": [
       "aae12fed86fd3",
@@ -130,23 +131,23 @@ exports[`replay baseline: exit bot > falo + spider + zara 1`] = `
     ],
   },
   "seed 58": {
-    "choices": "460c870a98d1",
-    "commands": 132,
-    "final": "3f106a0bc9199",
+    "choices": "118194c39faa49",
+    "commands": 134,
+    "final": "16ff74ab2334bb",
     "over": true,
     "states": [
-      "1c5f2b725e4710",
-      "1595f247035dcf",
-      "28db6becec6ec",
-      "1ac45231ad702",
-      "3939aed16ffe4",
-      "167ecdb732b4af",
+      "f2663a9f917c",
+      "13e195b45bc9ed",
+      "269403db241cc",
+      "1d0fb827b12883",
+      "99eba64c5fe48",
+      "1bba3d80c69197",
     ],
   },
   "seed 77": {
     "choices": "a35e0aa02f3f0",
     "commands": 125,
-    "final": "83d8b438f72a8",
+    "final": "11d7511b415ae5",
     "over": true,
     "states": [
       "170a4a46c06672",
@@ -165,7 +166,7 @@ exports[`replay baseline: exit bot > lydia + zara + falo + spider 1`] = `
   "seed 101": {
     "choices": "9e964eabb171e",
     "commands": 198,
-    "final": "d4d1db0c2b86",
+    "final": "ac712adb60288",
     "over": true,
     "states": [
       "93759e12979df",
@@ -182,7 +183,7 @@ exports[`replay baseline: exit bot > lydia + zara + falo + spider 1`] = `
   "seed 11": {
     "choices": "16432288460c8",
     "commands": 147,
-    "final": "79fa0a7eacfff",
+    "final": "41122be083a57",
     "over": true,
     "states": [
       "fbd494dc5d3fd",
@@ -197,7 +198,7 @@ exports[`replay baseline: exit bot > lydia + zara + falo + spider 1`] = `
   "seed 19": {
     "choices": "13e594411885e9",
     "commands": 195,
-    "final": "9f92938e2156",
+    "final": "c4cb7dc092d0e",
     "over": true,
     "states": [
       "1a6a662c39dd77",
@@ -214,7 +215,7 @@ exports[`replay baseline: exit bot > lydia + zara + falo + spider 1`] = `
   "seed 27": {
     "choices": "fb141328c90f9",
     "commands": 179,
-    "final": "d64468809a238",
+    "final": "16328353564151",
     "over": true,
     "states": [
       "1ad95fb76cb642",
@@ -228,9 +229,9 @@ exports[`replay baseline: exit bot > lydia + zara + falo + spider 1`] = `
     ],
   },
   "seed 3": {
-    "choices": "1f4e47d9016c30",
-    "commands": 246,
-    "final": "6d9ef06648e7f",
+    "choices": "93ce931aaa4c0",
+    "commands": 245,
+    "final": "1fbfd517f79177",
     "over": true,
     "states": [
       "c00a920f1f1e",
@@ -250,7 +251,7 @@ exports[`replay baseline: exit bot > lydia + zara + falo + spider 1`] = `
   "seed 42": {
     "choices": "6b870d7e0c762",
     "commands": 160,
-    "final": "3d7b941ccf458",
+    "final": "aa0d19f5c050e",
     "over": true,
     "states": [
       "1a926a7e58b901",
@@ -260,13 +261,13 @@ exports[`replay baseline: exit bot > lydia + zara + falo + spider 1`] = `
       "101be2f6c37c81",
       "1a85c35d7c0d67",
       "143b54aa7e787c",
-      "3d7b941ccf458",
+      "aa0d19f5c050e",
     ],
   },
   "seed 58": {
     "choices": "cf6da5cc8a13e",
     "commands": 212,
-    "final": "16ccae08307922",
+    "final": "1a5882bb0a6792",
     "over": true,
     "states": [
       "94e1e6cc5bbd7",
@@ -284,7 +285,7 @@ exports[`replay baseline: exit bot > lydia + zara + falo + spider 1`] = `
   "seed 77": {
     "choices": "12e11f302bf7e0",
     "commands": 166,
-    "final": "10bd1a8e7bf566",
+    "final": "14c97fad42565d",
     "over": true,
     "states": [
       "1f6010a5863697",
@@ -305,7 +306,7 @@ exports[`replay baseline: exit bot > spider + lydia 1`] = `
   "seed 101": {
     "choices": "eb94f442daa3f",
     "commands": 78,
-    "final": "f5ec4782a1483",
+    "final": "52b572b6ecb6d",
     "over": true,
     "states": [
       "17dfe1a0507d73",
@@ -316,7 +317,7 @@ exports[`replay baseline: exit bot > spider + lydia 1`] = `
   "seed 11": {
     "choices": "68f14b042e32e",
     "commands": 88,
-    "final": "1317db6424fd14",
+    "final": "11e7e349c38aa0",
     "over": true,
     "states": [
       "10af3c524f7bf",
@@ -328,7 +329,7 @@ exports[`replay baseline: exit bot > spider + lydia 1`] = `
   "seed 19": {
     "choices": "494e38fce9e22",
     "commands": 86,
-    "final": "c2dca4418b8b0",
+    "final": "2d20a615601a6",
     "over": true,
     "states": [
       "a1ccf279ab1e",
@@ -340,7 +341,7 @@ exports[`replay baseline: exit bot > spider + lydia 1`] = `
   "seed 27": {
     "choices": "1cd79ced5f27fa",
     "commands": 86,
-    "final": "18741acd16bfc5",
+    "final": "6d4c12d5f41b1",
     "over": true,
     "states": [
       "d7d9ff303f814",
@@ -352,7 +353,7 @@ exports[`replay baseline: exit bot > spider + lydia 1`] = `
   "seed 3": {
     "choices": "10869108c6365f",
     "commands": 87,
-    "final": "a90daa28dc14d",
+    "final": "ec653a2cf8bbe",
     "over": true,
     "states": [
       "8587e1e62200f",
@@ -364,7 +365,7 @@ exports[`replay baseline: exit bot > spider + lydia 1`] = `
   "seed 42": {
     "choices": "1909e8967a501b",
     "commands": 78,
-    "final": "3e61c7f2960cb",
+    "final": "86312d9ac7606",
     "over": true,
     "states": [
       "c45087ad34dc7",
@@ -373,21 +374,21 @@ exports[`replay baseline: exit bot > spider + lydia 1`] = `
     ],
   },
   "seed 58": {
-    "choices": "1192d45645d176",
-    "commands": 99,
-    "final": "10bc34c0a4682",
+    "choices": "998882e59c59a",
+    "commands": 96,
+    "final": "c0671adbd3180",
     "over": true,
     "states": [
       "7eb96fe561faf",
-      "13dad4f7c0802b",
-      "14b7a238142f89",
-      "1860081f117a10",
+      "aabf52158332c",
+      "5bd754a70eaed",
+      "b356ddb342e52",
     ],
   },
   "seed 77": {
     "choices": "1bfd9bc89958d6",
     "commands": 85,
-    "final": "1b310f7678506e",
+    "final": "c9915ec3d0668",
     "over": true,
     "states": [
       "cf47d9312c4f3",
@@ -404,7 +405,7 @@ exports[`replay baseline: exit bot > zara + falo 1`] = `
   "seed 101": {
     "choices": "1a42c302d1bc08",
     "commands": 82,
-    "final": "1c5b9f5f6cb6d7",
+    "final": "ed089b0280a90",
     "over": true,
     "states": [
       "8f390337a5594",
@@ -416,7 +417,7 @@ exports[`replay baseline: exit bot > zara + falo 1`] = `
   "seed 11": {
     "choices": "e4dd4752dca8c",
     "commands": 90,
-    "final": "9962e67110a51",
+    "final": "15e6567823e91e",
     "over": true,
     "states": [
       "e8a3c2e6a2322",
@@ -428,7 +429,7 @@ exports[`replay baseline: exit bot > zara + falo 1`] = `
   "seed 19": {
     "choices": "eb5d729d81cb",
     "commands": 91,
-    "final": "d654226d7ffcf",
+    "final": "11b814151c2b4",
     "over": true,
     "states": [
       "18ee14b2cc164a",
@@ -440,7 +441,7 @@ exports[`replay baseline: exit bot > zara + falo 1`] = `
   "seed 27": {
     "choices": "176821c81195dc",
     "commands": 91,
-    "final": "1d2c6c4d146fcc",
+    "final": "1844a3a26a167a",
     "over": true,
     "states": [
       "1e0f9ff86c5e32",
@@ -452,7 +453,7 @@ exports[`replay baseline: exit bot > zara + falo 1`] = `
   "seed 3": {
     "choices": "1868f5102d4308",
     "commands": 125,
-    "final": "1282f610f2963a",
+    "final": "6280554210413",
     "over": true,
     "states": [
       "14f343232f8b0",
@@ -466,7 +467,7 @@ exports[`replay baseline: exit bot > zara + falo 1`] = `
   "seed 42": {
     "choices": "1af91897d80277",
     "commands": 148,
-    "final": "13451a774b5794",
+    "final": "ab05c510aacd6",
     "over": true,
     "states": [
       "17752765b52b8b",
@@ -481,7 +482,7 @@ exports[`replay baseline: exit bot > zara + falo 1`] = `
   "seed 58": {
     "choices": "5685f22b0a",
     "commands": 135,
-    "final": "9a01816fb9290",
+    "final": "199b2934888952",
     "over": true,
     "states": [
       "b8de08d36127",
@@ -495,7 +496,7 @@ exports[`replay baseline: exit bot > zara + falo 1`] = `
   "seed 77": {
     "choices": "dda70adff0d33",
     "commands": 103,
-    "final": "515eac36e4be",
+    "final": "5b112bae1e1a7",
     "over": true,
     "states": [
       "17b6444a34e319",
@@ -513,7 +514,7 @@ exports[`replay baseline: exit bot > zara 1`] = `
   "seed 101": {
     "choices": "d3321faa09032",
     "commands": 46,
-    "final": "11c880df565b10",
+    "final": "335019afb2cea",
     "over": true,
     "states": [
       "111a23cad28c34",
@@ -523,7 +524,7 @@ exports[`replay baseline: exit bot > zara 1`] = `
   "seed 11": {
     "choices": "7f2d16c7e6d5",
     "commands": 47,
-    "final": "18fd8b16180490",
+    "final": "1827474219fc61",
     "over": true,
     "states": [
       "98c8b38badb1f",
@@ -533,7 +534,7 @@ exports[`replay baseline: exit bot > zara 1`] = `
   "seed 19": {
     "choices": "ad2943b9de3a6",
     "commands": 75,
-    "final": "975e04afcec99",
+    "final": "15e39b0d9c6fb8",
     "over": true,
     "states": [
       "4ab64e2706ec9",
@@ -544,7 +545,7 @@ exports[`replay baseline: exit bot > zara 1`] = `
   "seed 27": {
     "choices": "ae034453cce85",
     "commands": 47,
-    "final": "1a0e1769c8ef8b",
+    "final": "18225ad4f87ed8",
     "over": true,
     "states": [
       "8ab9582923dac",
@@ -554,7 +555,7 @@ exports[`replay baseline: exit bot > zara 1`] = `
   "seed 3": {
     "choices": "cb9d0b31e0e11",
     "commands": 49,
-    "final": "15f803e3feb542",
+    "final": "55221cced5ff8",
     "over": true,
     "states": [
       "8326b77ee2f00",
@@ -564,7 +565,7 @@ exports[`replay baseline: exit bot > zara 1`] = `
   "seed 42": {
     "choices": "260dbfbcb64fb",
     "commands": 72,
-    "final": "18f4d10bfcc69d",
+    "final": "fbafc3d63c1c3",
     "over": true,
     "states": [
       "1a1c4553d001a7",
@@ -575,7 +576,7 @@ exports[`replay baseline: exit bot > zara 1`] = `
   "seed 58": {
     "choices": "63cf6ecc5ac18",
     "commands": 51,
-    "final": "1750e46f56dc40",
+    "final": "e0a29224fedcc",
     "over": true,
     "states": [
       "12f1b3aabd3dd3",
@@ -585,7 +586,7 @@ exports[`replay baseline: exit bot > zara 1`] = `
   "seed 77": {
     "choices": "1fbd7db2b1b13c",
     "commands": 46,
-    "final": "256d458e56aae",
+    "final": "98e2ad528f767",
     "over": true,
     "states": [
       "1d4d9aef7e5a14",
@@ -600,7 +601,7 @@ exports[`replay baseline: random bot > falo + spider + zara 1`] = `
   "seed 101": {
     "choices": "4c052df7ec2b4",
     "commands": 131,
-    "final": "1ef5a91f8f720d",
+    "final": "1d1136f070360c",
     "over": true,
     "states": [
       "aff58a5628697",
@@ -612,43 +613,46 @@ exports[`replay baseline: random bot > falo + spider + zara 1`] = `
     ],
   },
   "seed 11": {
-    "choices": "359acdfebe677",
-    "commands": 193,
-    "final": "94206a503d76a",
+    "choices": "efbe40f5a2103",
+    "commands": 239,
+    "final": "95a55b6f7fb8b",
     "over": true,
     "states": [
       "c87612f8a1c85",
       "9ef6667293830",
-      "342266b95690a",
-      "1a95eeb76c4ad2",
-      "af5cbd35665b4",
-      "18c3e596391786",
-      "dc877df2dac42",
-      "15061b7e83fcca",
-      "14c6e783525c5a",
+      "1b5584d3758b1d",
+      "b97ee7047b1ef",
+      "19e98be1268c6e",
+      "ca0e6f8f9c80a",
+      "123c765e4997fc",
+      "c1594067d99a7",
+      "c994abd73a88a",
+      "1afa4edd60472a",
+      "fd5bd49907d5",
     ],
   },
   "seed 19": {
-    "choices": "30315ca833720",
-    "commands": 191,
-    "final": "64ac23d5d0898",
+    "choices": "160f91bbfb781a",
+    "commands": 207,
+    "final": "173832986b69d",
     "over": true,
     "states": [
-      "3fa39061c37ab",
-      "d0ba489e1c978",
-      "f057b6b1b8c3b",
-      "c14bb05093911",
-      "1dab7c489316d3",
-      "185b2a5360a8da",
-      "f4b882d4070c7",
-      "167d7b53f36b37",
-      "b69c151fc1109",
+      "16ee16078d7c67",
+      "6bd5ea6b65bfa",
+      "19c618d73351a8",
+      "1cc31613a41aac",
+      "c9cb008622c48",
+      "1cb9ece7168cdb",
+      "10eb263bbac700",
+      "e64b8dd545bb4",
+      "1aa2d07583af09",
+      "65ef3dbe362d3",
     ],
   },
   "seed 27": {
-    "choices": "134c15688185e1",
-    "commands": 124,
-    "final": "e0462ad005879",
+    "choices": "369be259b7903",
+    "commands": 123,
+    "final": "1373b5ca1682a0",
     "over": true,
     "states": [
       "16dfd6760a6f73",
@@ -660,25 +664,25 @@ exports[`replay baseline: random bot > falo + spider + zara 1`] = `
     ],
   },
   "seed 3": {
-    "choices": "1a93aca8520ac6",
-    "commands": 174,
-    "final": "1c3ff886c29013",
+    "choices": "1d9738e2f96364",
+    "commands": 177,
+    "final": "1ccf26af619fc0",
     "over": true,
     "states": [
       "1ca16f381bd79d",
-      "10ec37a1070930",
-      "136f6092460aa4",
-      "6baa30379897",
-      "87b04aa5a20c9",
-      "4ebab733822af",
-      "1041d302cc5356",
-      "156efcf6292825",
+      "e86a6ea2a529f",
+      "1bbef4aec1aacd",
+      "17426eaa939003",
+      "755dc5870bb7e",
+      "8c5b4a175ac57",
+      "b228a756eb85e",
+      "ecc5a460d57b7",
     ],
   },
   "seed 42": {
     "choices": "470e976460c91",
     "commands": 146,
-    "final": "117e531c05cdbe",
+    "final": "8a7233c76d83",
     "over": true,
     "states": [
       "54a758042290",
@@ -691,28 +695,29 @@ exports[`replay baseline: random bot > falo + spider + zara 1`] = `
     ],
   },
   "seed 58": {
-    "choices": "933f4fe359aae",
-    "commands": 119,
-    "final": "1202bb83de004a",
+    "choices": "1a03a9cf9b0141",
+    "commands": 113,
+    "final": "142412b2853c60",
     "over": true,
     "states": [
       "a23f02c56f4fa",
-      "8815e35e1a685",
-      "146816bda03f52",
-      "8ff0bbc4b9dbd",
-      "18f6a14706fc1f",
+      "a6fb0ac39be08",
+      "1cf72a1073ebeb",
+      "93499b5ed5dc7",
+      "b59efe758503b",
     ],
   },
   "seed 77": {
-    "choices": "1414d277acb5fd",
-    "commands": 83,
-    "final": "670e8b0626925",
+    "choices": "195eec5584c18f",
+    "commands": 101,
+    "final": "a124c8a58954d",
     "over": true,
     "states": [
       "d9094f601a8bb",
       "1be857b15930f6",
-      "1df6aadf5211df",
-      "c37e592af3ac",
+      "1920ec5cd5e1c8",
+      "186aac53447988",
+      "a5c29a8e1cf59",
     ],
   },
 }
@@ -721,9 +726,9 @@ exports[`replay baseline: random bot > falo + spider + zara 1`] = `
 exports[`replay baseline: random bot > lydia + zara + falo + spider 1`] = `
 {
   "seed 101": {
-    "choices": "121a4049794c2d",
-    "commands": 182,
-    "final": "19064d627866c7",
+    "choices": "1d6ac4c763a263",
+    "commands": 181,
+    "final": "1972155587da22",
     "over": true,
     "states": [
       "894844a1b55ca",
@@ -734,13 +739,13 @@ exports[`replay baseline: random bot > lydia + zara + falo + spider 1`] = `
       "1b30dddb992e06",
       "3a8e24b2204a1",
       "46a562ce8b551",
-      "d816f95b30f68",
+      "159b8709ef368f",
     ],
   },
   "seed 11": {
     "choices": "18b3703f480802",
     "commands": 188,
-    "final": "8f76d1505a650",
+    "final": "1987f171a04f1e",
     "over": true,
     "states": [
       "1cf755d9cab12a",
@@ -755,9 +760,9 @@ exports[`replay baseline: random bot > lydia + zara + falo + spider 1`] = `
     ],
   },
   "seed 19": {
-    "choices": "1246c48f64a808",
-    "commands": 234,
-    "final": "79c997bc00a25",
+    "choices": "10d176de911b0d",
+    "commands": 240,
+    "final": "50af8c8c7d773",
     "over": true,
     "states": [
       "4ac8b3547cda1",
@@ -769,30 +774,31 @@ exports[`replay baseline: random bot > lydia + zara + falo + spider 1`] = `
       "990e08ecb9c36",
       "164857dd056996",
       "1c37811f12b77a",
-      "1bf3da6b10feca",
-      "15d9dc0def3ea5",
+      "8be003ed2bba2",
+      "1dacd87554b087",
+      "50af8c8c7d773",
     ],
   },
   "seed 27": {
-    "choices": "1af9e13c4c9ee1",
-    "commands": 167,
-    "final": "162f90f2e4cec3",
+    "choices": "1a31d276fb2f93",
+    "commands": 169,
+    "final": "f19979cf276de",
     "over": true,
     "states": [
       "174ba78306f443",
       "1298e44e91fb42",
       "1a012d604c5b83",
-      "b40a87bde9697",
-      "142d89bae70dcc",
-      "da5cb73212c19",
-      "181519cb87df25",
-      "194a94959bd4de",
+      "124cd565cc71a3",
+      "e700c3c932da0",
+      "164f29ddea8e6c",
+      "1cbc42caa2c7cd",
+      "acc16275861ac",
     ],
   },
   "seed 3": {
-    "choices": "15bae6ccb7a2a1",
-    "commands": 285,
-    "final": "60cb1732f83d8",
+    "choices": "1576046fbfe7b0",
+    "commands": 273,
+    "final": "156986051c9546",
     "over": true,
     "states": [
       "b5d77c645a484",
@@ -805,52 +811,52 @@ exports[`replay baseline: random bot > lydia + zara + falo + spider 1`] = `
       "1d4c555b5d86ff",
       "2cc03a64acd6f",
       "19017873e67cee",
-      "120f5b03aa0bef",
-      "1b3b1a1540d461",
-      "6370f74c1c4e8",
-      "89cb605b22260",
+      "155c4c92120637",
+      "84b507b4d9f73",
+      "b84fbcad705c",
     ],
   },
   "seed 42": {
-    "choices": "9e3670b206363",
-    "commands": 220,
-    "final": "feefa29920ff3",
+    "choices": "1a6ad3771a799a",
+    "commands": 266,
+    "final": "1bd392ff9d7ac5",
     "over": true,
     "states": [
-      "bcf6fcd4709fd",
-      "196010e07342e6",
-      "15e398285ebb6d",
-      "1e4fb58d5a4cba",
-      "595340dc07ed3",
-      "1480d3f926f79a",
-      "145a32d560e133",
-      "87183b8f83302",
-      "189bba71e13fa8",
-      "ee74036d47f00",
-      "feefa29920ff3",
+      "1e42dd04595d79",
+      "16f0c231286061",
+      "1557099c42a0f1",
+      "158dcae19da078",
+      "1cb1c648ffb880",
+      "1a403d489d1cce",
+      "c6493cfab50dc",
+      "16d0196efa1587",
+      "1029378b3e9fd3",
+      "17b200fbf34970",
+      "c172f3f11392",
+      "4a658263681a1",
+      "1f89f890f7ce2a",
     ],
   },
   "seed 58": {
-    "choices": "e1e8c1c876c24",
-    "commands": 180,
-    "final": "1d676016e3aa35",
+    "choices": "c2235ba8fc3ce",
+    "commands": 167,
+    "final": "127324e643ea48",
     "over": true,
     "states": [
       "d0d3d7b4a019",
-      "59cf92d3a9e81",
-      "157c6d68bdcb75",
-      "1c41911cef1e84",
-      "1f3260e38b7915",
-      "902381af068e7",
-      "192b809e019039",
-      "54d852bbc4f4f",
-      "1d676016e3aa35",
+      "89b7dd4a36575",
+      "6a6aacb71b98b",
+      "1da04a262056dc",
+      "182c6f56082032",
+      "1edb6e921a8115",
+      "14f85c4511c85c",
+      "1d6e64543ae018",
     ],
   },
   "seed 77": {
     "choices": "f648c3e60f826",
     "commands": 115,
-    "final": "1663be8e4ab2ef",
+    "final": "942a1483383a6",
     "over": true,
     "states": [
       "4fb30ff3f3fa7",
@@ -866,9 +872,9 @@ exports[`replay baseline: random bot > lydia + zara + falo + spider 1`] = `
 exports[`replay baseline: random bot > spider + lydia 1`] = `
 {
   "seed 101": {
-    "choices": "1b4590ac958821",
-    "commands": 205,
-    "final": "2d096c4f36ed7",
+    "choices": "1997a61f1a8ab6",
+    "commands": 236,
+    "final": "1b7f38916616b8",
     "over": true,
     "states": [
       "5a46407b95ee6",
@@ -878,15 +884,16 @@ exports[`replay baseline: random bot > spider + lydia 1`] = `
       "de343a50ace21",
       "e074842329b34",
       "c948a4c2c5a3d",
-      "17c5c9aaf7daa4",
-      "7cef4bbec5c91",
-      "1cacd3a6dc07d1",
+      "c1f0d0e677b12",
+      "1199ffa71f11ee",
+      "e82e40b2472ff",
+      "1af00047218a03",
     ],
   },
   "seed 11": {
     "choices": "10c2e47290e804",
     "commands": 54,
-    "final": "14163b6f037ee5",
+    "final": "145095e4fa8787",
     "over": true,
     "states": [
       "8f36712188209",
@@ -896,7 +903,7 @@ exports[`replay baseline: random bot > spider + lydia 1`] = `
   "seed 19": {
     "choices": "e279e660020ca",
     "commands": 61,
-    "final": "bb0c3d9c031eb",
+    "final": "174ec7a9ce1930",
     "over": true,
     "states": [
       "14319ce2e9d129",
@@ -905,20 +912,23 @@ exports[`replay baseline: random bot > spider + lydia 1`] = `
     ],
   },
   "seed 27": {
-    "choices": "12638bbfe5fdc4",
-    "commands": 77,
-    "final": "fa1b6abd37558",
+    "choices": "bb7f6808deda",
+    "commands": 123,
+    "final": "ab992ad7c5487",
     "over": true,
     "states": [
-      "d0afc2157a971",
-      "3210adfcb3d75",
-      "16817ae8066383",
+      "dfc05be71d812",
+      "29eed6dd2ef71",
+      "7770dca751794",
+      "2e6ad25bb671d",
+      "def3f3d008973",
+      "e9ebf79fe818e",
     ],
   },
   "seed 3": {
     "choices": "1b6917b335e4d3",
     "commands": 114,
-    "final": "16da893096ab36",
+    "final": "167ca166faeb76",
     "over": true,
     "states": [
       "3e43c6c98f7ab",
@@ -931,7 +941,7 @@ exports[`replay baseline: random bot > spider + lydia 1`] = `
   "seed 42": {
     "choices": "15809017ce564d",
     "commands": 164,
-    "final": "1438ef838343e7",
+    "final": "1ca32b193e3d67",
     "over": true,
     "states": [
       "158e556ab0454a",
@@ -947,7 +957,7 @@ exports[`replay baseline: random bot > spider + lydia 1`] = `
   "seed 58": {
     "choices": "107c6faccaa4e0",
     "commands": 107,
-    "final": "1d3f05d337a80c",
+    "final": "ef85e30de4a76",
     "over": true,
     "states": [
       "1be5a60a3f6954",
@@ -958,17 +968,16 @@ exports[`replay baseline: random bot > spider + lydia 1`] = `
     ],
   },
   "seed 77": {
-    "choices": "1fb534a589c94e",
-    "commands": 129,
-    "final": "1a3ab7683d37e",
+    "choices": "1aefefcbfa8bba",
+    "commands": 100,
+    "final": "469b126da41e",
     "over": true,
     "states": [
       "5fbf045a8efb2",
       "17b3993c6b5c50",
       "132423c27cfa9f",
-      "d0f9a3cb16f6b",
-      "df056c4734ee3",
-      "345d1197fd3ac",
+      "d5ac48c8694de",
+      "469b126da41e",
     ],
   },
 }
@@ -979,7 +988,7 @@ exports[`replay baseline: random bot > zara + falo 1`] = `
   "seed 101": {
     "choices": "4d8f79f7a35d4",
     "commands": 141,
-    "final": "c11f2cc3eb698",
+    "final": "18de9cdf18d878",
     "over": true,
     "states": [
       "e8b005f4d5df",
@@ -994,7 +1003,7 @@ exports[`replay baseline: random bot > zara + falo 1`] = `
   "seed 11": {
     "choices": "4f4b891266056",
     "commands": 70,
-    "final": "18cbdf3486d807",
+    "final": "12c7680975403b",
     "over": true,
     "states": [
       "df230ad9a0157",
@@ -1003,21 +1012,22 @@ exports[`replay baseline: random bot > zara + falo 1`] = `
     ],
   },
   "seed 19": {
-    "choices": "11d68064cd06a",
-    "commands": 99,
-    "final": "1c4bdeab01f447",
+    "choices": "31e5d3ebc4c53",
+    "commands": 114,
+    "final": "9bd4aeb1b18fd",
     "over": true,
     "states": [
-      "1657e1c918f823",
-      "1d0e3821948505",
-      "124e78318f0196",
-      "5723095559e1d",
+      "13f947393627d0",
+      "15eb77932a67fc",
+      "9879c3bac3872",
+      "126e5f51562a53",
+      "7a88c59b0e92c",
     ],
   },
   "seed 27": {
     "choices": "1cfd2614ea16ef",
     "commands": 76,
-    "final": "13e1e205aec4a8",
+    "final": "168abf561c6c42",
     "over": true,
     "states": [
       "16ec6d7acd2f69",
@@ -1028,7 +1038,7 @@ exports[`replay baseline: random bot > zara + falo 1`] = `
   "seed 3": {
     "choices": "1fe11265ac20e4",
     "commands": 97,
-    "final": "61f4d0bc587b5",
+    "final": "fa3184d6d6933",
     "over": true,
     "states": [
       "13fc579efd5119",
@@ -1040,7 +1050,7 @@ exports[`replay baseline: random bot > zara + falo 1`] = `
   "seed 42": {
     "choices": "179bfc3bc248a2",
     "commands": 170,
-    "final": "1a2cf0f04cb114",
+    "final": "1d345609fd2738",
     "over": true,
     "states": [
       "1d5e47d4ceae41",
@@ -1056,7 +1066,7 @@ exports[`replay baseline: random bot > zara + falo 1`] = `
   "seed 58": {
     "choices": "8004deafc65b2",
     "commands": 121,
-    "final": "1b17fa4a90a174",
+    "final": "7660f3ead8f82",
     "over": true,
     "states": [
       "137a08d6e568f9",
@@ -1068,21 +1078,19 @@ exports[`replay baseline: random bot > zara + falo 1`] = `
     ],
   },
   "seed 77": {
-    "choices": "6c1d7b2fe8186",
-    "commands": 203,
-    "final": "100a525cbe21d5",
+    "choices": "9272f81bd7bad",
+    "commands": 177,
+    "final": "b4d2ec633ffd6",
     "over": true,
     "states": [
       "1f94858b814ca6",
-      "18db8ce55bb0ef",
-      "5885aa8ab97f6",
-      "1d665d8c956977",
-      "47d44320bb6cc",
-      "b0a01d1e0ed3f",
-      "1681ddbd565d9a",
-      "11c723cb3f734c",
-      "444918fe7a981",
-      "e24610ee630ec",
+      "1e84c417f5c31f",
+      "fd053698c9d58",
+      "1eab5068613703",
+      "144ea5b2423f0d",
+      "1093f14858a24e",
+      "1e49e127b480b9",
+      "75a63d0a88310",
     ],
   },
 }
@@ -1093,7 +1101,7 @@ exports[`replay baseline: random bot > zara 1`] = `
   "seed 101": {
     "choices": "513e7af56cd40",
     "commands": 91,
-    "final": "183e675d12f742",
+    "final": "1e06f4ce0ebe3d",
     "over": true,
     "states": [
       "17338d87b9b780",
@@ -1105,7 +1113,7 @@ exports[`replay baseline: random bot > zara 1`] = `
   "seed 11": {
     "choices": "18b36b8935ce34",
     "commands": 56,
-    "final": "c82c268a25a0a",
+    "final": "1203971b0077fa",
     "over": true,
     "states": [
       "1ae196580dcf63",
@@ -1115,7 +1123,7 @@ exports[`replay baseline: random bot > zara 1`] = `
   "seed 19": {
     "choices": "11795a9f516f50",
     "commands": 99,
-    "final": "14e0f7698e73ab",
+    "final": "175b056f2ba0da",
     "over": true,
     "states": [
       "1d665046f0af31",
@@ -1127,7 +1135,7 @@ exports[`replay baseline: random bot > zara 1`] = `
   "seed 27": {
     "choices": "1cd8389378f00e",
     "commands": 87,
-    "final": "173b5a22229ddb",
+    "final": "b681f5b12f93c",
     "over": true,
     "states": [
       "1885160ded8a29",
@@ -1139,7 +1147,7 @@ exports[`replay baseline: random bot > zara 1`] = `
   "seed 3": {
     "choices": "53dbbb3e3e5b1",
     "commands": 82,
-    "final": "affb645143652",
+    "final": "1599b62fb1daee",
     "over": true,
     "states": [
       "1433ba5ca1158f",
@@ -1151,7 +1159,7 @@ exports[`replay baseline: random bot > zara 1`] = `
   "seed 42": {
     "choices": "139973ddb18078",
     "commands": 103,
-    "final": "1f4effc1756017",
+    "final": "d3048066e32e4",
     "over": true,
     "states": [
       "960bede73279e",
@@ -1164,7 +1172,7 @@ exports[`replay baseline: random bot > zara 1`] = `
   "seed 58": {
     "choices": "1d7b4ee4b8da66",
     "commands": 47,
-    "final": "1d5d9edef1eeb",
+    "final": "d0f1e614ebd1b",
     "over": true,
     "states": [
       "188ca99a1efed3",
@@ -1174,7 +1182,7 @@ exports[`replay baseline: random bot > zara 1`] = `
   "seed 77": {
     "choices": "1540f76a3075ae",
     "commands": 81,
-    "final": "3ef3fa499b74",
+    "final": "ce0a5c845254e",
     "over": true,
     "states": [
       "d5dc7714b4334",

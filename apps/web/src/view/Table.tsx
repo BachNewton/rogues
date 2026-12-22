@@ -15,10 +15,11 @@ import { getCardDef, getRogueDef, type RogueId } from "@rogues/engine";
 import cardBackUrl from "../assets/branding/card-back.svg";
 import { shownSide } from "../game/describe.ts";
 import { anchor } from "../game/motions.ts";
-import { optionSide } from "../game/odds.ts";
+import { type OptionSide, optionSide } from "../game/odds.ts";
 import { cellOptions } from "../game/options.ts";
 import { CardFace } from "./Card.tsx";
 import { detailsKey } from "./detailsKey.ts";
+import { OptionSideView } from "./Menus.tsx";
 import { type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
 
@@ -65,7 +66,7 @@ export interface Reading {
   cell: string;
   defId: string | null;
   name: string;
-  rows: { label: string; side: string }[];
+  rows: { label: string; side: OptionSide }[];
 }
 
 /**
@@ -173,17 +174,22 @@ export function readingData(scene: Scene, table: TableSeat[]): Reading | null {
       defId: target.defId,
       name: def.name,
       rows: [
-        { label: "Defense", side: String(def.defense) },
-        { label: "Awareness", side: String(def.awareness) },
-        { label: "Damage", side: String(def.damage) },
+        { label: "Defense", side: plain(String(def.defense)) },
+        { label: "Awareness", side: plain(String(def.awareness)) },
+        { label: "Damage", side: plain(String(def.damage)) },
         {
           label: "Health",
-          side: enemy ? `${def.health(state) - enemy.damage} of ${def.health(state)}` : "",
+          side: plain(enemy ? `${def.health(state) - enemy.damage} of ${def.health(state)}` : ""),
         },
       ],
     };
   }
   return null;
+}
+
+/** A row's side that is only words. */
+function plain(text: string): OptionSide {
+  return { text, odds: null };
 }
 
 function AbilityFace({ who }: { who: RogueBadge }) {
@@ -206,17 +212,22 @@ export function SeatView({ seat, compact }: { seat: TableSeat; compact: boolean 
       data-compact={compact}
       aria-label={`${name}'s side of the table`}
     >
-      <span className="r-seat-who">
+      <span className="r-seat-who" data-details={detailsKey.rogue(seat.who.id)}>
         <RogueToken who={seat.who} size="thumb" />
         <span
           className="r-seat-gear"
           data-motion={anchor.gear(seat.who.id)}
-          title={`${seat.gear} gear`}
+          role="img"
+          aria-label={`${seat.gear} gear`}
         >
           {seat.gear}
         </span>
         {seat.actionsLeft !== null && (
-          <span className="r-seat-pips" title={`${seat.actionsLeft} of ${ACTIONS} actions left`}>
+          <span
+            className="r-seat-pips"
+            role="img"
+            aria-label={`${seat.actionsLeft} of ${ACTIONS} actions left`}
+          >
             {Array.from({ length: ACTIONS }, (_, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: pips are positional
               <span key={i} className="r-frame-pip" data-on={i < (seat.actionsLeft ?? 0)} />
@@ -231,13 +242,15 @@ export function SeatView({ seat, compact }: { seat: TableSeat; compact: boolean 
           data-motion={anchor.discard(seat.who.id)}
           data-empty={seat.discard.count === 0}
           data-lifted={seat.discard.lifted}
-          title={`${name}'s discard pile: ${seat.discard.count}`}
+          data-details={detailsKey.pile(seat.who.id, "discard")}
+          role="img"
+          aria-label={`${name}'s discard pile: ${seat.discard.count}`}
         >
           {seat.discard.top && <CardFace defId={seat.discard.top} size="hand" />}
           <span className="r-seat-count">{seat.discard.count}</span>
         </span>
       )}
-      <span className="r-seat-cards" title={`${name}'s cards in play`}>
+      <span className="r-seat-cards">
         {seat.inPlay.map((c) => (
           <span
             key={c.key}
@@ -260,7 +273,12 @@ export function SeatView({ seat, compact }: { seat: TableSeat; compact: boolean 
         ))}
       </span>
       <span className="r-seat-divider" aria-hidden="true" />
-      <span className="r-seat-hand" title={`${name}'s hand: ${seat.hand.length}`}>
+      <span
+        className="r-seat-hand"
+        data-details={detailsKey.pile(seat.who.id, "hand")}
+        role="img"
+        aria-label={`${name}'s hand: ${seat.hand.length}`}
+      >
         {seat.hand.map((h) => (
           <span
             key={h.key}
@@ -281,7 +299,9 @@ export function SeatView({ seat, compact }: { seat: TableSeat; compact: boolean 
           data-motion={anchor.deck(seat.who.id)}
           data-empty={seat.deck.count === 0}
           data-lifted={seat.deck.lifted}
-          title={`${name}'s deck: ${seat.deck.count}`}
+          data-details={detailsKey.pile(seat.who.id, "deck")}
+          role="img"
+          aria-label={`${name}'s deck: ${seat.deck.count}`}
         >
           <img src={cardBackUrl} alt="" draggable={false} />
           <span className="r-seat-count">{seat.deck.count}</span>
@@ -310,7 +330,9 @@ export function ReadingView({ reading }: { reading: Reading }) {
       {reading.rows.map((row) => (
         <div key={row.label} className="r-reading-row">
           <span>{row.label}</span>
-          {row.side && <span className="r-reading-side">{row.side}</span>}
+          <span className="r-reading-side">
+            <OptionSideView side={row.side} />
+          </span>
         </div>
       ))}
     </div>

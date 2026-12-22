@@ -7,10 +7,11 @@ import type { CellId, Option } from "@rogues/engine";
 import type { CSSProperties } from "react";
 import { reasonLine, stateOfCard } from "../game/cardStatus.ts";
 import { cardDef } from "../game/describe.ts";
-import { optionSide } from "../game/odds.ts";
+import { type OptionSide, optionSide } from "../game/odds.ts";
 import { openOptions } from "../ui/menuModel.ts";
 import { CardFace } from "./Card.tsx";
 import { MenuItem } from "./kit.tsx";
+import { OddsMark } from "./Odds.tsx";
 import { roomData } from "./Room.tsx";
 import type { Scene } from "./scene.ts";
 
@@ -18,12 +19,22 @@ import type { Scene } from "./scene.ts";
 export interface OptionRowData {
   option: Option;
   label: string;
-  /** "8 vs 2d6+2 · 72%", "58–83%", "1 action", "free"; "" for nothing (`optionSide`). */
-  side: string;
+  side: OptionSide;
 }
 
 function optionRow({ previews }: Scene, option: Option): OptionRowData {
   return { option, label: option.label, side: optionSide(option, previews(option)) };
+}
+
+/** What a row says at its right: its cost or its roll, quietly, then the odds. Null for nothing. */
+export function OptionSideView({ side }: { side: OptionSide }) {
+  if (!side.text && !side.odds) return null;
+  return (
+    <span className="r-odds-side">
+      {side.text && <span>{side.text}</span>}
+      <OddsMark odds={side.odds} />
+    </span>
+  );
 }
 
 export function OptionRow({
@@ -40,7 +51,7 @@ export function OptionRow({
   return (
     <MenuItem
       focused={focused}
-      detail={row.side}
+      detail={<OptionSideView side={row.side} />}
       onPress={() => onChoose?.(row.option)}
       onPointerEnter={() => onHover?.()}
     >

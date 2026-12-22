@@ -1,6 +1,7 @@
 /** Enemies: spawning, damage, defeat, and the threat phase's movement and attacks. */
 import type { CellId, EnemyState, GameState, RogueState, Uid } from "../types.ts";
 import { dealDamage, toDiscard } from "./effects.ts";
+import { settlingObjectives } from "./objectives.ts";
 import { confirm, type Gen } from "./prompt.ts";
 import {
   activeRogues,
@@ -45,8 +46,10 @@ function leavePlay(state: GameState, enemy: EnemyState): void {
 
 /** Discards an enemy without defeating it (They Went That Way). */
 export function discardEnemy(state: GameState, enemy: EnemyState): void {
-  log(state, { type: "enemyDiscarded", enemy: enemy.uid });
-  leavePlay(state, enemy);
+  settlingObjectives(state, () => {
+    log(state, { type: "enemyDiscarded", enemy: enemy.uid });
+    leavePlay(state, enemy);
+  });
 }
 
 /**
@@ -67,10 +70,12 @@ export function* damageEnemy(
   const killed = mayChooseNotToKill
     ? !(yield* confirm(attacker.id, `Spare ${def.name}? (Doesn't count as a kill.)`))
     : true;
-  if (killed && def.traits.includes("Human")) state.humansKilled++;
-  state.defeated.push(enemy.uid);
-  log(state, { type: "enemyDefeated", enemy: enemy.uid, killed });
-  leavePlay(state, enemy);
+  settlingObjectives(state, () => {
+    if (killed && def.traits.includes("Human")) state.humansKilled++;
+    state.defeated.push(enemy.uid);
+    log(state, { type: "enemyDefeated", enemy: enemy.uid, killed });
+    leavePlay(state, enemy);
+  });
   return true;
 }
 

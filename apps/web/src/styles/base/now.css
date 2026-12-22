@@ -479,7 +479,18 @@
 :is(.r-seat-card, .r-seat-pile) :is(.r-face-head, .r-face-foot, .r-face-cost) {
   display: none;
 }
-:is(.r-seat-card, .r-seat-back, .r-seat-pile)[data-lifted="true"] {
+/*
+ * A card its player is on rises. What takes the pointer stays where the card
+ * rests, so one rising never catches a pointer that was beside it.
+ */
+:is(.r-seat-card, .r-seat-pile, .r-seat-hand) > * {
+  pointer-events: none;
+}
+:is(.r-seat-card, .r-seat-pile) > * {
+  transition: translate calc(120 * var(--r-ms)) ease;
+}
+:is(.r-seat-card, .r-seat-pile)[data-lifted="true"] > *,
+.r-seat-back[data-lifted="true"] {
   translate: 0 -10px;
 }
 .r-seat-count {
