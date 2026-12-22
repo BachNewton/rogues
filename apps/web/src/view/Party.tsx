@@ -14,6 +14,7 @@ import {
   type TurnState,
   turnState,
 } from "@rogues/engine";
+import { detailsKey } from "./detailsKey.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
@@ -22,6 +23,8 @@ import type { Scene } from "./scene.ts";
 export const LOW_HEALTH = 2;
 /** Actions in a turn: one pip each on the acting rogue's frame and plate. */
 export const ACTIONS = 4;
+/** Barlo's card: what his mark on a rogue who brings him along shows. */
+const BARLO = "barlo";
 /** Players' names show beside the rogue's while they fit in this many characters; past it, a count. */
 const NAMES_FIT = 10;
 
@@ -31,8 +34,8 @@ export interface PartyMember extends RogueBadge {
   maxHealth: number;
   gear: number;
   hidden: boolean;
-  /** The names of the injuries in front of this rogue. */
-  injuries: string[];
+  /** The injuries in front of this rogue: each card's uid and name. */
+  injuries: { uid: number; name: string }[];
   withBarlo: boolean;
   turn: TurnState;
   /**
@@ -95,7 +98,7 @@ export function partyData(scene: Scene, viewed: RogueId | null): PartyMember[] {
     hidden: r.hidden,
     injuries: injuriesOf(state, r.id).map((c) => {
       const card = state.cards[c.uid];
-      return card ? getCardDef(card.defId).name : "Injury";
+      return { uid: c.uid, name: card ? getCardDef(card.defId).name : "Injury" };
     }),
     withBarlo: r.withBarlo,
     turn: turnState(state, r.id),
@@ -128,7 +131,7 @@ function describe(m: PartyMember): string {
     else bits.push(m.turn === "done" ? "turn done" : "waiting");
     bits.push(`${m.health} of ${m.maxHealth} health`, `${m.gear} gear`);
     if (m.hidden) bits.push("hidden");
-    bits.push(...m.injuries);
+    bits.push(...m.injuries.map((i) => i.name));
     if (m.withBarlo) bits.push("with Barlo");
   }
   if (m.you) bits.push("your seat");
@@ -177,12 +180,54 @@ const HELD = {
 /** What an open seat's frame says in full. */
 const OPEN_SEAT = "no player: nobody can act for them until someone takes this seat";
 
-/** A status mark: its icon, with its name as the tooltip. */
-export function Mark({ glyph, label, kind }: { glyph: GlyphName; label: string; kind: string }) {
+/**
+ * A status mark: its icon. One that is a card (an injury, Barlo) shows that
+ * card when hovered; one that isn't (hidden) has its name as its tooltip.
+ */
+export function Mark({
+  glyph,
+  label,
+  kind,
+  details,
+}: {
+  glyph: GlyphName;
+  label: string;
+  kind: string;
+  /** The card it stands for (`detailsKey`). */
+  details?: string;
+}) {
   return (
-    <span className="r-frame-mark" data-kind={kind} title={label}>
+    <span
+      className="r-frame-mark"
+      data-kind={kind}
+      data-details={details}
+      title={details ? undefined : label}
+      aria-label={label}
+      role="img"
+    >
       <Glyph name={glyph} />
     </span>
+  );
+}
+
+/** A rogue's status marks, as their frame and their plate show them. */
+export function Marks({ m }: { m: Pick<PartyMember, "hidden" | "injuries" | "withBarlo"> }) {
+  return (
+    <>
+      {m.hidden && <Mark glyph="hidden" kind="hidden" label="Hidden" />}
+      {m.injuries.map((injury) => (
+        <Mark
+          key={injury.uid}
+          glyph="injury"
+          kind="injury"
+          label={injury.name}
+          details={detailsKey.card(injury.uid)}
+        />
+      ))}
+      {m.withBarlo && (
+        <Mark glyph="ally" kind="ally" label="With Barlo" details={detailsKey.def(BARLO)} />
+      )}
+    </>
   );
 }
 
@@ -225,7 +270,7 @@ export function FrameView({
       aria-haspopup="menu"
       aria-expanded={m.open}
       aria-label={label}
-      title={label}
+      data-details={detailsKey.rogue(m.id)}
       onClick={() => onSelect?.(m.id)}
     >
       <span className="r-frame-head">
@@ -241,15 +286,7 @@ export function FrameView({
             </span>
           ))}
         {m.vacant && <span className="r-frame-open">No player</span>}
-        <span className="r-frame-marks">
-          {!out && m.hidden && <Mark glyph="hidden" kind="hidden" label="Hidden" />}
-          {!out &&
-            m.injuries.map((name, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: two copies of one injury share a name
-              <Mark key={i} glyph="injury" kind="injury" label={name} />
-            ))}
-          {!out && m.withBarlo && <Mark glyph="ally" kind="ally" label="With Barlo" />}
-        </span>
+        <span className="r-frame-marks">{!out && <Marks m={m} />}</span>
       </span>
       <span className="r-frame-foot">
         {out ? (
@@ -267,7 +304,10 @@ export function FrameView({
             </span>
           )}
           {(m.turn === "offered" || m.turn === "acting") && (
-            <span title={`Acting: ${m.actionsLeft} of ${ACTIONS} actions left`}>
+            <span
+              className="r-frame-pips"
+              title={`Acting: ${m.actionsLeft} of ${ACTIONS} actions left`}
+            >
               {Array.from({ length: ACTIONS }, (_, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: pips are positional
                 <span key={i} className="r-frame-pip" data-on={i < m.actionsLeft} />

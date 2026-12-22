@@ -1,8 +1,8 @@
-/* A card the player can act on, in hand or in play: its states, peek and refusal, and a card dragged or flying. */
+/* A card the player can act on, in hand or in play: its states and refusal, and a card dragged or flying. */
 
 /* ── Cards in hand and in play ────────────────────────────────────────── */
 
-/* A card the player can act on: the face plus its state, rules peek and reason. */
+/* A card the player can act on: the face plus its state and the reason it refused. */
 .r-card {
   position: relative;
   flex: none;
@@ -104,43 +104,6 @@
   outline-offset: 3px;
 }
 
-/* The card shown large, with its rules and its state's reason, while the card is hovered or focused. */
-.r-card-peek {
-  position: absolute;
-  z-index: 2;
-  left: 50%;
-  bottom: calc(100% + 30px);
-  transform: translateX(-50%);
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  pointer-events: none;
-}
-.r-card:hover > .r-card-peek,
-.r-card:focus-visible > .r-card-peek,
-.r-card[data-cursor="true"] > .r-card-peek {
-  display: flex;
-}
-.r-card[data-selected="true"] > .r-card-peek,
-.r-row[data-dragging="true"] .r-card-peek {
-  display: none;
-}
-.r-card-note {
-  width: max-content;
-  max-width: 240px;
-  box-sizing: border-box;
-  padding: 6px 10px;
-  background: var(--r-panel-bg);
-  border: var(--r-panel-border);
-  border-radius: var(--r-panel-radius);
-  box-shadow: var(--r-panel-shadow);
-  color: var(--r-fg);
-  font-size: 12.5px;
-  line-height: 16px;
-  text-align: center;
-}
-
 /* A card that refused to be played says why, beside it, for a moment. */
 .r-card-refusal {
   position: absolute;
@@ -163,13 +126,13 @@
   animation: r-refusal calc(1800 * var(--r-ms)) ease-out forwards;
 }
 /*
- * A card's peek is centred over it, but kept on screen and clear of the "now"
+ * A card's refusal is centred over it, but kept on screen and clear of the "now"
  * column. `--x` is the card's left edge, from its place in the row (`--i`):
  * the hand's cards come after the cards in play and the divider.
  */
 .r-row .r-card {
   --x: calc(var(--row-x) + var(--i) * var(--step));
-  --peek-x: clamp(
+  --refusal-x: clamp(
     var(--r-edge) +
     120px -
     var(--x),
@@ -185,13 +148,8 @@
 .r-hand .r-card {
   --x: calc(var(--row-x) + var(--i) * var(--step) + var(--c) - var(--step) + var(--div));
 }
-.r-row .r-card > .r-card-peek,
 .r-row .r-card > .r-card-refusal {
-  left: var(--peek-x);
-}
-/* The reason replaces the peek while it shows. */
-.r-card:has(> .r-card-refusal) > .r-card-peek {
-  display: none;
+  left: var(--refusal-x);
 }
 
 /*

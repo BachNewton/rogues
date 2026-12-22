@@ -239,10 +239,11 @@
   font-weight: 500;
   letter-spacing: 0.01em;
 }
-.r-app .r-card-note {
+.r-app .r-details-note {
   border-radius: 8px;
 }
-.r-app .r-card-peek > .r-face {
+.r-app .r-details > .r-face,
+.r-app .r-details > .r-details-face {
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6);
 }
 .r-app .r-ghost > .r-face,

@@ -17,6 +17,7 @@ import { shownSide } from "../game/describe.ts";
 import { optionSide } from "../game/odds.ts";
 import { cellOptions } from "../game/options.ts";
 import { CardFace } from "./Card.tsx";
+import { detailsKey } from "./detailsKey.ts";
 import { type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
 
@@ -229,6 +230,7 @@ export function SeatView({ seat, compact }: { seat: TableSeat; compact: boolean 
           <span
             key={c.key}
             className="r-seat-card"
+            data-details={c.defId === null ? detailsKey.rogue(seat.who.id) : detailsKey.card(c.key)}
             data-lifted={c.lifted}
             data-exhausted={c.exhausted}
           >

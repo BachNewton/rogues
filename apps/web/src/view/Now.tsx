@@ -66,7 +66,8 @@ import {
   sheetOption,
 } from "../ui/menuModel.ts";
 import type { Device } from "../ui/store.ts";
-import { CardFace, CardThumb, Peek } from "./Card.tsx";
+import { CardFace, CardThumb } from "./Card.tsx";
+import { detailsKey } from "./detailsKey.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
 import { ActionRow, Button } from "./kit.tsx";
 import { OddsMark } from "./Odds.tsx";
@@ -1076,13 +1077,29 @@ function TestBar({ test }: { test: TestNumbersData }) {
   );
 }
 
+/** A boost's row: its card (or its rogue's) is its details card. */
+function boostProps(b: BoostRow) {
+  return {
+    className: "r-boost",
+    "data-uid": b.uid ?? undefined,
+    "data-details":
+      b.uid !== null
+        ? detailsKey.card(b.uid)
+        : b.mark
+          ? detailsKey.rogue(b.mark.id)
+          : b.art !== null
+            ? detailsKey.def(b.art)
+            : undefined,
+  };
+}
+
 function Boosts({ boosts }: { boosts: BoostRow[] }) {
   if (boosts.length === 0) return null;
   return (
     <div className="r-boosts">
       {boosts.map((b, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: boosts are append-only
-        <div key={i} className="r-boost" data-uid={b.uid ?? undefined}>
+        <div key={i} {...boostProps(b)}>
           {b.art !== null && <CardThumb defId={b.art} />}
           {b.mark && <RogueToken who={b.mark} size="thumb" />}
           <span className="r-boost-name">{b.label}</span>
@@ -1097,17 +1114,20 @@ function Boosts({ boosts }: { boosts: BoostRow[] }) {
 function Stage({ piece }: { piece: StagePiece }) {
   switch (piece.kind) {
     case "card":
-      // The card small, and large beside the box while it's hovered or focused.
+      // The card small; its details card, large, while it's hovered or focused.
       return (
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: focus shows the card large, as hovering does
-        <span className="r-now-card" tabIndex={0}>
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: focus shows its details card, as hovering does
+        <span className="r-now-card" tabIndex={0} data-details={detailsKey.def(piece.defId)}>
           <CardFace defId={piece.defId} size="hand" />
-          <Peek defId={piece.defId} note={null} />
         </span>
       );
     case "rogue":
       return (
-        <div className="r-stage-tile" data-kind="rogue">
+        <div
+          className="r-stage-tile"
+          data-kind="rogue"
+          data-details={detailsKey.rogue(piece.who.id)}
+        >
           <RogueToken who={piece.who} size="stage" />
         </div>
       );

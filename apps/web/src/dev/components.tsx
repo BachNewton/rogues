@@ -10,8 +10,11 @@ import { rogueById, viewedRogue } from "../game/describe.ts";
 import type { LoadedReport } from "../ui/store.ts";
 import { BandView, bandData } from "../view/Band.tsx";
 import { DebugPanelView } from "../view/DebugPanel.tsx";
+import { DetailsLayer, DetailsView, detailsData, detailsNote } from "../view/Details.tsx";
+import { detailsKey } from "../view/detailsKey.ts";
 import { GameOverView, gameOverData } from "../view/GameOver.tsx";
 import { CELL_H, CELL_W } from "../view/geometry.ts";
+import { DetailsCard } from "../view/kit.tsx";
 import { LOG_HINT, LogView, logData } from "../view/Log.tsx";
 import { ContextMenuView, contextMenuData } from "../view/Menus.tsx";
 import { NowView, nowData } from "../view/Now.tsx";
@@ -27,7 +30,6 @@ import {
 import { PilesView, PileViewerView, pilesData, pileViewerData } from "../view/Pile.tsx";
 import { ReportBannerView } from "../view/ReportBanner.tsx";
 import { RogueMenuView, rogueMenuData } from "../view/RogueMenu.tsx";
-import { RoguePeekView, roguePeekData } from "../view/RoguePeek.tsx";
 import { Room, roomData } from "../view/Room.tsx";
 import { RoundView, roundData } from "../view/Round.tsx";
 import {
@@ -50,15 +52,15 @@ export interface IsolatedComponent {
   /** What it is, for the index. */
   about: string;
   /**
-   * A window size it reads well at: big enough for it and its peeks, and
-   * landscape and over 500px tall, so the HUD isn't in its phone layout.
+   * A window size it reads well at: big enough for it and the details card it
+   * shows, and landscape and over 500px tall, so the HUD isn't in its phone layout.
    */
   viewport: { width: number; height: number };
   /** Why this example can't be drawn, if it can't: the test fails on it. */
   problem(scene: Scene, example: Example): string | null;
   render(scene: Scene, example: Example): ReactNode;
-  /** Where a peek shows outside it, so the frame leaves room: above a card in the band. */
-  peek?(scene: Scene): "above" | null;
+  /** Where a details card shows outside it, so the frame leaves room: above a card in the band. */
+  details?(scene: Scene): "above" | null;
 }
 
 /** The rogue whose cards and piles an example shows: its `rogue`, else the rogue on screen. */
@@ -205,6 +207,11 @@ function IsolatedBand({ scene, example }: { scene: Scene; example: Example }) {
   return <BandView band={bandData(scene, subject(scene, example), ghost)} />;
 }
 
+/** The key a Details example shows: its `screen`, else its rogue's. */
+function detailsFor(scene: Scene, example: Example): string {
+  return example.screen ?? detailsKey.rogue(subject(scene, example)?.id ?? "");
+}
+
 export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
   Room: {
     about: "A room on the map: name, locks, Defense, attachments, rogues and enemies",
@@ -259,8 +266,13 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     about: "The band: the piles, the rogue's cards in play and their hand, each card in its state",
     viewport: { width: 1280, height: 640 },
     problem: (scene, example) => (subject(scene, example) ? null : "No rogue to show"),
-    render: (scene, example) => <IsolatedBand scene={scene} example={example} />,
-    peek: ({ ui }) => (ui.cursorVisible && ui.cursor.zone !== "map" ? "above" : null),
+    render: (scene, example) => (
+      <>
+        <IsolatedBand scene={scene} example={example} />
+        <DetailsLayer scene={scene} viewport={{ width: 1280, height: 640 }} />
+      </>
+    ),
+    details: ({ ui }) => (ui.cursorVisible && ui.cursor.zone !== "map" ? "above" : null),
   },
   Piles: {
     about: "The discard pile and the deck, with its Look tab",
@@ -296,13 +308,22 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
       return data && <RogueMenuView menu={data} />;
     },
   },
-  RoguePeek: {
-    about: "A rogue's card, beside their token on the map while it's hovered",
-    viewport: { width: 720, height: 520 },
-    problem: (scene, example) => (subject(scene, example) ? null : "No rogue to show"),
-    render: (scene, example) => (
-      <RoguePeekView peek={roguePeekData(scene, subject(scene, example)?.id ?? "")} />
-    ),
+  Details: {
+    about:
+      "A details card, as hovering a thing shows it: a rogue's (`rogue`), or the thing whose key is the example's `screen`",
+    viewport: { width: 720, height: 560 },
+    problem: (scene, example) =>
+      detailsData(scene, detailsFor(scene, example)) ? null : "Nothing to show",
+    render: (scene, example) => {
+      const data = detailsData(scene, detailsFor(scene, example));
+      return (
+        data && (
+          <DetailsCard kind={data.kind} note={detailsNote(data)}>
+            <DetailsView data={data} />
+          </DetailsCard>
+        )
+      );
+    },
   },
   GameOver: {
     about: "The end of a game: who got out, the objectives and the XP",

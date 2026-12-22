@@ -304,12 +304,10 @@ button.r-round {
 .r-frame-turn > .r-frame-opening[data-opening="ready"] {
   color: var(--r-muted);
 }
-.r-frame[data-low="true"] .r-frame-heart,
-.r-rogue-peek[data-low="true"] .r-frame-heart {
+.r-frame[data-low="true"] .r-frame-heart {
   color: var(--r-danger);
 }
-.r-frame[data-low="true"] .r-frame-seg[data-on="true"],
-.r-rogue-peek[data-low="true"] .r-frame-seg[data-on="true"] {
+.r-frame[data-low="true"] .r-frame-seg[data-on="true"] {
   background: var(--r-danger);
 }
 .r-frame-pip {

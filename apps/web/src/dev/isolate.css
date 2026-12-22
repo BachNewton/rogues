@@ -26,8 +26,8 @@
   justify-content: center;
   overflow: hidden;
 }
-/* Room for a card's peek, above a card in the band. */
-.r-isolate-frame[data-peek="above"] {
+/* Room for a card's details card, above a card in the band. */
+.r-isolate-frame[data-details="above"] {
   padding-top: 380px;
 }
 /* The strip and the band span the window, as in the game: their layouts come from its width. */
@@ -111,7 +111,6 @@
 .r-isolate-subject > .r-band,
 .r-isolate-subject > .r-viewer,
 .r-isolate-subject > .r-rogue-menu,
-.r-isolate-subject > .r-rogue-peek,
 .r-isolate-subject > .r-menu,
 .r-isolate-subject > .r-card-menu,
 .r-isolate-subject > .r-sidepanel,

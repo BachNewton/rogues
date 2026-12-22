@@ -32,6 +32,10 @@
   font-size: 13px;
   line-height: 17px;
 }
+/* A danger attached to a room (Grasping Shadows): its name in the danger colour. */
+.r-menu-danger > strong {
+  color: var(--r-danger);
+}
 /*
  * A card's menu sits above the band, in the map's free area: the card large on
  * its own, its foot level with the menu's beside it (Connected.tsx places it by

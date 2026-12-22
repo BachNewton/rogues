@@ -12,20 +12,27 @@
  *   a status line at its left.
  * - `MenuItem`: a row of a list: its words at the left, at the right what it
  *   costs, who holds it or its key.
+ * - `DetailsCard`: more about a thing in the game, its card shown large, with
+ *   a line under it for what is true of it now. `placeDetails` puts it beside
+ *   the thing; nothing else places one.
  *
  * Layout is in `styles/base/kit.css`, the look in `styles/look.css`. A clickable
  * thing with its own component (a card, a room, a rogue's frame, a pile) is not
  * a button in this sense: `kit.test.ts` lists them.
  */
-import type {
-  CSSProperties,
-  FocusEventHandler,
-  PointerEventHandler,
-  ReactNode,
-  Ref,
-  UIEventHandler,
+import {
+  type CSSProperties,
+  type FocusEventHandler,
+  type PointerEventHandler,
+  type ReactNode,
+  type Ref,
+  type UIEventHandler,
+  useLayoutEffect,
+  useRef,
+  useState,
 } from "react";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
+import type { Area } from "./geometry.ts";
 
 // ── Button ───────────────────────────────────────────────────────────────────
 
@@ -279,5 +286,150 @@ export function MenuItem({
       {detail ? <span className="r-option-side">{detail}</span> : null}
       {hint && <span className="r-key">{hint}</span>}
     </button>
+  );
+}
+
+// ── DetailsCard ──────────────────────────────────────────────────────────────
+
+/** A rectangle on screen. */
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** How far a details card keeps from the thing, and from the free area's edges. */
+const GAP = 10;
+const MARGIN = 8;
+
+function overlap(a: Box, b: Box): number {
+  const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+  const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(v, Math.max(lo, hi)));
+}
+
+/**
+ * Where a details card goes: beside its thing, inside the map's free area, so
+ * it never covers the "now" box, the band or the strip. A thing in one of
+ * those (a card in hand, a frame, the "now" box's card) counts as reaching the
+ * free area's edge, so its card stands just outside its region, on the side
+ * facing the map. Otherwise it tries the thing's right, left, top and bottom.
+ * Each side is tried centred on the thing, then slid clear of each thing in
+ * `avoid` (what the game is asking the player to click, an open menu); it takes
+ * the first place that covers none of them, failing that the one that covers
+ * least.
+ */
+export function placeDetails(
+  anchor: Box,
+  size: { width: number; height: number },
+  within: Area,
+  avoid: readonly Box[] = [],
+): { left: number; top: number } {
+  const lo = { x: within.x + MARGIN, y: within.y + MARGIN };
+  const hi = {
+    x: within.x + within.width - MARGIN - size.width,
+    y: within.y + within.height - MARGIN - size.height,
+  };
+  // A thing outside the free area reaches its edge.
+  const a: Box = {
+    left: Math.min(anchor.left, within.x + within.width),
+    right: Math.max(anchor.right, within.x),
+    top: Math.min(anchor.top, within.y + within.height),
+    bottom: Math.max(anchor.bottom, within.y),
+  };
+  const cx = (a.left + a.right) / 2 - size.width / 2;
+  const cy = (a.top + a.bottom) / 2 - size.height / 2;
+  // Along each side: centred on the thing, then clear of each thing to avoid.
+  const along = (centre: number, edges: number[], min: number, max: number) =>
+    [centre, ...edges].map((v) => clamp(v, min, max));
+  const xs = along(
+    cx,
+    avoid.flatMap((b) => [b.left - GAP - size.width, b.right + GAP]),
+    lo.x,
+    hi.x,
+  );
+  const ys = along(
+    cy,
+    avoid.flatMap((b) => [b.top - GAP - size.height, b.bottom + GAP]),
+    lo.y,
+    hi.y,
+  );
+  const right = ys.map((top) => ({ left: a.right + GAP, top }));
+  const left = ys.map((top) => ({ left: a.left - GAP - size.width, top }));
+  const above = xs.map((left) => ({ left, top: a.top - GAP - size.height }));
+  const below = xs.map((left) => ({ left, top: a.bottom + GAP }));
+  // A thing in the band, the strip or the "now" column has its card on the side facing the map.
+  const sides = (
+    anchor.top >= within.y + within.height
+      ? [above, right, left, below]
+      : anchor.bottom <= within.y
+        ? [below, right, left, above]
+        : anchor.left >= within.x + within.width
+          ? [left, above, below, right]
+          : [right, left, above, below]
+  ).flat();
+  let best: { left: number; top: number } | null = null;
+  let least = Number.POSITIVE_INFINITY;
+  for (const p of sides) {
+    // It fits the free area along this side, or it isn't a place at all.
+    if (p.left < lo.x - 0.5 || p.left > hi.x + 0.5 || p.top < lo.y - 0.5 || p.top > hi.y + 0.5)
+      continue;
+    const box = { ...p, right: p.left + size.width, bottom: p.top + size.height };
+    const covered = avoid.reduce((sum, b) => sum + overlap(box, b), 0);
+    if (covered === 0) return p;
+    if (covered < least) [best, least] = [p, covered];
+  }
+  return best ?? { left: clamp(a.right + GAP, lo.x, hi.x), top: clamp(cy, lo.y, hi.y) };
+}
+
+/**
+ * More about a thing: its card, and under it a line for what is true of it
+ * now. Drawn on screen, above everything, and placed by `placeDetails` once
+ * its size is known; it takes no pointer, so it never gets in the way.
+ */
+export function DetailsCard({
+  at,
+  within,
+  avoid,
+  note,
+  kind,
+  children,
+}: {
+  /** The thing it is about, on screen; without it, it sits where its part puts it. */
+  at?: Box | undefined;
+  within?: Area | undefined;
+  avoid?: readonly Box[] | undefined;
+  note?: string | null | undefined;
+  /** What it shows, for the stylesheet: a card, a rogue, a room. */
+  kind: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: placed again whenever what it shows, or where, changes
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !at || !within) return;
+    setPlace(placeDetails(at, { width: el.offsetWidth, height: el.offsetHeight }, within, avoid));
+  }, [at?.left, at?.top, at?.right, at?.bottom, within?.width, within?.height, children, note]);
+  const placed = !at || place !== null;
+  return (
+    <div
+      ref={ref}
+      className="r-details"
+      data-kind={kind}
+      data-anchored={at !== undefined}
+      data-placed={placed}
+      style={at && place ? { left: place.left, top: place.top } : undefined}
+      aria-hidden="true"
+    >
+      {children}
+      {note && <span className="r-details-note">{note}</span>}
+    </div>
   );
 }

@@ -3,8 +3,8 @@
  * darkened top edge and the cost and type (and, when large, the rules) on a
  * darkened bottom edge, with the class colour as the card's edge. One face, in
  * two sizes: "hand" (no rules: in hand, in play and on the "now" box's stage)
- * and "large" (with rules: the card's menu, a pile's list and the peek over a
- * hovered card); plus "thumb", the art alone, for a boost's row in the "now"
+ * and "large" (with rules: the card's menu, a pile's list and a details
+ * card); plus "thumb", the art alone, for a boost's row in the "now"
  * box.
  */
 import { type CardDef, getCardDef, type InPlayCard } from "@rogues/engine";
@@ -12,7 +12,6 @@ import { CLASS_NAMES } from "../game/describe.ts";
 import type { Odds } from "../game/odds.ts";
 import { cardIcon } from "./cardArt.ts";
 import { Glyph } from "./Glyph.tsx";
-import type { Area } from "./geometry.ts";
 import { OddsMark } from "./Odds.tsx";
 import type { EnemyMarks } from "./Room.tsx";
 
@@ -68,8 +67,14 @@ function typeLine(def: CardDef, withClass: boolean): string {
   return parts.filter(Boolean).join(" · ");
 }
 
+/**
+ * What a card's face says. A player card's timing is on its type line, so it
+ * isn't said again; an injury is put into play by the engine, so its card says
+ * only what it does there.
+ */
 function rulesText(def: CardDef): string {
-  return def.category === "player" ? def.text.replace(/^(Fast|Action)\. /, "") : def.text;
+  if (def.category === "player") return def.text.replace(/^(Fast|Action)\. /, "");
+  return def.text.replace(/^Injury — Put [^.]+ into play\. /, "");
 }
 
 function Art({ def }: { def: CardDef }) {
@@ -118,7 +123,7 @@ export function CardFace({
   size: CardSize;
   /**
    * For a card in play: its uses and whether it's exhausted. A card in play
-   * has no cost on its face, since it's paid; its peek still shows it.
+   * has no cost on its face, since it's paid; its details card still shows it.
    */
   item?: ItemMarks;
   /** For an enemy in play: its health now, shown with its numbers when large. */
@@ -194,60 +199,6 @@ function Stat({
     <span className="r-face-stat" data-hurt={hurt}>
       <span className="r-face-stat-value">{value}</span>
       <span className="r-face-stat-label">{label}</span>
-    </span>
-  );
-}
-
-/**
- * An enemy's card shown large beside its token on the map, while the token is
- * hovered: its numbers, its health now and its rules. Drawn on screen, not on
- * the map, so it reads the same at any zoom, and kept inside the map's free
- * area where it fits there.
- */
-export function EnemyPeek({
-  enemy,
-  count,
-  at,
-  within,
-}: {
-  enemy: EnemyMarks;
-  /** How many identical enemies the token stands for. */
-  count: number;
-  /** The token's place on screen. */
-  at: { left: number; top: number; right: number; bottom: number };
-  /** The part of the screen to keep inside: the map's free area. */
-  within: Area;
-}) {
-  // The large face's size (190 × 266), as the stylesheet sets it.
-  const w = 190;
-  const h = 266;
-  const gap = 10;
-  // Beside the token, on whichever side has room, and kept inside the area.
-  const right = within.x + within.width;
-  const bottom = within.y + within.height;
-  const left = at.right + gap + w <= right - 8 ? at.right + gap : at.left - gap - w;
-  const top = Math.max(
-    within.y + 8,
-    Math.min(at.top + (at.bottom - at.top) / 2 - h / 2, bottom - h - 8),
-  );
-  return (
-    <span
-      className="r-enemy-peek"
-      style={{ left: Math.max(within.x + 8, left), top }}
-      aria-hidden="true"
-    >
-      <CardFace defId={enemy.defId} size="large" enemy={enemy} />
-      {count > 1 && <span className="r-card-note">{count} of these here</span>}
-    </span>
-  );
-}
-
-/** The card shown large over a hovered or focused card, with the rules and its state's reason. */
-export function Peek({ defId, note }: { defId: string; note: string | null }) {
-  return (
-    <span className="r-card-peek" aria-hidden="true">
-      <CardFace defId={defId} size="large" />
-      {note && <span className="r-card-note">{note}</span>}
     </span>
   );
 }

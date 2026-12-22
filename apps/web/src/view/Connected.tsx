@@ -11,6 +11,7 @@ import { useGame } from "../game/store.ts";
 import { listRooms } from "../net/api.ts";
 import { announceName, holdSeats, reconnect, setName, useOnline } from "../net/online.ts";
 import { buildReport, downloadReport } from "../report/report.ts";
+import { onCameraMove } from "../ui/camera.ts";
 import { freeArea } from "../ui/freeArea.ts";
 import { joinGame, leaveGame } from "../ui/rooms.ts";
 import { useSettings } from "../ui/settings.ts";
@@ -24,6 +25,7 @@ import {
 } from "../ui/systemMenu.ts";
 import { startTeam, teamChoices, toggleTeamRogue } from "../ui/team.ts";
 import { DebugPanelView } from "./DebugPanel.tsx";
+import { DetailsLayer } from "./Details.tsx";
 import { GameOverView, gameOverData } from "./GameOver.tsx";
 import { type Area, CELL_W, cellPos, toScreen } from "./geometry.ts";
 import { ContextMenuView, contextMenuData } from "./Menus.tsx";
@@ -369,4 +371,13 @@ export function JoinGames() {
       <JoinListView list={list} onJoin={joinGame} />
     </JoinPanelView>
   );
+}
+
+// ── Details ──────────────────────────────────────────────────────────────────
+
+/** The one details card on screen (`DetailsLayer`), put away when the map moves. */
+export function Details() {
+  const scene = useScene();
+  const viewport = useUi((s) => s.viewport);
+  return <DetailsLayer scene={scene} viewport={viewport} onMove={onCameraMove} />;
 }

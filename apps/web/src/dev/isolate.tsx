@@ -94,7 +94,7 @@ function Isolated({ component, name }: { component: string; name: string }) {
     <div
       className="r-isolate-frame"
       data-component={component}
-      data-peek={entry.peek?.(run.scene) ?? undefined}
+      data-details={entry.details?.(run.scene) ?? undefined}
       data-fixed={width !== undefined || height !== undefined}
       style={{ width, height }}
     >

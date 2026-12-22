@@ -5,26 +5,21 @@
  * here, and a room is drawn again only when its own data changes.
  */
 import { type CellId, connections, type Option } from "@rogues/engine";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useGame } from "../game/store.ts";
 import {
   attachMapLayer,
-  cameraMoving,
   cameraNow,
   dragCamera,
-  onCameraMove,
   pinchCamera,
   placeCamera,
   releaseCamera,
   zoomCamera,
 } from "../ui/camera.ts";
-import { freeArea } from "../ui/freeArea.ts";
 import { isModal } from "../ui/menuModel.ts";
 import { useUi } from "../ui/store.ts";
-import { EnemyPeek } from "./Card.tsx";
 import { type Bounds, CELL_H, CELL_W, cellPos, worldBounds } from "./geometry.ts";
 import { arriveFrom } from "./motion.ts";
-import { RoguePeekView, roguePeekData } from "./RoguePeek.tsx";
 import { choiceTargets, Room, type RoomData, type RoomPiece, roomData } from "./Room.tsx";
 import { sameData } from "./sameData.ts";
 import { useScene } from "./useScene.ts";
@@ -81,29 +76,26 @@ const Links = memo(
   (a, b) => sameData(a.links, b.links),
 );
 
-type Peek = { piece: RoomPiece; at: DOMRect };
-
 /**
  * A room where it sits on the map, in world coordinates. Drawn again only when
  * its own data changes: a change anywhere else in the game, or in the UI,
  * leaves it as it is.
  */
 const MapRoom = memo(
-  function MapRoom({ room, onPeek }: { room: RoomData; onPeek: (peek: Peek | null) => void }) {
+  function MapRoom({ room }: { room: RoomData }) {
     const p = cellPos(room.cell);
     const cell = room.cell;
     // What the pointer rests on, for the other players: the room, or an enemy in it.
-    const peek = useCallback(
-      (next: Peek | null) => {
-        onPeek(next);
-        const enemy = next?.piece.enemy;
+    const piece = useCallback(
+      (next: RoomPiece | null) => {
+        const enemy = next?.enemy;
         useUi
           .getState()
           .setHover(
             enemy ? { kind: "enemy", cell, defId: enemy.defId } : { kind: "location", cell },
           );
       },
-      [onPeek, cell],
+      [cell],
     );
     const hover = useCallback(
       (on: boolean) => {
@@ -119,12 +111,12 @@ const MapRoom = memo(
         style={{ left: p.x, top: p.y, width: CELL_W, height: CELL_H }}
         onClick={() => openCell(room.cell)}
         onAnswer={answer}
-        onPeek={peek}
+        onPiece={piece}
         onHover={hover}
       />
     );
   },
-  (a, b) => a.onPeek === b.onPeek && sameData(a.room, b.room),
+  (a, b) => sameData(a.room, b.room),
 );
 
 /** A click on a room: answers the choice that picks it, or opens (or closes) its menu. */
@@ -158,14 +150,6 @@ export function MapView() {
   const viewport = useUi((s) => s.viewport);
   const dropping = useUi((s) => s.dragging?.zones.includes("play") ?? false);
   const ref = useRef<HTMLDivElement>(null);
-  // The rogue's or enemy's token under the pointer, and where it is on screen.
-  const [peek, setPeek] = useState<Peek | null>(null);
-  // It's placed by where the token was, so it goes when the map moves under it,
-  // and a token passing under the pointer while the map moves shows none.
-  useEffect(() => onCameraMove(() => setPeek(null)), []);
-  const onPeek = useCallback((next: Peek | null) => {
-    if (next === null || !cameraMoving()) setPeek(next);
-  }, []);
   const drag = useRef<{
     pointers: Map<number, { x: number; y: number }>;
     start: { x: number; y: number } | null;
@@ -237,7 +221,6 @@ export function MapView() {
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
-    setPeek(null);
     useUi.getState().setDevice(e.pointerType === "touch" ? "touch" : "mouse");
     const d = drag.current;
     d.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -325,25 +308,9 @@ export function MapView() {
       >
         <Links links={links} />
         {state.locations.map((l) => (
-          <MapRoom key={l.cell} room={roomData(scene, l.cell)} onPeek={onPeek} />
+          <MapRoom key={l.cell} room={roomData(scene, l.cell)} />
         ))}
       </div>
-      {peek?.piece.enemy && (
-        <EnemyPeek
-          enemy={peek.piece.enemy}
-          count={peek.piece.count}
-          at={peek.at}
-          within={freeArea(viewport)}
-        />
-      )}
-      {peek?.piece.rogue && (
-        <RoguePeekView
-          peek={roguePeekData(scene, peek.piece.rogue)}
-          at={peek.at}
-          within={freeArea(viewport)}
-          viewport={viewport}
-        />
-      )}
     </div>
   );
 }
