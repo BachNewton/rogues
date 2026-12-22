@@ -31,7 +31,7 @@ import { type Area, CELL_W, cellPos, toScreen } from "./geometry.ts";
 import { ContextMenuView, contextMenuData } from "./Menus.tsx";
 import { RoomNoticeView } from "./OnlineBanner.tsx";
 import {
-  DeleteGamesView,
+  DeleteGameView,
   JoinListActions,
   JoinListView,
   joinListNote,
@@ -356,8 +356,8 @@ export function TeamPicker() {
 
 /**
  * The list of games, in its panel under the title: the unfinished ones, those
- * someone is in first, then those played recently. Deleting any asks first, in
- * the list's place.
+ * someone is in first, then those played recently. Deleting one asks first, in
+ * a dialog over it.
  */
 export function JoinGames() {
   const [rooms, setRooms] = useState<Awaited<ReturnType<typeof listRooms>> | null>(null);
@@ -377,47 +377,50 @@ export function JoinGames() {
     );
   }, []);
   useEffect(refresh, [refresh]);
-  // Back to the list, empty until the games are gone. What couldn't be deleted is said over the new list.
-  const remove = async (codes: string[]) => {
-    useUi.getState().setDeleting(null);
+  const closeDelete = () => useUi.getState().setDeleting(null);
+  // The list is empty until the game is gone, then loads again, under why it isn't gone if it failed.
+  const remove = async (code: string) => {
+    closeDelete();
     setError(null);
     setRooms(null);
-    const failed = (await Promise.allSettled(codes.map(deleteRoom))).find(
-      (result) => result.status === "rejected",
+    const failed = await deleteRoom(code).then(
+      () => null,
+      (e: unknown) => (e instanceof Error ? e.message : String(e)),
     );
     refresh();
-    if (failed) setError(failed.reason instanceof Error ? failed.reason.message : "Not deleted");
+    setError(failed);
   };
-  if (deleting) {
-    return (
-      <DeleteGamesView
-        deleting={deleting}
-        onDelete={(codes) => void remove(codes)}
-        onBack={() => useUi.getState().setDeleting(null)}
-      />
-    );
-  }
   const list = { rooms, updated, error, stamp: STAMP, now: Date.now() };
   return (
-    <JoinPanelView
-      note={joinListNote(list)}
-      actions={
-        <JoinListActions
+    <>
+      <JoinPanelView
+        note={joinListNote(list)}
+        actions={<JoinListActions onRefresh={refresh} />}
+        onBack={() => useUi.getState().setTitle("menu")}
+      >
+        <JoinListView
           list={list}
-          onDeleteOutdated={(outdated) =>
-            useUi.getState().setDeleting({ kind: "outdated", rooms: outdated })
-          }
-          onRefresh={refresh}
+          onJoin={joinGame}
+          onDelete={(room) => useUi.getState().setDeleting(room)}
         />
-      }
-      onBack={() => useUi.getState().setTitle("menu")}
-    >
-      <JoinListView
-        list={list}
-        onJoin={joinGame}
-        onDelete={(room) => useUi.getState().setDeleting({ kind: "game", room })}
-      />
-    </JoinPanelView>
+      </JoinPanelView>
+      {deleting && (
+        // biome-ignore lint/a11y/noStaticElementInteractions: the backdrop; Esc closes the dialog through the global keyboard handler
+        // biome-ignore lint/a11y/useKeyWithClickEvents: Esc closes the dialog through the global keyboard handler
+        <div
+          className="r-system-layer"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeDelete();
+          }}
+        >
+          <DeleteGameView
+            room={deleting}
+            onDelete={() => void remove(deleting.code)}
+            onClose={closeDelete}
+          />
+        </div>
+      )}
+    </>
   );
 }
 

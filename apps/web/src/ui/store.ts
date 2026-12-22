@@ -52,9 +52,6 @@ export interface HandOver {
   /** Counts hand-overs, so each one's presentation starts afresh. */
   n: number;
 }
-/** What a player asked to delete from the list of games: one game, or every out-of-date one in it. */
-export type Deleting =
-  { kind: "game"; room: RoomSummary } | { kind: "outdated"; rooms: RoomSummary[] };
 export type ReportKind = "bug" | "feedback";
 
 /** A bug report loaded for replay (dev only), shown in a banner beside the rebuilt game. */
@@ -129,8 +126,8 @@ export interface UiStore {
   titleIndex: number;
   /** A line shown on the title screen, such as why a game couldn't be made. */
   titleNotice: string | null;
-  /** The games in the list the player is being asked to confirm deleting, in the list's place; null: none. */
-  deleting: Deleting | null;
+  /** The game in the list the player is being asked to confirm deleting; null: none. */
+  deleting: RoomSummary | null;
   /** The rogues chosen for a new game, in the order they were chosen: their seat order. */
   team: RogueId[];
   /** The rogue the cursor goes back up to from Start, when choosing the team. */
@@ -167,7 +164,7 @@ export interface UiStore {
   setTitle(view: TitleView): void;
   setTitleIndex(index: number): void;
   setTitleNotice(notice: string | null): void;
-  setDeleting(deleting: Deleting | null): void;
+  setDeleting(room: RoomSummary | null): void;
   setTeam(team: RogueId[]): void;
   setTeamTile(index: number): void;
   /** Ends the hand-over numbered `n`, once it has been presented; a later one is left alone. */

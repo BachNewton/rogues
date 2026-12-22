@@ -251,6 +251,8 @@ export interface MenuItemProps {
   /** Where its part of the UI places or shapes it. */
   className?: string;
   onPress?: (() => void) | undefined;
+  /** Held down for a moment, instead of pressed; it works on a disabled row too. */
+  onLongPress?: (() => void) | undefined;
   onPointerEnter?: PointerEventHandler<HTMLButtonElement> | undefined;
   onFocus?: FocusEventHandler<HTMLButtonElement> | undefined;
 }
@@ -266,10 +268,15 @@ export function MenuItem({
   label,
   className,
   onPress,
+  onLongPress,
   onPointerEnter,
   onFocus,
 }: MenuItemProps) {
   const toggle = checked !== undefined;
+  const hold = useRef<number | undefined>(undefined);
+  /** The press now ending was a long one: letting go of it is no press. */
+  const held = useRef(false);
+  const letGo = () => window.clearTimeout(hold.current);
   return (
     <button
       type="button"
@@ -280,8 +287,21 @@ export function MenuItem({
       data-focused={focused}
       data-selected={selected}
       aria-disabled={disabled}
+      onPointerDown={(e) => {
+        held.current = false;
+        if (!onLongPress || e.button !== 0) return;
+        letGo();
+        hold.current = window.setTimeout(() => {
+          held.current = true;
+          onLongPress();
+        }, 800);
+      }}
+      onPointerUp={letGo}
+      onPointerLeave={letGo}
+      onPointerCancel={letGo}
       onClick={() => {
-        if (!disabled) onPress?.();
+        if (!disabled && !held.current) onPress?.();
+        held.current = false;
       }}
       onPointerEnter={onPointerEnter}
       onFocus={onFocus}

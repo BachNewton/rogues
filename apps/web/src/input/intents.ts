@@ -138,7 +138,7 @@ function dispatchTeam(intent: Intent): void {
   }
 }
 
-/** The title screen: no game is on screen, so no intent reaches one. Back and Esc leave the team, the list of games, or the question whether to delete some. */
+/** The title screen: no game is on screen, so no intent reaches one. Back and Esc leave the team, the list of games, or the question whether to delete one. */
 function dispatchTitle(intent: Intent): void {
   const ui = useUi.getState();
   if (ui.deleting && (intent.type === "back" || intent.type === "systemMenu")) {

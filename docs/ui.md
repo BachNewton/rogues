@@ -1422,18 +1422,14 @@ between them. The names are the people in
   Picking a game goes to it. **Back** returns to the two choices.
 
   A game made on another version of the rules engine can't be played (see
-  [tech-stack.md](tech-stack.md#online-play)). It stays in its place, faded, and
-  a press does nothing; a third line, not faded, says why: "Started on an older
-  version of the game".
+  [tech-stack.md](tech-stack.md#online-play)): it stays in its place, faded,
+  with an **Outdated** badge at its right, and a press does nothing.
 
-  **Delete**, at the right of every row, deletes that game for good, for
-  everyone, and anyone may delete any game. It asks first, in the list's place:
-  the game's rogues and round, who is in it ("Alex & Sarah are in it now, and
-  will be sent to the title screen", "Nobody is in it") and that it can't be
-  undone. **Delete** at its bottom right does it and **Back** returns to the
-  list. **Delete outdated games**, beside Refresh while the list has any, asks
-  once for all of them, saying how many there are and who is in them. The list
-  then loads again, and says at its top if a game couldn't be deleted.
+  A **long press** on any game asks to delete it, in a dialog
+  over the list that says who is in it and that it can't be undone. **Delete**
+  removes it for good, for everyone; Close, Esc or a click outside leaves it.
+  Anyone may delete any game. The list then loads again, and says at its top if
+  the game couldn't be deleted.
 
 **The team picker** (`view/TeamPicker.tsx`) is a panel under the brand, with
 **Back** in its header and **Start**, its main button, at its bottom right. A game has one to four
@@ -1602,7 +1598,8 @@ each view:
 - **`MenuItem`**: a row of a list (the game menu, a room's, card's or rogue's
   menu, the seats, the list of games): its words at the left, and at the right
   what it costs, its odds, who holds it, or its key. One that can't be used now
-  stays where it is, dimmed, as a button does.
+  stays where it is, dimmed, as a button does. One can have a second action on
+  a long press (deleting a game).
 - **`DetailsCard`**: more about a thing in the game, shown while it's hovered,
   focused from the keyboard or under the cursor, and gone when the pointer
   leaves, anything is pressed, a card is dragged or the map moves. It is the

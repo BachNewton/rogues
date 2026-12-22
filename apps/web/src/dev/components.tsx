@@ -7,7 +7,7 @@ import { allRogueDefs } from "@rogues/engine";
 import type { Player, RoomSummary } from "@rogues/server/protocol";
 import { type ReactNode, useLayoutEffect, useState } from "react";
 import { rogueById, viewedRogue } from "../game/describe.ts";
-import type { Deleting, LoadedReport } from "../ui/store.ts";
+import type { LoadedReport } from "../ui/store.ts";
 import { BandView, bandData } from "../view/Band.tsx";
 import { DebugPanelView } from "../view/DebugPanel.tsx";
 import { DetailsLayer, DetailsView, detailsData, detailsNote } from "../view/Details.tsx";
@@ -27,7 +27,7 @@ import {
 } from "../view/Objectives.tsx";
 import { RoomNoticeView } from "../view/OnlineBanner.tsx";
 import {
-  DeleteGamesView,
+  DeleteGameView,
   JoinListActions,
   JoinListView,
   joinListNote,
@@ -155,15 +155,14 @@ const GAME_MENU_SCREENS = ["menu", "players", "settings", "credits", "report"];
 /** The title screen's cases: which of its views each shows, with which games, and what is being deleted. */
 const TITLE_SCREENS: Record<
   string,
-  { view: "menu" | "team" | "join"; rooms?: RoomSummary[]; deleting?: Deleting; notice?: string }
+  { view: "menu" | "team" | "join"; rooms?: RoomSummary[]; deleting?: RoomSummary; notice?: string }
 > = {
   menu: { view: "menu" },
   deleted: { view: "menu", notice: "The game K7QM was deleted." },
   team: { view: "team" },
   join: { view: "join" },
   outdated: { view: "join", rooms: [...ROOMS, ...OUTDATED] },
-  delete: { view: "join", deleting: { kind: "game", room: ROOMS[0] as RoomSummary } },
-  "delete-outdated": { view: "join", deleting: { kind: "outdated", rooms: OUTDATED } },
+  delete: { view: "join", deleting: ROOMS[0] as RoomSummary },
 };
 const NOTICES = ["offline", "builds", "everything", "outdated"];
 
@@ -421,8 +420,7 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     render: gameMenu,
   },
   Title: {
-    about:
-      "The title screen: its two choices, the team picker, the list of games and deleting them",
+    about: "The title screen: its two choices, the team picker, the list of games and deleting one",
     viewport: { width: 1280, height: 800 },
     problem: (_, example) => screenProblem(example, Object.keys(TITLE_SCREENS)),
     render: (scene, example) => {
@@ -444,13 +442,16 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
             />
           }
           games={
-            screen.deleting ? (
-              <DeleteGamesView deleting={screen.deleting} />
-            ) : (
-              <JoinPanelView note={joinListNote(list)} actions={<JoinListActions list={list} />}>
+            <>
+              <JoinPanelView note={joinListNote(list)} actions={<JoinListActions />}>
                 <JoinListView list={list} />
               </JoinPanelView>
-            )
+              {screen.deleting && (
+                <div className="r-system-layer">
+                  <DeleteGameView room={screen.deleting} />
+                </div>
+              )}
+            </>
           }
           onRun={(_: TitleItemId) => {}}
         />

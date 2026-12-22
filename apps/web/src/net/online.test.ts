@@ -122,7 +122,16 @@ describe("a game that is gone", () => {
 describe("asking before deleting, on the title screen", () => {
   it("goes back to the list on Esc, and from there to the two choices", () => {
     useUi.getState().setTitle("join");
-    useUi.getState().setDeleting({ kind: "outdated", rooms: [] });
+    useUi.getState().setDeleting({
+      code: "K7QM",
+      stamp: STAMP,
+      rogues: ["spider"],
+      round: 1,
+      over: false,
+      players: [],
+      lastPlayed: 0,
+      played: true,
+    });
     dispatch({ type: "systemMenu" });
     expect(useUi.getState()).toMatchObject({ title: "join", deleting: null });
     dispatch({ type: "systemMenu" });

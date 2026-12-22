@@ -2546,13 +2546,6 @@ const TITLE: Example[] = [
     screen: "delete",
   },
   {
-    name: "delete-outdated",
-    about: "Asking before deleting every out-of-date game",
-    setup: quiet(),
-    steps: [],
-    screen: "delete-outdated",
-  },
-  {
     name: "deleted",
     about: "Back on the title screen after the game was deleted",
     setup: quiet(),

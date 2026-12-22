@@ -48,20 +48,6 @@
   translate: none;
   font-size: 14px;
 }
-/* A game's row in the join list: going to it, and at its right deleting it. */
-.r-online-row {
-  padding-right: 8px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.r-online-row > .r-option {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.r-online-row > .r-button {
-  flex: none;
-}
 /* A game in the join list: its code and rogues, and under them its round, age and players. */
 .r-online-room > .r-option-main {
   flex-direction: column;
@@ -76,12 +62,22 @@
   font-size: 12px;
   color: var(--r-muted);
 }
-/* An out-of-date one is faded, but for the line that says why. */
-.r-online-room[aria-disabled="true"] > .r-option-main > :not(.r-online-outdated) {
+/* An out-of-date one is faded, but for its badge. */
+.r-online-room[aria-disabled="true"] > .r-option-main {
   opacity: 0.6;
 }
 .r-online-outdated {
-  font-size: 12px;
+  padding: 1px 7px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+}
+/* Asking before deleting a game, over the title screen. */
+.r-title .r-system-layer {
+  position: fixed;
+}
+.r-online-delete {
+  width: min(360px, calc(100vw - 32px));
+  font-size: 14px;
 }
 /* Who plays which rogue: the room's code with its invite link, then a toggle per rogue. */
 .r-seat-room {
