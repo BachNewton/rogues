@@ -138,8 +138,11 @@ describe("setup", () => {
     expect(game.state.activeRogue).toBe("spider");
   });
 
-  it("refuses a game with no rogue, or with a rogue in it twice", () => {
+  it("refuses a game with no rogue, with more than four, or with a rogue in it twice", () => {
     expect(() => new Game({ seed: 1, rogues: [] })).toThrow(/at least one rogue/);
+    expect(
+      () => new Game({ seed: 1, rogues: ["spider", "lydia", "zara", "falo", "grav"] }),
+    ).toThrow(/at most 4/);
     expect(() => new Game({ seed: 1, rogues: ["spider", "lydia", "spider"] })).toThrow(/twice/);
     expect(() => new Game({ seed: 1, rogues: ["barlo"] })).toThrow();
   });

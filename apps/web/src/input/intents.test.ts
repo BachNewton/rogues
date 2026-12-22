@@ -494,6 +494,20 @@ describe("choosing the team", () => {
     expect(at()).toBe(5);
   });
 
+  it("takes no fifth rogue, says why, and takes one again once there is room", () => {
+    const { getState } = useUi;
+    useUi.setState({ team: ["spider", "lydia", "zara", "falo"], titleIndex: 4 });
+    dispatch({ type: "confirm" });
+    expect(getState().team).toEqual(["spider", "lydia", "zara", "falo"]);
+    expect(getState().titleNotice).toMatch(/^Four rogues at most/);
+    useUi.setState({ titleIndex: 0 });
+    dispatch({ type: "confirm" });
+    expect(getState().titleNotice).toBeNull();
+    useUi.setState({ titleIndex: 4 });
+    dispatch({ type: "confirm" });
+    expect(getState().team).toEqual(["lydia", "zara", "falo", "whisper"]);
+  });
+
   it("doesn't start with no rogue chosen, and back returns to the title's choices", () => {
     useUi.setState({ titleIndex: 6 });
     dispatch({ type: "confirm" });
