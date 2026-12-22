@@ -1114,7 +1114,9 @@ between what it showed and what it shows now. `game/motions.ts` plans the
 motions from those events, in beats in the events' order (motions of one kind
 next to each other share a beat, as every rogue's draw at Refresh does), and
 the layer plays them over the new state. Views only say what each thing is,
-with `data-motion` (a card by its uid, a rogue's deck, a piece, a room), and
+with `data-motion` (a card by its uid, a rogue's deck, a piece, a room; a token
+identical enemies share, by each of them, so the one that comes or goes moves
+alone and the token counts it as it lands or leaves), and
 mark what is there only for the pointer (`data-transient`, a pile's "Scrap ·
 +2 gear" while a card is over it), which a held look leaves out; a new token
 or a new plate keeps its anchor and needs nothing else. A game shown

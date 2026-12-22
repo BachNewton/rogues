@@ -214,7 +214,7 @@ export function detailsData(scene: Scene, key: string): DetailsData | null {
         defId: piece.defId,
         enemy: { health: piece.health, maxHealth: piece.maxHealth },
         facts: enemyFacts(state, piece.uid),
-        note: piece.count > 1 ? `${piece.count} of these here` : null,
+        note: piece.uids.length > 1 ? `${piece.uids.length} of these here` : null,
       };
     }
     case "objective": {

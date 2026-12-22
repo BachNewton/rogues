@@ -67,11 +67,11 @@ export interface EnemyPiece extends PieceBase {
   kind: "enemy";
   /** The enemy it shows: the first of those that share it. */
   uid: Uid;
+  /** Every enemy it stands for. */
+  uids: Uid[];
   defId: string;
   /** Its card's icon. */
   icon: string | null;
-  /** How many identical enemies the token stands for. */
-  count: number;
   /** A unique enemy (Varick). */
   unique: boolean;
   /** The pending choice's answer that picks it, if one does: clicking it answers. */
@@ -224,8 +224,8 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
     }),
     ...(rogues.length + enemies.length > FULL_ROW
       ? stackEnemies(enemies, targets.enemies, attack?.enemy ?? null)
-      : enemies.map((enemy) => ({ enemy, count: 1 }))
-    ).map(({ enemy: e, count }): EnemyPiece => {
+      : enemies.map((e) => [e] as const)
+    ).map(([e, ...same]): EnemyPiece => {
       const answer = targets.enemies.get(e.uid) ?? null;
       const def = getCardDef(e.defId);
       const move = enemyMove(state, e.uid);
@@ -233,10 +233,10 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         key: `enemy:${e.uid}`,
         kind: "enemy",
         uid: e.uid,
+        uids: [e, ...same].map((x) => x.uid),
         defId: def.id,
         name: def.name,
         icon: cardIcon(def.id),
-        count,
         unique: def.category === "enemy" && def.unique,
         answer,
         roll: roll(answer ?? undefined),
@@ -321,14 +321,14 @@ function stackEnemies(
   enemies: EnemyState[],
   targets: Map<number, Option>,
   attacking: number | null,
-): { enemy: EnemyState; count: number }[] {
-  const stacks = new Map<string, { enemy: EnemyState; count: number }>();
+): [EnemyState, ...EnemyState[]][] {
+  const stacks = new Map<string, [EnemyState, ...EnemyState[]]>();
   for (const e of enemies) {
     const apart = targets.has(e.uid) || e.uid === attacking;
     const key = apart ? `uid:${e.uid}` : `${e.defId}:${e.damage}`;
     const stack = stacks.get(key);
-    if (stack) stack.count += 1;
-    else stacks.set(key, { enemy: e, count: 1 });
+    if (stack) stack.push(e);
+    else stacks.set(key, [e]);
   }
   return [...stacks.values()];
 }
@@ -366,7 +366,7 @@ function label(room: RoomData): string {
 
 function pieceName(p: RoomPiece): string {
   if (p.kind === "rogue") return p.hidden ? `${p.name} (hidden)` : p.name;
-  const name = p.count > 1 ? `${p.count} × ${p.name}` : p.name;
+  const name = p.uids.length > 1 ? `${p.uids.length} × ${p.name}` : p.name;
   return p.roll ? `${name} (${p.roll})` : name;
 }
 

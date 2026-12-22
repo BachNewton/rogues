@@ -27,7 +27,11 @@ import {
   zoneOf,
 } from "@rogues/engine";
 
-/** The anchors views put on what they show (`data-motion`), so a motion finds a thing by what it is. */
+/**
+ * The anchors views put on what they show (`data-motion`), so a motion finds a
+ * thing by what it is. What stands for several things (one token for identical
+ * enemies) has the anchor of each, with a space between them.
+ */
 export const anchor = {
   card: (uid: Uid) => `card:${uid}`,
   deck: (rogue: RogueId) => `deck:${rogue}`,

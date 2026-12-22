@@ -131,7 +131,7 @@ function EnemyInRoom({
     // biome-ignore lint/a11y/useKeyWithClickEvents: as above
     <span
       className="r-piece"
-      data-motion={anchor.enemy(p.uid)}
+      data-motion={p.uids.map(anchor.enemy).join(" ")}
       data-kind="enemy"
       data-attacking={p.attacking || undefined}
       data-target={p.answer !== null}
@@ -155,7 +155,11 @@ function EnemyInRoom({
         </span>
       )}
       {p.moves && <MoveMark sides={p.moves} />}
-      {p.count > 1 && <span className="r-piece-count">{p.count}</span>}
+      {p.uids.length > 1 && (
+        <span className="r-piece-count" data-piece-count="">
+          {p.uids.length}
+        </span>
+      )}
     </span>
   );
 }

@@ -36,6 +36,8 @@ interface Box {
 interface Seen {
   el: HTMLElement;
   box: Box;
+  /** The anchors of everything it stands for: several for a token identical enemies share. */
+  names: string[];
   /** A copy of how it looked just before the change, for what the plan needs. */
   look?: HTMLElement;
 }
@@ -91,13 +93,15 @@ function boxOf(el: HTMLElement): Box | null {
 function scan(): Seens {
   const found: Seens = new Map();
   for (const el of document.querySelectorAll<HTMLElement>("[data-motion]")) {
-    const name = el.dataset.motion ?? "";
+    const names = (el.dataset.motion ?? "").split(" ");
     const box = boxOf(el);
     if (!box) continue;
-    const list = found.get(name) ?? [];
-    if (el.dataset.drag !== undefined) list.unshift({ el, box });
-    else list.push({ el, box });
-    found.set(name, list);
+    for (const name of names) {
+      const list = found.get(name) ?? [];
+      if (el.dataset.drag !== undefined) list.unshift({ el, box, names });
+      else list.push({ el, box, names });
+      found.set(name, list);
+    }
   }
   return found;
 }
@@ -320,6 +324,8 @@ interface Played {
   held: Map<string, HTMLElement[]>;
   /** Pieces carried into a room still out of sight (one about to turn over), standing there until it shows. */
   resting: Map<string, HTMLElement>;
+  /** Tokens some of whose enemies are still to arrive: how many, and the copy that stands there for the others. */
+  awaiting: Map<HTMLElement, { missing: number; others: HTMLElement | null }>;
 }
 
 /** Whether something is out of sight because a motion is keeping what it is in hidden. */
@@ -327,6 +333,59 @@ function hiddenWithin(el: HTMLElement): boolean {
   for (let at = el.parentElement; at; at = at.parentElement)
     if (running.hidden.has(at)) return true;
   return false;
+}
+
+/** A shared token's count set to `n`; a token for one shows none. */
+function setCount(token: HTMLElement, n: number): void {
+  const count = token.querySelector<HTMLElement>("[data-piece-count]");
+  if (n < 2) count?.remove();
+  else if (count) count.textContent = String(n);
+}
+
+/**
+ * One of a shared token's enemies is still on its way: until it lands
+ * (`arrived`), the token shows as it is without it, or not at all when it
+ * stands for no other.
+ */
+function awaitPiece(p: Played, { el, box, names }: Seen): void {
+  const missing = (p.awaiting.get(el)?.missing ?? 0) + 1;
+  let others = p.awaiting.get(el)?.others ?? null;
+  if (missing === 1) {
+    others = place(copyOf(el), box);
+    hide(el);
+  }
+  if (others && missing === names.length) {
+    drop(others);
+    others = null;
+  }
+  if (others) setCount(others, names.length - missing);
+  p.awaiting.set(el, { missing, others });
+}
+
+/** One of a shared token's enemies has landed on it. */
+function arrived(p: Played, { el, box, names }: Seen): void {
+  const at = p.awaiting.get(el);
+  if (!at) return;
+  if (at.missing === 1) {
+    if (at.others) drop(at.others);
+    p.awaiting.delete(el);
+    show(el);
+    return;
+  }
+  // The copy keeps no count it once lost, so it is made again from the token.
+  if (at.others) drop(at.others);
+  const others = place(copyOf(el), box);
+  const missing = at.missing - 1;
+  if (others) setCount(others, names.length - missing);
+  p.awaiting.set(el, { missing, others });
+}
+
+/** Where a thing shows now, or else the tokens of those it shared one with: an enemy gone from a stack leaves the rest. */
+function nowOrRest(p: Played, name: string): Seen[] {
+  const now = p.after.get(name);
+  if (now) return now;
+  const rest = firstOf(p.before.seen, name)?.names.find((other) => p.after.has(other));
+  return (rest && p.after.get(rest)) || [];
 }
 
 /** Takes the copy a hold keeps of something for a motion of its own (a room turning, a piece leaving); any others go. */
@@ -544,13 +603,20 @@ function playCarry(m: Extract<Motion, { kind: "carry" }>, p: Played): void {
   const was = firstOf(p.before.seen, m.piece);
   const is = firstOf(p.after, m.piece);
   const look = was?.look;
-  if (!was || !is || !look || was.box.world !== is.box.world) return;
-  hide(is.el);
-  const copy = place(look, was.box);
-  if (!copy) {
-    show(is.el);
+  /** It stands where it is now: on a token it shares, one more of those there. */
+  const land = () => (is && p.awaiting.has(is.el) ? arrived(p, is) : is && show(is.el));
+  if (!was || !is || !look || was.box.world !== is.box.world) {
+    if (is && p.awaiting.has(is.el)) arrived(p, is);
     return;
   }
+  if (!p.awaiting.has(is.el)) hide(is.el);
+  const copy = place(look, was.box);
+  if (!copy) {
+    land();
+    return;
+  }
+  // One of a stack goes alone.
+  setCount(copy, 1);
   copy.classList.add("r-carried");
   const { dx, dy } = shift(was.box, is.box);
   animate(
@@ -564,7 +630,7 @@ function playCarry(m: Extract<Motion, { kind: "carry" }>, p: Played): void {
     { duration: scaled(MOTION_MS.carry), easing: "ease-in-out", fill: "forwards" },
   ).finished.then(
     () => {
-      show(is.el);
+      land();
       // Into a room still face down: it stands there, where it landed, until the room shows.
       if (hiddenWithin(is.el)) p.resting.set(m.piece, copy);
       else drop(copy);
@@ -587,7 +653,8 @@ function playTurn(m: Extract<Motion, { kind: "turn" }>, p: Played): void {
     const box = boxOf(piece);
     if (!box || piece.style.visibility === "hidden") continue;
     // A piece carried in stands where it landed; any other is copied where it is.
-    const name = piece.dataset.motion ?? "";
+    const names = (piece.dataset.motion ?? "").split(" ");
+    const name = names.find((n) => p.resting.has(n)) ?? "";
     const copy = p.resting.get(name) ?? place(copyOf(piece), box);
     p.resting.delete(name);
     if (!copy) continue;
@@ -637,8 +704,11 @@ function playTurn(m: Extract<Motion, { kind: "turn" }>, p: Played): void {
 function playEnter(m: Extract<Motion, { kind: "enter" }>, p: Played): void {
   const is = firstOf(p.after, m.piece);
   if (!is) return;
-  animate(
-    is.el,
+  // Onto a token it shares, it drops in alone, and is counted once it lands.
+  const alone = p.awaiting.has(is.el) ? place(copyOf(is.el), is.box) : null;
+  if (alone) setCount(alone, 1);
+  const { finished } = animate(
+    alone ?? is.el,
     [
       { transform: "translateY(-28px) scale(1.5)", opacity: 0 },
       { transform: "translateY(0) scale(0.92)", opacity: 1, offset: 0.7 },
@@ -646,12 +716,22 @@ function playEnter(m: Extract<Motion, { kind: "enter" }>, p: Played): void {
     ],
     { duration: scaled(MOTION_MS.enter), easing: "ease-out", composite: "add" },
   );
+  if (!alone) return;
+  finished.then(
+    () => {
+      drop(alone);
+      arrived(p, is);
+    },
+    () => drop(alone),
+  );
 }
 
 /** A piece going: it falls over and fades, or only fades. */
 function playLeave(m: Extract<Motion, { kind: "leave" }>, p: Played): void {
   const copy = takeHeld(p, m.piece);
   if (!copy) return;
+  // One of a stack goes alone.
+  setCount(copy, 1);
   animate(
     copy,
     m.fall
@@ -1004,25 +1084,31 @@ const SLIDES = ["card:", "piece:", "plate:"];
 /** What stayed but moved, slides from where it was to where it is: cards making room in a row, tokens in a room. */
 function slideTheRest(plan: Plan, p: Played): void {
   const skip = moved(plan);
+  /** What has slid already: a token several enemies share slides once, from where one of them was. */
+  const slid = new Set<HTMLElement>();
   for (const [name, now] of p.after) {
     if (skip.has(name) || !SLIDES.some((kind) => name.startsWith(kind))) continue;
     const then = p.before.seen.get(name) ?? [];
     // Each place it shows in, paired with where it showed before, in the page's order.
     now.forEach((is, i) => {
       const was = then[i];
-      if (!was || was.box.world !== is.box.world) return;
+      if (!was || was.box.world !== is.box.world || slid.has(is.el)) return;
+      slid.add(is.el);
       const dx = was.box.x - is.box.x;
       const dy = was.box.y - is.box.y;
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-      animate(
-        is.el,
-        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }],
-        {
-          duration: scaled(name.startsWith("piece:") ? MOTION_MS.enter : MOTION_MS.card),
-          easing: EASE,
-          composite: "add",
-        },
-      );
+      const others = p.awaiting.get(is.el)?.others;
+      for (const el of others ? [is.el, others] : [is.el]) {
+        animate(
+          el,
+          [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }],
+          {
+            duration: scaled(name.startsWith("piece:") ? MOTION_MS.enter : MOTION_MS.card),
+            easing: EASE,
+            composite: "add",
+          },
+        );
+      }
     });
   }
 }
@@ -1033,13 +1119,24 @@ function play(transition: Transition): void {
   before = null;
   if (!was || was.n !== transition.n) return;
   const { plan } = transition;
-  const p: Played = { before: was, after: scan(), held: new Map(), resting: new Map() };
+  const p: Played = {
+    before: was,
+    after: scan(),
+    held: new Map(),
+    resting: new Map(),
+    awaiting: new Map(),
+  };
+  // An enemy on its way to a token it shares with others leaves them in sight.
+  for (const m of plan.beats.flatMap((beat) => beat.motions)) {
+    const is = m.kind === "carry" || m.kind === "enter" ? firstOf(p.after, m.piece) : undefined;
+    if (is && is.names.length > 1) awaitPiece(p, is);
+  }
   // What a beat hasn't reached keeps its old look; what wasn't there stays out of sight.
   const starts = plan.beats.map((beat) => beat.at);
   const releases: { ms: number; release: () => void }[] = [];
   for (const hold of plan.holds) {
     // Wherever it shows: Lydia's gear on her frame and on her side of the table alike.
-    const now = p.after.get(hold.anchor) ?? [];
+    const now = nowOrRest(p, hold.anchor).filter((is) => !p.awaiting.has(is.el));
     const old = hold.blank ? [] : (was.seen.get(hold.anchor) ?? []);
     const copies = old.flatMap((at, i) => {
       const copy = at.look ? place(at.look, at.box) : null;
