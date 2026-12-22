@@ -368,7 +368,7 @@ export function RowView({
           ))}
         </div>
       </section>
-      <PlateView m={row.owner} />
+      <PlateView m={row.owner} anchored={anchored} />
       <section
         className="r-hand"
         data-motion={motion(anchor.hand(row.owner.id))}
@@ -492,7 +492,8 @@ export function BandView({
  * It's set into the band, the row's full height and narrower than a card, with
  * no number at a corner, so it divides the row without reading as a card.
  */
-function PlateView({ m }: { m: PartyMember }) {
+function PlateView({ m, anchored }: { m: PartyMember; anchored: boolean }) {
+  const motion = (name: string) => (anchored ? name : undefined);
   // The turn is theirs whether or not they have done anything with it yet.
   const acting = m.turn === "offered" || m.turn === "acting";
   return (
@@ -505,7 +506,11 @@ function PlateView({ m }: { m: PartyMember }) {
       }`}
     >
       <span className="r-plate-name">{m.name}</span>
-      <span className="r-plate-health" title={`${m.health} of ${m.maxHealth} health`}>
+      <span
+        className="r-plate-health"
+        data-motion={motion(anchor.health(m.id))}
+        title={`${m.health} of ${m.maxHealth} health`}
+      >
         <span className="r-plate-heart">
           <Glyph name="damage" />
         </span>
@@ -517,7 +522,11 @@ function PlateView({ m }: { m: PartyMember }) {
         </span>
         <span className="r-plate-n">{m.health}</span>
       </span>
-      <span className="r-plate-gear" title={`${m.gear} gear`}>
+      <span
+        className="r-plate-gear"
+        data-motion={motion(anchor.gear(m.id))}
+        title={`${m.gear} gear`}
+      >
         <Glyph name="gear" />
         <b>{m.gear}</b>
       </span>
