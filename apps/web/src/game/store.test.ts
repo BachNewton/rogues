@@ -69,7 +69,7 @@ describe("backing out of an action still being built up to, in the store", () =>
 
   it("shows a partner the same: what the action holds, and all of it coming back", () => {
     const game = play("test-held", fakeLink(["lydia"]));
-    expect(useGame.getState().held).toMatchObject({ rogue: "spider", actions: 1, gear: 2 });
+    expect(useGame.getState().held).toMatchObject({ rogue: "spider", actions: 1, gear: 1 });
     // The room cut its log, and this client rebuilt its game from what is left.
     const out = backOut(game);
     const rebuilt = Game.replay(game.setup, game.commands.slice(0, -(out?.commands ?? 0)));

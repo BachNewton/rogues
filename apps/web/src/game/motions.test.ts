@@ -130,7 +130,7 @@ describe("a card", () => {
 });
 
 describe("what an action being built up to costs", () => {
-  /** Chokehold in Spider's hand, with a guard to use it on: an action, 2 gear and the card. */
+  /** Chokehold in Spider's hand, with a guard to use it on: an action, its gear and the card. */
   function chokehold(): { game: Game; uid: Uid } {
     const game = recorded();
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });

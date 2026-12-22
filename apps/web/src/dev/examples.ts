@@ -391,7 +391,7 @@ const COOL_HEAD: Step[] = [
   onlyAnswer,
 ];
 
-/** Chokehold played on the one guard here: an action, 2 gear and the card itself are held at its roll. */
+/** Chokehold played on the one guard here: an action, its gear and the card itself are held at its roll. */
 const CHOKEHOLD_WAITING: Step[] = [
   debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
   ...give("spider", "chokehold"),
@@ -1233,6 +1233,14 @@ const NOW: Example[] = [
     steps: CHOKEHOLD_WAITING,
   },
   {
+    name: "test-held-not-yours",
+    about:
+      "The same on a partner's screen: what it holds shows at their side of the table, with no Back",
+    setup: quiet(),
+    steps: CHOKEHOLD_WAITING,
+    online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
+  },
+  {
     name: "test-room-own",
     about: "A room's own test, named after the room: Trapped Hallway on entering it",
     setup: quiet(),
@@ -1726,7 +1734,7 @@ const BAND: Example[] = [
   },
   {
     name: "held",
-    about: "Chokehold waits for its roll: an action and 2 gear are held, not spent",
+    about: "Chokehold waits for its roll: an action and its gear are held, not spent",
     setup: quiet(),
     steps: CHOKEHOLD_WAITING,
   },

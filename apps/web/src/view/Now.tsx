@@ -287,16 +287,20 @@ function boostRows({ state, held }: Scene, test: SkillTest): BoostRow[] {
           b.card === null && b.rogueAbility ? rogueBadge(rogueById(state, b.rogueAbility)) : null,
         label: b.label,
         value: extras.join(" · "),
-        held: uid !== null && isHeld(held, uid),
+        // The card the test came from is marked on stage.
+        held: uid !== null && !fromCard(test, uid) && isHeld(held, uid),
       };
     });
 }
 
+function fromCard({ source }: SkillTest, uid: Uid): boolean {
+  return source?.kind === "card" && source.card === uid;
+}
+
 /** The held card that is neither what started a test nor a boost to it: the one Falo discarded for his. */
 function discardedFor(held: HeldCosts | null, test: SkillTest): Uid | null {
-  const { source, boosts } = test;
-  const shown = [source?.kind === "card" ? source.card : null, ...boosts.map((b) => b.card)];
-  return held?.cards.find((uid) => !shown.includes(uid)) ?? null;
+  const boosts = test.boosts.map((b) => b.card);
+  return held?.cards.find((uid) => !fromCard(test, uid) && !boosts.includes(uid)) ?? null;
 }
 
 function cardPiece(state: GameState, uid: Uid): StagePiece {

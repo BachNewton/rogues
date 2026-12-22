@@ -48,10 +48,14 @@
 .r-hand .r-card[data-state="ready"] {
   translate: 0 -10px;
 }
-.r-card:is([data-state="blocked"], [data-state="waiting"], [data-exhausted="true"])
+.r-card:is([data-state="blocked"], [data-state="waiting"], [data-exhausted="true"]):not(
+    [data-held="true"]
+  )
   > .r-face
   > :not(.r-face-cost),
-.r-card:is([data-state="blocked"], [data-state="waiting"], [data-exhausted="true"])
+.r-card:is([data-state="blocked"], [data-state="waiting"], [data-exhausted="true"]):not(
+    [data-held="true"]
+  )
   > .r-face::after {
   filter: var(--r-card-dim);
 }

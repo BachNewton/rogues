@@ -7,6 +7,7 @@ import { allRogueDefs } from "@rogues/engine";
 import type { Player, RoomSummary } from "@rogues/server/protocol";
 import { type ReactNode, useLayoutEffect, useState } from "react";
 import { rogueById, viewedRogue } from "../game/describe.ts";
+import { pileAnswersHeld } from "../ui/menuModel.ts";
 import type { LoadedReport } from "../ui/store.ts";
 import { BandView, bandData } from "../view/Band.tsx";
 import { DebugPanelView } from "../view/DebugPanel.tsx";
@@ -330,7 +331,8 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
       pileViewerData(scene, subject(scene, example)) ? null : "No pile's list is open",
     render: (scene, example) => {
       const viewer = pileViewerData(scene, subject(scene, example));
-      return viewer && <PileViewerView viewer={viewer} hint="Backspace" />;
+      const hint = pileAnswersHeld(scene, scene.ui.pileOpen) ? null : "Backspace";
+      return viewer && <PileViewerView viewer={viewer} hint={hint} />;
     },
   },
   RogueMenu: {

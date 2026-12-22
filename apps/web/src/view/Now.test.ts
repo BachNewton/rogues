@@ -396,6 +396,13 @@ describe("backing out of an action still being built up to", () => {
     }
   });
 
+  it("shows a partner what is held, with no Back", () => {
+    const { data, html } = box("test-held-not-yours");
+    expect(data.buttons).toEqual([]);
+    expect(html).toContain('aria-label="5 gear, 1 held"');
+    expect(html).toContain('aria-label="4 of 4 actions left, 1 held"');
+  });
+
   it("marks the card played for it as held, and no card once it is spent", () => {
     const { data, html } = box("test-held");
     expect(data.stage).toMatchObject({ kind: "card", held: true });

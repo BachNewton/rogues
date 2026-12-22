@@ -676,36 +676,28 @@ function playShuffle(m: Extract<Motion, { kind: "shuffle" }>, p: Played): void {
   );
 }
 
+/** The parts of a tally that can change: each mark of a row, and a number. */
+const TALLY_PARTS = "[data-on], [data-held], b";
+
 /**
- * What was held going, or coming back: how it looked gives way to how it looks,
- * sinking as it is spent and rising as it comes back. Everywhere it shows: on
- * the plate, the rogue's frame and their token alike.
+ * What was held being spent, or coming back, wherever it shows (the plate, the
+ * rogue's frame, their token, an item's face): each mark that changed, and the
+ * number, swells and settles in place, shrinking as it is spent and growing as
+ * it comes back. It plays on the thing itself, so it goes along when a row slides.
  */
 function playTally(m: Extract<Motion, { kind: "tally" }>, p: Played): void {
   const now = p.after.get(m.what) ?? [];
-  (p.before.seen.get(m.what) ?? []).forEach((was, i) => {
-    const is = now[i];
-    if (!is || !was.look || was.box.world !== is.box.world) return;
-    // Where it is now: a plate slides as the cards beside it come and go.
-    const copy = place(was.look, { ...was.box, x: is.box.x, y: is.box.y });
-    if (!copy) return;
-    hide(is.el);
-    const half = { duration: scaled(MOTION_MS.tally / 2) };
-    const gone = m.spent ? "translateY(5px) scale(0.85)" : "translateY(-3px)";
-    animate(copy, [{ opacity: 1 }, { opacity: 0, transform: gone }], {
-      ...half,
-      easing: "ease-in",
-    }).finished.then(
-      () => {
-        drop(copy);
-        show(is.el);
-        animate(is.el, [{ opacity: 0, transform: "scale(1.15)" }, { opacity: 1 }], {
-          ...half,
-          easing: "ease-out",
-        });
-      },
-      () => drop(copy),
-    );
+  (p.before.seen.get(m.what) ?? []).forEach(({ look }, i) => {
+    const old = look?.querySelectorAll<HTMLElement>(TALLY_PARTS);
+    now[i]?.el.querySelectorAll<HTMLElement>(TALLY_PARTS).forEach((part, k) => {
+      const was = old?.[k];
+      const same = was?.dataset.on === part.dataset.on && was?.dataset.held === part.dataset.held;
+      if (same && part.tagName !== "B") return;
+      animate(part, [{ transform: `scale(${m.spent ? 1.7 : 0.3})` }, { transform: "none" }], {
+        duration: scaled(MOTION_MS.tally),
+        easing: "ease-in-out",
+      });
+    });
   });
 }
 

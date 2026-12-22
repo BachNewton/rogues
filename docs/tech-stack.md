@@ -166,17 +166,23 @@ front.
   the current prompt in the state, and accepts a command only if it is one of that
   prompt's options. Because dice come from a seeded PRNG in the state, replaying the
   same setup and commands rebuilds the same game exactly. That gives saving,
-  restoring a server after a restart, undo for playtesting, backing out of a
-  test, and bug reports that carry the setup and command log (see
+  restoring a server after a restart, undo for playtesting, backing out of an
+  action, and bug reports that carry the setup and command log (see
   [Bug reports](#bug-reports)).
-- **Backing out of a test is dropping commands.** `backOut` (`backOut.ts`)
-  decides, from the pending test and the marks `Game` keeps for each command
+- **Backing out of an action is dropping commands.** `backOut` (`backOut.ts`)
+  decides, from the pending prompt and the marks `Game` keeps for each command
   (the log's length, the RNG, the prompt and the option chosen), whether the
-  test can be backed out of and how many commands that drops: back to the
-  testing rogue's choice that started it. It refuses when the test wasn't the
-  rogue's own choice on their turn, or when anything random or hidden came out
-  since (the RNG moved, a die rolled, a card left a face-down pile, a location
-  was revealed). The client drops the commands the way it undoes.
+  prompt is part of an action the acting rogue is still building up to, and how
+  many commands that drops: back over their own answers to the choice that
+  started it. It refuses unless everything logged since that choice is the rogue
+  paying for the action, saying what it is about or adding to its test (a list
+  of what is allowed, so a new kind of event is final until it is put there),
+  and when the RNG moved. The client drops the commands the way it undoes.
+- **What such an action costs is held.** The rules pay costs when an action is
+  chosen, so the state has them paid already. `heldCosts(game)`, beside
+  `backOut`, reads from the log what backing out would give back: actions, gear,
+  the uses and exhausts of items, and the cards that go back to the hand. The
+  client shows those as held (`game/held.ts`) and works out none of it.
 - **Prompts are the legal moves.** Every prompt lists exactly the options its
   players may choose, with who may choose each. The UI's action menu on a map
   location is built from the current prompt's options, so the client never
@@ -299,7 +305,10 @@ front.
   whatever shows it), and plays the plan over the new state once it is drawn.
   Own input, a partner's command and a step all reach the screen that way, so
   they all move the same way; a cut (`showNow`: a game rebuilt, an undo, a
-  debug change) has no transition. A passing step's timer includes its motion,
+  debug change) has no transition. What an action held (`heldCosts`) is planned
+  from what the screen held before and holds now, since no event says that a cost
+  became final: `plan` spends it, and `planBack` gives it back when the game
+  shown is the one on screen backed out of, whoever backed out. A passing step's timer includes its motion,
   and the store's `acknowledge` moves on from a step only once its motion has
   ended. How it looks is in [ui.md](ui.md#motion).
 - **Objectives.** A scenario's `objectives` (`content/jailbreak.ts`) are data
@@ -624,8 +633,8 @@ as it was.
   rebuilt from the room's log, an undo, a new game and a debug change show as
   they stand, with nothing played back.
 - **Races.** Each command carries `n`, the length of the log it was made against,
-  and `epoch`, which counts rewrites of the log (an undo, backing out of a test,
-  a new game). The room
+  and `epoch`, which counts rewrites of the log (an undo, backing out of
+  an action, a new game). The room
   accepts a command only when both still match, so the first to arrive wins and a
   late one is dropped. The client whose command lost sees the winning command
   arrive in its place and rebuilds its game from the room's log, with no message:
@@ -690,8 +699,8 @@ as it was.
   listing keep working across builds: a connection or a listing in a shape the
   room doesn't know reads as a player holding no seats.
 - **Undo and debug commands** work for everyone in the room: they're playtesting
-  tools. Undo, backing out of a test and a new game (with the same rogues, in the
-  same seats) rewrite the room's log, and every client takes the new one. Undo
+  tools. Undo, backing out of an action and a new game (with the same rogues, in
+  the same seats) rewrite the room's log, and every client takes the new one. Undo
   and backing out are one message, which cuts the log back to a length: undo
   drops one command, backing out the few the engine says. A command that
   reaches the room before the cut wins the race, and the client that cut
