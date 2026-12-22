@@ -92,7 +92,7 @@ export interface Attention {
   target:
     | { kind: "card"; card: Uid }
     | { kind: "location"; cell: CellId }
-    | { kind: "enemy"; cell: CellId; defId: string; enemy: Uid }
+    | { kind: "enemy"; enemy: Uid }
     | { kind: "ability" }
     | { kind: "pile"; pile: "deck" | "discard" }
     /** An answer that is nothing on the table: a button of the "now" box. */

@@ -90,11 +90,7 @@ const MapRoom = memo(
         const enemy = next?.enemy;
         useUi
           .getState()
-          .setHover(
-            enemy
-              ? { kind: "enemy", cell, defId: enemy.defId, enemy: enemy.uid }
-              : { kind: "location", cell },
-          );
+          .setHover(enemy ? { kind: "enemy", enemy: enemy.uid } : { kind: "location", cell });
       },
       [cell],
     );
@@ -102,7 +98,12 @@ const MapRoom = memo(
       (on: boolean) => {
         const ui = useUi.getState();
         if (on) ui.setHover({ kind: "location", cell });
-        else if (ui.hover && "cell" in ui.hover && ui.hover.cell === cell) ui.setHover(null);
+        // An enemy hovered is in the room the pointer is leaving: one room is hovered at a time.
+        else if (
+          ui.hover?.kind === "enemy" ||
+          (ui.hover?.kind === "location" && ui.hover.cell === cell)
+        )
+          ui.setHover(null);
       },
       [cell],
     );

@@ -23,7 +23,7 @@ import {
   type Uid,
 } from "@rogues/engine";
 import { attackOn } from "../game/attack.ts";
-import { location, shownSide } from "../game/describe.ts";
+import { location, roomPointedAt, shownSide } from "../game/describe.ts";
 import { heldOf } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { oddsOf } from "../game/odds.ts";
@@ -324,7 +324,7 @@ function watchersOf({ state, attention }: Scene, cell: CellId): RoomData["watche
   const on = state.pending?.players ?? (state.activeRogue ? [state.activeRogue] : []);
   return state.rogues.flatMap((r) => {
     const target = attention[r.id]?.on.target;
-    if (!target || !("cell" in target) || target.cell !== cell) return [];
+    if (!target || roomPointedAt(state, target) !== cell) return [];
     return [{ who: rogueBadge(r), strong: on.includes(r.id) }];
   });
 }

@@ -13,6 +13,7 @@ import {
   type TestTerm,
   type Uid,
 } from "@rogues/engine";
+import type { Attention } from "@rogues/server/protocol";
 
 export function cardDef(state: GameState, uid: Uid): CardDef {
   const card = state.cards[uid];
@@ -135,4 +136,11 @@ export function viewedRogue(state: GameState, { held, picked, last }: Viewer): R
   return (
     mine.find((r) => r.id === last) ?? mine.find((r) => r.status === "active") ?? mine[0] ?? null
   );
+}
+
+/** The room something pointed at is in, or is itself; null for what is in none. An enemy is found where it stands now. */
+export function roomPointedAt(state: GameState, target: Attention["target"]): CellId | null {
+  if (target.kind === "location") return target.cell;
+  if (target.kind !== "enemy") return null;
+  return state.enemies.find((e) => e.uid === target.enemy)?.location ?? null;
 }

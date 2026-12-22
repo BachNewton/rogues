@@ -1001,8 +1001,7 @@ function onEnemy(n: number) {
   return ({ enemies }: GameState) => {
     const e = enemies[n];
     if (!e) throw new Error(`No enemy ${n}`);
-    const { location: cell, defId, uid } = e;
-    return { hover: { kind: "enemy" as const, cell, defId, enemy: uid } };
+    return { hover: { kind: "enemy" as const, enemy: e.uid } };
   };
 }
 
@@ -1221,11 +1220,18 @@ const PROPOSALS: Example[] = [
   },
   {
     name: "partner-enemy",
-    about: "A partner points at Varick: what he is, and the health he has left",
+    about: "A partner points at the unhurt one of two guards, one wounded: its health",
     setup: quiet(),
-    steps: [debug({ op: "spawnEnemy", defId: "varick", cell: "B1" })],
+    steps: [
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      debug({ op: "forceDice", values: [6, 6] }),
+      attack("spider"),
+      roll,
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      choose("spider", "draw"),
+    ],
     online: WATCHING,
-    attention: (state) => spiderOn({ target: onEnemy(0)(state).hover, how: "point" }),
+    attention: (state) => spiderOn({ target: onEnemy(1)(state).hover, how: "point" }),
   },
   {
     name: "card-longest-name",

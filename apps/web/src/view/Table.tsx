@@ -186,13 +186,14 @@ export function readingData(scene: Scene, table: TableSeat[]): Reading | null {
     };
   }
   if (target.kind === "enemy") {
-    const def = getCardDef(target.defId);
+    const enemy = state.enemies.find((e) => e.uid === target.enemy);
+    if (!enemy) return null;
+    const def = getCardDef(enemy.defId);
     if (def.category !== "enemy") return null;
-    const enemy = state.enemies.find((e) => e.location === target.cell && e.defId === target.defId);
     return {
       kind: "enemy",
-      cell: target.cell,
-      defId: target.defId,
+      cell: enemy.location,
+      defId: enemy.defId,
       name: def.name,
       rows: [
         { label: "Defense", side: String(def.defense) },
@@ -200,7 +201,7 @@ export function readingData(scene: Scene, table: TableSeat[]): Reading | null {
         { label: "Damage", side: String(def.damage) },
         {
           label: "Health",
-          side: enemy ? `${def.health(state) - enemy.damage} of ${def.health(state)}` : "",
+          side: `${def.health(state) - enemy.damage} of ${def.health(state)}`,
         },
       ],
     };
