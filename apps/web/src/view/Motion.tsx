@@ -1113,6 +1113,14 @@ function slideTheRest(plan: Plan, p: Played): void {
   }
 }
 
+/** When the room a held part of it is in has turned over, for one a plan turns: until then its back shows how the part was. 0 for anything else. */
+function turned(plan: Plan, el: HTMLElement | undefined): number {
+  if (!el?.dataset.motion?.startsWith("locks:")) return 0;
+  const room = el.closest<HTMLElement>("[data-motion^='room:']")?.dataset.motion;
+  const beat = plan.beats.find((b) => b.motions.some((m) => m.kind === "turn" && m.room === room));
+  return beat ? beat.at + beat.ms : 0;
+}
+
 /** Plays a transition over the screen just drawn. */
 function play(transition: Transition): void {
   const was = before;
@@ -1141,17 +1149,28 @@ function play(transition: Transition): void {
     const copies = old.flatMap((at, i) => {
       const copy = at.look ? place(at.look, at.box) : null;
       if (!copy) return [];
-      // It goes with what holds it, as that slides: the gear on a plate re-centred in the row.
       const to = now[i]?.box;
-      if (to && to.world === at.box.world && (to.x !== at.box.x || to.y !== at.box.y)) {
-        animate(
-          copy,
-          [
-            { transform: "none" },
-            { transform: `translate(${to.x - at.box.x}px, ${to.y - at.box.y}px)` },
-          ],
-          { duration: scaled(MOTION_MS.card), easing: EASE, fill: "forwards" },
-        );
+      const shown = turned(plan, now[i]?.el);
+      if (shown > 0) {
+        // The copy of the room's back has it until the room has turned; then it is the face's.
+        copy.style.visibility = "hidden";
+        later(shown, () => {
+          copy.style.visibility = "visible";
+        });
+      }
+      if (to && to.world === at.box.world) {
+        // It goes with what holds it, as that slides: the gear on a plate re-centred in the row.
+        // A room's locks end at its right edge, however many they are.
+        const wider = hold.anchor.startsWith("locks:") ? to.w - at.box.w : 0;
+        const dx = to.x + wider - at.box.x;
+        const dy = to.y - at.box.y;
+        if (dx !== 0 || dy !== 0) {
+          animate(copy, [{ transform: "none" }, { transform: `translate(${dx}px, ${dy}px)` }], {
+            duration: scaled(MOTION_MS.card),
+            easing: EASE,
+            fill: "forwards",
+          });
+        }
       }
       return [copy];
     });

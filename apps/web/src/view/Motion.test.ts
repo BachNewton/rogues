@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { showCommand, showGame, useGame } from "../game/store.ts";
+import { scaled } from "../ui/settings.ts";
 import { useUi } from "../ui/store.ts";
 import { Hud } from "./Hud.tsx";
 import { MapView } from "./MapView.tsx";
@@ -53,10 +54,14 @@ afterEach(() => {
 });
 
 /** An example's game on screen, less its last `drop` steps. */
-function onScreen(component: string, name: string) {
+function onScreen(component: string, name: string, drop = 0) {
   const example = findExample(component, name);
   if (!example) throw new Error(`No example ${name}`);
-  const { game } = runExample({ ...example, ui: {} });
+  const { game } = runExample({
+    ...example,
+    ui: {},
+    steps: example.steps.slice(0, example.steps.length - drop),
+  });
   useUi.setState({ viewport: { width: 1280, height: 720 } });
   showGame(game, null);
   const app = document.createElement("div");
@@ -140,6 +145,31 @@ describe("the motion layer, over a game played through its rounds", () => {
       expect(flying()).toEqual([]);
       expect(unseen()).toEqual([]);
     });
+  });
+});
+
+describe("a room's locks, changed as it turns over", () => {
+  it("are on its back until it has turned, then shown as they were, then as they are", async () => {
+    // Sudden Portcullis: locks come as Spider walks in.
+    const { game, does } = onScreen("Room", "sudden-portcullis", 1);
+    /** Copies of the locks drawn by themselves, over the room. */
+    const alone = () =>
+      flying().filter(
+        (el) => el.matches(".r-room-locks") && (el as HTMLElement).style.visibility !== "hidden",
+      ).length;
+    const move = game.state.pending?.options.find((o) => o.kind === "move" && o.cell === "C4");
+    if (!move) throw new Error("No move into the room");
+    does({ type: "choose", player: move.player, option: move.id });
+    const beats = useGame.getState().transition?.plan.beats ?? [];
+    const turn = beats.find((b) => b.motions.some((m) => m.kind === "turn"));
+    const locks = beats.find((b) => b.motions.some((m) => m.kind === "locks"));
+    if (!turn || !locks) throw new Error("The room doesn't turn, or its locks don't change");
+    await wait(scaled(turn.at + turn.ms) - 20);
+    expect(alone()).toBe(0);
+    await wait(scaled(locks.at - turn.at - turn.ms));
+    expect(alone()).toBe(1);
+    await wait(100);
+    expect(alone()).toBe(0);
   });
 });
 
