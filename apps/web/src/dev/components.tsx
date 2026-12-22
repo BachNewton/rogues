@@ -3,18 +3,47 @@
  * scene. Each entry renders the view alone, with no store and no callbacks.
  */
 
-import type { ReactNode } from "react";
+import { allRogueDefs } from "@rogues/engine";
+import type { Player, RoomSummary } from "@rogues/server/protocol";
+import { type ReactNode, useLayoutEffect, useState } from "react";
 import { rogueById, viewedRogue } from "../game/describe.ts";
+import type { LoadedReport } from "../ui/store.ts";
 import { BandView, bandData } from "../view/Band.tsx";
+import { DebugPanelView } from "../view/DebugPanel.tsx";
+import { GameOverView, gameOverData } from "../view/GameOver.tsx";
 import { CELL_H, CELL_W } from "../view/geometry.ts";
 import { LOG_HINT, LogView, logData } from "../view/Log.tsx";
+import { ContextMenuView, contextMenuData } from "../view/Menus.tsx";
 import { NowView, nowData } from "../view/Now.tsx";
+import { RoomNoticeView } from "../view/OnlineBanner.tsx";
+import {
+  JoinListActions,
+  JoinListView,
+  joinListNote,
+  PlayersActions,
+  PlayersView,
+  playersData,
+} from "../view/OnlineMenu.tsx";
 import { PilesView, PileViewerView, pilesData, pileViewerData } from "../view/Pile.tsx";
+import { ReportBannerView } from "../view/ReportBanner.tsx";
 import { RogueMenuView, rogueMenuData } from "../view/RogueMenu.tsx";
 import { RoguePeekView, roguePeekData } from "../view/RoguePeek.tsx";
 import { Room, roomData } from "../view/Room.tsx";
 import { RoundView, roundData } from "../view/Round.tsx";
+import {
+  CreditsView,
+  MENU_HINT,
+  MenuListView,
+  ReportFormActions,
+  ReportFormView,
+  SettingsView,
+  SYSTEM_ITEMS,
+  SystemMenuView,
+  type SystemScreen,
+} from "../view/SystemMenu.tsx";
 import { type Scene, viewerOf } from "../view/scene.ts";
+import { TeamPickerView, teamChoice } from "../view/TeamPicker.tsx";
+import { JoinPanelView, type TitleItemId, TitleScreenView } from "../view/TitleScreen.tsx";
 import type { ComponentName, Example } from "./examples.ts";
 
 export interface IsolatedComponent {
@@ -37,6 +66,143 @@ function subject(scene: Scene, example: Example) {
   return example.rogue
     ? rogueById(scene.state, example.rogue)
     : viewedRogue(scene.state, viewerOf(scene));
+}
+
+/** The keyboard's cursor, where an example shows it: `menuIndex` stands in for any menu's. */
+function cursorAt(scene: Scene): number | null {
+  return scene.ui.cursorVisible ? scene.ui.menuIndex : null;
+}
+
+/** A time the list of games counts back from, so its "ago"s never change. */
+const NOW = Date.UTC(2026, 11, 22, 18, 0);
+
+/** Sample games for the list of games: rooms come from the server, not the engine. */
+const ROOMS: RoomSummary[] = [
+  {
+    code: "K7QM",
+    rogues: ["spider", "lydia"],
+    round: 3,
+    over: false,
+    players: [
+      { id: "a", name: "Alex", seats: ["spider"], chosen: true, build: "" },
+      { id: "b", name: "Sarah", seats: [], chosen: true, build: "" },
+    ],
+    lastPlayed: NOW - 4 * 60_000,
+    played: true,
+  },
+  {
+    code: "PX2D",
+    rogues: ["zara", "falo", "lydia"],
+    round: 1,
+    over: false,
+    players: [],
+    lastPlayed: NOW - 26 * 3_600_000,
+    played: true,
+  },
+];
+
+const REPORT: LoadedReport = {
+  file: "rogues-report-2026-12-21-1432.json",
+  kind: "bug",
+  text: "Lydia's Look tab opened Spider's deck after the hand-over.",
+  filedAt: new Date(NOW - 3_600_000).toISOString(),
+  build: null,
+  divergence: null,
+  context: "seed 1 · mouse · 1280 × 720",
+};
+
+const GAME_MENU_SCREENS = ["menu", "players", "settings", "credits", "report"];
+const TITLE_SCREENS = ["menu", "team", "join"];
+const NOTICES = ["offline", "builds", "everything"];
+
+function screenProblem(example: Example, screens: string[]): string | null {
+  return example.screen && screens.includes(example.screen)
+    ? null
+    : `No screen "${example.screen ?? ""}": one of ${screens.join(", ")}`;
+}
+
+const REPORT_DRAFT = {
+  kind: "bug" as const,
+  text: "The guard attacked Spider while she was hidden.",
+};
+
+/** The game menu on one of its screens. */
+function gameMenu(scene: Scene, example: Example): ReactNode {
+  const screen = example.screen as SystemScreen;
+  const online = example.online;
+  const frame = { screen, hint: MENU_HINT[scene.ui.device] };
+  if (screen === "players") {
+    const players = playersData(scene.state.rogues, {
+      room: "K7QM",
+      connection: "online",
+      name: "Sam",
+      seats: online?.seats ?? [],
+      chosen: true,
+      me: "me",
+      players: (online?.players ?? []).map(
+        (p, i): Player => ({
+          id: String(i),
+          name: p.name,
+          seats: [...p.seats],
+          chosen: true,
+          build: "",
+        }),
+      ),
+    });
+    return (
+      <SystemMenuView {...frame} actions={<PlayersActions players={players} />}>
+        <PlayersView players={players} copied={false} />
+      </SystemMenuView>
+    );
+  }
+  if (screen === "report") {
+    return (
+      <SystemMenuView {...frame} actions={<ReportFormActions draft={REPORT_DRAFT} />}>
+        <ReportFormView draft={REPORT_DRAFT} />
+      </SystemMenuView>
+    );
+  }
+  return (
+    <SystemMenuView {...frame}>
+      {screen === "settings" ? (
+        <SettingsView speed={1.5} focused={cursorAt(scene)} />
+      ) : screen === "credits" ? (
+        <CreditsView />
+      ) : (
+        <MenuListView
+          items={online ? SYSTEM_ITEMS : SYSTEM_ITEMS.filter((i) => i.id !== "players")}
+          focused={cursorAt(scene)}
+        />
+      )}
+    </SystemMenuView>
+  );
+}
+
+const JOIN_LIST = { rooms: ROOMS, updated: NOW, error: null, now: NOW };
+
+/**
+ * The band, with the card being dragged (an example's `dragging`) drawn where
+ * the pointer would be: over the place it's over, or just above where it came
+ * from (its place in hand, or the deck).
+ */
+function IsolatedBand({ scene, example }: { scene: Scene; example: Example }) {
+  const drag = scene.ui.dragging;
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!drag) return;
+    const over =
+      drag.over === "discard"
+        ? '.r-pile[data-pile="discard"]'
+        : drag.over === "hand"
+          ? ".r-hand"
+          : null;
+    const from =
+      drag.uid === null ? '.r-pile[data-pile="deck"]' : `.r-hand .r-card[data-uid="${drag.uid}"]`;
+    const box = document.querySelector(over ?? from)?.getBoundingClientRect();
+    if (box) setAt({ x: box.left + box.width / 2, y: box.top + (over ? box.height / 2 : -40) });
+  }, [drag]);
+  const ghost = drag && at ? { uid: drag.uid, ...at } : null;
+  return <BandView band={bandData(scene, subject(scene, example), ghost)} />;
 }
 
 export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
@@ -93,7 +259,7 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     about: "The band: the piles, the rogue's cards in play and their hand, each card in its state",
     viewport: { width: 1280, height: 640 },
     problem: (scene, example) => (subject(scene, example) ? null : "No rogue to show"),
-    render: (scene, example) => <BandView band={bandData(scene, subject(scene, example))} />,
+    render: (scene, example) => <IsolatedBand scene={scene} example={example} />,
     peek: ({ ui }) => (ui.cursorVisible && ui.cursor.zone !== "map" ? "above" : null),
   },
   Piles: {
@@ -137,5 +303,93 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     render: (scene, example) => (
       <RoguePeekView peek={roguePeekData(scene, subject(scene, example)?.id ?? "")} />
     ),
+  },
+  GameOver: {
+    about: "The end of a game: who got out, the objectives and the XP",
+    viewport: { width: 720, height: 560 },
+    problem: ({ state }) => (state.result ? null : "The game isn't over"),
+    render: ({ state }) => {
+      const over = gameOverData(state);
+      return over && <GameOverView over={over} />;
+    },
+  },
+  GameMenu: {
+    about: "The game menu (Esc) and its screens: Players and seats, Settings, Credits, a report",
+    viewport: { width: 720, height: 640 },
+    problem: (_, example) => screenProblem(example, GAME_MENU_SCREENS),
+    render: gameMenu,
+  },
+  Title: {
+    about: "The title screen: its two choices, the team picker, the list of games",
+    viewport: { width: 1280, height: 800 },
+    problem: (_, example) => screenProblem(example, TITLE_SCREENS),
+    render: (scene, example) => (
+      <TitleScreenView
+        view={example.screen as "menu" | "team" | "join"}
+        focused={cursorAt(scene)}
+        notice={null}
+        team={
+          <TeamPickerView
+            rogues={allRogueDefs().map((r) => teamChoice(r.id))}
+            team={["spider", "lydia"]}
+            focused={cursorAt(scene)}
+            notice={null}
+          />
+        }
+        games={
+          <JoinPanelView note={joinListNote(JOIN_LIST)} actions={<JoinListActions />}>
+            <JoinListView list={JOIN_LIST} />
+          </JoinPanelView>
+        }
+        onRun={(_: TitleItemId) => {}}
+      />
+    ),
+  },
+  ContextMenu: {
+    about: "A room's menu or a card's: what it is, and what can be done with it now",
+    viewport: { width: 720, height: 640 },
+    problem: (scene) => (contextMenuData(scene) ? null : "No room's or card's menu is open"),
+    render: (scene) => {
+      const menu = contextMenuData(scene);
+      return menu && <ContextMenuView menu={menu} focused={cursorAt(scene)} />;
+    },
+  },
+  Debug: {
+    about: "The debug panel (~)",
+    viewport: { width: 720, height: 760 },
+    problem: () => null,
+    render: ({ state }) => (
+      <DebugPanelView
+        state={state}
+        build="Build 143 · ec24ccc · 2026-12-21"
+        error={null}
+        seed={1}
+        commands={0}
+        detailMode={false}
+      />
+    ),
+  },
+  RoomNotice: {
+    about: "The notice under the round when the room is known to have failed",
+    viewport: { width: 720, height: 360 },
+    problem: (_, example) => screenProblem(example, NOTICES),
+    render: (_, example) => (
+      <RoomNoticeView
+        notice={{
+          offline: example.screen !== "builds",
+          divergence:
+            example.screen === "everything"
+              ? "This build can't replay the room's game: command 14 was refused."
+              : null,
+          otherBuild: example.screen !== "offline",
+        }}
+      />
+    ),
+  },
+  ReportNotice: {
+    about: "Dev only: the bug report a game was loaded from",
+    viewport: { width: 720, height: 420 },
+    problem: () => null,
+    render: () => <ReportBannerView report={REPORT} />,
   },
 };

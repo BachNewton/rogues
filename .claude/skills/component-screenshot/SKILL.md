@@ -1,6 +1,6 @@
 ---
 name: component-screenshot
-description: Render one Rogues UI component (a Room, the round strip, the "now" box, the log, the band, the piles, a pile's list, a rogue's menu, a rogue's hover card) alone, in a named example state run through the real engine, and screenshot it to show in the chat. Use when asked to show, review or screenshot a component or a state of one, or to add an example state for a component.
+description: Render one Rogues UI component (a Room, the round strip, the "now" box, the log, the band, the piles, a pile's list, a rogue's menu, a rogue's hover card, a room's or card's menu, the game menu and its screens, the title screen, game over, the debug panel, the room's and a report's notices) alone, in a named example state run through the real engine, and screenshot it to show in the chat. Use when asked to show, review or screenshot a component or a state of one, or to add an example state for a component.
 ---
 
 # Screenshot a component in isolation
@@ -112,8 +112,11 @@ a game setup plus a few steps, run through the real engine:
 ## Adding a component
 
 A view that can be shown here takes everything it draws as props and reads no
-store: data derived from a `Scene` (`apps/web/src/view/scene.ts`) by a function
+store, nor imports a file that does (`net/online.ts` sets up listeners when
+it's imported): data derived from a `Scene` (`apps/web/src/view/scene.ts`) by a function
 beside it, cursor and selection state, and callbacks. The live game's thin
-wrapper builds the scene from the stores (`useScene`) and passes the callbacks.
+wrapper builds the scene from the stores (`useScene`) and passes the callbacks;
+the wrappers of the views around the game (the game menu, game over, the
+notices) are in `view/Connected.tsx`.
 Register the view in `apps/web/src/dev/components.tsx` (its window size, how it
 renders, and when an example can't show it) and give it examples.

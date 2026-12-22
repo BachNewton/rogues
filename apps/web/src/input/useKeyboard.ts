@@ -1,6 +1,6 @@
 /**
  * Keyboard input: Esc opens and closes the game menu, Backspace goes back, plus
- * arrows, Enter, Space, WASD, Q/E, [ and ], F, H, R, L, +/- and ~. WASD pan the
+ * arrows, Enter, Space, WASD, Q/E, [ and ], H, R, L, +/- and ~. WASD pan the
  * map for as long as they're held, a little every frame.
  */
 import { useEffect } from "react";
@@ -59,8 +59,6 @@ function intentFor(e: KeyboardEvent): Intent | null {
       return { type: "rogue", delta: 1 };
     case "KeyL":
       return { type: "log" };
-    case "KeyF":
-      return { type: "cardMenu" };
     case "Equal":
     case "NumpadAdd":
       return { type: "zoom", factor: 1.15 };

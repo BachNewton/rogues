@@ -7,6 +7,7 @@
 /* One file per part of the UI, in cascade order: where two rules tie, the later file wins. */
 @import "./base/app.css";
 @import "./base/shared.css";
+@import "./base/kit.css";
 @import "./base/map.css";
 @import "./base/room.css";
 @import "./base/hud.css";

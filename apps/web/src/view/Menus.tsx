@@ -1,17 +1,26 @@
-/** The menu for a selected location or card: what it is, and what can be done with it now. A rogue's menu is `RogueMenu.tsx`. */
+/**
+ * The menu for a selected location or card: what it is, and what can be done
+ * with it now. A rogue's menu is `RogueMenu.tsx`. A pure view
+ * (`ContextMenuView`), drawn from a scene by `contextMenuData`.
+ */
 import { getCardDef, locationText, type Option, previewOption } from "@rogues/engine";
+import type { CSSProperties } from "react";
 import { reasonLine, stateOfCard } from "../game/cardStatus.ts";
 import { cardDef, location, percent, shownSide } from "../game/describe.ts";
-import { useGame } from "../game/store.ts";
-import { freeArea } from "../ui/freeArea.ts";
 import { openOptions } from "../ui/menuModel.ts";
-import { useUi } from "../ui/store.ts";
 import { CardFace } from "./Card.tsx";
-import { type Area, CELL_W, cellPos, toScreen } from "./geometry.ts";
+import { MenuItem } from "./kit.tsx";
+import type { Scene } from "./scene.ts";
 
-export function OptionRow({ option, index }: { option: Option; index: number }) {
-  const state = useGame((s) => s.state);
-  const focused = useUi((s) => s.menuIndex === index && s.cursorVisible);
+/** One thing a menu can do: its words, and at its side what it costs or its odds. */
+export interface OptionRowData {
+  option: Option;
+  label: string;
+  /** "8 vs 2d6+2 · 72%", "1 action", "free"; "" for nothing. */
+  side: string;
+}
+
+export function optionRow(state: Scene["state"], option: Option): OptionRowData {
   const preview = previewOption(state, option);
   const side = preview
     ? `${preview.target} vs 2d6+${preview.modifier} · ${percent(preview.chance)}`
@@ -20,120 +29,145 @@ export function OptionRow({ option, index }: { option: Option; index: number }) 
       : option.actionCost === 0
         ? "free"
         : `${option.actionCost} action${option.actionCost === 1 ? "" : "s"}`;
+  return { option, label: option.label, side };
+}
+
+export function OptionRow({
+  row,
+  focused,
+  onChoose,
+  onHover,
+}: {
+  row: OptionRowData;
+  focused: boolean;
+  onChoose?: ((option: Option) => void) | undefined;
+  onHover?: () => void;
+}) {
   return (
-    <button
-      type="button"
-      className="r-option"
-      data-focused={focused}
-      onClick={() => {
-        useUi.getState().closeMenu();
-        useGame.getState().choose(option);
-      }}
-      onPointerEnter={() => useUi.getState().setMenuIndex(index)}
+    <MenuItem
+      focused={focused}
+      detail={row.side}
+      onPress={() => onChoose?.(row.option)}
+      onPointerEnter={() => onHover?.()}
     >
-      <span>{option.label}</span>
-      {side && <span className="r-option-side">{side}</span>}
-    </button>
+      {row.label}
+    </MenuItem>
   );
 }
 
-/** A menu's width, as `.r-menu` sets it in the stylesheets. */
-const MENU_W = 340;
-/** The least height a room's menu is given before it gives up keeping clear of the band. */
-const MENU_MIN_H = 220;
+/** A room's menu or a card's: what its head shows, and its options. */
+export type ContextMenuData =
+  | {
+      kind: "cell";
+      title: string;
+      /** The room's text, as its card says it; null while it's face down. */
+      text: string | null;
+      /** Each enemy there, with its numbers: "Imperial Guard: Defense 7, …". */
+      enemies: { uid: number; line: string }[];
+      options: OptionRowData[];
+    }
+  | {
+      kind: "card";
+      defId: string;
+      /** The card's name, the menu's name for screen readers. */
+      name: string;
+      /** Why it can't be played or used now; in detail mode, also why it can. */
+      reason: string | null;
+      options: OptionRowData[];
+    };
 
-/**
- * A room's menu: beside the room, on whichever side the map's free area has
- * room, and inside that area, so it covers neither the "now" box nor the
- * band. A menu taller than the room left for it scrolls.
- */
-function place(room: { left: number; right: number; top: number }, free: Area) {
-  const right = free.x + free.width;
-  const bottom = free.y + free.height;
-  const beside = room.right + 12 + MENU_W <= right - 8 ? room.right + 12 : room.left - 12 - MENU_W;
-  const top = Math.max(free.y + 8, Math.min(room.top - 10, bottom - MENU_MIN_H));
-  return {
-    left: Math.max(free.x + 8, Math.min(beside, right - MENU_W - 8)),
-    top,
-    maxHeight: Math.max(MENU_MIN_H, bottom - top - 8),
-  };
-}
-
-export function ContextMenu() {
-  const state = useGame((s) => s.state);
-  const menu = useUi((s) => s.menu);
-  const camera = useUi((s) => s.camera);
-  const viewport = useUi((s) => s.viewport);
-  const detailMode = useUi((s) => s.detailMode);
+/** The open room's or card's menu; null when none is open, or it has nothing to say. */
+export function contextMenuData(scene: Scene): ContextMenuData | null {
+  const { state, ui } = scene;
+  const menu = ui.menu;
   // A rogue's menu sits under their step in the round strip, drawn with it (`Hud.tsx`).
   if (!menu || menu.kind === "rogue") return null;
-  if (!camera || (state.pending && state.pending.kind !== "action")) return null;
-  const options = openOptions(state, menu);
-
+  if (state.pending && state.pending.kind !== "action") return null;
+  const options = openOptions(state, menu).map((o) => optionRow(state, o));
   if (menu.kind === "cell") {
     const l = location(state, menu.cell);
     const side = shownSide(l);
-    const p = cellPos(menu.cell);
-    const corner = toScreen(camera, viewport, p);
-    const room = {
-      left: corner.x,
-      right: toScreen(camera, viewport, { x: p.x + CELL_W, y: p.y }).x,
-      top: corner.y,
-    };
-    const enemies = state.enemies.filter((e) => e.location === menu.cell);
     const faceDown = !(l.revealed || l.back === null);
     // The room itself shows its locks, Defense and whether it's explored, so
     // the menu doesn't repeat them: it adds the rules at a readable size, the
     // enemies' numbers and what can be done. With none of those, it doesn't open.
     const text = faceDown ? null : locationText(side);
+    const enemies = state.enemies
+      .filter((e) => e.location === menu.cell)
+      .flatMap((e) => {
+        const def = getCardDef(e.defId);
+        if (def.category !== "enemy") return [];
+        const health = def.health(state);
+        return [
+          {
+            uid: e.uid,
+            line: `${def.name}: Defense ${def.defense}, Awareness ${def.awareness}, damage ${def.damage}, health ${health - e.damage}/${health}${def.text ? `. ${def.text}` : ""}`,
+          },
+        ];
+      });
     if (!text && enemies.length === 0 && options.length === 0) return null;
+    return { kind: "cell", title: side.name, text, enemies, options };
+  }
+  // Its uses and whether it's exhausted show on the card itself, so they aren't repeated here.
+  const card = stateOfCard(state, menu.uid);
+  const reason =
+    card && (card.status !== "ready" || ui.detailMode) ? reasonLine(card, ui.detailMode) : null;
+  const def = cardDef(state, menu.uid);
+  return { kind: "card", defId: def.id, name: def.name, reason, options };
+}
+
+export function ContextMenuView({
+  menu,
+  focused,
+  style,
+  onChoose,
+  onHover,
+}: {
+  menu: ContextMenuData;
+  /** The option the keyboard or gamepad cursor is on; null when hidden. */
+  focused: number | null;
+  /** Where it sits on screen, in the live game. */
+  style?: CSSProperties;
+  onChoose?: (option: Option) => void;
+  onHover?: (index: number) => void;
+}) {
+  const rows = menu.options.map((row, i) => (
+    <OptionRow
+      key={row.option.id}
+      row={row}
+      focused={focused === i}
+      onChoose={onChoose}
+      onHover={() => onHover?.(i)}
+    />
+  ));
+  if (menu.kind === "card") {
+    // The card stands on its own, large, with its menu beside it: never a card inside a panel.
     return (
-      <div className="r-menu r-panel" style={place(room, freeArea(viewport))} role="menu">
-        <div className="r-menu-head">
-          <span className="r-menu-title">{side.name}</span>
-          {text && <span className="r-menu-text">{text}</span>}
-          {enemies.map((e) => {
-            const def = getCardDef(e.defId);
-            return def.category === "enemy" ? (
-              <span key={e.uid} className="r-menu-text">
-                {def.name}: Defense {def.defense}, Awareness {def.awareness}, damage {def.damage},
-                health {def.health(state) - e.damage}/{def.health(state)}
-                {def.text ? `. ${def.text}` : ""}
-              </span>
-            ) : null;
-          })}
+      <div className="r-card-menu" style={style}>
+        <CardFace defId={menu.defId} size="large" />
+        <div className="r-menu r-panel" data-kind="card" role="menu" aria-label={menu.name}>
+          {menu.reason && (
+            <div className="r-menu-head">
+              <span className="r-menu-text">{menu.reason}</span>
+            </div>
+          )}
+          {rows}
         </div>
-        {options.map((o, i) => (
-          <OptionRow key={o.id} option={o} index={i} />
-        ))}
       </div>
     );
   }
-
-  // Its uses and whether it's exhausted show on the card itself, so they aren't repeated here.
-  const card = stateOfCard(state, menu.uid);
-  // Why it can't be played or used now; in detail mode, also why it can.
-  const reason =
-    card && (card.status !== "ready" || detailMode) ? reasonLine(card, detailMode) : null;
-  // Above the band, in the middle of the map's free area.
-  const free = freeArea(viewport);
   return (
-    <div
-      className="r-menu r-panel"
-      data-kind="card"
-      style={{
-        left: Math.max(8, free.x + free.width / 2 - MENU_W / 2),
-        maxHeight: Math.max(MENU_MIN_H, free.height - 16),
-      }}
-      role="menu"
-    >
+    <div className="r-menu r-panel" style={style} role="menu" aria-label={menu.title}>
       <div className="r-menu-head">
-        <CardFace defId={cardDef(state, menu.uid).id} size="large" />
-        {reason && <span className="r-menu-text">{reason}</span>}
+        <span className="r-menu-title">{menu.title}</span>
+        {menu.text && <span className="r-menu-text">{menu.text}</span>}
+        {menu.enemies.map((e) => (
+          <span key={e.uid} className="r-menu-text">
+            {e.line}
+          </span>
+        ))}
       </div>
-      {options.map((o, i) => (
-        <OptionRow key={o.id} option={o} index={i} />
-      ))}
+      {rows}
     </div>
   );
 }

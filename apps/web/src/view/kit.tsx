@@ -1,0 +1,283 @@
+/**
+ * The kit: the pieces every dialog, menu and control in the client is built
+ * from, so each has one grammar and nobody places a button by hand.
+ *
+ * - `Button`: a decision with nothing to click on the map or in the band.
+ *   Plain or primary, with its key after its label.
+ * - `Panel`: a dialog, a panel or a notice. Its header holds the title at the
+ *   left and, at the right, any tools and then the control that leaves it,
+ *   with its key. Its body is the only part that scrolls, never sideways. Its
+ *   footer is an `ActionRow`.
+ * - `ActionRow`: buttons right-aligned, the default last, so it is rightmost;
+ *   a status line at its left.
+ * - `MenuItem`: a row of a list: its words at the left, at the right what it
+ *   costs, who holds it or its key.
+ *
+ * Layout is in `styles/base/kit.css`, the look in `styles/look.css`. A clickable
+ * thing with its own component (a card, a room, a rogue's frame, a pile) is not
+ * a button in this sense: `kit.test.ts` lists them.
+ */
+import type {
+  CSSProperties,
+  FocusEventHandler,
+  PointerEventHandler,
+  ReactNode,
+  Ref,
+  UIEventHandler,
+} from "react";
+import { Glyph, type GlyphName } from "./Glyph.tsx";
+
+// ── Button ───────────────────────────────────────────────────────────────────
+
+export interface ButtonProps {
+  /** Primary: the default of its row, filled. At most one in a row. */
+  kind?: "plain" | "primary";
+  /** The key that presses it, for the device used last; null for none. Shown after the label. */
+  hint?: string | null | undefined;
+  /** An icon-only button: its glyph, with `label` as its tooltip and its name for screen readers. */
+  icon?: GlyphName;
+  /** Its name for screen readers and its tooltip, for an icon-only button or one whose words aren't its name. */
+  label?: string;
+  /** The keyboard's or gamepad's cursor is on it. */
+  focused?: boolean | undefined;
+  /** It can't be used now: it stays in its place, dimmed, and a press does nothing. */
+  disabled?: boolean | undefined;
+  /** A toggle that is on (Spectate). */
+  pressed?: boolean | undefined;
+  /** It's all that's left to do: it stands out (End turn). */
+  attention?: boolean | undefined;
+  /** Where its part of the UI places it. */
+  className?: string;
+  /** What it is among its row's buttons, for its part's stylesheet. */
+  name?: string;
+  /** Says whether what it opens is open (the log's button). */
+  expanded?: boolean;
+  children?: ReactNode;
+  onPress?: (() => void) | undefined;
+  onPointerEnter?: PointerEventHandler<HTMLButtonElement> | undefined;
+  onFocus?: FocusEventHandler<HTMLButtonElement> | undefined;
+}
+
+export function Button({
+  kind = "plain",
+  hint = null,
+  icon,
+  label,
+  focused = false,
+  disabled = false,
+  pressed,
+  attention = false,
+  className,
+  name,
+  expanded,
+  children,
+  onPress,
+  onPointerEnter,
+  onFocus,
+}: ButtonProps) {
+  return (
+    <button
+      type="button"
+      className={className ? `r-button ${className}` : "r-button"}
+      data-kind={kind}
+      data-name={name}
+      data-icon={icon !== undefined}
+      data-focused={focused}
+      data-attention={attention}
+      aria-disabled={disabled}
+      aria-pressed={pressed}
+      aria-expanded={expanded}
+      aria-label={label}
+      title={icon !== undefined ? label : undefined}
+      onClick={() => {
+        if (!disabled) onPress?.();
+      }}
+      onPointerEnter={onPointerEnter}
+      onFocus={onFocus}
+    >
+      {icon !== undefined && <Glyph name={icon} />}
+      {children}
+      {hint && <span className="r-key">{hint}</span>}
+    </button>
+  );
+}
+
+// ── ActionRow ────────────────────────────────────────────────────────────────
+
+/** Buttons right-aligned, in reading order with the default last; `note` at the row's left. */
+export function ActionRow({ note, children }: { note?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="r-actions">
+      {note ? (
+        <span className="r-actions-note" role="status">
+          {note}
+        </span>
+      ) : null}
+      {children}
+    </div>
+  );
+}
+
+// ── Panel ────────────────────────────────────────────────────────────────────
+
+/** The control in a panel's header that leaves it: Close, or Back on the title screen's panels. */
+export interface Leave {
+  label: string;
+  hint?: string | null | undefined;
+  onPress?: (() => void) | undefined;
+}
+
+export interface PanelProps {
+  /** Where its part of the UI places and sizes it. */
+  className?: string | undefined;
+  /** Its element: a dialog's `div`, or the `section` or `aside` of a part of the HUD. */
+  as?: "div" | "section" | "aside";
+  role?: "dialog";
+  /** Its name for screen readers. */
+  label: string;
+  /** Its header's title; with none, and no `leave` or `tools`, it has no header. */
+  title?: ReactNode | undefined;
+  /** Beside the title, quieter: a count, how a list is sorted. */
+  aside?: ReactNode;
+  /** Controls in the header, before the one that leaves it. */
+  tools?: ReactNode | undefined;
+  leave?: Leave | null | undefined;
+  /** The footer's buttons, in reading order with the default last; with none, and no `note`, it has no footer. */
+  actions?: ReactNode | undefined;
+  /** A status line at the footer's left. */
+  note?: ReactNode | undefined;
+  /** A class for the body, for what its part lays out in it. */
+  bodyClassName?: string | undefined;
+  bodyRef?: Ref<HTMLDivElement | null> | undefined;
+  onBodyScroll?: UIEventHandler<HTMLDivElement> | undefined;
+  style?: CSSProperties;
+  /** Anything else its part's stylesheet reads: `data-*` attributes. */
+  data?: Record<`data-${string}`, string | boolean | undefined>;
+  children?: ReactNode;
+}
+
+export function Panel({
+  className,
+  as: Tag = "div",
+  role,
+  label,
+  title,
+  aside,
+  tools,
+  leave,
+  actions,
+  note,
+  bodyClassName,
+  bodyRef,
+  onBodyScroll,
+  style,
+  data,
+  children,
+}: PanelProps) {
+  const head = title !== undefined || tools !== undefined || leave;
+  const foot = actions !== undefined || note;
+  return (
+    <Tag
+      className={className ? `r-panel r-sheet ${className}` : "r-panel r-sheet"}
+      role={role}
+      aria-label={label}
+      style={style}
+      {...data}
+    >
+      {head && (
+        <header className="r-sheet-head">
+          <h2 className="r-sheet-title">
+            {title}
+            {aside && <span className="r-sheet-aside">{aside}</span>}
+          </h2>
+          {(tools || leave) && (
+            <span className="r-sheet-tools">
+              {tools}
+              {leave && (
+                <Button hint={leave.hint} onPress={leave.onPress}>
+                  {leave.label}
+                </Button>
+              )}
+            </span>
+          )}
+        </header>
+      )}
+      <div
+        className={bodyClassName ? `r-sheet-body ${bodyClassName}` : "r-sheet-body"}
+        ref={bodyRef}
+        onScroll={onBodyScroll}
+      >
+        {children}
+      </div>
+      {foot && (
+        <footer className="r-sheet-foot">
+          <ActionRow note={note}>{actions}</ActionRow>
+        </footer>
+      )}
+    </Tag>
+  );
+}
+
+// ── MenuItem ─────────────────────────────────────────────────────────────────
+
+export interface MenuItemProps {
+  children: ReactNode;
+  /** At the row's right: what it costs or its odds, who holds it. */
+  detail?: ReactNode;
+  /** The key that reaches it in one press, at the row's right. */
+  hint?: string | null | undefined;
+  /** The keyboard's or gamepad's cursor is on it. */
+  focused?: boolean | undefined;
+  /** It's chosen: a seat this player holds. */
+  selected?: boolean | undefined;
+  /** A toggle, with its tick at the left: on or off. */
+  checked?: boolean | undefined;
+  /** Its name for screen readers, when its words aren't it. */
+  label?: string;
+  /** Where its part of the UI places or shapes it. */
+  className?: string;
+  onPress?: (() => void) | undefined;
+  onPointerEnter?: PointerEventHandler<HTMLButtonElement> | undefined;
+  onFocus?: FocusEventHandler<HTMLButtonElement> | undefined;
+}
+
+export function MenuItem({
+  children,
+  detail,
+  hint,
+  focused = false,
+  selected,
+  checked,
+  label,
+  className,
+  onPress,
+  onPointerEnter,
+  onFocus,
+}: MenuItemProps) {
+  const toggle = checked !== undefined;
+  return (
+    <button
+      type="button"
+      className={className ? `r-option ${className}` : "r-option"}
+      // A toggle is a switch, on or off.
+      {...(toggle ? { role: "switch", "aria-checked": checked } : {})}
+      aria-label={label}
+      data-focused={focused}
+      data-selected={selected}
+      onClick={() => onPress?.()}
+      onPointerEnter={onPointerEnter}
+      onFocus={onFocus}
+    >
+      <span className="r-option-main">
+        {toggle && (
+          <span className="r-option-check" data-on={checked}>
+            {checked && <Glyph name="success" />}
+          </span>
+        )}
+        {children}
+      </span>
+      {detail ? <span className="r-option-side">{detail}</span> : null}
+      {hint && <span className="r-key">{hint}</span>}
+    </button>
+  );
+}

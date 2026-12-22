@@ -2,14 +2,16 @@ import { useGame } from "./game/store.ts";
 import { useGamepad } from "./input/useGamepad.ts";
 import { useKeyboard } from "./input/useKeyboard.ts";
 import { useSettings } from "./ui/settings.ts";
-import { DebugPanel } from "./view/DebugPanel.tsx";
-import { GameOver } from "./view/GameOver.tsx";
+import {
+  ContextMenu,
+  DebugPanel,
+  GameOver,
+  OnlineBanner,
+  ReportBanner,
+  SystemMenu,
+} from "./view/Connected.tsx";
 import { Hud } from "./view/Hud.tsx";
 import { MapView } from "./view/MapView.tsx";
-import { ContextMenu } from "./view/Menus.tsx";
-import { OnlineBanner } from "./view/OnlineBanner.tsx";
-import { ReportBanner } from "./view/ReportBanner.tsx";
-import { SystemMenu } from "./view/SystemMenu.tsx";
 import { Title } from "./view/Title.tsx";
 
 export function App() {

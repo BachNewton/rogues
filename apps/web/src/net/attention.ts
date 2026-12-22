@@ -71,7 +71,13 @@ export function attentionOf(
       return { target: { kind: "location", cell: ui.menu.cell }, how: "menu" };
     if (ui.menu?.kind === "card")
       return { target: { kind: "card", card: ui.menu.uid }, how: "menu" };
-    if (ui.dragging) return { target: { kind: "card", card: ui.dragging.uid }, how: "drag" };
+    if (ui.dragging) {
+      // The deck's top card is dragged face down: others see the deck, not a card.
+      const { uid } = ui.dragging;
+      const target: Attention["target"] =
+        uid === null ? { kind: "pile", pile: "deck" } : { kind: "card", card: uid };
+      return { target, how: "drag" };
+    }
     if (ui.hover) return { target: ui.hover, how: "point" };
     if (!ui.cursorVisible) return null;
     const c = ui.cursor;

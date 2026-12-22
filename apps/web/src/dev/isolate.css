@@ -111,13 +111,31 @@
 .r-isolate-subject > .r-band,
 .r-isolate-subject > .r-viewer,
 .r-isolate-subject > .r-rogue-menu,
-.r-isolate-subject > .r-rogue-peek {
+.r-isolate-subject > .r-rogue-peek,
+.r-isolate-subject > .r-menu,
+.r-isolate-subject > .r-card-menu,
+.r-isolate-subject > .r-sidepanel,
+.r-isolate-subject > .r-online-banner,
+.r-isolate-subject > .r-report-banner {
   position: relative;
   inset: auto;
   translate: none;
 }
 .r-isolate-subject > .r-now {
   width: var(--r-now-w);
+}
+/* The debug panel, at the height it has in a 720px window. */
+.r-isolate-subject > .r-sidepanel {
+  height: 696px;
+}
+/* The title screen is the whole window, as in the game. */
+.r-isolate-frame[data-component="Title"] {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+}
+.r-isolate-frame[data-component="Title"] > .r-isolate-subject {
+  position: static;
 }
 /* A pile's list, at the size it has in a 1280 × 720 window. */
 .r-isolate-subject > .r-viewer {

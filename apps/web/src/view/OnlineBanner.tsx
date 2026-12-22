@@ -4,32 +4,41 @@
  * are on different builds. While nothing has failed there is nothing to show:
  * the room is assumed to be there.
  */
-import { BUILD } from "../build.ts";
-import { reconnect, useOnline } from "../net/online.ts";
 
-export function OnlineBanner() {
-  const room = useOnline((s) => s.room);
-  const offline = useOnline((s) => s.connection === "offline");
-  const players = useOnline((s) => s.players);
-  const divergence = useOnline((s) => s.divergence);
-  const otherBuild = players.some((p) => p.build !== "" && p.build !== BUILD.commit);
-  if (!room || !(offline || divergence || otherBuild)) return null;
+import { Button, Panel } from "./kit.tsx";
+
+export interface RoomNoticeData {
+  /** The connection closed, or a message couldn't be sent. */
+  offline: boolean;
+  /** Why the room's game doesn't replay on this build. */
+  divergence: string | null;
+  /** Players are on different builds. */
+  otherBuild: boolean;
+}
+
+export function RoomNoticeView({
+  notice,
+  onReconnect,
+}: {
+  notice: RoomNoticeData;
+  onReconnect?: () => void;
+}) {
   return (
-    <aside className="r-online-banner r-panel" aria-label="The game's room">
-      {offline && (
-        <span className="r-online-line">
-          <span className="r-report-warning">The game can't be reached.</span>
-          <button type="button" className="r-button" onClick={reconnect}>
-            Reconnect
-          </button>
-        </span>
-      )}
-      {divergence && <span className="r-report-warning">{divergence}</span>}
-      {otherBuild && (
-        <span className="r-report-warning">
-          Players are on different versions of the game. Reload the page to get the latest.
-        </span>
-      )}
-    </aside>
+    <Panel
+      as="aside"
+      className="r-online-banner"
+      label="The game's room"
+      actions={notice.offline ? <Button onPress={onReconnect}>Reconnect</Button> : undefined}
+    >
+      <div className="r-notice-lines">
+        {notice.offline && <p className="r-report-warning">The game can't be reached.</p>}
+        {notice.divergence && <p className="r-report-warning">{notice.divergence}</p>}
+        {notice.otherBuild && (
+          <p className="r-report-warning">
+            Players are on different versions of the game. Reload the page to get the latest.
+          </p>
+        )}
+      </div>
+    </Panel>
   );
 }

@@ -1,8 +1,15 @@
 /** The rows of whatever menu or panel is open, in the order they're shown, for clicks, keys and buttons alike. */
-import type { GameState, Option, RogueId, RogueState, Uid } from "@rogues/engine";
+import {
+  type GameState,
+  getCardDef,
+  type Option,
+  type RogueId,
+  type RogueState,
+  type Uid,
+} from "@rogues/engine";
 import { stateOfCard } from "../game/cardStatus.ts";
-import { cardOptions, cellOptions } from "../game/options.ts";
-import type { Cursor, Menu } from "./store.ts";
+import { cardOptions, cellOptions, scrapOption } from "../game/options.ts";
+import type { Cursor, DropZone, Menu } from "./store.ts";
 
 /** The card of the rogue on screen under the keyboard and gamepad cursor, if it's on one: confirm acts on it. */
 export function cardUnder(cursor: Cursor, rogue: RogueState | null): Uid | null {
@@ -120,6 +127,28 @@ export function directOption(state: GameState, uid: Uid): Option | null {
   const card = stateOfCard(state, uid);
   if (card?.status !== "ready" || card.options.length !== 1) return null;
   return state.pending?.options.find((o) => o.id === card.options[0]) ?? null;
+}
+
+/**
+ * Where a card can be dropped now: a ready card where it's played (an item or
+ * ally among the cards in play, anything else onto the map or the "now"
+ * box), and a card the engine lets the rogue scrap on the discard pile. None:
+ * it can't be picked up.
+ */
+export function dropZonesFor(state: GameState, uid: Uid): DropZone[] {
+  const zones: DropZone[] = [];
+  const option = directOption(state, uid);
+  if (option) {
+    const card = state.cards[uid];
+    const def = card ? getCardDef(card.defId) : null;
+    const toTable =
+      option.kind === "play" &&
+      def?.category === "player" &&
+      (def.type === "item" || def.type === "ally");
+    zones.push(toTable ? "table" : "play");
+  }
+  if (scrapOption(state.pending, uid)) zones.push("discard");
+  return zones;
 }
 
 /** A card's menu: everything it can do now, less what a click on it already does. */

@@ -115,6 +115,24 @@
 .r-pile[data-cursor="true"] > .r-pile-tip {
   display: block;
 }
+/* While a card the rogue can scrap is dragged, the discard pile is where it goes, and says what that does. */
+.r-pile[data-pile="discard"][data-drop="true"] {
+  outline: 3px dashed var(--r-focus);
+  outline-offset: 6px;
+}
+.r-pile[data-pile="discard"][data-over="true"] {
+  outline-style: solid;
+  transform: translateY(-4px);
+}
+.r-pile[data-pile="discard"] > .r-pile-tip {
+  right: auto;
+  left: 0;
+  display: block;
+}
+/* The card over it covers it: the card carries the words (.r-ghost-label). */
+.r-pile[data-pile="discard"][data-over="true"] > .r-pile-tip {
+  display: none;
+}
 .r-pile-look {
   flex: none;
   box-sizing: border-box;
@@ -144,8 +162,7 @@
 
 /*
  * A pile's list: over the map's free area, between the strip and the band and
- * left of the "now" column, so nothing of the HUD is covered. Its header never
- * scrolls; the cards do.
+ * left of the "now" column, so nothing of the HUD is covered.
  */
 .r-viewer {
   z-index: 19;
@@ -153,51 +170,15 @@
   top: calc(var(--r-strip-h) + 12px);
   right: calc(var(--r-edge) + var(--r-now-w) + 12px);
   bottom: calc(var(--r-band) + 12px);
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
   font-size: 13px;
   animation: r-panel-in calc(180 * var(--r-ms)) ease-out;
 }
-.r-viewer-head {
-  flex: none;
-  padding: 8px 10px 8px 14px;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  border-bottom: var(--r-panel-border);
-}
 .r-viewer-title {
-  margin: 0;
   display: flex;
   align-items: center;
-  font-family: var(--r-font-heading);
-  font-size: 16px;
   white-space: nowrap;
 }
-.r-viewer-count {
-  margin-left: 10px;
-  font-family: var(--r-font);
-  font-size: 13px;
-  font-weight: normal;
-  color: var(--r-muted);
-}
-.r-viewer-note {
-  flex: 1;
-  color: var(--r-muted);
-}
-.r-viewer-close {
-  margin-left: auto;
-  min-height: 36px;
-}
 .r-viewer-scroll {
-  flex: 1 1 0;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--r-link) transparent;
   padding: 18px;
 }
 .r-viewer-cards {

@@ -118,7 +118,6 @@
     background-color calc(120 * var(--r-ms)) ease,
     box-shadow calc(120 * var(--r-ms)) ease;
 }
-.r-app .r-button:disabled,
 .r-app .r-button[aria-disabled="true"] {
   cursor: default;
   color: var(--r-muted);
@@ -133,7 +132,7 @@
 }
 .r-app .r-menu-title,
 .r-app .r-room-name,
-.r-app .r-sidepanel h2,
+.r-app .r-sheet-title,
 .r-app .r-credits-title {
   font-weight: 600;
 }
@@ -239,7 +238,8 @@
 .r-app .r-card-peek > .r-face {
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6);
 }
-.r-app .r-ghost > .r-face {
+.r-app .r-ghost > .r-face,
+.r-app .r-ghost > .r-ghost-back {
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6);
 }
 
@@ -257,13 +257,14 @@
 .r-app .r-now {
   border-radius: 12px;
 }
-/* End turn, when it's all that's left to do: a ring of its own colour, off its edge, within the 4px the foot leaves for one. */
-.r-app .r-now-button[data-calling="true"] {
+/* A button that's all that's left to do (End turn): a ring of its own colour, off its edge, within the 4px the now box's foot leaves for one. */
+.r-app .r-button[data-attention="true"] {
   box-shadow:
     0 0 0 2px var(--r-panel-bg),
     0 0 0 4px var(--r-focus);
 }
-.r-app .r-menu-head {
+.r-app .r-menu-head,
+.r-app .r-sheet-head {
   padding-bottom: 10px;
 }
 .r-app .r-option {

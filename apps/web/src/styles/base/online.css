@@ -1,25 +1,24 @@
 /* A game's room: the banner when it can't be reached, the list of games, and who plays which rogue. */
 
-/* Only when something is known to be wrong. Top centre, between the round panel and the Alarm. */
+/* Only when something is known to be wrong. Top centre, under the round strip. */
 .r-online-banner {
   position: absolute;
   z-index: 30;
   left: 50%;
   translate: -50% 0;
   top: calc(var(--r-strip-h) + 12px);
-  max-width: min(420px, calc(100vw - 32px));
-  box-sizing: border-box;
-  padding: 6px 12px;
+  width: min(420px, calc(100vw - 32px));
   font-size: 13px;
+}
+/* A notice's lines, over its actions. */
+.r-notice-lines {
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
-.r-online-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.r-notice-lines p {
+  margin: 0;
 }
 .r-online-code {
   font-weight: bold;
@@ -36,11 +35,12 @@
   text-align: right;
 }
 /* A game in the join list: its code and rogues, and under them its round, age and players. */
-.r-online-room {
+.r-online-room > .r-option-main {
   flex-direction: column;
   align-items: flex-start;
-  justify-content: center;
   gap: 2px;
+}
+.r-online-room {
   padding-top: 6px;
   padding-bottom: 6px;
 }
@@ -50,47 +50,8 @@
 }
 /* Who plays which rogue: the room's code with its invite link, then a toggle per rogue. */
 .r-seat-room {
-  justify-content: space-between;
-}
-.r-seat-who {
   display: flex;
   align-items: center;
-  gap: 10px;
-}
-/* A box, ticked while the player holds the seat. */
-.r-seat-check {
-  box-sizing: border-box;
-  width: 20px;
-  height: 20px;
-  display: grid;
-  place-items: center;
-  border: var(--r-panel-border);
-  border-radius: 4px;
-  font-size: 14px;
-}
-.r-seat-check[data-on="true"] {
-  border-color: var(--r-focus);
-  background: var(--r-focus);
-  color: var(--r-on-focus);
-}
-.r-seat:focus-visible {
-  outline: 3px solid var(--r-focus);
-  outline-offset: -3px;
-}
-.r-seat-foot {
-  justify-content: flex-end;
-}
-.r-seat-foot > .r-button[aria-pressed="true"] {
-  background: var(--r-selected);
-  border-color: var(--r-focus);
-}
-.r-option:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-.r-option:disabled:hover {
-  background: none;
-}
-.r-option[data-selected="true"] {
-  background: var(--r-selected);
+  justify-content: space-between;
+  gap: 12px;
 }

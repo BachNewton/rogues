@@ -31,7 +31,7 @@ import {
   systemItems,
 } from "../ui/systemMenu.ts";
 import { startTeam, teamChoices, toggleTeamRogue } from "../ui/team.ts";
-import { activateCard, answerOption, openCardMenu } from "../view/cardActions.ts";
+import { activateCard, answerOption } from "../view/cardActions.ts";
 import { areaCentre, cellCenter, cellInDirection } from "../view/geometry.ts";
 import { rogueMenuActions, rogueMenuData } from "../view/RogueMenu.tsx";
 import { viewerOf } from "../view/scene.ts";
@@ -58,8 +58,6 @@ export type Intent =
   | { type: "draw" }
   | { type: "debug" }
   | { type: "log" }
-  /** Opens the menu of the card under the cursor: what it is, and what else it can do (such as scrapping it). */
-  | { type: "cardMenu" }
   /** Opens the game menu, or closes it if it's open, whatever else is on screen. */
   | { type: "systemMenu" };
 
@@ -284,10 +282,6 @@ export function dispatch(intent: Intent): void {
   // Q/E (LB/RB) step along the band, left to right and round again.
   if (intent.type === "hand") {
     stepRing(intent.delta, ring);
-    return;
-  }
-  if (intent.type === "cardMenu") {
-    if (cardAt !== null) openCardMenu(cardAt);
     return;
   }
 

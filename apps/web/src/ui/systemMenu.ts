@@ -3,23 +3,16 @@
 import { useOnline } from "../net/online.ts";
 import type { ClientContext } from "../report/format.ts";
 import { captureClient } from "../report/report.ts";
+import { SYSTEM_ITEMS, type SystemItem } from "../view/SystemMenu.tsx";
 import { leaveGame } from "./rooms.ts";
 import { useUi } from "./store.ts";
 
-const ITEMS = [
-  { id: "players", label: "Players and seats" },
-  { id: "settings", label: "Settings" },
-  { id: "credits", label: "Credits" },
-  { id: "leave", label: "Leave game" },
-] as const;
-
-export type SystemItem = (typeof ITEMS)[number];
-export type SystemItemId = SystemItem["id"];
+export type { SystemItem, SystemItemId } from "../view/SystemMenu.tsx";
 
 /** What the menu lists now. A game with no room has no players, and nothing to leave. */
 export function systemItems(): readonly SystemItem[] {
-  if (useOnline.getState().room) return ITEMS;
-  return ITEMS.filter((item) => item.id === "settings" || item.id === "credits");
+  if (useOnline.getState().room) return SYSTEM_ITEMS;
+  return SYSTEM_ITEMS.filter((item) => item.id === "settings" || item.id === "credits");
 }
 
 /**
@@ -28,16 +21,12 @@ export function systemItems(): readonly SystemItem[] {
  */
 export const REPORT_INDEX = -1;
 
-/** What the header's bug button is called: its tooltip and its name for screen readers. */
-export const REPORT_LABEL = "Report a bug or give feedback";
-
 /** Opens the report form, from the header's button on any of the menu's screens. */
 export function openReport(): void {
   useUi.getState().setSystem("report");
 }
 
-/** The settings a player can change, in the order the Settings screen lists them. */
-export const SETTINGS = ["gameSpeed"] as const;
+export { SETTINGS } from "./settings.ts";
 
 let openedOver: ClientContext | null = null;
 
@@ -52,7 +41,7 @@ export function clientAtOpen(): ClientContext {
   return openedOver ?? captureClient();
 }
 
-export function runSystemItem(id: SystemItemId): void {
+export function runSystemItem(id: SystemItem["id"]): void {
   if (id === "leave") leaveGame();
   else useUi.getState().setSystem(id);
 }

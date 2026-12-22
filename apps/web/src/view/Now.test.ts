@@ -26,7 +26,7 @@ describe("the now box", () => {
     });
     const endTurn = buttons(html).at(-1);
     expect(endTurn).toContain("End turn");
-    expect(endTurn).toContain('data-primary="true"');
+    expect(endTurn).toContain('data-kind="primary"');
   });
 
   it("offers Hold to the left of End turn until the turn is taken, and says who it passes to", () => {
@@ -39,7 +39,7 @@ describe("the now box", () => {
     const [hold, endTurn, ...rest] = buttons(html);
     expect(rest).toEqual([]);
     expect(hold).toContain("Hold");
-    expect(hold).toContain('data-primary="false"');
+    expect(hold).toContain('data-kind="plain"');
     expect(hold).toContain('<span class="r-key">H</span>');
     expect(endTurn).toContain("End turn");
 
@@ -69,7 +69,7 @@ describe("the now box", () => {
       hint: null,
     });
     expect(buttons(html)).toHaveLength(1);
-    expect(buttons(html)[0]).toContain('data-calling="true"');
+    expect(buttons(html)[0]).toContain('data-attention="true"');
     // Someone who doesn't hold Spider reads the same, with nothing to press.
     const partner = box("turn-nothing-left-not-yours").data;
     expect(partner).toMatchObject({ title: data.title, summary: data.summary, buttons: [] });
@@ -82,7 +82,7 @@ describe("the now box", () => {
       summary: "Spider can still do what costs no action.",
       hint: "To do it, click a card that's lit up.",
     });
-    expect(buttons(html)[0]).toContain('data-calling="false"');
+    expect(buttons(html)[0]).toContain('data-attention="false"');
     const partner = box("turn-free-left-not-yours").data;
     expect(partner).toMatchObject({
       title: data.title,
@@ -105,8 +105,8 @@ describe("a finished test's result", () => {
     expect(data.showing).toBe("result");
     expect(buttons(html)).toHaveLength(1);
     const [done] = buttons(html);
-    expect(done).toContain('data-kind="done"');
-    expect(done).toContain('data-primary="false"');
+    expect(done).toContain('data-name="done"');
+    expect(done).toContain('data-kind="plain"');
     expect(done).toContain("Done");
     expect(done).toContain("Enter");
     expect(done).toContain('data-focused="false"');

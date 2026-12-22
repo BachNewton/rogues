@@ -1,0 +1,232 @@
+/*
+ * The kit (view/kit.tsx): buttons, key hints, panels with their header, body
+ * and footer, rows of actions, and a list's rows. Early in the cascade, so a
+ * part's own stylesheet can place or size a kit piece.
+ */
+
+/* ── Buttons ──────────────────────────────────────────────────────────── */
+
+.r-button {
+  min-height: var(--r-button-h);
+  padding: 0 14px;
+  background: var(--r-panel-bg);
+  border: var(--r-panel-border);
+  border-radius: var(--r-panel-radius);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.r-button:hover {
+  background: var(--r-hover);
+}
+.r-button[data-focused="true"],
+.r-button:focus-visible {
+  outline: 3px solid var(--r-focus);
+  outline-offset: 2px;
+}
+/* The default of its row: filled. */
+.r-button[data-kind="primary"] {
+  min-width: 108px;
+  background: var(--r-focus);
+  color: var(--r-on-focus);
+  border-color: transparent;
+}
+.r-button[data-kind="primary"]:hover {
+  background: var(--r-focus);
+  filter: brightness(1.1);
+}
+.r-button[data-kind="primary"] .r-key {
+  color: inherit;
+  background: none;
+  border: 1px solid currentColor;
+}
+/* A toggle that is on. */
+.r-button[aria-pressed="true"] {
+  background: var(--r-selected);
+  border-color: var(--r-focus);
+}
+/* A button that is only an icon: square, with its name a hover or a focus away. */
+.r-button[data-icon="true"] {
+  min-width: var(--r-button-h);
+  padding: 0 10px;
+}
+.r-button[data-icon="true"] > .r-glyph {
+  width: 22px;
+  height: 22px;
+}
+/* A control that can't be used now stays in its place, dimmed, with its key. */
+.r-button[aria-disabled="true"] {
+  cursor: default;
+  color: var(--r-muted);
+}
+.r-button[aria-disabled="true"]:hover {
+  background: var(--r-panel-bg);
+  filter: none;
+}
+.r-button[aria-disabled="true"][data-kind="primary"] {
+  background: var(--r-hover);
+  color: var(--r-muted);
+}
+/* All that's left to do: it dips once as it becomes so, and its ring stays. */
+.r-button[data-attention="true"] {
+  animation: r-nudge calc(420 * var(--r-ms)) ease-in-out;
+}
+
+/* A key that presses a control, after its words. */
+.r-key {
+  font-size: 0.75em;
+  color: var(--r-muted);
+  border: 1px solid currentColor;
+  padding: 0 4px;
+  border-radius: 3px;
+}
+
+/* ── A row of actions ─────────────────────────────────────────────────── */
+
+/* Right-aligned, the default rightmost; a status line takes the room at the left. */
+.r-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.r-actions-note {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--r-muted);
+}
+
+/* ── Panels ───────────────────────────────────────────────────────────── */
+
+/*
+ * A panel's header and footer never scroll; only its body does, and never
+ * sideways. Its part's stylesheet gives it its place and size; with no height
+ * of its own it is as tall as what it holds.
+ */
+.r-sheet {
+  box-sizing: border-box;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.r-sheet-head {
+  flex: none;
+  min-height: var(--r-button-h);
+  padding: 8px 8px 8px 14px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  border-bottom: var(--r-panel-border);
+}
+.r-sheet-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-family: var(--r-font-heading);
+  font-size: 16px;
+}
+.r-sheet-aside {
+  font-family: var(--r-font);
+  font-size: 13px;
+  font-weight: normal;
+  color: var(--r-muted);
+}
+/* At the header's right: any tools, then the control that leaves it. */
+.r-sheet-tools {
+  flex: none;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.r-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--r-link) transparent;
+}
+.r-sheet-foot {
+  flex: none;
+  padding: 8px;
+  border-top: var(--r-panel-border);
+}
+/* A panel that is only a body and its actions (a notice): no rule between them. */
+.r-sheet:not(:has(> .r-sheet-head)) > .r-sheet-foot {
+  border-top: none;
+  padding-top: 0;
+}
+
+/* ── A list's rows ────────────────────────────────────────────────────── */
+
+.r-option {
+  min-height: var(--r-button-h);
+  padding: 4px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  background: none;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+}
+.r-option:hover {
+  background: var(--r-hover);
+}
+.r-option[data-focused="true"] {
+  background: var(--r-selected);
+  outline: 2px solid var(--r-focus);
+  outline-offset: -2px;
+}
+.r-option:focus-visible {
+  outline: 3px solid var(--r-focus);
+  outline-offset: -3px;
+}
+.r-option[data-selected="true"] {
+  background: var(--r-selected);
+}
+.r-option-main {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.r-option-side {
+  font-size: 12px;
+  color: var(--r-muted);
+  white-space: nowrap;
+}
+/* A toggle's box, ticked while it's on. */
+.r-option-check {
+  flex: none;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border: var(--r-panel-border);
+  border-radius: 4px;
+  font-size: 14px;
+}
+.r-option-check[data-on="true"] {
+  border-color: var(--r-focus);
+  background: var(--r-focus);
+  color: var(--r-on-focus);
+}
+/* A notice in a list, such as the list of games' "Loading games…". */
+.r-menu-empty {
+  padding: 10px 12px;
+  color: var(--r-muted);
+}

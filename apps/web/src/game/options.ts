@@ -3,7 +3,7 @@
  * offered where the player looks: a location's menu, a card's menu, or the
  * general turn controls.
  */
-import type { CellId, GameState, Option, Prompt, Uid } from "@rogues/engine";
+import type { CellId, GameState, Option, Prompt, RogueId, Uid } from "@rogues/engine";
 
 /** Options about a map cell: moving there, picking its locks, attacking an enemy there, hiding or a location action while standing there. */
 export function cellOptions(state: GameState, prompt: Prompt | null, cell: CellId): Option[] {
@@ -19,10 +19,20 @@ export function cellOptions(state: GameState, prompt: Prompt | null, cell: CellI
   });
 }
 
-/** Options about one card: playing or scrapping it from hand, or using it in play. */
+/**
+ * Options about one card: playing it from hand, or using it in play.
+ * Scrapping it is dropping it on the discard pile (`scrapOption`), not one of
+ * its uses.
+ */
 export function cardOptions(prompt: Prompt | null, uid: Uid): Option[] {
   if (prompt?.kind !== "action") return [];
-  return prompt.options.filter((o) => o.card === uid);
+  return prompt.options.filter((o) => o.card === uid && o.kind !== "scrap");
+}
+
+/** The option to scrap this card from hand for gear, when the engine offers it now. */
+export function scrapOption(prompt: Prompt | null, uid: Uid): Option | null {
+  if (prompt?.kind !== "action") return null;
+  return prompt.options.find((o) => o.kind === "scrap" && o.card === uid) ?? null;
 }
 
 /** Turn controls not tied to a location or card. */
@@ -31,6 +41,11 @@ export function generalOptions(prompt: Prompt | null): Option[] {
   return prompt.options.filter(
     (o) => o.kind === "draw" || o.kind === "hold" || o.kind === "endTurn",
   );
+}
+
+/** The option to draw a card, when the engine offers it to this rogue now. */
+export function drawOption(prompt: Prompt | null, rogue: RogueId | undefined): Option | null {
+  return generalOptions(prompt).find((o) => o.kind === "draw" && o.player === rogue) ?? null;
 }
 
 /** Cells that have something to do right now. */

@@ -19,57 +19,34 @@
 .r-log > * {
   pointer-events: auto;
 }
-/* The one control: it opens the panel under it, and closes it again. */
+/* The one control: it opens the panel under it, and closes it again. Smaller than a button, like the HUD's own marks. */
 .r-log-button {
   flex: none;
+  min-height: 36px;
   height: 36px;
-  min-width: 36px;
-  box-sizing: border-box;
-  margin: 0;
   padding: 0 8px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   gap: 6px;
-  cursor: pointer;
   font-size: 18px;
   color: var(--r-muted);
+}
+.r-log-button[data-icon="true"] > .r-glyph {
+  width: 1em;
+  height: 1em;
 }
 .r-log-button:hover,
 .r-log-button[aria-expanded="true"] {
   color: var(--r-fg);
 }
-.r-log-button:focus-visible {
-  outline: 3px solid var(--r-focus);
-  outline-offset: 2px;
-}
 .r-log-button > .r-key {
   font-size: 11px;
 }
-/* The panel slides in from the edge. Its heading never scrolls; the rounds do, and never sideways. */
+/* The panel slides in from the edge. */
 .r-log-panel {
   flex: 1 1 0;
-  min-height: 0;
   align-self: stretch;
-  box-sizing: border-box;
-  padding: 10px 0 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  overflow: hidden;
   font-size: 12px;
   line-height: 16px;
   animation: r-log-in calc(180 * var(--r-ms)) ease-out;
-}
-.r-log-title {
-  flex: none;
-  margin: 0;
-  padding: 0 12px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--r-muted);
 }
 .r-log-line {
   display: flex;
@@ -83,14 +60,7 @@
   color: var(--r-muted);
 }
 .r-log-scroll {
-  flex: 1 1 0;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--r-link) transparent;
   padding-bottom: 8px;
-  border-top: var(--r-panel-border);
 }
 /* A round's heading stays in view while its lines pass under it. */
 .r-log-round-title {

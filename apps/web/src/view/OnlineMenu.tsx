@@ -1,13 +1,8 @@
-/** The screens about a game's room: the list of games to join, and who plays which rogue in this one. */
-import { getRogueDef, type RogueId } from "@rogues/engine";
+/** The screens about a game's room: the list of games to join, and who plays which rogue in this one. Pure views. */
+import { getRogueDef, type RogueId, type RogueState } from "@rogues/engine";
 import type { Player, RoomSummary } from "@rogues/server/protocol";
-import { useCallback, useEffect, useState } from "react";
-import { useGame } from "../game/store.ts";
-import { listRooms } from "../net/api.ts";
-import { announceName, holdSeats, setName, useOnline } from "../net/online.ts";
-import { joinGame } from "../ui/rooms.ts";
-import { Glyph } from "./Glyph.tsx";
-import { RogueName, rogueBadge } from "./RogueBadge.tsx";
+import { Button, MenuItem } from "./kit.tsx";
+import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 
 function rogueName(defId: string): string {
   try {
@@ -55,57 +50,105 @@ export function ago(then: number, now: number): string {
   return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
-/** The games anyone can join: unfinished ones, those someone is in first, then those played recently. */
-export function JoinList() {
-  const [rooms, setRooms] = useState<RoomSummary[] | null>(null);
-  const [updated, setUpdated] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  // Refresh empties the list while it loads, so each press visibly does something.
-  const refresh = useCallback(() => {
-    setError(null);
-    setRooms(null);
-    listRooms().then(
-      (list) => {
-        setRooms(list);
-        setUpdated(Date.now());
-      },
-      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
-    );
-  }, []);
-  useEffect(refresh, [refresh]);
-  const now = Date.now();
+/** The list of games as it stands: loading (null), or the games, with when it was updated; or why it failed. */
+export interface JoinListData {
+  rooms: RoomSummary[] | null;
+  updated: number | null;
+  error: string | null;
+  /** The time "5 min ago" counts back from. */
+  now: number;
+}
+
+/** The games anyone can join. A pure view; its footer is `JoinListActions` and `joinListNote`. */
+export function JoinListView({
+  list,
+  onJoin,
+}: {
+  list: JoinListData;
+  onJoin?: (code: string) => void;
+}) {
+  const { rooms, error, now } = list;
   return (
-    <div className="r-system-split" data-native-keys>
-      <div className="r-system-scroll r-online-list">
-        {error && <span className="r-menu-empty r-report-warning">{error}</span>}
-        {rooms === null && !error && <span className="r-menu-empty">Loading games…</span>}
-        {rooms?.length === 0 && <span className="r-menu-empty">No games to join right now.</span>}
-        {rooms?.map((room) => (
-          <button
-            key={room.code}
-            type="button"
-            className="r-option r-online-room"
-            onClick={() => joinGame(room.code)}
-          >
-            <span>
-              <span className="r-online-code">{room.code}</span> {team(room.rogues)}
-            </span>
-            <span className="r-online-detail">
-              Round {room.round} · {ago(room.lastPlayed, now)} · {whoIsIn(room)}
-            </span>
-          </button>
-        ))}
-      </div>
-      <div className="r-system-foot r-field">
-        <button type="button" className="r-button" onClick={refresh}>
-          Refresh
-        </button>
-        {rooms && updated !== null && (
-          <span className="r-muted">Updated {new Date(updated).toLocaleTimeString()}</span>
-        )}
-      </div>
+    <div className="r-online-list" data-native-keys>
+      {error && <span className="r-menu-empty r-report-warning">{error}</span>}
+      {rooms === null && !error && <span className="r-menu-empty">Loading games…</span>}
+      {rooms?.length === 0 && <span className="r-menu-empty">No games to join right now.</span>}
+      {rooms?.map((room) => (
+        <MenuItem key={room.code} className="r-online-room" onPress={() => onJoin?.(room.code)}>
+          <span>
+            <span className="r-online-code">{room.code}</span> {team(room.rogues)}
+          </span>
+          <span className="r-online-detail">
+            Round {room.round} · {ago(room.lastPlayed, now)} · {whoIsIn(room)}
+          </span>
+        </MenuItem>
+      ))}
     </div>
   );
+}
+
+/** When the list was last loaded, at its footer's left; null while it loads. */
+export function joinListNote({ rooms, updated }: JoinListData): string | null {
+  return rooms && updated !== null ? `Updated ${new Date(updated).toLocaleTimeString()}` : null;
+}
+
+/** Refresh: empties the list while it reloads, so a press always visibly does something. */
+export function JoinListActions({ onRefresh }: { onRefresh?: (() => void) | undefined }) {
+  return <Button onPress={onRefresh}>Refresh</Button>;
+}
+
+/** Who plays which rogue in this room, as the Players and seats screen shows it. */
+export interface PlayersData {
+  room: string | null;
+  connection: "online" | "connecting" | "offline";
+  /** The player's own name, as typed. */
+  name: string;
+  /** A toggle per rogue: whether this player holds it, and everyone who does ("You, Sarah", "No player"). */
+  seats: { id: RogueId; badge: RogueBadge; name: string; mine: boolean; who: string }[];
+  /** Everyone else watching or still choosing: "Sarah spectating, Tom choosing a seat"; null for nobody. */
+  watching: string | null;
+  /** The player has chosen to hold no rogue. */
+  spectating: boolean;
+  /** The player holds every rogue already. */
+  holdsAll: boolean;
+}
+
+export function playersData(
+  rogues: readonly RogueState[],
+  online: {
+    room: string | null;
+    connection: PlayersData["connection"];
+    name: string;
+    seats: readonly string[];
+    chosen: boolean;
+    players: readonly Player[];
+    me: string | null;
+  },
+): PlayersData {
+  const others = online.players.filter((p) => p.id !== online.me);
+  const watching = others.filter((p) => p.seats.length === 0);
+  return {
+    room: online.room,
+    connection: online.connection,
+    name: online.name,
+    seats: rogues.map((r) => {
+      const mine = online.seats.includes(r.id);
+      const holders = [
+        ...(mine ? ["You"] : []),
+        ...others.filter((p) => p.seats.includes(r.id)).map(playerName),
+      ];
+      return {
+        id: r.id,
+        badge: rogueBadge(r),
+        name: rogueName(r.defId),
+        mine,
+        who: holders.length > 0 ? holders.join(", ") : "No player",
+      };
+    }),
+    watching: watching.length > 0 ? watching.map(seatedAs).join(", ") : null,
+    spectating: online.chosen && online.seats.length === 0,
+    holdsAll: online.seats.length === rogues.length,
+  };
 }
 
 /**
@@ -113,41 +156,32 @@ export function JoinList() {
  * the seat or lets it go. A player may hold several, or none and watch. Seats
  * are shared, so taking one takes it from nobody: each rogue lists everyone who
  * holds them, and a player who wants to leave a rogue to someone else lets go
- * of it here.
+ * of it here. A pure view.
  */
-export function Players() {
-  const rogues = useGame((s) => s.state.rogues);
-  const room = useOnline((s) => s.room);
-  const connection = useOnline((s) => s.connection);
-  const name = useOnline((s) => s.name);
-  const seats = useOnline((s) => s.seats);
-  const chosen = useOnline((s) => s.chosen);
-  const players = useOnline((s) => s.players);
-  const me = useOnline((s) => s.me);
-  const [copied, setCopied] = useState(false);
-  // The room hears a new name when the field is left, or the screen is.
-  useEffect(() => announceName, []);
-  const others = players.filter((p) => p.id !== me);
-  const watching = others.filter((p) => p.seats.length === 0);
-  const all = rogues.map((r) => r.id);
-  const toggle = (id: RogueId) =>
-    holdSeats(seats.includes(id) ? seats.filter((s) => s !== id) : [...seats, id]);
+export function PlayersView({
+  players,
+  copied,
+  onCopy,
+  onName,
+  onNameDone,
+  onToggle,
+}: {
+  players: PlayersData;
+  /** The invite link was just copied. */
+  copied: boolean;
+  onCopy?: () => void;
+  onName?: (name: string) => void;
+  onNameDone?: () => void;
+  onToggle?: (rogue: RogueId) => void;
+}) {
   return (
-    <div className="r-system-split" data-native-keys>
+    <div data-native-keys>
       <div className="r-system-form">
-        <span className="r-field r-seat-room">
+        <span className="r-seat-room">
           <span>
-            Room <span className="r-online-code">{room}</span>
+            Room <span className="r-online-code">{players.room}</span>
           </span>
-          <button
-            type="button"
-            className="r-button"
-            onClick={() => {
-              void navigator.clipboard?.writeText(location.href).then(() => setCopied(true));
-            }}
-          >
-            {copied ? "Link copied" : "Copy invite link"}
-          </button>
+          <Button onPress={onCopy}>{copied ? "Link copied" : "Copy invite link"}</Button>
         </span>
         <label className="r-system-label" htmlFor="player-name">
           Your name
@@ -155,72 +189,57 @@ export function Players() {
         <input
           id="player-name"
           className="r-input"
-          value={name}
+          value={players.name}
           maxLength={24}
           autoComplete="nickname"
-          onChange={(e) => setName(e.target.value)}
-          onBlur={announceName}
+          onChange={(e) => onName?.(e.target.value)}
+          onBlur={() => onNameDone?.()}
         />
       </div>
-      {connection === "offline" ? (
+      {players.connection === "offline" ? (
         <span className="r-menu-empty r-report-warning">The game can't be reached.</span>
-      ) : connection === "connecting" ? (
+      ) : players.connection === "connecting" ? (
         <span className="r-menu-empty">Joining…</span>
       ) : (
-        <>
-          <div className="r-system-scroll r-online-list">
-            {rogues.map((r) => {
-              const mine = seats.includes(r.id);
-              const holders = [
-                ...(mine ? ["You"] : []),
-                ...others.filter((p) => p.seats.includes(r.id)).map(playerName),
-              ];
-              const who = holders.length > 0 ? holders.join(", ") : "No player";
-              return (
-                <button
-                  key={r.id}
-                  type="button"
-                  role="switch"
-                  className="r-option r-seat"
-                  aria-checked={mine}
-                  aria-label={`${rogueName(r.defId)}: ${who}`}
-                  data-selected={mine}
-                  onClick={() => toggle(r.id)}
-                >
-                  <span className="r-seat-who">
-                    <span className="r-seat-check" data-on={mine}>
-                      {mine && <Glyph name="success" />}
-                    </span>
-                    <RogueName who={rogueBadge(r)} />
-                  </span>
-                  <span className="r-option-side">{who}</span>
-                </button>
-              );
-            })}
-            {watching.length > 0 && (
-              <span className="r-menu-empty">{watching.map(seatedAs).join(", ")}</span>
-            )}
-          </div>
-          <div className="r-system-foot r-field r-seat-foot">
-            <button
-              type="button"
-              className="r-button"
-              aria-pressed={chosen && seats.length === 0}
-              onClick={() => holdSeats([])}
+        <div className="r-online-list">
+          {players.seats.map((r) => (
+            <MenuItem
+              key={r.id}
+              checked={r.mine}
+              selected={r.mine}
+              label={`${r.name}: ${r.who}`}
+              detail={r.who}
+              onPress={() => onToggle?.(r.id)}
             >
-              Spectate
-            </button>
-            <button
-              type="button"
-              className="r-button"
-              aria-disabled={seats.length === all.length}
-              onClick={() => holdSeats(all)}
-            >
-              Hold all
-            </button>
-          </div>
-        </>
+              <RogueName who={r.badge} />
+            </MenuItem>
+          ))}
+          {players.watching && <span className="r-menu-empty">{players.watching}</span>}
+        </div>
       )}
     </div>
+  );
+}
+
+/** Spectate and Hold all, once the room is reached; neither is a default. */
+export function PlayersActions({
+  players,
+  onSpectate,
+  onHoldAll,
+}: {
+  players: PlayersData;
+  onSpectate?: (() => void) | undefined;
+  onHoldAll?: (() => void) | undefined;
+}) {
+  if (players.connection !== "online") return null;
+  return (
+    <>
+      <Button pressed={players.spectating} onPress={onSpectate}>
+        Spectate
+      </Button>
+      <Button disabled={players.holdsAll} onPress={onHoldAll}>
+        Hold all
+      </Button>
+    </>
   );
 }

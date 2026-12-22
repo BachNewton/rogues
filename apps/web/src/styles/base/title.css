@@ -88,11 +88,10 @@
 .r-title-panel {
   width: min(460px, calc(100vw - 64px));
   max-height: max(240px, calc(100vh - 360px));
-  overflow: hidden;
-  padding: 4px 0 8px;
-  display: flex;
-  flex-direction: column;
   font-size: 14px;
+}
+.r-title-panel > .r-sheet-body {
+  padding: 6px 0 8px;
 }
 /* Beside the team or the list of games the brand steps back: smaller, and its line goes. */
 .r-title:not([data-view="menu"]) .r-title-centre {
@@ -112,27 +111,16 @@
 
 /*
  * Choosing the team: a tile per rogue, side by side (two by two in a narrower
- * window, one above another on a phone), then Start at the bottom right. Its header and footer never
- * scroll; the tiles do, when the window is too short for them.
+ * window, one above another on a phone), then Start at the bottom right. The
+ * tiles scroll when the window is too short for them.
  */
 .r-team {
-  box-sizing: border-box;
   width: min(1040px, calc(100vw - 64px));
   max-height: max(320px, calc(100vh - 360px));
-  overflow: hidden;
-  padding: 12px 0;
-  display: flex;
-  flex-direction: column;
   font-size: 14px;
 }
 .r-team-rogues {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--r-link) transparent;
-  padding: 6px 12px;
+  padding: 12px;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
@@ -243,20 +231,6 @@
 .r-team-ability {
   font-size: 13px;
   line-height: 1.4;
-}
-.r-team-foot {
-  flex: none;
-  margin-top: 6px;
-  padding: 10px 12px 0;
-  border-top: var(--r-panel-border);
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-}
-.r-team-start {
-  min-width: 120px;
-  justify-content: center;
 }
 /* Who made the game, as a colophon: each role in small capitals over the name, a rule between. */
 .r-title-credits {

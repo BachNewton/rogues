@@ -156,7 +156,7 @@ export function MapView() {
   // Whether the camera has been placed: until then there is no map layer to show.
   const placed = useUi((s) => s.camera !== null);
   const viewport = useUi((s) => s.viewport);
-  const dropping = useUi((s) => s.dragging?.zone === "play");
+  const dropping = useUi((s) => s.dragging?.zones.includes("play") ?? false);
   const ref = useRef<HTMLDivElement>(null);
   // The rogue's or enemy's token under the pointer, and where it is on screen.
   const [peek, setPeek] = useState<Peek | null>(null);

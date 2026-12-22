@@ -129,7 +129,7 @@
   .r-row .r-face-type {
     display: none;
   }
-  .r-menu[data-kind="card"] {
+  .r-card-menu {
     bottom: 8px;
     /* biome-ignore lint/complexity/noImportantStyles: overrides the menu's inline height */
     max-height: calc(100vh - 16px) !important;

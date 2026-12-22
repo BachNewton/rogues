@@ -4,6 +4,7 @@ import {
   bandRing,
   cardMenuOptions,
   directOption,
+  dropZonesFor,
   panelEntries,
   sameCursor,
   sheetOption,
@@ -25,13 +26,35 @@ function start() {
 const BOTH = ["spider", "lydia"];
 
 describe("acting on cards", () => {
-  it("plays a ready card on click, and leaves its menu to the rest", () => {
+  it("plays a ready card on click, and leaves its menu nothing more to offer", () => {
     const game = start();
     const uid = game.state.rogues[0]?.hand.find(
       (u) => game.state.cards[u]?.defId === "lockpicks",
     ) as number;
     expect(directOption(game.state, uid)?.id).toBe(`play:${uid}`);
-    expect(cardMenuOptions(game.state, uid).map((o) => o.kind)).toEqual(["scrap"]);
+    expect(cardMenuOptions(game.state, uid)).toEqual([]);
+  });
+});
+
+describe("dragging a card", () => {
+  const card = (game: Game, rogue: number, defId: string) =>
+    game.state.rogues[rogue]?.hand.find((u) => game.state.cards[u]?.defId === defId) as number;
+
+  it("takes a ready item into play, or onto the discard pile to scrap it", () => {
+    const game = start();
+    expect(dropZonesFor(game.state, card(game, 0, "lockpicks"))).toEqual(["table", "discard"]);
+  });
+
+  it("can still scrap a card that can't be played", () => {
+    const game = start();
+    game.debug({ op: "setGear", rogue: "spider", value: 0 });
+    expect(dropZonesFor(game.state, card(game, 0, "lockpicks"))).toEqual(["discard"]);
+  });
+
+  it("has nowhere to take a card off its rogue's turn", () => {
+    const game = start();
+    const uid = game.state.rogues[1]?.hand[0] as number;
+    expect(dropZonesFor(game.state, uid)).toEqual([]);
   });
 });
 
