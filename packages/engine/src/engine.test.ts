@@ -505,6 +505,18 @@ describe("rogue abilities", () => {
 });
 
 describe("Smash in the Door", () => {
+  it("doesn't say where, and reaches the locations picking a lock does", () => {
+    const game = newGame();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "smash-in-the-door" });
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "A2" });
+    game.debug({ op: "setLocks", cell: "B2", locks: 3 });
+    const smash = inHand(game, "spider", "smash-in-the-door");
+    expect(playerDefOf(game.state, smash).text).toBe("Action. Remove two locks.");
+    const picks = optionIds(game, "spider").filter((id) => id.startsWith("pickLock:"));
+    game.choose("spider", `play:${smash}`);
+    expect(optionIds(game)).toEqual(picks.map((id) => id.replace("pickLock:", "choice:")));
+  });
+
   it("removes two locks from your own location", () => {
     const game = newGame();
     game.debug({ op: "giveCard", rogue: "spider", defId: "smash-in-the-door" });

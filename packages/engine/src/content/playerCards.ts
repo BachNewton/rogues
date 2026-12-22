@@ -343,7 +343,7 @@ const BRUTE: PlayerCardDef[] = [
     cardClass: "brute",
     cost: 4,
     uses: null,
-    text: "Action. Remove two locks from your location or an adjacent location.",
+    text: "Action. Remove two locks.",
     action: {
       canPlay: (ctx) => nearbyLockedCells(ctx.state, ctx.rogue).length > 0,
       whyNot: (ctx) => ({

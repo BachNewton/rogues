@@ -115,8 +115,8 @@ theirs.
 ## Actions
 
 Each costs one of the turn's four actions, unless something says otherwise
-(Sprained Ankle makes Move cost 2, and Lydia's ability makes one free). You can't take an action you don't have enough actions
-left to pay for.
+(Sprained Ankle makes Move cost 2, and Lydia's ability makes one free). You can't
+take an action you don't have enough actions left to pay for.
 
 | Action | Effect |
 |---|---|
@@ -131,6 +131,9 @@ left to pay for.
 | **Scrap** | Discard a card from hand to gain 2 gear. |
 
 Location cards can also grant actions ("As an action, …").
+
+A card that picks or removes locks, without saying where, reaches the same
+locations as picking a lock: yours or an adjacent one.
 
 ## Card timing
 

@@ -141,7 +141,7 @@ export function canMove(state: GameState, rogue: RogueState, to: CellId): boolea
   return keptBy(state, { rogue }) === null;
 }
 
-/** Cells with locks next to or at the rogue: where cards can remove locks. */
+/** Cells with locks next to or at the rogue: where picking a lock reaches, and so any card that picks or removes locks without saying where. */
 export function nearbyLockedCells(state: GameState, rogue: RogueState): CellId[] {
   if (!rogue.location) return [];
   const here = rogue.location;

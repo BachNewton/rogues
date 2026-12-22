@@ -45,7 +45,7 @@ Skillful ×2, Good Luck Charm ×1 and First Aid ×1 (the print run holds both se
 
 | Card | Type | Cost | Uses | ×N | Text |
 |---|---|---|---|---|---|
-| Smash in the Door | Event — Scheme | 4 | — | 2 | **Action.** Remove two locks from your location or an adjacent location. |
+| Smash in the Door | Event — Scheme | 4 | — | 2 | **Action.** Remove two locks. |
 | Chokehold | Event — Talent | 2 | — | 2 | **Action.** Attack an enemy with +2 Might and deal +1 damage if you succeed. If this attack defeats the enemy, you can choose not to count as killing them for purposes of scenario objectives. |
 | Brute Force | Event — Talent | 1 | — | 2 | **Fast.** Play when you attack an enemy. You get +1 Might to this attack and deal +1 damage if it succeeds. |
 | Crowbar | Item — Tool | 3 | — | 2 | As an action, exhaust Crowbar: Pick a lock, adding your Might value to the attempt. |

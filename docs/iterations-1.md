@@ -115,7 +115,9 @@ a lock already reaches your location or an adjacent one.
 an adjacent location"*, and targets the same locations as picking a lock (the
 wording matches the Pick lock rule and is for the designer to confirm). Open
 question added for the designer: smashing isn't picking a lock, so Smash in the
-Door can be played while Varick pins you.
+Door can be played while Varick pins you. Since then, the designer has made that
+reach the default for any card that picks or removes locks without saying where,
+so the card reads *"Action. Remove two locks."*
 
 ### 5. Grasping Shadows should resolve at the end of the player phase, not the end of the round
 
