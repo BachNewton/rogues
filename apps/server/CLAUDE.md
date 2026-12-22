@@ -1,0 +1,16 @@
+# Rooms
+
+The Worker and the Durable Objects for the rooms games are played in, deployed
+with the client from `apps/web/wrangler.jsonc`. How it works is in "Online
+play" in [docs/tech-stack.md](../../docs/tech-stack.md); the client's side of
+these rules is in [apps/web/CLAUDE.md](../web/CLAUDE.md).
+
+- **The room orders commands and never runs the engine.** It keeps a game's
+  setup and its command log and relays each command to every connection; every
+  client runs the engine on that log. Whether a command is legal is for the
+  clients' engines.
+- **The room never decides who holds what.** Seats are shared and permissive:
+  it passes on who sits where and takes whichever command arrives first, from
+  anyone.
+- **The room never waits**: not for a player's acknowledgment, not on a timer,
+  and it sends no heartbeat.
