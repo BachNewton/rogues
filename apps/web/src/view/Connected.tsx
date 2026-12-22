@@ -28,7 +28,7 @@ import { startTeam, teamChoices, toggleTeamRogue } from "../ui/team.ts";
 import { DebugPanelView } from "./DebugPanel.tsx";
 import { DetailsLayer } from "./Details.tsx";
 import { GameOverView, gameOverData } from "./GameOver.tsx";
-import { type Area, CELL_W, cellPos, toScreen } from "./geometry.ts";
+import { CELL_W, cellPos, toScreen } from "./geometry.ts";
 import { ContextMenuView, contextMenuData } from "./Menus.tsx";
 import { RoomNoticeView } from "./OnlineBanner.tsx";
 import {
@@ -40,6 +40,7 @@ import {
   PlayersView,
   playersData,
 } from "./OnlineMenu.tsx";
+import { placeAboveBand, placeBeside } from "./placing.ts";
 import { ReportBannerView } from "./ReportBanner.tsx";
 import {
   CreditsView,
@@ -267,30 +268,6 @@ export function ReportBanner() {
   );
 }
 
-/** A menu's width, as `.r-menu` sets it in the stylesheets. */
-const MENU_W = 424;
-/** A card's menu: the card large, the gap, and the menu beside it, as `.r-card-menu` sets them. */
-const CARD_MENU_W = 190 + 16 + MENU_W;
-/** The least height a room's menu is given before it gives up keeping clear of the band. */
-const MENU_MIN_H = 220;
-
-/**
- * A room's menu: beside the room, on whichever side the map's free area has
- * room, and inside that area, so it covers neither the "now" box nor the
- * band. A menu taller than the room left for it scrolls.
- */
-function place(room: { left: number; right: number; top: number }, free: Area) {
-  const right = free.x + free.width;
-  const bottom = free.y + free.height;
-  const beside = room.right + 12 + MENU_W <= right - 8 ? room.right + 12 : room.left - 12 - MENU_W;
-  const top = Math.max(free.y + 8, Math.min(room.top - 10, bottom - MENU_MIN_H));
-  return {
-    left: Math.max(free.x + 8, Math.min(beside, right - MENU_W - 8)),
-    top,
-    maxHeight: Math.max(MENU_MIN_H, bottom - top - 8),
-  };
-}
-
 /** A room's menu beside its room, or a card's above the band, in the map's free area. */
 export function ContextMenu() {
   const scene = useScene();
@@ -300,31 +277,20 @@ export function ContextMenu() {
   if (!camera || !menu || menu.kind === "rogue") return null;
   const data = contextMenuData(scene);
   if (!data) return null;
-  const free = freeArea(viewport);
-  let style: React.CSSProperties;
-  if (menu.kind === "cell") {
+  const area = freeArea(viewport);
+  // Called with the menu's width once it is drawn; it is placed before it is seen.
+  const place = (width: number) => {
+    if (menu.kind === "card") return placeAboveBand(width, area);
     const p = cellPos(menu.cell);
-    const corner = toScreen(camera, viewport, p);
-    style = place(
-      {
-        left: corner.x,
-        right: toScreen(camera, viewport, { x: p.x + CELL_W, y: p.y }).x,
-        top: corner.y,
-      },
-      free,
-    );
-  } else {
-    // Above the band, in the middle of the map's free area.
-    style = {
-      left: Math.max(8, free.x + free.width / 2 - CARD_MENU_W / 2),
-      maxHeight: Math.max(MENU_MIN_H, free.height - 16),
-    };
-  }
+    const { x: left, y: top } = toScreen(camera, viewport, p);
+    const { x: right } = toScreen(camera, viewport, { x: p.x + CELL_W, y: p.y });
+    return placeBeside({ left, right, top }, width, area);
+  };
   return (
     <ContextMenuView
       menu={data}
       focused={scene.ui.cursorVisible ? scene.ui.menuIndex : null}
-      style={style}
+      place={place}
       onChoose={(option) => {
         useUi.getState().closeMenu();
         useGame.getState().choose(option);

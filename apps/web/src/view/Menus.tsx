@@ -4,7 +4,7 @@
  * (`ContextMenuView`), drawn from a scene by `contextMenuData`.
  */
 import { type CellId, cantMoveTo, type Option } from "@rogues/engine";
-import type { CSSProperties } from "react";
+import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 import { reasonLine, stateOfCard } from "../game/cardStatus.ts";
 import { cardDef, counted } from "../game/describe.ts";
 import { optionSide } from "../game/odds.ts";
@@ -140,19 +140,24 @@ export function contextMenuData(scene: Scene): ContextMenuData | null {
 export function ContextMenuView({
   menu,
   focused,
-  style,
+  place,
   onChoose,
   onHover,
 }: {
   menu: ContextMenuData;
   /** The option the keyboard or gamepad cursor is on; null when hidden. */
   focused: number | null;
-  /** Where it sits on screen, in the live game. */
-  style?: CSSProperties;
+  /** Where it sits on screen, in the live game, for the width it turns out to be. */
+  place?: (width: number) => CSSProperties;
   onChoose?: (option: Option) => void;
   /** The pointer came onto an option, or left it (null). */
   onHover?: (on: { index: number; option: Option } | null) => void;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState<number | null>(null);
+  // Measured on every render, before it is seen: its width is the stylesheet's.
+  useLayoutEffect(() => setWidth(ref.current?.offsetWidth ?? null));
+  const style = place && (width === null ? { visibility: "hidden" as const } : place(width));
   const rows = menu.options.map((row, i) => (
     <OptionRow
       key={row.option.id}
@@ -165,7 +170,7 @@ export function ContextMenuView({
   if (menu.kind === "card") {
     // The card stands on its own, large, with its menu beside it: never a card inside a panel.
     return (
-      <div className="r-card-menu" style={style}>
+      <div ref={ref} className="r-card-menu" style={style}>
         <CardFace defId={menu.defId} size="large" />
         <div className="r-menu r-panel" data-kind="card" role="menu" aria-label={menu.name}>
           {menu.reason && (
@@ -179,7 +184,7 @@ export function ContextMenuView({
     );
   }
   return (
-    <div className="r-menu r-panel" style={style} role="menu" aria-label={menu.room.name}>
+    <div ref={ref} className="r-menu r-panel" style={style} role="menu" aria-label={menu.room.name}>
       <RoomCardView room={menu.room} />
       {rows}
     </div>

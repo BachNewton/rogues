@@ -19,8 +19,9 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { canView } from "../game/describe.ts";
 import { freeArea } from "../ui/freeArea.ts";
 import { Glyph } from "./Glyph.tsx";
-import { type Bounds, hangWithin } from "./geometry.ts";
+import type { Bounds } from "./geometry.ts";
 import { MenuItem } from "./kit.tsx";
+import { hangWithin } from "./placing.ts";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene, SceneUi } from "./scene.ts";
 

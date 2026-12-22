@@ -8,7 +8,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type Box, placeDetails } from "./kit.tsx";
 
 const SRC = join(import.meta.dirname, "..");
 
@@ -61,7 +60,7 @@ describe("the kit", () => {
       if (file === "view/kit.tsx") continue;
       const code = readFileSync(join(SRC, file), "utf8");
       for (const match of code.matchAll(/<button\b/g)) {
-        // Its class is among its first attributes, and the first names what it is: "r-card r-ability" is a card.
+        // Its class is among its first attributes, and the first names what it is.
         const name =
           /className="([^" ]*)/.exec(code.slice(match.index, match.index + 300))?.[1] ?? "";
         if (!(name in OWN_BUTTONS)) found.push(`${file}: <button className="${name}">`);
@@ -139,52 +138,5 @@ describe("the details card", () => {
       }
     }
     expect(found, "Use data-details: the one details card shows it").toEqual([]);
-  });
-});
-
-describe("placeDetails", () => {
-  // A 1280 × 720 window: the strip's foot at 80, the "now" column from 880, the band from 545.
-  const within = { x: 0, y: 80, width: 880, height: 465 };
-  const card = { width: 190, height: 300 };
-  const box = (left: number, top: number, w: number, h: number): Box => ({
-    left,
-    top,
-    right: left + w,
-    bottom: top + h,
-  });
-  const inside = (p: { left: number; top: number }) =>
-    p.left >= within.x &&
-    p.top >= within.y &&
-    p.left + card.width <= within.x + within.width &&
-    p.top + card.height <= within.y + within.height;
-
-  it("puts a card in the band's above it, inside the free area", () => {
-    const p = placeDetails(box(400, 570, 96, 130), card, within);
-    expect(inside(p)).toBe(true);
-    expect(p.top + card.height).toBeLessThanOrEqual(545);
-    expect(p.left + card.width / 2).toBeCloseTo(448, 0);
-  });
-
-  it("puts a frame's under the strip, and the now box's card's left of the column", () => {
-    const frame = placeDetails(box(560, 10, 170, 56), card, within);
-    expect(frame.top).toBeGreaterThanOrEqual(80);
-    const stage = placeDetails(box(893, 233, 84, 117), card, within);
-    expect(stage.left + card.width).toBeLessThanOrEqual(880);
-    expect(inside(stage)).toBe(true);
-  });
-
-  it("puts a room's thing beside it, and never over what the game asks to click", () => {
-    const room = box(300, 200, 306, 230);
-    expect(placeDetails(room, card, within).left).toBeGreaterThanOrEqual(room.right);
-    const target = box(80, 230, 200, 150);
-    const p = placeDetails(box(330, 570, 96, 130), card, within, [target]);
-    const placed = box(p.left, p.top, card.width, card.height);
-    const overlaps =
-      placed.left < target.right &&
-      placed.right > target.left &&
-      placed.top < target.bottom &&
-      placed.bottom > target.top;
-    expect(overlaps).toBe(false);
-    expect(inside(p)).toBe(true);
   });
 });
