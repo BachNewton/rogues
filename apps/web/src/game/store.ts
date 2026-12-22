@@ -40,8 +40,9 @@ import { sameCommand } from "../net/sync.ts";
 import { scaled } from "../ui/settings.ts";
 import { mayBackOut } from "./held.ts";
 import type { LastResult } from "./lastResult.ts";
-import { type Plan, plan, planBack, planMs } from "./motions.ts";
+import { leadMs, type Plan, plan, planBack, planMs } from "./motions.ts";
 import { offeredTo } from "./options.ts";
+import { phaseNow } from "./round.ts";
 import { playback, type StepShown, stepHolds, stepIsFor, stepTime } from "./steps.ts";
 
 export interface GameStore {
@@ -229,7 +230,12 @@ function present(): void {
   const moves = head.back
     ? planBack(head.back)
     : follows
-      ? plan(events, head.state, { was: held, now: next.held })
+      ? plan(
+          events,
+          head.state,
+          { was: held, now: next.held },
+          { was: phaseNow(was), now: phaseNow(head.state) },
+        )
       : null;
   const transition = moves && { n: ++transitions, plan: moves };
   const motion = planMs(transition?.plan ?? null);
@@ -241,9 +247,11 @@ function present(): void {
     lastResult: head.lastResult,
     error: null,
   });
-  // A step that passes stays for its motion, then its own time.
-  if (head.step && !head.step.hold)
-    timer = setTimeout(() => useGame.getState().advance(), scaled(head.step.ms + motion));
+  // A step that passes stays for its motion, then its own time, which already runs as the round goes to its phase.
+  if (head.step && !head.step.hold) {
+    const ms = head.step.ms + motion - leadMs(transition?.plan ?? null);
+    timer = setTimeout(() => useGame.getState().advance(), scaled(ms));
+  }
 }
 
 /**

@@ -1,8 +1,8 @@
 /**
- * A rogue's menu, opened from their step in the round strip: what can be done
+ * A rogue's menu, opened from their frame in the round strip: what can be done
  * from it (bringing them on screen, finding them on the map). Who they are
  * (`RogueDetailsView`) is on their details card (`Details.tsx`), shown while
- * their step or token is hovered. A pure view: it draws only its props, which
+ * their frame or token is hovered. A pure view: it draws only its props, which
  * `rogueMenuData` derives from a scene.
  */
 import {
@@ -66,7 +66,7 @@ export function StatsView({ stats }: { stats: Record<Stat, number> }) {
 /** Who a rogue is: the head of their details card. */
 export interface RogueDetails {
   badge: RogueBadge;
-  /** Dead or escaped rogues are greyed, as on their step. */
+  /** Dead or escaped rogues are greyed, as on their frame. */
   status: "active" | "dead" | "escaped";
   title: string;
   /** "Mastermind / Brute". */
@@ -176,7 +176,7 @@ export function RogueDetailsView({
 }
 
 /**
- * Under the rogue's step, in the round strip: from the step's left edge, or
+ * Under the rogue's frame, in the round strip: from the step's left edge, or
  * further left where that would take it out of the map's free area and under
  * the "now" column.
  */

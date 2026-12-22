@@ -8,7 +8,6 @@
 
 @media (orientation: portrait) and (pointer: coarse) {
   .r-app {
-    --r-strip-h: 66px;
     --r-now-w: min(300px, 100vw - 2 * var(--r-edge));
     --r-now-h: 280px;
     --r-card-max: 84px;
@@ -30,19 +29,16 @@
     font-size: 18px;
   }
   .r-strip {
-    padding-top: 6px;
-    padding-bottom: 6px;
     overflow-x: auto;
     scrollbar-width: none;
+    pointer-events: auto;
   }
   .r-step-slot {
     flex: none;
     width: 190px;
   }
   /* The strip scrolls sideways here, so nothing in it gives way. */
-  .r-strip-steps,
-  .r-strip-end,
-  .r-round {
+  .r-phase {
     flex: none;
   }
   .r-row .r-face-type {
@@ -81,7 +77,7 @@
  */
 @media (orientation: landscape) and (max-height: 500px) {
   .r-app {
-    --r-strip-h: 58px;
+    --r-strip-h: 78px;
     --r-now-w: 264px;
     --r-now-h: 100%;
     --r-card-max: 72px;
@@ -94,28 +90,16 @@
     gap: 6px;
   }
   .r-strip {
-    padding-top: 5px;
-    padding-bottom: 5px;
     overflow-x: auto;
     scrollbar-width: none;
+    pointer-events: auto;
   }
-  .r-strip-steps,
-  .r-strip-end,
-  .r-round {
+  .r-phase {
     flex: none;
-  }
-  .r-round-n {
-    font-size: 18px;
   }
   .r-step {
     padding: 2px 8px;
     gap: 2px;
-  }
-  .r-step-note {
-    display: none;
-  }
-  .r-threat-head > .r-step-note {
-    display: inline;
   }
   .r-side,
   .r-left {

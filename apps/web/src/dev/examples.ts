@@ -2540,7 +2540,134 @@ const OBJECTIVES: Example[] = [
   },
 ];
 
+/** The same four moments of a round in a party of this size: a turn, trouble, nothing happening, and the opening hands. */
+function partyMoments(size: string, rogues: RogueId[]): Example[] {
+  // Two cards that only add locks, then a test for each rogue left, which they pass.
+  const tests = rogues.slice(2);
+  const setup = quiet({
+    rogues,
+    encounters: [
+      "heightened-security",
+      "heightened-security",
+      ...tests.map(() => "raise-the-alarm"),
+    ],
+  });
+  /** A quiet first round: Refresh has just begun the second. */
+  const roundOne: Step[] = [
+    debug({ op: "forceDice", values: tests.flatMap(() => [6, 6]) }),
+    ...endRound(rogues),
+    ...tests.map(() => roll),
+  ];
+  /** Round 2 with trouble coming: a guard with Spider, and two enemies a room away from Lydia. */
+  const trouble: Step[] = [
+    ...roundOne,
+    debug({ op: "setAlarm", value: 6 }),
+    debug({ op: "reveal", cell: "B2" }),
+    debug({ op: "reveal", cell: "A2" }),
+    debug({ op: "reveal", cell: "C2" }),
+    debug({ op: "placeRogue", rogue: "lydia", cell: "B2" }),
+    debug({ op: "setHealth", rogue: "zara", value: 2 }),
+    debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "A2" }),
+    debug({ op: "spawnEnemy", defId: "imperial-official", cell: "C2" }),
+    debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+  ];
+  return [
+    {
+      name: `${size}-turn`,
+      about: `Round 2, ${size} rogues: Spider done, Lydia with 2 actions left, two enemies to move`,
+      setup,
+      steps: [
+        ...trouble,
+        choose("spider", "endTurn"),
+        choose("lydia", "draw"),
+        choose("lydia", "draw"),
+      ],
+    },
+    {
+      name: `${size}-threat`,
+      about: `The threat phase at Move, ${size} rogues: one enemy has moved, one is about to, and three will attack`,
+      setup,
+      steps: [...trouble, ...endRound(rogues)],
+      step: "enemyMoved",
+    },
+    {
+      name: `${size}-nothing`,
+      about: `The threat phase at Move, ${size} rogues, and nothing moves: the only enemy has no one in reach`,
+      setup,
+      steps: [
+        ...roundOne,
+        debug({ op: "setAlarm", value: 4 }),
+        debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "D3" }),
+        ...endRound(rogues),
+      ],
+      step: "noMove",
+    },
+    {
+      name: `${size}-opening`,
+      about: `The opening hands of ${size} rogues: Spider has settled theirs`,
+      setup: quiet({ rogues }),
+      steps: [replace("spider", "shiv")],
+      opening: true,
+    },
+  ];
+}
+
+/** Lydia, with every mark she can have on her own turn, about to roll with a card's cost held. */
+const MARKED: Step[] = [
+  debug({ op: "setGear", rogue: "lydia", value: 12 }),
+  debug({ op: "giveInjury", rogue: "lydia", defId: "sprained-ankle" }),
+  debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+  debug({ op: "setLocks", cell: "B1", locks: 1 }),
+  debug({ op: "forceDice", values: [6, 6] }),
+  choose("lydia", "pickLock:B1"),
+  roll,
+  ...give("lydia", "lure"),
+  play("lydia", "lure"),
+  debug({ op: "forceDice", values: [6, 6] }),
+  choose("lydia", "sneak"),
+  roll,
+  debug({ op: "setLocks", cell: "B1", locks: 3 }),
+  ...give("lydia", "finesse"),
+  choose("lydia", "pickLock:B1"),
+  play("lydia", "finesse"),
+];
+
 const ROUND: Example[] = [
+  ...partyMoments("three", THREE),
+  ...partyMoments("four", FOUR),
+  {
+    name: "four-phase-end",
+    about: "Four rogues and a Phase end to come: Grasping Shadows, the most the round strip holds",
+    setup: quiet({
+      rogues: FOUR,
+      encounters: [
+        "grasping-shadows",
+        "heightened-security",
+        "heightened-security",
+        "raise-the-alarm",
+      ],
+    }),
+    steps: [
+      debug({ op: "forceDice", values: [6, 6] }),
+      ...endRound(FOUR),
+      roll,
+      choose("spider", "endTurn"),
+    ],
+  },
+  {
+    name: "four-marks",
+    about:
+      "The most marks a frame holds: Lydia with a free move, kept by Lure, hidden, hurt, and gear and an action held",
+    setup: quiet({ rogues: ["lydia", "spider", "zara", "falo"] }),
+    steps: MARKED,
+  },
+  {
+    name: "four-marks-shared",
+    about: "The same on a seat this player shares with a friend",
+    setup: quiet({ rogues: ["lydia", "spider", "zara", "falo"] }),
+    steps: MARKED,
+    online: { seats: ["lydia"], players: [{ name: "Sarah", seats: ["lydia", "spider"] }] },
+  },
   {
     name: "opening",
     about: "Round 1 begins with the opening hands: both rogues choosing",
@@ -2724,6 +2851,27 @@ const ROGUE_MENU: Example[] = [
 ];
 
 const DETAILS: Example[] = [
+  {
+    name: "phase-next",
+    about: "A phase of the round still to come: what it is, and what it will do as things stand",
+    setup: quiet(),
+    steps: [debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" })],
+    details: () => "phase:move",
+  },
+  {
+    name: "phase-kept",
+    about: "Move when Lure keeps the only enemy in its room: nothing moves, and why",
+    setup: quiet({ rogues: ["lydia", "spider"] }),
+    steps: LURED_AND_HIDDEN,
+    details: () => "phase:move",
+  },
+  {
+    name: "phase-idle",
+    about: "A phase of the round in which nothing will happen, and why",
+    setup: quiet(),
+    steps: [debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "D3" })],
+    details: () => "phase:attack",
+  },
   {
     name: "healthy",
     about: "Spider at the start: full health, no status",

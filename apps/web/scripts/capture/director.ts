@@ -121,6 +121,8 @@ export interface Director {
   key(key: string, wait?: Wait): Promise<void>;
   /** Moves the pointer off whatever it is on, to the nearest clear spot of the map. */
   away(wait?: Wait): Promise<void>;
+  /** Waits for a thing to come on screen, looking often enough to catch what stays only a moment. */
+  until(target: Target): Promise<void>;
   find(target: Target): Locator;
   /** The text a thing shows, on one line. */
   read(target: Target): Promise<string>;
@@ -316,6 +318,14 @@ export async function direct(stage: Stage, { glide }: { glide: boolean }): Promi
       if (spot) await moveTo(spot);
       await wait(after);
     },
+    async until(target) {
+      const found = locate(page, target);
+      for (const end = Date.now() + 10_000 / rate; !(await found.isVisible()); ) {
+        if (Date.now() > end) throw new Error(`${name(target)} never came on screen`);
+        await page.waitForTimeout(20);
+      }
+      await note(`until ${name(target)}`);
+    },
     find: (target) => locate(page, target),
     async read(target) {
       return (await locate(page, target).innerText()).replace(/\s+/g, " ").trim();
@@ -336,13 +346,14 @@ export async function playSteps(director: Director, steps: string[]): Promise<vo
     else if (verb === "hover" && rest) await director.hover(rest);
     else if (verb === "key" && rest) await director.key(rest);
     else if (verb === "away" && !rest) await director.away();
+    else if (verb === "until" && rest) await director.until(rest);
     else if (verb === "hold" && Number(rest) > 0) await director.hold(Number(rest));
     else if (verb === "drag" && rest.includes(" to ")) {
       const [from = "", to = ""] = rest.split(" to ");
       await director.drag(from, to);
     } else {
       throw new Error(
-        `"${step}" isn't a step. The steps: click <target>, hover <target>, drag <target> to <target>, key <key>, away, hold <ms>`,
+        `"${step}" isn't a step. The steps: click <target>, hover <target>, drag <target> to <target>, key <key>, away, hold <ms>, until <target>`,
       );
     }
   }

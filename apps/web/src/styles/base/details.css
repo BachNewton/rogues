@@ -109,6 +109,9 @@
   flex: none;
   margin-top: 2px;
 }
+.r-details-now {
+  font-size: 12.5px;
+}
 .r-details-sep {
   width: 8px;
 }

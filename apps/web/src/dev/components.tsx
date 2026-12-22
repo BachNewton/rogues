@@ -314,19 +314,15 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     ),
   },
   Round: {
-    about: "The round across the top: its steps, a frame per rogue, the Alarm and the enemies",
+    about: "The round across the top: a frame per rogue and the Alarm, over the round's phases",
     viewport: { width: 1280, height: 520 },
     problem: () => null,
     render: (scene, example) => {
       const viewed = subject(scene, example)?.id ?? null;
       const open = scene.ui.menu?.kind === "rogue" ? scene.ui.menu.rogue : null;
-      const menu = open ? rogueMenuData(scene, open, viewed) : null;
-      return (
-        <RoundView
-          round={roundData(scene, viewed)}
-          menu={open && menu ? { rogue: open, view: <RogueMenuView menu={menu} /> } : null}
-        />
-      );
+      const data = open ? rogueMenuData(scene, open, viewed) : null;
+      const menu = open && data ? { rogue: open, view: <RogueMenuView menu={data} /> } : null;
+      return <RoundView round={roundData(scene, viewed)} menu={menu} />;
     },
   },
   Now: {
@@ -382,7 +378,7 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
   },
   RogueMenu: {
     about:
-      "A rogue's menu, from their step in the round strip: stats, ability, injuries, switching",
+      "A rogue's menu, from their frame in the round strip: stats, ability, injuries, switching",
     viewport: { width: 720, height: 600 },
     problem: ({ ui }) => (ui.menu?.kind === "rogue" ? null : "No rogue's menu open"),
     render: (scene, example) => {

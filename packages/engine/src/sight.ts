@@ -55,7 +55,8 @@ function either(names: string[]): string {
   return listed(names).replace(/ and ([^,]*)$/, " or $1");
 }
 
-function keeperName(state: GameState, keeper: Keeper): string {
+/** What keeps a piece where it is, by name. */
+export function keeperName(state: GameState, keeper: Keeper): string {
   return keeper.by === "card" ? cardName(state, keeper.card) : enemyDef(keeper.enemy).name;
 }
 

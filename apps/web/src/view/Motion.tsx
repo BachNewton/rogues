@@ -374,11 +374,12 @@ function countCard(p: Played, pile: string | null, by: 1 | -1, top?: HTMLElement
   }
 }
 
-/** Where a card comes from when that isn't a card's shape: a card's place in the middle of it. */
+/** Where a card comes from when that isn't a card's shape: a small card's place in the middle of it. */
 function cardShaped(box: Box): Box {
   if (box.w <= box.h) return box;
-  const h = box.w * 1.4;
-  return { ...box, y: box.y + box.h / 2 - h / 2, h };
+  const w = Math.min(box.w, box.h * 2);
+  const h = w * 1.4;
+  return { ...box, x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
 }
 
 /** The part of a lost card's way spent turning face up over its deck, and then resting there. */
@@ -858,8 +859,80 @@ function playTally(m: Extract<Motion, { kind: "tally" }>, p: Played): void {
   });
 }
 
+/** The arrow's head at the light's leading edge, in pixels: as far as a phase's own reaches. */
+const HEAD = 7;
+
+/** The part of the phases' track that is lit, from `left` to `right` and the arrow's head after it. */
+function lit(left: number, right: number): string {
+  const l = `${left}px`;
+  const r = `${right}px`;
+  return `polygon(${l} 0, ${r} 0, ${right + HEAD}px 50%, ${r} 100%, ${l} 100%)`;
+}
+
+/**
+ * The round going to its next phase: the light that marks the phase happening
+ * now glides over to the next, in one piece. A new round begins at the left
+ * again, so the light goes off the right end of the track as it comes in at the
+ * left. What is lit is a copy of the track with every phase
+ * lit, seen only where the light is, so words turn dark as it reaches them.
+ */
+function playPhase(m: Extract<Motion, { kind: "phase" }>, p: Played): void {
+  const track = firstOf(p.after, anchor.phases);
+  const from = firstOf(p.before.seen, anchor.phase(m.from));
+  const to = firstOf(p.after, anchor.phase(m.to));
+  if (!track || !from || !to) return;
+  const { box, el } = track;
+  const copies: HTMLElement[] = [];
+  /** The track with some of its phases' looks changed. */
+  const drawn = (look: (phase: HTMLElement) => string | undefined) => {
+    const copy = el.cloneNode(true) as HTMLElement;
+    copy.setAttribute("aria-hidden", "true");
+    for (const part of [copy, ...copy.querySelectorAll<HTMLElement>("*")]) {
+      if (part.dataset.phase !== undefined) part.dataset.step = look(part) ?? part.dataset.step;
+      for (const attr of ["data-motion", "data-details", "id"]) part.removeAttribute(attr);
+    }
+    // Outside the strip it would take the layer's own text size, and its border would add to its width.
+    const { fontSize, lineHeight } = getComputedStyle(el);
+    Object.assign(copy.style, { fontSize, lineHeight, boxSizing: "border-box" });
+    copies.push(copy);
+    return place(copy, box);
+  };
+  const under = drawn((phase) => (phase.dataset.phase === m.to ? "next" : undefined));
+  if (!under) return;
+  hide(el);
+  const span = (at: Box) => ({ left: at.x - box.x, right: at.x - box.x + at.w });
+  const was = span(from.box);
+  const is = span(to.box);
+  /** A light gliding from one place on the track to another. */
+  const glide = (start: { left: number; right: number }, end: { left: number; right: number }) => {
+    const light = drawn(() => "now");
+    if (!light) return null;
+    return animate(
+      light,
+      [{ clipPath: lit(start.left, start.right) }, { clipPath: lit(end.left, end.right) }],
+      { duration: scaled(MOTION_MS.phase), easing: "ease-in-out", fill: "both" },
+    );
+  };
+  let last: Animation | null;
+  if (m.wraps) {
+    const off = box.w + HEAD;
+    glide(was, { left: off, right: off + was.right - was.left });
+    last = glide({ left: is.left - is.right - HEAD, right: -HEAD }, is);
+  } else {
+    last = glide(was, is);
+  }
+  const done = () => {
+    for (const copy of copies) drop(copy);
+    show(el);
+  };
+  last?.finished.then(done, () => {});
+}
+
 function playMotion(m: Motion, p: Played): void {
   switch (m.kind) {
+    case "phase":
+      playPhase(m, p);
+      return;
     case "tally":
       playTally(m, p);
       return;

@@ -136,7 +136,7 @@ export function areaCentre(area: Area): { x: number; y: number } {
 
 /**
  * The left edge of something hung from a thing on screen (a rogue's menu, from
- * their step): level with the thing's, or as much further left as keeps all of
+ * their frame): level with the thing's, or as much further left as keeps all of
  * it inside the area, clear of the area's edges by `margin`.
  */
 export function hangWithin(left: number, width: number, area: Area, margin = 8): number {

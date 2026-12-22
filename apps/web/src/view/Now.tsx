@@ -33,6 +33,7 @@ import {
   onRevealText,
   type Prompt,
   promptNote,
+  roundOutlook,
   type SkillTest,
   stepNote,
   turnLeft,
@@ -907,35 +908,38 @@ function stepNow(scene: Scene, step: StepShown): NowData {
     case "phaseEnd": {
       const end = { ...base, label: "Phase end", kicker: ["Phase end"] };
       const [first, ...rest] = effectLines(state, events);
-      if (first === undefined) return { ...end, title: "Nothing to resolve" };
       // The cards attached to rooms that took effect: each leaves its room as it does.
       const cards = events.flatMap((e) =>
         e.type === "cardMoved" && e.from.kind === "attached" ? [e.card] : [],
       );
       const [card] = cards;
-      if (card === undefined) return { ...end, title: first, effects: rest };
+      if (card === undefined) return { ...end, title: first ?? end.label, effects: rest };
       const names = [...new Set(cards.map((uid) => nameOfCard(state, uid)))];
       return {
         ...end,
         stage: cardPiece(state, card),
         title: listed(names),
         summary: sourceText(state, { kind: "card", card }),
-        effects: [first, ...rest],
+        effects: first === undefined ? [] : [first, ...rest],
       };
     }
     case "noMove":
       return {
         ...base,
         label: "No enemy moves",
+        stage: { kind: "glyph", glyph: "move", big: "0", danger: false },
         kicker: ["Threat", "Enemies move"],
         title: "No enemy moves",
+        summary: roundOutlook(state).move.text,
       };
     case "noAttack":
       return {
         ...base,
         label: "No enemy attacks",
+        stage: { kind: "glyph", glyph: "attack", big: "0", danger: false },
         kicker: ["Threat", "Enemies attack"],
         title: "No enemy attacks",
+        summary: roundOutlook(state).attack.text,
       };
   }
   // Anything else: the phase it happened in, and what happened, line by line.
