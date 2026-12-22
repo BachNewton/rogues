@@ -1,9 +1,7 @@
 /**
- * An option's odds, on the option itself (`game/odds.ts`): a die and a chance,
- * or a tick or a cross and how a roll already made would come out. One mark
- * wherever it shows: on a card, a room, an enemy's token, a button, a menu's
- * row. It is part of the thing it's on, whose details card is the only one
- * there. Each part's stylesheet places it.
+ * An option's odds on its button in the "now" box (`game/odds.ts`): a die and
+ * a chance, or a tick or a cross and how a roll already made would come out.
+ * Odds are only ever shown in that box, so nothing outside it has this mark.
  */
 import type { Odds } from "../game/odds.ts";
 import { Glyph } from "./Glyph.tsx";

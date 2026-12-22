@@ -25,6 +25,10 @@ The React client. Paths here are in `src/`.
   of its own. **No tooltips:** nothing sets a `title`, and `kit.test.ts` fails
   on any. What a thing would say on hover is on its details card; a name for
   screen readers is its `aria-label`.
+- **Odds are shown only in the "now" box**, as a preview of the option the
+  player is pointing at (`ui/weighing.ts`, `view/proposal.ts`): never put a
+  chance on a card, a room, an enemy or a menu's row, which say at most what
+  is rolled.
 - **The game is played with a keyboard and mouse, together.** A player at a
   computer always has both, so the two are one way to play and neither has to
   be complete by itself. Controllers and phones aren't supported for now: both

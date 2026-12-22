@@ -7,34 +7,22 @@ import type { CellId, Option } from "@rogues/engine";
 import type { CSSProperties } from "react";
 import { reasonLine, stateOfCard } from "../game/cardStatus.ts";
 import { cardDef } from "../game/describe.ts";
-import { type OptionSide, optionSide } from "../game/odds.ts";
+import { optionSide } from "../game/odds.ts";
 import { openOptions } from "../ui/menuModel.ts";
 import { CardFace } from "./Card.tsx";
 import { MenuItem } from "./kit.tsx";
-import { OddsMark } from "./Odds.tsx";
 import { roomData } from "./Room.tsx";
 import type { Scene } from "./scene.ts";
 
-/** One thing a menu can do: its words, and at its side what it costs or its odds. */
+/** One thing a menu can do: its words, and at its side what it costs and what it rolls. */
 export interface OptionRowData {
   option: Option;
   label: string;
-  side: OptionSide;
+  side: string;
 }
 
 function optionRow({ previews }: Scene, option: Option): OptionRowData {
   return { option, label: option.label, side: optionSide(option, previews(option)) };
-}
-
-/** What a row says at its right: its cost, quietly, or its odds; both for a move that leads to a roll. Null for nothing. */
-export function OptionSideView({ side }: { side: OptionSide }) {
-  if (!side.text && !side.odds) return null;
-  return (
-    <span className="r-odds-side">
-      {side.text && <span>{side.text}</span>}
-      <OddsMark odds={side.odds} />
-    </span>
-  );
 }
 
 export function OptionRow({
@@ -46,14 +34,16 @@ export function OptionRow({
   row: OptionRowData;
   focused: boolean;
   onChoose?: ((option: Option) => void) | undefined;
-  onHover?: () => void;
+  /** The pointer came onto the row, or left it. */
+  onHover?: (on: boolean) => void;
 }) {
   return (
     <MenuItem
       focused={focused}
-      detail={<OptionSideView side={row.side} />}
+      detail={row.side}
       onPress={() => onChoose?.(row.option)}
-      onPointerEnter={() => onHover?.()}
+      onPointerEnter={() => onHover?.(true)}
+      onPointerLeave={() => onHover?.(false)}
     >
       {row.label}
     </MenuItem>
@@ -149,7 +139,8 @@ export function ContextMenuView({
   /** Where it sits on screen, in the live game. */
   style?: CSSProperties;
   onChoose?: (option: Option) => void;
-  onHover?: (index: number) => void;
+  /** The pointer came onto an option, or left it (null). */
+  onHover?: (on: { index: number; option: Option } | null) => void;
 }) {
   const rows = menu.options.map((row, i) => (
     <OptionRow
@@ -157,7 +148,7 @@ export function ContextMenuView({
       row={row}
       focused={focused === i}
       onChoose={onChoose}
-      onHover={() => onHover?.(i)}
+      onHover={(on) => onHover?.(on ? { index: i, option: row.option } : null)}
     />
   ));
   if (menu.kind === "card") {

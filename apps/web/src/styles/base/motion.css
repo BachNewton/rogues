@@ -75,6 +75,10 @@
   z-index: 5;
   pointer-events: none;
 }
+/* The faces of the cards a motion moves, drawn only to be copied. */
+.r-motion-faces {
+  display: none;
+}
 .r-flying-back {
   display: block;
   object-fit: cover;

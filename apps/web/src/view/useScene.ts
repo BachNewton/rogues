@@ -1,11 +1,18 @@
 /** The live game's scene, from the stores, for the connected views. */
+import type { Option } from "@rogues/engine";
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useGame } from "../game/store.ts";
 import { useAttention } from "../net/attention.ts";
 import { useOnline } from "../net/online.ts";
 import { useUi } from "../ui/store.ts";
+import { weighedOption } from "../ui/weighing.ts";
 import type { Scene, ScenePlayer, SceneUi } from "./scene.ts";
+
+/** The option the player is weighing now: drawn again only when that changes, however the pointer moves. */
+export function useWeighing(scene: Scene): Option | null {
+  return useUi((ui) => weighedOption(scene, ui));
+}
 
 export function useScene(): Scene {
   const state = useGame((s) => s.state);

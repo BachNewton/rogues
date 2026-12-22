@@ -1,26 +1,26 @@
 import { clip } from "../clip.ts";
 
 export default clip({
-  about: "Odds: a card played after a failed roll says what it would do",
+  about: "A card that answers a failed roll: pointed at, then played",
   start: { example: "Band/odds-after-roll", drop: 2 },
   async play(d) {
     d.caption(
-      "Spider's turn. All According to Plan is in her hand: it adds 2 to a roll after the dice.",
+      "Spider picks a lock. All According to Plan is in her hand: it adds 2 after the dice.",
     );
-    await d.hold(3200);
-    d.caption("She picks a lock. The card can't be played yet: there is no result to change.");
     await d.click("room:B1");
     await d.click("option:Pick a lock");
     await d.away();
-    await d.hold(3400);
-    d.caption(
-      "She rolls 2 short. The card lights up and says what playing it would do: the roll would succeed.",
-    );
+    await d.hold(3000);
+    d.caption("She rolls 2 short, and the card lights up: it can answer this roll.");
     await d.click("button:Roll", { after: 1800 });
     await d.away();
-    await d.hold(5000);
+    await d.hold(3400);
+    d.caption("Pointing at it shows that it would reach the mark.");
+    await d.hover("hand:All According to Plan");
+    await d.hold(3000);
     d.caption("She plays it, and the lock opens.");
-    await d.click("hand:All According to Plan", { after: 1500 });
+    await d.click("hand:All According to Plan", { after: 2200 });
+    await d.away();
     await d.hold(3200);
   },
 });

@@ -18,19 +18,19 @@ import {
   type Option,
   type RogueId,
   turnState,
+  type Uid,
 } from "@rogues/engine";
 import { attackOn } from "../game/attack.ts";
 import { location, shownSide } from "../game/describe.ts";
 import { heldOf } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
-import { type Odds, oddsOf } from "../game/odds.ts";
+import { oddsOf } from "../game/odds.ts";
 import { cellOptions } from "../game/options.ts";
 import { stepCell } from "../game/steps.ts";
 import { cardIcon, locationArt } from "./cardArt.ts";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph } from "./Glyph.tsx";
 import { type Side, sideToward } from "./geometry.ts";
-import { OddsMark } from "./Odds.tsx";
 import { Piece } from "./Piece.tsx";
 import { ownColour, type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
@@ -51,8 +51,8 @@ export interface RoomPiece {
   hidden: boolean;
   /** The pending choice's answer that picks this piece, if one does: clicking it answers. */
   answer: Option | null;
-  /** The odds of that answer. */
-  odds: Odds | null;
+  /** What that answer would roll, for screen readers; null for nothing. */
+  roll: string | null;
   /** The answer that is focused in the "now" box picks this piece. */
   focused: boolean;
   /** An enemy's card and its health now, for its details card. */
@@ -77,6 +77,7 @@ export interface RoomPiece {
 
 /** What an enemy's card shows beyond its printed face: its card, and its health now. */
 export interface EnemyMarks {
+  uid: Uid;
   defId: string;
   health: number;
   maxHealth: number;
@@ -101,8 +102,6 @@ export interface RoomAction {
   label: string;
   /** The option that takes it now, if it can be taken now: clicking the action takes it. */
   option: Option | null;
-  /** The odds of the roll taking it starts. */
-  odds: Odds | null;
 }
 
 export interface RoomData {
@@ -134,8 +133,8 @@ export interface RoomData {
   selected: boolean;
   /** The pending choice picks the room itself: a piece it picks is marked on the piece. */
   target: boolean;
-  /** The odds of the answer that picks the room itself. */
-  odds: Odds | null;
+  /** What the answer that picks the room itself would roll, for screen readers; null for nothing. */
+  roll: string | null;
   /** The answer focused in the "now" box picks the room itself. */
   targetFocused: boolean;
   /** What's being resolved happens here. */
@@ -182,7 +181,8 @@ export function spotOf({ state, step, lastResult, ui }: Scene): CellId | null {
 
 export function roomData(scene: Scene, cell: CellId): RoomData {
   const { state, ui } = scene;
-  const odds = (option: Option | null) => option && oddsOf(scene.previews(option));
+  const roll = (answer: Option | undefined) =>
+    (answer && oddsOf(scene.previews(answer))?.label) ?? null;
   const l = location(state, cell);
   const side = shownSide(l);
   const targets = choiceTargets(state);
@@ -204,7 +204,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         unique: false,
         hidden: r.hidden,
         answer: null,
-        odds: null,
+        roll: null,
         focused: false,
         enemy: null,
         rogue: r.id,
@@ -242,11 +242,12 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         unique: def.category === "enemy" && def.unique,
         hidden: false,
         answer,
-        odds: odds(answer),
+        roll: roll(answer ?? undefined),
         focused: answer !== null && answer === focusedTarget,
         enemy:
           def.category === "enemy"
             ? {
+                uid: e.uid,
                 defId: def.id,
                 health: def.health(state) - e.damage,
                 maxHealth: def.health(state),
@@ -274,7 +275,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
     text: locationText(side),
     actions: (faceUp ? (side.actions ?? []) : []).map((a) => {
       const option = options.find((o) => o.kind === "locationAction" && o.ability === a.id) ?? null;
-      return { key: a.id, label: a.label, option, odds: odds(option) };
+      return { key: a.id, label: a.label, option };
     }),
     defense: defenseAt(state, cell),
     locks: l.locks,
@@ -305,7 +306,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
     cursor: ui.cursorVisible && ui.cursor.zone === "map" && ui.cursor.cell === cell,
     selected: ui.menu?.kind === "cell" && ui.menu.cell === cell,
     target: targets.cells.has(cell),
-    odds: odds(targets.cells.get(cell) ?? null),
+    roll: roll(targets.cells.get(cell)),
     targetFocused: focusedTarget !== undefined && focusedTarget.cell === cell,
     spot: spotOf(scene) === cell,
     watchers: watchersOf(scene, cell),
@@ -370,7 +371,7 @@ function label(room: RoomData): string {
   return [
     room.name,
     lockLabel(room),
-    ...(room.odds ? [room.odds.label] : []),
+    ...(room.roll ? [room.roll] : []),
     ...(room.text ? [room.text] : []),
     ...room.attachments.map((a) => `${a.count > 1 ? `${a.count} × ${a.name}` : a.name}: ${a.text}`),
     ...room.pieces.map(pieceName),
@@ -380,7 +381,7 @@ function label(room: RoomData): string {
 
 function pieceName(p: RoomPiece): string {
   const name = p.count > 1 ? `${p.count} × ${p.name}` : p.hidden ? `${p.name} (hidden)` : p.name;
-  return p.odds ? `${name} (${p.odds.label})` : name;
+  return p.roll ? `${name} (${p.roll})` : name;
 }
 
 export function Room({
@@ -390,6 +391,7 @@ export function Room({
   onAnswer,
   onPiece,
   onHover,
+  onOver,
 }: {
   room: RoomData;
   /** Where it sits and its size: the map's. */
@@ -401,6 +403,8 @@ export function Room({
   onPiece?: (piece: RoomPiece | null) => void;
   /** The pointer came onto the room, or left it. */
   onHover?: (on: boolean) => void;
+  /** The pointer came onto one of the room's own actions, with its option if it can be taken now, or left it (null). */
+  onOver?: (option: Option | null) => void;
 }) {
   /** A piece the pending choice picks, or an action that can be taken, answers; any other click goes to the room. */
   const answerWith = (answer: Option | null) => (e: React.MouseEvent) => {
@@ -444,9 +448,10 @@ export function Room({
               className="r-room-action"
               data-ready={a.option !== null}
               onClick={answerWith(a.option)}
+              onPointerEnter={() => onOver?.(a.option)}
+              onPointerLeave={() => onOver?.(null)}
             >
               {a.label}
-              <OddsMark odds={a.odds} />
             </span>
           ))}
         </span>
@@ -490,7 +495,6 @@ export function Room({
           )}
         </span>
       </span>
-      <OddsMark odds={room.odds} />
       {room.watchers.map((w, i) => (
         <span
           key={w.who.id}

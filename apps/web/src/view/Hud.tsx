@@ -32,7 +32,7 @@ import { PileViewerView, pileViewerData } from "./Pile.tsx";
 import { RogueMenuView, rogueMenuActions, rogueMenuData } from "./RogueMenu.tsx";
 import { RoundView, roundData } from "./Round.tsx";
 import { type Scene, viewerOf } from "./scene.ts";
-import { useScene } from "./useScene.ts";
+import { useScene, useWeighing } from "./useScene.ts";
 
 /** The key or button that goes back, which closes a pile's list. */
 const BACK_HINT: Record<Device, string | null> = {
@@ -110,12 +110,11 @@ function useRefusal(): void {
   }, [refusal]);
 }
 
-/** The pointer resting on a card: only the other players hear of it. */
+/** The pointer resting on a card, or the focus reaching it: it's what the player is weighing. */
 function hoverEvents(uid: Uid) {
-  return {
-    onPointerEnter: () => useUi.getState().setHover({ kind: "card", card: uid }),
-    onPointerLeave: () => useUi.getState().leaveHover({ kind: "card", card: uid }),
-  };
+  const on = () => useUi.getState().setHover({ kind: "card", card: uid });
+  const off = () => useUi.getState().leaveHover({ kind: "card", card: uid });
+  return { onPointerEnter: on, onPointerLeave: off, onFocus: on, onBlur: off };
 }
 
 /** The pointer on the ability or a pile. */
@@ -230,6 +229,7 @@ function Band({
   handOver: HandOverData | null;
 }) {
   const [ghost, setGhost] = useState<{ uid: Uid | null; x: number; y: number } | null>(null);
+  const weighing = useWeighing(scene);
   const press = useRef<Press | null>(null);
   // The click that ends a drag of the deck's top card isn't a press of the deck.
   const deckDragged = useRef(false);
@@ -341,7 +341,7 @@ function Band({
 
   return (
     <BandView
-      band={bandData(scene, rogue, ghost)}
+      band={bandData({ ...scene, weighing }, rogue, ghost)}
       slide={rogue ? slideOf(scene, rogue.id) : undefined}
       leaving={handOver && <LeavingRowView data={handOver} />}
       handEvents={handEvents}

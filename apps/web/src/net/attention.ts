@@ -6,10 +6,10 @@
  * stored, ordered or replayed, and a player who joins late sees nothing until
  * the next change.
  */
-import type { GameState, RogueId } from "@rogues/engine";
+import type { RogueId } from "@rogues/engine";
 import type { Attention } from "@rogues/server/protocol";
 import { create } from "zustand";
-import type { UiStore } from "../ui/store.ts";
+import { type WeighingGame, type WeighingUi, weighedOption } from "../ui/weighing.ts";
 
 /** Another player's attention, for one of the rogues they hold. */
 export interface Watching {
@@ -48,21 +48,16 @@ export function clearAttention(): void {
   useAttention.setState({ others: {} });
 }
 
-type AttentionUi = Pick<
-  UiStore,
-  "hover" | "menu" | "dragging" | "cursor" | "cursorVisible" | "shownRogue"
->;
-
 /**
  * What this player is on, for the rogue on their screen: a menu open, then a
  * card being dragged, then what the pointer rests on, then the keyboard or
- * gamepad cursor. Null when they hold no rogue on screen, or are on nothing.
+ * gamepad cursor; and with it the option they are weighing there. Null when they hold no rogue on screen, or are on nothing.
  */
 export function attentionOf(
-  ui: AttentionUi,
-  state: GameState,
-  seats: readonly RogueId[],
+  ui: WeighingUi,
+  game: WeighingGame,
 ): { rogue: RogueId; on: Attention | null } | null {
+  const { state, seats } = game;
   const rogue = ui.shownRogue;
   if (!rogue || !seats.includes(rogue)) return null;
   const me = state.rogues.find((r) => r.id === rogue);
@@ -94,7 +89,10 @@ export function attentionOf(
     if (c.zone === "pile") return { target: { kind: "pile", pile: c.pile }, how: "point" };
     return { target: { kind: "pile", pile: "deck" }, how: "point" };
   })();
-  return { rogue, on };
+  const option = weighedOption(game, ui);
+  if (option?.player !== rogue) return { rogue, on };
+  const at: Attention = on ?? { target: { kind: "answer" }, how: "point" };
+  return { rogue, on: { ...at, option: option.id } };
 }
 
 /** Whether two attentions say the same thing, so an unchanged one isn't sent again. */

@@ -84,14 +84,16 @@ const MapRoom = memo(
   function MapRoom({ room }: { room: RoomData }) {
     const p = cellPos(room.cell);
     const cell = room.cell;
-    // What the pointer rests on, for the other players: the room, or an enemy in it.
+    // What the pointer rests on: the room, or an enemy in it.
     const piece = useCallback(
       (next: RoomPiece | null) => {
         const enemy = next?.enemy;
         useUi
           .getState()
           .setHover(
-            enemy ? { kind: "enemy", cell, defId: enemy.defId } : { kind: "location", cell },
+            enemy
+              ? { kind: "enemy", cell, defId: enemy.defId, enemy: enemy.uid }
+              : { kind: "location", cell },
           );
       },
       [cell],
@@ -112,11 +114,17 @@ const MapRoom = memo(
         onAnswer={answer}
         onPiece={piece}
         onHover={hover}
+        onOver={over}
       />
     );
   },
   (a, b) => sameData(a.room, b.room),
 );
+
+/** The pointer is on one of a room's own actions, or has left it. */
+function over(option: Option | null): void {
+  useUi.getState().setOver(option?.id ?? null);
+}
 
 /** A click on a room: answers the choice that picks it, or opens (or closes) its menu. */
 function openCell(cell: CellId): void {

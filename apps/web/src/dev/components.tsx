@@ -440,7 +440,6 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
       return (
         <TitleScreenView
           view={screen.view}
-          {...(example.design ? { design: example.design } : {})}
           focused={cursorAt(scene)}
           notice={screen.notice ?? null}
           team={

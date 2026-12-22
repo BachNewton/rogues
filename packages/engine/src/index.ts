@@ -45,7 +45,7 @@ export {
   injuriesOf,
   nextRogue,
   resolvedTestTerms,
-  rollBand,
+  rollVerdict,
   successChance,
   type TestStatus,
   type TestTerm,

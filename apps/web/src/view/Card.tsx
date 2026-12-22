@@ -11,10 +11,8 @@ import { type CardDef, getCardDef, type InPlayCard, type Uid } from "@rogues/eng
 import { CLASS_NAMES } from "../game/describe.ts";
 import { type HeldItem, markAt } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
-import type { Odds } from "../game/odds.ts";
 import { cardIcon } from "./cardArt.ts";
 import { Glyph } from "./Glyph.tsx";
-import { OddsMark } from "./Odds.tsx";
 import type { EnemyMarks } from "./Room.tsx";
 
 export type CardSize = "hand" | "large";
@@ -122,7 +120,6 @@ export function CardFace({
   size,
   item,
   enemy,
-  odds = null,
 }: {
   /** The card's definition id (`state.cards[uid].defId`). */
   defId: string;
@@ -134,8 +131,6 @@ export function CardFace({
   item?: ItemMarks;
   /** For an enemy in play: its health now, shown with its numbers when large. */
   enemy?: EnemyMarks;
-  /** What using it now would do to a roll, along its foot. */
-  odds?: Odds | null;
 }) {
   const def = getCardDef(defId);
   const cardClass = def.category === "player" ? def.cardClass : "neutral";
@@ -184,7 +179,6 @@ export function CardFace({
         {size === "large" && rulesText(def) && (
           <span className="r-face-rules">{rulesText(def)}</span>
         )}
-        <OddsMark odds={odds} />
       </span>
       {cost !== null && !item && (
         <span className="r-face-cost" role="img" aria-label={`Costs ${cost} gear`}>

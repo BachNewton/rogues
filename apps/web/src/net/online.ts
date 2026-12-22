@@ -262,8 +262,7 @@ let sentAttention: ReturnType<typeof attentionOf> = null;
 /** Tells the room what this player is on now, if it changed: never on a timer, only on a change. */
 function sendAttention(): void {
   if (socket?.readyState !== WebSocket.OPEN || useOnline.getState().connection !== "online") return;
-  const { state, seats } = useGame.getState();
-  const now = attentionOf(useUi.getState(), state, seats);
+  const now = attentionOf(useUi.getState(), useGame.getState());
   if (sameAttention(now, sentAttention)) return;
   // Moving to another rogue, or to none: the one before is on nothing now.
   if (sentAttention && sentAttention.rogue !== now?.rogue && sentAttention.on)
@@ -275,13 +274,22 @@ function sendAttention(): void {
 useUi.subscribe((s, before) => {
   if (
     s.hover !== before.hover ||
+    s.over !== before.over ||
+    s.pointing !== before.pointing ||
+    s.menuIndex !== before.menuIndex ||
     s.menu !== before.menu ||
     s.dragging?.uid !== before.dragging?.uid ||
+    s.dragging?.over !== before.dragging?.over ||
     s.cursor !== before.cursor ||
     s.cursorVisible !== before.cursorVisible ||
     s.shownRogue !== before.shownRogue
   )
     sendAttention();
+});
+
+// The same thing pointed at can mean another option once the game has moved on.
+useGame.subscribe((s, before) => {
+  if (s.state !== before.state || s.lastResult !== before.lastResult) sendAttention();
 });
 
 function connect(): void {

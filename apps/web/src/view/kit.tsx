@@ -66,6 +66,7 @@ export interface ButtonProps {
   children?: ReactNode;
   onPress?: (() => void) | undefined;
   onPointerEnter?: PointerEventHandler<HTMLButtonElement> | undefined;
+  onPointerLeave?: PointerEventHandler<HTMLButtonElement> | undefined;
   onFocus?: FocusEventHandler<HTMLButtonElement> | undefined;
 }
 
@@ -85,6 +86,7 @@ export function Button({
   children,
   onPress,
   onPointerEnter,
+  onPointerLeave,
   onFocus,
 }: ButtonProps) {
   return (
@@ -105,6 +107,7 @@ export function Button({
         if (!disabled) onPress?.();
       }}
       onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
       onFocus={onFocus}
     >
       {icon !== undefined && <Glyph name={icon} />}
@@ -234,7 +237,7 @@ export function Panel({
 
 export interface MenuItemProps {
   children: ReactNode;
-  /** At the row's right: what it costs or its odds, who holds it. */
+  /** At the row's right: what it costs or rolls, who holds it. */
   detail?: ReactNode;
   /** The key that reaches it in one press, at the row's right. */
   hint?: string | null | undefined;
@@ -254,6 +257,7 @@ export interface MenuItemProps {
   /** Held down for a moment, instead of pressed; it works on a disabled row too. */
   onLongPress?: (() => void) | undefined;
   onPointerEnter?: PointerEventHandler<HTMLButtonElement> | undefined;
+  onPointerLeave?: PointerEventHandler<HTMLButtonElement> | undefined;
   onFocus?: FocusEventHandler<HTMLButtonElement> | undefined;
 }
 
@@ -270,6 +274,7 @@ export function MenuItem({
   onPress,
   onLongPress,
   onPointerEnter,
+  onPointerLeave,
   onFocus,
 }: MenuItemProps) {
   const toggle = checked !== undefined;
@@ -297,7 +302,10 @@ export function MenuItem({
         }, 800);
       }}
       onPointerUp={letGo}
-      onPointerLeave={letGo}
+      onPointerLeave={(e) => {
+        letGo();
+        onPointerLeave?.(e);
+      }}
       onPointerCancel={letGo}
       onClick={() => {
         if (!disabled && !held.current) onPress?.();

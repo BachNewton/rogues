@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluate } from "./engine/skillTest.ts";
-import { getRogue } from "./engine/state.ts";
-import { resolvedTestTerms, rollBand, successChance, testStatus } from "./preview.ts";
+import { resolvedTestTerms, rollVerdict, successChance, testStatus } from "./preview.ts";
 import { inHand, newGame, onlyAnswer, pending, roll } from "./testing.ts";
 
 describe("successChance", () => {
@@ -16,35 +14,19 @@ describe("successChance", () => {
   });
 });
 
-describe("rollBand", () => {
-  it("lays the 36 rolls out from the best to the worst, one after another", () => {
-    expect(rollBand([6, 6])).toEqual({ from: 0, to: 1 / 36 });
-    expect(rollBand([5, 6])).toEqual({ from: 1 / 36, to: 3 / 36 });
-    // 7 is the commonest sum: 15 rolls beat it and 15 don't.
-    expect(rollBand([3, 4])).toEqual({ from: 15 / 36, to: 21 / 36 });
-    expect(rollBand([1, 6])).toEqual(rollBand([4, 3]));
-    expect(rollBand([1, 1])).toEqual({ from: 35 / 36, to: 1 });
+describe("rollVerdict", () => {
+  const verdict = (a: number, b: number, margin: number) =>
+    rollVerdict({ dice: [a, b], margin, total: 8 + margin, success: margin >= 0 }, 8);
+
+  it("says how far past the target a roll got, or how far short it stopped", () => {
+    expect(verdict(2, 2, -2)).toBe("2 short of 8");
+    expect(verdict(3, 3, 0)).toBe("Made 8 exactly");
+    expect(verdict(5, 4, 3)).toBe("Made 8 with 3 to spare");
   });
 
-  it("is within the chance exactly when the roll succeeds, whatever is added to it", () => {
-    const game = newGame();
-    game.choose("spider", "pickLock:B1");
-    const trigger = pending(game).trigger;
-    if (trigger?.kind !== "beforeTest") throw new Error("no test waiting");
-    const spider = getRogue(game.state, "spider");
-    for (let bonus = -15; bonus <= 15; bonus++) {
-      for (let a = 1; a <= 6; a++) {
-        for (let b = 1; b <= 6; b++) {
-          const test = { ...trigger.test, dice: [a, b] as [number, number], bonus };
-          const { success } = evaluate(game.state, spider, test);
-          const chance = successChance(testStatus(game.state, test).modifier, test.target);
-          const { from, to } = rollBand(test.dice);
-          const where = `${a} and ${b} with ${bonus}`;
-          if (success) expect(to, where).toBeLessThanOrEqual(chance);
-          else expect(from, where).toBeGreaterThanOrEqual(chance);
-        }
-      }
-    }
+  it("says that double 1s and double 6s decide it, whatever they add up to", () => {
+    expect(verdict(1, 1, 4)).toBe("Double 1s always fail");
+    expect(verdict(6, 6, -3)).toBe("Double 6s always succeed");
   });
 });
 
@@ -190,5 +172,26 @@ describe("resolvedTestTerms", () => {
       ...expected,
       { kind: "round", label: "Round bonus", value: 2 },
     ]);
+  });
+
+  it("marks what was added once the dice were down, while it can change and after", () => {
+    const game = newGame();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "all-according-to-plan" });
+    game.debug({ op: "setGear", rogue: "spider", value: 5 });
+    game.debug({ op: "forceDice", values: [2, 2] });
+    game.choose("spider", "pickLock:B1");
+    roll(game);
+    game.choose("spider", `play:${inHand(game, "spider", "all-according-to-plan")}`);
+    const resolved = game.state.log.findLast((e) => e.type === "testResolved");
+    if (resolved?.type !== "testResolved") throw new Error("no test resolved");
+    for (const terms of [
+      resolvedTestTerms(game.state, resolved.test, resolved.result),
+      testStatus(game.state, resolved.test).terms,
+    ]) {
+      expect(terms.map((t) => [t.label, t.afterRoll ?? false])).toEqual([
+        ["Dexterity", false],
+        ["All According to Plan", true],
+      ]);
+    }
   });
 });

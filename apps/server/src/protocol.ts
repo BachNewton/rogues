@@ -88,15 +88,19 @@ export interface RoomSummary {
  * stored, ordered or replayed: it is no part of the game.
  */
 export interface Attention {
-  /** The thing: a card (in hand or in play), a room, an enemy in a room, their own ability, or one of their piles. */
+  /** The thing: a card (in hand or in play), a room, an enemy in a room, their own ability, or one of their piles, an answer's button. */
   target:
     | { kind: "card"; card: Uid }
     | { kind: "location"; cell: CellId }
-    | { kind: "enemy"; cell: CellId; defId: string }
+    | { kind: "enemy"; cell: CellId; defId: string; enemy: Uid }
     | { kind: "ability" }
-    | { kind: "pile"; pile: "deck" | "discard" };
+    | { kind: "pile"; pile: "deck" | "discard" }
+    /** An answer that is nothing on the table: a button of the "now" box. */
+    | { kind: "answer" };
   /** Pointing at it (hover, focus, the cursor), its menu open, or a card being dragged. */
   how: "point" | "menu" | "drag";
+  /** The id of the option they'd choose by clicking there, of the prompt that waits; absent for none. */
+  option?: string;
 }
 
 /** POST /api/rooms: makes a room for a game. */

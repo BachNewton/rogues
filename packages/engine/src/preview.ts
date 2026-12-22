@@ -32,24 +32,14 @@ export function successChance(modifier: number, target: number): number {
 }
 
 /**
- * Where a roll falls among all 36 of two dice, laid out from the best to the
- * worst, as fractions of them: the rolls that beat it come before `from`, the
- * ones it beats after `to`, and the ones with its sum are between. What is
- * added to the dice moves none of them, and double 6s and double 1s are the
- * two ends, so the rolls that succeed are always the first `successChance` of
- * them: a roll's band is wholly within that when it succeeds, and wholly
- * outside it when it fails.
+ * How a roll came out, in a few words: how far past its target it got, or how
+ * far short it stopped. Double 1s and double 6s decide it whatever it adds up to.
  */
-export function rollBand([a, b]: readonly [number, number]): { from: number; to: number } {
-  let better = 0;
-  let same = 0;
-  for (let x = 1; x <= 6; x++) {
-    for (let y = 1; y <= 6; y++) {
-      if (x + y > a + b) better++;
-      else if (x + y === a + b) same++;
-    }
-  }
-  return { from: better / 36, to: (better + same) / 36 };
+export function rollVerdict({ dice, margin }: TestResult, target: number): string {
+  if (dice[0] === 1 && dice[1] === 1) return "Double 1s always fail";
+  if (dice[0] === 6 && dice[1] === 6) return "Double 6s always succeed";
+  if (margin < 0) return `${-margin} short of ${target}`;
+  return margin === 0 ? `Made ${target} exactly` : `Made ${target} with ${margin} to spare`;
 }
 
 /** A location's Defense as the rules use it. */
@@ -87,6 +77,8 @@ export interface TestTerm {
   stat?: Stat;
   /** For a boost from a card. */
   card?: Uid;
+  /** For a boost added once the dice were down. */
+  afterRoll?: true;
 }
 
 /** Where a test in progress stands, as the rules count it. */
@@ -107,7 +99,7 @@ export interface TestStatus {
 /** Where a test in progress stands: what it adds up to, its odds, and its outcome once rolled. */
 export function testStatus(state: GameState, test: SkillTest): TestStatus {
   const rogue = getRogue(state, test.rogue);
-  const terms = termsOf(rogueDef(rogue).stats, test, state.roundTestBonus);
+  const terms = termsOf(state, test, state.roundTestBonus);
   const modifier = terms.reduce((sum, t) => sum + t.value, 0);
   const result = test.dice ? evaluate(state, rogue, test) : null;
   return {
@@ -121,7 +113,8 @@ export function testStatus(state: GameState, test: SkillTest): TestStatus {
 }
 
 /** Everything a test adds to its dice, in order: stats, then boosts, then the round bonus. */
-function termsOf(stats: Record<Stat, number>, test: SkillTest, roundBonus: number): TestTerm[] {
+function termsOf(state: GameState, test: SkillTest, roundBonus: number): TestTerm[] {
+  const { stats } = rogueDef(getRogue(state, test.rogue));
   const terms: TestTerm[] = test.stats.map((stat) => ({
     kind: "stat",
     label: STAT_NAMES[stat],
@@ -130,7 +123,8 @@ function termsOf(stats: Record<Stat, number>, test: SkillTest, roundBonus: numbe
   }));
   // Boosts that add to the total; any bonus no boost accounts for is shown as one more term.
   let counted = 0;
-  for (const boost of test.boosts) {
+  const before = boostsBeforeRoll(state, test);
+  for (const [i, boost] of test.boosts.entries()) {
     if (boost.amount === 0) continue;
     counted += boost.amount;
     terms.push({
@@ -138,12 +132,20 @@ function termsOf(stats: Record<Stat, number>, test: SkillTest, roundBonus: numbe
       label: boost.label,
       value: boost.amount,
       ...(boost.card !== null ? { card: boost.card } : {}),
+      ...(i >= before ? { afterRoll: true as const } : {}),
     });
   }
   if (test.bonus !== counted)
     terms.push({ kind: "boost", label: "Bonus", value: test.bonus - counted });
   if (roundBonus !== 0) terms.push({ kind: "round", label: "Round bonus", value: roundBonus });
   return terms;
+}
+
+/** How many of a test's boosts it had when its dice landed; all of them before that. */
+function boostsBeforeRoll(state: GameState, test: SkillTest): number {
+  if (!test.dice) return test.boosts.length;
+  const rolled = state.log.findLast((e) => e.type === "rolled" && e.test.id === test.id);
+  return rolled?.type === "rolled" ? rolled.test.boosts.length : test.boosts.length;
 }
 
 /**
@@ -160,7 +162,7 @@ export function resolvedTestTerms(
   const stats = rogueDef(getRogue(state, test.rogue)).stats;
   const fromStats = test.stats.reduce((sum, stat) => sum + stats[stat], 0);
   const roundBonus = result.total - result.dice[0] - result.dice[1] - fromStats - test.bonus;
-  return termsOf(stats, test, roundBonus);
+  return termsOf(state, test, roundBonus);
 }
 
 const STAT_NAMES: Record<Stat, string> = {

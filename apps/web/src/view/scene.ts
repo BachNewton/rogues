@@ -59,6 +59,8 @@ export interface Scene {
    * rogue can back out (`mayBackOut`). Null when nothing is held.
    */
   held: HeldCosts | null;
+  /** The option this player is weighing: what a click would choose where they point (`ui/weighing.ts`). */
+  weighing?: Option | null;
   /** What each option of the pending prompt would do to a roll: the engine's `optionPreviews`. */
   previews: OptionPreviews;
   /**

@@ -33,24 +33,18 @@ import {
   onRevealText,
   type Prompt,
   promptNote,
-  rollBand,
   roundOutlook,
   type SkillTest,
   stepNote,
-  successChance,
-  type TestResult,
-  testStatus,
   turnLeft,
   type Uid,
 } from "@rogues/engine";
 import {
   location,
   PHASE_NAMES,
-  percent,
   rogueById,
   shownSide,
   signed,
-  termsText,
   viewedRogue,
 } from "../game/describe.ts";
 import { describeEvent } from "../game/events.ts";
@@ -60,6 +54,7 @@ import { effectLines } from "../game/log.ts";
 import { anchor } from "../game/motions.ts";
 import { type Odds, oddsOf } from "../game/odds.ts";
 import { generalOptions } from "../game/options.ts";
+import { type TestNumbersData, testNumbers } from "../game/roll.ts";
 import { refreshNote } from "../game/round.ts";
 import { type StepShown, stepKind } from "../game/steps.ts";
 import {
@@ -77,7 +72,9 @@ import { detailsKey } from "./detailsKey.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
 import { ActionRow, Button } from "./kit.tsx";
 import { OddsMark } from "./Odds.tsx";
+import { type ProposedRoll, withProposal } from "./proposal.ts";
 import { type RogueBadge, RogueName, RogueToken, rogueBadge } from "./RogueBadge.tsx";
+import { RollBar } from "./RollBar.tsx";
 import { type DropState, type Scene, viewerOf } from "./scene.ts";
 import {
   type Reading,
@@ -121,23 +118,6 @@ const HOLD_HINT: Record<Device, string | null> = {
 
 // ── Data ─────────────────────────────────────────────────────────────────────
 
-/** A test's numbers, as `testStatus` gives them. */
-export interface TestNumbersData {
-  /** Changes with each roll, so the dice land again. */
-  rollKey: string;
-  target: number;
-  /** The terms added to the dice: "+ 3 Dexterity + 1 Good Luck Charm". */
-  sum: string;
-  dice: [number, number] | null;
-  total: number;
-  /** After the roll: the outcome, as it stands while a card can still change it. */
-  outcome: { success: boolean } | null;
-  /** The part of all rolls that succeed with what the test has now, before the roll and after it: how much of the bar is filled. */
-  chance: number;
-  /** After the roll: where it falls among all rolls, from the best to the worst (`rollBand`). */
-  landed: { from: number; to: number } | null;
-}
-
 /** A boost added to the test: the card's art (or the rogue's token, for their own ability), its name and what it adds. */
 export interface BoostRow {
   /** The card it came from, for the motion that flies a played card here. */
@@ -180,7 +160,7 @@ export interface NowButton {
   hint: string | null;
   /** Its words; for another rogue's hand, what follows their name ("can respond"); null for a rogue an answer picks. */
   label: string | null;
-  /** What its answer would do to a roll. */
+  /** What its answer would do to a roll: odds are shown on this box's own buttons, and nowhere outside it. */
   odds?: Odds | null;
   /** The rogue an answer picks, or whose hand it shows. */
   who: RogueBadge | null;
@@ -190,7 +170,7 @@ export interface NowButton {
 }
 
 /**
- * What's on stage, at the box's left under its title, a small card's size whatever it
+ * What's on stage, at the box's left under its title, a hand card's size whatever it
  * holds: the card being resolved or that started the test (an encounter, an
  * event, an item); a rogue (whose turn it is, or whose ability is resolving);
  * a location whose ability is resolving; the dice of a basic action's test;
@@ -233,6 +213,10 @@ export interface NowData {
   table?: TableSeat[];
   /** What the one partner the game is on is reading: it takes the stage and the text beside it. */
   reading?: Reading | null;
+  /** Something being weighed, by this player or a partner, that would start a roll: its rolls, in place of the rest beside the stage. `more`: how many of them don't fit. */
+  proposal?: { rolls: ProposedRoll[]; more: number } | null;
+  /** What this player is weighing would roll, in one line, for screen readers. */
+  spoken?: string | null;
 }
 
 // ── Deriving it ──────────────────────────────────────────────────────────────
@@ -243,28 +227,6 @@ function testKicker(state: GameState, test: SkillTest): string[] {
   const place = test.cell ? shownSide(location(state, test.cell)).name : null;
   // A room's own test is named after the room: say the name once.
   return [who, test.label, ...(place && place !== test.label ? [place] : [])];
-}
-
-/**
- * A test's numbers: what it needs, what it adds up to and its odds before the
- * roll; the dice, the total and the outcome after it. `final` is the outcome the
- * engine logged when the test resolved; without it, a rolled test's outcome is
- * as it stands, and responses can still change it.
- */
-function testNumbers(state: GameState, test: SkillTest, final?: TestResult): TestNumbersData {
-  const status = testStatus(state, test);
-  const result = final ?? status.result;
-  const dice = final?.dice ?? test.dice;
-  return {
-    rollKey: dice ? `${test.id}:${dice[0]}:${dice[1]}` : `${test.id}`,
-    target: status.target,
-    sum: termsText(status.terms),
-    dice,
-    total: result?.total ?? status.total,
-    outcome: result ? { success: result.success } : null,
-    chance: successChance(status.modifier, status.target),
-    landed: dice ? rollBand(dice) : null,
-  };
 }
 
 function boostRows({ state, held }: Scene, test: SkillTest): BoostRow[] {
@@ -649,8 +611,8 @@ function promptNow(scene: Scene, prompt: Prompt): NowData {
 function resultNow(scene: Scene, result: LastResult): NowData {
   const { state, ui } = scene;
   const numbers = testNumbers(state, result.test, result.result);
-  // With the cursor on something in the band, confirm acts on that instead.
-  const onBand = ui.cursor.zone !== "map";
+  // With a menu open, or the cursor on something in the band, confirm acts on that instead.
+  const onBand = ui.cursor.zone !== "map" || ui.menu !== null;
   return {
     ...NOTHING,
     showing: "result",
@@ -1001,13 +963,16 @@ function stepNow(scene: Scene, step: StepShown): NowData {
  * What the "now" box shows for a scene. The one function that fills it: a
  * step the rules played on their own comes first, while one is being shown;
  * then a prompt waiting for an answer, a result not yet put away, the turn,
- * and a game that is waiting on no one.
+ * and a game that is waiting on no one. Something being weighed shows in it for
+ * as long as it is pointed at.
  */
 export function nowData(scene: Scene): NowData {
-  const data = resolvingNow(scene);
+  const now = resolvingNow(scene);
+  const data = withProposal(scene, now);
   const table = tableData(scene);
   if (table.length === 0) return data;
-  return { ...data, table, reading: data.showing === "turn" ? readingData(scene, table) : null };
+  const reads = data.showing === "turn" && !data.proposal;
+  return { ...data, table, reading: reads ? readingData(scene, table) : null };
 }
 
 /** What is being resolved now, or whose turn it is. */
@@ -1060,13 +1025,22 @@ function Die({ value, size = "small" }: { value: number | null; size?: "small" |
  * `diceOnStage`: the dice are drawn large on stage, so the sum names their
  * values rather than drawing them again.
  */
-function TestSum({ test, diceOnStage }: { test: TestNumbersData; diceOnStage: boolean }) {
+function TestSum({
+  test,
+  diceOnStage,
+  live = true,
+}: {
+  test: TestNumbersData;
+  diceOnStage: boolean;
+  /** It's the roll being made, which moves; not one only being weighed. */
+  live?: boolean;
+}) {
   const { dice } = test;
   if (!dice) return <span className="r-now-summary">2d6 {test.sum}</span>;
   return (
-    <span className="r-now-summary" data-motion={anchor.rollSum}>
+    <span className="r-now-summary" data-motion={live ? anchor.rollSum : undefined}>
       {diceOnStage ? (
-        <span data-motion={anchor.rollFigure}>{`${dice[0]} + ${dice[1]} `}</span>
+        <span data-motion={live ? anchor.rollFigure : undefined}>{`${dice[0]} + ${dice[1]} `}</span>
       ) : (
         <span className="r-dice" key={test.rollKey}>
           <Die value={dice[0]} />
@@ -1074,39 +1048,36 @@ function TestSum({ test, diceOnStage }: { test: TestNumbersData; diceOnStage: bo
         </span>
       )}
       {test.sum}{" "}
-      <span data-motion={anchor.rollFigure}>
+      <span data-motion={live ? anchor.rollFigure : undefined}>
         = <b>{test.total}</b> vs {test.target}
       </span>
     </span>
   );
 }
 
-/**
- * A test's bar: every possible roll laid out from the best to the worst, with
- * those that succeed filled in, so the filled part is the chance. The roll
- * lands on it: a pin points at its place among them, inside the filled part
- * when it succeeds. A card that adds to the test, before the roll or after it,
- * moves the filled part's edge, never the pin.
- */
-function TestBar({ test }: { test: TestNumbersData }) {
-  const { chance, landed } = test;
+/** What a roll's bar comes to, in words: the chance, how it came out, or what the thing being weighed would make of it. */
+function RollWords({ numbers }: { numbers: TestNumbersData }) {
   return (
-    <div className="r-odds" data-rolled={landed !== null} data-motion={anchor.rollBar}>
-      <span className="r-odds-bar" aria-hidden="true">
-        <span
-          className="r-odds-fill"
-          data-motion={anchor.rollFill}
-          style={{ width: `${chance * 100}%` }}
-        />
-        {landed && (
-          <span
-            className="r-odds-pin"
-            data-motion={anchor.rollPin}
-            style={{ left: `${((landed.from + landed.to) / 2) * 100}%` }}
-          />
-        )}
-      </span>
-      <span>{percent(chance)} chance to succeed</span>
+    <span className="r-roll-words" data-weighed={numbers.weighed} data-motion={anchor.rollSaid}>
+      {numbers.words}
+    </span>
+  );
+}
+
+/** The rolls being weighed, each with its bar, the chance and the sum. Nothing here is anchored for motion: none of it has happened. */
+function Proposal({ rolls, more }: NonNullable<NowData["proposal"]>) {
+  return (
+    <div className="r-now-proposal">
+      {rolls.map(({ head, numbers }, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: one bar in each place, whichever roll it shows
+        <div key={i} className="r-proposed">
+          {head && <span className="r-proposed-head">{head}</span>}
+          <RollBar numbers={numbers} live={false} />
+          <span className="r-roll-words">{numbers.words}</span>
+          <TestSum test={numbers} diceOnStage live={false} />
+        </div>
+      ))}
+      {more > 0 && <span className="r-now-hint">and {more} more</span>}
     </div>
   );
 }
@@ -1160,7 +1131,7 @@ function Boosts({ boosts }: { boosts: BoostRow[] }) {
   );
 }
 
-/** The box's left, under its title: what this is about, always in the same place and size. */
+/** The box's left, under its title: what this is about, at a hand card's size, always in the same place and size. */
 function Stage({ piece, partners = false }: { piece: StagePiece; partners?: boolean }) {
   switch (piece.kind) {
     case "card": {
@@ -1176,7 +1147,7 @@ function Stage({ piece, partners = false }: { piece: StagePiece; partners?: bool
         "data-details": detailsKey.def(piece.defId),
         "data-motion": piece.uid === undefined ? undefined : anchor.card(piece.uid),
       };
-      // The card small; its details card, large, while it's hovered or focused.
+      // The card as in a hand; its details card, large, while it's hovered or focused.
       return (
         // biome-ignore lint/a11y/noNoninteractiveTabindex: focus shows its details card, as hovering does
         <span className="r-now-card" data-held={piece.held ?? false} tabIndex={0} {...marks}>
@@ -1229,7 +1200,7 @@ function Buttons({
   onPress,
 }: {
   buttons: NowButton[];
-  onHover: ((index: number) => void) | undefined;
+  onHover: ((button: NowButton | null) => void) | undefined;
   onPress: ((action: NowAction) => void) | undefined;
 }) {
   // The first is the default (what Enter picks before anything is highlighted):
@@ -1244,7 +1215,8 @@ function Buttons({
           hint={b.hint}
           focused={b.focused}
           attention={b.calling ?? false}
-          onPointerEnter={() => b.index >= 0 && onHover?.(b.index)}
+          onPointerEnter={() => b.index >= 0 && onHover?.(b)}
+          onPointerLeave={() => onHover?.(null)}
           onPress={() => onPress?.(b.action)}
         >
           {b.view && b.who ? (
@@ -1274,19 +1246,23 @@ function Buttons({
 export function NowView({
   data,
   drop = "none",
+  announced = null,
   onHover,
   onPress,
 }: {
   data: NowData;
   drop?: DropState;
-  /** The pointer is over a button the keyboard can step to: it becomes the highlighted one. */
-  onHover?: (index: number) => void;
+  /** What a screen reader is told of what is being weighed, once the player has rested on it. */
+  announced?: string | null;
+  /** The pointer came onto a button the keyboard can step to, which becomes the highlighted one, or left it (null). */
+  onHover?: (button: NowButton | null) => void;
   onPress?: (action: NowAction) => void;
 }) {
   return (
     <section
       className="r-now r-panel"
       data-showing={data.showing}
+      data-proposal={Boolean(data.proposal)}
       data-drop={drop !== "none"}
       data-over={drop === "over"}
       aria-label={data.label}
@@ -1320,11 +1296,16 @@ export function NowView({
           <div className="r-now-scroll">
             <ReadingView reading={data.reading} />
           </div>
+        ) : data.proposal ? (
+          <div className="r-now-scroll">
+            <Proposal {...data.proposal} />
+          </div>
         ) : (
           <div className="r-now-scroll">
             {data.test ? (
               <>
-                <TestBar test={data.test} />
+                <RollBar numbers={data.test} />
+                <RollWords numbers={data.test} />
                 <TestSum test={data.test} diceOnStage={data.stage.kind === "dice"} />
               </>
             ) : (
@@ -1359,6 +1340,9 @@ export function NowView({
           <Buttons buttons={data.buttons} onHover={onHover} onPress={onPress} />
         </div>
       )}
+      <span className="r-spoken" aria-live="polite">
+        {announced}
+      </span>
     </section>
   );
 }

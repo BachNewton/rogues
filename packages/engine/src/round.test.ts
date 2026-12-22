@@ -74,17 +74,6 @@ describe("promptNote", () => {
     expect(promptNote(game.state)).toBe("A success removes a lock from Cell Block A, which has 4.");
   });
 
-  it("says how a roll stands while it can still be changed", () => {
-    const game = newGame({ dice: [2, 3] });
-    game.debug({ op: "giveCard", rogue: "spider", defId: "masterstroke" });
-    game.debug({ op: "setGear", rogue: "spider", value: 9 });
-    game.choose("spider", "pickLock:B1");
-    game.choose("spider", "roll");
-    if (pending(game).trigger?.kind === "afterRoll") {
-      expect(promptNote(game.state)).toBe("The roll is 1 short of 8.");
-    }
-  });
-
   it("warns of an enemy in the acting rogue's room, and says what an attack does", () => {
     const game = newGame();
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
