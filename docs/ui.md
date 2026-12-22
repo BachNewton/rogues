@@ -1141,7 +1141,7 @@ Four rules cover every case:
 | An enemy appearing, a card attaching to a room | It drops in where it is and lands | Something new is here |
 | An enemy attacking | It lunges at the rogue and back; the rogue's token flinches as the blow lands, the damage rises off it, and their health drops then | This enemy hit this rogue, for this much |
 | Damage from no enemy | The token flinches, the damage rises off it | Something here hurt them |
-| The round going to its next phase | On the strip's track, the light reaches ahead into the next phase, then lets go of the last, words darkening as it passes; for a new round it goes off the right end and comes in at the left. Nothing else moves until it is there | The round is here now |
+| The round going to its next phase | On the strip's track, the light glides over to the next phase in one piece, words darkening as it passes; for a new round it goes off the right end as it comes in at the left. Nothing else moves until it is there | The round is here now |
 | A roll | In the box, the dice land one after the other; the pin travels in from the bar's worst end to the roll's place as the total shows; then the outcome appears; then what the roll did, or the cards that can answer it light up | How close it was, before what came of it |
 | A card changing a roll already made | The card lands; the filled part of the bar grows; then the outcome changes, then what the roll did | This card made it |
 | An enemy defeated | It waits for the dice to land in the box and the outcome, then falls over and fades, and its row closes up | The roll did this |

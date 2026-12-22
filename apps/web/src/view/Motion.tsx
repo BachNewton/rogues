@@ -786,9 +786,9 @@ function lit(left: number, right: number): string {
 
 /**
  * The round going to its next phase: the light that marks the phase happening
- * now reaches ahead into the next one, then lets go of the last. A new round
- * begins at the left again, so the light goes off the right end of the track
- * and comes in at the left. What is lit is a copy of the track with every phase
+ * now glides over to the next, in one piece. A new round begins at the left
+ * again, so the light goes off the right end of the track as it comes in at the
+ * left. What is lit is a copy of the track with every phase
  * lit, seen only where the light is, so words turn dark as it reaches them.
  */
 function playPhase(m: Extract<Motion, { kind: "phase" }>, p: Played): void {
@@ -818,40 +818,23 @@ function playPhase(m: Extract<Motion, { kind: "phase" }>, p: Played): void {
   const span = (at: Box) => ({ left: at.x - box.x, right: at.x - box.x + at.w });
   const was = span(from.box);
   const is = span(to.box);
-  const play = (frames: Keyframe[]) => {
+  /** A light gliding from one place on the track to another. */
+  const glide = (start: { left: number; right: number }, end: { left: number; right: number }) => {
     const light = drawn(() => "now");
     if (!light) return null;
-    return animate(light, frames, {
-      duration: scaled(MOTION_MS.phase),
-      easing: "linear",
-      fill: "both",
-    });
+    return animate(
+      light,
+      [{ clipPath: lit(start.left, start.right) }, { clipPath: lit(end.left, end.right) }],
+      { duration: scaled(MOTION_MS.phase), easing: "ease-in-out", fill: "both" },
+    );
   };
-  const OUT = "ease-out";
-  const IN = "ease-in-out";
   let last: Animation | null;
   if (m.wraps) {
-    const end = box.w + HEAD;
-    play([
-      { clipPath: lit(was.left, was.right), easing: IN },
-      { clipPath: lit(end, end), offset: 0.5 },
-      { clipPath: lit(end, end) },
-    ]);
-    last = play([
-      { clipPath: lit(-HEAD, -HEAD) },
-      { clipPath: lit(-HEAD, -HEAD), offset: 0.4, easing: OUT },
-      { clipPath: lit(is.left, is.right) },
-    ]);
+    const off = box.w + HEAD;
+    glide(was, { left: off, right: off + was.right - was.left });
+    last = glide({ left: is.left - is.right - HEAD, right: -HEAD }, is);
   } else {
-    last = play([
-      { clipPath: lit(was.left, was.right), easing: IN },
-      {
-        clipPath: lit(was.left + (is.left - was.left) * 0.25, is.right),
-        offset: 0.55,
-        easing: OUT,
-      },
-      { clipPath: lit(is.left, is.right) },
-    ]);
+    last = glide(was, is);
   }
   const done = () => {
     for (const copy of copies) drop(copy);
