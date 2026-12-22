@@ -65,10 +65,8 @@ function Spotlight({ p, next }: { p: StripPhase; next: StripPhase | null }) {
       </span>
       {next && (
         <span className="r-sc-next">
-          <span className="r-sc-next-label">Next</span>
-          <span>
-            {next.name}: {next.note}
-          </span>
+          <span>Next: {next.name}</span>
+          <span>{next.note}</span>
         </span>
       )}
     </div>

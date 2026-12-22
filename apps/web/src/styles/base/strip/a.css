@@ -33,6 +33,13 @@
   gap: 6px;
   font-size: 14px;
 }
+/* The bar runs the width of its box. */
+.r-sa-alarm .r-meter {
+  gap: 3px;
+}
+.r-sa-alarm .r-seg {
+  flex: 1 1 0;
+}
 
 /*
  * The phases, joined into one bar, the one happening now solid. Their widths
@@ -54,15 +61,22 @@
   position: relative;
   flex: 1 1 0;
   min-width: 0;
-  padding: 0 8px 0 18px;
+  padding: 0 6px 0 16px;
   display: flex;
   align-items: center;
   gap: 6px;
   white-space: nowrap;
   color: var(--r-muted);
 }
-.r-sa-phase[data-phase="first"] {
-  flex-grow: 1.15;
+/* Each phase's share of the bar suits the longest thing it says. */
+.r-sa-phase:is([data-phase="first"], [data-phase="attack"]) {
+  flex-grow: 1.2;
+}
+.r-sa-phase[data-phase="phaseEnd"] {
+  flex-grow: 1.35;
+}
+.r-sa-phase:is([data-phase="turns"], [data-phase="alarm"]) {
+  flex-grow: 0.9;
 }
 .r-sa-phase > .r-glyph {
   flex: none;

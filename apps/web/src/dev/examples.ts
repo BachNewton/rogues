@@ -2096,61 +2096,99 @@ const OBJECTIVES: Example[] = [
   },
 ];
 
-/** A quiet first round of three rogues: Refresh has just begun the second, at Alarm 1. */
-const ROUND_ONE: Step[] = [debug({ op: "forceDice", values: [6, 6] }), ...endRound(THREE), roll];
-const QUIET_THREE = ["heightened-security", "heightened-security", "raise-the-alarm"];
-
-/** Round 2 with trouble coming: a guard with Spider, and two enemies a room away from Lydia. */
-const TROUBLE: Step[] = [
-  ...ROUND_ONE,
-  debug({ op: "setAlarm", value: 6 }),
-  debug({ op: "reveal", cell: "B2" }),
-  debug({ op: "reveal", cell: "A2" }),
-  debug({ op: "reveal", cell: "C2" }),
-  debug({ op: "placeRogue", rogue: "lydia", cell: "B2" }),
-  debug({ op: "setHealth", rogue: "zara", value: 2 }),
-  debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "A2" }),
-  debug({ op: "spawnEnemy", defId: "imperial-official", cell: "C2" }),
-  debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
-];
+/** The four moments a strip is judged by, in a party of this size: a turn, trouble, nothing happening, and the opening hands. */
+function stripMoments(size: string, rogues: RogueId[]): Example[] {
+  // Two cards that only add locks, then a test for each rogue left, which they pass.
+  const tests = rogues.slice(2);
+  const setup = quiet({
+    rogues,
+    encounters: [
+      "heightened-security",
+      "heightened-security",
+      ...tests.map(() => "raise-the-alarm"),
+    ],
+  });
+  /** A quiet first round: Refresh has just begun the second. */
+  const roundOne: Step[] = [
+    debug({ op: "forceDice", values: tests.flatMap(() => [6, 6]) }),
+    ...endRound(rogues),
+    ...tests.map(() => roll),
+  ];
+  /** Round 2 with trouble coming: a guard with Spider, and two enemies a room away from Lydia. */
+  const trouble: Step[] = [
+    ...roundOne,
+    debug({ op: "setAlarm", value: 6 }),
+    debug({ op: "reveal", cell: "B2" }),
+    debug({ op: "reveal", cell: "A2" }),
+    debug({ op: "reveal", cell: "C2" }),
+    debug({ op: "placeRogue", rogue: "lydia", cell: "B2" }),
+    debug({ op: "setHealth", rogue: "zara", value: 2 }),
+    debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "A2" }),
+    debug({ op: "spawnEnemy", defId: "imperial-official", cell: "C2" }),
+    debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+  ];
+  return [
+    {
+      name: `${size}-turn`,
+      about: `Round 2, ${size} rogues: Spider done, Lydia with 2 actions left, two enemies to move`,
+      setup,
+      steps: [
+        ...trouble,
+        choose("spider", "endTurn"),
+        choose("lydia", "draw"),
+        choose("lydia", "draw"),
+      ],
+    },
+    {
+      name: `${size}-threat`,
+      about: `The threat phase at Move, ${size} rogues: one enemy has moved, one is about to, and three will attack`,
+      setup,
+      steps: [...trouble, ...endRound(rogues)],
+      step: "enemyMoved",
+    },
+    {
+      name: `${size}-nothing`,
+      about: `The threat phase at Move, ${size} rogues, and nothing moves: the only enemy has no one in reach`,
+      setup,
+      steps: [
+        ...roundOne,
+        debug({ op: "setAlarm", value: 4 }),
+        debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "D3" }),
+        ...endRound(rogues),
+      ],
+      step: "noMove",
+    },
+    {
+      name: `${size}-opening`,
+      about: `The opening hands of ${size} rogues: Spider has settled theirs`,
+      setup: quiet({ rogues }),
+      steps: [replace("spider", "shiv")],
+      opening: true,
+    },
+  ];
+}
 
 const ROUND: Example[] = [
+  ...stripMoments("three", THREE),
+  ...stripMoments("four", FOUR),
   {
-    name: "three-turn",
-    about: "Round 2, three rogues: Spider done, Lydia with 2 actions left, two enemies to move",
-    setup: quiet({ rogues: THREE, encounters: QUIET_THREE }),
+    name: "four-phase-end",
+    about: "Four rogues and a Phase end to come: Grasping Shadows, the most the round's line holds",
+    setup: quiet({
+      rogues: FOUR,
+      encounters: [
+        "grasping-shadows",
+        "heightened-security",
+        "heightened-security",
+        "raise-the-alarm",
+      ],
+    }),
     steps: [
-      ...TROUBLE,
+      debug({ op: "forceDice", values: [6, 6] }),
+      ...endRound(FOUR),
+      roll,
       choose("spider", "endTurn"),
-      choose("lydia", "draw"),
-      choose("lydia", "draw"),
     ],
-  },
-  {
-    name: "three-threat",
-    about: "The threat phase at Move: one enemy has moved, one is about to, and three will attack",
-    setup: quiet({ rogues: THREE, encounters: QUIET_THREE }),
-    steps: [...TROUBLE, ...endRound(THREE)],
-    step: "enemyMoved",
-  },
-  {
-    name: "three-nothing",
-    about: "The threat phase at Move, and nothing moves: the only enemy has no one in reach",
-    setup: quiet({ rogues: THREE, encounters: QUIET_THREE }),
-    steps: [
-      ...ROUND_ONE,
-      debug({ op: "setAlarm", value: 4 }),
-      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "D3" }),
-      ...endRound(THREE),
-    ],
-    step: "noMove",
-  },
-  {
-    name: "three-opening",
-    about: "The opening hands of three rogues: Spider has settled theirs",
-    setup: quiet({ rogues: THREE }),
-    steps: [replace("spider", "shiv")],
-    opening: true,
   },
   {
     name: "opening",
