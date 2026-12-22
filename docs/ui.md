@@ -1373,6 +1373,17 @@ requirement of the design: cards and the two-colour rogue tokens all use them.
   needs a state with no game in it for this: the players and their picks, but
   no setup or command log yet.
 
+- **A room's actions, shown better.** A room's menu is its card with a list of
+  what can be done there under it: workable, but a plain row of options under a
+  block of text, and not pretty. One direction: put each action on the thing it
+  acts on, as a room's own action already is a pill on the room. Picking a lock
+  on the lock badge, attacking on the enemy's token, hiding on the rogue's own
+  token, moving on the room they'd move to (or the corridor between). Each
+  would show what it costs and its odds where it sits, on hover, so the menu
+  would be left with what has no thing to sit on, and stay the keyboard's
+  list of everything. It needs a look for "this can be done here" on badges and
+  tokens as clear as a ready card's, without lighting up the whole map.
+
 - **Diegetic controls.** Pass, End turn, Hold and Roll are buttons. Each could become
   an object in the game's world instead:
   - End turn and Hold: hand the lantern the active rogue carries to the next rogue, or to the
