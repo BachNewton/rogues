@@ -469,7 +469,8 @@ reports stay on the engineer's machine.
   so its changes go nowhere and whoever opens it plays every rogue.
 
 Both are made for an agent as much as a person: one reads the text summary, the
-other opens the URL and takes a screenshot.
+other opens the URL and takes a screenshot. The `bug-report` skill
+(`.claude/skills/bug-report/SKILL.md`) says how an agent reads a report.
 
 ## Views in isolation
 
