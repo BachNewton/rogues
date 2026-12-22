@@ -19,6 +19,7 @@ import { type HeldItem, markAt } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { cardIcon } from "./cardArt.ts";
 import { Glyph } from "./Glyph.tsx";
+import { type RogueBadge, RogueToken } from "./RogueBadge.tsx";
 
 export type CardSize = "hand" | "large";
 
@@ -224,6 +225,25 @@ export function RefusalNote({ refusal }: { refusal: Refusal | null }) {
   return (
     <span key={refusal.at} className="r-card-refusal" role="status">
       {refusal.text}
+    </span>
+  );
+}
+
+/** A rogue's own ability as a card, in the size of one in play: their token where a card's art would be. */
+export function AbilityFace({ who }: { who: RogueBadge }) {
+  return (
+    <span className="r-face" data-size="hand" data-class={who.classes[0]}>
+      <span className="r-face-art r-face-art-rogue">
+        <RogueToken who={who} size="stage" />
+      </span>
+      <span className="r-face-head">
+        <span className="r-face-name">{who.name}</span>
+      </span>
+      <span className="r-face-foot">
+        <span className="r-face-line">
+          <span className="r-face-type">Ability</span>
+        </span>
+      </span>
     </span>
   );
 }

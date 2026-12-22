@@ -26,7 +26,7 @@ import { type HeldItem, heldItem } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { oddsOf } from "../game/odds.ts";
 import { choiceFor, clickedOption, markOption, sheetOption } from "../ui/menuModel.ts";
-import { CardFace, type Refusal, RefusalNote } from "./Card.tsx";
+import { AbilityFace, CardFace, type Refusal, RefusalNote } from "./Card.tsx";
 import { MARKED, UNMARKED } from "./cardNote.ts";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph } from "./Glyph.tsx";
@@ -41,7 +41,7 @@ import {
   partyData,
 } from "./Party.tsx";
 import { type PilesData, PilesView, pilesData } from "./Pile.tsx";
-import { type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
+import { type RogueBadge, rogueBadge } from "./RogueBadge.tsx";
 import { type DropState, dropState, type Scene } from "./scene.ts";
 
 /** A card's look, in hand or in play: its state, its reason, and the cursor and menu on it. */
@@ -306,7 +306,7 @@ export function RowView({
           {ability && (
             <button
               type="button"
-              className="r-card r-ability"
+              className="r-card"
               style={place(0)}
               data-size="hand"
               data-state={ability.ready ? "ready" : "blocked"}
@@ -321,19 +321,7 @@ export function RowView({
               onBlur={() => onHover?.({ kind: "ability" }, false)}
               data-details={detailsKey.rogue(ability.badge.id)}
             >
-              <span className="r-face" data-size="hand" data-class={ability.badge.classes[0]}>
-                <span className="r-face-art r-face-art-rogue">
-                  <RogueToken who={ability.badge} size="stage" />
-                </span>
-                <span className="r-face-head">
-                  <span className="r-face-name">{ability.badge.name}</span>
-                </span>
-                <span className="r-face-foot">
-                  <span className="r-face-line">
-                    <span className="r-face-type">Ability</span>
-                  </span>
-                </span>
-              </span>
+              <AbilityFace who={ability.badge} />
             </button>
           )}
           {row.inPlay.map((card, i) => (

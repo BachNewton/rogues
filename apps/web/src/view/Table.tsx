@@ -25,7 +25,7 @@ import {
 import { anchor } from "../game/motions.ts";
 import { optionSide } from "../game/odds.ts";
 import { cellOptions } from "../game/options.ts";
-import { CardFace } from "./Card.tsx";
+import { AbilityFace, CardFace } from "./Card.tsx";
 import { detailsKey } from "./detailsKey.ts";
 import { ActionPips, GearCount, gearWords } from "./Party.tsx";
 import { type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
@@ -208,16 +208,6 @@ export function readingData(scene: Scene, table: TableSeat[]): Reading | null {
     };
   }
   return null;
-}
-
-function AbilityFace({ who }: { who: RogueBadge }) {
-  return (
-    <span className="r-face" data-size="hand" data-class={who.classes[0]}>
-      <span className="r-face-art r-face-art-rogue">
-        <RogueToken who={who} size="stage" />
-      </span>
-    </span>
-  );
 }
 
 /** One partner's side of the table, small: the band's order, left to right. */
