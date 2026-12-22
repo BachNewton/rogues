@@ -22,7 +22,7 @@ import { Glyph } from "./Glyph.tsx";
 import { type Bounds, hangWithin } from "./geometry.ts";
 import { MenuItem } from "./kit.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
-import type { Scene } from "./scene.ts";
+import type { Scene, SceneUi } from "./scene.ts";
 
 /** A stat's name for people. */
 const STAT_NAMES: Record<Stat, string> = {
@@ -117,7 +117,7 @@ export function rogueMenuActions(menu: RogueMenuData): RogueMenuAction[] {
 }
 
 export function rogueMenuData(
-  { state, ui, seats }: Scene,
+  { state, seats, ui }: Pick<Scene, "state" | "seats"> & { ui: Pick<SceneUi, "device"> },
   rogue: RogueId,
   viewed: RogueId | null,
 ): RogueMenuData | null {

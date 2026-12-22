@@ -270,18 +270,7 @@ export function dispatch(intent: Intent): void {
       ui.closeMenu();
       return;
     }
-    const scene = {
-      state,
-      step: null,
-      lastResult: null,
-      ui,
-      seats,
-      online: null,
-      held: null,
-      previews: () => null,
-      others: [],
-    };
-    const menu = rogueMenuData(scene, rogue, viewed?.id ?? null);
+    const menu = rogueMenuData({ state, seats, ui }, rogue, viewed?.id ?? null);
     const actions = menu ? rogueMenuActions(menu) : [];
     if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {
       if (actions.length > 0) {
