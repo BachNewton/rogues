@@ -4,7 +4,7 @@
  * with the opening hands.
  */
 import type { GameState, Option, RogueState } from "../types.ts";
-import { actionsLeftText, performTurnOption, turnOptions } from "./actions.ts";
+import { actionsLeftText, performTurnOption, rogueActions, turnOptions } from "./actions.ts";
 import {
   drawCards,
   gainGear,
@@ -113,8 +113,9 @@ function* playRound(state: GameState): Gen {
  */
 function* offerTurn(state: GameState, rogue: RogueState): Gen {
   state.activeRogue = rogue.id;
-  rogue.actionsLeft = 4;
-  rogue.eventActionsLeft = rogueDef(rogue).eventActions ?? 0;
+  const { any, event } = rogueActions(rogue);
+  rogue.actionsLeft = any.each;
+  rogue.eventActionsLeft = event?.each ?? 0;
   rogue.movedThisTurn = false;
   rogue.turn = nextRogue(state) === null ? "acting" : "offered";
   log(state, { type: "turnStarted", rogue: rogue.id });

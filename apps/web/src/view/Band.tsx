@@ -22,7 +22,7 @@ import {
 import type { Attention } from "@rogues/server/protocol";
 import cardBackUrl from "../assets/branding/card-back.svg";
 import { reasonLine, stateOfCard, statesByCard } from "../game/cardStatus.ts";
-import { type HeldItem, heldItem } from "../game/held.ts";
+import { type HeldItem, heldItem, noneLeft } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { oddsOf } from "../game/odds.ts";
 import { choiceFor, clickedOption, markOption, sheetOption } from "../ui/menuModel.ts";
@@ -500,9 +500,6 @@ export function BandView({
   );
 }
 
-/** No action left, nor any held. */
-const NONE = { left: 0, held: 0 };
-
 /**
  * The rogue's plate, between their cards in play and their hand: their name,
  * health, gear, a pip per action (lit while they act) and their status marks.
@@ -542,10 +539,7 @@ function PlateView({ m, anchored }: { m: PartyMember; anchored: boolean }) {
         <GearCount gear={m.gear} held={m.heldGear} />
       </span>
       <span className="r-plate-pips" data-motion={motion(anchor.actions(m.id))}>
-        <ActionPips
-          className="r-plate-pip"
-          actions={acting ? m.actions : { ...m.actions, left: 0, event: m.actions.event && NONE }}
-        />
+        <ActionPips className="r-plate-pip" actions={acting ? m.actions : noneLeft(m.actions)} />
       </span>
       <span className="r-plate-marks">
         <Marks m={m} />

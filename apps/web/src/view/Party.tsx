@@ -15,7 +15,14 @@ import {
   type TurnState,
   turnState,
 } from "@rogues/engine";
-import { heldGear, heldWords, markAt, type TurnActions, turnActions } from "../game/held.ts";
+import {
+  type HeldActions,
+  heldGear,
+  heldWords,
+  markAt,
+  type TurnActions,
+  turnActions,
+} from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
@@ -24,8 +31,6 @@ import type { Scene } from "./scene.ts";
 
 /** Health at or under this shows in the danger colour. */
 export const LOW_HEALTH = 2;
-/** Actions in a turn: one pip each on the acting rogue's frame and plate. */
-export const ACTIONS = 4;
 /** Barlo's card: what his mark on a rogue who brings him along shows. */
 const BARLO = "barlo";
 /** Players' names show beside the rogue's while they fit in this many characters; past it, a count. */
@@ -133,8 +138,8 @@ export function gearWords(m: Pick<PartyMember, "gear" | "heldGear">): string {
 }
 
 /** The acting rogue's actions in words, with what of them is held: "4 of 4 actions left, 1 held", "4 of 4 actions left, and 1 for an event". */
-export function actionWords({ left, held, event }: TurnActions): string {
-  const own = `${left + held} of ${ACTIONS} actions left${heldWords(held)}`;
+export function actionWords({ any, event }: TurnActions): string {
+  const own = `${any.left + any.held} of ${any.each} actions left${heldWords(any.held)}`;
   if (!event) return own;
   const forEvent = event.left + event.held;
   return `${own}, and ${forEvent || "none"} for an event${heldWords(event.held)}`;
@@ -146,15 +151,20 @@ export function actionWords({ left, held, event }: TurnActions): string {
  * where the rest are round.
  */
 export function ActionPips({ className, actions }: { className: string; actions: TurnActions }) {
-  const { left, held, event } = actions;
+  const { any, event } = actions;
+  const pips = (of: HeldActions) =>
+    Array.from({ length: of.each }, (_, i) => markAt(i, of.left, of.held));
   return (
     <>
-      {Array.from({ length: ACTIONS }, (_, n) => n).map((i) => (
-        <span key={i} className={className} data-on={markAt(i, left, held)} />
+      {pips(any).map((on, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a pip is its place in the row
+        <span key={i} className={className} data-on={on} />
       ))}
-      {event && (
-        <span className={className} data-for="event" data-on={markAt(0, event.left, event.held)} />
-      )}
+      {event &&
+        pips(event).map((on, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a pip is its place in the row
+          <span key={i} className={className} data-for="event" data-on={on} />
+        ))}
     </>
   );
 }

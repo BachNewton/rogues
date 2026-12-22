@@ -189,7 +189,9 @@ front.
 - **An action for an event is counted apart.** A rogue has `actionsLeft` and
   `eventActionsLeft`, and the engine alone decides which an option spends: the
   option says so (`eventAction`), and `actionsSpent` says which it was. The
-  client shows both and never works out which goes first.
+  client shows both and never works out which goes first. `rogueActions(rogue)`
+  gives how many of each kind a turn holds and how many are left, and every row of
+  pips is drawn from it: the client has no number of its own for a turn's actions.
 - **A Spell's effect and its price.** A test may carry a `price` (`SkillTest`):
   what happens as it is rolled, which the test applies once the rogue commits
   and before any die is thrown, and what a failure costs. Its two clauses are

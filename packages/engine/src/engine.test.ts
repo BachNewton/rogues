@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { backOut, heldCosts } from "./backOut.ts";
 import { type CardState, cardStates } from "./cardStates.ts";
+import { rogueActions } from "./engine/actions.ts";
 import { discardFromDeck, raiseAlarm } from "./engine/effects.ts";
 import { enemyHealth } from "./engine/enemies.ts";
 import { runSync } from "./engine/prompt.ts";
@@ -2684,8 +2685,13 @@ describe("Whisper: one more action each turn, for an event", () => {
     expect(left(game)).toEqual([4, 1]);
     expect(pending(game).message).toBe("Whisper: 4 actions left, and 1 for an event");
     game.choose("whisper", `play:${inHand(game, "whisper", "hidden-cache")}`);
+    expect(rogueActions(rogue(game, "whisper"))).toEqual({
+      any: { each: 4, left: 4 },
+      event: { each: 1, left: 0 },
+    });
     endTurn(game);
     expect(rogue(game, "spider")).toMatchObject({ actionsLeft: 4, eventActionsLeft: 0 });
+    expect(rogueActions(rogue(game, "spider"))).toEqual({ any: { each: 4, left: 4 }, event: null });
     endTurn(game);
     passWindows(game);
     expect(game.state.activeRogue).toBe("whisper");

@@ -35,6 +35,7 @@ import {
   getLocation,
   neighbours,
   playerDefOf,
+  rogueDef,
   visibleSide,
 } from "./state.ts";
 
@@ -71,6 +72,30 @@ export function moveActionCost(state: GameState, rogue: RogueState): number {
     if (def.category === "danger") cost = Math.max(cost, def.injury?.moveCost ?? 1);
   }
   return cost;
+}
+
+/** What every rogue has to spend on a turn. */
+const ACTIONS_A_TURN = 4;
+
+/** One kind of action: how many of them a turn gives the rogue, and how many are left. */
+export interface ActionCount {
+  each: number;
+  left: number;
+}
+
+/** A rogue's actions, by kind: those that pay for anything, and those that only playing an event can spend, null for a rogue who gets none. */
+export interface RogueActions {
+  any: ActionCount;
+  event: ActionCount | null;
+}
+
+/** What a turn gives this rogue to spend, and how much of it is left; none is, but on their turn. */
+export function rogueActions(rogue: RogueState): RogueActions {
+  const forEvents = rogueDef(rogue).eventActions ?? 0;
+  return {
+    any: { each: ACTIONS_A_TURN, left: rogue.actionsLeft },
+    event: forEvents > 0 ? { each: forEvents, left: rogue.eventActionsLeft } : null,
+  };
 }
 
 /** What a rogue's turn has left to spend: "2 actions left", with the ones only an event can spend told apart. */

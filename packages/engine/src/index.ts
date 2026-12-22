@@ -18,7 +18,13 @@ export {
   onRevealText,
 } from "./content/registry.ts";
 export type * from "./defs.ts";
-export { actionsLeftText, SCRAP_GEAR } from "./engine/actions.ts";
+export {
+  type ActionCount,
+  actionsLeftText,
+  type RogueActions,
+  rogueActions,
+  SCRAP_GEAR,
+} from "./engine/actions.ts";
 export type { DebugChange } from "./engine/debug.ts";
 export { missionScore } from "./engine/objectives.ts";
 export { type GameSetup, MAX_ROGUES } from "./engine/setup.ts";

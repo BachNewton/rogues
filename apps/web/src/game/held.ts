@@ -5,21 +5,24 @@
  * shows what is left and what is held side by side.
  */
 import {
+  type ActionCount,
   discardPile,
   type GameState,
-  getRogueDef,
   type HeldCosts,
   type RogueId,
   type RogueState,
+  rogueActions,
   type Uid,
 } from "@rogues/engine";
 
-/** The actions of a rogue's turn: those left, and those held for the action being built up to. */
+/** One kind of action: how many a turn gives, those left, and those held for the action being built up to. */
+export type HeldActions = ActionCount & { held: number };
+
+/** A rogue's actions by kind, as the engine counts them (`rogueActions`), with what is held of each. */
 export interface TurnActions {
-  left: number;
-  held: number;
-  /** The same of those that only an event can spend, for a rogue who gets them (Whisper); null for any other. */
-  event: { left: number; held: number } | null;
+  any: HeldActions;
+  /** Null for a rogue who gets none. */
+  event: HeldActions | null;
 }
 
 /** What is held of an item in play: the uses it spends, and whether it exhausts. */
@@ -27,13 +30,17 @@ export type HeldItem = Pick<HeldCosts["items"][number], "uses" | "exhausts">;
 
 export function turnActions(rogue: RogueState, held: HeldCosts | null): TurnActions {
   const own = held?.rogue === rogue.id ? held : null;
+  const { any, event } = rogueActions(rogue);
   return {
-    left: rogue.actionsLeft,
-    held: own?.actions ?? 0,
-    event: getRogueDef(rogue.defId).eventActions
-      ? { left: rogue.eventActionsLeft, held: own?.eventActions ?? 0 }
-      : null,
+    any: { ...any, held: own?.actions ?? 0 },
+    event: event && { ...event, held: own?.eventActions ?? 0 },
   };
+}
+
+/** The same actions with none left or held: how they show on a rogue whose turn it isn't. */
+export function noneLeft({ any, event }: TurnActions): TurnActions {
+  const none = { left: 0, held: 0 };
+  return { any: { ...any, ...none }, event: event && { ...event, ...none } };
 }
 
 /** The gear held of a rogue. */
