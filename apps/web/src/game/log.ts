@@ -44,6 +44,18 @@ export interface LogRound {
   sections: LogSection[];
 }
 
+/**
+ * Events the log passes over as if they weren't there, so the lines on either
+ * side of one still count as one straight after the other.
+ */
+const PASSED_OVER: ReadonlySet<GameEvent["type"]> = new Set([
+  "actionsSpent",
+  "readied",
+  "roundTestBonus",
+  "revealResolved",
+  "abilityLost",
+]);
+
 /** Where damage came from, as the "now" box words it. */
 const DAMAGE_FROM: Record<string, string> = {
   enemy: " from an enemy",
@@ -159,16 +171,21 @@ export function logRounds(state: GameState): LogRound[] {
     into.sections.push(section);
     return section;
   };
+  /** The place of the event before, of those the log doesn't pass over. */
+  let before = -1;
   state.log.forEach((e, index) => {
+    if (PASSED_OVER.has(e.type)) return;
+    const previous = before;
+    before = index;
     if (e.type === "roundStarted") open(`round:${e.round}`, `Round ${e.round}`);
     else if (e.type === "phase") begin(PHASE_NAMES[e.phase] ?? e.phase, null, index);
     else if (e.type === "turnStarted") begin(null, e.rogue, index);
-    const line = lineFor(state, e, state.log[index - 1]);
+    const line = lineFor(state, e, state.log[previous]);
     if (!line) return;
     const { lines } = section ?? begin(null, null, index);
     const last = lines.at(-1);
     // The same thing said again straight after (cards drawn one after another) is one line, counted.
-    if (last && !last.test && !line.test && last.text === line.text && last.index === index - 1) {
+    if (last && !last.test && !line.test && last.text === line.text && last.index === previous) {
       last.index = index;
       last.times += 1;
     } else lines.push({ index, times: 1, ...line });

@@ -6,21 +6,12 @@
 import { getScenario } from "../content/registry.ts";
 import type { GameState, RogueState } from "../types.ts";
 import { performTurnOption, turnOptions } from "./actions.ts";
-import { drawCards, gainGear, raiseAlarm, unhide } from "./effects.ts";
+import { drawCards, gainGear, raiseAlarm, setRoundTestBonus, unhide } from "./effects.ts";
 import { drawEncounter } from "./encounters.ts";
 import { enemiesMoveAndAttack } from "./enemies.ts";
 import { openingHands } from "./openingHands.ts";
 import type { Gen } from "./prompt.ts";
-import {
-  activeRogues,
-  beat,
-  dangerDefOf,
-  defOf,
-  isOver,
-  log,
-  resultBeat,
-  rogueDef,
-} from "./state.ts";
+import { activeRogues, dangerDefOf, defOf, isOver, log, rogueDef } from "./state.ts";
 import { ENCOUNTER_DISCARD, moveCard } from "./zones.ts";
 
 export function* runGame(state: GameState): Gen {
@@ -29,8 +20,6 @@ export function* runGame(state: GameState): Gen {
 }
 
 function* playRound(state: GameState): Gen {
-  // Where the step being played began in the log, for its beat.
-  let from = state.log.length;
   state.round++;
   log(state, { type: "roundStarted", round: state.round });
 
@@ -38,7 +27,7 @@ function* playRound(state: GameState): Gen {
   const opening = state.round === 1;
   setPhase(state, opening ? "openingHands" : "refresh");
   if (opening) yield* openingHands(state);
-  state.roundTestBonus = 0;
+  setRoundTestBonus(state, 0);
   for (const rogue of activeRogues(state)) {
     unhide(state, rogue);
     rogue.eventsPlayedThisRound = 0;
@@ -49,10 +38,13 @@ function* playRound(state: GameState): Gen {
       yield* drawCards(state, rogue, 1);
       if (rogue.status !== "active") continue;
       gainGear(state, rogue, 1);
-      for (const item of rogue.inPlay) item.exhausted = false;
+      for (const item of rogue.inPlay) {
+        if (!item.exhausted) continue;
+        item.exhausted = false;
+        log(state, { type: "readied", rogue: rogue.id, card: item.uid });
+      }
     }
     if (isOver(state)) return;
-    beat(state, from);
   }
 
   // Player turns, in seat order
@@ -64,7 +56,6 @@ function* playRound(state: GameState): Gen {
   state.activeRogue = null;
 
   // End of the player phase: attachments resolve
-  from = state.log.length;
   setPhase(state, "endOfPlayerPhase");
   for (const location of state.locations) {
     for (const uid of [...location.attachments]) {
@@ -77,32 +68,26 @@ function* playRound(state: GameState): Gen {
       if (isOver(state)) return;
     }
   }
-  beat(state, from);
 
   // Threat phase
-  from = state.log.length;
   setPhase(state, "threat");
-  yield* enemiesMoveAndAttack(state, from);
+  yield* enemiesMoveAndAttack(state);
   if (isOver(state)) return;
-  from = state.log.length;
   log(state, { type: "threatStep", step: "alarm" });
   yield* raiseAlarm(state, 1);
-  beat(state, from);
-  from = state.log.length;
   log(state, { type: "threatStep", step: "encounters" });
   for (const rogue of state.rogues) {
-    if (rogue.status === "active") yield* drawEncounter(state, rogue, from);
+    if (rogue.status === "active") yield* drawEncounter(state, rogue);
     if (isOver(state)) return;
-    from = state.log.length;
   }
 }
 
 /** A rogue's turn. It is theirs to end: with nothing left to do, it waits for them to. */
 function* playTurn(state: GameState, rogue: RogueState): Gen {
   state.activeRogue = rogue.id;
-  log(state, { type: "turnStarted", rogue: rogue.id });
   rogue.actionsLeft = 4;
   rogue.movedThisTurn = false;
+  log(state, { type: "turnStarted", rogue: rogue.id });
 
   while (rogue.status === "active") {
     const answer = yield {
@@ -113,20 +98,23 @@ function* playTurn(state: GameState, rogue: RogueState): Gen {
     };
     if (answer.kind === "refresh") continue;
     if (answer.kind === "endTurn") break;
-    rogue.actionsLeft -= answer.actionCost ?? 0;
+    spendActions(state, rogue, answer.actionCost ?? 0);
     yield* performTurnOption(state, rogue, answer);
   }
-  // A roll that killed the rogue ended the turn with nobody asked.
-  resultBeat(state);
 
   if (rogue.status !== "active") return;
   for (const card of [...rogue.inPlay]) {
     const def = defOf(state, card.uid);
     if (def.category === "danger" && def.injury?.endOfTurn) {
       yield* def.injury.endOfTurn({ state, rogue, uid: card.uid });
-      resultBeat(state);
     }
   }
+}
+
+function spendActions(state: GameState, rogue: RogueState, amount: number): void {
+  if (amount === 0) return;
+  rogue.actionsLeft -= amount;
+  log(state, { type: "actionsSpent", rogue: rogue.id, amount });
 }
 
 function setPhase(state: GameState, phase: GameState["phase"]): void {
@@ -145,12 +133,12 @@ function finish(state: GameState): void {
       achieved: true,
     });
   }
+  setPhase(state, "over");
   state.result = {
     escaped: state.rogues.filter((r) => r.status === "escaped").map((r) => r.id),
     dead: state.rogues.filter((r) => r.status === "dead").map((r) => r.id),
     objectives,
     xp: objectives.filter((o) => o.achieved).reduce((sum, o) => sum + o.xp, 0),
   };
-  setPhase(state, "over");
   log(state, { type: "gameOver", result: state.result });
 }

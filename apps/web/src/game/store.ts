@@ -34,8 +34,8 @@ import {
 } from "@rogues/engine";
 import { create } from "zustand";
 import { scaled } from "../ui/settings.ts";
-import { type LastResult, resultIn } from "./lastResult.ts";
-import { type StepShown, stepHolds, stepIsFor, stepTime } from "./steps.ts";
+import type { LastResult } from "./lastResult.ts";
+import { playback, type StepShown, stepHolds, stepIsFor, stepTime } from "./steps.ts";
 
 export interface GameStore {
   game: Game;
@@ -184,27 +184,24 @@ function showNow(game: Game, lastResult: LastResult | null): void {
 
 /**
  * Shows what a command just did to `game`, whose log had `from` events before
- * it: each step the rules played on their own, in order, then the game as it
+ * it: each step worth showing (`playback`), in order, then the game as it
  * stands. They join the end of the queue, so nothing already waiting is
  * skipped.
  */
 function showPlayed(game: Game, from: number): void {
   const seats = link.seats(game.state);
-  const steps = game.beats.flatMap((beat): Shown[] => {
-    // What the step did: everything since it began, which may be before a prompt it asked on the way.
-    const events = beat.state.log.slice(beat.from);
+  const { steps: played, lastResult } = playback(game, from);
+  const steps = played.flatMap(({ state, events }): Shown[] => {
     if (!stepIsFor(events, seats)) return [];
     const step = { n: ++stepsShown, events, hold: stepHolds(events), ms: stepTime(events) };
-    return [{ state: beat.state, step, lastResult: null }];
+    return [{ state, step, lastResult: null }];
   });
-  // What came after the last step is the game as it stands: a test resolved since is its result.
-  const at = game.beats.at(-1)?.state.log.length ?? from;
   const head = queue[0];
   // What was the game as it stood is now behind it: only the steps still to be seen stay.
   queue = [
     ...queue.filter((shown) => shown.step !== null),
     ...steps,
-    { state: game.snapshot(), step: null, lastResult: resultIn(game.state.log.slice(at)) },
+    { state: game.snapshot(), step: null, lastResult },
   ];
   useGame.setState({ game });
   if (queue[0] !== head) present();

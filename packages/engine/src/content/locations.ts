@@ -1,7 +1,7 @@
 /** Location cards: face-down backs, Jailbreak's rooms, and the passages. */
 import type { LocationDef } from "../defs.ts";
 import { addLocks, drawCards, escapeScenario, gainGear, raiseAlarm } from "../engine/effects.ts";
-import { spawnEnemy, spawnFromSetAside } from "../engine/enemies.ts";
+import { moveEnemyTo, spawnEnemy, spawnFromSetAside } from "../engine/enemies.ts";
 import { choose } from "../engine/prompt.ts";
 import { skillTest } from "../engine/skillTest.ts";
 import { cardName, defOf, enemiesAt, getLocation, log } from "../engine/state.ts";
@@ -163,10 +163,7 @@ const ROOMS: LocationDef[] = [
       if (state.alarm > 9) return;
       const inPlay = state.enemies.find((e) => e.defId === "varick");
       if (inPlay) {
-        if (inPlay.location !== cell) {
-          log(state, { type: "enemyMoved", enemy: inPlay.uid, from: inPlay.location, to: cell });
-          inPlay.location = cell;
-        }
+        if (inPlay.location !== cell) moveEnemyTo(state, inPlay, cell);
         return;
       }
       spawnFromSetAside(state, "varick", cell);
@@ -186,9 +183,7 @@ const ROOMS: LocationDef[] = [
       const guards = state.enemies.filter((e) => e.defId === "imperial-guard");
       if (guards.length > 0) {
         for (const guard of guards) {
-          if (guard.location === cell) continue;
-          log(state, { type: "enemyMoved", enemy: guard.uid, from: guard.location, to: cell });
-          guard.location = cell;
+          if (guard.location !== cell) moveEnemyTo(state, guard, cell);
         }
         return;
       }
@@ -271,6 +266,7 @@ const PASSAGES: LocationDef[] = [
       if (result.success) return;
       yield* raiseAlarm(state, 1);
       getLocation(state, cell).disabled.push("onEnter");
+      log(state, { type: "abilityLost", cell, ability: "onEnter" });
     },
   },
   {

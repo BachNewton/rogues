@@ -13,6 +13,7 @@ import {
   moveRogue,
   nearbyLockedCells,
   removeLocks,
+  setRoundTestBonus,
 } from "../engine/effects.ts";
 import { discardEnemy } from "../engine/enemies.ts";
 import { choose, type Gen } from "../engine/prompt.ts";
@@ -225,7 +226,7 @@ const MASTERMIND: PlayerCardDef[] = [
     text: "Action. Rogues get +2 to all of their skill tests this round.",
     action: {
       *resolve(ctx) {
-        ctx.state.roundTestBonus += 2;
+        setRoundTestBonus(ctx.state, ctx.state.roundTestBonus + 2);
       },
     },
   },

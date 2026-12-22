@@ -1196,11 +1196,12 @@ describe("zones and moves", () => {
     expect(checkMoves(game.state)).toBeNull();
   });
 
-  it("a draw is one move from the top of the deck to the hand, naming the card", () => {
+  it("a draw is an action spent, then one move from the top of the deck to the hand, naming the card", () => {
     const game = newGame();
     const top = topOf(game.state, deckOf("spider"));
     const events = during(game, () => game.choose("spider", "draw"));
     expect(events).toEqual([
+      { type: "actionsSpent", rogue: "spider", amount: 1 },
       { type: "cardMoved", card: top, from: deckOf("spider"), to: handOf("spider") },
     ]);
     expect(rogue(game, "spider").hand.at(-1)).toBe(top);
@@ -1211,27 +1212,27 @@ describe("zones and moves", () => {
     const crowbar = inHand(game, "spider", "crowbar");
     const item = during(game, () => game.choose("spider", `play:${crowbar}`));
     expect(item.filter((e) => e.type !== "gear")).toEqual([
+      { type: "actionsSpent", rogue: "spider", amount: 1 },
       { type: "played", rogue: "spider", card: crowbar },
       { type: "cardMoved", card: crowbar, from: handOf("spider"), to: inPlayOf("spider") },
     ]);
     const cache = inHand(game, "spider", "hidden-cache");
     const event = during(game, () => game.choose("spider", `play:${cache}`));
-    expect(event.slice(0, 2)).toEqual([
+    expect(event.slice(0, 3)).toEqual([
+      { type: "actionsSpent", rogue: "spider", amount: 1 },
       { type: "played", rogue: "spider", card: cache },
       { type: "cardMoved", card: cache, from: handOf("spider"), to: discardOf("spider") },
     ]);
   });
 
-  it("scrapping a card is a move to the discard pile with nothing said before it", () => {
+  it("scrapping a card is an action spent, then a move to the discard pile with nothing to say why", () => {
     const game = newGame();
     const shiv = inHand(game, "spider", "shiv");
     const events = during(game, () => game.choose("spider", `scrap:${shiv}`));
-    expect(events[0]).toEqual({
-      type: "cardMoved",
-      card: shiv,
-      from: handOf("spider"),
-      to: discardOf("spider"),
-    });
+    expect(events.slice(0, 2)).toEqual([
+      { type: "actionsSpent", rogue: "spider", amount: 1 },
+      { type: "cardMoved", card: shiv, from: handOf("spider"), to: discardOf("spider") },
+    ]);
   });
 
   it("an enemy appears as a move to its cell and leaves from the cell it stands in", () => {

@@ -10,8 +10,8 @@ import { applyDebug, type DebugChange } from "./engine/debug.ts";
 import { runGame } from "./engine/flow.ts";
 import type { Gen } from "./engine/prompt.ts";
 import { createState, type GameSetup } from "./engine/setup.ts";
-import { recordingBeats } from "./engine/state.ts";
-import type { GameState, Option, Prompt, RogueId, Uid } from "./types.ts";
+import { recordingEvents } from "./engine/state.ts";
+import type { GameEvent, GameState, Option, Prompt, RogueId, Uid } from "./types.ts";
 
 export type Command =
   /**
@@ -22,12 +22,18 @@ export type Command =
   /** Edit the state directly, for tests and playtesting. */
   | { type: "debug"; change: DebugChange };
 
-/** A step the rules played on their own: the game as it stood when it ended, and where in its log it began. */
-export interface Beat {
-  /** The state at the step's end, with nobody asked: `pending` is null. */
+/**
+ * One thing a command did: an event it logged, and the game as it stood just
+ * after. Both are plain data nobody changes afterwards, so they can be kept.
+ */
+export interface Update {
+  event: GameEvent;
+  /**
+   * The state with the event's change applied and nobody asked: `pending` is
+   * null, and the event is the last in its log. A copy of its own, except that
+   * the events in its log are the game's.
+   */
   state: GameState;
-  /** The length of the log when the step began: what the step did is everything logged from there. Never before the last beat. */
-  from: number;
 }
 
 /** Where the game stood just before a command, for reading back what led to the pending prompt (`backOut.ts`). */
@@ -49,22 +55,17 @@ export class Game {
   readonly marks: CommandMark[] = [];
   readonly state: GameState;
   /**
-   * Whether to keep the state at each beat of a command (`beats`). Off unless a
-   * UI that plays the rules' own steps one at a time turns it on.
+   * Whether to keep the state after each event of a command (`updates`). Off
+   * unless whoever drives the game turns it on, since each one is a copy.
    */
   record = false;
   /**
-   * The steps the rules played on their own during the last command, in order,
-   * between the answer and the next prompt: the state as it stood at each
-   * one's beat. Empty unless `record` is on.
+   * What the last command did, in order: one update for each event it logged.
+   * Between them they show every change it made that a player could see. Which
+   * of them are worth showing is for whoever reads them to say. Empty after a
+   * debug command, and unless `record` is on.
    */
-  beats: Beat[] = [];
-  /**
-   * The length of the log at the last beat. No later step begins before it, so
-   * nothing is told twice: an encounter whose test has had its result shown
-   * goes on from there. Kept whether or not `record` is on.
-   */
-  private told = 0;
+  updates: Update[] = [];
   private readonly rules: Gen;
 
   constructor(setup: GameSetup) {
@@ -133,45 +134,39 @@ export class Game {
   }
 
   private resume(answer: Option | undefined): void {
-    const beats: Beat[] = [];
-    const resumed = this.state.log.length;
-    const onBeat = (state: GameState, from: number | null) => {
-      if (state !== this.state) return;
-      const began = from ?? this.untoldTest(resumed)?.from;
-      if (began === undefined) return;
-      if (this.record) {
-        beats.push({
-          state: { ...structuredClone(state), pending: null },
-          from: Math.max(began, this.told),
-        });
-      }
-      this.told = state.log.length;
+    const updates: Update[] = [];
+    const onLog = (state: GameState, event: GameEvent) => {
+      if (state === this.state) updates.push({ event, state: copyForUpdate(state) });
     };
-    const step = recordingBeats(onBeat, () =>
-      answer === undefined ? this.rules.next() : this.rules.next(answer),
-    );
-    // A test's result is a step of its own before anything is asked, except the
-    // tester's own turn: whatever they do next, they have seen it.
-    if (!step.done) {
-      const { kind, players } = step.value;
-      const tester = this.untoldTest(resumed)?.rogue;
-      if (kind !== "action" || players[0] !== tester) onBeat(this.state, null);
-    }
-    this.beats = beats;
+    const run = () => (answer === undefined ? this.rules.next() : this.rules.next(answer));
+    const recording = this.record && answer?.kind !== "refresh";
+    const step = recording ? recordingEvents(onLog, run) : run();
+    this.updates = updates;
     this.state.pending = step.done ? null : step.value;
   }
+}
 
-  /** The test resolved since the log was `since` long that no beat has shown: who took it, and where it began in the log. */
-  private untoldTest(since: number): { rogue: RogueId; from: number } | null {
-    const { log } = this.state;
-    for (let i = log.length - 1; i >= Math.max(since, this.told); i--) {
-      const e = log[i];
-      if (e?.type !== "testResolved") continue;
-      const from = log.findLastIndex((x) => x.type === "testStarted" && x.test.id === e.test.id);
-      return { rogue: e.test.rogue, from };
-    }
-    return null;
-  }
+/**
+ * A copy of the state to keep beside an event: everything deep but the log.
+ * Events never change once logged, so a copy of the list is enough, and the
+ * log is most of a long game's state.
+ */
+function copyForUpdate(state: GameState): GameState {
+  const { log, pending: _pending, ...rest } = state;
+  return { ...copyData(rest), pending: null, log: log.slice() };
+}
+
+/**
+ * A deep copy of plain data (arrays, plain objects and primitives, as the state
+ * is): several times faster than `structuredClone`, which matters when a
+ * command makes dozens of copies.
+ */
+function copyData<T>(value: T): T {
+  if (typeof value !== "object" || value === null) return value;
+  if (Array.isArray(value)) return value.map(copyData) as T;
+  const copy: Record<string, unknown> = {};
+  for (const key in value) copy[key] = copyData(value[key]);
+  return copy as T;
 }
 
 /** The cards an answer names, for an option answered with cards; null for any other. Throws if the answer names a card it can't. */

@@ -8,12 +8,16 @@
  * A step with something in it that a player couldn't have known before it
  * happened holds until they acknowledge it, with no time limit.
  *
- * The engine says where each step ends (its beats) and what happened in it
- * (the events it logged); this only sorts those events into the two kinds.
+ * The engine keeps the state after every event a command logged, and has no
+ * say in what a player sees of them. `moments.ts` finds where each step ends;
+ * which steps the screen shows at all (`playback`), and which of those hold
+ * (`stepHolds`), is decided here.
  */
-import type { CellId, GameEvent, GameState } from "@rogues/engine";
+import type { CellId, Game, GameEvent, GameState } from "@rogues/engine";
+import { type LastResult, resultIn } from "./lastResult.ts";
+import { type Moment, moments } from "./moments.ts";
 
-/** A step of the rules' own that the screen is showing: what happened between two beats. */
+/** A step of the rules' own that the screen is showing. */
 export interface StepShown {
   /** Counts the steps shown, so each one's presentation starts afresh. */
   n: number;
@@ -31,6 +35,51 @@ export interface StepShown {
  * pressing once too often.
  */
 export const PLAYBACK_GUARD_MS = 350;
+
+/** A step the screen shows: the game as it stood when it ended, and what happened in it. */
+export interface PlayedStep {
+  state: GameState;
+  events: GameEvent[];
+}
+
+/**
+ * What to show of the game's last command, which found its log `from` events
+ * long: the steps worth showing, in order, then the test's result to show with
+ * the game as it stands, if one was resolved after them.
+ */
+export function playback(
+  game: Game,
+  from: number,
+): { steps: PlayedStep[]; lastResult: LastResult | null } {
+  const { log, pending } = game.state;
+  const steps = moments(game)
+    .filter((moment) => isNews(moment, moment.state.log.length === log.length ? pending : null))
+    .map(({ state, events }): PlayedStep => ({ state, events }));
+  const shown = steps.at(-1)?.state.log.length ?? from;
+  return { steps, lastResult: resultIn(log.slice(shown)) };
+}
+
+/**
+ * Whether the screen shows a moment, or passes over it: what a player chose to
+ * do and saw happen, a hand that was kept, a room that only turned over.
+ * `next` is the prompt the moment led straight to, if it did.
+ */
+function isNews({ kind, events }: Moment, next: GameState["pending"]): boolean {
+  switch (kind) {
+    case "reveal":
+      // A room turning over is expected; what its On Reveal then did is not. It is
+      // logged between `revealed` and `revealResolved`, which ends the moment.
+      return events.at(-2)?.type !== "revealed";
+    case "test": {
+      // Not on the tester's own turn: the result stays beside the turn as it
+      // goes on, and whatever they do next, they have seen it.
+      const tester = resultIn(events)?.test.rogue;
+      return next?.kind !== "action" || next.players[0] !== tester;
+    }
+    case "round":
+      return !events.some((e) => e.type === "handReplaced" && e.count === 0);
+  }
+}
 
 /** What a step is, for how the "now" box words it. */
 export type StepKind =
@@ -70,9 +119,11 @@ export function stepKind(events: readonly GameEvent[]): StepKind {
 
 /**
  * Whether an event tells a watching player nothing they need to take in: the
- * round moving on, and what Refresh gives every rogue every round. Anything
- * else (an enemy moving, attacking or appearing, an encounter card, a test's
- * outcome, damage, locks, an Alarm threshold) is news.
+ * round moving on, what Refresh gives every rogue every round, and what only
+ * goes with something else in the step (actions paid, an On Reveal finished, a
+ * room losing the ability whose test was just failed). Anything else (an enemy
+ * moving, attacking or appearing, an encounter card, a test's outcome, damage,
+ * locks, an Alarm threshold) is news.
  */
 function quiet(e: GameEvent): boolean {
   switch (e.type) {
@@ -83,6 +134,11 @@ function quiet(e: GameEvent): boolean {
     case "alarm":
     case "unhidden":
     case "shuffled":
+    case "readied":
+    case "roundTestBonus":
+    case "actionsSpent":
+    case "revealResolved":
+    case "abilityLost":
       return true;
     case "gear":
       return e.amount > 0;

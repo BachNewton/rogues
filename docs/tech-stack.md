@@ -198,8 +198,8 @@ front.
   order, with the cards of their hand to give up. For each answer the rule logs
   `handReplaced`, draws that many cards, moves the cards given up into the deck
   (in hand order, so the same set always makes the same game) and shuffles it.
-  A hand that changed ends in a beat. `Game.keepHands()` answers for every rogue
-  still deciding with no cards, for tests and arranged setups.
+  `Game.keepHands()` answers for every rogue still deciding with no cards, for
+  tests and arranged setups.
 - **Reaction windows.** At each timing point (after a roll, damage incoming,
   encounter drawn, after moving) every rogue with something playable may
   respond. The window closes once each of them has passed since the last
@@ -228,29 +228,46 @@ front.
   (`threatStep`). With `turnState` for each rogue's turn, that is the whole
   order of play; `threatSummary(state)` counts the enemies in one line. The
   client never works out what comes next.
-- **Beats: the steps the rules play on their own.** Between one prompt and the
-  next the rules may do several things with nobody asked. They mark the end
-  of each with `beat(state, from)` (`engine/state.ts`): after a rogue replaces
-  cards of their opening hand, after Refresh, after
-  the end of the player phase, after each enemy's move and each attack (or
-  once for a step in which nothing moves or attacks), after the Alarm rises,
-  after a room's On Reveal that did something (`moveRogue`: it logged
-  something; the step begins with the move),
-  and after each encounter card is resolved (`encounterResolved` names the
-  card). The state is whole at a beat, and `from` is where the step began in
-  the log, which may be before a prompt it asked on the way (a window on an
-  attack, an encounter's test): what the step did is everything logged from
-  there. Steps never overlap: none begins before the last beat. A test's result
-  is a step too, from `testStarted` to what the roll did, unless the tester's
-  own turn is what comes next. The driver marks it just before it puts any
-  other prompt to a player, the one place every prompt passes through, and
-  `playTurn` marks it with `resultBeat(state)` where a turn can end with no
-  prompt after a test: a roll that kills the tester, and an injury's test. A beat changes nothing, not the state, the log or the RNG, so a game
-  plays the same whether or not anyone listens. A driver with `record` on
-  keeps each beat of the last command (`Game.beats`: the state as it stood,
-  with `pending` null, and `from`), which is what a UI needs to show the game
-  one step at a time. `stepNote(state, events)` (`why.ts`) says why a step
-  matters.
+- **Updates: what a command did, one event at a time.** With `record` on, a
+  `Game` keeps an update for each event the last command logged
+  (`Game.updates`): the event, and a copy of the state just after it, with
+  `pending` null. Whoever drives the game reads them after `submit`; the next
+  command replaces them. A debug command leaves none, and recording changes
+  nothing: not the state, the log or the RNG.
+  - *An event is logged once its change is applied,* in full and before anything
+    else changes, so the state beside `damage` has the health it left. Some
+    events announce what comes next, and are logged before it: those that say
+    why a card moves (`played`, `encounterDrawn`, `encounterCancelled`,
+    `enemyDefeated`, `enemyDiscarded`), `handReplaced` before the cards change
+    places, and `enemyAttacked` and `fatigue` before the damage. `types.ts` says
+    what each event means.
+  - *Whatever a player could see changing logs an event.* That is the one thing
+    presentation asks of a rule: actions paid (`actionsSpent`), an item ready
+    again (`readied`), the round's test bonus (`roundTestBonus`) and a room's
+    ability lost (`abilityLost`) each have one, and `revealResolved` and
+    `encounterResolved` say that a reveal or an encounter is over.
+    `updates.test.ts` plays whole games and fails on a visible change with no
+    event to account for it.
+  - *The engine never decides what is worth showing,* nor how the screen moves
+    from one state to the next. That is the client's, and changing it never
+    touches the engine.
+- **Moments: how the client divides the updates.** `moments(game)`
+  (`apps/web/src/game/moments.ts`) divides the last command's updates into
+  stretches that are each one thing to a player, with the events in each and the
+  state at its end. Its `ROUND` table says how each part of the round divides:
+  each rogue's opening hand, Refresh, the end of the player phase, each enemy's
+  move and each attack (or one for a step in which nothing moves or attacks),
+  the Alarm, each encounter. A turn has no moments but the tests and reveals in
+  it, which are moments wherever they happen: a reveal from the move into the
+  room to `revealResolved`, and a test from its start to all it did, unless it
+  is told as part of something larger, such as the encounter that asked for it.
+  A moment ends only where the rules have finished something, so its state is
+  whole, and it may have begun before a prompt it asked on the way. All of it is
+  read from the game alone (the log, the prompts its commands answered, the
+  updates), so a game rebuilt from its commands divides the same way.
+  `playback` (`game/steps.ts`) chooses which moments are shown (see
+  [Online play](#online-play)), and `stepNote(state, events)` (`why.ts`) says
+  why one matters.
 - **What is left of a turn.** A turn ends only when its rogue chooses End turn
   or is out of the game, so with nothing else to do it waits with End turn as
   its one option. `turnLeft(state, rogue)` (`why.ts`) says what the acting
@@ -435,17 +452,20 @@ as it was.
   commands are applied as they arrive, so everyone sees every step: each boost, pass, move
   and roll.
 - **The screen plays the rules' own steps at each player's pace.** A command
-  that makes the rules play steps of their own (the threat phase, a Refresh, a
-  test's result before the next question)
-  is applied to the game at once, like any other, with its beats recorded;
-  the game store then shows those steps one at a time, some passing on a
-  timer and some held until this player acknowledges them (`game/store.ts`,
-  `game/steps.ts`). The store's `state` is what the screen shows, which can
-  be behind `game`, the game as it stands. Acknowledging never leaves the
-  device, so one player holds nobody else up; commands that arrive meanwhile
-  are applied to the game and their steps join the end of the queue. A step
-  that is one player's news only (a rogue's new opening hand, for whoever
-  holds that rogue) is shown to them alone (`stepIsFor`). A game
+  that makes the rules do things of their own (the threat phase, a Refresh, a
+  test's result before the next question) is applied to the game at once, like
+  any other, with its updates recorded. `playback` (`game/steps.ts`) takes the
+  moments they divide into and picks the ones worth showing as steps: not a room
+  that only turned over, a hand that was kept, or a test whose tester's turn
+  goes on, since its result stays beside the turn. The game store then shows
+  those steps one at a time, some passing on a timer and some held until this
+  player acknowledges them (`game/store.ts`). A moment passed over never enters
+  the queue, so it costs no time and no press. The store's `state` is what the
+  screen shows, which can be behind `game`, the game as it stands. Acknowledging
+  never leaves the device, so one player holds nobody else up; commands that
+  arrive meanwhile are applied to the game and their steps join the end of the
+  queue. A step that is one player's news only (a rogue's new opening hand, for
+  whoever holds that rogue) is shown to them alone (`stepIsFor`). A game
   rebuilt from the room's log, an undo, a new game and a debug change show as
   they stand, with nothing played back.
 - **Races.** Each command carries `n`, the length of the log it was made against,

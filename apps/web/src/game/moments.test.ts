@@ -1,0 +1,298 @@
+/**
+ * Where the moments of a command begin and end. Which of them the screen shows
+ * is `playback.test.ts`.
+ */
+import { Game, type GameEvent, type GameState } from "@rogues/engine";
+import { describe, expect, it } from "vitest";
+import {
+  answer,
+  endTurn,
+  exitBotChoice,
+  newGame,
+  pending,
+  randomOption,
+  randomSource,
+  type TestSetup,
+} from "../../../../packages/engine/src/testing.ts";
+import { type Moment, moments } from "./moments.ts";
+import { playback } from "./steps.ts";
+
+function recorded(setup: TestSetup = {}): Game {
+  const game = newGame(setup);
+  game.record = true;
+  return game;
+}
+
+/** Rolls these dice for the test waiting. */
+function rollDice(game: Game, a: number, b: number): void {
+  game.debug({ op: "forceDice", values: [a, b] });
+  game.choose(pending(game).players[0] as string, "roll");
+}
+
+const types = (events: readonly GameEvent[]) => events.map((e) => e.type);
+/** Each moment of the last command: its kind, and what was logged in it. */
+const told = (game: Game) => moments(game).map(({ kind, events }) => [kind, types(events)]);
+/** Where a moment is in the log: from its first event up to, not including, `end`. */
+const span = ({ state, events }: Moment) => ({
+  start: state.log.length - events.length,
+  end: state.log.length,
+});
+
+describe("a test on a turn", () => {
+  it("is a moment from its start, at an earlier prompt, to all it did", () => {
+    const game = recorded();
+    game.choose("spider", "pickLock:B1");
+    expect(told(game)).toEqual([]);
+    rollDice(game, 6, 5);
+    expect(told(game)).toEqual([["test", ["testStarted", "rolled", "testResolved", "locks"]]]);
+    game.choose("spider", "pickLock:B1");
+    rollDice(game, 1, 2);
+    expect(told(game)).toEqual([["test", ["testStarted", "rolled", "testResolved"]]]);
+  });
+
+  it("ends with the tester's death, before the next rogue's turn", () => {
+    const game = recorded();
+    game.debug({ op: "spawnEnemy", defId: "varick", cell: "B1" });
+    game.debug({ op: "setHealth", rogue: "spider", value: 1 });
+    game.choose("spider", `attack:${game.state.enemies[0]?.uid}`);
+    rollDice(game, 1, 2);
+    expect(pending(game).players).toEqual(["lydia"]);
+    expect(told(game)).toEqual([
+      ["test", ["testStarted", "rolled", "testResolved", "enemyAttacked", "damage", "died"]],
+    ]);
+    expect(moments(game)[0]?.state.activeRogue).toBe("spider");
+  });
+
+  it("ends before the next one starts: two injuries at the end of a turn", () => {
+    const game = recorded();
+    game.debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" });
+    game.debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" });
+    game.choose("spider", "endTurn");
+    rollDice(game, 6, 5);
+    expect(pending(game).kind).toBe("test");
+    const healed = [["test", ["testStarted", "rolled", "testResolved", "cardMoved"]]];
+    expect(told(game)).toEqual(healed);
+    rollDice(game, 6, 5);
+    expect(pending(game).players).toEqual(["lydia"]);
+    expect(told(game)).toEqual(healed);
+  });
+
+  it("ends before what the same action goes on to ask, and isn't in what the answer does", () => {
+    const game = recorded();
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "C1" });
+    game.choose("spider", "location:deal");
+    rollDice(game, 6, 6);
+    expect(pending(game).message).toBe("Your end of the deal");
+    expect(told(game)).toEqual([["test", ["testStarted", "rolled", "testResolved"]]]);
+    game.choose("spider", pending(game).options[0]?.id ?? "");
+    expect(pending(game).kind).toBe("action");
+    expect(moments(game)).toEqual([]);
+  });
+
+  it("isn't there for a choice with no test in it", () => {
+    const game = recorded();
+    game.choose("spider", "draw");
+    expect(moments(game)).toEqual([]);
+    game.choose("spider", "endTurn");
+    expect(moments(game)).toEqual([]);
+  });
+});
+
+describe("a room revealed", () => {
+  it("is a moment from the move into it, having an On Reveal or not", () => {
+    const game = recorded();
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "B2" });
+    game.debug({ op: "reveal", cell: "B2" });
+    game.debug({ op: "setLocks", cell: "B2", locks: 0 });
+    game.debug({ op: "setLocks", cell: "A2", locks: 0 });
+    game.choose("spider", "move:A2");
+    // Paying for the move comes before it, and nothing comes after.
+    expect(told(game)).toEqual([["reveal", ["moved", "revealed", "revealResolved"]]]);
+  });
+});
+
+describe("an opening hand", () => {
+  it("is a moment for each rogue's answer, changed or kept", () => {
+    const game = recorded({ opening: true });
+    game.choose("spider", "replace", game.state.rogues[0]?.hand.slice(0, 1));
+    const changed = ["handReplaced", "cardMoved", "cardMoved", "shuffled"];
+    expect(told(game)).toEqual([["round", changed]]);
+    game.choose("lydia", "replace");
+    expect(told(game)).toEqual([["round", ["handReplaced"]]]);
+  });
+});
+
+describe("the round's own moments", () => {
+  it("are each part of the round, and each enemy's move and attack, with nothing left out", () => {
+    const game = recorded({ encounters: ["heightened-security", "imperial-guard"] });
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" });
+    endTurn(game);
+    endTurn(game);
+    const played = moments(game);
+    expect(played.every((m) => m.kind === "round")).toBe(true);
+    expect(played.slice(0, -1).map((m) => types(m.events))).toEqual([
+      ["phase"],
+      ["phase", "threatStep", "enemyMoved"],
+      ["threatStep", "enemyAttacked", "damage"],
+      ["enemyAttacked", "damage"],
+      ["threatStep", "alarm"],
+      ["threatStep", "encounterDrawn", "cardMoved", "locks", "cardMoved", "encounterResolved"],
+      ["encounterDrawn", "cardMoved", "cardMoved", "encounterResolved"],
+    ]);
+    expect(types(played.at(-1)?.events ?? []).slice(0, 2)).toEqual(["roundStarted", "phase"]);
+  });
+
+  it("include the steps in which nothing moves and nothing attacks", () => {
+    const game = recorded({ encounters: ["heightened-security", "heightened-security"] });
+    endTurn(game);
+    endTurn(game);
+    expect(told(game).slice(1, 3)).toEqual([
+      ["round", ["phase", "threatStep"]],
+      ["round", ["threatStep"]],
+    ]);
+  });
+
+  it("go back to before a prompt they asked: an attack that waited on a response", () => {
+    const game = recorded({ encounters: ["heightened-security", "heightened-security"] });
+    game.debug({ op: "giveCard", rogue: "lydia", defId: "dodge" });
+    game.debug({ op: "setGear", rogue: "lydia", value: 5 });
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    endTurn(game);
+    game.choose("lydia", "endTurn");
+    // The attack on Spider is over; the one on Lydia waits on her Dodge.
+    expect(pending(game).trigger?.kind).toBe("wouldTakeDamage");
+    expect(told(game).at(-1)).toEqual(["round", ["threatStep", "enemyAttacked", "damage"]]);
+    game.choose("lydia", "pass:lydia");
+    expect(told(game)[0]).toEqual(["round", ["enemyAttacked", "damage"]]);
+  });
+
+  it("don't include a part the game ended in", () => {
+    const game = recorded({ rogues: ["spider"], encounters: ["grasping-shadows"] });
+    endTurn(game);
+    game.debug({ op: "setHealth", rogue: "spider", value: 1 });
+    endTurn(game);
+    expect(game.over).toBe(true);
+    expect(types(game.updates.map((u) => u.event))).toContain("died");
+    expect(told(game)).toEqual([]);
+  });
+});
+
+describe("an encounter with a test", () => {
+  const TEST = ["testStarted", "rolled", "testResolved"];
+
+  /** Hail of Arrows drawn for Spider and missed, with or without a Dodge to ask about. */
+  function hail(dodge: boolean, record = true): Game {
+    const game = newGame({ encounters: ["hail-of-arrows", "heightened-security"] });
+    if (dodge) game.debug({ op: "giveCard", rogue: "spider", defId: "dodge" });
+    game.record = record;
+    endTurn(game);
+    game.choose("lydia", "endTurn");
+    rollDice(game, 1, 2);
+    return game;
+  }
+
+  it("is one moment, from the draw, when nothing is asked after the roll", () => {
+    expect(told(hail(false))[0]).toEqual([
+      "round",
+      [
+        ...["threatStep", "encounterDrawn", "cardMoved", ...TEST],
+        ...["damage", "cardMoved", "encounterResolved"],
+      ],
+    ]);
+  });
+
+  it("is the test, then the rest, when something is: in a game rebuilt in between too", () => {
+    const game = hail(true);
+    expect(pending(game).trigger?.kind).toBe("wouldTakeDamage");
+    expect(told(game)).toEqual([["test", TEST]]);
+    const rebuilt = hail(true, false);
+    rebuilt.record = true;
+    for (const g of [game, rebuilt]) {
+      g.choose("spider", "pass:spider");
+      expect(told(g)[0]).toEqual(["round", ["damage", "cardMoved", "encounterResolved"]]);
+    }
+    expect(moments(rebuilt)).toEqual(moments(game));
+  });
+});
+
+describe("in every game", () => {
+  const TEAMS = [
+    ["falo"],
+    ["spider", "lydia"],
+    ["lydia", "zara", "spider"],
+    ["zara", "spider", "falo", "lydia"],
+  ];
+
+  /** The phases the rules play by themselves after the last turn. */
+  const ROUND_PHASES: GameState["phase"][] = ["endOfPlayerPhase", "threat"];
+  /** Some of what a player must not miss in them. */
+  const NEWS: GameEvent["type"][] = [
+    ...(["enemyMoved", "enemyAttacked", "damage", "damagePrevented", "died"] as const),
+    ...(["alarm", "alarmThreshold", "locks"] as const),
+  ];
+
+  /** Plays a bot's game, checking every command. */
+  function check(seed: number, rogues: string[], exitSeeking: boolean): void {
+    let game = new Game({ seed, rogues });
+    game.record = true;
+    const random = randomSource(seed);
+    let end = 0;
+    const untold = new Set<number>();
+    for (let n = 0; n < 300 && game.state.pending; n++) {
+      if (n % 100 === 50) {
+        game = Game.replay(game.setup, game.commands);
+        game.record = true;
+      }
+      const prompt = pending(game);
+      const from = game.state.log.length;
+      const option = exitSeeking ? exitBotChoice(game, prompt) : randomOption(prompt, random);
+      answer(game, option, random);
+      const { log } = game.state;
+      const found = moments(game);
+      if (game.updates.length === 0) expect(found).toEqual([]);
+      for (const moment of found) {
+        const at = span(moment);
+        // In order, after every moment before it, and with something in it.
+        expect(at.start).toBeGreaterThanOrEqual(end);
+        expect(at.end).toBeGreaterThan(at.start);
+        end = at.end;
+        // Its state is the update of its last event, with nothing half told.
+        expect(game.updates.find((u) => u.state === moment.state)?.event).toBe(log[at.end - 1]);
+        expect(moment.events).toEqual(log.slice(at.start, at.end));
+        expect(log[at.end]?.type).not.toBe("died");
+      }
+      // An encounter and a reveal each end a moment, where they say they are over.
+      for (const [i, { event, state }] of game.updates.entries()) {
+        if (event.type === "encounterResolved" || event.type === "revealResolved") {
+          expect(found.some((m) => span(m).end === from + i + 1)).toBe(true);
+        }
+        if (ROUND_PHASES.includes(state.phase) && NEWS.includes(event.type)) untold.add(from + i);
+      }
+      // Once the round has gone on, all that it did to the players is in a moment.
+      for (const { start, end } of found.map(span)) {
+        for (let at = start; at < end; at++) untold.delete(at);
+      }
+      if (!game.over && !ROUND_PHASES.includes(game.state.phase)) expect([...untold]).toEqual([]);
+      // A test resolved is in one moment, and told once: in one shown, or as the result beside the turn.
+      const { steps, lastResult } = playback(game, from);
+      const shown = steps.flatMap((s) => s.events);
+      const tests = [...shown, ...(lastResult ? [{ type: "testResolved", ...lastResult }] : [])]
+        .flatMap((e) => (e.type === "testResolved" && "test" in e ? [e.test.id] : []))
+        .sort();
+      const resolved = game.updates.flatMap(({ event: e }) =>
+        e.type === "testResolved" ? [e.test.id] : [],
+      );
+      expect(tests).toEqual(resolved);
+      const inMoments = found
+        .flatMap((m) => m.events)
+        .flatMap((e) => (e.type === "testResolved" ? [e.test.id] : []));
+      expect(inMoments).toEqual(resolved);
+    }
+  }
+
+  it("moments are in order, never overlap, end on an update, and leave nothing untold", () => {
+    for (let seed = 1; seed <= 16; seed++) {
+      check(seed, TEAMS[seed % TEAMS.length] as string[], seed % 8 < 4);
+    }
+  });
+});

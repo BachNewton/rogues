@@ -266,7 +266,10 @@ export type ThreatStep = "move" | "attack" | "alarm" | "encounters";
 
 export type GameEvent =
   | { type: "roundStarted"; round: number }
+  /** A rogue's turn began: they have their actions. */
   | { type: "turnStarted"; rogue: RogueId }
+  /** The active rogue paid for what they chose to do with this many of their turn's actions. What it did follows. */
+  | { type: "actionsSpent"; rogue: RogueId; amount: number }
   /**
    * A rogue settled their opening hand, replacing `count` of its cards (0: they
    * kept it). The moves that follow are the replacements drawn, then the cards
@@ -305,11 +308,26 @@ export type GameEvent =
   | { type: "cardCreated"; card: Uid; zone: Zone }
   | { type: "fatigue"; rogue: RogueId }
   | { type: "gear"; rogue: RogueId; amount: number }
+  /** An exhausted item became ready to use again, at Refresh. */
+  | { type: "readied"; rogue: RogueId; card: Uid }
   | { type: "moved"; rogue: RogueId; from: CellId; to: CellId }
   | { type: "revealed"; cell: CellId; location: string }
+  /**
+   * The On Reveal of a location just revealed has been resolved. Every location
+   * revealed logs one, with an On Reveal or without. Whatever it did is logged
+   * between `revealed` and this.
+   */
+  | { type: "revealResolved"; cell: CellId }
+  /** A location lost one of its abilities for good (Trapped Hallway): `ability` as in `LocationState.disabled`. */
+  | { type: "abilityLost"; cell: CellId; ability: string }
   | { type: "locks"; cell: CellId; change: number }
   | { type: "hidden"; rogue: RogueId; enemy?: Uid }
   | { type: "unhidden"; rogue: RogueId }
+  /**
+   * The bonus every test gets this round changed, to `bonus`: raised by
+   * Masterstroke, and back to 0 when the next round starts.
+   */
+  | { type: "roundTestBonus"; bonus: number }
   | { type: "testStarted"; test: SkillTest }
   | { type: "rolled"; test: SkillTest }
   | { type: "testResolved"; test: SkillTest; result: TestResult }
@@ -318,6 +336,7 @@ export type GameEvent =
   | { type: "damage"; rogue: RogueId; amount: number; source: string }
   | { type: "damagePrevented"; rogue: RogueId }
   | { type: "healed"; rogue: RogueId; amount: number }
+  /** A rogue is out of the game, dead. The `damage` that did it is logged first, with their health at 0. */
   | { type: "died"; rogue: RogueId }
   | { type: "escaped"; rogue: RogueId }
   | { type: "alarm"; level: number }

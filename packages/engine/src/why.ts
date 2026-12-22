@@ -191,8 +191,8 @@ export function promptNote(state: GameState): string | null {
 }
 
 /**
- * Why a step the rules played on their own matters, in one line: `state` is
- * the game as it stood at the step's beat, and `events` what the step logged.
+ * Why a stretch of what the rules did matters, in one line: `events` is what
+ * was logged in it, and `state` the game as it stood after the last of them.
  * Null when there is nothing to add.
  */
 export function stepNote(state: GameState, events: readonly GameEvent[]): string | null {

@@ -20,51 +20,31 @@ import type {
   Uid,
 } from "../types.ts";
 
+/** Hears of an event just logged, with the state as it stands. */
+type LogListener = (state: GameState, event: GameEvent) => void;
+
+let onLog: LogListener | null = null;
+
+/**
+ * Logs an event. A driver that is recording keeps the state beside each one, so
+ * an event is logged once the change it describes is applied in full: with
+ * every field it changes set, and before anything else changes. The exceptions
+ * announce what comes next (`cardMoved` in `types.ts` lists those that explain
+ * a move). An event is never changed once it is logged.
+ */
 export function log(state: GameState, event: GameEvent): void {
   state.log.push(event);
+  onLog?.(state, event);
 }
 
-// ── Beats ─────────────────────────────────────────────────────────────────────
-
-/** Hears of a beat. `from` is where its step began in the log; null for a `resultBeat`, which is a beat only if a test's result has yet to have one. */
-type BeatListener = (state: GameState, from: number | null) => void;
-
-let onBeat: BeatListener | null = null;
-
-/**
- * Marks the end of a step the rules play on their own, with nobody asked: an
- * enemy has moved, an attack has landed, the Alarm has risen, an encounter
- * card has been resolved, Refresh is done. The state is whole at a beat, with
- * nothing half applied, so a driver that is recording can keep it as it stands
- * and a UI can show the game one step at a time. `from` is where in the log the
- * step began, which may be before a prompt it asked on the way (a window on an
- * enemy's attack, an encounter card's test): everything logged from there is
- * what the step did. A beat changes nothing: not the state, not the log, not
- * the RNG.
- */
-export function beat(state: GameState, from: number): void {
-  onBeat?.(state, from);
-}
-
-/**
- * Marks a moment when play moves on by itself after what may have been a test:
- * the tester died, or their injury's test at the end of the turn is done. If a test has just resolved and nothing has shown its
- * result, that is a beat, whose step is the test and what it did; otherwise it
- * is nothing. The driver does the same before a prompt (`Game`), so a rule
- * needs this only where no prompt comes first.
- */
-export function resultBeat(state: GameState): void {
-  onBeat?.(state, null);
-}
-
-/** Runs rules with every beat reported to `record`. */
-export function recordingBeats<T>(record: BeatListener, run: () => T): T {
-  const before = onBeat;
-  onBeat = record;
+/** Runs rules with every event they log reported to `record`, on whichever state it was logged. */
+export function recordingEvents<T>(record: LogListener, run: () => T): T {
+  const before = onLog;
+  onLog = record;
   try {
     return run();
   } finally {
-    onBeat = before;
+    onLog = before;
   }
 }
 

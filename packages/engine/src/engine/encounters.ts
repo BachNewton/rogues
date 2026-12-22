@@ -2,7 +2,7 @@
 import type { GameState, RogueState, Uid } from "../types.ts";
 import { spawnEnemy } from "./enemies.ts";
 import type { Gen } from "./prompt.ts";
-import { beat, defOf, log } from "./state.ts";
+import { defOf, log } from "./state.ts";
 import { openWindow } from "./windows.ts";
 import {
   cardsIn,
@@ -17,14 +17,12 @@ import {
 
 /**
  * Draws the top encounter card for a rogue and resolves it. An empty deck is
- * refilled from the discard pile. The card resolved is a beat, whatever it
- * asked on the way; `from` is where its step began in the log.
+ * refilled from the discard pile.
  */
-export function* drawEncounter(state: GameState, rogue: RogueState, from = state.log.length): Gen {
+export function* drawEncounter(state: GameState, rogue: RogueState): Gen {
   const card = yield* drawAndResolve(state, rogue);
   if (card === null) return;
   log(state, { type: "encounterResolved", rogue: rogue.id, card });
-  beat(state, from);
 }
 
 /** Draws until a card isn't cancelled, resolves it, and says which it was; null with no card to draw. */

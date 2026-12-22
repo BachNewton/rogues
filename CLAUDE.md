@@ -90,9 +90,9 @@ dependency build scripts it has been told to allow (`allowBuilds` in
   `cardMoved`. Never push to or splice a zone's array (`deck`, `hand`,
   `encounterDiscard`, …) anywhere else.
 - Debug changes are commands too (`engine/debug.ts`), so they replay.
-- A rule that does something on its own, with nobody asked, ends it with
-  `beat(state, from)` (`engine/state.ts`), so the client can show it as a step
-  of its own. A beat changes nothing. Put one only where the state is whole.
+- Whatever a player could see changing logs an event, once the change is applied
+  in full (`log` in `engine/state.ts`). The engine never decides what is worth
+  showing, or how: that is the client's (`game/moments.ts`, `game/steps.ts`).
 - The client never re-implements a rule: anything it needs to know (legal options,
   test odds, a test's running total) comes from the engine. Add an engine helper
   (as in `preview.ts`) rather than computing a rule in `apps/web`.

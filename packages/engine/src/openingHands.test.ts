@@ -185,20 +185,24 @@ describe("the opening hands", () => {
     }
   });
 
-  it("are a step of their own when a hand changed, and none when it was kept", () => {
+  it("log an answer first, and end with the deck shuffled when the hand changed", () => {
     const game = newGame({ opening: true });
     game.record = true;
     game.choose("spider", "replace", rogue(game, "spider").hand.slice(0, 2));
-    expect(game.beats).toHaveLength(1);
-    const [step] = game.beats;
-    const events = step?.state.log.slice(step.from) ?? [];
+    const events = game.updates.map((u) => u.event);
     expect(events[0]).toEqual({ type: "handReplaced", rogue: "spider", count: 2 });
-    expect(events.at(-1)?.type).toBe("shuffled");
-    expect(step?.state.pending).toBeNull();
-    expect(stepNote(step?.state ?? game.state, events)).toBe(
+    const last = game.updates.at(-1);
+    expect(last?.event.type).toBe("shuffled");
+    expect(last?.state.pending).toBeNull();
+    expect(stepNote(last?.state ?? game.state, events)).toBe(
       "The cards given up are somewhere in the deck's 25 cards.",
     );
+    // A hand that was kept has nothing more to it, and the first turn follows.
     game.choose("lydia", "replace");
-    expect(game.beats).toHaveLength(0);
+    expect(game.updates.map((u) => u.event)).toEqual([
+      { type: "handReplaced", rogue: "lydia", count: 0 },
+      { type: "phase", phase: "turns" },
+      { type: "turnStarted", rogue: "spider" },
+    ]);
   });
 });

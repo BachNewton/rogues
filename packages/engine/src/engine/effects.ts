@@ -3,7 +3,6 @@ import { getLocationDef, getScenario } from "../content/registry.ts";
 import type { CellId, GameState, RogueState, Uid, Zone } from "../types.ts";
 import type { Gen } from "./prompt.ts";
 import {
-  beat,
   defOf,
   enemiesAt,
   enemyDef,
@@ -89,10 +88,9 @@ export function* dealDamage(
     log(state, { type: "damagePrevented", rogue: rogue.id });
     return;
   }
-  rogue.health -= amount;
+  rogue.health = Math.max(0, rogue.health - amount);
   log(state, { type: "damage", rogue: rogue.id, amount, source });
-  if (rogue.health <= 0) {
-    rogue.health = 0;
+  if (rogue.health === 0) {
     rogue.status = "dead";
     rogue.location = null;
     log(state, { type: "died", rogue: rogue.id });
@@ -116,6 +114,13 @@ export function* raiseAlarm(state: GameState, amount = 1): Gen {
     log(state, { type: "alarmThreshold", level: threshold.level });
     if (threshold.effect) yield* threshold.effect(state);
   }
+}
+
+/** Sets the bonus every test gets for the rest of the round. */
+export function setRoundTestBonus(state: GameState, bonus: number): void {
+  if (state.roundTestBonus === bonus) return;
+  state.roundTestBonus = bonus;
+  log(state, { type: "roundTestBonus", bonus });
 }
 
 // ── Hiding ────────────────────────────────────────────────────────────────────
@@ -199,7 +204,6 @@ export function* moveRogue(state: GameState, rogue: RogueState, to: CellId): Gen
   if (!from) throw new Error(`${rogue.id} is not on the map`);
   rogue.location = to;
   rogue.movedThisTurn = true;
-  const moved = state.log.length;
   log(state, { type: "moved", rogue: rogue.id, from, to });
   unhide(state, rogue);
 
@@ -209,10 +213,8 @@ export function* moveRogue(state: GameState, rogue: RogueState, to: CellId): Gen
     location.revealed = true;
     log(state, { type: "revealed", cell: to, location: location.front });
     const front = getLocationDef(location.front);
-    const revealed = state.log.length;
     if (front.onReveal) yield* front.onReveal(ctx);
-    // A room turning over is expected; what its On Reveal then did is not. One that did nothing logged nothing.
-    if (state.log.length > revealed) beat(state, moved);
+    log(state, { type: "revealResolved", cell: to });
   }
   const front = getLocationDef(location.front);
   if (front.onEnter && !location.disabled.includes("onEnter") && rogue.status === "active") {

@@ -19,8 +19,8 @@ import {
   type Option,
   type RogueId,
 } from "@rogues/engine";
-import { type LastResult, resultIn } from "../game/lastResult.ts";
-import { type StepKind, stepHolds, stepKind, stepTime } from "../game/steps.ts";
+import type { LastResult } from "../game/lastResult.ts";
+import { playback, type StepKind, stepHolds, stepKind, stepTime } from "../game/steps.ts";
 import { backOutFor } from "../game/store.ts";
 import { RESTING_UI, type Scene, type ScenePlayer, type SceneUi } from "../view/scene.ts";
 
@@ -74,17 +74,10 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
       throw new Error(`Step ${i + 1} of ${example.name}: ${message}`);
     }
     // As the game store does: an answer sets the result it resolved; a debug change keeps it.
-    if (command.type === "choose") {
-      // Only what came after the last step the rules played: a test resolved before it is that step's to show.
-      const after = game.beats.at(-1)?.state.log.length ?? from;
-      lastResult = resultIn(game.state.log.slice(after));
-    }
+    if (command.type === "choose") ({ lastResult } = playback(game, from));
   });
-  // The step asked for, of those the last command played, with the game as it stood at its beat.
-  const played = game.beats.map((beat) => ({
-    state: beat.state,
-    events: beat.state.log.slice(beat.from),
-  }));
+  // The step asked for, of those the screen shows of the last command.
+  const played = playback(game, from).steps;
   const shown = example.step ? played.find((p) => stepKind(p.events) === example.step) : undefined;
   if (example.step && !shown) {
     const kinds = played.map((p) => stepKind(p.events)).join(", ");
