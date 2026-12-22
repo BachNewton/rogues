@@ -52,6 +52,11 @@ export interface Example {
   step?: StepKind;
   /** Starts at the opening hands, for the steps to settle. Unset, every rogue has kept theirs and the first turn has begun. */
   opening?: boolean;
+  /**
+   * For a view around the game (the game menu, the title screen, a notice):
+   * which of its screens or cases to show. Its component says what each is.
+   */
+  screen?: string;
 }
 
 // ── Running an example ───────────────────────────────────────────────────────
@@ -1808,6 +1813,174 @@ const ROGUE_PEEK: Example[] = [
   },
 ];
 
+// ── The views around the game ────────────────────────────────────────────────
+
+/** Both rogues walk out of the exit, Spider first. */
+const ESCAPE: Step[] = [
+  debug({ op: "placeRogue", rogue: "spider", cell: "B4" }),
+  debug({ op: "placeRogue", rogue: "lydia", cell: "B4" }),
+  debug({ op: "reveal", cell: "B4" }),
+  debug({ op: "setLocks", cell: "B4", locks: 0 }),
+  debug({ op: "setLocks", cell: "A4", locks: 0 }),
+  choose("spider", "move:A4"),
+  choose("lydia", "move:A4"),
+];
+
+const GAME_OVER: Example[] = [
+  {
+    name: "escaped",
+    about: "Spider and Lydia walked out: the objectives met and the XP",
+    setup: quiet(),
+    steps: ESCAPE,
+  },
+  {
+    name: "caught",
+    about: "Both rogues died to a guard: nothing escaped",
+    setup: quiet(),
+    steps: [
+      debug({ op: "setHealth", rogue: "spider", value: 1 }),
+      debug({ op: "setHealth", rogue: "lydia", value: 1 }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      choose("spider", "endTurn"),
+      choose("lydia", "endTurn"),
+    ],
+  },
+];
+
+const IN_A_ROOM = { seats: ["spider"], players: [{ name: "Sarah", seats: ["lydia"] }] };
+
+const GAME_MENU: Example[] = [
+  {
+    name: "menu",
+    about: "The game menu's list, in a room",
+    setup: quiet(),
+    steps: [],
+    screen: "menu",
+    online: IN_A_ROOM,
+  },
+  {
+    name: "menu-keyboard",
+    about: "The list with the keyboard's cursor on Settings",
+    setup: quiet(),
+    steps: [],
+    screen: "menu",
+    online: IN_A_ROOM,
+    ui: { device: "keyboard", cursorVisible: true, menuIndex: 1 },
+  },
+  {
+    name: "players",
+    about: "Players and seats: holding Spider, Sarah plays Lydia",
+    setup: quiet(),
+    steps: [],
+    screen: "players",
+    online: IN_A_ROOM,
+  },
+  {
+    name: "settings",
+    about: "Settings: the game speed",
+    setup: quiet(),
+    steps: [],
+    screen: "settings",
+  },
+  {
+    name: "credits",
+    about: "Credits: how AI was used, and every artist",
+    setup: quiet(),
+    steps: [],
+    screen: "credits",
+  },
+  {
+    name: "report",
+    about: "The bug report form, with a note typed",
+    setup: quiet(),
+    steps: [],
+    screen: "report",
+  },
+];
+
+const TITLE: Example[] = [
+  {
+    name: "menu",
+    about: "The brand and its two choices",
+    setup: quiet(),
+    steps: [],
+    screen: "menu",
+  },
+  {
+    name: "team",
+    about: "The team picker, with Spider and Lydia chosen",
+    setup: quiet(),
+    steps: [],
+    screen: "team",
+  },
+  {
+    name: "join",
+    about: "The list of games to join",
+    setup: quiet(),
+    steps: [],
+    screen: "join",
+  },
+];
+
+const CONTEXT_MENU: Example[] = [
+  {
+    name: "room",
+    about: "Cell Block A's menu on Spider's turn: what she can do there",
+    setup: quiet(),
+    steps: [],
+    ui: { menu: { kind: "cell", cell: "B1" } },
+  },
+  {
+    name: "room-enemy",
+    about: "A room's menu with a guard in it, and the keyboard's cursor on its first option",
+    setup: quiet(),
+    steps: [debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" })],
+    ui: { menu: { kind: "cell", cell: "B1" }, device: "keyboard", cursorVisible: true },
+  },
+  {
+    name: "card",
+    about: "A card's menu, from its card in hand",
+    setup: quiet(),
+    steps: [],
+    ui: (state) => ({ menu: { kind: "card", uid: state.rogues[0]?.hand[0] ?? 0 } }),
+  },
+];
+
+const DEBUG: Example[] = [{ name: "open", about: "The debug panel", setup: quiet(), steps: [] }];
+
+const ROOM_NOTICE: Example[] = [
+  {
+    name: "offline",
+    about: "The game can't be reached, with Reconnect",
+    setup: quiet(),
+    steps: [],
+    screen: "offline",
+  },
+  {
+    name: "builds",
+    about: "Players are on different builds",
+    setup: quiet(),
+    steps: [],
+    screen: "builds",
+  },
+  {
+    name: "everything",
+    about: "Offline, a game that doesn't replay here, and different builds, at once",
+    setup: quiet(),
+    steps: [],
+    screen: "everything",
+  },
+];
+
+const REPORT_NOTICE: Example[] = [
+  {
+    name: "loaded",
+    about: "A bug report loaded in dev, beside the game it rebuilt",
+    setup: quiet(),
+    steps: [],
+  },
+];
+
 export const EXAMPLES = {
   Room: ROOM,
   Round: ROUND,
@@ -1818,6 +1991,13 @@ export const EXAMPLES = {
   PileViewer: PILE_VIEWER,
   RogueMenu: ROGUE_MENU,
   RoguePeek: ROGUE_PEEK,
+  GameOver: GAME_OVER,
+  GameMenu: GAME_MENU,
+  Title: TITLE,
+  ContextMenu: CONTEXT_MENU,
+  Debug: DEBUG,
+  RoomNotice: ROOM_NOTICE,
+  ReportNotice: REPORT_NOTICE,
 } satisfies Record<string, Example[]>;
 
 export type ComponentName = keyof typeof EXAMPLES;

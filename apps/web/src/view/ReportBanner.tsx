@@ -1,15 +1,15 @@
 /** Dev only: the bug report a game was loaded from, shown beside the rebuilt game. */
-import { useUi } from "../ui/store.ts";
+import type { LoadedReport } from "../ui/store.ts";
 
-export function ReportBanner() {
-  const report = useUi((s) => s.loadedReport);
-  if (!report) return null;
+export function ReportBannerView({
+  report,
+  onDismiss,
+}: {
+  report: LoadedReport;
+  onDismiss?: () => void;
+}) {
   const dismiss = (
-    <button
-      type="button"
-      className="r-button"
-      onClick={() => useUi.getState().setLoadedReport(null)}
-    >
+    <button type="button" className="r-button" onClick={() => onDismiss?.()}>
       Dismiss
     </button>
   );

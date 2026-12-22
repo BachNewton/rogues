@@ -1,22 +1,51 @@
-/** The debug menu (~): direct changes to the game, recorded so the game still replays. */
-import { allCardDefs, type DebugChange } from "@rogues/engine";
+/**
+ * The debug menu (~): direct changes to the game, recorded so the game still
+ * replays. A view (`DebugPanelView`) that reads no store.
+ */
+import { allCardDefs, type DebugChange, type GameState } from "@rogues/engine";
 import { useState } from "react";
-import { buildLabel } from "../build.ts";
-import { useGame } from "../game/store.ts";
-import { useUi } from "../ui/store.ts";
 
 function num(value: string, fallback = 0): number {
   const n = Number.parseInt(value, 10);
   return Number.isNaN(n) ? fallback : n;
 }
 
-export function DebugPanel() {
-  const open = useUi((s) => s.debugOpen);
-  const detailMode = useUi((s) => s.detailMode);
-  const state = useGame((s) => s.state);
-  const error = useGame((s) => s.error);
-  const seed = useGame((s) => s.game.setup.seed);
-  const commands = useGame((s) => s.game.commands.length);
+export interface DebugPanelProps {
+  state: GameState;
+  /** "Build 143 · ec24ccc · 2026-12-21". */
+  build: string;
+  /** The engine's refusal of the last command. */
+  error: string | null;
+  seed: number;
+  /** How many commands the game has. */
+  commands: number;
+  detailMode: boolean;
+  onDebug?: (change: DebugChange) => void;
+  onUndo?: () => void;
+  /** Restarts the game, with this seed or a random one. */
+  onNewGame?: (seed?: number) => void;
+  /** Copies the command log; resolves once it's copied. */
+  onCopyLog?: () => Promise<void>;
+  onLog?: () => void;
+  onDetailMode?: () => void;
+  onClose?: () => void;
+}
+
+export function DebugPanelView({
+  state,
+  build,
+  error,
+  seed,
+  commands,
+  detailMode,
+  onDebug,
+  onUndo,
+  onNewGame,
+  onCopyLog,
+  onLog,
+  onDetailMode,
+  onClose,
+}: DebugPanelProps) {
   const [dice, setDice] = useState("6 6");
   const [alarm, setAlarm] = useState(String(state.alarm));
   const [picked, setRogue] = useState(state.rogues[0]?.id ?? "");
@@ -29,28 +58,27 @@ export function DebugPanel() {
   const [copied, setCopied] = useState(false);
   // The rogue chosen, while they're in the game on screen; else its first.
   const rogue = state.rogues.some((r) => r.id === picked) ? picked : (state.rogues[0]?.id ?? "");
-  if (!open) return null;
 
   const cards = allCardDefs().filter((d) => d.category === "player");
   const enemies = allCardDefs().filter((d) => d.category === "enemy");
   const injuries = allCardDefs().filter((d) => d.category === "danger" && d.injury);
-  const send = (change: DebugChange) => useGame.getState().debug(change);
+  const send = (change: DebugChange) => onDebug?.(change);
 
   return (
     <div className="r-sidepanel r-panel" role="dialog" aria-label="Debug">
       <div className="r-field" style={{ justifyContent: "space-between" }}>
         <h2>Debug</h2>
-        <button type="button" className="r-button" onClick={() => useUi.getState().toggleDebug()}>
+        <button type="button" className="r-button" onClick={() => onClose?.()}>
           Close <span className="r-key">~</span>
         </button>
       </div>
-      <span className="r-muted r-build">{buildLabel()}</span>
+      <span className="r-muted r-build">{build}</span>
       {error && <div style={{ color: "var(--r-danger)" }}>{error}</div>}
       <div className="r-field">
         <button
           type="button"
           className="r-button"
-          onClick={() => useGame.getState().undo()}
+          onClick={() => onUndo?.()}
           disabled={commands === 0}
         >
           Undo
@@ -66,14 +94,10 @@ export function DebugPanel() {
           onChange={(e) => setNewSeed(e.target.value)}
           style={{ width: 120 }}
         />
-        <button
-          type="button"
-          className="r-button"
-          onClick={() => useGame.getState().newGame(num(newSeed, seed))}
-        >
+        <button type="button" className="r-button" onClick={() => onNewGame?.(num(newSeed, seed))}>
           Restart with seed
         </button>
-        <button type="button" className="r-button" onClick={() => useGame.getState().newGame()}>
+        <button type="button" className="r-button" onClick={() => onNewGame?.()}>
           New random game
         </button>
       </div>
@@ -213,23 +237,20 @@ export function DebugPanel() {
           type="button"
           className="r-button"
           onClick={() => {
-            void navigator.clipboard
-              ?.writeText(useGame.getState().exportLog())
-              .then(() => setCopied(true));
+            void onCopyLog?.().then(
+              () => setCopied(true),
+              () => {},
+            );
           }}
         >
           {copied ? "Copied" : "Copy command log"}
         </button>
-        <button type="button" className="r-button" onClick={() => useUi.getState().toggleLog()}>
+        <button type="button" className="r-button" onClick={() => onLog?.()}>
           Log <span className="r-key">L</span>
         </button>
       </div>
       <label className="r-field r-check">
-        <input
-          type="checkbox"
-          checked={detailMode}
-          onChange={() => useUi.getState().toggleDetailMode()}
-        />
+        <input type="checkbox" checked={detailMode} onChange={() => onDetailMode?.()} />
         Detail mode: card reasons as the rules word them
       </label>
     </div>

@@ -1,13 +1,9 @@
 /**
  * Choosing the rogues for a new game, on the title screen: a tile per rogue,
  * which pressing adds to the team or takes out of it, and Start. Everything a
- * tile says comes from the engine's content. A pure view (`TeamPickerView`)
- * with a thin wrapper that reads the UI store.
+ * tile says comes from the engine's content. A pure view (`TeamPickerView`).
  */
 import { type CardClass, getRogueDef, type RogueId, type Stat } from "@rogues/engine";
-import { useMemo } from "react";
-import { useUi } from "../ui/store.ts";
-import { startTeam, teamChoices, toggleTeamRogue } from "../ui/team.ts";
 import { Glyph } from "./Glyph.tsx";
 import { type RogueBadge, RogueToken } from "./RogueBadge.tsx";
 import { classLabel, StatsView } from "./RogueMenu.tsx";
@@ -133,25 +129,5 @@ export function TeamPickerView({
         </button>
       </div>
     </div>
-  );
-}
-
-export function TeamPicker() {
-  const team = useUi((s) => s.team);
-  const index = useUi((s) => s.titleIndex);
-  const notice = useUi((s) => s.titleNotice);
-  const cursorVisible = useUi((s) => s.cursorVisible);
-  const rogues = useMemo(() => teamChoices().map(teamChoice), []);
-  return (
-    <TeamPickerView
-      rogues={rogues}
-      team={team}
-      focused={cursorVisible ? index : null}
-      notice={notice}
-      onToggle={toggleTeamRogue}
-      onStart={startTeam}
-      onBack={() => useUi.getState().setTitle("menu")}
-      onHover={(i) => useUi.getState().setTitleIndex(i)}
-    />
   );
 }

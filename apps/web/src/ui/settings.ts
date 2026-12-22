@@ -15,6 +15,9 @@ import { create } from "zustand";
 /** The speeds the slider offers: half speed to three times, in quarters. */
 export const SPEED = { min: 0.5, max: 3, step: 0.25, normal: 1 } as const;
 
+/** The settings a player can change, in the order the Settings screen lists them. */
+export const SETTINGS = ["gameSpeed"] as const;
+
 const KEY = "rogues.settings";
 
 export interface Settings {
