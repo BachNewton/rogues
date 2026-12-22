@@ -25,8 +25,8 @@ import type {
 export type BlockedReason =
   /** Played on your own turn, and it's another rogue's. */
   | { kind: "notYourTurn"; activeRogue: RogueId }
-  /** Costs an action, and the turn has none left. */
-  | { kind: "noActionsLeft" }
+  /** Costs an action, and the turn has none left: with `forEvents`, none but one that only an event can spend. */
+  | { kind: "noActionsLeft"; forEvents: boolean }
   | { kind: "notEnoughGear"; need: number; have: number }
   /** Exhausts when used, and is exhausted until the next Refresh. */
   | { kind: "exhausted" }
@@ -115,8 +115,11 @@ const blocked = (reason: BlockedReason, why?: Explanation): Found => ({
   ...(why ? { why } : {}),
 });
 
+/** What playing or using something spends of the turn: an action, one that an event can also find among those kept for events, or none. */
+type Spends = "action" | "eventAction" | "nothing";
+
 /** Whether the rogue's turn is the moment to play something from it; the reason if not. */
-function turnBlock(state: GameState, rogue: RogueState, needsAction: boolean): Found | null {
+function turnBlock(state: GameState, rogue: RogueState, spends: Spends): Found | null {
   const prompt = state.pending;
   const phase: BlockedReason = {
     kind: "turnPhase",
@@ -130,8 +133,10 @@ function turnBlock(state: GameState, rogue: RogueState, needsAction: boolean): F
       : blocked(phase);
   }
   if (prompt.kind !== "action" || !prompt.players.includes(rogue.id)) return blocked(phase);
-  if (needsAction && rogue.actionsLeft < 1) return blocked({ kind: "noActionsLeft" });
-  return null;
+  if (spends === "nothing" || rogue.actionsLeft > 0) return null;
+  const forEvents = rogue.eventActionsLeft > 0;
+  if (forEvents && spends === "eventAction") return null;
+  return blocked({ kind: "noActionsLeft", forEvents });
 }
 
 /** A card or ability played in a window: waiting, unless its moment is now and only gear stops it. */
@@ -175,7 +180,8 @@ function handCardState(state: GameState, rogue: RogueState, uid: Uid): CardState
     );
   } else {
     const ownTurnFast = def.fast?.trigger === "ownTurn";
-    found = turnBlock(state, rogue, !ownTurnFast) ??
+    const spends = ownTurnFast ? "nothing" : def.type === "event" ? "eventAction" : "action";
+    found = turnBlock(state, rogue, spends) ??
       gear ?? {
         status: { status: "blocked", reason: { kind: "conditionNotMet" } },
         why: conditionWhy(def, ctx),
@@ -231,7 +237,7 @@ function abilityState(
       null,
     );
   } else {
-    found = turnBlock(state, rogue, ability.timing === "action") ?? {
+    found = turnBlock(state, rogue, ability.timing === "action" ? "action" : "nothing") ?? {
       status: { status: "blocked", reason: { kind: "conditionNotMet" } },
       why:
         def.onlyUnseen && !isUnseen(state, rogue)
@@ -312,6 +318,12 @@ function wordBlocked(
       };
     }
     case "noActionsLeft":
+      if (reason.forEvents) {
+        return {
+          plain: "The action left is for an event",
+          detail: `${name} takes one of the turn's actions, and the one ${who} has left can only be used to play an Event.`,
+        };
+      }
       return {
         plain: "No actions left",
         detail: `${name} takes one of the turn's actions, and ${who} has none left.`,

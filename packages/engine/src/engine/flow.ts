@@ -3,8 +3,8 @@
  * phase and the threat phase, until it ends. Round 1 has no refresh: it begins
  * with the opening hands.
  */
-import type { GameState, RogueState } from "../types.ts";
-import { performTurnOption, turnOptions } from "./actions.ts";
+import type { GameState, Option, RogueState } from "../types.ts";
+import { actionsLeftText, performTurnOption, turnOptions } from "./actions.ts";
 import {
   drawCards,
   gainGear,
@@ -18,6 +18,7 @@ import { enemiesMoveAndAttack } from "./enemies.ts";
 import { releaseRooms } from "./leaving.ts";
 import { missionScore } from "./objectives.ts";
 import { openingHands } from "./openingHands.ts";
+import { resolvingEffect } from "./play.ts";
 import type { Gen } from "./prompt.ts";
 import {
   activeRogues,
@@ -27,6 +28,7 @@ import {
   isOver,
   log,
   nextRogue,
+  playerDefOf,
   rogueDef,
 } from "./state.ts";
 import { ENCOUNTER_DISCARD, moveCard } from "./zones.ts";
@@ -112,6 +114,7 @@ function* playRound(state: GameState): Gen {
 function* offerTurn(state: GameState, rogue: RogueState): Gen {
   state.activeRogue = rogue.id;
   rogue.actionsLeft = 4;
+  rogue.eventActionsLeft = rogueDef(rogue).eventActions ?? 0;
   rogue.movedThisTurn = false;
   rogue.turn = nextRogue(state) === null ? "acting" : "offered";
   log(state, { type: "turnStarted", rogue: rogue.id });
@@ -120,7 +123,7 @@ function* offerTurn(state: GameState, rogue: RogueState): Gen {
     const answer = yield {
       kind: "action",
       players: [rogue.id],
-      message: `${rogueDef(rogue).name}: ${rogue.actionsLeft} action${rogue.actionsLeft === 1 ? "" : "s"} left`,
+      message: `${rogueDef(rogue).name}: ${actionsLeftText(rogue)}`,
       options: turnOptions(state, rogue),
     };
     if (answer.kind === "refresh") continue;
@@ -134,7 +137,7 @@ function* offerTurn(state: GameState, rogue: RogueState): Gen {
       log(state, { type: "turnTaken", rogue: rogue.id });
     }
     if (answer.kind === "endTurn") break;
-    spendActions(state, rogue, answer.actionCost ?? 0);
+    spendActions(state, rogue, answer);
     yield* performTurnOption(state, rogue, answer);
   }
 
@@ -143,7 +146,7 @@ function* offerTurn(state: GameState, rogue: RogueState): Gen {
   rogue.turn = "done";
 }
 
-/** What happens at the end of a turn that was taken: each injury's own rule. */
+/** What happens at the end of a turn that was taken: each injury's own rule, then what the cards played in it still have to do. */
 function* endOfTurn(state: GameState, rogue: RogueState): Gen {
   for (const card of [...rogue.inPlay]) {
     const def = defOf(state, card.uid);
@@ -151,10 +154,24 @@ function* endOfTurn(state: GameState, rogue: RogueState): Gen {
       yield* def.injury.endOfTurn({ state, rogue, uid: card.uid });
     }
   }
+  while (rogue.status === "active") {
+    const uid = rogue.owed.shift();
+    if (uid === undefined) return;
+    log(state, { type: "owedDue", rogue: rogue.id, card: uid });
+    const due = playerDefOf(state, uid).action?.endOfTurn;
+    if (!due) throw new Error(`Card ${uid} has nothing to do at the end of a turn`);
+    yield* resolvingEffect(state, { kind: "card", card: uid }, due.resolve({ state, rogue, uid }));
+  }
 }
 
-function spendActions(state: GameState, rogue: RogueState, amount: number): void {
+function spendActions(state: GameState, rogue: RogueState, option: Option): void {
+  const amount = option.actionCost ?? 0;
   if (amount === 0) return;
+  if (option.eventAction) {
+    rogue.eventActionsLeft -= amount;
+    log(state, { type: "actionsSpent", rogue: rogue.id, amount, eventOnly: true });
+    return;
+  }
   rogue.actionsLeft -= amount;
   log(state, { type: "actionsSpent", rogue: rogue.id, amount });
 }

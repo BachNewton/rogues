@@ -75,6 +75,7 @@ export {
   enemyKeywords,
   enemyMove,
   enemySight,
+  heldEnemies,
   type Keyword,
 } from "./sight.ts";
 export type * from "./types.ts";
@@ -86,6 +87,7 @@ export {
   promptNote,
   type RogueNote,
   type RoomNote,
+  resultNote,
   rogueNotes,
   roomNotes,
   stepNote,

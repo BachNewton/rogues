@@ -34,6 +34,13 @@ const CLASS_CARDS: Record<CardClass, [string, number][]> = {
     ["they-went-that-way", 2],
     ["stolen-uniform", 2],
   ],
+  mage: [
+    ["knock", 2],
+    ["blood-lance", 2],
+    ["invisibility", 2],
+    ["transmutation", 2],
+    ["arcane-focus", 2],
+  ],
   neutral: [
     ["shiv", 2],
     ["lockpicks", 2],
@@ -109,6 +116,26 @@ export const ROGUES: RogueDef[] = (
           test.bonus += 2;
         },
       },
+    },
+    {
+      id: "whisper",
+      name: "Whisper",
+      title: "The Thaumaturge",
+      classes: ["mage", "mastermind"],
+      stats: { might: 2, dexterity: 2, agility: 1, will: 3 },
+      health: 7,
+      ability: "You have an additional action each turn that can only be used to play an Event.",
+      eventActions: 1,
+    },
+    {
+      id: "grav",
+      name: "Grav",
+      title: "The Occultist",
+      classes: ["mage", "grifter"],
+      stats: { might: 1, dexterity: 3, agility: 2, will: 2 },
+      health: 6,
+      ability: "While you are hidden, non-unique enemies cannot enter or leave your location.",
+      wardsWhileHidden: true,
     },
   ] satisfies Omit<RogueDef, "deck">[]
 ).map(withDeck);

@@ -7,9 +7,9 @@
 
 import { keptText } from "./content/explain.ts";
 import { getScenario } from "./content/registry.ts";
-import { turnOptions } from "./engine/actions.ts";
+import { actionsLeftText, turnOptions } from "./engine/actions.ts";
 import { enemyHealth, visibleRogues } from "./engine/enemies.ts";
-import { keptBy } from "./engine/leaving.ts";
+import { keptBy, wardOf } from "./engine/leaving.ts";
 import {
   canHide,
   cardName,
@@ -20,6 +20,7 @@ import {
   getRogue,
   isAdjacent,
   nextRogue,
+  playerDefOf,
   rogueDef,
   roguesAt,
   visibleSide,
@@ -31,6 +32,7 @@ import type {
   RogueId,
   RogueState,
   SkillTest,
+  TestResult,
   Trigger,
   Uid,
 } from "./types.ts";
@@ -51,11 +53,12 @@ export function listed(names: string[]): string {
 
 /** What a rogue has left of their turn, in words for whoever is looking at it. */
 export interface TurnLeft {
-  /** "2 actions left", "No actions left", or "Nothing left to do". */
+  /** "2 actions left", "4 actions left, and 1 for an event", "No actions left", or "Nothing left to do". */
   title: string;
   /**
    * While the turn can still be held, that choice and who holding it passes the
-   * turn to; with no actions left, what that leaves the rogue; otherwise null.
+   * turn to; with no actions left, or only one for an event, what that leaves
+   * the rogue; otherwise null.
    */
   detail: string | null;
   /** Ending the turn is all that is left: no action, and nothing free. */
@@ -68,7 +71,6 @@ export interface TurnLeft {
  */
 export function turnLeft(state: GameState, id: RogueId): TurnLeft {
   const rogue = getRogue(state, id);
-  const left = rogue.actionsLeft;
   if (turnOptions(state, rogue).every((o) => o.kind === "endTurn")) {
     return {
       title: "Nothing left to do",
@@ -76,16 +78,19 @@ export function turnLeft(state: GameState, id: RogueId): TurnLeft {
       onlyEndTurn: true,
     };
   }
-  if (left === 0) {
+  if (rogue.actionsLeft === 0) {
+    const forEvent = rogue.eventActionsLeft > 0;
     return {
-      title: "No actions left",
-      detail: `${nameOf(rogue)} can still do what costs no action.`,
+      title: forEvent ? actionsLeftText(rogue) : "No actions left",
+      detail: forEvent
+        ? "It can only be used to play an Event."
+        : `${nameOf(rogue)} can still do what costs no action.`,
       onlyEndTurn: false,
     };
   }
   const next = rogue.turn === "offered" ? nextRogue(state) : null;
   return {
-    title: `${left} action${left === 1 ? "" : "s"} left`,
+    title: actionsLeftText(rogue),
     detail:
       next === null
         ? null
@@ -96,8 +101,8 @@ export function turnLeft(state: GameState, id: RogueId): TurnLeft {
 
 /** What is true of a rogue for now, beside what they carry: what a UI marks on them, and says in words. */
 export interface RogueNote {
-  /** Their next move this turn costs no action, or something keeps them in their room. */
-  kind: "freeMove" | "kept";
+  /** Their next move this turn costs no action, something keeps them in their room, or a card they played has more to do as their turn ends. */
+  kind: "freeMove" | "kept" | "owed";
   text: string;
 }
 
@@ -109,7 +114,16 @@ export function rogueNotes(state: GameState, id: RogueId): RogueNote[] {
       ? [{ kind: "freeMove" as const, text: "Their next move this turn costs no action." }]
       : []),
     ...(keeper ? [{ kind: "kept" as const, text: keptText(state, rogue, keeper) }] : []),
+    ...owedTexts(state, rogue).map((text) => ({ kind: "owed" as const, text })),
   ];
+}
+
+/** What the cards a rogue played still have to do as their turn ends, a sentence or two for each. */
+function owedTexts(state: GameState, rogue: RogueState): string[] {
+  return rogue.owed.map((uid) => {
+    const { name, action } = playerDefOf(state, uid);
+    return `${name}: ${action?.endOfTurn?.text({ state, rogue, uid }) ?? ""}`;
+  });
 }
 
 /**
@@ -124,26 +138,32 @@ export function cantMoveTo(state: GameState, cell: CellId): string | null {
   return keeper && keptText(state, rogue, keeper);
 }
 
-/** A card that keeps pieces in a room for now, and what it says of them. */
+/** What closes a room to pieces for now, one way or both, and what it says of them. */
 export interface RoomNote {
-  card: Uid;
+  /** The card in force on it (Lure), or the hidden rogue in it (Grav). */
+  by: { card: Uid } | { rogue: RogueId };
   name: string;
   text: string;
 }
 
-/** Who can't leave a room for now, a note for each card that keeps them there. */
+/** Who can't leave a room for now, or enter it, a note for each thing that keeps them so. */
 export function roomNotes(state: GameState, cell: CellId): RoomNote[] {
-  return state.holds
+  const ward = wardOf(state, cell);
+  const held = state.holds
     .filter((h) => h.cell === cell)
     .map((h) => {
       const kept = h.rogues.map((id) => nameOf(getRogue(state, id)));
       const who = listed([...kept, ...(h.enemies ? ["enemies"] : [])]);
       return {
-        card: h.card,
+        by: { card: h.card },
         name: cardName(state, h.card),
         text: `${who} can't leave this room until the round ends.`,
       };
     });
+  if (!ward) return held;
+  const name = nameOf(ward);
+  const text = `Enemies that aren't unique can't enter or leave this room while ${name} is hidden.`;
+  return [...held, { by: { rogue: ward.id }, name, text }];
 }
 
 /** How a rogue can be out of an enemy's reach by the threat phase: hidden, if they can be there, or gone, if they can leave. Empty when neither. */
@@ -155,9 +175,10 @@ function unless(state: GameState, rogue: RogueState, who: string): string {
   return ways.length > 0 ? ` unless ${who} ${ways.join(" or ")} by then` : "";
 }
 
-/** A rogue's turn: what stands over them while they decide. Nothing does once ending it is all they can do. */
+/** A rogue's turn: what stands over them while they decide. Once ending it is all they can do, only what comes as it ends. */
 function turnNote(state: GameState, rogue: RogueState): string | null {
-  if (turnLeft(state, rogue.id).onlyEndTurn) return null;
+  const [owed = null] = owedTexts(state, rogue);
+  if (turnLeft(state, rogue.id).onlyEndTurn) return owed;
   const name = nameOf(rogue);
   if (rogue.location && !rogue.hidden) {
     const here = enemiesAt(state, rogue.location);
@@ -171,12 +192,17 @@ function turnNote(state: GameState, rogue: RogueState): string | null {
       return `${here.length} enemies are here, and attack in the threat phase${unless(state, rogue, `${name} is`)}.`;
     }
   }
-  return null;
+  return owed;
 }
 
-/** A test before its roll: what a success does. */
+/** A test before its roll: what a success does; for one with a price, what comes whatever the dice say, and what a failure costs. */
 function stakes(state: GameState, test: SkillTest): string | null {
   const rogue = getRogue(state, test.rogue);
+  if (test.price) {
+    const { effect, cost } = test.price;
+    const sure = effect ? `As ${nameOf(rogue)} rolls, ${effect}. ` : "";
+    return `${sure}On a failure, ${cost}.`;
+  }
   switch (test.kind) {
     case "pickLock": {
       if (!test.cell) return null;
@@ -240,6 +266,19 @@ export function promptNote(state: GameState): string | null {
     default:
       return null;
   }
+}
+
+/**
+ * What a test's outcome means, in one line, where it isn't whether the thing
+ * tried came off: a test with a price settles only whether that is paid. Null
+ * for any other test.
+ */
+export function resultNote(test: SkillTest, { success }: TestResult): string | null {
+  if (!test.price) return null;
+  if (test.price.effect === null) return success ? `${test.label} costs nothing more.` : null;
+  return success
+    ? `${test.label} worked, and costs nothing more.`
+    : `${test.label} worked all the same. This is its price.`;
 }
 
 /**

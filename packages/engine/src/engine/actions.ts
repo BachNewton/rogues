@@ -73,6 +73,14 @@ export function moveActionCost(state: GameState, rogue: RogueState): number {
   return cost;
 }
 
+/** What a rogue's turn has left to spend: "2 actions left", with the ones only an event can spend told apart. */
+export function actionsLeftText({ actionsLeft, eventActionsLeft }: RogueState): string {
+  const count = (n: number) => `${n} action${n === 1 ? "" : "s"} left`;
+  if (eventActionsLeft === 0) return count(actionsLeft);
+  if (actionsLeft === 0) return `${count(eventActionsLeft)}, for an event`;
+  return `${count(actionsLeft)}, and ${eventActionsLeft} for an event`;
+}
+
 /** Every option the active rogue has right now. Always includes ending the turn, and holding it until they commit to it. */
 export function turnOptions(state: GameState, rogue: RogueState): Option[] {
   const player = rogue.id;
@@ -98,7 +106,13 @@ export function turnOptions(state: GameState, rogue: RogueState): Option[] {
       moveCost,
     );
   }
-  if (rogue.actionsLeft > 0) {
+  /** An event is paid for with an action only events can spend, for as long as the rogue has one. */
+  const playEventCard = (option: Omit<Option, "player" | "actionCost">) => {
+    if (rogue.eventActionsLeft > 0) {
+      options.push({ ...option, player, actionCost: 1, eventAction: true });
+    } else action(option);
+  };
+  if (rogue.actionsLeft > 0 || rogue.eventActionsLeft > 0) {
     for (const cell of lockTargets(state, rogue)) {
       action({
         id: `pickLock:${cell}`,
@@ -133,7 +147,7 @@ export function turnOptions(state: GameState, rogue: RogueState): Option[] {
       if (def.type === "item" || def.type === "ally") {
         action({ id: `play:${uid}`, kind: "play", label: `Play ${def.name}`, card: uid });
       } else if (def.action && canPlay(state, rogue, uid, null)) {
-        action({ id: `play:${uid}`, kind: "play", label: `Play ${def.name}`, card: uid });
+        playEventCard({ id: `play:${uid}`, kind: "play", label: `Play ${def.name}`, card: uid });
       }
     }
     for (const item of rogue.inPlay) {

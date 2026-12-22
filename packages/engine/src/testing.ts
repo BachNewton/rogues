@@ -48,6 +48,26 @@ export const QUIET_DECKS: Record<string, string[]> = {
     "cool-head",
     "plans-within-plans",
   ],
+  whisper: [
+    "knock",
+    "blood-lance",
+    "arcane-focus",
+    "lockpicks",
+    "transmutation",
+    "invisibility",
+    "hidden-cache",
+    "shiv",
+  ],
+  grav: [
+    "transmutation",
+    "invisibility",
+    "arcane-focus",
+    "lure",
+    "knock",
+    "blood-lance",
+    "shiv",
+    "hidden-cache",
+  ],
 };
 
 /**

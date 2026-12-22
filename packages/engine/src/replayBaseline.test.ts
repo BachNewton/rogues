@@ -32,6 +32,7 @@ const TEAMS: string[][] = [
   ["falo", "spider", "zara"],
   ["lydia", "zara", "falo", "spider"],
   ["zara"],
+  ["whisper", "grav"],
 ];
 const SEEDS = [3, 11, 19, 27, 42, 58, 77, 101];
 const BOTS = ["random", "exit"] as const;

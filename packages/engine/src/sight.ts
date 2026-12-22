@@ -5,10 +5,10 @@
  * They only read the state and never draw on the RNG: where the rules pick at
  * random, they say that it isn't known.
  */
-import { planMove, visibleRogues } from "./engine/enemies.ts";
-import type { Keeper } from "./engine/leaving.ts";
-import { cardName, enemyDef, getEnemy, neighbours, stepsToward } from "./engine/state.ts";
-import type { CellId, GameState, RogueId, RogueState, Uid } from "./types.ts";
+import { keeperName } from "./content/explain.ts";
+import { type MovePlan, openSteps, planMove, visibleRogues } from "./engine/enemies.ts";
+import { enemyDef, getEnemy, neighbours } from "./engine/state.ts";
+import type { CellId, GameEvent, GameState, RogueId, RogueState, Uid } from "./types.ts";
 import { listed, nameOf, placeName } from "./why.ts";
 
 /** The rogues an enemy can see: in its own room and in the rooms connected to it. */
@@ -34,12 +34,13 @@ export function enemySight(state: GameState, enemy: Uid): EnemySight {
  *
  * It stays because a rogue it sees is in its room (`attacks`), because its card
  * keeps it still (`cantMove`), because something else keeps it in its room
- * (`kept`), or because there is no rogue for it to go to (`noRogue`). It moves into a connected room where it sees a rogue (`enters`),
+ * (`kept`) or out of the one it would go to (`keptOut`), or because there is
+ * no rogue for it to go to (`noRogue`). It moves into a connected room where it sees a rogue (`enters`),
  * or, a Hunter, a room closer to the nearest rogue it sees (`hunts`).
  */
 export interface EnemyMove {
   moves: boolean;
-  why: "attacks" | "cantMove" | "kept" | "noRogue" | "enters" | "hunts";
+  why: "attacks" | "cantMove" | "kept" | "keptOut" | "noRogue" | "enters" | "hunts";
   /** The room it moves to, when that is certain: null when it stays, and when it will be picked at random. */
   to: CellId | null;
   /** Every room it might move to: one when it's certain, none when it stays. */
@@ -55,8 +56,27 @@ function either(names: string[]): string {
   return listed(names).replace(/ and ([^,]*)$/, " or $1");
 }
 
-function keeperName(state: GameState, keeper: Keeper): string {
-  return keeper.by === "card" ? cardName(state, keeper.card) : enemyDef(keeper.enemy).name;
+/** What holds an enemy back, and for how long: "Lure keeps it here until the round ends", "Grav keeps it out of Cell Block A while hidden". Null when nothing does. */
+function heldBack(state: GameState, plan: MovePlan): string | null {
+  if (plan.kind !== "stays" || (plan.why !== "kept" && plan.why !== "keptOut")) return null;
+  const where = plan.why === "kept" ? "here" : `out of ${placeName(state, plan.cell)}`;
+  const until = plan.keeper.by === "rogue" ? "while hidden" : "until the round ends";
+  return `${keeperName(state, plan.keeper)} keeps it ${where} ${until}`;
+}
+
+/**
+ * The enemies held where they are as the threat phase moves enemies, a line
+ * for each and why, when `events` begins that step: for a UI to say beside
+ * what did move.
+ */
+export function heldEnemies(state: GameState, events: readonly GameEvent[]): string[] {
+  if (!events.some((e) => e.type === "threatStep" && e.step === "move")) return [];
+  return state.enemies.flatMap((enemy) => {
+    const why = heldBack(state, planMove(state, enemy));
+    return why && !events.some((e) => e.type === "enemyMoved" && e.enemy === enemy.uid)
+      ? [`${enemyDef(enemy).name} stays in ${placeName(state, enemy.location)}: ${why}.`]
+      : [];
+  });
 }
 
 export function enemyMove(state: GameState, enemy: Uid): EnemyMove {
@@ -71,7 +91,8 @@ export function enemyMove(state: GameState, enemy: Uid): EnemyMove {
     const text = {
       attacks: `Stays and attacks ${listed(rogues.map(nameOf))}.`,
       cantMove: `Stays. ${enemyDef(e).whyStill?.(state) ?? ""}`.trim(),
-      kept: `Stays: ${plan.why === "kept" ? keeperName(state, plan.keeper) : ""} keeps it here until the round ends.`,
+      kept: `Stays: ${heldBack(state, plan)}.`,
+      keptOut: `Stays: ${heldBack(state, plan)}.`,
       noRogue: enemyDef(e).hunter?.(state)
         ? "Stays: there is no rogue it can hunt."
         : "Stays: it sees no rogue in a connected room.",
@@ -88,7 +109,7 @@ export function enemyMove(state: GameState, enemy: Uid): EnemyMove {
 
   const hunts = plan.kind === "hunts";
   const rooms = hunts
-    ? [...new Set(plan.targets.flatMap((cell) => stepsToward(state, e.location, cell)))]
+    ? [...new Set(plan.targets.flatMap((cell) => openSteps(state, e, cell)))]
     : plan.cells;
   const rogues = at(hunts ? plan.targets : plan.cells);
   const names = rogues.map(nameOf);

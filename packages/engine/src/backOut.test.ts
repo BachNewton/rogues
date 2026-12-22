@@ -33,6 +33,7 @@ function costsBetween(before: GameState, now: GameState, who: RogueId) {
     rogue: who,
     since: before.log.length,
     actions: was.actionsLeft - is.actionsLeft,
+    eventActions: was.eventActionsLeft - is.eventActionsLeft,
     gear: was.gear - is.gear,
     items: was.inPlay.flatMap((item) => {
       const after = is.inPlay.find((c) => c.uid === item.uid);

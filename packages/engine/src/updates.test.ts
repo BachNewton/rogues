@@ -28,6 +28,7 @@ const TEAMS: string[][] = [
   ["spider", "lydia"],
   ["lydia", "zara", "spider"],
   ["zara", "spider", "falo", "lydia"],
+  ["whisper", "grav"],
 ];
 
 function recorded(setup: TestSetup = {}): Game {
@@ -455,12 +456,19 @@ function accountsFor(e: GameEvent, rogues: readonly string[]): string[] {
     case "phase":
       return ["phase", "activeRogue", ...turns];
     case "turnStarted":
-      return ["activeRogue", `${e.rogue}.actionsLeft`, `${e.rogue}.movedThisTurn`, ...turns];
+      return [
+        "activeRogue",
+        ...["actionsLeft", "eventActionsLeft", "movedThisTurn"].map((f) => `${e.rogue}.${f}`),
+        ...turns,
+      ];
     case "turnHeld":
     case "turnTaken":
       return [`${e.rogue}.turn`];
     case "actionsSpent":
-      return [`${e.rogue}.actionsLeft`];
+      return [`${e.rogue}.${e.eventOnly ? "eventActionsLeft" : "actionsLeft"}`];
+    case "owed":
+    case "owedDue":
+      return [`${e.rogue}.owed`];
     case "cardMoved":
       return [zonePiece(e.from), zonePiece(e.to)];
     case "shuffled":
@@ -495,9 +503,9 @@ function accountsFor(e: GameEvent, rogues: readonly string[]): string[] {
     case "healed":
       return [`${e.rogue}.health`];
     case "died":
-      return [`${e.rogue}.status`, `${e.rogue}.location`];
+      return ["status", "location", "owed"].map((field) => `${e.rogue}.${field}`);
     case "escaped":
-      return ["status", "location", "hidden"].map((field) => `${e.rogue}.${field}`);
+      return ["status", "location", "hidden", "owed"].map((field) => `${e.rogue}.${field}`);
     case "alarm":
       return ["alarm"];
     case "alarmThreshold":

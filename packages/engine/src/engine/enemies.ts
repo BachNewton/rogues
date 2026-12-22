@@ -1,7 +1,7 @@
 /** Enemies: spawning, damage, defeat, and the threat phase's movement and attacks. */
 import type { CellId, EnemyState, GameState, RogueState, Uid } from "../types.ts";
 import { dealDamage, toDiscard } from "./effects.ts";
-import { type Keeper, keptBy } from "./leaving.ts";
+import { type Keeper, keptBy, keptOut } from "./leaving.ts";
 import { settlingObjectives } from "./objectives.ts";
 import { confirm, type Gen } from "./prompt.ts";
 import {
@@ -12,7 +12,7 @@ import {
   log,
   neighbours,
   pickRandom,
-  stepToward,
+  stepsToward,
 } from "./state.ts";
 import { findIn, moveCard, SET_ASIDE } from "./zones.ts";
 
@@ -88,34 +88,54 @@ export function visibleRogues(state: GameState): RogueState[] {
   return activeRogues(state).filter((r) => r.location !== null && !r.hidden);
 }
 
-/** Takes an enemy on the map to another cell, unless something keeps it in its room. */
+/** Takes an enemy on the map to another cell, unless something keeps it in its room or out of that one. */
 export function moveEnemyTo(state: GameState, enemy: EnemyState, to: CellId): void {
-  if (keptBy(state, { enemy })) return;
+  if (keptBy(state, { enemy }) || keptOut(state, enemy, to)) return;
   const from = enemy.location;
   enemy.location = to;
   log(state, { type: "enemyMoved", enemy: enemy.uid, from, to });
 }
 
-/** Whether an enemy can be taken out of its room now: neither its own card nor anything else keeps it there. */
-export function canBeMoved(state: GameState, enemy: EnemyState): boolean {
-  return enemyDef(enemy).canMove?.(state) !== false && keptBy(state, { enemy }) === null;
+/** Whether an enemy can be taken to another room now: neither its own card nor anything else keeps it in its own, or out of that one. */
+export function canBeMoved(state: GameState, enemy: EnemyState, to: CellId): boolean {
+  return (
+    enemyDef(enemy).canMove?.(state) !== false &&
+    keptBy(state, { enemy }) === null &&
+    keptOut(state, enemy, to) === null
+  );
+}
+
+/** The rooms a Hunter can step into on its way to another: the first of every shortest way there, less those it is kept out of. */
+export function openSteps(state: GameState, enemy: EnemyState, to: CellId): CellId[] {
+  return stepsToward(state, enemy.location, to).filter(
+    (cell) => keptOut(state, enemy, cell) === null,
+  );
 }
 
 /** What an enemy does when enemies move, up to what is picked at random. */
 export type MovePlan =
   /** A rogue it sees is in its room, its card keeps it still, or there is no rogue to go to. */
   | { kind: "stays"; why: "attacks" | "cantMove" | "noRogue" }
-  /** Something other than its own card keeps it in its room (Lure). */
+  /** Something other than its own card keeps it in its room (Lure, Grav). */
   | { kind: "stays"; why: "kept"; keeper: Keeper }
+  /** Every room it would go to is closed to it (Grav); `cell` is the first of them. */
+  | { kind: "stays"; why: "keptOut"; keeper: Keeper; cell: CellId }
   /** It moves into one of these rooms, connected to its own, where it sees a rogue. */
   | { kind: "enters"; cells: CellId[] }
-  /** A Hunter: it moves a step toward one of these rooms, a room for each of the nearest rogues it sees. */
+  /** A Hunter: it moves a step (`openSteps`) toward one of these rooms, a room for each of the nearest rogues it sees. */
   | { kind: "hunts"; targets: CellId[] };
 
 /** The rule for an enemy's move. It only reads the state: `moveEnemy` makes the random picks. */
 export function planMove(state: GameState, enemy: EnemyState): MovePlan {
   const def = enemyDef(enemy);
   const visible = visibleRogues(state);
+  /** It stays, with none of the rooms it would go to open to it. */
+  const shutOut = ([cell]: CellId[]): MovePlan => {
+    const by = cell === undefined ? null : keptOut(state, enemy, cell);
+    return cell !== undefined && by
+      ? { kind: "stays", why: "keptOut", keeper: by, cell }
+      : { kind: "stays", why: "noRogue" };
+  };
   if (visible.some((r) => r.location === enemy.location)) return { kind: "stays", why: "attacks" };
   if (def.canMove && !def.canMove(state)) return { kind: "stays", why: "cantMove" };
   const keeper = keptBy(state, { enemy });
@@ -126,23 +146,24 @@ export function planMove(state: GameState, enemy: EnemyState): MovePlan {
       enemy.location,
       visible.map((r) => r.location as CellId),
     );
-    return targets.length > 0 ? { kind: "hunts", targets } : { kind: "stays", why: "noRogue" };
+    const open = targets.filter((cell) => openSteps(state, enemy, cell).length > 0);
+    if (open.length > 0) return { kind: "hunts", targets: open };
+    return shutOut(targets.flatMap((cell) => stepsToward(state, enemy.location, cell)));
   }
   const cells = neighbours(state, enemy.location).filter((cell) =>
     visible.some((r) => r.location === cell),
   );
-  return cells.length > 0 ? { kind: "enters", cells } : { kind: "stays", why: "noRogue" };
+  const open = cells.filter((cell) => keptOut(state, enemy, cell) === null);
+  return open.length > 0 ? { kind: "enters", cells: open } : shutOut(cells);
 }
 
 /** Moves an enemy as the threat phase does. */
 function moveEnemy(state: GameState, enemy: EnemyState): void {
   const plan = planMove(state, enemy);
   if (plan.kind === "stays") return;
-  const to =
-    plan.kind === "hunts"
-      ? stepToward(state, enemy.location, pickRandom(state, plan.targets))
-      : pickRandom(state, plan.cells);
-  if (to) moveEnemyTo(state, enemy, to);
+  const cells =
+    plan.kind === "hunts" ? openSteps(state, enemy, pickRandom(state, plan.targets)) : plan.cells;
+  moveEnemyTo(state, enemy, pickRandom(state, cells));
 }
 
 /** Threat phase, part one: every enemy moves, then every enemy attacks the rogues it sees at its location. */

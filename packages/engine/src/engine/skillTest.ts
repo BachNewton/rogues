@@ -1,7 +1,8 @@
 /**
  * Skill tests: 2d6 + stat against a target. No die is rolled without the testing
  * rogue's say-so: each test first waits on a test prompt, where boosts are added,
- * then rolls and opens a reaction window after the roll.
+ * then rolls and opens a reaction window after the roll. A test can carry a card's
+ * main effect with it (a Spell): it lands once the rogue rolls, before the dice.
  */
 import type {
   CellId,
@@ -12,6 +13,7 @@ import type {
   SkillTest,
   Stat,
   TestBoost,
+  TestPrice,
   TestResult,
   Trigger,
   Uid,
@@ -36,6 +38,8 @@ export interface TestSpec {
   enemy?: Uid;
   /** The card whose bonuses the spec carries (an item's own attack or lock pick). */
   source?: Uid;
+  /** For a test that only decides whether a card's effect costs the rogue something: what is at stake. */
+  price?: TestPrice;
 }
 
 export function newTest(state: GameState, rogue: RogueState, spec: TestSpec): SkillTest {
@@ -61,6 +65,7 @@ export function newTest(state: GameState, rogue: RogueState, spec: TestSpec): Sk
     enemy: spec.enemy ?? null,
     boosts,
     source: currentSource(state),
+    price: spec.price ?? null,
   };
 }
 
@@ -82,10 +87,20 @@ export function evaluate(state: GameState, rogue: RogueState, test: SkillTest): 
   return { success, total, margin, dice: test.dice };
 }
 
-/** Runs a test from start to finish. */
-export function* runTest(state: GameState, rogue: RogueState, test: SkillTest): Gen<TestResult> {
+/**
+ * Runs a test from start to finish. `onCommit` is what the rogue commits to by
+ * rolling, whatever the dice say: nothing of it happens while the test waits,
+ * and all of it has happened when the dice land.
+ */
+export function* runTest(
+  state: GameState,
+  rogue: RogueState,
+  test: SkillTest,
+  onCommit?: () => Gen,
+): Gen<TestResult> {
   log(state, { type: "testStarted", test: structuredClone(test) });
   yield* awaitRoll(state, rogue, test);
+  if (onCommit) yield* onCommit();
   test.dice = [rollDie(state), rollDie(state)];
   log(state, { type: "rolled", test: structuredClone(test) });
   yield* openWindow(state, { kind: "afterRoll", test });
@@ -137,6 +152,11 @@ function* awaitRoll(state: GameState, rogue: RogueState, test: SkillTest): Gen {
 }
 
 /** Shorthand: build and run a test. */
-export function* skillTest(state: GameState, rogue: RogueState, spec: TestSpec): Gen<TestResult> {
-  return yield* runTest(state, rogue, newTest(state, rogue, spec));
+export function* skillTest(
+  state: GameState,
+  rogue: RogueState,
+  spec: TestSpec,
+  onCommit?: () => Gen,
+): Gen<TestResult> {
+  return yield* runTest(state, rogue, newTest(state, rogue, spec), onCommit);
 }

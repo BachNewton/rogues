@@ -41,6 +41,15 @@ export function discardFromPlay(state: GameState, rogue: RogueState, uid: Uid): 
   toDiscard(state, uid, inPlayOf(rogue.id));
 }
 
+/** Discards cards off the top of a rogue's deck: as many as there are, when that is fewer. */
+export function discardFromDeck(state: GameState, rogue: RogueState, count: number): void {
+  for (let i = 0; i < count; i++) {
+    const uid = topOf(state, deckOf(rogue.id));
+    if (uid === undefined) return;
+    toDiscard(state, uid, deckOf(rogue.id));
+  }
+}
+
 /** What an event costs this rogue right now. */
 export function playCost(state: GameState, rogue: RogueState, uid: Uid): number {
   const def = defOf(state, uid);
@@ -87,6 +96,7 @@ export function* dealDamage(
     settlingObjectives(state, () => {
       rogue.status = "dead";
       rogue.location = null;
+      rogue.owed = [];
       log(state, { type: "died", rogue: rogue.id });
     });
   }
@@ -220,6 +230,7 @@ export function escapeScenario(state: GameState, rogue: RogueState): void {
     rogue.status = "escaped";
     rogue.location = null;
     rogue.hidden = false;
+    rogue.owed = [];
     log(state, { type: "escaped", rogue: rogue.id });
   });
 }

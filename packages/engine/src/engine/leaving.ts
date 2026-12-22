@@ -1,20 +1,25 @@
 /**
- * What keeps a piece in its room. Every movement asks here before a rogue or
- * an enemy leaves one, whatever moves it: the Move action, a card, an enemy's
- * own move in the threat phase, a room's On Reveal calling enemies to it. A new
- * rule that keeps pieces where they are is added here, and every movement, and
- * everything a UI says about it, follows.
+ * What keeps a piece in its room, and what keeps one out of a room. Every
+ * movement asks here before a rogue or an enemy leaves one, and before an enemy
+ * enters one, whatever moves it: the Move action, a card, an enemy's own move
+ * in the threat phase, a room's On Reveal calling enemies to it. A new rule
+ * that keeps pieces where they are is added here, and every movement, and
+ * everything a UI says about it, follows. An enemy put into play somewhere
+ * hasn't moved there: nothing here stops it.
  *
  * Locks are not here: they close a room both ways, to rogues alone (`canMove`).
  */
 import type { CellId, EnemyState, GameState, RogueState, RoomHold, Uid } from "../types.ts";
-import { enemiesAt, enemyDef, log } from "./state.ts";
+import { enemiesAt, enemyDef, log, rogueDef, roguesAt } from "./state.ts";
 
 /** A rogue or an enemy on the map. */
 export type MapPiece = { rogue: RogueState } | { enemy: EnemyState };
 
-/** What keeps a piece in its room: an enemy there (Varick), or a card in force on the room (Lure). */
-export type Keeper = { by: "enemy"; enemy: EnemyState } | { by: "card"; card: Uid };
+/** What keeps a piece in its room, or out of one: an enemy there (Varick), a card in force on the room (Lure), or a hidden rogue there (Grav). */
+export type Keeper =
+  | { by: "enemy"; enemy: EnemyState }
+  | { by: "card"; card: Uid }
+  | { by: "rogue"; rogue: RogueState };
 
 /** What keeps a piece from leaving its room now; null when it may leave. */
 export function keptBy(state: GameState, piece: MapPiece): Keeper | null {
@@ -28,7 +33,23 @@ export function keptBy(state: GameState, piece: MapPiece): Keeper | null {
     (h) =>
       h.cell === location && ("rogue" in piece ? h.rogues.includes(piece.rogue.id) : h.enemies),
   );
-  return hold ? { by: "card", card: hold.card } : null;
+  if (hold) return { by: "card", card: hold.card };
+  return "enemy" in piece ? wardAgainst(state, piece.enemy, location) : null;
+}
+
+/** What keeps an enemy from entering a room now; null when it may. */
+export function keptOut(state: GameState, enemy: EnemyState, cell: CellId): Keeper | null {
+  return wardAgainst(state, enemy, cell);
+}
+
+/** The hidden rogue in a room whose ability closes it, both ways, to enemies that aren't unique (Grav); null for none. */
+export function wardOf(state: GameState, cell: CellId): RogueState | null {
+  return roguesAt(state, cell).find((r) => r.hidden && rogueDef(r).wardsWhileHidden) ?? null;
+}
+
+function wardAgainst(state: GameState, enemy: EnemyState, cell: CellId): Keeper | null {
+  const rogue = enemyDef(enemy).unique ? null : wardOf(state, cell);
+  return rogue && { by: "rogue", rogue };
 }
 
 /** The enemy in a rogue's room that stops them picking locks or moving while they aren't hidden (Varick); null for none. */

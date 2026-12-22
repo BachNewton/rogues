@@ -59,6 +59,10 @@ export interface RogueDef {
    * source (the Attack action, a weapon, a card). Settled as the attack starts.
    */
   attackBonusDamage?(attack: RogueAttack): number;
+  /** Further actions each turn that only playing an event can spend. */
+  eventActions?: number;
+  /** While this rogue is hidden, enemies that aren't unique can neither enter nor leave their location. */
+  wardsWhileHidden?: boolean;
   /** An ability offered at this rogue's own test prompt, before the roll, at most once per test. */
   beforeOwnTest?: RogueTestAbility;
 }
@@ -85,6 +89,12 @@ export interface ActionPlay {
   /** Why canPlay is false right now. */
   whyNot?(ctx: CardContext): Explanation;
   resolve(ctx: CardContext): Gen;
+  /** What it still does as the turn it is played on ends. */
+  endOfTurn?: {
+    /** What that is, in a sentence, for a player to read until then. */
+    text(ctx: CardContext): string;
+    resolve(ctx: CardContext): Gen;
+  };
 }
 
 /**

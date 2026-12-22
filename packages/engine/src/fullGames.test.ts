@@ -27,6 +27,8 @@ const TEAMS: string[][] = [
   ["zara", "falo"],
   ["lydia", "zara", "spider"],
   ["zara", "spider", "falo", "lydia"],
+  ["whisper", "grav"],
+  ["grav", "lydia", "whisper", "zara"],
 ];
 const MAX_STEPS = 20_000;
 /** The last seed the exit bot plays to find a game where a rogue escapes. */
@@ -115,6 +117,9 @@ describe.each(TEAMS.map((team) => [team.join(" + "), team] as const))(
           const [was, is] = [back, game].map((g) => g.state.rogues.find((r) => r.id === out.rogue));
           expect(held?.since).toBe(back.state.log.length);
           expect((is?.actionsLeft ?? 0) + (held?.actions ?? 0)).toBe(was?.actionsLeft);
+          expect((is?.eventActionsLeft ?? 0) + (held?.eventActions ?? 0)).toBe(
+            was?.eventActionsLeft,
+          );
           expect((is?.gear ?? 0) + (held?.gear ?? 0)).toBe(was?.gear);
           expect([...(is?.hand ?? []), ...(held?.cards ?? [])].sort()).toEqual(
             [...(was?.hand ?? [])].sort(),

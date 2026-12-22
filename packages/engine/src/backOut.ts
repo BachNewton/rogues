@@ -39,8 +39,10 @@ export interface HeldCosts {
   since: number;
   /** Actions of their turn. */
   actions: number;
+  /** Actions of their turn that only an event can spend (Whisper), apart from `actions`. */
+  eventActions: number;
   gear: number;
-  /** Items in play used for it: the uses spent, and whether it was exhausted. */
+  /** Items in play used for it, each once: the uses spent, and whether it was exhausted. */
   items: { card: Uid; uses: number; exhausts: boolean }[];
   /** Cards that go back to their hand: the event played, boosts, a card discarded for one. */
   cards: Uid[];
@@ -141,23 +143,27 @@ export function heldCosts(game: Game): HeldCosts | null {
     rogue,
     since: choice.log,
     actions: 0,
+    eventActions: 0,
     gear: 0,
     items: [],
     cards: [],
   };
   for (const e of state.log.slice(choice.log)) {
-    if (e.type === "actionsSpent") held.actions += e.amount;
+    if (e.type === "actionsSpent") held[e.eventOnly ? "eventActions" : "actions"] += e.amount;
     else if (e.type === "gear") held.gear -= e.amount;
     else if (e.type === "cardMoved" && e.from.kind === "hand") held.cards.push(e.card);
     else if (e.type === "ability") {
       const ability = findAbility(state, e.card, e.ability);
       const item = getRogue(state, rogue).inPlay.find((c) => c.uid === e.card);
-      held.items.push({
-        card: e.card,
-        // A card without uses spends none, whatever its ability says (Varick's Silver Sword).
-        uses: ability.spendUse && item?.usesLeft != null ? 1 : 0,
-        exhausts: ability.exhaust === true,
-      });
+      // A card without uses spends none, whatever its ability says (Varick's Silver Sword).
+      const uses = ability.spendUse && item?.usesLeft != null ? 1 : 0;
+      const exhausts = ability.exhaust === true;
+      // An item that doesn't exhaust can be used several times on one test (Arcane Focus).
+      const before = held.items.find((i) => i.card === e.card);
+      if (before) {
+        before.uses += uses;
+        before.exhausts ||= exhausts;
+      } else held.items.push({ card: e.card, uses, exhausts });
     }
   }
   return held;
