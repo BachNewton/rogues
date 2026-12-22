@@ -144,10 +144,16 @@ export function hangWithin(left: number, width: number, area: Area, margin = 8):
   return Math.max(area.x + margin, Math.min(left, most));
 }
 
-/** A zoom that shows as much of the map as reads well in the free area: never so far out that a room's text is lost. */
-export function fitZoom(world: Bounds, free: Area): number {
-  const z = Math.min(free.width / world.width, free.height / world.height);
-  return Math.min(1, Math.max(0.7, z));
+/**
+ * The zoom a game opens at: one room, with half of the room above it and half
+ * of the room below in view, the corridors between included. It follows the
+ * free area's height, so every screen opens on that much of the map; a free
+ * area too narrow for a room and its corridors on either side is fitted by its
+ * width instead.
+ */
+export function openingZoom(free: Area): number {
+  const z = Math.min(free.height / (2 * PITCH_Y), free.width / PITCH_X);
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 }
 
 /**

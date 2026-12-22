@@ -286,8 +286,12 @@ input stops: no smoothing and no momentum.
   map cursor moving to a room, and Show on map.
 
 Nothing else moves the map: it's the player's (see [Principles](#principles)). When a
-game first shows, the camera has to start somewhere: the whole map fitted to the
-free area, on the acting rogue. That happens once for each game, so a turn, a
+game first shows, the camera has to start somewhere: on the acting rogue's
+room, at the zoom that shows that room and half of the rooms above and below
+it (`openingZoom` in `view/geometry.ts`). The zoom follows the free area's
+height, so every screen opens on that much of the map, and a free area too
+narrow for a room and its corridors is fitted by its width. That happens once
+for each game, so a turn, a
 step the rules play, a resize, an undo or a reconnect leaves the map where the
 player put it. When a rogue's turn begins, the map cursor goes to their room,
 and the camera stays.
