@@ -1123,7 +1123,7 @@ Four rules cover every case:
   in a room. Nothing jumps.
 - **A number changes when what changes it lands**: a pile's count as the card
   lands in it, gear as the card that gave it lands, a rogue's health as the
-  blow lands, a room's locks, the strip's count of enemies that will attack, and an enemy's token
+  blow lands, a room's locks, the Alarm as the light on the phases reaches it, the strip's count of enemies that will attack, and an enemy's token
   until the dice that defeated it have landed. Until then it shows as it was;
   what wasn't there yet stays out of sight.
 
@@ -1141,6 +1141,7 @@ Four rules cover every case:
 | An enemy appearing, a card attaching to a room | It drops in where it is and lands | Something new is here |
 | An enemy attacking | It lunges at the rogue and back; the rogue's token flinches as the blow lands, the damage rises off it, and their health drops then | This enemy hit this rogue, for this much |
 | Damage from no enemy | The token flinches, the damage rises off it | Something here hurt them |
+| The round going to its next phase | On the strip's track, the light reaches ahead into the next phase, then lets go of the last, words darkening as it passes; for a new round it goes off the right end and comes in at the left. Nothing else moves until it is there | The round is here now |
 | A roll | In the box, the dice land one after the other; the pin travels in from the bar's worst end to the roll's place as the total shows; then the outcome appears; then what the roll did, or the cards that can answer it light up | How close it was, before what came of it |
 | A card changing a roll already made | The card lands; the filled part of the bar grows; then the outcome changes, then what the roll did | This card made it |
 | An enemy defeated | It waits for the dice to land in the box and the outcome, then falls over and fades, and its row closes up | The roll did this |
@@ -1157,7 +1158,9 @@ lifting under the pointer, a menu opening, a refusal's shake) stays quick, so
 the controls never feel slow. Every duration is as designed, the motions' in
 one table (`MOTION_MS` and `REST_MS` in `game/motions.ts`), and played at the
 player's game speed (`scaled`). A step
-that passes on a timer stays for its motion and then its own time. A press, or
+that passes on a timer stays for its motion and then its own time, which
+already runs while the light goes to its phase, since the box says at once what
+the phase is. A press, or
 the next change arriving (the player's own command, a partner's), brings
 whatever is playing to its end at once, and the next change moves from there:
 nothing is lost, since the screen is already right underneath, and a player

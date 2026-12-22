@@ -126,6 +126,11 @@ export interface PhaseData {
   text: string | null;
 }
 
+/** The phase the strip shows as happening; null once the game is over. */
+export function phaseNow(state: GameState): RoundPhase | null {
+  return roundPhases(state).find((p) => p.status === "now")?.id ?? null;
+}
+
 /**
  * The round's phases, in the order they come. The end of the player phase is
  * one only in a round where a card on the map has to do with it: in most

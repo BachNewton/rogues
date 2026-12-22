@@ -20,6 +20,7 @@ import {
   type GameState,
   type HeldCosts,
   type RogueId,
+  type RoundPhase,
   type SkillTest,
   type Uid,
   type Zone,
@@ -61,6 +62,11 @@ export const anchor = {
   outcome: "roll:outcome",
   /** and what is said of it: what it did, why it matters, how to answer it. */
   rollSaid: "roll:said",
+  /** The round strip's phases: the track they are joined into, and each of them. */
+  phases: "phases",
+  phase: (id: RoundPhase) => `phase:${id}`,
+  /** The Alarm, in the strip. */
+  alarm: "alarm",
   /** The round strip's count of the enemies that will attack. */
   enemies: "enemies",
 } as const;
@@ -101,6 +107,8 @@ export const MOTION_MS = {
   shuffle: 600,
   /** What was held (pips, gear, an item's uses) becoming spent, or coming back. */
   tally: 420,
+  /** The light on the round's phases going from one to the next. */
+  phase: 700,
 } as const;
 
 /**
@@ -153,7 +161,9 @@ export type Motion =
   /** A deck shaken as it's shuffled. */
   | { kind: "shuffle"; pile: string }
   /** A row of pips or a number that was partly held: what was held goes (`spent`), or comes back. */
-  | { kind: "tally"; what: string; spent: boolean };
+  | { kind: "tally"; what: string; spent: boolean }
+  /** The light on the round's phases going from one to the next; `wraps` when a new round begins, off the end and in at the start. */
+  | { kind: "phase"; from: RoundPhase; to: RoundPhase; wraps: boolean };
 
 export interface Beat {
   motions: Motion[];
@@ -232,6 +242,16 @@ export function planMs(plan: Plan | null): number {
   return Math.max(0, ...(plan?.beats ?? []).map((beat) => beat.at + beat.ms));
 }
 
+/**
+ * How much of a plan's start is only the round going to its next phase, as
+ * designed. Nothing else moves yet and the "now" box already says what the
+ * phase is, so a step's own time runs meanwhile.
+ */
+export function leadMs(plan: Plan | null): number {
+  const first = plan?.beats[0];
+  return first?.motions.every((m) => m.kind === "phase") ? first.ms : 0;
+}
+
 /** The beat in which what was held is spent. */
 const SPEND = "spend";
 
@@ -275,11 +295,16 @@ export function planBack(held: HeldCosts): Plan {
  * holds on the one after. What was held and no longer is has been spent, which
  * no event says: that comes first, and the dice land with it. A card held now
  * goes to the "now" box, and to its pile only once it is spent.
+ *
+ * `phase` is the round's phase the strip showed as happening, and the one it
+ * shows now: the light goes there where the log says the round did, so before
+ * what the new phase does.
  */
 export function plan(
   events: readonly GameEvent[],
   after: GameState,
   held: { was: HeldCosts | null; now: HeldCosts | null } = { was: null, now: null },
+  phase: { was: RoundPhase | null; now: RoundPhase | null } = { was: null, now: null },
 ): Plan {
   const beats: Beat[] = [];
   const holds: Hold[] = [];
@@ -338,7 +363,18 @@ export function plan(
     for (const motion of tallies(spent, true)) add(motion, SPEND);
   }
 
+  /** The event with which the round came to the phase it is in now. */
+  const turning =
+    phase.was && phase.now && phase.was !== phase.now
+      ? events.findLast((e) => e.type === "phase" || e.type === "threatStep")
+      : undefined;
+
   for (const e of events) {
+    if (e === turning && phase.was && phase.now) {
+      const wraps = phase.now === "refresh";
+      const beat = add({ kind: "phase", from: phase.was, to: phase.now, wraps }, "phase");
+      hold(anchor.phases, beat, "start");
+    }
     switch (e.type) {
       case "cardMoved":
       case "cardCreated": {
@@ -456,6 +492,9 @@ export function plan(
       case "locks":
         hold(anchor.locks(e.cell), last(), "end");
         break;
+      case "alarm":
+        hold(anchor.alarm, last(), "end");
+        break;
       case "died":
       case "escaped": {
         const piece = anchor.rogue(e.rogue);
@@ -480,7 +519,8 @@ export function plan(
     const lunge = prev.motions.every((m) => m.kind === "strike");
     const outcome = beat.motions.every((m) => m.kind === "outcome");
     // Rolling is what spends what was held: the dice land as it goes.
-    const together = spent !== null && i === 1 && beat.motions.every((m) => m.kind === "dice");
+    const together =
+      spent !== null && prev === beats[0] && beat.motions.every((m) => m.kind === "dice");
     beat.at = together ? prev.at : prev.at + prev.ms + (lunge || outcome ? 0 : REST_MS);
   });
   return { beats, holds };

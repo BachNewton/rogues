@@ -66,7 +66,7 @@ export const PHASE_GLYPHS: Record<RoundPhase, GlyphName> = {
 function AlarmView({ alarm }: { alarm: AlarmData }) {
   const length = Math.max(20, alarm.level);
   return (
-    <div className="r-step r-alarm">
+    <div className="r-step r-alarm" data-motion={anchor.alarm}>
       <span className="r-alarm-head">
         <span className="r-step-name r-alarm-name">
           <Glyph name="alarm" />
@@ -94,6 +94,7 @@ function PhaseView({ phase }: { phase: PhaseData }) {
       className="r-phase"
       data-phase={phase.id}
       data-step={phase.status}
+      data-motion={anchor.phase(phase.id)}
       data-details={detailsKey.phase(phase.id)}
       aria-current={phase.status === "now" ? "step" : undefined}
     >
@@ -163,7 +164,7 @@ export function RoundView({
         ))}
         <AlarmView alarm={round.alarm} />
       </div>
-      <ol className="r-phases">
+      <ol className="r-phases" data-motion={anchor.phases}>
         {round.phases.map((phase) => (
           <PhaseView key={phase.id} phase={phase} />
         ))}

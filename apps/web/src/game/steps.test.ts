@@ -2,7 +2,7 @@ import { Game, toReplay } from "@rogues/engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { useSettings } from "../ui/settings.ts";
-import { planMs } from "./motions.ts";
+import { leadMs, MOTION_MS, planMs } from "./motions.ts";
 import { PLAYBACK_GUARD_MS, stepCell, stepHolds, stepIsFor, stepKind } from "./steps.ts";
 import { showCommand, sincePlayback, useGame } from "./store.ts";
 
@@ -157,7 +157,10 @@ describe("playing the rules' own steps back", () => {
     choose("endTurn");
     expect(kind()).toBe("enemyMoved");
     const moving = useGame.getState().transition;
-    expect(moving?.plan.beats.flatMap((b) => b.motions.map((m) => m.kind))).toEqual(["carry"]);
+    expect(moving?.plan.beats.flatMap((b) => b.motions.map((m) => m.kind))).toEqual([
+      "phase",
+      "carry",
+    ]);
     // A press while the guard is still being carried only settles it.
     useGame.getState().acknowledge(false);
     expect(kind()).toBe("enemyMoved");
@@ -174,7 +177,7 @@ describe("playing the rules' own steps back", () => {
     expect(useGame.getState().state.rogues[1]?.health).toBe(5);
   });
 
-  it("stays on a passing step for its motion, then its own time", () => {
+  it("stays on a passing step for its motion, then its own time, which runs as the round goes to its phase", () => {
     choose("endTurn");
     choose("endTurn");
     // Through to the Refresh, whose draws travel before it passes.
@@ -182,7 +185,9 @@ describe("playing the rules' own steps back", () => {
       if (useGame.getState().step?.hold) useGame.getState().advance();
       else vi.advanceTimersByTime(1);
     }
-    const motion = planMs(useGame.getState().transition?.plan ?? null);
+    const plan = useGame.getState().transition?.plan ?? null;
+    expect(leadMs(plan)).toBe(MOTION_MS.phase);
+    const motion = planMs(plan) - leadMs(plan);
     expect(motion).toBeGreaterThan(0);
     vi.advanceTimersByTime(1600 + motion - 1);
     expect(kind()).toBe("refresh");

@@ -314,7 +314,8 @@ front.
   debug change) has no transition. What an action held (`heldCosts`) is planned
   from what the screen held before and holds now, since no event says that a cost
   became final: `plan` spends it, and `planBack` gives it back when the game
-  shown is the one on screen backed out of, whoever backed out. A passing step's timer includes its motion,
+  shown is the one on screen backed out of, whoever backed out. A passing step's timer includes its motion
+  (all but the light going to its phase, `leadMs`),
   and the store's `acknowledge` moves on from a step only once its motion has
   ended. How it looks is in [ui.md](ui.md#motion).
 - **Objectives.** A scenario's `objectives` (`content/jailbreak.ts`) are data

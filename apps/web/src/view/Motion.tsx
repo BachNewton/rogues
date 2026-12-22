@@ -774,8 +774,97 @@ function playTally(m: Extract<Motion, { kind: "tally" }>, p: Played): void {
   });
 }
 
+/** The arrow's head at the light's leading edge, in pixels: as far as a phase's own reaches. */
+const HEAD = 7;
+
+/** The part of the phases' track that is lit, from `left` to `right` and the arrow's head after it. */
+function lit(left: number, right: number): string {
+  const l = `${left}px`;
+  const r = `${right}px`;
+  return `polygon(${l} 0, ${r} 0, ${right + HEAD}px 50%, ${r} 100%, ${l} 100%)`;
+}
+
+/**
+ * The round going to its next phase: the light that marks the phase happening
+ * now reaches ahead into the next one, then lets go of the last. A new round
+ * begins at the left again, so the light goes off the right end of the track
+ * and comes in at the left. What is lit is a copy of the track with every phase
+ * lit, seen only where the light is, so words turn dark as it reaches them.
+ */
+function playPhase(m: Extract<Motion, { kind: "phase" }>, p: Played): void {
+  const track = firstOf(p.after, anchor.phases);
+  const from = firstOf(p.before.seen, anchor.phase(m.from));
+  const to = firstOf(p.after, anchor.phase(m.to));
+  if (!track || !from || !to) return;
+  const { box, el } = track;
+  const copies: HTMLElement[] = [];
+  /** The track with some of its phases' looks changed. */
+  const drawn = (look: (phase: HTMLElement) => string | undefined) => {
+    const copy = el.cloneNode(true) as HTMLElement;
+    copy.setAttribute("aria-hidden", "true");
+    for (const part of [copy, ...copy.querySelectorAll<HTMLElement>("*")]) {
+      if (part.dataset.phase !== undefined) part.dataset.step = look(part) ?? part.dataset.step;
+      for (const attr of ["data-motion", "data-details", "id"]) part.removeAttribute(attr);
+    }
+    // Outside the strip it would take the layer's own text size, and its border would add to its width.
+    const { fontSize, lineHeight } = getComputedStyle(el);
+    Object.assign(copy.style, { fontSize, lineHeight, boxSizing: "border-box" });
+    copies.push(copy);
+    return place(copy, box);
+  };
+  const under = drawn((phase) => (phase.dataset.phase === m.to ? "next" : undefined));
+  if (!under) return;
+  hide(el);
+  const span = (at: Box) => ({ left: at.x - box.x, right: at.x - box.x + at.w });
+  const was = span(from.box);
+  const is = span(to.box);
+  const play = (frames: Keyframe[]) => {
+    const light = drawn(() => "now");
+    if (!light) return null;
+    return animate(light, frames, {
+      duration: scaled(MOTION_MS.phase),
+      easing: "linear",
+      fill: "both",
+    });
+  };
+  const OUT = "ease-out";
+  const IN = "ease-in-out";
+  let last: Animation | null;
+  if (m.wraps) {
+    const end = box.w + HEAD;
+    play([
+      { clipPath: lit(was.left, was.right), easing: IN },
+      { clipPath: lit(end, end), offset: 0.5 },
+      { clipPath: lit(end, end) },
+    ]);
+    last = play([
+      { clipPath: lit(-HEAD, -HEAD) },
+      { clipPath: lit(-HEAD, -HEAD), offset: 0.4, easing: OUT },
+      { clipPath: lit(is.left, is.right) },
+    ]);
+  } else {
+    last = play([
+      { clipPath: lit(was.left, was.right), easing: IN },
+      {
+        clipPath: lit(was.left + (is.left - was.left) * 0.25, is.right),
+        offset: 0.55,
+        easing: OUT,
+      },
+      { clipPath: lit(is.left, is.right) },
+    ]);
+  }
+  const done = () => {
+    for (const copy of copies) drop(copy);
+    show(el);
+  };
+  last?.finished.then(done, () => {});
+}
+
 function playMotion(m: Motion, p: Played): void {
   switch (m.kind) {
+    case "phase":
+      playPhase(m, p);
+      return;
     case "tally":
       playTally(m, p);
       return;
