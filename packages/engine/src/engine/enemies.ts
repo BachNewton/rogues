@@ -4,11 +4,11 @@ import { dealDamage, toDiscard } from "./effects.ts";
 import { confirm, type Gen } from "./prompt.ts";
 import {
   activeRogues,
+  allNearest,
   enemyDef,
   getEnemy,
   isHiddenFrom,
   log,
-  nearest,
   neighbours,
   pickRandom,
   stepToward,
@@ -93,27 +93,43 @@ export function moveEnemyTo(state: GameState, enemy: EnemyState, to: CellId): vo
   log(state, { type: "enemyMoved", enemy: enemy.uid, from, to });
 }
 
-/** Moves an enemy as the threat phase does. */
-function moveEnemy(state: GameState, enemy: EnemyState): void {
-  const def = enemyDef(enemy);
-  if (def.canMove && !def.canMove(state)) return;
-  const visible = seenBy(state, enemy);
-  if (visible.some((r) => r.location === enemy.location)) return;
+/** What an enemy does when enemies move, up to what is picked at random. */
+export type MovePlan =
+  /** A rogue it sees is in its room, its card keeps it still, or there is no rogue to go to. */
+  | { kind: "stays"; why: "attacks" | "cantMove" | "noRogue" }
+  /** It moves into one of these rooms, connected to its own, where it sees a rogue. */
+  | { kind: "enters"; cells: CellId[] }
+  /** A Hunter: it moves a step toward one of these rooms, a room for each of the nearest rogues it sees. */
+  | { kind: "hunts"; targets: CellId[] };
 
-  let to: CellId | null = null;
+/** The rule for an enemy's move. It only reads the state: `moveEnemy` makes the random picks. */
+export function planMove(state: GameState, enemy: EnemyState): MovePlan {
+  const def = enemyDef(enemy);
+  const visible = seenBy(state, enemy);
+  if (visible.some((r) => r.location === enemy.location)) return { kind: "stays", why: "attacks" };
+  if (def.canMove && !def.canMove(state)) return { kind: "stays", why: "cantMove" };
   if (def.hunter?.(state)) {
-    const target = nearest(
+    const targets = allNearest(
       state,
       enemy.location,
       visible.map((r) => r.location as CellId),
     );
-    if (target) to = stepToward(state, enemy.location, target);
-  } else {
-    const adjacent = neighbours(state, enemy.location).filter((cell) =>
-      visible.some((r) => r.location === cell),
-    );
-    if (adjacent.length > 0) to = pickRandom(state, adjacent);
+    return targets.length > 0 ? { kind: "hunts", targets } : { kind: "stays", why: "noRogue" };
   }
+  const cells = neighbours(state, enemy.location).filter((cell) =>
+    visible.some((r) => r.location === cell),
+  );
+  return cells.length > 0 ? { kind: "enters", cells } : { kind: "stays", why: "noRogue" };
+}
+
+/** Moves an enemy as the threat phase does. */
+function moveEnemy(state: GameState, enemy: EnemyState): void {
+  const plan = planMove(state, enemy);
+  if (plan.kind === "stays") return;
+  const to =
+    plan.kind === "hunts"
+      ? stepToward(state, enemy.location, pickRandom(state, plan.targets))
+      : pickRandom(state, plan.cells);
   if (to) moveEnemyTo(state, enemy, to);
 }
 

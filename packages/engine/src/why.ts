@@ -32,16 +32,16 @@ import type {
   Uid,
 } from "./types.ts";
 
-function nameOf(rogue: RogueState): string {
+export function nameOf(rogue: RogueState): string {
   return rogueDef(rogue).name;
 }
 
-function placeName(state: GameState, cell: CellId): string {
+export function placeName(state: GameState, cell: CellId): string {
   return visibleSide(getLocation(state, cell)).name;
 }
 
 /** "Spider", "Spider and Lydia", "Spider, Lydia and Zara". */
-function listed(names: string[]): string {
+export function listed(names: string[]): string {
   if (names.length <= 1) return names[0] ?? "";
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }

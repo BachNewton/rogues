@@ -239,8 +239,8 @@ export function distancesFrom(state: GameState, from: CellId): Map<CellId, numbe
   return distances;
 }
 
-/** The nearest of several cells; ties broken at random. Null if none is reachable. */
-export function nearest(state: GameState, from: CellId, cells: CellId[]): CellId | null {
+/** Those of several cells that are nearest and equally so, repeats kept; none if none is reachable. */
+export function allNearest(state: GameState, from: CellId, cells: CellId[]): CellId[] {
   const distances = distancesFrom(state, from);
   let best: CellId[] = [];
   let bestDistance = Number.POSITIVE_INFINITY;
@@ -254,15 +254,26 @@ export function nearest(state: GameState, from: CellId, cells: CellId[]): CellId
       best.push(cell);
     }
   }
+  return best;
+}
+
+/** The nearest of several cells; ties broken at random. Null if none is reachable. */
+export function nearest(state: GameState, from: CellId, cells: CellId[]): CellId | null {
+  const best = allNearest(state, from, cells);
   return best.length === 0 ? null : pickRandom(state, best);
+}
+
+/** The first step of every shortest path from one cell to another; none if they are the same or unconnected. */
+export function stepsToward(state: GameState, from: CellId, to: CellId): CellId[] {
+  if (from === to) return [];
+  const toTarget = distancesFrom(state, to);
+  const here = toTarget.get(from);
+  if (here === undefined) return [];
+  return neighbours(state, from).filter((n) => toTarget.get(n) === here - 1);
 }
 
 /** The first step on a random shortest path from one cell to another. */
 export function stepToward(state: GameState, from: CellId, to: CellId): CellId | null {
-  if (from === to) return null;
-  const toTarget = distancesFrom(state, to);
-  const here = toTarget.get(from);
-  if (here === undefined) return null;
-  const steps = neighbours(state, from).filter((n) => toTarget.get(n) === here - 1);
+  const steps = stepsToward(state, from, to);
   return steps.length === 0 ? null : pickRandom(state, steps);
 }

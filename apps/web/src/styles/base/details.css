@@ -38,6 +38,16 @@
   text-align: center;
 }
 
+/* Under an enemy's face, what is true of it now: a line for each fact, wide enough that Varick's fit the free area. */
+.r-details-facts {
+  width: 280px;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+}
+
 /* A rogue's card: a panel the width of a large card and a half, for its words. */
 .r-details-face {
   box-sizing: border-box;

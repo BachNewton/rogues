@@ -517,7 +517,7 @@ const NOTHING: Pick<NowData, "tone" | "summary" | "test" | "boosts" | "effects" 
   { tone: "plain", summary: null, test: null, boosts: [], effects: [], why: null, hint: null };
 
 /** Names as a sentence lists them: "Lydia", "Lydia and Zara", "Lydia, Zara and Falo". */
-function listed(names: string[]): string {
+export function listed(names: string[]): string {
   const last = names.at(-1) ?? "";
   return names.length < 2 ? last : `${names.slice(0, -1).join(", ")} and ${last}`;
 }

@@ -5,6 +5,7 @@ import {
   clampCamera,
   fitZoom,
   focusOn,
+  hangWithin,
   MAX_ZOOM,
   panBy,
   toScreen,
@@ -54,6 +55,29 @@ describe("the free area", () => {
     expect(fitZoom({ width: 1552, height: 1546 }, free)).toBe(0.7);
     expect(fitZoom({ width: 624, height: 484 }, free)).toBeCloseTo(448 / 484);
     expect(fitZoom({ width: 300, height: 200 }, free)).toBe(1);
+  });
+});
+
+describe("hangWithin", () => {
+  // Under each of four rogues' steps, in a menu's width, at the sizes the HUD has in each window.
+  const menu = 342;
+
+  it("hangs a menu from its step's left edge while the free area has room", () => {
+    const small = { x: 0, y: 78, width: 880, height: 464 };
+    const large = { x: 0, y: 78, width: 1520, height: 784 };
+    expect([212, 388].map((left) => hangWithin(left, menu, small))).toEqual([212, 388]);
+    expect([464, 720, 976].map((left) => hangWithin(left, menu, large))).toEqual([464, 720, 976]);
+  });
+
+  it("moves a menu left where it would reach the now column", () => {
+    const small = { x: 0, y: 78, width: 880, height: 464 };
+    const large = { x: 0, y: 78, width: 1520, height: 784 };
+    for (const left of [563, 738]) expect(hangWithin(left, menu, small)).toBe(880 - 8 - menu);
+    expect(hangWithin(1232, menu, large)).toBe(1520 - 8 - menu);
+  });
+
+  it("keeps a menu wider than the area at its left edge", () => {
+    expect(hangWithin(200, menu, { x: 0, y: 0, width: 300, height: 400 })).toBe(8);
   });
 });
 

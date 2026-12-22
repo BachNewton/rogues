@@ -38,7 +38,7 @@ export interface Example {
   steps: Step[];
   /** UI state the engine doesn't own: the cursor, an open menu, the device, detail mode. */
   ui?: Partial<SceneUi> | ((state: GameState) => Partial<SceneUi>);
-  /** For a Room: which room. */
+  /** For a Room: which room. For a details card: the room whose first enemy it is about. */
   cell?: CellId;
   /** For the band, the piles and a pile's list: whose. Unset, the rogue on screen. */
   rogue?: RogueId;
@@ -2065,6 +2065,20 @@ const ROGUE_MENU: Example[] = [
   },
 ];
 
+/** Falo has hidden from the Imperial Guard in his room, with Spycraft, and not from the Official beside it. */
+const HIDDEN_FROM_ONE: Step[] = [
+  debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+  debug({ op: "spawnEnemy", defId: "imperial-official", cell: "B1" }),
+  play("falo", "spycraft"),
+  (game) =>
+    pendingOption(game, "falo", "pick the guard", (o) =>
+      game.state.enemies.some((e) => e.uid === o.enemy && e.defId === "imperial-guard"),
+    ),
+  debug({ op: "forceDice", values: [6, 6] }),
+  roll,
+  onlyAnswer,
+];
+
 const DETAILS: Example[] = [
   {
     name: "healthy",
@@ -2100,6 +2114,48 @@ const DETAILS: Example[] = [
       roll,
     ],
     rogue: "spider",
+  },
+  {
+    name: "hidden-from-one",
+    about: "Falo hidden from the guard in his room, but not from the official",
+    setup: quiet({ rogues: ["falo", "spider"] }),
+    steps: HIDDEN_FROM_ONE,
+    rogue: "falo",
+  },
+  {
+    name: "enemy-attacks",
+    about: "A guard who can't see Falo, and stays to attack Spider",
+    setup: quiet({ rogues: ["falo", "spider"] }),
+    steps: HIDDEN_FROM_ONE,
+    cell: "B1",
+  },
+  {
+    name: "enemy-still",
+    about: "A Shadow Servitor next to both rogues, kept still by the Alarm",
+    setup: quiet(),
+    steps: [
+      debug({ op: "setAlarm", value: 3 }),
+      debug({ op: "spawnEnemy", defId: "shadow-servitor", cell: "B2" }),
+    ],
+    cell: "B2",
+  },
+  {
+    name: "enemy-hunts",
+    about: "Varick two rooms away, on his way to both rogues, with his keywords",
+    setup: quiet(),
+    steps: [debug({ op: "spawnEnemy", defId: "varick", cell: "C2" })],
+    cell: "C2",
+  },
+  {
+    name: "enemy-hunts-either",
+    about: "Varick between two rogues equally near: which he goes to isn't known",
+    setup: quiet(),
+    steps: [
+      debug({ op: "placeRogue", rogue: "spider", cell: "A2" }),
+      debug({ op: "placeRogue", rogue: "lydia", cell: "C2" }),
+      debug({ op: "spawnEnemy", defId: "varick", cell: "B2" }),
+    ],
+    cell: "B2",
   },
 ];
 

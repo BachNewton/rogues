@@ -313,6 +313,17 @@ front.
   incoming damage would leave, where a drawn enemy appears, an enemy standing
   over the acting rogue. `enemyNote` says what an enemy does in the threat
   phase. They are worded in the engine, as card states are.
+- **Who sees whom.** Plain facts per rogue and per enemy (`sight.ts`), for a
+  card or a token to show. `hidingOf(state, rogue)` gives the enemies in the
+  rogue's room they are hidden from, and whether that is all of them.
+  `enemySight(state, enemy)` gives the rogues it can see, in its room and in
+  connected ones. `enemyMove(state, enemy)` says whether it moves when enemies
+  next do, as things stand, why, toward which rogues, and to which room: `to`
+  is null when that will be picked at random, and `rooms` then lists where it
+  might go. `enemyKeywords(state, enemy)` spells out the keywords it has now.
+  They never draw on the RNG or change the state: the threat phase and
+  `enemyMove` read one rule, `planMove` (`engine/enemies.ts`), and only the
+  threat phase makes its random picks.
 - **Card states.** `cardStates(state, rogue)` (`cardStates.ts`) gives the state
   of every card in a rogue's hand and of every ability of their cards in play:
   `ready` (an option for it is in the pending prompt), `waiting` (a Fast card or

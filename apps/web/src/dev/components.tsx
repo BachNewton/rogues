@@ -207,8 +207,12 @@ function IsolatedBand({ scene, example }: { scene: Scene; example: Example }) {
   return <BandView band={bandData(scene, subject(scene, example), ghost)} />;
 }
 
-/** The key a Details example shows: its `screen`, else its rogue's. */
+/** The key a Details example shows: its `screen`, else its `cell`'s first enemy's, else its rogue's. */
 function detailsFor(scene: Scene, example: Example): string {
+  if (example.cell) {
+    const enemy = roomData(scene, example.cell).pieces.find((p) => p.enemy !== null);
+    return enemy ? detailsKey.piece(example.cell, enemy.key) : "";
+  }
   return example.screen ?? detailsKey.rogue(subject(scene, example)?.id ?? "");
 }
 
@@ -310,7 +314,7 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
   },
   Details: {
     about:
-      "A details card, as hovering a thing shows it: a rogue's (`rogue`), or the thing whose key is the example's `screen`",
+      "A details card, as hovering a thing shows it: a rogue's (`rogue`), an enemy's (`cell`, the room it's in), or the thing whose key is the example's `screen`",
     viewport: { width: 720, height: 560 },
     problem: (scene, example) =>
       detailsData(scene, detailsFor(scene, example)) ? null : "Nothing to show",

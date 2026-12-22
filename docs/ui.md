@@ -139,7 +139,7 @@ nothing moves when something appears, goes or changes.
 | Element | Landscape | Portrait |
 |---|---|---|
 | The round: its number, then its steps, with a frame per rogue and the Alarm on the threat phase | A strip across the top, the full width, 78px tall | The same, scrolling sideways |
-| A rogue's menu: switching to them, finding them on the map | Under their step in the strip | A sheet from the bottom |
+| A rogue's menu: switching to them, finding them on the map | Under their step in the strip, inside the map's free area | A sheet from the bottom |
 | A details card (while a thing is hovered, focused or under the cursor) | Beside the thing, inside the map's free area | The same |
 | The "now" box | Right, just above the band, with the column under the strip to itself: 384 × 360px | The same, a little smaller |
 | The log's button | Top left, under the round: 36px tall | The same |
@@ -350,14 +350,15 @@ nothing appears or disappears with zoom.
   unique enemy (Varick) ringed in its own colour. Hovering a token shows its
   card beside the room (see [Panels and controls](#panels-and-controls)). An
   enemy's is its card, large: its Defense, Awareness, Damage, its health now
-  (red when it's hurt) and its rules, with "N of these here" under a stacked
-  token. A rogue's is the card their frame shows. Hover is the mouse's: the
+  (red when it's hurt) and its rules, and under it whom it sees and what it
+  does next, with "N of these here" for a stacked token. A rogue's is the card their frame shows. Hover is the mouse's: the
   cursor doesn't reach a token, and a rogue's card is also on their frame in
   the strip. When they don't all fit in the room's row at full size (seven), the
   room makes room in this order, as the band's row does: identical enemies (same card,
-  same damage) share one token with a count; then every token shrinks together
-  (eight to a row); then they overlap. In Jailbreak the first two always
-  suffice; no piece ever leaves the room.
+  same damage, seeing the same rogues) share one token with a count; then every
+  token shrinks together (eight to a row); then they overlap. In Jailbreak the
+  first two suffice unless a rogue is hidden from only some of the enemies of
+  one kind; no piece ever leaves the room.
 - **An attached card** (Grasping Shadows) is a danger to anyone in the room: a
   haze in its colour creeps in from the room's edges and its icon sits beside
   the name, one per copy. Hovering an icon shows its card; its name and rules
@@ -1152,21 +1153,29 @@ it looks can change without touching the rest: a panel the player dismisses
 ability in play shows their card (`RogueCardView` in `view/Details.tsx`): what
 the frame and the token don't (say it once). Their token, name and title, their
 classes, their four stats, their ability, what each injury in play does, their
-gear, their items in play with the uses left on each and whether it's
+gear, whom they are hidden from when only some of the enemies in their room
+can't see them ("Hidden from Imperial Guard"), their items in play with the uses left on each and whether it's
 exhausted, and Barlo when he's with them. Health, status marks and whose turn
 it is stay on the frame and the token alone. Each stat is its icon (a dumbbell
 for Might, a key for Dexterity, chevrons for Agility, a flame for Will) over a
 pip per point, so a rogue's strengths read at a glance without reading
 numbers; the number is in its tooltip and its name for screen readers.
 
+**An enemy's card.** Hovering an enemy's token shows its card, and under it what
+follows from the game as it stands (`EnemyFactsView` in `view/Details.tsx`):
+the rogues it sees in its room and next to it; what it does in the threat phase
+(stays and attacks, stays and why, or moves, to which room and toward whom, or
+that the room will be picked at random); and what each of its keywords means
+(Hunter, Retaliate). The engine works all of it out and words it
+(`enemySight`, `enemyMove`, `enemyKeywords`).
+
 **A rogue's menu.** Pressing a rogue's step (click or tap) opens
 that rogue's menu under it (`view/RogueMenu.tsx`), with their name and what can
 be done from it; pressing it again, or back, closes it. It opens whatever is
-waiting, since it changes nothing in the game, over the map and no lower than
-the band, and it sits
-below the "now" column where the two meet: what's being decided is never
-covered. A dead or escaped rogue's token in it is greyed, as on their frame. The
-arrow keys and the d-pad step through its actions, and Enter or A takes one;
+waiting, since it changes nothing in the game, over the map and inside its free
+area: from the step's left edge, or further left under a step near the "now"
+column, so the menu and what's being decided never cover each other. A dead or escaped
+rogue's token in it is greyed, as on their frame. The arrow keys and the d-pad step through its actions, and Enter or A takes one;
 opened by a click, it starts with none focused. Its actions:
 
 - **Switch to Lydia**, on a rogue the player holds: brings that rogue's piles,
@@ -1366,7 +1375,8 @@ each view:
 - **`DetailsCard`**: more about a thing in the game, shown while it's hovered,
   focused from the keyboard or under the cursor, and gone when the pointer
   leaves, anything is pressed, a card is dragged or the map moves. It is the
-  thing's card, large (a card's or an enemy's face, a rogue's card), with one
+  thing's card, large (a card's face, an enemy's with what it sees and does
+  next, a rogue's card), with one
   line under it for what is true of it now: the reason a card can't be played,
   "3 of these here". One function places it, `placeDetails`: beside the thing,
   inside the map's free area, so it never covers the round strip, the "now"

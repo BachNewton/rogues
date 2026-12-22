@@ -65,6 +65,16 @@ export {
   type StepStatus,
   threatSummary,
 } from "./round.ts";
+export {
+  type EnemyMove,
+  type EnemySight,
+  enemyKeywords,
+  enemyMove,
+  enemySight,
+  type Hiding,
+  hidingOf,
+  type Keyword,
+} from "./sight.ts";
 export type * from "./types.ts";
 export { STATS } from "./types.ts";
 export { HIDDEN_CARD, seesMove, seesZone, viewFor } from "./view.ts";

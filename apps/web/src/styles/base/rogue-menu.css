@@ -1,14 +1,14 @@
 /* A rogue's menu, under their step in the round strip, and the card beside their token on the map. */
 
 /*
- * A rogue's menu, under their step: who they are, their stats and ability,
- * what afflicts them, and switching to them (one the player holds). It hangs
- * from the step's left edge, over the map, and stops short of the band. Below
- * the "now" column in the stack, so what's being decided is never covered.
+ * A rogue's menu, under their step: their name, switching to them (one the
+ * player holds) and finding them on the map. It hangs from the step's left
+ * edge, over the map, and stops short of the band. Where that edge would take
+ * it under the "now" column, RogueMenu.tsx places it further left, inside the
+ * map's free area.
  */
 .r-rogue-menu {
   z-index: 17;
-  left: 0;
   top: calc(100% + 16px);
   max-height: calc(100vh - var(--r-strip-h) - var(--r-band) - 20px);
 }

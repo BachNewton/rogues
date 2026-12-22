@@ -150,6 +150,8 @@ export interface EnemyDef {
   /** Rogues at its location can't pick locks or move unless hidden (Varick). */
   pinsRogues?: boolean;
   canMove?(state: GameState): boolean;
+  /** Beside `canMove`: why it can't move now, in a sentence. */
+  whyStill?(state: GameState): string;
   /** Extra effect each time it attacks a rogue. */
   onAttack?(state: GameState, enemy: EnemyState): Gen;
   text: string;

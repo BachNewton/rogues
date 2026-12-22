@@ -52,6 +52,7 @@ const ENEMIES: EnemyDef[] = [
     damage: 2,
     health: () => 4,
     canMove: (state) => state.alarm >= 5,
+    whyStill: (state) => `It moves only at Alarm 5 or more, and the Alarm is ${state.alarm}.`,
     hunter: (state) => state.alarm >= 10,
     text: "Does not move unless Alarm is at least 5. Gains Hunter if Alarm is 10 or higher.",
   },

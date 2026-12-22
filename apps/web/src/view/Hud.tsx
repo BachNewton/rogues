@@ -111,11 +111,13 @@ function RogueMenu({
   viewed: RogueId | null;
 }) {
   const menu = rogueMenuData(scene, rogue, viewed);
+  const viewport = useUi((s) => s.viewport);
   if (!menu) return null;
   const { cursorVisible, menuIndex } = scene.ui;
   return (
     <RogueMenuView
       menu={menu}
+      viewport={viewport}
       focused={cursorVisible ? (rogueMenuActions(menu)[menuIndex] ?? null) : null}
       onSwitch={() => runRogueAction(rogue, "switch")}
       onShowOnMap={() => runRogueAction(rogue, "showOnMap")}

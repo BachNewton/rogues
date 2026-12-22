@@ -15,9 +15,11 @@ import {
   STATS,
   type Stat,
 } from "@rogues/engine";
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { canView } from "../game/describe.ts";
+import { freeArea } from "../ui/freeArea.ts";
 import { Glyph } from "./Glyph.tsx";
+import { type Bounds, hangWithin } from "./geometry.ts";
 import { MenuItem } from "./kit.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
@@ -172,22 +174,39 @@ export function RogueDetailsView({
   );
 }
 
-/** Under the rogue's step, in the round strip. */
+/**
+ * Under the rogue's step, in the round strip: from the step's left edge, or
+ * further left where that would take it out of the map's free area and under
+ * the "now" column.
+ */
 export function RogueMenuView({
   menu,
   focused = null,
+  viewport,
   onSwitch,
   onShowOnMap,
 }: {
   menu: RogueMenuData;
   /** The action the keyboard or gamepad cursor is on, when it's on one. */
   focused?: RogueMenuAction | null;
+  /** The window, in the live game: the menu keeps to the free area in it. Unset, it stays at its step's edge. */
+  viewport?: Bounds;
   onSwitch?: () => void;
   onShowOnMap?: () => void;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [left, setLeft] = useState(0);
+  // Measured on every render: the step moves with the window and with the strip's other steps.
+  useLayoutEffect(() => {
+    const step = ref.current?.offsetParent?.getBoundingClientRect();
+    if (!ref.current || !step || !viewport) return;
+    setLeft(hangWithin(step.left, ref.current.offsetWidth, freeArea(viewport)) - step.left);
+  });
   return (
     <div
+      ref={ref}
       className="r-menu r-panel r-rogue-menu"
+      style={{ left }}
       data-kind="rogue"
       data-status={menu.status}
       role="menu"

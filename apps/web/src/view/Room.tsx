@@ -9,6 +9,8 @@ import {
   type CellId,
   defenseAt,
   type EnemyState,
+  enemyMove,
+  enemySight,
   type GameState,
   getCardDef,
   getRogueDef,
@@ -189,7 +191,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
       };
     }),
     ...(rogues.length + enemies.length > FULL_ROW
-      ? stackEnemies(enemies, targets.enemies)
+      ? stackEnemies(state, enemies, targets.enemies)
       : enemies.map((enemy) => ({ enemy, count: 1 }))
     ).map(({ enemy: e, count }): RoomPiece => {
       const answer = targets.enemies.get(e.uid) ?? null;
@@ -286,16 +288,20 @@ const FULL_ROW = 7;
 
 /**
  * When a room's pieces don't all fit in its row, identical enemies share one
- * token, with a count: same card, same damage. An enemy a pending choice picks
+ * token, with a count: same card, same damage, and the same rogues seen and
+ * same move to come, which its details card says. An enemy a pending choice picks
  * keeps its own token, so clicking it picks that one.
  */
 function stackEnemies(
+  state: GameState,
   enemies: EnemyState[],
   targets: Map<number, Option>,
 ): { enemy: EnemyState; count: number }[] {
   const stacks = new Map<string, { enemy: EnemyState; count: number }>();
   for (const e of enemies) {
-    const key = targets.has(e.uid) ? `uid:${e.uid}` : `${e.defId}:${e.damage}`;
+    const key = targets.has(e.uid)
+      ? `uid:${e.uid}`
+      : `${e.defId}:${e.damage}:${JSON.stringify([enemySight(state, e.uid), enemyMove(state, e.uid)])}`;
     const stack = stacks.get(key);
     if (stack) stack.count += 1;
     else stacks.set(key, { enemy: e, count: 1 });

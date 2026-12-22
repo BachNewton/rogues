@@ -7,11 +7,26 @@
  *
  * What changes during play and matters now is on the thing itself (health,
  * locks, hidden, uses); what is fixed is on its card (stats, ability, rules,
- * Defense, Awareness and Damage). `DetailsView` draws only its props, which
+ * Defense, Awareness and Damage). A card also says what follows from the game as
+ * it stands and no mark shows: whom a rogue is hidden from when only some
+ * enemies there can't see them, whom an enemy sees and what it does next. Those
+ * are the engine's answers (`hidingOf`, `enemySight`, `enemyMove`). `DetailsView` draws only its props, which
  * `detailsData` derives from a scene; `DetailsLayer` reads no store either, only
  * the page, so the isolation route can draw it beside a view.
  */
-import { getCardDef, injuriesOf, type Uid } from "@rogues/engine";
+import {
+  enemyKeywords,
+  enemyMove,
+  enemySight,
+  type GameState,
+  getCardDef,
+  getRogueDef,
+  hidingOf,
+  injuriesOf,
+  type Keyword,
+  type RogueId,
+  type Uid,
+} from "@rogues/engine";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { freeArea } from "../ui/freeArea.ts";
 import { cardNote } from "./Band.tsx";
@@ -19,6 +34,7 @@ import { CardFace } from "./Card.tsx";
 import { Glyph } from "./Glyph.tsx";
 import type { Bounds } from "./geometry.ts";
 import { type Box, DetailsCard } from "./kit.tsx";
+import { listed } from "./Now.tsx";
 import { type RogueDetails, RogueDetailsView, rogueDetails } from "./RogueMenu.tsx";
 import { type EnemyMarks, roomData } from "./Room.tsx";
 import type { Scene } from "./scene.ts";
@@ -26,6 +42,8 @@ import type { Scene } from "./scene.ts";
 export interface RogueCardData extends RogueDetails {
   gear: number;
   withBarlo: boolean;
+  /** The enemies in their room they are hidden from, in words, when others there see them; null otherwise: their token and frame say it. */
+  hiddenFrom: string | null;
   /** Their items in play: what each is, its uses left and whether it's exhausted. */
   items: {
     uid: Uid;
@@ -36,14 +54,55 @@ export interface RogueCardData extends RogueDetails {
   }[];
 }
 
+/** What is true of an enemy in play now, for its card. */
+export interface EnemyFacts {
+  /** The rogues it can see, by name, in its room and next to it. */
+  sees: string[];
+  /** What it does when enemies next move, in the engine's words. */
+  move: string;
+  keywords: Keyword[];
+}
+
 export type DetailsData =
   | {
       kind: "card";
       defId: string;
       enemy?: EnemyMarks | undefined;
+      /** For an enemy in play. */
+      facts?: EnemyFacts | null;
       note: string | null;
     }
   | { kind: "rogue"; rogue: RogueCardData };
+
+/** The enemies in a rogue's room they are hidden from, when others there see them: "Varick and 1 of 2 Imperial Guards". */
+function hiddenFrom(state: GameState, id: RogueId): string | null {
+  const { from, all } = hidingOf(state, id);
+  if (all || from.length === 0) return null;
+  const cell = state.rogues.find((r) => r.id === id)?.location;
+  const here = state.enemies.filter((e) => e.location === cell);
+  const names = [...new Set(here.filter((e) => from.includes(e.uid)).map((e) => e.defId))].map(
+    (defId) => {
+      // "Varick, the Prison Warden" is Varick in a list of names.
+      const name = getCardDef(defId).name.split(",")[0] ?? "";
+      const same = here.filter((e) => e.defId === defId);
+      const unseen = same.filter((e) => from.includes(e.uid)).length;
+      if (same.length === 1) return name;
+      return unseen === same.length ? `${unseen} ${name}s` : `${unseen} of ${same.length} ${name}s`;
+    },
+  );
+  return listed(names);
+}
+
+/** An enemy's facts, while it's in play. */
+function enemyFacts(state: GameState, uid: Uid): EnemyFacts | null {
+  if (!state.enemies.some((e) => e.uid === uid)) return null;
+  const { here, near } = enemySight(state, uid);
+  return {
+    sees: [...here, ...near].map((id) => getRogueDef(id).name),
+    move: enemyMove(state, uid).text,
+    keywords: enemyKeywords(state, uid),
+  };
+}
 
 function rogueCard(scene: Scene, id: string): DetailsData | null {
   const { state } = scene;
@@ -56,6 +115,7 @@ function rogueCard(scene: Scene, id: string): DetailsData | null {
       ...rogueDetails(state, r),
       gear: r.gear,
       withBarlo: r.withBarlo,
+      hiddenFrom: hiddenFrom(state, r.id),
       items: r.inPlay
         .filter((c) => !injuries.has(c.uid))
         .map((c) => {
@@ -82,7 +142,7 @@ export function detailsData(scene: Scene, key: string): DetailsData | null {
       const defId = state.cards[uid]?.defId;
       if (!defId) return null;
       // Its uses and whether it's exhausted are on the card where it lies: this shows its cost and rules.
-      return { kind: "card", defId, note: cardNote(scene, uid) };
+      return { kind: "card", defId, facts: enemyFacts(state, uid), note: cardNote(scene, uid) };
     }
     case "def":
       return { kind: "card", defId: a, note: null };
@@ -98,6 +158,7 @@ export function detailsData(scene: Scene, key: string): DetailsData | null {
           kind: "card",
           defId: piece.enemy.defId,
           enemy: piece.enemy,
+          facts: enemyFacts(state, Number(piece.key.slice("enemy:".length))),
           note: piece.count > 1 ? `${piece.count} of these here` : null,
         };
       }
@@ -124,6 +185,12 @@ export function RogueCardView({ rogue }: { rogue: RogueCardData }) {
             </>
           )}
         </span>
+        {rogue.hiddenFrom && (
+          <span className="r-details-line">
+            <Glyph name="hidden" />
+            Hidden from {rogue.hiddenFrom}
+          </span>
+        )}
       </RogueDetailsView>
       {rogue.items.length > 0 && (
         <ul className="r-details-items">
@@ -149,14 +216,39 @@ export function RogueCardView({ rogue }: { rogue: RogueCardData }) {
   );
 }
 
+/** Under an enemy's face: whom it sees, what it does in the threat phase, and its keywords. */
+export function EnemyFactsView({ facts }: { facts: EnemyFacts }) {
+  return (
+    <div className="r-details-note r-details-facts">
+      <span>
+        <strong>Sees</strong>{" "}
+        {facts.sees.length > 0 ? listed(facts.sees) : "no rogue in its room or next to it"}
+      </span>
+      <span>
+        <strong>Threat phase.</strong> {facts.move}
+      </span>
+      {facts.keywords.map((k) => (
+        <span key={k.name}>
+          <strong>{k.name}.</strong> {k.text}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /** The face a details card shows. */
 export function DetailsView({ data }: { data: DetailsData }) {
   switch (data.kind) {
     case "card":
-      return data.enemy ? (
-        <CardFace defId={data.defId} size="large" enemy={data.enemy} />
-      ) : (
-        <CardFace defId={data.defId} size="large" />
+      return (
+        <>
+          <CardFace
+            defId={data.defId}
+            size="large"
+            {...(data.enemy ? { enemy: data.enemy } : {})}
+          />
+          {data.facts && <EnemyFactsView facts={data.facts} />}
+        </>
       );
     case "rogue":
       return <RogueCardView rogue={data.rogue} />;

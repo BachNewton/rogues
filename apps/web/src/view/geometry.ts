@@ -116,6 +116,16 @@ export function areaCentre(area: Area): { x: number; y: number } {
   return { x: area.x + area.width / 2, y: area.y + area.height / 2 };
 }
 
+/**
+ * The left edge of something hung from a thing on screen (a rogue's menu, from
+ * their step): level with the thing's, or as much further left as keeps all of
+ * it inside the area, clear of the area's edges by `margin`.
+ */
+export function hangWithin(left: number, width: number, area: Area, margin = 8): number {
+  const most = area.x + area.width - margin - width;
+  return Math.max(area.x + margin, Math.min(left, most));
+}
+
 /** A zoom that shows as much of the map as reads well in the free area: never so far out that a room's text is lost. */
 export function fitZoom(world: Bounds, free: Area): number {
   const z = Math.min(free.width / world.width, free.height / world.height);
