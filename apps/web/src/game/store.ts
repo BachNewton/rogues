@@ -37,6 +37,7 @@ import {
 import { create } from "zustand";
 import { scaled } from "../ui/settings.ts";
 import type { LastResult } from "./lastResult.ts";
+import { type Plan, plan, planMs } from "./motions.ts";
 import { playback, type StepShown, stepHolds, stepIsFor, stepTime } from "./steps.ts";
 
 export interface GameStore {
@@ -50,6 +51,12 @@ export interface GameStore {
   state: GameState;
   /** The step of the rules' own on screen; null when the screen shows the game as it stands. */
   step: StepShown | null;
+  /**
+   * How the screen moves to `state` from what it showed before
+   * (`game/motions.ts`), new with every change presented; null when the screen
+   * cuts to it (a game rebuilt, an undo, a debug change), with nothing to move.
+   */
+  transition: Transition | null;
   /** The rogues this player acts for: the seats they hold in the room; every rogue of a detached game. */
   seats: readonly RogueId[];
   /** Whether this player can back out of the test waiting for its roll (`backOut`). */
@@ -68,8 +75,16 @@ export interface GameStore {
   lastResult: LastResult | null;
   /** Puts away the last test's result (its Done): the "now" box goes back to the turn, and the log keeps it. */
   dismissResult(): void;
-  /** Moves on from the step on screen to the next: the player's acknowledgment, and what its timer does. */
+  /** Moves on from the step on screen to the next: what its timer does. */
   advance(): void;
+  /**
+   * The player's press of the control that moves on (`held`: a held key
+   * repeating). It moves on from a step only once the step has been seen: a
+   * press while its motion plays settles the motion and, on a step that holds,
+   * goes no further; a held key runs through steps that pass, and stops at one
+   * that holds.
+   */
+  acknowledge(held: boolean): void;
   /** Answers the prompt. `cards` is for an option answered with cards: the ones this answer names. */
   choose(option: Option, cards?: readonly Uid[]): void;
   debug(change: DebugChange): void;
@@ -156,6 +171,14 @@ interface Shown {
   state: GameState;
   step: StepShown | null;
   lastResult: LastResult | null;
+  /** Shown as a cut, with no motion: a game rebuilt, an undo, a debug change. */
+  cut: boolean;
+}
+
+/** How the screen moves to what it shows now; `n` counts them, so each is played once. */
+export interface Transition {
+  n: number;
+  plan: Plan;
 }
 
 /** What is on screen (the first) and what is waiting behind it. Its last entry is always the game as it stands. */
@@ -164,6 +187,16 @@ let stepsShown = 0;
 let timer: ReturnType<typeof setTimeout> | null = null;
 /** When the last step of a playback was moved on from. */
 let playbackEnded = Number.NEGATIVE_INFINITY;
+let transitions = 0;
+/** When the motion on screen ends, by the clock. */
+let motionUntil = 0;
+/** Brings the motion on screen to its end at once: the motion layer's, once it's there. */
+let settleMotion: () => void = () => {};
+
+/** The motion layer brings its motion to its end at once with this, when a press says the player has seen enough. */
+export function onSettleMotion(settle: () => void): void {
+  settleMotion = settle;
+}
 
 /** How long ago the screen caught up with the game, in milliseconds: a press meant for the last step must not answer what comes after it. */
 export function sincePlayback(): number {
@@ -188,19 +221,28 @@ function present(): void {
   timer = null;
   const head = queue[0];
   if (!head) return;
+  const was = useGame.getState().state;
+  const events = head.state.log.slice(was.log.length);
+  // Only what follows on from what was on screen moves; anything else is a cut.
+  const follows = !head.cut && head.state.log.length >= was.log.length;
+  const transition = follows ? { n: ++transitions, plan: plan(events, head.state) } : null;
+  const motion = planMs(transition?.plan ?? null);
+  motionUntil = Date.now() + scaled(motion);
   useGame.setState({
     ...shownOf(head),
     step: head.step,
+    transition,
     lastResult: head.lastResult,
     error: null,
   });
+  // A step that passes stays for its motion, then its own time.
   if (head.step && !head.step.hold)
-    timer = setTimeout(() => useGame.getState().advance(), scaled(head.step.ms));
+    timer = setTimeout(() => useGame.getState().advance(), scaled(head.step.ms + motion));
 }
 
 /** Shows the game as it stands, at once: nothing is played back. */
 function showNow(game: Game, lastResult: LastResult | null): void {
-  queue = [{ state: game.snapshot(), step: null, lastResult }];
+  queue = [{ state: game.snapshot(), step: null, lastResult, cut: true }];
   useGame.setState({ game });
   present();
 }
@@ -217,14 +259,14 @@ function showPlayed(game: Game, from: number): void {
   const steps = played.flatMap(({ state, events }): Shown[] => {
     if (!stepIsFor(events, seats)) return [];
     const step = { n: ++stepsShown, events, hold: stepHolds(events), ms: stepTime(events) };
-    return [{ state, step, lastResult: null }];
+    return [{ state, step, lastResult: null, cut: false }];
   });
   const head = queue[0];
   // What was the game as it stood is now behind it: only the steps still to be seen stay.
   queue = [
     ...queue.filter((shown) => shown.step !== null),
     ...steps,
-    { state: game.snapshot(), step: null, lastResult },
+    { state: game.snapshot(), step: null, lastResult, cut: false },
   ];
   useGame.setState({ game });
   if (queue[0] !== head) present();
@@ -263,13 +305,14 @@ export const useGame = create<GameStore>((set, get) => {
   };
   // Stands in until a room's game arrives; the title screen shows none of it.
   const initial = new Game(freshSetup(allRogueDefs().map((r) => r.id)));
-  queue = [{ state: initial.snapshot(), step: null, lastResult: null }];
+  queue = [{ state: initial.snapshot(), step: null, lastResult: null, cut: true }];
   return {
     game: initial,
     ...narrowed(initial.snapshot()),
     canBackOut: false,
     previews: NO_PREVIEWS,
     step: null,
+    transition: null,
     source: "none",
     error: null,
     lastResult: null,
@@ -309,6 +352,17 @@ export const useGame = create<GameStore>((set, get) => {
       queue = queue.slice(1);
       if (!queue[0]?.step) playbackEnded = Date.now();
       present();
+    },
+    acknowledge(held) {
+      const step = queue[0]?.step;
+      if (!step) return;
+      if (Date.now() < motionUntil) {
+        motionUntil = 0;
+        settleMotion();
+        if (step.hold) return;
+      }
+      if (held && step.hold) return;
+      get().advance();
     },
     undo() {
       if (link.ready()) cut(1);

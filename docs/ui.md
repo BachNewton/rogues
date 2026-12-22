@@ -62,9 +62,10 @@ decides a rule itself.
   attacking or appearing, an encounter card, a roll's result, what a room's On
   Reveal did, an Alarm threshold) holds until they have acknowledged it, with
   no time limit; and anything to decide waits for the decision. One control
-  acknowledges a step, and held or pressed again and again it runs through them, so a player who knows the game isn't slowed
-  down. Each player goes at their own pace: one player's screen never holds
-  another's.
+  acknowledges a step, once it has been seen: pressed again and again it runs
+  through them, so a player who knows the game isn't slowed down, and held it
+  runs through the steps that pass and stops at each one that holds. Each
+  player goes at their own pace: one player's screen never holds another's.
 - **Nothing is missed for good.** A player watching can follow everything from
   the screen itself changing. Anyone who looked away finds everything that
   happened in the log, one press away.
@@ -115,7 +116,8 @@ decides a rule itself.
   follow what happened and an experienced player isn't slowed down by it. The
   player sets the game's speed (Settings, in the game menu), one setting for
   animation and pacing together, and everything that moves follows it. It's part of the game, so it doesn't turn
-  off with the system's reduce-motion setting.
+  off with the system's reduce-motion setting. How the screen moves is in
+  [Motion](#motion).
 
 ## Screen layout
 
@@ -326,8 +328,9 @@ nothing appears or disappears with zoom.
 - **Face down**, a room shows its card's back: the back's art, much darker,
   under a faint lattice and an inset frame like a card back, with the back's
   name ("Passage", "Prison Cell") where a revealed room has its own, so nothing
-  moves when it's revealed. Revealed, it turns over like a card: its face swings
-  in from edge-on in about 0.8s.
+  moves when it's revealed. Revealed, it turns over like a card: its back turns
+  away and its face turns in, while the pieces in it stay standing (see
+  [Motion](#motion)).
 - **Text a room shows** is what its card says to a player, for as long as it's
   face up: its On Reveal, labelled as printed ("On Reveal: Place 1P locks on
   this location."), then its rules and actions. The engine puts it together
@@ -406,7 +409,7 @@ device that was used last.
 | Back out of a test you chose | Backspace, or the Back button | Back button | B, or the Back button |
 | Pass a window | The Pass button (Enter while it's focused) | Pass button | A on the Pass button |
 | Put a result away | The Done button, Enter or Backspace | Done button | A or B, or the Done button |
-| Move on from a step the rules played | The Continue button; Enter, held to run through them | Continue button | A, held to run through them; or the Continue button |
+| Move on from a step the rules played | The Continue button; Enter, pressed again and again to run through them | Continue button | A, pressed again and again to run through them; or the Continue button |
 | Draw | Click the deck, or drag its top card into the hand; R; Enter on the deck | Tap the deck | X; A on the deck |
 | Look through the deck | Click its Look tab; Enter on it | Tap its Look tab | A on it |
 | Look through the discard pile | Click the pile; Enter on it | Tap the pile | A on it |
@@ -603,11 +606,9 @@ has a button.
   and clicking it, or confirming on it, uses it. Otherwise it's dimmed, like a
   blocked item.
 
-A card played from hand flies to where it went: across the plate to its
-place in play, to its row in the "now" box, or into the box. A card drawn
-arrives from the deck: its back travels from the pile to its place in hand,
-where the card then shows; dragged into the hand, it travels from where it
-was let go.
+A card played or scrapped goes where it went, and one drawn comes from the
+deck, turning over on the way (see [Motion](#motion)); one dragged travels
+from where it was let go.
 
 **Card feel.** Cards feel like physical things in the hand: they lift under the
 pointer or focus, tilt as they're dragged, fly to where they're played, and snap
@@ -829,9 +830,9 @@ holds that rogue, and the first turn begins when all are.
 - **One button answers**, the box's main one: **Replace: 2**, counting the
   cards marked, and **Keep hand** when none is. There is no other way to
   settle a hand, and no time limit.
-- **What Replace does is shown**: the marked cards leave the hand for the
-  deck, the deck shakes as it's shuffled, and a card comes from the deck to
-  each place. The new hand is then a step that holds (see
+- **What Replace does is shown**, in the rules' order: a card comes from the
+  deck to each place, the marked cards go to the deck, and the deck shakes as
+  it's shuffled. The new hand is then a step that holds (see
   [The rules' own steps](#the-rules-own-steps)): "Spider replaced 2 cards",
   the new cards raised and outlined among the dimmed ones that were kept, and
   the engine's line on where the others went ("The cards given up are
@@ -861,8 +862,8 @@ the rogues' health, the cards, and the log up to there. Nothing can be played
 until the screen has caught up, and then the "now" box shows whatever the game
 is asking.
 
-A step **passes** by itself, after about half a second to a second, when all it
-does is what the game always does:
+A step **passes** by itself, once its motion has played and then about half a
+second to a second more, when all it does is what the game always does:
 
 - the end of the player phase, when nothing resolved in it ("Nothing to
   resolve");
@@ -888,7 +889,8 @@ couldn't have known before it happened:
 - an enemy moves ("Imperial Guard moves to Passage"), one step for each enemy
   that does;
 - an enemy attacks ("Imperial Guard attacks Spider", "Spider took 1 damage
-  from an enemy", "Spider has 7 of 8 health left."), one step for each attack;
+  from an enemy", "Spider has 7 of 8 health left."), one step for each attack,
+  seen on the map (see [Where it happens](#the-rules-own-steps) below);
 - an encounter card has been resolved: the card on stage, its text, and what
   it did ("2 locks added at Cell Block A", "Cell Block A now has 6 locks to
   pick."). A card that asked for a roll shows as that test's result, with
@@ -922,21 +924,105 @@ engine's (`stepNote`).
 
 **One control moves on**: **Continue**, at the box's bottom right, where the
 default action always is (Enter, or A on a gamepad). It moves on from a step
-that holds, and from one that is passing, so the same control skips ahead.
-Held down, or pressed again and again, it runs through the steps. It can
-never answer a prompt by accident: a held key only moves on from steps, and
-for a third of a second after the last step a press of it does nothing, so
-one press too many doesn't roll a test or pass a window. Back doesn't move on.
+that holds, and from one that is passing, so the same control skips ahead,
+but only from a step that has been seen: a press while the step's motion is
+still playing brings the motion to its end at once and, on a step that holds,
+goes no further, so a blow is always seen to land before it can be moved on
+from. Pressed again and again, it runs through the steps. Held down, it runs
+through the steps that pass and stops at each one that holds, until it is
+pressed again. It can never answer a prompt by accident: a held key only
+moves on from steps, and for a third of a second after the last step a press
+of it does nothing, so one press too many doesn't roll a test or pass a
+window. Back doesn't move on.
 
 **Where it happens.** The step's room has the dashed ring. The map stays where
-the player has it, whether or not that room is in view. A piece that changes
-rooms, an enemy in its step or a rogue on their turn, slides from where it was
-to where it is.
+the player has it, whether or not that room is in view. What changed moves
+there (see [Motion](#motion)): a piece that changes rooms is carried, an enemy
+attacking lunges at the rogue it attacks and the blow lands on their token.
+For as long as an attack is on screen, its step or a window on the damage it
+would do (Dodge), the enemy attacking is ringed in the danger colour and raised
+above the others, and the rogue it attacks has a dashed ring: two identical
+enemies in one room are never one token while one of them attacks, so it is
+plain which. When the attack's room is out of the map's free area, a marker on
+the free area's edge, on the side the room is, shows the attacker, the rogue
+and the damage; pressing it centres the map there, as Show on map does
+(`view/AttackMarker.tsx`).
 
 **Each player at their own pace.** Acknowledging is this screen's business,
 not the game's: the game itself never waits for it. With several players in a
 room, one player's Continue holds no one else up, and what the others do
 meanwhile joins the end of what this player has yet to see, in order.
+
+## Motion
+
+Whatever the game changes moves on screen from where it was to where it is,
+so a player watching follows it as it happens: the screen never jumps to a new
+state. Each motion says something, and none is needed to understand it: the
+screen underneath is already the new state, and the "now" box and the log say
+the same in words.
+
+One layer does it all (`view/Motion.tsx`), for the player's own click, a
+partner's command arriving from the room and a step of the rules alike. The
+screen changes only when the game store presents something, a step or the
+game as it stands, and everything that changed is in the events logged
+between what it showed and what it shows now. `game/motions.ts` plans the
+motions from those events, in beats in the events' order (motions of one kind
+next to each other share a beat, as every rogue's draw at Refresh does), and
+the layer plays them over the new state. Views only say what each thing is,
+with `data-motion` (a card by its uid, a rogue's deck, a piece, a room), and
+mark what is there only for the pointer (`data-transient`, a pile's "Scrap ·
++2 gear" while a card is over it), which a held look leaves out; a new token
+or a new plate keeps its anchor and needs nothing else. A game shown
+afresh (rebuilt, undone, a debug change) cuts to it, with no motion.
+
+Four rules cover every case:
+
+- **A card goes where the screen shows it next**: to its place in hand or in
+  play, on the "now" box's stage, in a boost's row, on a partner's side of the
+  table; where it isn't shown, to its pile. It starts where it was shown, and a
+  card dragged starts where it was let go.
+- **A card shows the side its destination shows**, and turns over on the way
+  when they differ: a card drawn turns face up in flight; a partner's stays a
+  back; a card a partner plays turns face up as it leaves their hand.
+- **What stays slides**: the cards in a row make room for one arriving and
+  close up after one leaving, and so do the tokens in a room. Nothing jumps.
+- **A number changes when what changes it lands**: a pile's count as the card
+  lands in it, gear as the card that gave it lands, a rogue's health as the
+  blow lands, a room's locks, the strip's count of enemies, and an enemy's token
+  until the dice that defeated it have landed. Until then it shows as it was;
+  what wasn't there yet stays out of sight.
+
+| What changed | How it moves | What it says |
+|---|---|---|
+| A card drawn | It leaves the deck as a back, turns over in flight and lands in its place; the deck's count drops as it leaves | This card came from your deck |
+| A card played or scrapped | It rises out of the hand and goes to the discard pile, or to the stage while the box resolves it; the count and the gear change as it lands | You spent it, and this is what it gave |
+| An item put into play | Across the plate to its place; the row parts for it | It's on the table now |
+| An opening hand replaced | The new cards come from the deck, the old go to it, the deck shakes | Which cards changed |
+| A rogue or an enemy moving | Its token is carried, lifted above the tokens it passes | It went there |
+| A rogue moving into a room that turns over | The rogue walks into the face-down room; its back turns away and its face turns in, the pieces standing; then what its On Reveal brought arrives | You walked into the unknown; this is what it was, and what it brought |
+| An enemy appearing, a card attaching to a room | It drops in where it is and lands | Something new is here |
+| An enemy attacking | It lunges at the rogue and back; the rogue's token flinches as the blow lands, the damage rises off it, and their health drops then | This enemy hit this rogue, for this much |
+| Damage from no enemy | The token flinches, the damage rises off it | Something here hurt them |
+| An enemy defeated | It waits for the dice to land in the box, then falls over and fades, and its row closes up | The roll did this |
+| A rogue dying, an enemy discarded | The token falls, or fades | It's gone |
+
+**Pace.** Every duration is as designed in one table (`MOTION_MS` in
+`game/motions.ts`) and played at the player's game speed (`scaled`). A step
+that passes on a timer stays for its motion and then its own time. A press, or
+the next change arriving (the player's own command, a partner's), brings
+whatever is playing to its end at once, and the next change moves from there:
+nothing is lost, since the screen is already right underneath, and a player
+who knows the game is never slowed. An attack whose blow waits on a window
+(Dodge) keeps the enemy at the rogue until it lands.
+
+**Where it moves.** Cards travel over the screen. Pieces move inside the map's
+own layer, in world coordinates, so the camera stays the player's: a motion in
+a room out of view plays where it is, unseen, and nothing pans to it. When the
+rogue on screen changes in the same change, the hand-over plays as ever and
+the band's motions for the rogue leaving are dropped.
+
+What isn't a change in the game is the input's own: a card let go where it
+can't go goes back where it was picked up, and a card that refuses shakes.
 
 ## The log
 

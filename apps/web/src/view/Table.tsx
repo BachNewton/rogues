@@ -14,6 +14,7 @@
 import { getCardDef, getRogueDef, type RogueId } from "@rogues/engine";
 import cardBackUrl from "../assets/branding/card-back.svg";
 import { shownSide } from "../game/describe.ts";
+import { anchor } from "../game/motions.ts";
 import { optionSide } from "../game/odds.ts";
 import { cellOptions } from "../game/options.ts";
 import { CardFace } from "./Card.tsx";
@@ -26,6 +27,8 @@ const ACTIONS = 4;
 
 export interface SeatCard {
   key: string;
+  /** The card's uid; null for the rogue's own ability. */
+  uid: number | null;
   /** The card's definition; null for the rogue's own ability. */
   defId: string | null;
   usesLeft: number | null;
@@ -36,6 +39,7 @@ export interface SeatCard {
 
 export interface SeatBack {
   key: string;
+  uid: number;
   lifted: boolean;
   /** Its player has its menu open. */
   menu: boolean;
@@ -94,6 +98,7 @@ export function tableData(scene: Scene): TableSeat[] {
       ? [
           {
             key: "ability",
+            uid: null,
             defId: null,
             usesLeft: null,
             exhausted: false,
@@ -116,6 +121,7 @@ export function tableData(scene: Scene): TableSeat[] {
         ...ability,
         ...r.inPlay.map((c) => ({
           key: String(c.uid),
+          uid: c.uid,
           defId: state.cards[c.uid]?.defId ?? null,
           usesLeft: c.usesLeft,
           exhausted: c.exhausted,
@@ -124,6 +130,7 @@ export function tableData(scene: Scene): TableSeat[] {
       ],
       hand: r.hand.map((uid) => ({
         key: String(uid),
+        uid,
         lifted: onCard(uid),
         menu: onCard(uid) && on?.how === "menu",
       })),
@@ -201,7 +208,11 @@ export function SeatView({ seat, compact }: { seat: TableSeat; compact: boolean 
     >
       <span className="r-seat-who">
         <RogueToken who={seat.who} size="thumb" />
-        <span className="r-seat-gear" title={`${seat.gear} gear`}>
+        <span
+          className="r-seat-gear"
+          data-motion={anchor.gear(seat.who.id)}
+          title={`${seat.gear} gear`}
+        >
           {seat.gear}
         </span>
         {seat.actionsLeft !== null && (
@@ -217,6 +228,7 @@ export function SeatView({ seat, compact }: { seat: TableSeat; compact: boolean 
         <span
           className="r-seat-pile"
           data-pile="discard"
+          data-motion={anchor.discard(seat.who.id)}
           data-empty={seat.discard.count === 0}
           data-lifted={seat.discard.lifted}
           title={`${name}'s discard pile: ${seat.discard.count}`}
@@ -231,6 +243,7 @@ export function SeatView({ seat, compact }: { seat: TableSeat; compact: boolean 
             key={c.key}
             className="r-seat-card"
             data-details={c.defId === null ? detailsKey.rogue(seat.who.id) : detailsKey.card(c.key)}
+            data-motion={c.uid === null ? undefined : anchor.card(c.uid)}
             data-lifted={c.lifted}
             data-exhausted={c.exhausted}
           >
@@ -249,7 +262,14 @@ export function SeatView({ seat, compact }: { seat: TableSeat; compact: boolean 
       <span className="r-seat-divider" aria-hidden="true" />
       <span className="r-seat-hand" title={`${name}'s hand: ${seat.hand.length}`}>
         {seat.hand.map((h) => (
-          <span key={h.key} className="r-seat-back" data-lifted={h.lifted} data-menu={h.menu}>
+          <span
+            key={h.key}
+            className="r-seat-back"
+            data-motion={anchor.card(h.uid)}
+            data-back=""
+            data-lifted={h.lifted}
+            data-menu={h.menu}
+          >
             <img src={cardBackUrl} alt="" draggable={false} />
           </span>
         ))}
@@ -258,6 +278,7 @@ export function SeatView({ seat, compact }: { seat: TableSeat; compact: boolean 
         <span
           className="r-seat-pile"
           data-pile="deck"
+          data-motion={anchor.deck(seat.who.id)}
           data-empty={seat.deck.count === 0}
           data-lifted={seat.deck.lifted}
           title={`${name}'s deck: ${seat.deck.count}`}

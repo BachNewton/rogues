@@ -9,7 +9,6 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "
 import { useGame } from "../game/store.ts";
 import {
   attachMapLayer,
-  cameraNow,
   dragCamera,
   pinchCamera,
   placeCamera,
@@ -18,8 +17,8 @@ import {
 } from "../ui/camera.ts";
 import { isModal } from "../ui/menuModel.ts";
 import { useUi } from "../ui/store.ts";
+import { AttackMarker } from "./AttackMarker.tsx";
 import { type Bounds, CELL_H, CELL_W, cellPos, worldBounds } from "./geometry.ts";
-import { arriveFrom } from "./motion.ts";
 import { choiceTargets, Room, type RoomData, type RoomPiece, roomData } from "./Room.tsx";
 import { sameData } from "./sameData.ts";
 import { useScene } from "./useScene.ts";
@@ -175,43 +174,6 @@ export function MapView() {
 
   const links = useMemo(() => corridors(connections(state)), [state]);
 
-  // A piece that changed rooms is seen going: its token slides from where it
-  // was to where it is. Where each token was is kept in the map's own
-  // coordinates, so panning or zooming in between makes nothing slide.
-  const places = useRef(new Map<string, { x: number; y: number; w: number; h: number }>());
-  // biome-ignore lint/correctness/useExhaustiveDependencies: after every change to the game
-  useLayoutEffect(() => {
-    const layer = ref.current?.querySelector<HTMLElement>(".r-world");
-    const zoom = cameraNow()?.zoom;
-    if (!layer || !zoom) return;
-    const origin = layer.getBoundingClientRect();
-    const now = new Map<string, { x: number; y: number; w: number; h: number }>();
-    for (const token of layer.querySelectorAll<HTMLElement>(".r-token[data-piece]")) {
-      const key = token.dataset.piece ?? "";
-      const at = token.getBoundingClientRect();
-      const here = {
-        x: (at.left - origin.left) / zoom,
-        y: (at.top - origin.top) / zoom,
-        w: at.width / zoom,
-        h: at.height / zoom,
-      };
-      now.set(key, here);
-      const was = places.current.get(key);
-      // Only a move between rooms: a token shuffling along its own row slides nowhere.
-      if (!was || Math.hypot(was.x - here.x, was.y - here.y) < CELL_H / 2) continue;
-      arriveFrom(
-        token,
-        new DOMRect(
-          origin.left + was.x * zoom,
-          origin.top + was.y * zoom,
-          was.w * zoom,
-          was.h * zoom,
-        ),
-      );
-    }
-    places.current = now;
-  }, [state, placed]);
-
   if (!placed) return <div className="r-map" ref={ref} />;
 
   /** A point on screen, measured from the map's corner. */
@@ -311,6 +273,7 @@ export function MapView() {
           <MapRoom key={l.cell} room={roomData(scene, l.cell)} />
         ))}
       </div>
+      <AttackMarker scene={scene} />
     </div>
   );
 }

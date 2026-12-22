@@ -52,6 +52,7 @@ import {
 import { describeEvent } from "../game/events.ts";
 import { type LastResult, resultIn } from "../game/lastResult.ts";
 import { effectLines } from "../game/log.ts";
+import { anchor } from "../game/motions.ts";
 import { type Odds, oddsOf } from "../game/odds.ts";
 import { generalOptions } from "../game/options.ts";
 import { refreshNote } from "../game/round.ts";
@@ -189,7 +190,8 @@ export interface NowButton {
  * or what started a window with no card (damage, a move, a new round).
  */
 export type StagePiece =
-  | { kind: "card"; defId: string }
+  /** A card; `uid` when it is a card in the game, not one only being read about. */
+  | { kind: "card"; defId: string; uid?: Uid }
   | { kind: "rogue"; who: RogueBadge }
   | { kind: "location"; name: string; type: string }
   | { kind: "dice"; dice: [number, number] | null; rollKey: string }
@@ -284,7 +286,7 @@ function boostRows(state: GameState, test: SkillTest): BoostRow[] {
 }
 
 function cardPiece(state: GameState, uid: Uid): StagePiece {
-  return { kind: "card", defId: state.cards[uid]?.defId ?? "" };
+  return { kind: "card", defId: state.cards[uid]?.defId ?? "", uid };
 }
 
 function roguePiece(state: GameState, id: string): StagePiece {
@@ -1082,6 +1084,7 @@ function boostProps(b: BoostRow) {
   return {
     className: "r-boost",
     "data-uid": b.uid ?? undefined,
+    "data-motion": b.uid === null ? undefined : anchor.card(b.uid),
     "data-details":
       b.uid !== null
         ? detailsKey.card(b.uid)
@@ -1113,14 +1116,19 @@ function Boosts({ boosts }: { boosts: BoostRow[] }) {
 /** The box's left, under its title: what this is about, always in the same place and size. */
 function Stage({ piece }: { piece: StagePiece }) {
   switch (piece.kind) {
-    case "card":
+    case "card": {
+      const marks = {
+        "data-details": detailsKey.def(piece.defId),
+        "data-motion": piece.uid === undefined ? undefined : anchor.card(piece.uid),
+      };
       // The card small; its details card, large, while it's hovered or focused.
       return (
         // biome-ignore lint/a11y/noNoninteractiveTabindex: focus shows its details card, as hovering does
-        <span className="r-now-card" tabIndex={0} data-details={detailsKey.def(piece.defId)}>
+        <span className="r-now-card" tabIndex={0} {...marks}>
           <CardFace defId={piece.defId} size="hand" />
         </span>
       );
+    }
     case "rogue":
       return (
         <div
@@ -1245,7 +1253,7 @@ export function NowView({
       </div>
       {data.table && data.table.length > 0 && <TableView table={data.table} />}
       <div className="r-now-main">
-        <div className="r-now-stage">
+        <div className="r-now-stage" data-motion={anchor.stage}>
           <Stage
             piece={
               data.reading

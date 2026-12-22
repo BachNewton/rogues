@@ -52,7 +52,11 @@ export function slideOf(scene: Scene, rogue: RogueId): "in" | undefined {
 
 /** The cards that were on screen, sliding away: drawn in the band, under the row arriving. */
 export function LeavingRowView({ data }: { data: HandOverData }) {
-  return data.leaving && <RowView key={`out-${data.n}`} row={data.leaving} slide="out" />;
+  return (
+    data.leaving && (
+      <RowView key={`out-${data.n}`} row={data.leaving} slide="out" anchored={false} />
+    )
+  );
 }
 
 /** Whose cards are on screen now, across the top of the band as they arrive. */

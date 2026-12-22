@@ -33,6 +33,7 @@ import {
 } from "@rogues/engine";
 import type { Attention } from "@rogues/server/protocol";
 import cardBackUrl from "../assets/branding/card-back.svg";
+import { anchor } from "../game/motions.ts";
 import { drawOption, scrapOption } from "../game/options.ts";
 import { canMark, choiceFor, markOption, pileChoice } from "../ui/menuModel.ts";
 import type { PileName } from "../ui/store.ts";
@@ -132,12 +133,14 @@ export function PilesView({
 }) {
   const { discard, deck } = piles;
   const whose = piles.owner ? `${piles.owner.name}'s ` : "";
+  const owner = piles.owner?.id;
   return (
     <>
       <button
         type="button"
         className="r-pile"
         data-pile="discard"
+        data-motion={owner && anchor.discard(owner)}
         data-open={discard.open}
         data-cursor={discard.cursor}
         data-asked={discard.asked}
@@ -152,7 +155,11 @@ export function PilesView({
       >
         <span className="r-pile-count">{discard.count}</span>
         <span className="r-pile-name">Discard</span>
-        {discard.scrap && <span className="r-pile-tip">{discard.scrap}</span>}
+        {discard.scrap && (
+          <span className="r-pile-tip" data-transient="">
+            {discard.scrap}
+          </span>
+        )}
       </button>
       <div className="r-deck">
         {deck.look && (
@@ -173,6 +180,7 @@ export function PilesView({
           type="button"
           className="r-pile"
           data-pile="deck"
+          data-motion={owner && anchor.deck(owner)}
           data-cursor={deck.cursor}
           data-empty={deck.count === 0}
           data-ready={deck.draw !== null}
@@ -186,7 +194,11 @@ export function PilesView({
           <img className="r-pile-back" src={cardBackUrl} alt="" draggable={false} />
           <span className="r-pile-count">{deck.count}</span>
           <span className="r-pile-name">Deck</span>
-          {deck.draw && <span className="r-pile-tip">{deck.draw}</span>}
+          {deck.draw && (
+            <span className="r-pile-tip" data-transient="">
+              {deck.draw}
+            </span>
+          )}
         </button>
       </div>
     </>
@@ -326,6 +338,7 @@ function PickCard({
       type="button"
       className="r-card"
       data-uid={uid}
+      data-motion={anchor.card(uid)}
       data-state={pick.ready ? "ready" : "blocked"}
       data-marked={pick.marked}
       aria-label={getCardDef(defId).name}

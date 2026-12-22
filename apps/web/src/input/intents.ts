@@ -2,7 +2,7 @@
  * Every input device turns its presses into these intents, so keyboard, gamepad
  * and the on-screen controls all drive the game the same way.
  */
-import type { CellId, Uid } from "@rogues/engine";
+import type { CellId } from "@rogues/engine";
 import { stateOfCard } from "../game/cardStatus.ts";
 import { canView, viewedRogue } from "../game/describe.ts";
 import { generalOptions } from "../game/options.ts";
@@ -196,13 +196,14 @@ export function dispatch(intent: Intent): void {
       return;
     }
   }
-  // A step the rules played on their own is on screen: confirm moves on from it,
-  // held or pressed. Nothing else is confirmed by a held key, nor by a press
-  // that comes just as the steps run out, which was meant for the last of them.
+  // A step the rules played on their own is on screen: confirm moves on from it
+  // once it has been seen (`acknowledge`). Nothing else is confirmed by a held
+  // key, nor by a press that comes just as the steps run out, which was meant
+  // for the last of them.
   if (intent.type === "confirm") {
     const game = useGame.getState();
     if (game.step) {
-      game.advance();
+      game.acknowledge(intent.held ?? false);
       return;
     }
     if (intent.held || sincePlayback() < PLAYBACK_GUARD_MS) return;
@@ -314,7 +315,7 @@ export function dispatch(intent: Intent): void {
       // unless it's a lit card or another rogue's hand chosen in the "now" box.
       const roll = state.pending?.options.find((o) => o.kind === "roll");
       if (cardAt !== null && (!roll || stateOfCard(state, cardAt)?.status === "ready")) {
-        activateCard(cardAt, cardElement(cardAt));
+        activateCard(cardAt);
         return;
       }
       const focused = entries[ui.menuIndex];
@@ -408,7 +409,7 @@ export function dispatch(intent: Intent): void {
   const result = useGame.getState().lastResult;
   if (intent.type === "confirm") {
     if (cardAt !== null) {
-      activateCard(cardAt, cardElement(cardAt));
+      activateCard(cardAt);
       return;
     }
     if (cursor.zone === "sheet" && sheet) {
@@ -433,10 +434,6 @@ export function dispatch(intent: Intent): void {
     if (result) useGame.getState().dismissResult();
     else closeLog();
   }
-}
-
-function cardElement(uid: Uid): Element | null {
-  return document.querySelector(`.r-card[data-uid="${uid}"]`);
 }
 
 /** Confirm on the discard pile or the deck's Look tab: opens that pile's list, or closes it. False for anything else. */

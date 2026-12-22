@@ -13,6 +13,7 @@ import {
 } from "./view/Connected.tsx";
 import { Hud } from "./view/Hud.tsx";
 import { MapView } from "./view/MapView.tsx";
+import { MotionLayer } from "./view/Motion.tsx";
 import { Title } from "./view/Title.tsx";
 
 export function App() {
@@ -35,6 +36,7 @@ export function App() {
           <DebugPanel />
           <OnlineBanner />
           <SystemMenu />
+          <MotionLayer />
         </>
       )}
       <ReportBanner />

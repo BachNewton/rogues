@@ -22,6 +22,7 @@ import {
 import type { Attention } from "@rogues/server/protocol";
 import cardBackUrl from "../assets/branding/card-back.svg";
 import { reasonLine, stateOfCard, statesByCard } from "../game/cardStatus.ts";
+import { anchor } from "../game/motions.ts";
 import { type Odds, oddsOf } from "../game/odds.ts";
 import { choiceFor, directOption, markOption, sheetOption } from "../ui/menuModel.ts";
 import { CardFace, type Refusal, RefusalNote } from "./Card.tsx";
@@ -108,7 +109,14 @@ export interface BandData {
    * needs saying: over the discard pile, which it covers, the pile's "Scrap ·
    * +2 gear · 1 action"; over the hand, the deck's "Draw · 1 action".
    */
-  ghost: { defId: string | null; x: number; y: number; label: string | null } | null;
+  ghost: {
+    defId: string | null;
+    x: number;
+    y: number;
+    label: string | null;
+    /** What it is, for motion (`game/motions.ts`): the card, or the deck its top card is lifted from. */
+    anchor: string;
+  } | null;
 }
 
 /** What a card's peek says about its state: the reason, for waiting and blocked cards (and every card in detail mode). */
@@ -236,6 +244,7 @@ export function bandData(
           x: ghost.x,
           y: ghost.y,
           label,
+          anchor: ghost.uid === null ? anchor.deck(rogue?.id ?? "") : anchor.card(ghost.uid),
         }
       : null,
   };
@@ -260,6 +269,7 @@ export function RowView({
   inPlayEvents,
   onUseAbility,
   onHover,
+  anchored = true,
 }: {
   row: RowData;
   /** A card is being dragged: whether the cards in play or the hand are where it goes. */
@@ -272,8 +282,11 @@ export function RowView({
   onUseAbility?: () => void;
   /** The pointer came onto the rogue's ability, or left it. */
   onHover?: (target: Attention["target"], on: boolean) => void;
+  /** Whether its cards say what they are, for motion: not a row on its way off screen. */
+  anchored?: boolean;
 }) {
   const ability = row.ability;
+  const motion = (name: string) => (anchored ? name : undefined);
   const first = ability ? 1 : 0;
   // The cards in play always have a place, empty or not: it's where an item goes.
   const places = Math.max(1, first + row.inPlay.length);
@@ -288,6 +301,7 @@ export function RowView({
     >
       <section
         className="r-inplay"
+        data-motion={motion(anchor.inPlay(row.owner.id))}
         data-drop={drop.table !== "none"}
         data-over={drop.table === "over"}
         aria-label={`${row.owner.name}'s cards in play`}
@@ -338,6 +352,7 @@ export function RowView({
               style={place(first + i)}
               data-uid={card.uid}
               data-details={detailsKey.card(card.uid)}
+              data-motion={motion(anchor.card(card.uid))}
               data-size="hand"
               data-state={card.state}
               data-exhausted={card.exhausted}
@@ -356,6 +371,7 @@ export function RowView({
       <PlateView m={row.owner} />
       <section
         className="r-hand"
+        data-motion={motion(anchor.hand(row.owner.id))}
         data-drop={drop.hand !== "none"}
         data-over={drop.hand === "over"}
         aria-label={`${row.owner.name}'s hand`}
@@ -369,6 +385,7 @@ export function RowView({
               style={place(places + i)}
               data-uid={card.uid}
               data-details={detailsKey.card(card.uid)}
+              data-motion={motion(anchor.card(card.uid))}
               data-size="hand"
               data-state={card.state}
               data-lifted={card.lifted}
@@ -450,7 +467,13 @@ export function BandView({
         )}
       </div>
       {band.ghost && (
-        <div className="r-ghost" style={{ left: band.ghost.x, top: band.ghost.y }}>
+        <div
+          className="r-ghost"
+          data-motion={band.ghost.anchor}
+          data-drag=""
+          data-back={band.ghost.defId === null ? "" : undefined}
+          style={{ left: band.ghost.x, top: band.ghost.y }}
+        >
           {band.ghost.label && <span className="r-ghost-label">{band.ghost.label}</span>}
           {band.ghost.defId === null ? (
             <img className="r-ghost-back" src={cardBackUrl} alt="" draggable={false} />

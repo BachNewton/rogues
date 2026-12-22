@@ -24,6 +24,8 @@ const OWN_BUTTONS: Record<string, string> = {
   "r-round": "the round's number, which opens the game menu on a touch screen (Round.tsx)",
   "r-pile": "the deck and the discard pile (Pile.tsx)",
   "r-pile-look": "the Look tab on the deck (Pile.tsx)",
+  "r-attack-marker":
+    "the marker at the map's edge pointing to an attack out of view, which shows it (AttackMarker.tsx)",
   "r-team-rogue": "a rogue's tile in the team picker, which adds or removes them (TeamPicker.tsx)",
 };
 
