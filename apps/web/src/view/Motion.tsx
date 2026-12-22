@@ -355,12 +355,22 @@ function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
   if (!start || !end) return;
   if (is) hide(is.el);
   const ms = MOTION_MS.card;
-  const { dx, dy, sx, sy } = shift(from, to);
-  // A rising arc: up from where it was, and down into where it goes.
-  const at = (t: number, turn: number) => {
-    const lift = -ARC * 4 * t * (1 - t);
-    const s = (k: number, e: number) => k + (e - k) * t;
-    return `translate(${dx * t}px, ${dy * t + lift}px) scale(${s(1, sx)}, ${s(1, sy)}) rotateY(${turn}deg)`;
+  /**
+   * Where the card is a part `t` of the way, on a rising arc, for a copy laid
+   * out at `box`. Each copy is laid out at the size it shows at (the face it
+   * leaves with at the size it left, the face it arrives with at the size it
+   * lands), and only scaled on the way, so its text never wraps differently
+   * from the card it stands for.
+   */
+  const pose = (box: Box, t: number, turn: number) => {
+    const lerp = (a: number, b: number) => a + (b - a) * t;
+    const x = lerp(from.x + from.w / 2, to.x + to.w / 2);
+    const y = lerp(from.y + from.h / 2, to.y + to.h / 2) - ARC * 4 * t * (1 - t);
+    const dx = x - (box.x + box.w / 2);
+    const dy = y - (box.y + box.h / 2);
+    const sx = lerp(from.w, to.w) / box.w;
+    const sy = lerp(from.h, to.h) / box.h;
+    return `translate(${dx}px, ${dy}px) scale(${sx}, ${sy}) rotateY(${turn}deg)`;
   };
   const land = () => {
     if (is) show(is.el);
@@ -371,22 +381,22 @@ function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
       land();
       return;
     }
-    const path = [0, 0.5, 1].map((t) => ({ transform: at(t, 0) }));
+    const path = (box: Box) => [0, 0.5, 1].map((t) => ({ transform: pose(box, t, 0) }));
     // A face that changes on the way (a card going into play loses its cost, gains its uses) changes as it goes.
-    const arriving = end !== start && !startBack ? place(end, from) : null;
+    const arriving = end !== start && !startBack ? place(end, to) : null;
     if (arriving) {
       // What the two faces share in the same place stays; anything else (the cost, a line that moves for the uses) fades out early.
       const within = (part: Element, root: Element) => {
         const r = part.getBoundingClientRect();
         const o = root.getBoundingClientRect();
-        return { x: r.left - o.left, y: r.top - o.top };
+        return { x: (r.left - o.left) / o.width, y: (r.top - o.top) / o.height };
       };
       for (const part of copy.querySelectorAll<HTMLElement>("[class]")) {
         const kind = part.classList[0];
         const same = kind ? arriving.querySelector(`.${kind}`) : null;
         const here = within(part, copy);
         const there = same ? within(same, arriving) : null;
-        if (!there || Math.abs(here.x - there.x) > 1 || Math.abs(here.y - there.y) > 1) {
+        if (!there || Math.abs(here.x - there.x) > 0.02 || Math.abs(here.y - there.y) > 0.02) {
           animate(part, [{ opacity: 1 }, { opacity: 0 }], {
             duration: scaled(ms * 0.4),
             easing: "ease-out",
@@ -396,14 +406,14 @@ function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
       }
       animate(
         arriving,
-        path.map((frame, i) => ({ ...frame, opacity: i === 0 ? 0 : i === 1 ? 0.3 : 1 })),
+        path(to).map((frame, i) => ({ ...frame, opacity: i === 0 ? 0 : i === 1 ? 0.3 : 1 })),
         { duration: scaled(ms), easing: EASE },
       ).finished.then(
         () => drop(arriving),
         () => drop(arriving),
       );
     }
-    animate(copy, path, { duration: scaled(ms), easing: EASE }).finished.then(
+    animate(copy, path(from), { duration: scaled(ms), easing: EASE }).finished.then(
       () => {
         drop(copy);
         land();
@@ -414,20 +424,20 @@ function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
   }
   // Turning over: the side it left shows until it is edge-on halfway, then the side it arrives with.
   const first = place(start, from);
-  const second = place(end, from);
+  const second = place(end, to);
   if (!first || !second) {
     land();
     return;
   }
   second.style.visibility = "hidden";
-  animate(first, [{ transform: at(0, 0) }, { transform: at(0.5, 90) }], {
+  animate(first, [{ transform: pose(from, 0, 0) }, { transform: pose(from, 0.5, 90) }], {
     duration: scaled(ms / 2),
     easing: "ease-in",
   }).finished.then(
     () => {
       drop(first);
       second.style.visibility = "visible";
-      animate(second, [{ transform: at(0.5, -90) }, { transform: at(1, 0) }], {
+      animate(second, [{ transform: pose(to, 0.5, -90) }, { transform: pose(to, 1, 0) }], {
         duration: scaled(ms / 2),
         easing: "ease-out",
       }).finished.then(
