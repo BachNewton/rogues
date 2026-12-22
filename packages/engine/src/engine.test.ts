@@ -19,7 +19,7 @@ import {
 } from "./engine/zones.ts";
 import { Game } from "./game.ts";
 import { deckContents, deckCount, discardCount, discardPile } from "./piles.ts";
-import { injuriesOf, turnState } from "./preview.ts";
+import { injuriesOf, nextRogue, turnState } from "./preview.ts";
 import { parseReplay, rebuildGame, toReplay } from "./replay.ts";
 import {
   checkMoves,
@@ -1673,9 +1673,11 @@ describe("turn state", () => {
     game.choose("spider", "draw");
     expect(turnState(game.state, "spider")).toBe("acting");
     expect(turnState(game.state, "lydia")).toBe("waiting");
+    expect(nextRogue(game.state)).toBe("lydia");
     endTurn(game);
     expect(turnState(game.state, "spider")).toBe("done");
     expect(turnState(game.state, "lydia")).toBe("acting");
+    expect(nextRogue(game.state)).toBe(null);
   });
 
   it("counts a dead rogue out of the turns", () => {

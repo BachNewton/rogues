@@ -2,6 +2,7 @@
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useGame } from "../game/store.ts";
+import { useAttention } from "../net/attention.ts";
 import { useOnline } from "../net/online.ts";
 import { useUi } from "../ui/store.ts";
 import type { Scene, ScenePlayer, SceneUi } from "./scene.ts";
@@ -32,6 +33,7 @@ export function useScene(): Scene {
   );
   const seats = useGame((s) => s.seats);
   const canBackOut = useGame((s) => s.canBackOut);
+  const watching = useAttention((s) => s.others);
   const reached = useOnline((s) => s.room !== null && s.connection === "online");
   const players = useOnline((s) => s.players);
   const me = useOnline((s) => s.me);
@@ -46,8 +48,22 @@ export function useScene(): Scene {
         : null,
     [reached, players, me],
   );
-  return useMemo(
-    () => ({ state, step, lastResult, ui, seats, online, canBackOut }),
-    [state, step, lastResult, ui, seats, online, canBackOut],
-  );
+  // What a partner is on is about the game as it stands: shown only once the screen has caught up.
+  const attention = step === null ? watching : undefined;
+  return useMemo(() => {
+    // The live game's prompt, for what a partner's menus offer them: the screen's offers only this player's.
+    const pending = step === null ? useGame.getState().game.state.pending : null;
+    const others = (pending?.options ?? []).filter((o) => !seats.includes(o.player));
+    return {
+      state,
+      step,
+      lastResult,
+      ui,
+      seats,
+      online,
+      canBackOut,
+      ...(attention ? { attention } : {}),
+      others,
+    };
+  }, [state, step, lastResult, ui, seats, online, canBackOut, attention]);
 }

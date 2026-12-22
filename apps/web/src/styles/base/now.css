@@ -426,3 +426,134 @@
   background: none;
   border: 1px solid currentColor;
 }
+
+/*
+ * A partner's side of the table, across the box under what this is, while the
+ * game is on a rogue this player doesn't hold: their token with gear and
+ * actions, discard, cards in play, a divider, their hand as backs, their deck,
+ * in the band's order. Small: its cards show their art, and are read large in
+ * the partner's own band. A card the partner is on rises. Two partners asked at
+ * once share the row, each without piles.
+ */
+.r-now-table {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+.r-seat {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 66px;
+  box-sizing: border-box;
+  padding: 14px 8px 6px;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  overflow: hidden;
+}
+.r-seat-who {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  line-height: 1;
+}
+.r-seat-who > .r-rogue-token {
+  width: 20px;
+  height: 20px;
+  font-size: 10px;
+}
+.r-seat-card .r-face-art-rogue > .r-rogue-token {
+  width: 70%;
+  height: auto;
+  font-size: 10px;
+}
+.r-seat-pile {
+  aspect-ratio: 5 / 7;
+}
+.r-seat-pips {
+  display: flex;
+  gap: 2px;
+}
+.r-seat-pips > .r-frame-pip {
+  width: 5px;
+  height: 5px;
+}
+.r-seat-cards,
+.r-seat-hand {
+  display: flex;
+  min-width: 0;
+  align-items: flex-end;
+}
+.r-seat-cards {
+  gap: 4px;
+}
+.r-seat-pile,
+.r-seat-card,
+.r-seat-back {
+  --card-w: 32px;
+  position: relative;
+  flex: none;
+  width: var(--card-w);
+  transition: translate calc(120 * var(--r-ms)) ease;
+}
+.r-seat[data-compact="true"] :is(.r-seat-card, .r-seat-back) {
+  --card-w: 26px;
+}
+.r-seat-back + .r-seat-back {
+  margin-left: calc(var(--card-w) * -0.55);
+}
+.r-seat-pile > img,
+.r-seat-back > img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+}
+:is(.r-seat-card, .r-seat-pile) :is(.r-face-head, .r-face-foot, .r-face-cost) {
+  display: none;
+}
+:is(.r-seat-card, .r-seat-back, .r-seat-pile)[data-lifted="true"] {
+  translate: 0 -10px;
+}
+.r-seat-count {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 14px;
+}
+.r-seat-divider {
+  flex: none;
+  width: 2px;
+  align-self: stretch;
+}
+/* A card whose menu the partner has open: three dots over it. */
+.r-seat-back[data-menu="true"]::after {
+  content: "···";
+  position: absolute;
+  left: 50%;
+  top: -14px;
+  translate: -50% 0;
+  padding: 0 4px;
+  font-size: 10px;
+  line-height: 12px;
+}
+
+/* What a partner is reading: a room's options with their odds, or an enemy's numbers. */
+.r-reading-name {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.r-reading-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+}
+.r-reading-side {
+  white-space: nowrap;
+}

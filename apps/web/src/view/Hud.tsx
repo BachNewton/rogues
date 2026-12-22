@@ -5,7 +5,9 @@
  * (`Round.tsx`, `Now.tsx`, `Log.tsx`, `Band.tsx`, `Pile.tsx`) drawn from the
  * stores here, with what pressing, dragging and dropping does.
  */
+
 import type { RogueId, RogueState, Uid } from "@rogues/engine";
+import type { Attention } from "@rogues/server/protocol";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { viewedRogue } from "../game/describe.ts";
 import { generalOptions } from "../game/options.ts";
@@ -84,7 +86,22 @@ function onCardMenu(uid: Uid) {
 }
 
 /** Clicking, Enter and right-click on a card in play. */
+/** The pointer resting on a card: only the other players hear of it. */
+function hoverEvents(uid: Uid) {
+  return {
+    onPointerEnter: () => useUi.getState().setHover({ kind: "card", card: uid }),
+    onPointerLeave: () => useUi.getState().leaveHover({ kind: "card", card: uid }),
+  };
+}
+
+/** The pointer on the ability or a pile. */
+function onBandHover(target: Attention["target"], on: boolean): void {
+  if (on) useUi.getState().setHover(target);
+  else useUi.getState().leaveHover(target);
+}
+
 const inPlayEvents: CardEvents = (uid) => ({
+  ...hoverEvents(uid),
   onClick: (e) => activateCard(uid, e.currentTarget),
   onKeyDown: (e) => {
     if (e.key !== "Enter") return;
@@ -264,6 +281,7 @@ function Band({
   };
 
   const handEvents: CardEvents = (uid) => ({
+    ...hoverEvents(uid),
     onPointerDown: onPointerDown(uid),
     onPointerMove,
     onPointerUp,
@@ -317,6 +335,7 @@ function Band({
         if (draw) game.choose(draw);
       }}
       onPile={(pile) => useUi.getState().togglePile(pile)}
+      onHover={onBandHover}
     />
   );
 }

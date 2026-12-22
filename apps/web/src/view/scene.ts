@@ -5,10 +5,11 @@
  * it from an example run through the engine (`dev/examples.ts`). Each pure view
  * has a function that turns a scene into its props, so both draw the same way.
  */
-import type { GameState } from "@rogues/engine";
+import type { GameState, Option, RogueId } from "@rogues/engine";
 import type { Viewer } from "../game/describe.ts";
 import type { LastResult } from "../game/lastResult.ts";
 import type { StepShown } from "../game/steps.ts";
+import type { Watching } from "../net/attention.ts";
 import type { UiStore } from "../ui/store.ts";
 
 export type SceneUi = Pick<
@@ -54,6 +55,14 @@ export interface Scene {
   online: { players: ScenePlayer[] } | null;
   /** Whether this player can back out of the test waiting for its roll: the engine's `backOut`, for a rogue they hold. */
   canBackOut: boolean;
+  /**
+   * What the other players are on, by rogue (`net/attention.ts`): only while
+   * the screen has caught up with the game, since it is about the game as it
+   * stands. None when it isn't known.
+   */
+  attention?: Partial<Record<RogueId, Watching>>;
+  /** The pending prompt's options for the rogues this player doesn't hold: what a partner's menus offer them. */
+  others?: readonly Option[];
 }
 
 /** Who a scene's player is, for `viewedRogue`: what they hold, picked and saw last. */

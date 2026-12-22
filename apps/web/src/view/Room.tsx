@@ -23,7 +23,7 @@ import { stepCell } from "../game/steps.ts";
 import { scaled } from "../ui/settings.ts";
 import { cardIcon, locationArt } from "./cardArt.ts";
 import { Glyph } from "./Glyph.tsx";
-import { classColours } from "./RogueBadge.tsx";
+import { classColours, type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
 
 /** A rogue or enemy token in a room: identical enemies share one, with a count. */
@@ -111,6 +111,11 @@ export interface RoomData {
   targetFocused: boolean;
   /** What's being resolved happens here. */
   spot: boolean;
+  /**
+   * The other players on this room or an enemy in it (`net/attention.ts`),
+   * each a ring with their rogue's token: strong for a rogue the game is on.
+   */
+  watchers: { who: RogueBadge; strong: boolean }[];
 }
 
 /** A choice's answers by what they pick on the map, so clicking that thing answers. */
@@ -249,7 +254,19 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         rogues.some((r) => r.id === focusedTarget.rogue) ||
         enemies.some((e) => e.uid === focusedTarget.enemy)),
     spot: spotOf(scene) === cell,
+    watchers: watchersOf(scene, cell),
   };
+}
+
+/** The other players on this room, or on an enemy in it, in seat order. */
+function watchersOf({ state, attention }: Scene, cell: CellId): RoomData["watchers"] {
+  if (!attention) return [];
+  const on = state.pending?.players ?? (state.activeRogue ? [state.activeRogue] : []);
+  return state.rogues.flatMap((r) => {
+    const target = attention[r.id]?.on.target;
+    if (!target || !("cell" in target) || target.cell !== cell) return [];
+    return [{ who: rogueBadge(r), strong: on.includes(r.id) }];
+  });
 }
 
 /** How many full-size tokens fit in a room's row (the room's width in `styles/base/room.css`). */
@@ -338,6 +355,7 @@ export function Room({
   onClick,
   onAnswer,
   onPeek,
+  onHover,
 }: {
   room: RoomData;
   /** Where it sits and its size: the map's. */
@@ -347,6 +365,8 @@ export function Room({
   onAnswer?: (answer: Option) => void;
   /** The pointer came onto a rogue's or an enemy's token (its place on screen), or left it (null). */
   onPeek?: (peek: { piece: RoomPiece; at: DOMRect } | null) => void;
+  /** The pointer came onto the room, or left it. */
+  onHover?: (on: boolean) => void;
 }) {
   /** A piece the pending choice picks, or an action that can be taken, answers; any other click goes to the room. */
   const answerWith = (answer: Option | null) => (e: React.MouseEvent) => {
@@ -373,6 +393,8 @@ export function Room({
       data-target-focused={room.targetFocused}
       data-spot={room.spot}
       onClick={onClick}
+      onPointerEnter={onHover && (() => onHover(true))}
+      onPointerLeave={onHover && (() => onHover(false))}
       aria-label={label(room)}
     >
       <span className="r-room-face" aria-hidden="true">
@@ -426,6 +448,19 @@ export function Room({
           onClick={answerWith(a.option)}
         >
           {a.label}
+        </span>
+      ))}
+      {room.watchers.map((w, i) => (
+        <span
+          key={w.who.id}
+          className="r-room-watch"
+          data-strong={w.strong}
+          style={{ ...classColours(w.who.classes), "--w": i } as React.CSSProperties}
+          title={`${w.who.name} is looking here`}
+        >
+          <span className="r-room-watch-pin">
+            <RogueToken who={w.who} />
+          </span>
         </span>
       ))}
       <span className="r-room-pieces" data-crowd={crowding(room.pieces.length)}>

@@ -376,3 +376,27 @@ button.r-round {
   font-weight: 700;
   border-bottom-color: var(--r-focus);
 }
+
+/* The rogue whose turn comes next: a dashed edge, and a chevron at its left that points to it. */
+.r-frame[data-up-next="true"] {
+  border-style: dashed;
+}
+.r-step-slot:has(> .r-frame[data-up-next="true"])::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: 50%;
+  width: 7px;
+  height: 12px;
+  translate: 0 -50%;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+/* A rogue the game is waiting on while someone else acts: the focus colour, pulsing. */
+.r-frame[data-asked="true"] {
+  animation: r-frame-asked calc(1600 * var(--r-ms)) ease-in-out infinite;
+}
+@keyframes r-frame-asked {
+  50% {
+    box-shadow: 0 0 0 4px var(--r-asked-glow);
+  }
+}

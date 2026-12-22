@@ -9,6 +9,7 @@
  * Pure views: they draw only their props, which `bandData` derives from a
  * scene; what pressing a card does comes from `cardEvents`.
  */
+
 import {
   type CardState,
   type CardStatus,
@@ -17,6 +18,7 @@ import {
   type RogueState,
   type Uid,
 } from "@rogues/engine";
+import type { Attention } from "@rogues/server/protocol";
 import { reasonLine, statesByCard } from "../game/cardStatus.ts";
 import { choiceFor, markOption, sheetOption } from "../ui/menuModel.ts";
 import { CardFace, Peek, type Refusal, RefusalNote } from "./Card.tsx";
@@ -208,6 +210,7 @@ export function RowView({
   handEvents,
   inPlayEvents,
   onUseAbility,
+  onHover,
 }: {
   row: RowData;
   /** An item is being dragged: the cards in play are where it goes. */
@@ -218,6 +221,8 @@ export function RowView({
   handEvents?: CardEvents;
   inPlayEvents?: CardEvents;
   onUseAbility?: () => void;
+  /** The pointer came onto the rogue's ability, or left it. */
+  onHover?: (target: Attention["target"], on: boolean) => void;
 }) {
   const ability = row.ability;
   const first = ability ? 1 : 0;
@@ -252,6 +257,8 @@ export function RowView({
               aria-label={`${ability.badge.name}'s ability`}
               aria-description={ability.ready ?? ability.text}
               onClick={() => ability.ready && onUseAbility?.()}
+              onPointerEnter={() => onHover?.({ kind: "ability" }, true)}
+              onPointerLeave={() => onHover?.({ kind: "ability" }, false)}
             >
               <span className="r-face" data-size="hand" data-class={ability.badge.classes[0]}>
                 <span className="r-face-art r-face-art-rogue">
@@ -344,6 +351,7 @@ export function BandView({
   onUseAbility,
   onDraw,
   onPile,
+  onHover,
 }: {
   band: BandData;
   drop?: DropState;
@@ -357,11 +365,13 @@ export function BandView({
   onDraw?: () => void;
   /** A pile's list was asked for: the discard pile itself, or the deck's Look tab. */
   onPile?: (pile: "discard" | "deck") => void;
+  /** The pointer came onto the ability or a pile, or left it: for the other players to see. */
+  onHover?: (target: Attention["target"], on: boolean) => void;
 }) {
   return (
     <>
       <div className="r-band">
-        <PilesView piles={band.piles} onDraw={onDraw} onPile={onPile} />
+        <PilesView piles={band.piles} onDraw={onDraw} onPile={onPile} onHover={onHover} />
         {leaving}
         {band.row && (
           <RowView
@@ -373,6 +383,7 @@ export function BandView({
             {...(handEvents ? { handEvents } : {})}
             {...(inPlayEvents ? { inPlayEvents } : {})}
             {...(onUseAbility ? { onUseAbility } : {})}
+            {...(onHover ? { onHover } : {})}
           />
         )}
       </div>

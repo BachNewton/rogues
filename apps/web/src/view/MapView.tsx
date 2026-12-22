@@ -91,13 +91,36 @@ type Peek = { piece: RoomPiece; at: DOMRect };
 const MapRoom = memo(
   function MapRoom({ room, onPeek }: { room: RoomData; onPeek: (peek: Peek | null) => void }) {
     const p = cellPos(room.cell);
+    const cell = room.cell;
+    // What the pointer rests on, for the other players: the room, or an enemy in it.
+    const peek = useCallback(
+      (next: Peek | null) => {
+        onPeek(next);
+        const enemy = next?.piece.enemy;
+        useUi
+          .getState()
+          .setHover(
+            enemy ? { kind: "enemy", cell, defId: enemy.defId } : { kind: "location", cell },
+          );
+      },
+      [onPeek, cell],
+    );
+    const hover = useCallback(
+      (on: boolean) => {
+        const ui = useUi.getState();
+        if (on) ui.setHover({ kind: "location", cell });
+        else if (ui.hover && "cell" in ui.hover && ui.hover.cell === cell) ui.setHover(null);
+      },
+      [cell],
+    );
     return (
       <Room
         room={room}
         style={{ left: p.x, top: p.y, width: CELL_W, height: CELL_H }}
         onClick={() => openCell(room.cell)}
         onAnswer={answer}
-        onPeek={onPeek}
+        onPeek={peek}
+        onHover={hover}
       />
     );
   },

@@ -351,3 +351,26 @@
 .r-room-pieces[data-crowd="packed"] > .r-token + .r-token {
   margin-left: -10px;
 }
+
+/*
+ * Another player on this room, or on an enemy in it: a ring round the room
+ * with their rogue's token on its top edge. It covers nothing. Several nest
+ * outwards, their tokens side by side; the rogue the game is on has the
+ * stronger one.
+ */
+.r-room-watch {
+  position: absolute;
+  inset: calc(-6px - var(--w) * 8px);
+  border-radius: calc(var(--r-panel-radius) + 4px + var(--w) * 6px);
+  pointer-events: none;
+}
+.r-room-watch-pin {
+  position: absolute;
+  top: -16px;
+  right: calc(10px + var(--w) * 36px);
+}
+.r-room-watch-pin > .r-rogue-token {
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+}
