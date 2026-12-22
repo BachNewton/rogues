@@ -3,13 +3,14 @@
  * with it now. A rogue's menu is `RogueMenu.tsx`. A pure view
  * (`ContextMenuView`), drawn from a scene by `contextMenuData`.
  */
-import { getCardDef, locationText, type Option, previewOption } from "@rogues/engine";
+import { type CellId, type Option, previewOption } from "@rogues/engine";
 import type { CSSProperties } from "react";
 import { reasonLine, stateOfCard } from "../game/cardStatus.ts";
-import { cardDef, location, percent, shownSide } from "../game/describe.ts";
+import { cardDef, percent } from "../game/describe.ts";
 import { openOptions } from "../ui/menuModel.ts";
 import { CardFace } from "./Card.tsx";
 import { MenuItem } from "./kit.tsx";
+import { roomData } from "./Room.tsx";
 import type { Scene } from "./scene.ts";
 
 /** One thing a menu can do: its words, and at its side what it costs or its odds. */
@@ -57,15 +58,7 @@ export function OptionRow({
 
 /** A room's menu or a card's: what its head shows, and its options. */
 export type ContextMenuData =
-  | {
-      kind: "cell";
-      title: string;
-      /** The room's text, as its card says it; null while it's face down. */
-      text: string | null;
-      /** Each enemy there, with its numbers: "Imperial Guard: Defense 7, …". */
-      enemies: { uid: number; line: string }[];
-      options: OptionRowData[];
-    }
+  | { kind: "cell"; room: RoomCardData; options: OptionRowData[] }
   | {
       kind: "card";
       defId: string;
@@ -76,6 +69,49 @@ export type ContextMenuData =
       options: OptionRowData[];
     };
 
+/** A room's card, at the head of its menu: what the room is, its Defense and locks, and what its card says. */
+export interface RoomCardData {
+  name: string;
+  /** Its Defense and locks, in words. */
+  defense: string;
+  /** What its card says: its On Reveal, rules and actions. */
+  text: string;
+  /** The cards attached to it (Grasping Shadows), with their rules. */
+  attachments: { name: string; text: string; count: number }[];
+}
+
+export function roomCardData(scene: Scene, cell: CellId): RoomCardData {
+  const room = roomData(scene, cell);
+  const locks =
+    room.locks === 0 ? "no locks" : `${room.locks} ${room.locks === 1 ? "lock" : "locks"}`;
+  return {
+    name: room.name,
+    defense: `Defense ${room.defense} · ${locks}`,
+    text: room.text,
+    attachments: room.attachments.map(({ name, text, count }) => ({ name, text, count })),
+  };
+}
+
+/** A room's card, as its menu's head. */
+export function RoomCardView({ room }: { room: RoomCardData }) {
+  return (
+    <div className="r-menu-head">
+      <span className="r-menu-title">{room.name}</span>
+      <span className="r-muted">{room.defense}</span>
+      {room.text && <span className="r-menu-text">{room.text}</span>}
+      {room.attachments.map((a) => (
+        <span key={a.name} className="r-menu-text r-menu-danger">
+          <strong>
+            {a.name}
+            {a.count > 1 ? ` ×${a.count}` : ""}.
+          </strong>{" "}
+          {a.text}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /** The open room's or card's menu; null when none is open, or it has nothing to say. */
 export function contextMenuData(scene: Scene): ContextMenuData | null {
   const { state, ui } = scene;
@@ -85,28 +121,8 @@ export function contextMenuData(scene: Scene): ContextMenuData | null {
   if (state.pending && state.pending.kind !== "action") return null;
   const options = openOptions(state, menu).map((o) => optionRow(state, o));
   if (menu.kind === "cell") {
-    const l = location(state, menu.cell);
-    const side = shownSide(l);
-    const faceDown = !(l.revealed || l.back === null);
-    // The room itself shows its locks, Defense and whether it's explored, so
-    // the menu doesn't repeat them: it adds the rules at a readable size, the
-    // enemies' numbers and what can be done. With none of those, it doesn't open.
-    const text = faceDown ? null : locationText(side);
-    const enemies = state.enemies
-      .filter((e) => e.location === menu.cell)
-      .flatMap((e) => {
-        const def = getCardDef(e.defId);
-        if (def.category !== "enemy") return [];
-        const health = def.health(state);
-        return [
-          {
-            uid: e.uid,
-            line: `${def.name}: Defense ${def.defense}, Awareness ${def.awareness}, damage ${def.damage}, health ${health - e.damage}/${health}${def.text ? `. ${def.text}` : ""}`,
-          },
-        ];
-      });
-    if (!text && enemies.length === 0 && options.length === 0) return null;
-    return { kind: "cell", title: side.name, text, enemies, options };
+    // Its card heads it, at a size that reads at any zoom; each enemy's is on its token.
+    return { kind: "cell", room: roomCardData(scene, menu.cell), options };
   }
   // Its uses and whether it's exhausted show on the card itself, so they aren't repeated here.
   const card = stateOfCard(state, menu.uid);
@@ -157,16 +173,8 @@ export function ContextMenuView({
     );
   }
   return (
-    <div className="r-menu r-panel" style={style} role="menu" aria-label={menu.title}>
-      <div className="r-menu-head">
-        <span className="r-menu-title">{menu.title}</span>
-        {menu.text && <span className="r-menu-text">{menu.text}</span>}
-        {menu.enemies.map((e) => (
-          <span key={e.uid} className="r-menu-text">
-            {e.line}
-          </span>
-        ))}
-      </div>
+    <div className="r-menu r-panel" style={style} role="menu" aria-label={menu.room.name}>
+      <RoomCardView room={menu.room} />
       {rows}
     </div>
   );

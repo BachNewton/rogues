@@ -12,7 +12,7 @@
  *
  * What's placed from the camera can't follow it frame by frame, so it goes
  * when the map starts to move: a room's menu closes, and `onCameraMove` tells
- * the map to put away a token's hover card.
+ * the details layer to put away its card.
  */
 import { useGame } from "../game/store.ts";
 import {

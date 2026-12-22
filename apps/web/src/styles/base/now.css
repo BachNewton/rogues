@@ -103,17 +103,6 @@
   outline: 3px solid var(--r-focus);
   outline-offset: 2px;
 }
-.r-now-card > .r-card-peek {
-  left: auto;
-  right: calc(100% + 26px);
-  top: -12px;
-  bottom: auto;
-  transform: none;
-}
-.r-now-card:hover > .r-card-peek,
-.r-now-card:focus-visible > .r-card-peek {
-  display: flex;
-}
 /*
  * What stands on stage when it isn't a card (a rogue, a location, a basic
  * test's dice, incoming damage): a card-sized tile, so the stage never changes

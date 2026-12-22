@@ -1,0 +1,82 @@
+/*
+ * A details card (`DetailsCard` in view/kit.tsx): more about a thing, its card
+ * shown large beside it, with a line under it for what is true of it now. On
+ * screen above everything but the dialogs, placed by `placeDetails`; it takes
+ * no pointer, so it never gets in the way.
+ */
+.r-details {
+  position: fixed;
+  z-index: 25;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+/* One about no thing on screen (an example of one, in the isolation route) sits where its part puts it. */
+.r-details[data-anchored="false"] {
+  position: relative;
+}
+/* Measured before it's placed: drawn, but not seen, for that one frame. */
+.r-details[data-placed="false"] {
+  visibility: hidden;
+}
+.r-details-note {
+  width: max-content;
+  max-width: 240px;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  background: var(--r-panel-bg);
+  border: var(--r-panel-border);
+  border-radius: var(--r-panel-radius);
+  box-shadow: var(--r-panel-shadow);
+  color: var(--r-fg);
+  font-size: 12.5px;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* A rogue's card: a panel the width of a large card and a half, for its words. */
+.r-details-face {
+  box-sizing: border-box;
+  width: 280px;
+  padding-bottom: 10px;
+}
+.r-details-face .r-menu-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.r-details-face .r-stats {
+  margin: 4px 0;
+}
+.r-details-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--r-muted);
+}
+.r-details-sep {
+  width: 8px;
+}
+.r-details-items {
+  margin: 0;
+  padding: 0 14px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+}
+.r-details-items > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.r-details-side {
+  color: var(--r-muted);
+}

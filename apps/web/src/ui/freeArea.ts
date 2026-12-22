@@ -1,7 +1,7 @@
 /**
  * The map's free area: the part of the screen the HUD leaves clear, under the
  * round strip, left of the "now" column and above the band. The map is centred
- * there, and what opens over the map (a room's menu, a token's hover card)
+ * there, and what opens over the map (a room's menu, a details card)
  * keeps inside it where it can.
  *
  * The HUD's regions have fixed places, set in the stylesheets, so this asks

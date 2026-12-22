@@ -1857,7 +1857,7 @@ const ROGUE_MENU: Example[] = [
   },
 ];
 
-const ROGUE_PEEK: Example[] = [
+const DETAILS: Example[] = [
   {
     name: "healthy",
     about: "Spider at the start: full health, no status",
@@ -2082,7 +2082,7 @@ export const EXAMPLES = {
   Piles: PILES,
   PileViewer: PILE_VIEWER,
   RogueMenu: ROGUE_MENU,
-  RoguePeek: ROGUE_PEEK,
+  Details: DETAILS,
   GameOver: GAME_OVER,
   GameMenu: GAME_MENU,
   Title: TITLE,

@@ -1,6 +1,6 @@
 ---
 name: component-screenshot
-description: Render one Rogues UI component (a Room, the round strip, the "now" box, the log, the band, the piles, a pile's list, a rogue's menu, a rogue's hover card, a room's or card's menu, the game menu and its screens, the title screen, game over, the debug panel, the room's and a report's notices) alone, in a named example state run through the real engine, and screenshot it to show in the chat. Use when asked to show, review or screenshot a component or a state of one, or to add an example state for a component.
+description: Render one Rogues UI component (a Room, the round strip, the "now" box, the log, the band, the piles, a pile's list, a rogue's menu, a details card, a room's or card's menu, the game menu and its screens, the title screen, game over, the debug panel, the room's and a report's notices) alone, in a named example state run through the real engine, and screenshot it to show in the chat. Use when asked to show, review or screenshot a component or a state of one, or to add an example state for a component.
 ---
 
 # Screenshot a component in isolation

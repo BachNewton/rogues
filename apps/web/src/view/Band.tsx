@@ -21,11 +21,12 @@ import {
 } from "@rogues/engine";
 import type { Attention } from "@rogues/server/protocol";
 import cardBackUrl from "../assets/branding/card-back.svg";
-import { reasonLine, statesByCard } from "../game/cardStatus.ts";
+import { reasonLine, stateOfCard, statesByCard } from "../game/cardStatus.ts";
 import { choiceFor, markOption, sheetOption } from "../ui/menuModel.ts";
-import { CardFace, Peek, type Refusal, RefusalNote } from "./Card.tsx";
+import { CardFace, type Refusal, RefusalNote } from "./Card.tsx";
+import { detailsKey } from "./detailsKey.ts";
 import { Glyph } from "./Glyph.tsx";
-import { ACTIONS, LOW_HEALTH, Mark, type PartyMember, partyData } from "./Party.tsx";
+import { ACTIONS, LOW_HEALTH, Marks, type PartyMember, partyData } from "./Party.tsx";
 import { type PilesData, PilesView, pilesData } from "./Pile.tsx";
 import { type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import { type DropState, dropState, type Scene } from "./scene.ts";
@@ -43,8 +44,6 @@ export interface CardLook {
   state: CardStatus["status"] | undefined;
   /** The card's reason line, its description for screen readers. */
   description: string | undefined;
-  /** What its peek says under it: the reason, for waiting and blocked cards (and every card in detail mode). */
-  note: string | null;
   /** Its menu is open. */
   selected: boolean;
   /** The keyboard or gamepad cursor is on it. */
@@ -112,6 +111,16 @@ function noteFor(card: CardState | undefined, detail: boolean): string | null {
   return reasonLine(card, detail);
 }
 
+/**
+ * What a card's details say about its state: the reason, for waiting and
+ * blocked cards (and every card in detail mode); for a card of an opening
+ * hand, whether it's marked to be replaced.
+ */
+export function cardNote({ state, ui }: Scene, uid: Uid): string | null {
+  if (markOption(state, uid) !== null) return ui.marked.includes(uid) ? MARKED : null;
+  return noteFor(stateOfCard(state, uid) ?? undefined, ui.detailMode);
+}
+
 /** How a card in a rogue's hand or in play looks in a scene. */
 function cardLook(
   { state, ui }: Scene,
@@ -131,7 +140,6 @@ function cardLook(
     name: defId ? getCardDef(defId).name : "",
     state: choiceFor(state, uid) || marking ? "ready" : card?.status,
     description: marking ? mark : card ? reasonLine(card, ui.detailMode) : undefined,
-    note: marking ? (ui.marked.includes(uid) ? mark : null) : noteFor(card, ui.detailMode),
     selected: ui.menu?.kind === "card" && ui.menu.uid === uid,
     cursor:
       ui.cursorVisible &&
@@ -288,6 +296,7 @@ export function RowView({
               onClick={() => ability.ready && onUseAbility?.()}
               onPointerEnter={() => onHover?.({ kind: "ability" }, true)}
               onPointerLeave={() => onHover?.({ kind: "ability" }, false)}
+              data-details={detailsKey.rogue(ability.badge.id)}
             >
               <span className="r-face" data-size="hand" data-class={ability.badge.classes[0]}>
                 <span className="r-face-art r-face-art-rogue">
@@ -302,9 +311,6 @@ export function RowView({
                   </span>
                 </span>
               </span>
-              <span className="r-card-peek" aria-hidden="true">
-                <span className="r-card-note">{ability.text}</span>
-              </span>
             </button>
           )}
           {row.inPlay.map((card, i) => (
@@ -314,6 +320,7 @@ export function RowView({
               className="r-card"
               style={place(first + i)}
               data-uid={card.uid}
+              data-details={detailsKey.card(card.uid)}
               data-size="hand"
               data-state={card.state}
               data-exhausted={card.exhausted}
@@ -324,7 +331,6 @@ export function RowView({
               {...inPlayEvents?.(card.uid)}
             >
               <CardFace defId={card.defId} size="hand" item={card} />
-              <Peek defId={card.defId} note={card.note} />
               <RefusalNote refusal={card.refusal} />
             </button>
           ))}
@@ -345,6 +351,7 @@ export function RowView({
               className="r-card"
               style={place(places + i)}
               data-uid={card.uid}
+              data-details={detailsKey.card(card.uid)}
               data-size="hand"
               data-state={card.state}
               data-lifted={card.lifted}
@@ -363,7 +370,6 @@ export function RowView({
                   <Glyph name="swap" />
                 </span>
               )}
-              <Peek defId={card.defId} note={card.note} />
               <RefusalNote refusal={card.refusal} />
             </button>
           ))}
@@ -485,12 +491,7 @@ function PlateView({ m }: { m: PartyMember }) {
         ))}
       </span>
       <span className="r-plate-marks">
-        {m.hidden && <Mark glyph="hidden" kind="hidden" label="Hidden" />}
-        {m.injuries.map((name, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: two copies of one injury share a name
-          <Mark key={i} glyph="injury" kind="injury" label={name} />
-        ))}
-        {m.withBarlo && <Mark glyph="ally" kind="ally" label="With Barlo" />}
+        <Marks m={m} />
       </span>
     </section>
   );

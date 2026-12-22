@@ -5,6 +5,7 @@ import { useSettings } from "./ui/settings.ts";
 import {
   ContextMenu,
   DebugPanel,
+  Details,
   GameOver,
   OnlineBanner,
   ReportBanner,
@@ -29,6 +30,7 @@ export function App() {
           <MapView />
           <Hud />
           <ContextMenu />
+          <Details />
           <GameOver />
           <DebugPanel />
           <OnlineBanner />

@@ -90,7 +90,16 @@ decides a rule itself.
 - **Icons and colour before text.** Where an icon or colour says the same thing as
   a line of text, use the icon: text on screen is read as noise. Colour never
   carries meaning alone (it reinforces an icon or shape), and every icon's name is
-  one step away, in a tooltip, on focus and to screen readers.
+  one step away, in a tooltip, on focus and to screen readers. A tooltip only
+  names: anything with more to say about a thing in the game says it on that
+  thing's details card (see [Panels and controls](#panels-and-controls)).
+- **More about anything is on its card.** Every thing in the game has a card:
+  a card, an enemy, a rogue, a room, an attached danger, an injury. What
+  changes during play and matters now is on the thing itself (health, locks,
+  hidden, uses left); what is fixed is on its card (stats, ability, rules,
+  Defense, Awareness and Damage). Hovering a thing, focusing it or putting the
+  cursor on it shows its card beside it; a room's card heads its menu instead,
+  since the pointer is over some room nearly all the time.
   - **Say it once.** What the UI already shows visually isn't said again in
     text. A room shows its locks, Defense and whether it's explored, so its menu
     doesn't list them; a card's state is in how it sits, so it carries no label.
@@ -130,7 +139,8 @@ nothing moves when something appears, goes or changes.
 | Element | Landscape | Portrait |
 |---|---|---|
 | The round: its number, then its steps, with a frame per rogue and the Alarm on the threat phase | A strip across the top, the full width, 78px tall | The same, scrolling sideways |
-| A rogue's menu: their stats, ability and injuries | Under their step in the strip | A sheet from the bottom |
+| A rogue's menu: switching to them, finding them on the map | Under their step in the strip | A sheet from the bottom |
+| A details card (while a thing is hovered, focused or under the cursor) | Beside the thing, inside the map's free area | The same |
 | The "now" box | Right, just above the band, with the column under the strip to itself: 384 × 360px | The same, a little smaller |
 | The log's button | Top left, under the round: 36px tall | The same |
 | The log (only while it's open) | A panel down the left side, under its button, to the band: 340px wide | The same |
@@ -150,7 +160,7 @@ it's the free area that it is centred in:
 fitting the map when a game first shows, Show on map and the map cursor all put
 their room in the middle of the free area, not the middle of the screen. Whatever opens over the map keeps inside it where it
 can: a room's menu sits beside its room on whichever side has room there, a
-card's menu is centred in it, and a token's hover card stays within it. The
+card's menu is centred in it, and a details card stays within it. The
 camera asks the page where the strip, the column and the band are
 (`ui/freeArea.ts`), so their sizes are set in one place.
 
@@ -208,7 +218,8 @@ must never read as one more card: it's the row's full height but narrower
 than a card (104px), with square corners, set into the band's glass like an
 inset rather than lying on it, and with no number at a corner, where every
 card has its cost. Their stats and ability aren't on it: they are for
-reference, in the rogue's menu, one press away. The numbers come from the
+reference, on their card, shown when their frame in the round strip is
+hovered. The numbers come from the
 engine, as the frame's do (`turnState` for whether they act).
 The cards in play and the hand are one row of card faces, and its layout comes
 from the window's size and the number of cards alone:
@@ -280,7 +291,7 @@ and the camera stays.
 The camera's centre stays within the map, and the zoom within its limits.
 
 What's placed from where the map is can't follow it frame by frame, so it goes
-when the map starts to move: a room's menu closes, and a token's hover card is
+when the map starts to move: a room's menu closes, and a details card is
 put away. A room's menu opened while the map is still moving brings the map to
 rest first, so the menu opens beside its room.
 
@@ -318,8 +329,8 @@ nothing appears or disappears with zoom.
 - **Text a room shows** is what its card says to a player, for as long as it's
   face up: its On Reveal, labelled as printed ("On Reveal: Place 1P locks on
   this location."), then its rules and actions. The engine puts it together
-  (`locationText`), and the room, its menu, its label for screen readers and
-  the "now" box all show that. The card's setup line ("Rogues start here") is
+  (`locationText`), and the room, the card at the head of its menu, its label
+  for screen readers and the "now" box all show that. The card's setup line ("Rogues start here") is
   for laying out a physical board, so it isn't shown.
 - **Locks and Defense** are one badge: a padlock with the room's Defense on it,
   the number to beat to pick each lock, then a mark per lock (up to fourteen,
@@ -335,24 +346,20 @@ nothing appears or disappears with zoom.
 - **Pieces** are tokens of one size: a rogue's initial on its two class colours
   (dashed and faded when hidden), an enemy's card icon on the enemy colour, a
   unique enemy (Varick) ringed in its own colour. Hovering a token shows its
-  card beside it, on screen rather than on the map so it reads the same at any
-  zoom. An enemy's is its card, large: its Defense, Awareness, Damage, its
-  health now (red when it's hurt) and its rules, with "N of these here" under a
-  stacked token. A rogue's (`view/RoguePeek.tsx`) is what their menu shows
-  (their token, name and title, classes, stats, ability and what each injury
-  does), with their health and gear as on their step in the round strip and,
-  in words, whether they're hidden or with Barlo. It shows nothing from their
-  hand and has no actions. Hover is the mouse's alone: keyboard, gamepad and
-  touch read an enemy's numbers in the room's menu, and a rogue's details on
-  their step and in its menu. When they don't all fit in the room's row at full size (seven), the
+  card beside the room (see [Panels and controls](#panels-and-controls)). An
+  enemy's is its card, large: its Defense, Awareness, Damage, its health now
+  (red when it's hurt) and its rules, with "N of these here" under a stacked
+  token. A rogue's is the card their frame shows. Hover is the mouse's: the
+  cursor doesn't reach a token, and a rogue's card is also on their frame in
+  the strip. When they don't all fit in the room's row at full size (seven), the
   room makes room in this order, as the band's row does: identical enemies (same card,
   same damage) share one token with a count; then every token shrinks together
   (eight to a row); then they overlap. In Jailbreak the first two always
   suffice; no piece ever leaves the room.
 - **An attached card** (Grasping Shadows) is a danger to anyone in the room: a
   haze in its colour creeps in from the room's edges and its icon sits beside
-  the name, one per copy. Its name and rules show when the icon is hovered,
-  and in the room's label for screen readers.
+  the name, one per copy. Hovering an icon shows its card; its name and rules
+  are also in the room's menu and its label for screen readers.
 
 **Phones in landscape** (under 500px tall). The HUD shrinks: the strip is
 lower and scrolls sideways, the "now" box is narrower and as tall as the
@@ -435,8 +442,9 @@ The arrow keys and the d-pad move the map cursor to the nearest room in that
 direction, whether or not it connects to the room the cursor is on: the cursor
 navigates the screen, it doesn't follow the map's connections.
 
-Selecting a location opens its menu: what it is, its full rules text, and what
-can be done there now. Options that roll show the target, the bonus and the
+Selecting a location opens its menu, headed by the room's card (what it is, its
+Defense and locks in words, its full rules text and any danger attached to it)
+and then what can be done there now. Options that roll show the target, the bonus and the
 chance of success before you commit.
 
 Back never passes a window or skips a choice: passing is a button of its own, so
@@ -462,15 +470,16 @@ alike, since to a player a card either can be played now or can't:
   class-coloured edge is ring enough, so it gets no other.
 - **Waiting** (a Fast card whose moment hasn't come) and **blocked** (it can't be
   played): it rests, dimmed, with no marker. A player who wonders why hovers or
-  focuses it, and the reason shows under the card shown large, in one plain line:
+  focuses it, and the reason shows under its card, in one plain line:
   "Waits for an attack", "Needs 2 gear", "No wounded rogue here",
   "Not your turn". The same words are the card's description for screen readers.
   A waiting card becomes ready when its moment comes.
 
 Hovering or focusing a card (the mouse, Tab, or the Q/E and LB/RB cursor) shows
-it large above the band, with its rules, and under it the reason it's waiting or
-blocked. The large card is centred over its card, but kept on screen and clear
-of the "now" column, so reading a card never covers what is being decided.
+its card above the band, with its rules, and under it the reason it's waiting or
+blocked. It stands over its card where it can, but never over the "now" box or
+a room the game is asking the player to click, so reading a card never covers
+what is being decided.
 
 The states come from the engine (`cardStates`, see
 [tech-stack.md](tech-stack.md#engine-design)) as structured data (for example
@@ -488,15 +497,15 @@ C2."
 faces: the same face as in hand, with a pip per use left under its type, and a
 recharge mark beside them when it's exhausted. They have no cost badge: it's
 paid, so it no longer matters, and the corner is quieter for it. Hovering or
-focusing one still shows its cost, on the card shown large. Injuries on the rogue are there
+focusing one still shows its cost, on its card. Injuries on the rogue are there
 too. They take the same states, from the engine's states for their abilities:
 a ready item, which keeps its place rather than rising as a card in hand does,
 gets a ring in the focus colour and a glow, and one that can't be used now,
 waiting, blocked or exhausted, is dimmed, as in hand. Hovering or focusing one
-shows it large, as for a card in hand. A
+shows its card, as for a card in hand. A
 rogue whose own ability is used in play (Falo) has it there too, in the first
 place: a card face with their token for its art and "Ability" for its type,
-which shows the ability's words when hovered or focused. It keeps that place
+which shows the rogue's card when hovered or focused. It keeps that place
 whatever comes and goes.
 
 ## Playing cards
@@ -594,7 +603,7 @@ It always has the same parts, in the same places:
   - the card being resolved or that started the test: an encounter, an event
     played (First Aid asking "Treat whom?"), an item's ability (Lockpicks). It's
     small here, with its cost hanging less far off its corner than in a hand,
-    clear of the title and the text; hovering or focusing it shows it large
+    clear of the title and the text; hovering or focusing it shows its card
     beside the box;
   - a rogue: whose turn it is, or whose own ability is resolving (Falo choosing
     a card to discard);
@@ -925,7 +934,8 @@ it. The designer is still to confirm this for the printed cards too.
   breaks only where a hyphen is given for it (`breakableName` in
   `view/Card.tsx`; a test checks every long word in a card name has one).
 - **Less text at small sizes.** In hand and in play a card shows its cost, name
-  and type; the rules appear when it's hovered, focused, or in its menu. On the
+  and type; the rules are on its card, shown when it's hovered or focused, and
+  in its menu. On the
   "now" box's stage it shows its name and cost alone.
 - **The art for now** is an icon from [game-icons.net](https://game-icons.net)
   for each card, centred on a glow of its class colour. Which icon each card has
@@ -1009,7 +1019,8 @@ Each frame (`view/Party.tsx`) shows:
   act for that rogue until someone takes the seat. A player alone in a game,
   holding every rogue, sees none of these: there is nothing to tell apart;
 - status marks at the right: hidden (an eye struck through), each injury in
-  play (a bandage in the danger colour, named in its tooltip: Sprained Ankle),
+  play (a bandage in the danger colour, which shows that injury's card when
+  hovered: Sprained Ankle),
   and Barlo travelling with them;
 - a heart and a bar with a segment per point of health, then the health as a
   number; at 2 or less, both turn the danger colour;
@@ -1049,17 +1060,22 @@ One place decides that a hand-over is happening, from whom and to whom
 it looks can change without touching the rest: a panel the player dismisses
 ("Spider's turn is over", "Lydia's turn") would replace that view alone.
 
+**A rogue's card.** Hovering a rogue's step, their token on the map or their
+ability in play shows their card (`RogueCardView` in `view/Details.tsx`): what
+the frame and the token don't (say it once). Their token, name and title, their
+classes, their four stats, their ability, what each injury in play does, their
+gear, their items in play with the uses left on each and whether it's
+exhausted, and Barlo when he's with them. Health, status marks and whose turn
+it is stay on the frame and the token alone. Each stat is its icon (a dumbbell
+for Might, a key for Dexterity, chevrons for Agility, a flame for Will) over a
+pip per point, so a rogue's strengths read at a glance without reading
+numbers; the number is in its tooltip and its name for screen readers.
+
 **A rogue's menu.** Pressing a rogue's step (click or tap) opens
-that rogue's menu under it (`view/RogueMenu.tsx`); pressing it again, or back,
-closes it. It shows what the frame doesn't (say it once): their token, name
-and title, their classes, their four stats, their ability, and what each injury
-in play does (`RogueDetailsView`, which their token's hover card on the map
-shows too). Health, gear, status marks and whose turn it is stay on the frame
-alone. Each stat is its icon (a dumbbell for Might, a key for Dexterity,
-chevrons for Agility, a flame for Will) over a pip per point, so a rogue's
-strengths read at a glance without reading numbers; the number is in its
-tooltip and its name for screen readers. It opens whatever is waiting, since
-it only shows things, over the map and no lower than the band, and it sits
+that rogue's menu under it (`view/RogueMenu.tsx`), with their name and what can
+be done from it; pressing it again, or back, closes it. It opens whatever is
+waiting, since it changes nothing in the game, over the map and no lower than
+the band, and it sits
 below the "now" column where the two meet: what's being decided is never
 covered. A dead or escaped rogue's token in it is greyed, as on their frame. The
 arrow keys and the d-pad step through its actions, and Enter or A takes one;
@@ -1259,15 +1275,43 @@ each view:
 - **`MenuItem`**: a row of a list (the game menu, a room's, card's or rogue's
   menu, the seats, the list of games): its words at the left, and at the right
   what it costs, its odds, who holds it, or its key.
+- **`DetailsCard`**: more about a thing in the game, shown while it's hovered,
+  focused from the keyboard or under the cursor, and gone when the pointer
+  leaves, anything is pressed, a card is dragged or the map moves. It is the
+  thing's card, large (a card's or an enemy's face, a rogue's card), with one
+  line under it for what is true of it now: the reason a card can't be played,
+  "3 of these here". One function places it, `placeDetails`: beside the thing,
+  inside the map's free area, so it never covers the round strip, the "now"
+  box or the band; a thing inside one of those has its card just outside it,
+  and a token's stands beside its whole room. Of the places beside it, it
+  takes the first that covers nothing the game is asking the player to click
+  and no open menu. Clicking never opens one: a click acts. A room's card is
+  the exception that proves it: the pointer is over some room nearly all the
+  time, so a room's card heads its menu, opened by clicking the room.
+
+A view says what a thing is with one attribute, `data-details`, holding its
+key (`view/detailsKey.ts`): a card, a card by what it is, a rogue, a token in a
+room. One layer at the root (`Details` in `view/Connected.tsx`) finds the
+innermost key under the pointer, the focus or the cursor and draws its card
+(`view/Details.tsx`), so no panel clips it and no view places one.
+
+A browser tooltip only names: an icon, a number, a mark that is no card
+(hidden), who plays a seat, a control. Nothing in the game explains itself in
+one.
 
 A thing the player acts on is not a button in this sense, and is drawn by its
 own component: a card, a room, a rogue's frame, the round's number, a pile and
 its Look tab, a team tile. A test (`view/kit.test.ts`) fails when a view writes
 a `<button>` or the `r-button` class by hand outside the kit, except for those,
-which it names, or brings back a header, footer or button class of its own.
+which it names, or brings back a header, footer or button class of its own. It
+fails too when an element in the page has a tooltip that isn't among the ones
+it names (each with what it names), when a stylesheet shows something inside
+a thing while it's hovered (the pile's tip, which says what pressing it does,
+is the one it names), or when a hover card of a part's own comes back.
 
-The kit's layout is `styles/base/kit.css`, and its look is in `look.css` with
-everything else's.
+The kit's layout is `styles/base/kit.css` (the details card's is
+`styles/base/details.css`), and its look is in `look.css` with everything
+else's.
 
 ## Styles
 

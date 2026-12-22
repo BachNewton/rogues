@@ -22,6 +22,7 @@ import { cellOptions } from "../game/options.ts";
 import { stepCell } from "../game/steps.ts";
 import { scaled } from "../ui/settings.ts";
 import { cardIcon, locationArt } from "./cardArt.ts";
+import { detailsKey } from "./detailsKey.ts";
 import { Glyph } from "./Glyph.tsx";
 import { classColours, type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
@@ -44,9 +45,9 @@ export interface RoomPiece {
   answer: Option | null;
   /** The answer that is focused in the "now" box picks this piece. */
   focused: boolean;
-  /** An enemy's card and its health now, for the card shown large on hover. */
+  /** An enemy's card and its health now, for its details card. */
   enemy: EnemyMarks | null;
-  /** The rogue a rogue's token stands for, for their card shown on hover. */
+  /** The rogue a rogue's token stands for, for their details card. */
   rogue: RogueId | null;
 }
 
@@ -354,7 +355,7 @@ export function Room({
   style,
   onClick,
   onAnswer,
-  onPeek,
+  onPiece,
   onHover,
 }: {
   room: RoomData;
@@ -363,8 +364,8 @@ export function Room({
   onClick?: () => void;
   /** Answers the pending prompt: a piece a choice picks, or one of the room's own actions. */
   onAnswer?: (answer: Option) => void;
-  /** The pointer came onto a rogue's or an enemy's token (its place on screen), or left it (null). */
-  onPeek?: (peek: { piece: RoomPiece; at: DOMRect } | null) => void;
+  /** The pointer came onto a rogue's or an enemy's token, or left it (null). */
+  onPiece?: (piece: RoomPiece | null) => void;
   /** The pointer came onto the room, or left it. */
   onHover?: (on: boolean) => void;
 }) {
@@ -409,18 +410,13 @@ export function Room({
             <span
               key={uid}
               className="r-room-attachment"
-              title={`${a.count > 1 ? `${a.name} ×${a.count}` : a.name}: ${a.text}`}
+              data-details={detailsKey.card(uid)}
               style={{ maskImage: mask, WebkitMaskImage: mask }}
             />
           ));
         })}
       </span>
-      <span
-        className="r-room-locks"
-        data-locked={room.locks > 0}
-        title={lockLabel(room)}
-        aria-hidden="true"
-      >
+      <span className="r-room-locks" data-locked={room.locks > 0} aria-hidden="true">
         <span className="r-lock-badge">
           <Glyph name={room.locks > 0 ? "locked" : "defense"} />
           <span className="r-lock-badge-n">{room.defense}</span>
@@ -465,8 +461,6 @@ export function Room({
       ))}
       <span className="r-room-pieces" data-crowd={crowding(room.pieces.length)}>
         {room.pieces.map((p) => {
-          // A token with a card to show on hover (an enemy's, a rogue's) needs no tooltip.
-          const peeks = onPeek !== undefined && (p.enemy !== null || p.rogue !== null);
           return (
             // biome-ignore lint/a11y/noStaticElementInteractions: the choice's buttons in the "now" box answer it by keyboard
             // biome-ignore lint/a11y/useKeyWithClickEvents: as above
@@ -480,13 +474,9 @@ export function Room({
               data-target={p.answer !== null}
               data-target-focused={p.focused}
               onClick={answerWith(p.answer)}
-              onPointerEnter={
-                peeks
-                  ? (e) => onPeek({ piece: p, at: e.currentTarget.getBoundingClientRect() })
-                  : undefined
-              }
-              onPointerLeave={peeks ? () => onPeek(null) : undefined}
-              title={peeks ? undefined : pieceName(p)}
+              data-details={detailsKey.piece(room.cell, p.key)}
+              onPointerEnter={onPiece && (() => onPiece(p))}
+              onPointerLeave={onPiece && (() => onPiece(null))}
               style={p.classes ? classColours(p.classes) : undefined}
             >
               {p.icon ? (

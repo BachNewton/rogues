@@ -1,11 +1,9 @@
 /**
- * A rogue's menu, opened from their step in the round strip: what the step
- * doesn't show (their classes, stats and ability, and what each injury does),
- * and what can be done from it. Health, gear, status and turn stay on the step
- * alone. A pure view: it
- * draws only its props, which `rogueMenuData` derives from a scene. Its head,
- * who the rogue is (`RogueDetailsView`), is also what their token's hover card
- * shows (`RoguePeek.tsx`).
+ * A rogue's menu, opened from their step in the round strip: what can be done
+ * from it (bringing them on screen, finding them on the map). Who they are
+ * (`RogueDetailsView`) is on their details card (`Details.tsx`), shown while
+ * their step or token is hovered. A pure view: it draws only its props, which
+ * `rogueMenuData` derives from a scene.
  */
 import {
   type GameState,
@@ -62,7 +60,7 @@ export function StatsView({ stats }: { stats: Record<Stat, number> }) {
   );
 }
 
-/** Who a rogue is: what their menu's head and their token's hover card both show. */
+/** Who a rogue is: the head of their details card. */
 export interface RogueDetails {
   badge: RogueBadge;
   /** Dead or escaped rogues are greyed, as on their step. */
@@ -98,7 +96,7 @@ export function rogueDetails(state: GameState, r: RogueState): RogueDetails {
   };
 }
 
-export interface RogueMenuData extends RogueDetails {
+export interface RogueMenuData extends Pick<RogueDetails, "badge" | "status"> {
   /** Bringing this rogue on screen, for one the player holds: with the key that does it in one press ([ or ]), if one does. */
   switchTo: { key: string | null } | null;
   /** Centring the map on the rogue: they're on it. */
@@ -134,13 +132,13 @@ export function rogueMenuData(
     const key = !keyboard || from < 0 ? null : at(1) === r.id ? "]" : at(-1) === r.id ? "[" : null;
     switchTo = { key };
   }
-  return { ...rogueDetails(state, r), switchTo, showOnMap: r.location !== null };
+  return { badge: rogueBadge(r), status: r.status, switchTo, showOnMap: r.location !== null };
 }
 
 /**
  * Who a rogue is: their token, name and title, their classes, their four
  * stats, their ability and what each injury in play does. `children` sit under
- * the classes, for what the hover card adds.
+ * the classes, for what their details card adds.
  */
 export function RogueDetailsView({
   rogue,
@@ -195,7 +193,11 @@ export function RogueMenuView({
       role="menu"
       aria-label={menu.badge.name}
     >
-      <RogueDetailsView rogue={menu} />
+      <div className="r-menu-head">
+        <span className="r-menu-title">
+          <RogueName who={menu.badge} />
+        </span>
+      </div>
       {menu.switchTo && (
         <MenuItem
           focused={focused === "switch"}
