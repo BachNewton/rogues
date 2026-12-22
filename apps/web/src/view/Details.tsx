@@ -17,6 +17,7 @@
  */
 import {
   cardKeywords,
+  type EnemyVitals,
   enemyKeywords,
   enemyMove,
   enemySight,
@@ -46,7 +47,7 @@ import { ObjectiveCardView, type ObjectiveData, objectivesData } from "./Objecti
 import { gearWords, NOTE_GLYPH, partyData, turnWords } from "./Party.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 import { type RogueDetails, RogueDetailsView, rogueDetails } from "./RogueMenu.tsx";
-import { type EnemyMarks, roomData } from "./Room.tsx";
+import { roomData } from "./Room.tsx";
 import { PHASE_GLYPHS } from "./Round.tsx";
 import type { Scene } from "./scene.ts";
 
@@ -88,7 +89,7 @@ export type DetailsData =
   | {
       kind: "card";
       defId: string;
-      enemy?: EnemyMarks | undefined;
+      enemy?: EnemyVitals | undefined;
       /** For an enemy in play. */
       facts?: EnemyFacts | null;
       /** A player card's keywords, and what each means. */
@@ -206,17 +207,15 @@ export function detailsData(scene: Scene, key: string): DetailsData | null {
       return rogueCard(scene, a);
     case "piece": {
       const piece = roomData(scene, a).pieces.find((p) => p.key === rest);
-      if (piece?.rogue) return rogueCard(scene, piece.rogue);
-      if (piece?.enemy) {
-        return {
-          kind: "card",
-          defId: piece.enemy.defId,
-          enemy: piece.enemy,
-          facts: enemyFacts(state, Number(piece.key.slice("enemy:".length))),
-          note: piece.count > 1 ? `${piece.count} of these here` : null,
-        };
-      }
-      return null;
+      if (!piece) return null;
+      if (piece.kind === "rogue") return rogueCard(scene, piece.rogue);
+      return {
+        kind: "card",
+        defId: piece.defId,
+        enemy: { health: piece.health, maxHealth: piece.maxHealth },
+        facts: enemyFacts(state, piece.uid),
+        note: piece.count > 1 ? `${piece.count} of these here` : null,
+      };
     }
     case "objective": {
       const objective = objectivesData(state).all.find((o) => o.id === a);

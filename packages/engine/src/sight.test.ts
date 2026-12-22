@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "./game.ts";
-import { enemyKeywords, enemyMove, enemySight } from "./sight.ts";
+import { enemyKeywords, enemyMove, enemySight, enemyVitals } from "./sight.ts";
 import { endTurn, newGame, roll, stateFingerprint } from "./testing.ts";
 import type { RogueId } from "./types.ts";
 
@@ -38,6 +38,20 @@ describe("enemySight", () => {
       expect(enemySight(game.state, enemy)).toEqual({ here: ["lydia"], near: [] });
     }
     expect(enemySight(game.state, near)).toEqual({ here: [], near: ["lydia"] });
+  });
+});
+
+describe("enemyVitals", () => {
+  it("is what is left of its health, which can depend on the number of rogues", () => {
+    const game = newGame();
+    const guard = spawn(game, "imperial-guard", "B1");
+    const varick = spawn(game, "varick", "B2");
+    expect(enemyVitals(game.state, guard)).toEqual({ health: 2, maxHealth: 2 });
+    expect(enemyVitals(game.state, varick)).toEqual({ health: 8, maxHealth: 8 });
+    game.debug({ op: "forceDice", values: [6, 6] });
+    game.choose("spider", `attack:${guard}`);
+    roll(game);
+    expect(enemyVitals(game.state, guard)).toEqual({ health: 1, maxHealth: 2 });
   });
 });
 

@@ -87,10 +87,13 @@ const MapRoom = memo(
     // What the pointer rests on: the room, or an enemy in it.
     const piece = useCallback(
       (next: RoomPiece | null) => {
-        const enemy = next?.enemy;
         useUi
           .getState()
-          .setHover(enemy ? { kind: "enemy", enemy: enemy.uid } : { kind: "location", cell });
+          .setHover(
+            next?.kind === "enemy"
+              ? { kind: "enemy", enemy: next.uid }
+              : { kind: "location", cell },
+          );
       },
       [cell],
     );

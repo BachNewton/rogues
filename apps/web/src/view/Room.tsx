@@ -10,6 +10,7 @@ import {
   type EnemyState,
   enemyMove,
   enemySight,
+  enemyVitals,
   type GameState,
   getCardDef,
   getRogueDef,
@@ -37,53 +38,57 @@ import { Piece } from "./Piece.tsx";
 import { ownColour, type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
 
-/** A rogue or enemy token in a room: identical enemies share one, with a count. */
-export interface RoomPiece {
+/** What every token in a room shows. */
+interface PieceBase {
+  /** Which token it is, among those of its room. */
   key: string;
-  kind: "rogue" | "enemy";
   name: string;
-  /** A rogue's card, which picks their own colour. */
-  own: string | null;
-  /** An enemy's card icon. */
+  health: number;
+  maxHealth: number;
+}
+
+/** A rogue's token in a room. */
+export interface RoguePiece extends PieceBase {
+  kind: "rogue";
+  rogue: RogueId;
+  /** Their card, which picks their own colour. */
+  defId: string;
+  hidden: boolean;
+  /** The attack on screen is aimed at them. */
+  struck: boolean;
+  /** The acting rogue's actions: left, and held for the action being built up to; null for anyone not acting. */
+  actions: { left: number; held: number } | null;
+  /** Their injuries in play, each card's uid and card. */
+  injuries: { uid: Uid; defId: string }[];
+}
+
+/** An enemy's token in a room: identical enemies can share one, with a count. */
+export interface EnemyPiece extends PieceBase {
+  kind: "enemy";
+  /** The enemy it shows: the first of those that share it. */
+  uid: Uid;
+  defId: string;
+  /** Its card's icon. */
   icon: string | null;
   /** How many identical enemies the token stands for. */
   count: number;
   /** A unique enemy (Varick). */
   unique: boolean;
-  hidden: boolean;
-  /** The pending choice's answer that picks this piece, if one does: clicking it answers. */
+  /** The pending choice's answer that picks it, if one does: clicking it answers. */
   answer: Option | null;
   /** What that answer would roll, for screen readers; null for nothing. */
   roll: string | null;
-  /** The answer that is focused in the "now" box picks this piece. */
+  /** The answer that is focused in the "now" box picks it. */
   focused: boolean;
-  /** An enemy's card and its health now, for its details card. */
-  enemy: EnemyMarks | null;
-  /** The rogue a rogue's token stands for, for their details card. */
-  rogue: RogueId | null;
-  /** An enemy attacking, for as long as its attack is on screen. */
+  /** It is attacking, for as long as its attack is on screen. */
   attacking: boolean;
-  /** A rogue the attack on screen is aimed at. */
-  struck: boolean;
-  health: number;
-  maxHealth: number;
-  /** The acting rogue's actions: left, and held for the action being built up to; null for anyone not acting. */
-  actions: { left: number; held: number } | null;
-  /** A rogue's injuries in play, each card's uid and card. */
-  injuries: { uid: number; defId: string }[];
-  /** An enemy sees a rogue in its room: it will attack them in the threat phase. */
+  /** It sees a rogue in its room: it will attack them in the threat phase. */
   attacks: boolean;
-  /** The sides an enemy leaves by when enemies next move, one per room it may go to; null when it stays. */
+  /** The sides it leaves by when enemies next move, one per room it may go to; null when it stays. */
   moves: Side[] | null;
 }
 
-/** What an enemy's card shows beyond its printed face: its card, and its health now. */
-export interface EnemyMarks {
-  uid: Uid;
-  defId: string;
-  health: number;
-  maxHealth: number;
-}
+export type RoomPiece = RoguePiece | EnemyPiece;
 
 /** A card attached to a room (Grasping Shadows): a danger to anyone there. Copies of one card share an entry. */
 export interface RoomAttachment {
@@ -94,8 +99,8 @@ export interface RoomAttachment {
   text: string;
   /** How many copies are attached. */
   count: number;
-  /** Each copy's card uid, one icon each. */
-  copies: string[];
+  /** Each copy's card, one icon each. */
+  copies: Uid[];
 }
 
 /** One of the room's own actions ("As an action, …"). */
@@ -195,24 +200,15 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
   const enemies = state.enemies.filter((e) => e.location === cell);
   const attack = attackOn(state, scene.step?.events ?? null);
   const pieces: RoomPiece[] = [
-    ...rogues.map((r): RoomPiece => {
-      const def = getRogueDef(r.defId);
+    ...rogues.map((r): RoguePiece => {
       const turn = turnState(state, r.id);
       return {
         key: `rogue:${r.id}`,
         kind: "rogue",
-        name: def.name,
-        own: def.id,
-        icon: null,
-        count: 1,
-        unique: false,
-        hidden: r.hidden,
-        answer: null,
-        roll: null,
-        focused: false,
-        enemy: null,
         rogue: r.id,
-        attacking: false,
+        defId: r.defId,
+        name: getRogueDef(r.defId).name,
+        hidden: r.hidden,
         struck: attack?.rogue === r.id,
         health: r.health,
         maxHealth: r.maxHealth,
@@ -224,46 +220,29 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
           uid: c.uid,
           defId: state.cards[c.uid]?.defId ?? "",
         })),
-        attacks: false,
-        moves: null,
       };
     }),
     ...(rogues.length + enemies.length > FULL_ROW
       ? stackEnemies(enemies, targets.enemies, attack?.enemy ?? null)
       : enemies.map((enemy) => ({ enemy, count: 1 }))
-    ).map(({ enemy: e, count }): RoomPiece => {
+    ).map(({ enemy: e, count }): EnemyPiece => {
       const answer = targets.enemies.get(e.uid) ?? null;
       const def = getCardDef(e.defId);
-      const health = def.category === "enemy" ? def.health(state) : 0;
       const move = enemyMove(state, e.uid);
       return {
         key: `enemy:${e.uid}`,
         kind: "enemy",
+        uid: e.uid,
+        defId: def.id,
         name: def.name,
-        own: null,
         icon: cardIcon(def.id),
         count,
         unique: def.category === "enemy" && def.unique,
-        hidden: false,
         answer,
         roll: roll(answer ?? undefined),
         focused: answer !== null && answer === focusedTarget,
-        enemy:
-          def.category === "enemy"
-            ? {
-                uid: e.uid,
-                defId: def.id,
-                health: def.health(state) - e.damage,
-                maxHealth: def.health(state),
-              }
-            : null,
-        rogue: null,
         attacking: attack?.enemy === e.uid,
-        struck: false,
-        health: health - e.damage,
-        maxHealth: health,
-        actions: null,
-        injuries: [],
+        ...enemyVitals(state, e.uid),
         attacks: enemySight(state, e.uid).here.length > 0,
         moves: move.moves ? [...new Set(move.rooms.map((to) => sideToward(cell, to)))] : null,
       };
@@ -289,7 +268,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
       const same = out.find((a) => a.defId === card.defId);
       if (same) {
         same.count += 1;
-        same.copies.push(String(uid));
+        same.copies.push(uid);
       } else {
         const def = getCardDef(card.defId);
         out.push({
@@ -298,7 +277,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
           name: def.name,
           text: def.text,
           count: 1,
-          copies: [String(uid)],
+          copies: [uid],
         });
       }
       return out;
@@ -386,7 +365,8 @@ function label(room: RoomData): string {
 }
 
 function pieceName(p: RoomPiece): string {
-  const name = p.count > 1 ? `${p.count} × ${p.name}` : p.hidden ? `${p.name} (hidden)` : p.name;
+  if (p.kind === "rogue") return p.hidden ? `${p.name} (hidden)` : p.name;
+  const name = p.count > 1 ? `${p.count} × ${p.name}` : p.name;
   return p.roll ? `${name} (${p.roll})` : name;
 }
 
@@ -500,7 +480,7 @@ export function Room({
                     key={uid}
                     className="r-room-attachment"
                     data-details={detailsKey.card(uid)}
-                    data-motion={anchor.attachment(Number(uid))}
+                    data-motion={anchor.attachment(uid)}
                     style={{ maskImage: mask, WebkitMaskImage: mask }}
                   />
                 ));

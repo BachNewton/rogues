@@ -7,13 +7,18 @@
  * card); plus "thumb", the art alone, for a boost's row in the "now"
  * box.
  */
-import { type CardDef, getCardDef, type InPlayCard, type Uid } from "@rogues/engine";
+import {
+  type CardDef,
+  type EnemyVitals,
+  getCardDef,
+  type InPlayCard,
+  type Uid,
+} from "@rogues/engine";
 import { CLASS_NAMES } from "../game/describe.ts";
 import { type HeldItem, markAt } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { cardIcon } from "./cardArt.ts";
 import { Glyph } from "./Glyph.tsx";
-import type { EnemyMarks } from "./Room.tsx";
 
 export type CardSize = "hand" | "large";
 
@@ -129,7 +134,7 @@ export function CardFace({
    */
   item?: ItemMarks;
   /** For an enemy in play: its health now, shown with its numbers when large. */
-  enemy?: EnemyMarks;
+  enemy?: EnemyVitals;
 }) {
   const def = getCardDef(defId);
   const cardClass = def.category === "player" ? def.cardClass : "neutral";

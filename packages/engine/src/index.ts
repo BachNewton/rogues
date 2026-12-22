@@ -75,9 +75,11 @@ export {
 export {
   type EnemyMove,
   type EnemySight,
+  type EnemyVitals,
   enemyKeywords,
   enemyMove,
   enemySight,
+  enemyVitals,
   type Keyword,
 } from "./sight.ts";
 export type * from "./types.ts";

@@ -293,7 +293,7 @@ function topLeft({ state, ui }: Scene): ReactNode {
 /** The key a Details example shows: its `details`, else its `cell`'s first enemy's, else its rogue's. */
 function detailsFor(scene: Scene, example: Example): string {
   if (example.cell) {
-    const enemy = roomData(scene, example.cell).pieces.find((p) => p.enemy !== null);
+    const enemy = roomData(scene, example.cell).pieces.find((p) => p.kind === "enemy");
     return enemy ? detailsKey.piece(example.cell, enemy.key) : "";
   }
   return example.details?.(scene.state) ?? detailsKey.rogue(subject(scene, example)?.id ?? "");

@@ -11,7 +11,7 @@
  * Pure views: they draw only their props, which `tableData` and `readingData`
  * derive from a scene.
  */
-import { getCardDef, getRogueDef, type RogueId } from "@rogues/engine";
+import { enemyVitals, getCardDef, getRogueDef, type RogueId } from "@rogues/engine";
 import cardBackUrl from "../assets/branding/card-back.svg";
 import { shownSide } from "../game/describe.ts";
 import {
@@ -190,6 +190,7 @@ export function readingData(scene: Scene, table: TableSeat[]): Reading | null {
     if (!enemy) return null;
     const def = getCardDef(enemy.defId);
     if (def.category !== "enemy") return null;
+    const { health, maxHealth } = enemyVitals(state, enemy.uid);
     return {
       kind: "enemy",
       cell: enemy.location,
@@ -201,7 +202,7 @@ export function readingData(scene: Scene, table: TableSeat[]): Reading | null {
         { label: "Damage", side: String(def.damage) },
         {
           label: "Health",
-          side: `${def.health(state) - enemy.damage} of ${def.health(state)}`,
+          side: `${health} of ${maxHealth}`,
         },
       ],
     };
