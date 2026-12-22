@@ -152,8 +152,11 @@ export interface NowButton {
  * or what started a window with no card (damage, a move, a new round).
  */
 export type StagePiece =
-  /** A card; `uid` when it is a card in the game, not one only being read about; `held` when it was played for the action and could still go back to the hand. */
-  | { kind: "card"; defId: string; uid?: Uid; held?: boolean }
+  /**
+   * A card; `uid` when it is a card in the game, not one only being read about; `held` when it was
+   * played for the action and could still go back to the hand; `quiet` when nothing opens for it.
+   */
+  | { kind: "card"; defId: string; uid?: Uid; held?: boolean; quiet?: boolean }
   | { kind: "rogue"; who: RogueBadge }
   | { kind: "location"; name: string; type: string }
   | { kind: "dice"; dice: [number, number] | null; rollKey: string }
@@ -186,7 +189,7 @@ export interface NowData {
   buttons: NowButton[];
   /** The side of the table of each partner the game is on (`Table.tsx`); none when it's on this player alone. */
   table?: TableSeat[];
-  /** What the one partner the game is on is reading: it takes the stage and the text beside it. */
+  /** What the one partner the game is on is reading, in place of the text beside the stage. */
   reading?: Reading | null;
   /** Something being weighed, by this player or a partner, that would start a roll: its rolls, in place of the rest beside the stage. `more`: how many of them don't fit. */
   proposal?: { rolls: ProposedRoll[]; more: number } | null;
@@ -920,8 +923,13 @@ export function nowData(scene: Scene): NowData {
   const data = withProposal(scene, now);
   const table = tableData(scene);
   if (table.length === 0) return data;
-  const reads = data.showing === "turn" && !data.proposal;
-  return { ...data, table, reading: reads ? readingData(scene, table) : null };
+  const reading = data.showing === "turn" && !data.proposal ? readingData(scene, table) : null;
+  return { ...data, table, reading, stage: reading ? readingStage(reading) : data.stage };
+}
+
+/** What a partner is reading, on the stage. It comes and goes as they look around, so nothing opens for it, wherever this player's pointer is. */
+function readingStage({ defId, name }: Reading): StagePiece {
+  return defId ? { kind: "card", defId, quiet: true } : { kind: "location", name, type: "" };
 }
 
 /** What is being resolved now, or whose turn it is. */
@@ -1081,11 +1089,10 @@ function Boosts({ boosts }: { boosts: BoostRow[] }) {
 }
 
 /** The box's left, under its title: what this is about, at a hand card's size, always in the same place and size. */
-function Stage({ piece, partners = false }: { piece: StagePiece; partners?: boolean }) {
+function Stage({ piece }: { piece: StagePiece }) {
   switch (piece.kind) {
     case "card": {
-      // What a partner is reading comes and goes as they look around: nothing opens for it, wherever the pointer is.
-      if (partners) {
+      if (piece.quiet) {
         return (
           <span className="r-now-card">
             <CardFace defId={piece.defId} size="hand" />
@@ -1230,16 +1237,7 @@ export function NowView({
       {data.table && data.table.length > 0 && <TableView table={data.table} />}
       <div className="r-now-main">
         <div className="r-now-stage" data-motion={anchor.stage}>
-          <Stage
-            partners={Boolean(data.reading)}
-            piece={
-              data.reading
-                ? data.reading.defId
-                  ? { kind: "card", defId: data.reading.defId }
-                  : { kind: "location", name: data.reading.name, type: "" }
-                : data.stage
-            }
-          />
+          <Stage piece={data.stage} />
         </div>
         {data.reading ? (
           <div className="r-now-scroll">

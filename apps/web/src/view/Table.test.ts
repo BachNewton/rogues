@@ -21,7 +21,10 @@ describe("what a partner is reading", () => {
       ["imperial-guard", "B1", 1],
       ["imperial-guard", "B1", 0],
     ]);
-    expect(reading("partner-enemy")).toMatchObject({ kind: "enemy", name: "Imperial Guard" });
+    expect(reading("partner-enemy")).toMatchObject({
+      defId: "imperial-guard",
+      name: "Imperial Guard",
+    });
     expect(reading("partner-enemy")?.rows.at(-1)).toEqual({ label: "Health", side: "2 of 2" });
   });
 });

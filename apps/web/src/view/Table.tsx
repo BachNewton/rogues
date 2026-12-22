@@ -73,9 +73,7 @@ export interface TableSeat {
 
 /** What a partner is reading, in their box: a room's options with what they roll, or an enemy's card. */
 export interface Reading {
-  kind: "location" | "enemy";
-  /** The room's cell, or the enemy's card, for the stage. */
-  cell: string;
+  /** The enemy's card, for the stage; null for a room. */
   defId: string | null;
   name: string;
   rows: { label: string; side: string }[];
@@ -177,8 +175,6 @@ export function readingData(scene: Scene, table: TableSeat[]): Reading | null {
     const prompt = { ...state.pending, options: [...scene.others] };
     const options = cellOptions(state, prompt, target.cell).filter((o) => o.player === seat.who.id);
     return {
-      kind: "location",
-      cell: target.cell,
       defId: null,
       name: shownSide(room).name,
       rows: options.map((o) => ({ label: o.label, side: optionSide(o, scene.previews(o)) })),
@@ -191,8 +187,6 @@ export function readingData(scene: Scene, table: TableSeat[]): Reading | null {
     if (def.category !== "enemy") return null;
     const { health, maxHealth } = enemyVitals(state, enemy.uid);
     return {
-      kind: "enemy",
-      cell: enemy.location,
       defId: enemy.defId,
       name: def.name,
       rows: [
