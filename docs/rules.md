@@ -69,6 +69,11 @@ settled one way or the other. In Jailbreak:
   Officials and Varick.
 - XP a location gives (the Barracks) is secured when it is gained, and counts
   beside the objectives.
+- Objectives count even when no rogue escapes: if every rogue dies, Value of Life
+  and Value of Justice still give their XP, and so does what the Barracks gave.
+  ([Issue #19](https://github.com/BachNewton/rogues/issues/19))
+- Barlo is lost with the rogue he is with: when that rogue dies, nobody else can
+  take him along. ([Issue #18](https://github.com/BachNewton/rogues/issues/18))
 
 ## Round structure
 
@@ -100,6 +105,7 @@ in seat order. That rogue either takes it or **holds** it:
 - **Doing anything takes the turn**: an action, a play or an ability that costs
   no action (Quick, Silent Boots, Barlo), or ending the turn. From then on it
   can't be held, and the rogue finishes it before anyone else acts.
+  ([Issue #15](https://github.com/BachNewton/rogues/issues/15))
 - **When a turn ends**, the next rogue after that one who hasn't taken theirs is
   offered the turn, rogues who held included. They may hold again: there is no
   limit.
@@ -179,7 +185,8 @@ first is still being built up to, and the rogue may back out of it.
   which room ("Pick a lock where?"), which enemy, which stat (Barlo's Cell), whom
   (First Aid), which cards of a pile (Cool Head), and the test waiting for its
   roll. It covers the basic actions (Attack, Pick a lock, Sneak), an item's
-  ability, an Action card and a location's action alike.
+  ability, an Action card and a location's action alike, with a roll or without.
+  ([Issue #16](https://github.com/BachNewton/rogues/issues/16))
 - **Backing out goes all the way back**, from any of its questions: to the moment
   before the rogue chose the action, with everything it cost given back.
 - **What it costs is held, not spent**, until the rogue can no longer back out:
@@ -302,8 +309,8 @@ designer's confirmation.
 - **Turn order** is the players' choice, by holding (see
   [Holding a turn](#holding-a-turn)): our reading of your "Hold Turn button". The
   turn is offered in seat order, the order the rogues were picked in; anything a
-  rogue does with it, a free play included, takes it; the last rogue left can't
-  hold; and a rogue may hold any number of times. Is that the rule you want?
+  rogue does with it takes it; the last rogue left can't hold; and a rogue may
+  hold any number of times. Is that the rule you want?
 - **Quick** ("Fast. Move to an adjacent location") can be played any time during
   your own turn.
 - **Barlo** can be used any time during your own turn.
@@ -315,11 +322,6 @@ designer's confirmation.
   stays open until each has passed since the last card was played, or until a
   card settles it: once Dodge prevents the damage or Not Today cancels the
   encounter card, nobody is asked again about it.
-- **Backing out** (see [Backing out](#backing-out)) covers every question an
-  action asks before it takes effect, card tests and location actions as well as
-  the basic actions, and gives back the boosts added before the roll. Tests and
-  choices the rogue didn't bring on themselves are excluded. Is that the rule
-  you want?
 - **Before the roll**, the moment belongs to the testing rogue: once they roll,
   other rogues can no longer respond to that test before the roll, even if they
   hadn't passed. (No card in Jailbreak lets another rogue respond before someone
@@ -396,9 +398,8 @@ designer's confirmation.
   discarded, like any set-aside enemy, rather than going to the encounter discard
   pile and from there into the encounter deck.
 - **Barracks' search** ("search the encounter deck and discard pile for two")
-  still takes two of the encounter deck's three guards and shuffles the deck
-  after, and never takes a Patrol Route's set-aside guard. Should it bring its two
-  in from outside the deck instead, as Patrol Route does?
+  takes two of the encounter deck's three guards and shuffles the deck after, and
+  never takes a Patrol Route's set-aside guard. ([Issue #17](https://github.com/BachNewton/rogues/issues/17))
 
 **Objectives**
 
@@ -409,12 +410,6 @@ designer's confirmation.
   Value of Life, unless he is spared: an enemy spared with Chokehold is
   defeated but not killed, which achieves the one and keeps the other. Is that
   what you want?
-- **Barlo is lost with the rogue he is with:** when that rogue dies, nobody
-  else can take him along, and Rescue Barlo is lost. Should he go back to his
-  cell, or stay where they died, instead?
-- **Objectives count even when no rogue escapes:** if every rogue dies, Value of
-  Life and Value of Justice still give their XP, and so does what the Barracks
-  gave. Should they need a rogue to escape?
 
 **Decks and discard piles**
 
