@@ -161,6 +161,12 @@ in `packages/engine`) only for a deliberate rule or content change.
   (`view/Log.tsx`). What
   is happening now, and why, is said in the "now" box, which one function
   fills from a scene (`nowData`); nothing pops up over the map to say it.
+- **Everything that moves because the game changed moves in one layer**
+  (`view/Motion.tsx`), planned from the events between what the screen showed
+  and what it shows now (`game/motions.ts`): the player's own click, a
+  partner's command and a step alike. Views never animate a game change
+  themselves; they only say what each thing is (`data-motion`, by what it is,
+  not by its markup), so a redesigned token or card keeps its motion.
 - **Views render from props.** Each HUD part in `view/` is a pure view drawn
   from a `Scene` (`view/scene.ts`), with a thin wrapper that reads the stores, so
   it can be shown alone in any example state: the `component-screenshot` skill

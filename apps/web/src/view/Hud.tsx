@@ -8,7 +8,7 @@
 
 import type { RogueId, RogueState, Uid } from "@rogues/engine";
 import type { Attention } from "@rogues/server/protocol";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { viewedRogue } from "../game/describe.ts";
 import { drawOption } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
@@ -27,7 +27,6 @@ import {
   slideOf,
 } from "./HandOver.tsx";
 import { LogPanel } from "./LogPanel.tsx";
-import { arriveFrom, snapBack } from "./motion.ts";
 import { NowPanel } from "./NowPanel.tsx";
 import { PileViewerView, pileViewerData } from "./Pile.tsx";
 import { RogueMenuView, rogueMenuActions, rogueMenuData } from "./RogueMenu.tsx";
@@ -47,6 +46,42 @@ const BACK_HINT: Record<Device, string | null> = {
 const REFUSAL_MS = 1800;
 /** How far a press moves before it's a drag. */
 const DRAG_PX = 10;
+/** How long a dragged card takes to go back to where it was picked up. */
+const SNAP_MS = 160;
+
+/**
+ * A card let go where it can't go goes back where it was picked up: a copy of
+ * it travels back from where it was let go. Feedback on the drag, not a change
+ * in the game, so it is the drag's own.
+ */
+function snapBack(el: Element | null | undefined, home: { x: number; y: number }): void {
+  const at = el?.getBoundingClientRect();
+  const app = document.querySelector(".r-app");
+  if (!el || !at || !app || at.width === 0) return;
+  const copy = el.cloneNode(true) as HTMLElement;
+  copy.setAttribute("aria-hidden", "true");
+  copy.classList.add("r-flying");
+  Object.assign(copy.style, {
+    position: "fixed",
+    left: `${at.left}px`,
+    top: `${at.top}px`,
+    width: `${at.width}px`,
+    height: `${at.height}px`,
+    margin: "0",
+  });
+  app.appendChild(copy);
+  const dx = home.x - (at.left + at.width / 2);
+  const dy = home.y - (at.top + at.height / 2);
+  copy
+    .animate([{ transform: "rotate(-3deg)" }, { transform: `translate(${dx}px, ${dy}px)` }], {
+      duration: scaled(SNAP_MS),
+      easing: "ease-out",
+    })
+    .finished.then(
+      () => copy.remove(),
+      () => copy.remove(),
+    );
+}
 
 /**
  * Shakes a refused card's face, and clears the refusal once it has been read.
@@ -92,11 +127,11 @@ function onBandHover(target: Attention["target"], on: boolean): void {
 /** Clicking and Enter on a card in play. */
 const inPlayEvents: CardEvents = (uid) => ({
   ...hoverEvents(uid),
-  onClick: (e) => activateCard(uid, e.currentTarget),
+  onClick: () => activateCard(uid),
   onKeyDown: (e) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
-    activateCard(uid, e.currentTarget);
+    activateCard(uid);
   },
 });
 
@@ -198,8 +233,6 @@ function Band({
   const press = useRef<Press | null>(null);
   // The click that ends a drag of the deck's top card isn't a press of the deck.
   const deckDragged = useRef(false);
-  // Where a card dropped into the hand was let go, for it to arrive from there.
-  const drawnFrom = useRef<DOMRect | null>(null);
   const draw = () => {
     const game = useGame.getState();
     const option = drawOption(game.state.pending, rogue?.id);
@@ -240,7 +273,7 @@ function Band({
         // Only a card that has somewhere to go can be picked up: any other
         // refuses; the deck, when it can't be drawn from, stays put.
         p.done = true;
-        if (p.uid !== null) activateCard(p.uid, p.el);
+        if (p.uid !== null) activateCard(p.uid);
         return;
       }
       p.dragging = true;
@@ -267,22 +300,21 @@ function Band({
     if (!p.dragging) {
       release();
       // The deck answers its own click.
-      if (p.uid !== null) activateCard(p.uid, p.el);
+      if (p.uid !== null) activateCard(p.uid);
       return;
     }
     const zone = overDrop(zones, e.clientX, e.clientY);
     if (p.uid === null) {
       deckDragged.current = true;
+      // The ghost is still on screen as the change is made: the card goes from where it was let go.
       if (zone === "hand") {
-        drawnFrom.current =
-          ghostEl?.querySelector(".r-ghost-back")?.getBoundingClientRect() ?? null;
         release();
         draw();
         return;
       }
     } else if (zone) {
       release();
-      dropCard(p.uid, zone, ghostEl ?? p.el);
+      dropCard(p.uid, zone);
       return;
     }
     // Dropped where it can't go: it snaps back to where it came from.
@@ -303,34 +335,9 @@ function Band({
     onKeyDown: (e) => {
       if (e.key !== "Enter") return;
       e.preventDefault();
-      activateCard(uid, e.currentTarget);
+      activateCard(uid);
     },
   });
-
-  // A card drawn is seen coming: its back travels from the deck to its place
-  // in hand, where the card then shows. Only for the rogue who was already on
-  // screen: a hand-over brings a whole hand at once.
-  const held = useRef<{ rogue: RogueId; hand: readonly Uid[] } | null>(null);
-  const handNow = rogue?.status === "active" ? rogue.hand : null;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: whenever the hand on screen changes
-  useLayoutEffect(() => {
-    const before = held.current;
-    held.current = rogue && handNow ? { rogue: rogue.id, hand: handNow } : null;
-    if (!before || !rogue || !handNow || before.rogue !== rogue.id) return;
-    const back = document.querySelector('.r-pile[data-pile="deck"] > .r-pile-back');
-    // From where it was let go, if it was dragged into the hand; else from the deck.
-    const dropped = drawnFrom.current;
-    drawnFrom.current = null;
-    if (!back) return;
-    const from = dropped ?? back.getBoundingClientRect();
-    for (const uid of handNow) {
-      if (before.hand.includes(uid)) continue;
-      const face = document.querySelector<HTMLElement>(
-        `.r-hand .r-card[data-uid="${uid}"] > .r-face`,
-      );
-      arriveFrom(face, from, back);
-    }
-  }, [rogue?.id, handNow]);
 
   return (
     <BandView

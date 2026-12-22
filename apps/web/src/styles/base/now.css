@@ -181,7 +181,8 @@
   border-radius: 999px;
   color: var(--r-on-outcome);
   background: var(--r-failure);
-  animation: r-settle calc(260 * var(--r-ms)) calc(120 * var(--r-ms)) ease-out backwards;
+  /* Once the dice have landed and the bar has filled (MOTION_MS.dice in game/motions.ts). */
+  animation: r-settle calc(400 * var(--r-ms)) calc(1000 * var(--r-ms)) ease-out backwards;
 }
 .r-now-title[data-tone="success"] {
   background: var(--r-success);
@@ -247,7 +248,11 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  animation: r-row-in calc(200 * var(--r-ms)) calc(120 * var(--r-ms)) ease-out backwards;
+  animation: r-row-in calc(300 * var(--r-ms)) calc(200 * var(--r-ms)) ease-out backwards;
+}
+/* What a roll did comes once its dice have landed and its bar has filled. */
+.r-now-scroll:has(.r-roll-bar) > .r-now-effects {
+  animation-delay: calc(1100 * var(--r-ms));
 }
 
 /* A test's chances, as a bar with their number; after the roll, in the same place, how far the total got. */
@@ -290,7 +295,8 @@
   border-radius: 4px;
   background: var(--r-failure);
   transform-origin: left;
-  animation: r-roll-fill calc(360 * var(--r-ms)) calc(200 * var(--r-ms))
+  /* After the dice land: the bar ends as MOTION_MS.dice says (game/motions.ts). */
+  animation: r-roll-fill calc(600 * var(--r-ms)) calc(500 * var(--r-ms))
     cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
 }
 .r-roll-bar[data-success="true"] .r-roll-fill {
@@ -323,7 +329,7 @@
   border-radius: 5px;
   background: var(--r-die-bg);
   box-shadow: inset 0 0 0 1px var(--r-muted);
-  animation: r-die-land calc(240 * var(--r-ms)) calc(var(--i, 0) * 50 * var(--r-ms))
+  animation: r-die-land calc(380 * var(--r-ms)) calc(var(--i, 0) * 120 * var(--r-ms))
     cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
 }
 .r-die-pip {
@@ -371,7 +377,7 @@
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  animation: r-row-in calc(180 * var(--r-ms)) ease-out;
+  animation: r-row-in calc(300 * var(--r-ms)) ease-out;
 }
 .r-boost .r-face[data-size="thumb"],
 .r-boost .r-rogue-token[data-size="thumb"] {

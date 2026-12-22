@@ -2,6 +2,7 @@ import { Game, toReplay } from "@rogues/engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { useSettings } from "../ui/settings.ts";
+import { planMs } from "./motions.ts";
 import { PLAYBACK_GUARD_MS, stepCell, stepHolds, stepIsFor, stepKind } from "./steps.ts";
 import { showCommand, sincePlayback, useGame } from "./store.ts";
 
@@ -100,10 +101,10 @@ describe("playing the rules' own steps back", () => {
     choose("endTurn");
     choose("endTurn");
     expect(kind()).toBe("phaseEnd");
-    // 450 ms as designed: a third of that at three times the speed.
-    vi.advanceTimersByTime(140);
+    // 800 ms as designed: a third of that at three times the speed.
+    vi.advanceTimersByTime(260);
     expect(kind()).toBe("phaseEnd");
-    vi.advanceTimersByTime(20);
+    vi.advanceTimersByTime(10);
     expect(kind()).toBe("enemyMoved");
     vi.advanceTimersByTime(60_000);
     expect(kind()).toBe("enemyMoved");
@@ -137,16 +138,57 @@ describe("playing the rules' own steps back", () => {
     // The Alarm passes, the encounters hold, Refresh passes, and the screen has caught up.
     useGame.getState().advance();
     expect(kind()).toBe("alarm");
-    vi.advanceTimersByTime(1000);
+    vi.advanceTimersByTime(1500);
     expect(kind()).toBe("encounter");
     useGame.getState().advance();
     expect(kind()).toBe("encounter");
     useGame.getState().advance();
     expect(kind()).toBe("refresh");
-    vi.advanceTimersByTime(2000);
+    vi.advanceTimersByTime(3000);
     expect(useGame.getState().step).toBeNull();
     expect(useGame.getState().state.round).toBe(2);
     expect(useGame.getState().state.pending?.kind).toBe("action");
+  });
+
+  it("plays each change with its motion, and moves on from a step only once it has been seen", () => {
+    // A game shown afresh cuts to it: nothing to move.
+    expect(useGame.getState().transition).toBeNull();
+    choose("endTurn");
+    choose("endTurn");
+    vi.advanceTimersByTime(800);
+    expect(kind()).toBe("enemyMoved");
+    const moving = useGame.getState().transition;
+    expect(moving?.plan.beats.flatMap((b) => b.motions.map((m) => m.kind))).toEqual(["carry"]);
+    // A press while the guard is still being carried only settles it.
+    useGame.getState().acknowledge(false);
+    expect(kind()).toBe("enemyMoved");
+    useGame.getState().acknowledge(false);
+    expect(kind()).toBe("enemyAttacked");
+    expect(useGame.getState().transition?.n).toBeGreaterThan(moving?.n ?? 0);
+    // Once the blow has landed, a held key doesn't leave the step: only a new press does.
+    vi.advanceTimersByTime(planMs(useGame.getState().transition?.plan ?? null));
+    useGame.getState().acknowledge(true);
+    expect(kind()).toBe("enemyAttacked");
+    expect(useGame.getState().state.rogues[1]?.health).toBe(6);
+    useGame.getState().acknowledge(false);
+    expect(kind()).toBe("enemyAttacked");
+    expect(useGame.getState().state.rogues[1]?.health).toBe(5);
+  });
+
+  it("stays on a passing step for its motion, then its own time", () => {
+    choose("endTurn");
+    choose("endTurn");
+    // Through to the Refresh, whose draws travel before it passes.
+    while (kind() !== "refresh") {
+      if (useGame.getState().step?.hold) useGame.getState().advance();
+      else vi.advanceTimersByTime(1);
+    }
+    const motion = planMs(useGame.getState().transition?.plan ?? null);
+    expect(motion).toBeGreaterThan(0);
+    vi.advanceTimersByTime(1600 + motion - 1);
+    expect(kind()).toBe("refresh");
+    vi.advanceTimersByTime(1);
+    expect(useGame.getState().step).toBeNull();
   });
 
   it("moves on from a passing step too, so the same control runs through them all", () => {

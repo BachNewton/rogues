@@ -29,6 +29,24 @@
   will-change: transform;
 }
 
+/*
+ * An attack in a room out of view: a marker on the edge of the map's free area,
+ * on the side the room is (view/AttackMarker.tsx).
+ */
+.r-attack-marker {
+  position: absolute;
+  z-index: 6;
+  translate: -50% -50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+.r-attack-marker > .r-token {
+  scale: 1;
+}
+
 .r-link {
   position: absolute;
   background: var(--r-link);

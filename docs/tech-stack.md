@@ -284,6 +284,20 @@ front.
   `playback` (`game/steps.ts`) chooses which moments are shown (see
   [Online play](#online-play)), and `stepNote(state, events)` (`why.ts`) says
   why one matters.
+- **Motion: how the screen moves from one state to the next.** The game store
+  presents one thing at a time (a step, or the game as it stands), and with
+  each a `transition`: `plan(events, state)` (`apps/web/src/game/motions.ts`)
+  turns the events logged between what the screen showed and what it shows now
+  into motions in beats, each naming what it moves by what it is (a card's uid,
+  a rogue's deck, a piece, a room), and which numbers keep their old look until
+  a beat lands. The one motion layer (`view/Motion.tsx`) notes where every
+  anchored thing is just before the store's state changes (`data-motion` on
+  whatever shows it), and plays the plan over the new state once it is drawn.
+  Own input, a partner's command and a step all reach the screen that way, so
+  they all move the same way; a cut (`showNow`: a game rebuilt, an undo, a
+  debug change) has no transition. A passing step's timer includes its motion,
+  and the store's `acknowledge` moves on from a step only once its motion has
+  ended. How it looks is in [ui.md](ui.md#motion).
 - **Offering and holding a turn.** Each rogue's `turn` in the state says where
   they stand in the round's turns: `waiting`, `offered` it, `acting`, `held` or
   `done`. `offerTurn` (`engine/flow.ts`) gives the turn to one rogue
@@ -501,7 +515,10 @@ as it was.
   screen shows, which can be behind `game`, the game as it stands. Acknowledging
   never leaves the device, so one player holds nobody else up; commands that
   arrive meanwhile are applied to the game and their steps join the end of the
-  queue. A step that is one player's news only (a rogue's new opening hand, for
+  queue. Each change presented brings its motion (see Motion above): a step
+  that passes stays for its motion and then its own time, and the player's
+  press moves on from a step only once its motion has ended, settling it if it
+  hasn't. A step that is one player's news only (a rogue's new opening hand, for
   whoever holds that rogue) is shown to them alone (`stepIsFor`). A game
   rebuilt from the room's log, an undo, a new game and a debug change show as
   they stand, with nothing played back.

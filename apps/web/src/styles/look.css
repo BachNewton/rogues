@@ -193,6 +193,54 @@
 .r-app .r-token[data-kind="enemy"] {
   border-radius: 6px;
 }
+/* The enemy attacking, and the rogue it attacks: the danger colour, a ring on one and a dashed ring on the other. */
+.r-app .r-token[data-attacking="true"] {
+  outline: 3px solid var(--r-danger);
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 6px rgba(239, 90, 79, 0.28),
+    0 2px 8px rgba(0, 0, 0, 0.6);
+}
+.r-app .r-token[data-struck="true"] {
+  outline: 2px dashed var(--r-danger);
+  outline-offset: 2px;
+}
+/* An attack out of view, at the map's edge: a panel with the danger colour's edge. */
+.r-app .r-attack-marker {
+  background: var(--r-panel-bg);
+  border: 2px solid var(--r-danger);
+  border-radius: 999px;
+  box-shadow: var(--r-panel-shadow);
+  color: var(--r-fg);
+  font: inherit;
+}
+.r-app .r-attack-marker-amount {
+  font-family: var(--r-font-heading);
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--r-danger);
+}
+/* A piece being carried is lifted off the map: a deeper shadow under it. */
+.r-app .r-carried {
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.65);
+}
+.r-app .r-flying-back {
+  border-radius: var(--r-card-radius);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+/* The amount a blow did: large, in the danger colour; a blow that did nothing, plain. */
+.r-app .r-hit-amount {
+  font-family: var(--r-font-heading);
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--r-danger);
+  text-shadow:
+    0 0 3px #000,
+    0 1px 2px #000;
+}
+.r-app .r-hit-amount[data-none="true"] {
+  color: var(--r-fg);
+}
 
 /* ── HUD ──────────────────────────────────────────────────────────────── */
 
@@ -327,8 +375,10 @@
   border-radius: 4px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
+/* An empty pile's edge takes no room, so the pile and its count stay where they are when a card lands. */
 .r-app .r-seat-pile[data-empty="true"] {
-  border: 1px dashed #3a4352;
+  outline: 1px dashed #3a4352;
+  outline-offset: -1px;
   border-radius: 4px;
 }
 .r-app .r-seat-count {

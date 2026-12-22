@@ -74,6 +74,15 @@
 .r-token[data-target-focused="true"] {
   outline-width: 5px;
 }
+/*
+ * The attack on screen: the enemy attacking stands out above the rest for as
+ * long as its attack is shown, and the rogue it attacks is marked too.
+ */
+.r-token[data-attacking="true"] {
+  position: relative;
+  z-index: 2;
+  scale: 1.15;
+}
 /* While a card is dragged, the map is a place it can be played. */
 .r-map[data-drop="true"]::after {
   content: "";
@@ -213,7 +222,7 @@
   align-items: center;
   gap: 3px;
   /* Remounted when the count changes, so a lock removed or added shows in place. */
-  animation: r-pop calc(240 * var(--r-ms)) ease-out;
+  animation: r-pop calc(450 * var(--r-ms)) ease-out;
 }
 .r-locks-more {
   margin-left: 2px;

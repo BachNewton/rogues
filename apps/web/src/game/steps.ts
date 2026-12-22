@@ -171,15 +171,19 @@ export function stepHolds(events: readonly GameEvent[]): boolean {
   return !events.every(quiet);
 }
 
-/** How long a step that doesn't hold stays on screen, in milliseconds: long enough to see the round pass through it. */
+/**
+ * How long a step that doesn't hold stays on screen once its motion has
+ * played, in milliseconds as designed: long enough to read what it says and
+ * see the round pass through it, unhurried.
+ */
 export function stepTime(events: readonly GameEvent[]): number {
   switch (stepKind(events)) {
     case "refresh":
-      return 1100;
+      return 1600;
     case "alarm":
-      return 900;
+      return 1400;
     default:
-      return 450;
+      return 800;
   }
 }
 

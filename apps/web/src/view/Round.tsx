@@ -22,6 +22,7 @@ import {
 } from "@rogues/engine";
 import type { ReactNode } from "react";
 import { useRef } from "react";
+import { anchor } from "../game/motions.ts";
 import { openingNote, phaseEndNote, refreshNote } from "../game/round.ts";
 import { Glyph } from "./Glyph.tsx";
 import { FrameView, type PartyMember, partyData } from "./Party.tsx";
@@ -186,7 +187,9 @@ export function RoundView({
         >
           <span className="r-threat-head">
             <span className="r-step-name">Alarm {threat.alarm.level}</span>
-            <span className="r-step-note">{threat.enemies}</span>
+            <span className="r-step-note" data-motion={anchor.enemies}>
+              {threat.enemies}
+            </span>
           </span>
           <AlarmMeter alarm={threat.alarm} />
           <span className="r-threat-steps">

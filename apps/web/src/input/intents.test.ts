@@ -245,13 +245,17 @@ describe("a step the rules played, on screen", () => {
     useUi.setState({ menu: null, cursor: { zone: "map", cell: "B1" }, cursorVisible: true });
   });
 
-  it("is moved on from by confirm, held or pressed, and opens no menu meanwhile", () => {
+  it("is moved on from by confirm, and opens no menu meanwhile; a held key stops at each step that holds", () => {
     expect(useGame.getState().step).not.toBeNull();
     const first = useGame.getState().step?.n;
     dispatch({ type: "confirm" });
     expect(useGame.getState().step?.n).not.toBe(first);
     expect(useUi.getState().menu).toBeNull();
-    while (useGame.getState().step) dispatch({ type: "confirm", held: true });
+    // Held, it runs through the steps that pass and stops at the first that holds.
+    for (let i = 0; i < 20; i++) dispatch({ type: "confirm", held: true });
+    expect(useGame.getState().step?.hold).toBe(true);
+    // Each press after that moves on, once its step has been seen.
+    while (useGame.getState().step) dispatch({ type: "confirm" });
     expect(useGame.getState().state.pending?.kind).toBe("action");
   });
 
@@ -326,6 +330,9 @@ describe("an opening hand", () => {
     expect(step?.hold).toBe(true);
     expect(step?.events[0]).toEqual({ type: "handReplaced", rogue: "spider", count: 2 });
     expect(state.pending).toBeNull();
+    // A press while the cards are still coming only brings them in; once they're in, it moves on.
+    dispatch({ type: "confirm" });
+    expect(useGame.getState().step?.n).toBe(step?.n);
     dispatch({ type: "confirm" });
     expect(useGame.getState().step).toBeNull();
     expect(useGame.getState().state.pending?.players).toEqual(["lydia"]);

@@ -20,7 +20,7 @@ export function NowPanel({ scene }: { scene: Scene }) {
       onPress={(action) => {
         const game = useGame.getState();
         if (action.kind === "continue") {
-          game.advance();
+          game.acknowledge(false);
           return;
         }
         // A press meant for the last step of a run of them answers nothing that took its place.

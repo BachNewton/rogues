@@ -1,0 +1,350 @@
+/**
+ * How the screen moves from what it showed to what it shows next: the motions
+ * that carry the eye from one to the other, planned from the events logged in
+ * between. The screen changes only when the game store presents something (a
+ * step of the rules' own, or the game as it stands), so the same plan serves
+ * the player's own click, a partner's command arriving from the room and a
+ * step: whatever changed is in the log between the two.
+ *
+ * A plan is pure. It names each thing by what it is (a card's uid, a rogue's
+ * deck, a piece, a room), as an anchor that the views put on whatever shows
+ * that thing (`data-motion`), and `view/Motion.tsx` plays it on the page.
+ *
+ * Every motion here says something, and is never needed to understand it:
+ * the state underneath is already the new one, and the "now" box and the log
+ * say the same in words.
+ */
+import type { CellId, GameEvent, GameState, RogueId, Uid, Zone } from "@rogues/engine";
+
+/** The anchors views put on what they show (`data-motion`), so a motion finds a thing by what it is. */
+export const anchor = {
+  card: (uid: Uid) => `card:${uid}`,
+  deck: (rogue: RogueId) => `deck:${rogue}`,
+  discard: (rogue: RogueId) => `discard:${rogue}`,
+  hand: (rogue: RogueId) => `hand:${rogue}`,
+  inPlay: (rogue: RogueId) => `inplay:${rogue}`,
+  /** The rogue's plate in the band, between their cards in play and their hand. */
+  plate: (rogue: RogueId) => `plate:${rogue}`,
+  gear: (rogue: RogueId) => `gear:${rogue}`,
+  health: (rogue: RogueId) => `health:${rogue}`,
+  rogue: (rogue: RogueId) => `piece:rogue:${rogue}`,
+  enemy: (uid: Uid) => `piece:enemy:${uid}`,
+  room: (cell: CellId) => `room:${cell}`,
+  locks: (cell: CellId) => `locks:${cell}`,
+  attachment: (uid: Uid) => `attach:${uid}`,
+  /** The "now" box's stage. */
+  stage: "stage",
+  /** The round strip's count of the enemies on the map. */
+  enemies: "enemies",
+} as const;
+
+/**
+ * How long each kind of motion takes, in milliseconds as designed: played at
+ * the player's game speed (`scaled`). A beat lasts as long as its longest
+ * motion.
+ *
+ * The game is dense with decisions, and a player takes their time over each:
+ * nothing here needs to hurry. Each motion is long enough for the eye to find
+ * what moves, follow it and see where it lands, and what surprises (a room
+ * turning over, an enemy arriving, a blow) is given more. None of it holds a
+ * player up: a press brings it to its end at once.
+ */
+export const MOTION_MS = {
+  /** A card travelling from one place to another. */
+  card: 560,
+  /** A piece carried from one room to another: across the map, so the eye has further to follow. */
+  carry: 750,
+  /** A room turning over: its back turning away (two fifths), then its face turning in. */
+  turn: 1200,
+  /** A piece arriving where it is. */
+  enter: 650,
+  /** A piece going: falling, when it was defeated or died. */
+  leave: 800,
+  /** An enemy lunging at a rogue, up to the moment it reaches them. */
+  strike: 450,
+  /** A blow landing: the token flinches, and the amount rises off it (and stays twice as long). */
+  hit: 750,
+  /** The dice landing in the "now" box and its bar filling to the total (`now.css`). */
+  dice: 1100,
+  /** A deck shaken as it's shuffled. */
+  shuffle: 600,
+} as const;
+
+/**
+ * The rest between one beat and the next, as designed, so a sequence reads as
+ * separate things happening: the rogue arrives, then the room turns, then the
+ * guard comes. None after a lunge: the blow lands as it reaches the rogue.
+ */
+export const REST_MS = 180;
+
+export type Motion =
+  /**
+   * A card going from one place to another. It goes from where it was shown
+   * to where it is shown next; `from` and `to` are its zones' anchors, for
+   * where it wasn't shown (a deck, a pile). `back` says which ends show it
+   * face down.
+   */
+  | {
+      kind: "card";
+      card: Uid;
+      from: string | null;
+      to: string | null;
+      back: { from: boolean; to: boolean };
+    }
+  /** A piece carried to where it is now, lifted above the pieces it passes. */
+  | { kind: "carry"; piece: string }
+  /** A room turning over, its pieces standing. */
+  | { kind: "turn"; room: string }
+  /** A piece arriving: an enemy brought in, a card attached to a room. */
+  | { kind: "enter"; piece: string }
+  /** A piece going: falling (defeated, dead) or fading. */
+  | { kind: "leave"; piece: string; fall: boolean }
+  /**
+   * An enemy lunging at a rogue. `held`: the blow hasn't landed yet (a window
+   * on the damage is open), so the enemy stays at the rogue until the next
+   * change.
+   */
+  | { kind: "strike"; piece: string; target: string; held: boolean }
+  /** A blow landing on a piece, with the amount it did. */
+  | { kind: "hit"; piece: string; amount: number }
+  /** The dice of a roll landing in the "now" box: what comes after waits for them. */
+  | { kind: "dice" }
+  /** A deck shaken as it's shuffled. */
+  | { kind: "shuffle"; pile: string };
+
+export interface Beat {
+  motions: Motion[];
+  /** How long it lasts, as designed. */
+  ms: number;
+  /** When it starts, from the start of the plan, as designed. */
+  at: number;
+}
+
+/**
+ * Something shown that keeps how it looked on the screen before, until a beat
+ * starts or ends: a pile's count until the card going to it lands, a rogue's
+ * health until the blow lands, an enemy until the dice that defeated it land.
+ * Something that wasn't shown before stays out of sight until then.
+ */
+export interface Hold {
+  anchor: string;
+  beat: number;
+  at: "start" | "end";
+}
+
+export interface Plan {
+  beats: Beat[];
+  holds: Hold[];
+}
+
+/** Where a card in a zone shows when it doesn't show itself: its pile, the place it lies in, the "now" box. */
+export function zoneAnchor(zone: Zone): string | null {
+  switch (zone.kind) {
+    case "deck":
+      return anchor.deck(zone.rogue);
+    case "hand":
+      return anchor.hand(zone.rogue);
+    case "discard":
+      return anchor.discard(zone.rogue);
+    case "inPlay":
+      return anchor.inPlay(zone.rogue);
+    case "resolving":
+      return anchor.stage;
+    case "enemies":
+    case "attached":
+      return anchor.room(zone.cell);
+    default:
+      return null;
+  }
+}
+
+/** A rogue's own zone, where their cards come and go. */
+const OWN = new Set<Zone["kind"]>(["deck", "hand", "discard", "inPlay"]);
+
+/** A pile whose count shows: it changes when a card lands in it. */
+function pileOf(zone: Zone): string | null {
+  if (zone.kind === "deck") return anchor.deck(zone.rogue);
+  if (zone.kind === "discard") return anchor.discard(zone.rogue);
+  return null;
+}
+
+/** The total length of a plan, as designed. */
+export function planMs(plan: Plan | null): number {
+  const last = plan?.beats.at(-1);
+  return last ? last.at + last.ms : 0;
+}
+
+/**
+ * The motions that take the screen to `after` from what it showed before,
+ * given what was logged in between. Motions come in beats, in the order of the events; next
+ * to each other, motions of one kind share a beat (every rogue's draw at
+ * Refresh, the cards given up from an opening hand), and each beat starts as
+ * the one before it lands.
+ */
+export function plan(events: readonly GameEvent[], after: GameState): Plan {
+  const beats: Beat[] = [];
+  const holds: Hold[] = [];
+  let group: string | null = null;
+  /** The card motion already planned for a card that moves again. */
+  const cards = new Map<Uid, { motion: Extract<Motion, { kind: "card" }>; beat: number }>();
+  const defeated = new Map<Uid, boolean>();
+  let strike: Extract<Motion, { kind: "strike" }> | null = null;
+
+  const add = (motion: Motion, kind: string): number => {
+    let beat = beats.at(-1);
+    if (!beat || kind !== group) {
+      beat = { motions: [], ms: 0, at: 0 };
+      beats.push(beat);
+      group = kind;
+    }
+    beat.motions.push(motion);
+    beat.ms = Math.max(beat.ms, MOTION_MS[motion.kind]);
+    return beats.length - 1;
+  };
+  const hold = (name: string | null, beat: number, at: Hold["at"]) => {
+    if (name === null || beat < 0) return;
+    const same = holds.find((h) => h.anchor === name);
+    if (!same) holds.push({ anchor: name, beat, at });
+    // Held until the latest of what changes it.
+    else if (beat > same.beat || (beat === same.beat && at === "end")) {
+      same.beat = beat;
+      same.at = at;
+    }
+  };
+  /** The last beat so far: a number that changes with no motion of its own changes when it lands. */
+  const last = () => beats.length - 1;
+
+  for (const e of events) {
+    switch (e.type) {
+      case "cardMoved":
+      case "cardCreated": {
+        const from: Zone | null = e.type === "cardMoved" ? e.from : null;
+        const to = e.type === "cardMoved" ? e.to : e.zone;
+        if (to.kind === "enemies") {
+          const piece = anchor.enemy(e.card);
+          const beat = add({ kind: "enter", piece }, "enter");
+          hold(piece, beat, "start");
+          hold(anchor.enemies, beat, "start");
+          break;
+        }
+        if (to.kind === "attached") {
+          const piece = anchor.attachment(e.card);
+          hold(piece, add({ kind: "enter", piece }, "enter"), "start");
+          break;
+        }
+        if (from?.kind === "enemies") {
+          const piece = anchor.enemy(e.card);
+          const fall = defeated.get(e.card) ?? false;
+          const beat = add({ kind: "leave", piece, fall }, "leave");
+          hold(piece, beat, "start");
+          hold(anchor.enemies, beat, "start");
+          break;
+        }
+        // Encounter cards show in the "now" box, which tells them itself.
+        if (!from || !(OWN.has(from.kind) || OWN.has(to.kind))) break;
+        const already = cards.get(e.card);
+        if (already) {
+          already.motion.to = zoneAnchor(to);
+          already.motion.back.to = to.kind === "deck";
+          hold(pileOf(to), already.beat, "end");
+          break;
+        }
+        const motion: Extract<Motion, { kind: "card" }> = {
+          kind: "card",
+          card: e.card,
+          from: zoneAnchor(from),
+          to: zoneAnchor(to),
+          back: { from: from.kind === "deck", to: to.kind === "deck" },
+        };
+        const beat = add(motion, `card:${from.kind}>${to.kind}`);
+        cards.set(e.card, { motion, beat });
+        hold(pileOf(from), beat, "start");
+        hold(pileOf(to), beat, "end");
+        break;
+      }
+      case "shuffled":
+        if (e.zone.kind === "deck") {
+          const pile = anchor.deck(e.zone.rogue);
+          hold(pile, add({ kind: "shuffle", pile }, "shuffle"), "start");
+        }
+        break;
+      case "moved":
+        add({ kind: "carry", piece: anchor.rogue(e.rogue) }, "carry");
+        break;
+      case "enemyMoved":
+        add({ kind: "carry", piece: anchor.enemy(e.enemy) }, `carry:${e.enemy}`);
+        break;
+      case "revealed": {
+        const room = anchor.room(e.cell);
+        // Face down until it turns: the rogue walks into the unknown.
+        hold(room, add({ kind: "turn", room }, "turn"), "start");
+        break;
+      }
+      case "enemyAttacked":
+        strike = {
+          kind: "strike",
+          piece: anchor.enemy(e.enemy),
+          target: anchor.rogue(e.rogue),
+          held: false,
+        };
+        add(strike, `strike:${e.enemy}`);
+        break;
+      case "damage":
+      case "damagePrevented": {
+        const piece = anchor.rogue(e.rogue);
+        const amount = e.type === "damage" ? e.amount : 0;
+        const beat = add({ kind: "hit", piece, amount }, "hit");
+        hold(anchor.health(e.rogue), beat, "start");
+        strike = null;
+        break;
+      }
+      case "healed":
+        hold(anchor.health(e.rogue), last(), "end");
+        break;
+      case "enemyDamaged":
+        add({ kind: "hit", piece: anchor.enemy(e.enemy), amount: e.amount }, "hit");
+        break;
+      case "enemyDefeated": {
+        defeated.set(e.enemy, e.killed);
+        // The blow that defeats it is told by its fall alone.
+        const beat = beats.at(-1);
+        const only = beat?.motions.length === 1 ? beat.motions[0] : undefined;
+        if (only?.kind === "hit" && only.piece === anchor.enemy(e.enemy)) {
+          beats.pop();
+          group = null;
+        }
+        break;
+      }
+      case "rolled":
+        add({ kind: "dice" }, `dice:${e.test.id}`);
+        break;
+      case "gear":
+        hold(anchor.gear(e.rogue), last(), "end");
+        break;
+      case "locks":
+        hold(anchor.locks(e.cell), last(), "end");
+        break;
+      case "died":
+      case "escaped": {
+        const piece = anchor.rogue(e.rogue);
+        hold(piece, add({ kind: "leave", piece, fall: e.type === "died" }, "leave"), "start");
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  // An attack whose blow waits on a window: the enemy stays at the rogue until it lands.
+  const trigger = after.pending?.trigger;
+  if (strike && trigger?.kind === "wouldTakeDamage" && trigger.source === "enemy") {
+    strike.held = true;
+  }
+  // Each beat starts as the one before lands, after a rest.
+  beats.forEach((beat, i) => {
+    const prev = beats[i - 1];
+    if (!prev) return;
+    const lunge = prev.motions.every((m) => m.kind === "strike");
+    beat.at = prev.at + prev.ms + (lunge ? 0 : REST_MS);
+  });
+  return { beats, holds };
+}

@@ -18,12 +18,12 @@ import {
   type Option,
   type RogueId,
 } from "@rogues/engine";
-import { useLayoutEffect, useRef } from "react";
+import { attackOn } from "../game/attack.ts";
 import { location, shownSide } from "../game/describe.ts";
+import { anchor } from "../game/motions.ts";
 import { type Odds, oddsOf } from "../game/odds.ts";
 import { cellOptions } from "../game/options.ts";
 import { stepCell } from "../game/steps.ts";
-import { scaled } from "../ui/settings.ts";
 import { cardIcon, locationArt } from "./cardArt.ts";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph } from "./Glyph.tsx";
@@ -55,6 +55,10 @@ export interface RoomPiece {
   enemy: EnemyMarks | null;
   /** The rogue a rogue's token stands for, for their details card. */
   rogue: RogueId | null;
+  /** An enemy attacking, for as long as its attack is on screen. */
+  attacking: boolean;
+  /** A rogue the attack on screen is aimed at. */
+  struck: boolean;
 }
 
 /** What an enemy's card shows beyond its printed face: its card, and its health now. */
@@ -171,6 +175,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
   const focusedTarget = targets.options[ui.menuIndex];
   const rogues = state.rogues.filter((r) => r.status === "active" && r.location === cell);
   const enemies = state.enemies.filter((e) => e.location === cell);
+  const attack = attackOn(state, scene.step?.events ?? null);
   const pieces: RoomPiece[] = [
     ...rogues.map((r): RoomPiece => {
       const def = getRogueDef(r.defId);
@@ -188,10 +193,12 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         focused: false,
         enemy: null,
         rogue: r.id,
+        attacking: false,
+        struck: attack?.rogue === r.id,
       };
     }),
     ...(rogues.length + enemies.length > FULL_ROW
-      ? stackEnemies(state, enemies, targets.enemies)
+      ? stackEnemies(state, enemies, targets.enemies, attack?.enemy ?? null)
       : enemies.map((enemy) => ({ enemy, count: 1 }))
     ).map(({ enemy: e, count }): RoomPiece => {
       const answer = targets.enemies.get(e.uid) ?? null;
@@ -217,6 +224,8 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
               }
             : null,
         rogue: null,
+        attacking: attack?.enemy === e.uid,
+        struck: false,
       };
     }),
   ];
@@ -290,16 +299,19 @@ const FULL_ROW = 7;
  * When a room's pieces don't all fit in its row, identical enemies share one
  * token, with a count: same card, same damage, and the same rogues seen and
  * same move to come, which its details card says. An enemy a pending choice picks
- * keeps its own token, so clicking it picks that one.
+ * keeps its own token, so clicking it picks that one, and so does the enemy
+ * attacking, so it is plain which one it is.
  */
 function stackEnemies(
   state: GameState,
   enemies: EnemyState[],
   targets: Map<number, Option>,
+  attacking: number | null,
 ): { enemy: EnemyState; count: number }[] {
   const stacks = new Map<string, { enemy: EnemyState; count: number }>();
   for (const e of enemies) {
-    const key = targets.has(e.uid)
+    const apart = targets.has(e.uid) || e.uid === attacking;
+    const key = apart
       ? `uid:${e.uid}`
       : `${e.defId}:${e.damage}:${JSON.stringify([enemySight(state, e.uid), enemyMove(state, e.uid)])}`;
     const stack = stacks.get(key);
@@ -343,32 +355,6 @@ function pieceName(p: RoomPiece): string {
   return p.odds ? `${name} (${p.odds.label})` : name;
 }
 
-/** How long a room takes to turn face up. */
-const FLIP_MS = 840;
-
-/**
- * Turns the room over when it's revealed: the face swings in from edge-on, as a
- * card turned over on the table. Only on the change, not when a room is already
- * face up as it first draws, nor when it goes face down (an undo). Short, so it
- * never holds up play, and the face is readable as it lands.
- */
-function useFlipOnReveal(ref: React.RefObject<HTMLElement | null>, faceUp: boolean): void {
-  const was = useRef(faceUp);
-  useLayoutEffect(() => {
-    const turned = faceUp && !was.current;
-    was.current = faceUp;
-    if (!turned) return;
-    ref.current?.animate(
-      [
-        { transform: "perspective(900px) rotateY(90deg)" },
-        { transform: "perspective(900px) rotateY(-8deg)", offset: 0.75 },
-        { transform: "perspective(900px) rotateY(0deg)" },
-      ],
-      { duration: scaled(FLIP_MS), easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" },
-    );
-  }, [faceUp, ref]);
-}
-
 export function Room({
   room,
   style,
@@ -394,13 +380,11 @@ export function Room({
     e.stopPropagation();
     onAnswer?.(answer);
   };
-  const ref = useRef<HTMLButtonElement>(null);
-  useFlipOnReveal(ref, room.faceUp);
   return (
     <button
-      ref={ref}
       type="button"
       className="r-room"
+      data-motion={anchor.room(room.cell)}
       style={style}
       data-shown={room.faceUp ? "up" : "down"}
       data-active={room.actionable}
@@ -430,12 +414,18 @@ export function Room({
               key={uid}
               className="r-room-attachment"
               data-details={detailsKey.card(uid)}
+              data-motion={anchor.attachment(Number(uid))}
               style={{ maskImage: mask, WebkitMaskImage: mask }}
             />
           ));
         })}
       </span>
-      <span className="r-room-locks" data-locked={room.locks > 0} aria-hidden="true">
+      <span
+        className="r-room-locks"
+        data-motion={anchor.locks(room.cell)}
+        data-locked={room.locks > 0}
+        aria-hidden="true"
+      >
         <span className="r-lock-badge">
           <Glyph name={room.locks > 0 ? "locked" : "defense"} />
           <span className="r-lock-badge-n">{room.defense}</span>
@@ -489,6 +479,9 @@ export function Room({
               key={p.key}
               className="r-token"
               data-piece={p.key}
+              data-motion={`piece:${p.key}`}
+              data-attacking={p.attacking || undefined}
+              data-struck={p.struck || undefined}
               data-kind={p.kind}
               data-hidden={p.kind === "rogue" ? p.hidden : undefined}
               data-unique={p.unique || undefined}

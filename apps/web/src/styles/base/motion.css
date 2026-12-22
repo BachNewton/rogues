@@ -67,3 +67,30 @@
     opacity: 0;
   }
 }
+
+/*
+ * The motion layer's copies (view/Motion.tsx): over the HUD for cards, which
+ * travel across the screen, and inside the map layer for pieces, which move in
+ * the map's own coordinates. Neither takes the pointer.
+ */
+.r-motion {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  pointer-events: none;
+}
+.r-motion-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.r-flying-back {
+  display: block;
+  object-fit: cover;
+}
+/* The amount a blow did, rising off what it hit. */
+.r-hit-amount {
+  white-space: nowrap;
+}

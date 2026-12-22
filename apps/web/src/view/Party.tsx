@@ -14,6 +14,7 @@ import {
   type TurnState,
   turnState,
 } from "@rogues/engine";
+import { anchor } from "../game/motions.ts";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
@@ -141,10 +142,21 @@ function describe(m: PartyMember): string {
 }
 
 /** A rogue's health and gear, as their frame shows them: a heart and a segment per point of health, then the gear. */
-export function VitalsView({ m }: { m: Pick<PartyMember, "health" | "maxHealth" | "gear"> }) {
+export function VitalsView({
+  m,
+  who,
+}: {
+  m: Pick<PartyMember, "health" | "maxHealth" | "gear">;
+  /** Whose they are, on their frame: what changes them moves to them (`game/motions.ts`). */
+  who?: RogueId;
+}) {
   return (
     <>
-      <span className="r-frame-health" title={`${m.health} of ${m.maxHealth} health`}>
+      <span
+        className="r-frame-health"
+        data-motion={who && anchor.health(who)}
+        title={`${m.health} of ${m.maxHealth} health`}
+      >
         <span className="r-frame-heart">
           <Glyph name="damage" />
         </span>
@@ -158,7 +170,7 @@ export function VitalsView({ m }: { m: Pick<PartyMember, "health" | "maxHealth" 
           {m.health}/{m.maxHealth}
         </span>
       </span>
-      <span className="r-frame-gear" title={`${m.gear} gear`}>
+      <span className="r-frame-gear" data-motion={who && anchor.gear(who)} title={`${m.gear} gear`}>
         <Glyph name="gear" />
         {m.gear}
       </span>
@@ -295,7 +307,7 @@ export function FrameView({
             {m.status === "dead" ? "Dead" : "Escaped"}
           </span>
         ) : (
-          <VitalsView m={m} />
+          <VitalsView m={m} who={m.id} />
         )}
         <span className="r-frame-turn">
           {m.opening && (
