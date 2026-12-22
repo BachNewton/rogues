@@ -630,8 +630,10 @@ as it was.
   press moves on from a step only once its motion has ended, settling it if it
   hasn't. A step that is one player's news only (a rogue's new opening hand, for
   whoever holds that rogue) is shown to them alone (`stepIsFor`). A game
-  rebuilt from the room's log, an undo, a new game and a debug change show as
-  they stand, with nothing played back.
+  rebuilt from the room's log (someone backed out or undid, a lost connection
+  came back) shows as it stands, with nothing new played back, but behind what
+  this player has yet to see: `showNow` keeps each step waiting whose commands
+  the rebuilt game still has. A new game and a debug change show at once.
 - **Races.** Each command carries `n`, the length of the log it was made against,
   and `epoch`, which counts rewrites of the log (an undo, backing out of
   an action, a new game). The room

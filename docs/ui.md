@@ -1046,7 +1046,9 @@ and the damage; pressing it centres the map there, as Show on map does
 **Each player at their own pace.** Acknowledging is this screen's business,
 not the game's: the game itself never waits for it. With several players in a
 room, one player's Continue holds no one else up, and what the others do
-meanwhile joins the end of what this player has yet to see, in order.
+meanwhile joins the end of what this player has yet to see, in order. Nor
+does a player backing out take anything from the others: what a partner has yet
+to read stays until they have read it, and then they see the turn as it is now.
 
 ## Motion
 

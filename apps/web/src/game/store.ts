@@ -36,6 +36,7 @@ import {
   type Uid,
 } from "@rogues/engine";
 import { create } from "zustand";
+import { sameCommand } from "../net/sync.ts";
 import { scaled } from "../ui/settings.ts";
 import { mayBackOut } from "./held.ts";
 import type { LastResult } from "./lastResult.ts";
@@ -257,12 +258,32 @@ function backedOut(game: Game): HeldCosts | null {
   return back && game.state.log.length === held.since ? held : null;
 }
 
-/** Shows the game as it stands, at once: nothing is played back. */
+/**
+ * Shows the game as it stands, with nothing new played back. What this player
+ * has yet to see comes first, as far as it happened in `game` too: when someone
+ * backs out or undoes, or the room fills in what a lost connection missed, only
+ * what `game` no longer has goes. A debug change shows at once.
+ */
 function showNow(game: Game, lastResult: LastResult | null): void {
+  const { game: was } = useGame.getState();
   const back = backedOut(game);
-  queue = [{ state: game.snapshot(), step: null, lastResult, cut: true, back }];
+  const shared = was === game ? 0 : sharedCommands(was, game);
+  const upTo = was.marks[shared]?.log ?? was.state.log.length;
+  const unseen =
+    shared === 0 ? [] : queue.filter(({ step, state }) => step && state.log.length <= upTo);
+  const head = queue[0];
+  // Behind steps still to be seen, only commands this client never had are jumped over.
+  const cut = unseen.length === 0 || game.commands.length > shared;
+  queue = [...unseen, { state: game.snapshot(), step: null, lastResult, cut, back }];
   useGame.setState({ game });
-  present();
+  if (queue[0] !== head) present();
+}
+
+/** How many commands two games have in common, from the start. */
+function sharedCommands(a: Game, b: Game): number {
+  if (JSON.stringify(a.setup) !== JSON.stringify(b.setup)) return 0;
+  const differs = a.commands.findIndex((command, i) => !sameCommand(command, b.commands[i]));
+  return differs < 0 ? a.commands.length : differs;
 }
 
 /**

@@ -1,7 +1,7 @@
-import { backOut, Game, type GameState, type RogueId } from "@rogues/engine";
+import { backOut, type Command, Game, type GameState, type RogueId } from "@rogues/engine";
 import { afterEach, describe, expect, it } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
-import { type GameLink, setGameLink, showGame, useGame } from "./store.ts";
+import { type GameLink, setGameLink, showCommand, showGame, useGame } from "./store.ts";
 
 /** A room's link that records what it was told, holding `seats`. */
 function fakeLink(seats: RogueId[]): GameLink & { cuts: { keep: number; n: number }[] } {
@@ -84,5 +84,93 @@ describe("backing out of an action still being built up to, in the store", () =>
     const n = game.commands.length;
     useGame.getState().undo();
     expect(link.cuts).toEqual([{ keep: n - 1, n }]);
+  });
+});
+
+describe("what a player has yet to see, when the game is rebuilt from the room's log", () => {
+  /** A command of a partner's arriving from the room. */
+  function arrive(command: Command): void {
+    const { game } = useGame.getState();
+    const from = game.state.log.length;
+    game.record = true;
+    game.submit(command);
+    showCommand(game, from);
+  }
+  const choose = (option: string): Command => ({ type: "choose", player: "spider", option });
+
+  /** Lydia's player still reading what Spider revealed: a guard, in the room he walked into. */
+  function reading(): void {
+    const example = findExample("Now", "step-reveal-guard");
+    if (!example) throw new Error("No example step-reveal-guard");
+    const { step: _step, ...rest } = example;
+    const { game } = runExample({ ...rest, steps: rest.steps.slice(0, -1) });
+    const move = runExample({ ...rest }).game.commands.at(-1);
+    if (!move) throw new Error("No move");
+    setGameLink(fakeLink(["lydia"]));
+    showGame(game, null);
+    arrive(move);
+    expect(useGame.getState().step).toMatchObject({ hold: true });
+  }
+  /** Rebuilt from a log of these commands, as a client does when the room's differs from its own. */
+  function rebuild(commands: readonly Command[]): void {
+    showGame(Game.replay(useGame.getState().game.setup, commands), null);
+  }
+  const attack = () => {
+    const option = useGame.getState().game.state.pending?.options.find((o) => o.kind === "attack");
+    if (!option) throw new Error("No attack");
+    return choose(option.id);
+  };
+
+  it("stays when a partner backs out: the reveal is still theirs to read, then the turn as it was", () => {
+    reading();
+    const { step, transition } = useGame.getState();
+    arrive(attack());
+    const { game } = useGame.getState();
+    expect(game.state.pending?.kind).toBe("test");
+    rebuild(game.commands.slice(0, -(backOut(game)?.commands ?? 0)));
+    // The same step, not shown over again.
+    expect(useGame.getState().step).toBe(step);
+    expect(useGame.getState().transition).toBe(transition);
+    useGame.getState().advance();
+    expect(useGame.getState().step).toBeNull();
+    expect(useGame.getState().state.pending?.kind).toBe("action");
+    expect(useGame.getState().held).toBeNull();
+  });
+
+  it("stays when the partner attacks again: what the roll asks waits behind it", () => {
+    reading();
+    const again = attack();
+    arrive(again);
+    const { game } = useGame.getState();
+    rebuild(game.commands.slice(0, -1));
+    arrive(again);
+    arrive(choose("roll"));
+    expect(useGame.getState().step?.events.some((e) => e.type === "revealed")).toBe(true);
+  });
+
+  it("stays when a lost connection comes back, with what was missed shown as it stands behind it", () => {
+    reading();
+    const { step, game } = useGame.getState();
+    rebuild([...game.commands, attack()]);
+    expect(useGame.getState().step).toBe(step);
+    useGame.getState().advance();
+    expect(useGame.getState().step).toBeNull();
+    expect(useGame.getState().state.pending?.kind).toBe("test");
+    expect(useGame.getState().transition).toBeNull();
+  });
+
+  it("goes when what it tells of was undone", () => {
+    reading();
+    const { game } = useGame.getState();
+    rebuild(game.commands.slice(0, -1));
+    expect(useGame.getState().step).toBeNull();
+    expect(useGame.getState().state.log).toHaveLength(useGame.getState().game.state.log.length);
+  });
+
+  it("goes with a new game", () => {
+    reading();
+    const { setup } = useGame.getState().game;
+    showGame(new Game({ ...setup, seed: setup.seed + 1 }), null);
+    expect(useGame.getState().step).toBeNull();
   });
 });
