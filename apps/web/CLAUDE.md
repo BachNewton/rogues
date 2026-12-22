@@ -80,6 +80,9 @@ How it works is in "Online play" in
   held in each room (sessionStorage). A game with no room exists only for dev
   tools and tests (`/?report=`, `/?render=`): it's detached, and its viewer
   holds every rogue.
+- **A game is played only on the engine that made it:** a room carries its
+  build's engine fingerprint (`STAMP` in `build.ts`), and a client with
+  another one shows it as outdated.
 - **Good faith about hidden information.** Players only look at what the UI
   shows: they don't open the console or read network traffic. Clients may hold
   the whole game; the UI must show each player only what they should see.

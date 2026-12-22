@@ -1,38 +1,30 @@
 /**
  * The list of games: one Durable Object for the whole site. It hands out room
- * codes, and each room tells it how it looks whenever its listing would change
- * (someone joins, leaves or changes seats, a round starts, the game ends).
+ * codes, and each room tells it how it looks when it's made and whenever its
+ * listing would change (someone joins, leaves or changes seats, a round starts,
+ * the game ends).
  *
  * Every game is a room, a game one player plays alone included, so the list
  * puts the games someone is in first, and leaves out a game nobody is in that
  * was never played: a room made and left at once is nothing to come back to.
  */
 import { DurableObject } from "cloudflare:workers";
-import type { RogueId } from "@rogues/engine";
 import { codeFor } from "./codes.ts";
-import type { Player, RoomCode, RoomSummary } from "./protocol.ts";
+import type { RoomCode, RoomSummary } from "./protocol.ts";
 import type { Env } from "./worker.ts";
 
 /** An unfinished game nobody is in stays listed this long after its last command. */
 export const LISTED_FOR_MS = 14 * 24 * 60 * 60 * 1000;
 
-/** A summary as stored: today's, or one an older build's room published. */
-type Listed = Omit<RoomSummary, "players" | "played"> & {
-  players: (Omit<Player, "seats"> & { seats?: RogueId[] })[];
-  played?: boolean;
-};
-
-/**
- * A stored summary in today's shape. An older build's room never said whether
- * it was played, and listed it either way: it stays listed. Its players held
- * seats that weren't exclusive: they read as holding none.
- */
-function current(room: Listed): RoomSummary {
-  return {
-    ...room,
-    players: room.players.map((p) => ({ ...p, seats: p.seats ?? [] })),
-    played: room.played ?? true,
-  };
+/** A summary's row, its code last. */
+function columns(summary: RoomSummary): [string, number, number, number, RoomCode] {
+  return [
+    JSON.stringify(summary),
+    summary.over ? 1 : 0,
+    summary.players.length,
+    summary.lastPlayed,
+    summary.code,
+  ];
 }
 
 export class Lobby extends DurableObject<Env> {
@@ -59,15 +51,25 @@ export class Lobby extends DurableObject<Env> {
     return codeFor(next - 1);
   }
 
+  /** Lists a room just made. */
+  async add(summary: RoomSummary): Promise<void> {
+    this.sql.exec(
+      "INSERT INTO rooms (summary, over, connected, last, code) VALUES (?, ?, ?, ?, ?)",
+      ...columns(summary),
+    );
+  }
+
+  /** Lists a room as it is now. One no longer listed stays so: a late update never brings a deleted game back. */
   async update(summary: RoomSummary): Promise<void> {
     this.sql.exec(
-      "INSERT INTO rooms (code, summary, over, connected, last) VALUES (?, ?, ?, ?, ?) ON CONFLICT (code) DO UPDATE SET summary = excluded.summary, over = excluded.over, connected = excluded.connected, last = excluded.last",
-      summary.code,
-      JSON.stringify(summary),
-      summary.over ? 1 : 0,
-      summary.players.length,
-      summary.lastPlayed,
+      "UPDATE rooms SET summary = ?, over = ?, connected = ?, last = ? WHERE code = ?",
+      ...columns(summary),
     );
+  }
+
+  /** Takes a deleted game off the list for good. */
+  async remove(code: RoomCode): Promise<void> {
+    this.sql.exec("DELETE FROM rooms WHERE code = ?", code);
   }
 
   /**
@@ -81,7 +83,7 @@ export class Lobby extends DurableObject<Env> {
         Date.now() - LISTED_FOR_MS,
       )
       .toArray()
-      .map((row) => current(JSON.parse(row.summary) as Listed))
+      .map((row) => JSON.parse(row.summary) as RoomSummary)
       .filter((room) => room.players.length > 0 || room.played)
       .slice(0, 100);
   }

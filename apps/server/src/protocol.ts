@@ -16,6 +16,11 @@
  * hold several rogues, and several players (or one player's several devices)
  * may hold the same one. The room doesn't decide who holds what. It accepts
  * any rogue's command from anyone, and the first to arrive wins.
+ *
+ * A room carries a stamp: an opaque string from the client that made it, which
+ * says what a client must be to play it (the web client's `build.ts`). The room
+ * tells every connection its stamp first, and a client with another stamp
+ * leaves without joining. The server only stores it and passes it on.
  */
 import type { CellId, Command, GameSetup, RogueId, Uid } from "@rogues/engine";
 
@@ -38,6 +43,9 @@ export interface GameStatus {
 /** A WebSocket close code: the room code names no room. Nothing will ever answer there. */
 export const CLOSE_NO_ROOM = 4404;
 
+/** A WebSocket close code: someone deleted the game while this client was connected to it. */
+export const CLOSE_DELETED = 4410;
+
 /** One connection to a room: a browser tab, holding seats or spectating. */
 export interface Player {
   /** The connection, not a person: a new one every time a tab connects. */
@@ -58,6 +66,8 @@ export interface Player {
 /** A room as the list of games shows it. */
 export interface RoomSummary {
   code: RoomCode;
+  /** The stamp of the client that made it: a client with another can't play it. */
+  stamp: string;
   /** The rogues in the game, in seat order. */
   rogues: RogueId[];
   round: number;
@@ -91,6 +101,7 @@ export interface Attention {
 
 /** POST /api/rooms: makes a room for a game. */
 export interface HostRequest {
+  stamp: string;
   setup: GameSetup;
   commands: Command[];
   status: GameStatus;
@@ -103,7 +114,8 @@ export interface HostResponse {
 /** Messages a client sends over the room's WebSocket. */
 export type ClientMessage =
   /**
-   * The first message on every connection. `have` is how many commands of
+   * The first message a client sends, once the room has said its stamp and it
+   * is the client's own: it joins the room with it. `have` is how many commands of
    * `epoch` the client already has (null for none), so the room sends only the
    * rest. `seats` are the seats the tab chose before (after a reload, or a
    * dropped connection).
@@ -132,6 +144,8 @@ export type ClientMessage =
 
 /** Messages the room sends. */
 export type ServerMessage =
+  /** The first message on every connection: the room's stamp, for the client to compare with its own. */
+  | { type: "stamp"; stamp: string }
   /** The whole game: after a hello that can't be answered with a tail, an undo or a back-out, or a new game. */
   | { type: "game"; epoch: number; setup: GameSetup; commands: Command[] }
   /** The answer to a hello: the commands from `from` on, all the client is missing. */

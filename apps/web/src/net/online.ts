@@ -15,6 +15,7 @@
  */
 import { type Command, Game, type RogueId, rebuildGame, toReplay } from "@rogues/engine";
 import {
+  CLOSE_DELETED,
   CLOSE_NO_ROOM,
   type ClientMessage,
   type GameStatus,
@@ -23,7 +24,7 @@ import {
   type ServerMessage,
 } from "@rogues/server/protocol";
 import { create } from "zustand";
-import { BUILD } from "../build.ts";
+import { BUILD, STAMP } from "../build.ts";
 import {
   freshSetup,
   type GameLink,
@@ -66,8 +67,10 @@ export interface OnlineStore {
   me: string | null;
   /** Set when the room's game doesn't replay on this build, so the game stopped short. */
   divergence: string | null;
-  /** A room code this tab tried that names no room, until it joins another. */
-  missing: RoomCode | null;
+  /** The room's game was made on another version of the engine: this client isn't connected to it, and shows none of it. */
+  outdated: boolean;
+  /** The room this tab was sent away from, and why, until it joins another: its code names no room, or its game was deleted. */
+  gone: { room: RoomCode; why: "missing" | "deleted" } | null;
 }
 
 /** Per device: the name a player gave themselves, for every room they join. */
@@ -90,7 +93,8 @@ export const useOnline = create<OnlineStore>(() => ({
   players: [],
   me: null,
   divergence: null,
-  missing: null,
+  outdated: false,
+  gone: null,
 }));
 
 /** What a tab chose in a room: the seats it held, or to spectate. */
@@ -200,6 +204,15 @@ function applyRemote(game: Game, command: Command): void {
 
 function receive(message: ServerMessage): void {
   switch (message.type) {
+    case "stamp":
+      // Compared before anything is said, so the players in the room never see this one come and go.
+      if (message.stamp === STAMP) {
+        hello(log ? log.commands.length : null, log?.epoch ?? null);
+      } else {
+        disconnect();
+        useOnline.setState({ outdated: true, connection: "offline" });
+      }
+      return;
     case "presence":
       useOnline.setState({ players: message.players, me: message.you });
       keepAttentionOf(message.players.map((p) => p.id));
@@ -272,12 +285,11 @@ useUi.subscribe((s, before) => {
 });
 
 function connect(): void {
-  const { room } = useOnline.getState();
-  if (!room || socket) return;
+  const { room, outdated } = useOnline.getState();
+  if (!room || outdated || socket) return;
   const ws = new WebSocket(roomSocketUrl(room));
   socket = ws;
   useOnline.setState({ connection: "connecting" });
-  ws.onopen = () => hello(log ? log.commands.length : null, log?.epoch ?? null);
   ws.onmessage = (event) => {
     if (socket !== ws || typeof event.data !== "string") return;
     receive(JSON.parse(event.data) as ServerMessage);
@@ -285,9 +297,11 @@ function connect(): void {
   ws.onclose = (event) => {
     if (socket !== ws) return;
     socket = null;
-    if (event.code === CLOSE_NO_ROOM) {
+    if (event.code === CLOSE_NO_ROOM || event.code === CLOSE_DELETED) {
       leaveOnline();
-      useOnline.setState({ missing: room });
+      useOnline.setState({
+        gone: { room, why: event.code === CLOSE_DELETED ? "deleted" : "missing" },
+      });
       return;
     }
     useOnline.setState({ connection: "offline", players: [] });
@@ -341,7 +355,8 @@ export function joinOnline(room: RoomCode): void {
     players: [],
     me: null,
     divergence: null,
-    missing: null,
+    outdated: false,
+    gone: null,
     connection: "connecting",
   });
   setGameLink(link);
@@ -352,7 +367,7 @@ export function joinOnline(room: RoomCode): void {
 /** Makes a room for a new game with these rogues, in seat order, and joins it, as anyone else would. */
 export async function hostOnline(rogues: readonly RogueId[]): Promise<RoomCode> {
   const game = new Game(freshSetup(rogues));
-  const room = await hostRoom({ ...toReplay(game), status: statusOf(game) });
+  const room = await hostRoom({ stamp: STAMP, ...toReplay(game), status: statusOf(game) });
   joinOnline(room);
   return room;
 }
@@ -370,6 +385,7 @@ export function leaveOnline(): void {
     players: [],
     me: null,
     divergence: null,
+    outdated: false,
     connection: "offline",
   });
   setGameLink(null);

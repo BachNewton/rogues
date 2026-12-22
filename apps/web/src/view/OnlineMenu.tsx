@@ -2,7 +2,7 @@
 import { getRogueDef, type RogueId, type RogueState } from "@rogues/engine";
 import type { Player, RoomSummary } from "@rogues/server/protocol";
 import type { Device } from "../ui/store.ts";
-import { Button, MenuItem } from "./kit.tsx";
+import { Button, MenuItem, Panel } from "./kit.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 
 function rogueName(defId: string): string {
@@ -56,26 +56,41 @@ export interface JoinListData {
   rooms: RoomSummary[] | null;
   updated: number | null;
   error: string | null;
+  /** This build's stamp: a game with another is out of date, and can't be played here. */
+  stamp: string;
   /** The time "5 min ago" counts back from. */
   now: number;
 }
 
-/** The games anyone can join. A pure view; its footer is `JoinListActions` and `joinListNote`. */
+/**
+ * The games there are: a press goes to one, and a long press asks to delete it.
+ * An out-of-date one is faded, with a badge that says so, and can't be gone to.
+ * A pure view; its footer is `JoinListActions` and `joinListNote`.
+ */
 export function JoinListView({
   list,
   onJoin,
+  onDelete,
 }: {
   list: JoinListData;
   onJoin?: (code: string) => void;
+  onDelete?: (room: RoomSummary) => void;
 }) {
-  const { rooms, error, now } = list;
+  const { rooms, error, stamp, now } = list;
   return (
     <div className="r-online-list" data-native-keys>
       {error && <span className="r-menu-empty r-report-warning">{error}</span>}
       {rooms === null && !error && <span className="r-menu-empty">Loading games…</span>}
       {rooms?.length === 0 && <span className="r-menu-empty">No games to join right now.</span>}
       {rooms?.map((room) => (
-        <MenuItem key={room.code} className="r-online-room" onPress={() => onJoin?.(room.code)}>
+        <MenuItem
+          key={room.code}
+          className="r-online-room"
+          disabled={room.stamp !== stamp}
+          detail={room.stamp !== stamp && <span className="r-online-outdated">Outdated</span>}
+          onPress={() => onJoin?.(room.code)}
+          onLongPress={() => onDelete?.(room)}
+        >
           <span>
             <span className="r-online-code">{room.code}</span> {team(room.rogues)}
           </span>
@@ -96,6 +111,40 @@ export function joinListNote({ rooms, updated }: JoinListData): string | null {
 /** Refresh: empties the list while it reloads, so a press always visibly does something. */
 export function JoinListActions({ onRefresh }: { onRefresh?: (() => void) | undefined }) {
   return <Button onPress={onRefresh}>Refresh</Button>;
+}
+
+/** Asks before deleting a game, over the list: it can't be undone, so it says who is in it. A pure view. */
+export function DeleteGameView({
+  room,
+  onDelete,
+  onClose,
+}: {
+  room: RoomSummary;
+  onDelete?: () => void;
+  onClose?: () => void;
+}) {
+  const title = `Delete ${room.code}?`;
+  return (
+    <Panel
+      role="dialog"
+      className="r-online-delete"
+      label={title}
+      title={title}
+      leave={{ label: "Close", onPress: onClose }}
+      actions={
+        <Button kind="primary" onPress={onDelete}>
+          Delete
+        </Button>
+      }
+      // Its keys are native, as the list's are; only Esc reaches the game, to close it.
+      data={{ "data-native-keys": "" }}
+    >
+      <div className="r-notice-lines">
+        <p>{whoIsIn(room)}</p>
+        <p>This can't be undone.</p>
+      </div>
+    </Panel>
+  );
 }
 
 /** Who plays which rogue in this room, as the Players and seats screen shows it. */

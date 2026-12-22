@@ -21,6 +21,7 @@ import {
   sheetOption,
 } from "../ui/menuModel.ts";
 import { runRogueAction } from "../ui/rogueActions.ts";
+import { leaveGame } from "../ui/rooms.ts";
 import { useSettings } from "../ui/settings.ts";
 import { type Cursor, useUi } from "../ui/store.ts";
 import {
@@ -146,9 +147,13 @@ function dispatchTeam(intent: Intent): void {
   }
 }
 
-/** The title screen: no game is on screen, so no intent reaches one. Back and Esc leave the team or the list of games. */
+/** The title screen: no game is on screen, so no intent reaches one. Back and Esc leave the team, the list of games, or the question whether to delete one. */
 function dispatchTitle(intent: Intent): void {
   const ui = useUi.getState();
+  if (ui.deleting && (intent.type === "back" || intent.type === "systemMenu")) {
+    ui.setDeleting(null);
+    return;
+  }
   if (ui.title !== "menu" && (intent.type === "back" || intent.type === "systemMenu")) {
     ui.setTitle("menu");
     return;
@@ -175,6 +180,12 @@ export function dispatch(intent: Intent): void {
 
   if (source === "none") {
     dispatchTitle(intent);
+    return;
+  }
+  // An out-of-date game shows only its notice, whose one action goes back to the title screen.
+  if (useOnline.getState().outdated) {
+    if (intent.type === "confirm" || intent.type === "back" || intent.type === "systemMenu")
+      leaveGame();
     return;
   }
   if (intent.type === "systemMenu") {

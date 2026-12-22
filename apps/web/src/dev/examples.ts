@@ -2584,6 +2584,27 @@ const TITLE: Example[] = [
     steps: [],
     screen: "join",
   },
+  {
+    name: "join-outdated",
+    about: "The list with games to join and two out-of-date ones, one with Tom still in it",
+    setup: quiet(),
+    steps: [],
+    screen: "outdated",
+  },
+  {
+    name: "delete",
+    about: "Asking before deleting a game, with Alex and Sarah in it",
+    setup: quiet(),
+    steps: [],
+    screen: "delete",
+  },
+  {
+    name: "deleted",
+    about: "Back on the title screen after the game was deleted",
+    setup: quiet(),
+    steps: [],
+    screen: "deleted",
+  },
 ];
 
 const CONTEXT_MENU: Example[] = [
@@ -2655,6 +2676,13 @@ const ROOM_NOTICE: Example[] = [
     setup: quiet(),
     steps: [],
     screen: "everything",
+  },
+  {
+    name: "outdated",
+    about: "A game started on an older version, opened by its address",
+    setup: quiet(),
+    steps: [],
+    screen: "outdated",
   },
 ];
 

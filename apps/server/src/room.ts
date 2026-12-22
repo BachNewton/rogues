@@ -17,6 +17,7 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Command, GameSetup, RogueId } from "@rogues/engine";
 import {
+  CLOSE_DELETED,
   CLOSE_NO_ROOM,
   type ClientMessage,
   type GameStatus,
@@ -38,6 +39,8 @@ const ATTENTION_MAX = 1000;
 /** The room's own record, stored as one row. */
 interface RoomMeta {
   code: RoomCode;
+  /** The stamp of the client that made it, passed on to every client that connects. */
+  stamp: string;
   setup: GameSetup;
   /** How many times the log has been rewritten (undo or back-out, new game). */
   epoch: number;
@@ -71,7 +74,14 @@ export class Room extends DurableObject<Env> {
   async create(code: RoomCode, game: HostRequest): Promise<void> {
     if (this.meta) throw new Error(`Room ${code} already exists`);
     const now = Date.now();
-    this.meta = { code, setup: game.setup, epoch: 0, status: game.status, created: now };
+    this.meta = {
+      code,
+      stamp: game.stamp,
+      setup: game.setup,
+      epoch: 0,
+      status: game.status,
+      created: now,
+    };
     this.saveMeta();
     for (const [n, command] of game.commands.entries()) {
       this.sql.exec(
@@ -82,7 +92,25 @@ export class Room extends DurableObject<Env> {
       );
     }
     this.length = game.commands.length;
-    await this.publish();
+    await this.env.LOBBY.getByName("lobby").add(this.summary(this.meta));
+  }
+
+  /**
+   * Deletes the game for good: everything stored, and every connection with it,
+   * told why. The Worker then takes it off the list. Deleting a room that
+   * doesn't exist does nothing.
+   */
+  async delete(): Promise<void> {
+    this.meta = null;
+    this.length = 0;
+    await this.ctx.storage.deleteAll();
+    for (const ws of this.sockets()) {
+      try {
+        ws.close(CLOSE_DELETED, "The game was deleted");
+      } catch {
+        // Closing already.
+      }
+    }
   }
 
   /** Opens a WebSocket to the room. The Worker has already checked it's an upgrade. */
@@ -103,6 +131,7 @@ export class Room extends DurableObject<Env> {
     };
     server.serializeAttachment(player);
     this.ctx.acceptWebSocket(server);
+    this.send(server, { type: "stamp", stamp: this.meta.stamp });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -248,20 +277,9 @@ export class Room extends DurableObject<Env> {
     return { type: "game", epoch: meta.epoch, setup: meta.setup, commands: this.commandsFrom(0) };
   }
 
-  /**
-   * A connection's attachment. One in another shape (a connection an older
-   * build of the room accepted) reads as a player still choosing, holding nothing.
-   */
+  /** Who a connection is: its attachment. */
   private player(ws: WebSocket): Player {
-    const kept = (ws.deserializeAttachment() ?? {}) as Partial<Player>;
-    const current = Array.isArray(kept.seats);
-    return {
-      id: String(kept.id ?? ""),
-      name: String(kept.name ?? ""),
-      seats: strings(kept.seats),
-      chosen: current && kept.chosen === true,
-      build: String(kept.build ?? ""),
-    };
+    return ws.deserializeAttachment() as Player;
   }
 
   /** The open connections, leaving out one that is closing. */
@@ -315,13 +333,17 @@ export class Room extends DurableObject<Env> {
 
   /** Tells the lobby how this room looks now. */
   private async publish(leaving?: WebSocket): Promise<void> {
-    const meta = this.meta;
-    if (!meta) return;
+    if (!this.meta) return;
+    await this.env.LOBBY.getByName("lobby").update(this.summary(this.meta, leaving));
+  }
+
+  private summary(meta: RoomMeta, leaving?: WebSocket): RoomSummary {
     const last = this.sql
       .exec<{ at: number | null }>("SELECT MAX(at) AS at FROM commands")
       .one().at;
-    const summary: RoomSummary = {
+    return {
       code: meta.code,
+      stamp: meta.stamp,
       rogues: meta.setup.rogues,
       round: meta.status.round,
       over: meta.status.over,
@@ -329,6 +351,5 @@ export class Room extends DurableObject<Env> {
       lastPlayed: last ?? meta.created,
       played: this.length > 0,
     };
-    await this.env.LOBBY.getByName("lobby").update(summary);
   }
 }

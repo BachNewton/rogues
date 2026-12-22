@@ -1452,6 +1452,16 @@ between them. The names are the people in
   always visibly does something.
   Picking a game goes to it. **Back** returns to the two choices.
 
+  A game made on another version of the rules engine can't be played (see
+  [tech-stack.md](tech-stack.md#online-play)): it stays in its place, faded,
+  with an **Outdated** badge at its right, and a press does nothing.
+
+  A **long press** on any game asks to delete it, in a dialog
+  over the list that says who is in it and that it can't be undone. **Delete**
+  removes it for good, for everyone; Close, Esc or a click outside leaves it.
+  Anyone may delete any game. The list then loads again, and says at its top if
+  the game couldn't be deleted.
+
 **The team picker** (`view/TeamPicker.tsx`) is a panel under the brand, with
 **Back** in its header and **Start**, its main button, at its bottom right. A game has one to four
 rogues, any of them, each at most once, so the picker has a tile per rogue, side
@@ -1482,7 +1492,10 @@ Going to a game puts its room code in the address, so a reload returns to it
 and the address is the invite; the browser's Back returns to the title screen.
 Nothing else remembers which game a browser was in, so there is no Resume: a
 game is found again by its address or in the list. An address whose room
-doesn't exist opens the title screen, which says so ("There is no game K7QM").
+doesn't exist opens the title screen, which says so ("There is no game K7QM"),
+and when a game is deleted, everyone in it lands there too ("The game K7QM was
+deleted"). An address whose game is out of date shows
+[its notice](#game-menu) in place of the game.
 A player who arrives in a room without seats there (having just made it, from the
 list, or by the address) starts on **Players and seats**, and closing it is how
 they go into the game. Playing alone is four presses from here with a team
@@ -1569,6 +1582,11 @@ reached", with **Reconnect** under it at the right; the game takes no input unti
 again), players are on different builds, or this build can't replay the room's
 game. How rooms work is in [tech-stack.md](tech-stack.md#online-play).
 
+An out-of-date game, opened by its address, shows the notice alone in the middle
+of the window, with nothing of the game behind it: "The game K7QM was started on
+an older version, so it can't be played any more". Its one action, **Title
+screen**, is its main button; Enter, Backspace and Esc do the same.
+
 ## Game over
 
 When the game ends, a panel in the centre says how it went
@@ -1615,7 +1633,9 @@ each view:
   details card, which the kit gives it.
 - **`MenuItem`**: a row of a list (the game menu, a room's, card's or rogue's
   menu, the seats, the list of games): its words at the left, and at the right
-  what it costs, its odds, who holds it, or its key.
+  what it costs, its odds, who holds it, or its key. One that can't be used now
+  stays where it is, dimmed, as a button does. One can have a second action on
+  a long press (deleting a game).
 - **`DetailsCard`**: more about a thing in the game, shown while it's hovered,
   focused from the keyboard or under the cursor, and gone when the pointer
   leaves, anything is pressed, a card is dragged or the map moves. It is the

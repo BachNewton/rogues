@@ -1,8 +1,9 @@
 import { createReadStream, existsSync, mkdirSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join, resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { unstable_startWorker } from "wrangler";
+import { changesStamp } from "./scripts/engineStamp.ts";
 import { buildInfo, ROOT } from "./scripts/git.ts";
 
 /**
@@ -79,10 +80,32 @@ function devServer(): Plugin {
   };
 }
 
+/**
+ * Dev only: keeps `__BUILD__` true while the dev server runs. A build works it
+ * out once; here an edit to the engine changes the engine's fingerprint, so the
+ * page reloads with the new one, and the games made before the edit are out of
+ * date from then on, as they are after a deploy.
+ */
+function devBuildInfo(): Plugin {
+  const file = resolve(import.meta.dirname, "src/build.ts").replaceAll("\\", "/");
+  return {
+    name: "rogues-dev-build-info",
+    apply: "serve",
+    transform(code, id) {
+      if (id.split("?")[0] !== file) return;
+      return { code: code.replace("= __BUILD__", `= ${JSON.stringify(buildInfo())}`), map: null };
+    },
+    hotUpdate({ file: changed, modules }) {
+      if (!changesStamp(changed)) return;
+      return [...modules, ...(this.environment.moduleGraph.getModulesByFile(file) ?? [])];
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), devReports(), devIsolation(), devServer()],
+  plugins: [react(), devReports(), devIsolation(), devServer(), devBuildInfo()],
   define: {
-    // The commit this build came from, carried by every bug report.
+    // The commit this build came from, carried by every bug report, and its engine, by every room.
     __BUILD__: JSON.stringify(buildInfo()),
   },
 });
