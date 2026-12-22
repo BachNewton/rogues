@@ -8,7 +8,6 @@ import {
   allNearest,
   enemyDef,
   getEnemy,
-  isHiddenFrom,
   log,
   neighbours,
   pickRandom,
@@ -38,9 +37,6 @@ export function enemyHealth(state: GameState, enemy: EnemyState): number {
 }
 
 function leavePlay(state: GameState, enemy: EnemyState): void {
-  for (const rogue of state.rogues) {
-    rogue.hiddenFrom = rogue.hiddenFrom.filter((uid) => uid !== enemy.uid);
-  }
   toDiscard(state, enemy.uid, { kind: "enemies", cell: enemy.location });
 }
 
@@ -86,9 +82,9 @@ export function* enemyAttack(state: GameState, enemy: EnemyState, rogue: RogueSt
   yield* dealDamage(state, rogue, def.damage, "enemy");
 }
 
-/** Rogues this enemy can see: not hidden from it. */
-export function seenBy(state: GameState, enemy: EnemyState): RogueState[] {
-  return activeRogues(state).filter((r) => r.location !== null && !isHiddenFrom(r, enemy));
+/** The rogues enemies can see: those on the map who aren't hidden. */
+export function visibleRogues(state: GameState): RogueState[] {
+  return activeRogues(state).filter((r) => r.location !== null && !r.hidden);
 }
 
 /** Takes an enemy on the map to another cell. */
@@ -110,7 +106,7 @@ export type MovePlan =
 /** The rule for an enemy's move. It only reads the state: `moveEnemy` makes the random picks. */
 export function planMove(state: GameState, enemy: EnemyState): MovePlan {
   const def = enemyDef(enemy);
-  const visible = seenBy(state, enemy);
+  const visible = visibleRogues(state);
   if (visible.some((r) => r.location === enemy.location)) return { kind: "stays", why: "attacks" };
   if (def.canMove && !def.canMove(state)) return { kind: "stays", why: "cantMove" };
   if (def.hunter?.(state)) {
@@ -144,7 +140,7 @@ export function* enemiesMoveAndAttack(state: GameState): Gen {
   for (const enemy of [...state.enemies]) moveEnemy(state, enemy);
   log(state, { type: "threatStep", step: "attack" });
   for (const enemy of [...state.enemies]) {
-    for (const rogue of seenBy(state, enemy)) {
+    for (const rogue of visibleRogues(state)) {
       if (rogue.location === enemy.location && rogue.status === "active") {
         yield* enemyAttack(state, enemy, rogue);
       }

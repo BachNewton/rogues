@@ -6,13 +6,24 @@
 import type { ReactNode } from "react";
 import { PEOPLE } from "../credits.ts";
 import type { TitleView as TitleScreen } from "../ui/store.ts";
-import { Mark, Wordmark } from "./Brand.tsx";
+import { Mark, Studio, Wordmark } from "./Brand.tsx";
 import { MenuItem, Panel } from "./kit.tsx";
 
 export const TITLE_ITEMS = [
   { id: "new", label: "New game" },
   { id: "join", label: "Join a game" },
 ] as const;
+
+/**
+ * How the screen is composed and where the studio is credited:
+ * - "a": centred, the studio's lockup in the middle of the credits at the foot;
+ * - "b": centred, the lockup set into the top of the gold frame as a nameplate,
+ *   the people into the bottom of it;
+ * - "c": the brand and the choices at the left with the mark large at the
+ *   right, the lockup in the bottom left corner and the people in the right.
+ */
+export type TitleDesign = "a" | "b" | "c";
+const DESIGN: TitleDesign = "c";
 
 export type TitleItemId = (typeof TITLE_ITEMS)[number]["id"];
 
@@ -28,6 +39,7 @@ export function TitleScreenView({
   games,
   onRun,
   onHover,
+  design = DESIGN,
 }: {
   view: TitleScreen;
   /** The choice the keyboard or gamepad cursor is on; null when hidden. */
@@ -40,9 +52,17 @@ export function TitleScreenView({
   games?: ReactNode;
   onRun?: (id: TitleItemId) => void;
   onHover?: (index: number) => void;
+  design?: TitleDesign;
 }) {
+  const [designer, engineer] = PEOPLE.map((person) => (
+    <span key={person.role} className="r-title-credit">
+      <span className="r-title-role">{person.role}</span>
+      <span className="r-title-who">{person.name}</span>
+    </span>
+  ));
+  const studio = <Studio className="r-title-studio" />;
   return (
-    <main className="r-title" data-view={view}>
+    <main className="r-title" data-view={view} data-design={design}>
       <div className="r-title-centre">
         <div className="r-title-brand">
           <Mark className="r-title-mark" />
@@ -78,14 +98,23 @@ export function TitleScreenView({
           games
         )}
       </div>
-      {/* Who made the game, as a colophon at the foot of the screen. */}
+      {/* Who made the game: the studio, the designer and the engineer. */}
       <footer className="r-title-credits">
-        {PEOPLE.map((person) => (
-          <span key={person.role} className="r-title-credit">
-            <span className="r-title-role">{person.role}</span>
-            <span className="r-title-who">{person.name}</span>
-          </span>
-        ))}
+        {design === "a" ? (
+          <>
+            {designer}
+            {studio}
+            {engineer}
+          </>
+        ) : (
+          <>
+            {studio}
+            <span className="r-title-people">
+              {designer}
+              {engineer}
+            </span>
+          </>
+        )}
       </footer>
     </main>
   );

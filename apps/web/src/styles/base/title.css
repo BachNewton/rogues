@@ -232,15 +232,24 @@
   font-size: 13px;
   line-height: 1.4;
 }
-/* Who made the game, as a colophon: each role in small capitals over the name, a rule between. */
+/* Who made the game: the studio's lockup, and the people, each role in small capitals over the name. */
 .r-title-credits {
   position: relative;
   flex: none;
   padding-top: 28px;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-  row-gap: 10px;
+  row-gap: 14px;
+}
+.r-title-studio {
+  flex: none;
+  display: block;
+  height: 32px;
+}
+.r-title-people {
+  display: flex;
 }
 .r-title-credit {
   padding: 0 22px;
@@ -250,7 +259,7 @@
   gap: 4px;
   text-align: center;
 }
-.r-title-credit + .r-title-credit {
+.r-title-people > .r-title-credit + .r-title-credit {
   border-left: 1px solid var(--r-brand-rule);
 }
 .r-title-role {
@@ -261,4 +270,99 @@
 }
 .r-title-who {
   font-size: 14px;
+}
+
+/* Design b: the lockup and the people are set into the gold frame, which breaks for them. */
+.r-title[data-design="b"] .r-title-credits {
+  position: static;
+  padding: 0;
+}
+.r-title[data-design="b"] .r-title-studio,
+.r-title[data-design="b"] .r-title-people {
+  position: absolute;
+  left: 50%;
+  translate: -50% 50%;
+  background: var(--r-bg);
+}
+.r-title[data-design="b"] .r-title-studio {
+  top: 36px;
+  translate: -50% -50%;
+  padding: 0 24px;
+}
+.r-title[data-design="b"] .r-title-people {
+  bottom: 36px;
+}
+.r-title[data-design="b"] {
+  padding-top: 64px;
+  padding-bottom: 64px;
+}
+.r-title[data-design="b"]::before {
+  inset: 36px 24px;
+}
+
+/* Design c: the credits along the foot, corner to corner. */
+.r-title[data-design="c"] .r-title-credits {
+  align-self: stretch;
+  padding: 28px max(24px, 7vw) 0;
+  justify-content: space-between;
+}
+.r-title[data-design="c"] .r-title-credit {
+  align-items: flex-start;
+  text-align: left;
+}
+.r-title[data-design="c"] .r-title-people > :last-child {
+  padding-right: 0;
+}
+/* Its first screen: the brand and the choices in a column at the left, the mark large at the right. */
+.r-title[data-design="c"][data-view="menu"] {
+  background-image:
+    radial-gradient(ellipse at 74% 46%, transparent 0 20%, var(--r-bg) 62%),
+    repeating-linear-gradient(54.5deg, var(--r-brand-line) 0 1.5px, transparent 1.5px 24.4px),
+    repeating-linear-gradient(-54.5deg, var(--r-brand-line) 0 1.5px, transparent 1.5px 24.4px);
+}
+.r-title[data-design="c"][data-view="menu"] > .r-title-centre {
+  position: static;
+  align-self: flex-start;
+  margin-left: max(24px, 7vw);
+  align-items: flex-start;
+  gap: 40px;
+}
+.r-title[data-design="c"][data-view="menu"] .r-title-brand {
+  align-items: flex-start;
+  text-align: left;
+  gap: 18px;
+}
+.r-title[data-design="c"][data-view="menu"] .r-title-mark {
+  position: absolute;
+  top: 46%;
+  left: 74%;
+  width: min(440px, 38vw, 62vh);
+  height: auto;
+  translate: -50% -50%;
+}
+.r-title[data-design="c"][data-view="menu"] .r-title-wordmark {
+  font-size: min(176px, 17vw);
+  /* The R stands off its box: take that back, so it lines up with the lines under it, as the choices do. */
+  margin-left: -7px;
+}
+.r-title[data-design="c"][data-view="menu"] .r-title-menu {
+  margin-left: -6px;
+}
+.r-title[data-design="c"][data-view="menu"] .r-title-line {
+  font-size: 19px;
+}
+
+/* Design a: a person at each side of the lockup, as wide as each other, so the lockup is in the middle. */
+.r-title[data-design="a"] .r-title-credit {
+  box-sizing: border-box;
+  width: 172px;
+}
+.r-title[data-design="a"] .r-title-credit:first-child {
+  border-right: 1px solid var(--r-brand-rule);
+}
+.r-title[data-design="a"] .r-title-credit:last-child {
+  border-left: 1px solid var(--r-brand-rule);
+}
+.r-title[data-design="a"] .r-title-studio {
+  margin: 0 32px;
 }

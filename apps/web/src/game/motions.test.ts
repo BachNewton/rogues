@@ -155,10 +155,47 @@ describe("pieces on the map", () => {
     game.choose("spider", "roll");
     attack();
     const p = planned(game, () => game.choose("spider", "roll"));
-    expect(kinds(p).flat()).toEqual(["dice", "leave"]);
+    expect(kinds(p).flat()).toEqual(["dice", "outcome", "leave"]);
     expect(only(p, "leave")).toEqual([{ kind: "leave", piece: anchor.enemy(enemy), fall: true }]);
     const leaving = kinds(p).findIndex((beat) => beat.includes("leave"));
     expect(p.holds).toContainEqual({ anchor: anchor.enemy(enemy), beat: leaving, at: "start" });
+  });
+
+  it("a roll's outcome comes as soon as the roll is on its bar", () => {
+    const game = recorded();
+    game.choose("spider", "pickLock:B1");
+    const p = planned(game, () => game.choose("spider", "roll"));
+    expect(kinds(p).slice(0, 2)).toEqual([["dice"], ["outcome"]]);
+    expect(p.beats[1]?.at).toBe(MOTION_MS.dice);
+    expect(p.holds).toContainEqual({ anchor: anchor.outcome, beat: 1, at: "start" });
+  });
+
+  it("a card that changes a roll lands, then the bar's filled part grows, then the outcome changes and what it did is told", () => {
+    const game = recorded();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "all-according-to-plan" });
+    game.debug({ op: "forceDice", values: [2, 2] });
+    game.choose("spider", "pickLock:B1");
+    game.choose("spider", "roll");
+    const uid = inHand(game, "spider", "all-according-to-plan");
+    const p = planned(game, () => playCard(game, "spider", uid));
+    expect(kinds(p)).toEqual([["card"], ["fill"], ["outcome"]]);
+    expect(p.beats[2]?.at).toBe((p.beats[1]?.at ?? 0) + MOTION_MS.fill);
+    expect(p.holds).toEqual(
+      expect.arrayContaining([
+        { anchor: anchor.rollBar, beat: 1, at: "start" },
+        { anchor: anchor.outcome, beat: 2, at: "start" },
+        { anchor: anchor.rollSaid, beat: 2, at: "end", blank: true },
+      ]),
+    );
+  });
+
+  it("a roll nobody changes has no motion of its own once it has landed", () => {
+    const game = recorded();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "all-according-to-plan" });
+    game.debug({ op: "forceDice", values: [2, 2] });
+    game.choose("spider", "pickLock:B1");
+    game.choose("spider", "roll");
+    expect(planned(game, () => game.choose("spider", "pass:spider")).beats).toEqual([]);
   });
 
   it("an enemy's attack lunges at the rogue, and the health changes when the blow lands", () => {

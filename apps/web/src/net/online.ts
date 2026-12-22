@@ -326,9 +326,10 @@ const link: GameLink = {
 
 /**
  * Plays in a room from now on, holding what this tab held there before (after
- * a reload), or `held`; with neither, nothing until the player chooses.
+ * a reload); otherwise nothing, until the player chooses.
  */
-export function joinOnline(room: RoomCode, held: Held | null = savedHeld(room)): void {
+export function joinOnline(room: RoomCode): void {
+  const held = savedHeld(room);
   disconnect();
   log = null;
   sentAttention = null;
@@ -348,11 +349,11 @@ export function joinOnline(room: RoomCode, held: Held | null = savedHeld(room)):
   connect();
 }
 
-/** Makes a room for a new game with these rogues, in seat order, and joins it, holding every one. */
+/** Makes a room for a new game with these rogues, in seat order, and joins it, as anyone else would. */
 export async function hostOnline(rogues: readonly RogueId[]): Promise<RoomCode> {
   const game = new Game(freshSetup(rogues));
   const room = await hostRoom({ ...toReplay(game), status: statusOf(game) });
-  joinOnline(room, { seats: game.state.rogues.map((r) => r.id), chosen: true });
+  joinOnline(room);
   return room;
 }
 

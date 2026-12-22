@@ -9,6 +9,7 @@ import { type ReactNode, useLayoutEffect, useState } from "react";
 import { rogueById, viewedRogue } from "../game/describe.ts";
 import type { LoadedReport } from "../ui/store.ts";
 import { BandView, bandData } from "../view/Band.tsx";
+import { Studio } from "../view/Brand.tsx";
 import { DebugPanelView } from "../view/DebugPanel.tsx";
 import { DetailsLayer, DetailsView, detailsData, detailsNote } from "../view/Details.tsx";
 import { detailsKey } from "../view/detailsKey.ts";
@@ -27,6 +28,7 @@ import {
 } from "../view/Objectives.tsx";
 import { RoomNoticeView } from "../view/OnlineBanner.tsx";
 import {
+  HOLD_ALL_HINT,
   JoinListActions,
   JoinListView,
   joinListNote,
@@ -121,7 +123,7 @@ const REPORT: LoadedReport = {
 };
 
 const GAME_MENU_SCREENS = ["menu", "players", "settings", "credits", "report"];
-const TITLE_SCREENS = ["menu", "team", "join"];
+const TITLE_SCREENS = ["menu", "team", "join", "studio"];
 const NOTICES = ["offline", "builds", "everything"];
 
 function screenProblem(example: Example, screens: string[]): string | null {
@@ -146,7 +148,7 @@ function gameMenu(scene: Scene, example: Example): ReactNode {
       connection: "online",
       name: "Sam",
       seats: online?.seats ?? [],
-      chosen: true,
+      chosen: !online?.choosing,
       me: "me",
       players: (online?.players ?? []).map(
         (p, i): Player => ({
@@ -159,7 +161,10 @@ function gameMenu(scene: Scene, example: Example): ReactNode {
       ),
     });
     return (
-      <SystemMenuView {...frame} actions={<PlayersActions players={players} />}>
+      <SystemMenuView
+        {...frame}
+        actions={<PlayersActions players={players} hint={HOLD_ALL_HINT[scene.ui.device]} />}
+      >
         <PlayersView players={players} copied={false} />
       </SystemMenuView>
     );
@@ -383,27 +388,33 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     about: "The title screen: its two choices, the team picker, the list of games",
     viewport: { width: 1280, height: 800 },
     problem: (_, example) => screenProblem(example, TITLE_SCREENS),
-    render: (scene, example) => (
-      <TitleScreenView
-        view={example.screen as "menu" | "team" | "join"}
-        focused={cursorAt(scene)}
-        notice={null}
-        team={
-          <TeamPickerView
-            rogues={allRogueDefs().map((r) => teamChoice(r.id))}
-            team={["spider", "lydia"]}
-            focused={cursorAt(scene)}
-            notice={null}
-          />
-        }
-        games={
-          <JoinPanelView note={joinListNote(JOIN_LIST)} actions={<JoinListActions />}>
-            <JoinListView list={JOIN_LIST} />
-          </JoinPanelView>
-        }
-        onRun={(_: TitleItemId) => {}}
-      />
-    ),
+    render: (scene, example) =>
+      example.screen === "studio" ? (
+        <main className="r-title r-isolate-studio">
+          <Studio />
+        </main>
+      ) : (
+        <TitleScreenView
+          view={example.screen as "menu" | "team" | "join"}
+          {...(example.design ? { design: example.design } : {})}
+          focused={cursorAt(scene)}
+          notice={null}
+          team={
+            <TeamPickerView
+              rogues={allRogueDefs().map((r) => teamChoice(r.id))}
+              team={["spider", "lydia"]}
+              focused={cursorAt(scene)}
+              notice={null}
+            />
+          }
+          games={
+            <JoinPanelView note={joinListNote(JOIN_LIST)} actions={<JoinListActions />}>
+              <JoinListView list={JOIN_LIST} />
+            </JoinPanelView>
+          }
+          onRun={(_: TitleItemId) => {}}
+        />
+      ),
   },
   ContextMenu: {
     about: "A room's menu or a card's: what it is, and what can be done with it now",

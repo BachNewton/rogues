@@ -842,6 +842,116 @@ describe("enemies and the threat phase", () => {
   });
 });
 
+describe("Spycraft and They Went That Way", () => {
+  const CARDS = ["spycraft", "they-went-that-way"];
+
+  function spawn(game: Game, defId: string, cell: string): number {
+    game.debug({ op: "spawnEnemy", defId, cell });
+    return game.state.enemies.at(-1)?.uid as number;
+  }
+
+  /** The rogue plays the card on an enemy, and its Will test rolls these dice. */
+  function outwit(game: Game, id: string, defId: string, enemy: number, dice = [6, 6]): void {
+    game.debug({ op: "giveCard", rogue: id, defId });
+    game.debug({ op: "setGear", rogue: id, value: 5 });
+    game.debug({ op: "forceDice", values: dice });
+    game.choose(id, `play:${inHand(game, id, defId)}`);
+    const answer = pending(game).options.find((o) => o.enemy === enemy);
+    if (!answer) throw new Error(`${defId} can't pick that enemy`);
+    game.choose(id, answer.id);
+    roll(game);
+  }
+
+  /** Falo and Spider with Varick and an Imperial Guard in their room, which has no locks. */
+  function withVarick(): { game: Game; varick: number; guard: number } {
+    const game = newGame({
+      rogues: ["falo", "spider"],
+      encounters: ["heightened-security", "heightened-security"],
+    });
+    for (const cell of ["B1", "B2"]) game.debug({ op: "setLocks", cell, locks: 0 });
+    return {
+      game,
+      varick: spawn(game, "varick", "B1"),
+      guard: spawn(game, "imperial-guard", "B1"),
+    };
+  }
+
+  it("Spycraft hides the rogue with no test to hide, and removes two locks", () => {
+    const game = newGame({ rogues: ["falo", "spider"] });
+    const guard = spawn(game, "imperial-guard", "B2"); // next to Falo's room
+    outwit(game, "falo", "spycraft", guard);
+    expect(rogue(game, "falo").hidden).toBe(true);
+    expect(rogue(game, "spider").hidden).toBe(false);
+    onlyAnswer(game); // Cell Block A, the one locked location in reach
+    expect(locks(game, "B1")).toBe(2);
+    expect(game.state.log.filter((e) => e.type === "testResolved")).toHaveLength(1);
+  });
+
+  it("They Went That Way discards an enemy that isn't Unique, and hides nobody", () => {
+    const { game, varick, guard } = withVarick();
+    outwit(game, "falo", "they-went-that-way", guard);
+    expect(game.state.enemies.map((e) => e.uid)).toEqual([varick]);
+    expect(rogue(game, "falo").hidden).toBe(false);
+  });
+
+  it("They Went That Way hides the rogue when the enemy is Unique, who stays", () => {
+    const { game, varick, guard } = withVarick();
+    outwit(game, "falo", "they-went-that-way", varick);
+    expect(game.state.enemies.map((e) => e.uid)).toEqual([varick, guard]);
+    expect(rogue(game, "falo").hidden).toBe(true);
+  });
+
+  describe.each(CARDS)("%s", (card) => {
+    it("hides nobody when its test fails", () => {
+      const { game, varick } = withVarick();
+      outwit(game, "falo", card, varick, [1, 1]);
+      expect(rogue(game, "falo").hidden).toBe(false);
+      expect(game.state.enemies).toHaveLength(2);
+    });
+
+    it("makes every enemy ignore the rogue, until the next round starts", () => {
+      const { game, varick } = withVarick();
+      const health = rogue(game, "falo").health;
+      outwit(game, "falo", card, varick);
+      endTurn(game);
+      endTurn(game);
+      const attacks = game.state.log.filter((e) => e.type === "enemyAttacked");
+      expect(attacks.map((e) => e.rogue)).toEqual(["spider", "spider"]);
+      expect(rogue(game, "falo").health).toBe(health);
+      expect(game.state.round).toBe(2);
+      expect(rogue(game, "falo").hidden).toBe(false);
+    });
+
+    it("frees the rogue from Varick's pin, and ends when they move", () => {
+      const { game, varick } = withVarick();
+      expect(optionIds(game, "falo")).not.toContain("move:B2");
+      outwit(game, "falo", card, varick);
+      expect(optionIds(game, "falo")).toContain("move:B2");
+      game.choose("falo", "move:B2");
+      expect(rogue(game, "falo").hidden).toBe(false);
+    });
+
+    it("ends when they attack, whichever enemy they attack", () => {
+      const { game, varick, guard } = withVarick();
+      outwit(game, "falo", card, varick);
+      game.debug({ op: "forceDice", values: [6, 6] });
+      game.choose("falo", `attack:${guard}`);
+      roll(game);
+      expect(rogue(game, "falo").hidden).toBe(false);
+    });
+
+    it("gives Zara her bonus against another enemy than the one she tested against", () => {
+      const game = newGame({ rogues: ["zara", "falo"] });
+      game.debug({ op: "setLocks", cell: "B1", locks: 0 });
+      const varick = spawn(game, "varick", "B2");
+      const guard = spawn(game, "imperial-guard", "B1");
+      outwit(game, "zara", card, varick);
+      game.choose("zara", `attack:${guard}`);
+      expect(pending(game).trigger).toMatchObject({ test: { bonusDamage: 1 } });
+    });
+  });
+});
+
 describe("Grasping Shadows", () => {
   // Spider draws Grasping Shadows in round 1's threat phase; the rest do no damage.
   const encounters = [

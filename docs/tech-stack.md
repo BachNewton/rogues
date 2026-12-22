@@ -223,7 +223,8 @@ front.
   started it, each boost added before or after the roll, a rogue's own ability).
   `testStatus(state, test)` (`preview.ts`) turns that into what a UI shows: the
   terms added to the dice (each stat, each boost, the round bonus), their sum,
-  the total, the odds before the roll and the outcome after it. The client
+  the total, the odds before the roll and the outcome after it. `rollBand` says
+  where a roll falls among all 36, in line with `successChance`. The client
   shows these numbers; it never adds them up itself.
 - **What an option would do to a roll.** `optionPreviews(game)`
   (`optionPreview.ts`) answers, for any option of the pending prompt, what
@@ -343,11 +344,9 @@ front.
   incoming damage would leave, where a drawn enemy appears, an enemy standing
   over the acting rogue. `enemyNote` says what an enemy does in the threat
   phase. They are worded in the engine, as card states are.
-- **Who sees whom.** Plain facts per rogue and per enemy (`sight.ts`), for a
-  card or a token to show. `hidingOf(state, rogue)` gives the enemies in the
-  rogue's room they are hidden from, and whether that is all of them.
-  `enemySight(state, enemy)` gives the rogues it can see, in its room and in
-  connected ones. `enemyMove(state, enemy)` says whether it moves when enemies
+- **Who sees whom.** Plain facts per enemy (`sight.ts`), for a card or a token
+  to show. `enemySight(state, enemy)` gives the rogues it can see, in its room
+  and in connected ones: those who aren't hidden. `enemyMove(state, enemy)` says whether it moves when enemies
   next do, as things stand, why, toward which rogues, and to which room: `to`
   is null when that will be picked at random, and `rooms` then lists where it
   might go. `enemyKeywords(state, enemy)` spells out the keywords it has now.
@@ -610,7 +609,7 @@ as it was.
   moments they divide into and picks the ones worth showing as steps: not a room
   that only turned over, a hand that was kept, or a test whose tester's turn
   goes on, since its result stays beside the turn. The game store then shows
-  those steps one at a time, some passing on a timer and some held until this
+  those steps one at a time, a roll's dice always first, some passing on a timer and some held until this
   player acknowledges them (`game/store.ts`). A moment passed over never enters
   the queue, so it costs no time and no press. The store's `state` is what the
   screen shows, which can be behind `game`, the game as it stands. Acknowledging
@@ -651,8 +650,8 @@ as it was.
   on a tablet and a laptop holds their rogues on both, and the game takes
   whichever acts first. A player who means to leave a rogue to a friend lets go
   of it themselves. A rogue nobody holds has nobody to act for them, and their
-  step in the round strip says so. Making a game seats its maker as every rogue. Anyone
-  else starts with none, and others see them as choosing a seat until they
+  step in the round strip says so. Everyone starts with none, a game's maker
+  included, and others see them as choosing a seat until they
   take one or choose to watch (`chosen` in the protocol).
 - **A tab keeps its seats.** A tab remembers what it held in each room for its
   own session (sessionStorage, by room code) and holds it again on connecting,

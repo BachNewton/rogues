@@ -87,7 +87,7 @@ export const ROGUES: RogueDef[] = (
       stats: { might: 2, dexterity: 2, agility: 3, will: 1 },
       health: 7,
       ability: "When you attack while hidden, you deal +1 damage.",
-      attackBonusDamage: ({ hidden }) => (hidden ? 1 : 0),
+      attackBonusDamage: ({ rogue }) => (rogue.hidden ? 1 : 0),
     },
     {
       id: "falo",

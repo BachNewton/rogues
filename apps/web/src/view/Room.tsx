@@ -13,7 +13,6 @@ import {
   type GameState,
   getCardDef,
   getRogueDef,
-  hidingOf,
   injuriesOf,
   locationText,
   type Option,
@@ -73,8 +72,6 @@ export interface RoomPiece {
   attacks: boolean;
   /** The sides an enemy leaves by when enemies next move, one per room it may go to; null when it stays. */
   moves: Side[] | null;
-  /** The rogues in its room an enemy is fooled into ignoring (Spycraft), though they aren't hidden. */
-  ignores: { defId: string; name: string }[];
 }
 
 /** What an enemy's card shows beyond its printed face: its card, and its health now. */
@@ -221,11 +218,10 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         })),
         attacks: false,
         moves: null,
-        ignores: [],
       };
     }),
     ...(rogues.length + enemies.length > FULL_ROW
-      ? stackEnemies(state, enemies, targets.enemies, attack?.enemy ?? null)
+      ? stackEnemies(enemies, targets.enemies, attack?.enemy ?? null)
       : enemies.map((enemy) => ({ enemy, count: 1 }))
     ).map(({ enemy: e, count }): RoomPiece => {
       const answer = targets.enemies.get(e.uid) ?? null;
@@ -261,12 +257,6 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         injuries: [],
         attacks: enemySight(state, e.uid).here.length > 0,
         moves: move.moves ? [...new Set(move.rooms.map((to) => sideToward(cell, to)))] : null,
-        ignores: rogues
-          .filter((r) => !r.hidden && hidingOf(state, r.id).from.includes(e.uid))
-          .map((r) => {
-            const rd = getRogueDef(r.defId);
-            return { defId: rd.id, name: rd.name };
-          }),
       };
     }),
   ];
@@ -334,13 +324,11 @@ const FULL_ROW = 7;
 
 /**
  * When a room's pieces don't all fit in its row, identical enemies share one
- * token, with a count: same card, same damage, and the same rogues seen and
- * same move to come, which its details card says. An enemy a pending choice picks
- * keeps its own token, so clicking it picks that one, and so does the enemy
- * attacking, so it is plain which one it is.
+ * token, with a count: same card and same damage. An enemy a pending choice
+ * picks keeps its own token, so clicking it picks that one, and so does the
+ * enemy attacking, so it is plain which one it is.
  */
 function stackEnemies(
-  state: GameState,
   enemies: EnemyState[],
   targets: Map<number, Option>,
   attacking: number | null,
@@ -348,9 +336,7 @@ function stackEnemies(
   const stacks = new Map<string, { enemy: EnemyState; count: number }>();
   for (const e of enemies) {
     const apart = targets.has(e.uid) || e.uid === attacking;
-    const key = apart
-      ? `uid:${e.uid}`
-      : `${e.defId}:${e.damage}:${JSON.stringify([enemySight(state, e.uid), enemyMove(state, e.uid)])}`;
+    const key = apart ? `uid:${e.uid}` : `${e.defId}:${e.damage}`;
     const stack = stacks.get(key);
     if (stack) stack.count += 1;
     else stacks.set(key, { enemy: e, count: 1 });

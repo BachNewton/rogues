@@ -8,6 +8,7 @@ import { canView, viewedRogue } from "../game/describe.ts";
 import { generalOptions } from "../game/options.ts";
 import { PLAYBACK_GUARD_MS } from "../game/steps.ts";
 import { sincePlayback, useGame } from "../game/store.ts";
+import { holdSeats, useOnline } from "../net/online.ts";
 import { focusCamera, panCamera, zoomCamera } from "../ui/camera.ts";
 import { freeArea } from "../ui/freeArea.ts";
 import {
@@ -33,6 +34,7 @@ import {
 import { startTeam, teamChoices, toggleTeamRogue } from "../ui/team.ts";
 import { activateCard, answerOption } from "../view/cardActions.ts";
 import { areaCentre, cellCenter, cellInDirection } from "../view/geometry.ts";
+import { unclaimed } from "../view/OnlineMenu.tsx";
 import { rogueMenuActions, rogueMenuData } from "../view/RogueMenu.tsx";
 import { viewerOf } from "../view/scene.ts";
 import { runTitleItem, TITLE_ITEMS } from "../view/Title.tsx";
@@ -85,6 +87,14 @@ function dispatchSystem(intent: Intent): void {
       useSettings.getState().stepGameSpeed(intent.dir === "left" ? -1 : 1);
     }
     useUi.setState({ cursorVisible: true });
+    return;
+  }
+  // The seats of a game nobody has taken one in yet: confirm takes them all. A held key was meant for Start.
+  if (ui.system === "players") {
+    const online = useOnline.getState();
+    if (intent.type !== "confirm" || intent.held) return;
+    if (online.connection === "online" && unclaimed(online))
+      holdSeats(useGame.getState().state.rogues.map((r) => r.id));
     return;
   }
   if (ui.system !== "menu") return;

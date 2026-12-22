@@ -143,18 +143,6 @@ export function isOver(state: GameState): boolean {
   return activeRogues(state).length === 0;
 }
 
-/** Whether an enemy ignores this rogue. */
-export function isHiddenFrom(rogue: RogueState, enemy: EnemyState): boolean {
-  return rogue.hidden || rogue.hiddenFrom.includes(enemy.uid);
-}
-
-/** Hidden in general, or from every enemy at the rogue's location (for "unless you are hidden"). */
-export function isHiddenHere(state: GameState, rogue: RogueState): boolean {
-  if (rogue.hidden) return true;
-  const here = rogue.location ? enemiesAt(state, rogue.location) : [];
-  return here.length > 0 && here.every((e) => rogue.hiddenFrom.includes(e.uid));
-}
-
 // ── Enemies ───────────────────────────────────────────────────────────────────
 
 export function enemiesAt(state: GameState, cell: CellId): EnemyState[] {

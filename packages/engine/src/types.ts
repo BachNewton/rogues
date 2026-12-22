@@ -90,8 +90,6 @@ export interface RogueState {
   /** Items and injuries in front of this rogue. */
   inPlay: InPlayCard[];
   hidden: boolean;
-  /** Enemies this rogue is hidden from individually (Spycraft, They Went That Way). */
-  hiddenFrom: Uid[];
   /** Where they stand in this round's turns. `turnState` (`preview.ts`) is what a UI reads. */
   turn: RogueTurn;
   actionsLeft: number;
@@ -343,7 +341,7 @@ export type GameEvent =
   /** A location lost one of its abilities for good (Trapped Hallway): `ability` as in `LocationState.disabled`. */
   | { type: "abilityLost"; cell: CellId; ability: string }
   | { type: "locks"; cell: CellId; change: number }
-  | { type: "hidden"; rogue: RogueId; enemy?: Uid }
+  | { type: "hidden"; rogue: RogueId }
   | { type: "unhidden"; rogue: RogueId }
   /**
    * The bonus every test gets this round changed, to `bonus`: raised by

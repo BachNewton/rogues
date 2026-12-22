@@ -71,15 +71,18 @@ export interface Reading {
 
 /**
  * The rogues the game is on that this player doesn't hold, in seat order: the
- * ones the prompt asks, or the rogue whose turn it is while the rules play a
- * step of their own. None during the opening hands, which everyone settles at
+ * ones the prompt asks, or while the rules play a step of their own, the rogue
+ * whose roll or whose turn it is. None during the opening hands, which everyone settles at
  * once.
  */
 export function tableRogues(scene: Scene): RogueId[] {
   const { state, seats } = scene;
   const prompt = state.pending;
   if (prompt?.kind === "mulligan") return [];
-  const on = prompt ? prompt.players : state.activeRogue ? [state.activeRogue] : [];
+  // Dice being watched are the tester's, whoever's turn it is.
+  const rolled = scene.step?.events.find((e) => e.type === "rolled");
+  const acting = rolled?.type === "rolled" ? rolled.test.rogue : state.activeRogue;
+  const on = prompt ? prompt.players : acting ? [acting] : [];
   return state.rogues
     .filter((r) => on.includes(r.id) && !seats.includes(r.id) && r.status === "active")
     .map((r) => r.id);

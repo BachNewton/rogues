@@ -73,7 +73,7 @@ export interface GameStore {
    * clear it.
    */
   lastResult: LastResult | null;
-  /** Puts away the last test's result (its Done): the "now" box goes back to the turn, and the log keeps it. */
+  /** Puts away the last test's result (its Done): the "now" box goes back to the turn, and the log keeps it. While the motion that leads to it plays, a press only settles that, as on a step that holds. */
   dismissResult(): void;
   /** Moves on from the step on screen to the next: what its timer does. */
   advance(): void;
@@ -342,6 +342,11 @@ export const useGame = create<GameStore>((set, get) => {
     },
     dismissResult() {
       if (!get().lastResult) return;
+      if (Date.now() < motionUntil) {
+        motionUntil = 0;
+        settleMotion();
+        return;
+      }
       const head = queue[0];
       if (head) head.lastResult = null;
       set({ lastResult: null });

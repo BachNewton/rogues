@@ -10,12 +10,10 @@
  *
  * An enemy: its card's icon on a square, a unique one's edged gold; its
  * health likewise, never red, as its full health can be low; a red sword
- * badge at the top right when it will attack, a badge at the top left when it
+ * badge at the top right when it will attack, and a badge at the top left when it
  * will move, with an arrow pointing the way it goes (footprints when the room
- * it goes to will be picked at random), and a struck-through
- * chip in a rogue's colour inside its bottom-left corner for a rogue it is
- * fooled into ignoring. Every mark stays inside or on the token's own outline,
- * so neighbours never cover each other.
+ * it goes to will be picked at random). Every mark stays inside or on the
+ * token's own outline, so neighbours never cover each other.
  *
  * A pure view of a `RoomPiece` (`Room.tsx`).
  */
@@ -116,15 +114,6 @@ export function Piece({
               <span className="r-token-initial">{p.name[0]}</span>
             </>
           )}
-          {p.ignores.map((r, i) => (
-            <span
-              key={r.defId}
-              className="r-piece-ignores"
-              style={{ ...ownColour(r.defId), "--i": i } as React.CSSProperties}
-            >
-              {r.name[0]}
-            </span>
-          ))}
         </span>
         <Plate
           health={p.health}

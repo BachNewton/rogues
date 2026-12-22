@@ -146,7 +146,6 @@ export function createState(setup: GameSetup): GameState {
       removed: [],
       inPlay: [],
       hidden: false,
-      hiddenFrom: [],
       turn: "waiting",
       actionsLeft: 0,
       movedThisTurn: false,

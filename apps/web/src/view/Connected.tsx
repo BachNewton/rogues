@@ -31,6 +31,7 @@ import { type Area, CELL_W, cellPos, toScreen } from "./geometry.ts";
 import { ContextMenuView, contextMenuData } from "./Menus.tsx";
 import { RoomNoticeView } from "./OnlineBanner.tsx";
 import {
+  HOLD_ALL_HINT,
   JoinListActions,
   JoinListView,
   joinListNote,
@@ -93,6 +94,7 @@ function PlayersScreen({ frame }: { frame: SystemMenuFrame }) {
   const chosen = useOnline((s) => s.chosen);
   const players = useOnline((s) => s.players);
   const me = useOnline((s) => s.me);
+  const device = useUi((s) => s.device);
   const [copied, setCopied] = useState(false);
   // The room hears a new name when the field is left, or the screen is.
   useEffect(() => announceName, []);
@@ -104,6 +106,7 @@ function PlayersScreen({ frame }: { frame: SystemMenuFrame }) {
         data.connection === "online" ? (
           <PlayersActions
             players={data}
+            hint={HOLD_ALL_HINT[device]}
             onSpectate={() => holdSeats([])}
             onHoldAll={() => holdSeats(rogues.map((r) => r.id))}
           />

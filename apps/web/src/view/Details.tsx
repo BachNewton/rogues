@@ -10,11 +10,10 @@
  * and what is fixed (stats, ability, rules, Defense, Awareness and Damage). A
  * thing that is no card (an objective, a partner's pile, a
  * button that is only an icon) has a small one. A card also says what follows from the game as
- * it stands and no mark shows: whom a rogue is hidden from when only some
- * enemies there can't see them, whom an enemy sees and what it does next. Those
- * are the engine's answers (`hidingOf`, `enemySight`, `enemyMove`). `DetailsView` draws only its props, which
- * `detailsData` derives from a scene; `DetailsLayer` reads no store either, only
- * the page, so the isolation route can draw it beside a view.
+ * it stands and no mark shows: whom an enemy sees and what it does next. Those
+ * are the engine's answers (`enemySight`, `enemyMove`). `DetailsView` draws only
+ * its props, which `detailsData` derives from a scene; `DetailsLayer` reads no
+ * store either, only the page, so the isolation route can draw it beside a view.
  */
 import {
   enemyKeywords,
@@ -23,10 +22,8 @@ import {
   type GameState,
   getCardDef,
   getRogueDef,
-  hidingOf,
   injuriesOf,
   type Keyword,
-  type RogueId,
   type Uid,
 } from "@rogues/engine";
 import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
@@ -55,8 +52,6 @@ export interface RogueCardData extends RogueDetails {
   /** Who plays them, in words, when that tells rogues apart: "you and Sam". */
   playedBy: string | null;
   hidden: boolean;
-  /** The enemies in their room they are hidden from, in words, when others there see them; null otherwise. */
-  hiddenFrom: string | null;
   /** Their items in play: what each is, its uses left and whether it's exhausted. */
   items: {
     uid: Uid;
@@ -91,25 +86,6 @@ export type DetailsData =
   | { kind: "pile"; who: RogueBadge; what: string; count: number }
   | { kind: "button"; name: string; hint: string | null };
 
-/** The enemies in a rogue's room they are hidden from, when others there see them: "Varick and 1 of 2 Imperial Guards". */
-function hiddenFrom(state: GameState, id: RogueId): string | null {
-  const { from, all } = hidingOf(state, id);
-  if (all || from.length === 0) return null;
-  const cell = state.rogues.find((r) => r.id === id)?.location;
-  const here = state.enemies.filter((e) => e.location === cell);
-  const names = [...new Set(here.filter((e) => from.includes(e.uid)).map((e) => e.defId))].map(
-    (defId) => {
-      // "Varick, the Prison Warden" is Varick in a list of names.
-      const name = getCardDef(defId).name.split(",")[0] ?? "";
-      const same = here.filter((e) => e.defId === defId);
-      const unseen = same.filter((e) => from.includes(e.uid)).length;
-      if (same.length === 1) return name;
-      return unseen === same.length ? `${unseen} ${name}s` : `${unseen} of ${same.length} ${name}s`;
-    },
-  );
-  return listed(names);
-}
-
 /** An enemy's facts, while it's in play. */
 function enemyFacts(state: GameState, uid: Uid): EnemyFacts | null {
   if (!state.enemies.some((e) => e.uid === uid)) return null;
@@ -139,7 +115,6 @@ function rogueCard(scene: Scene, id: string): DetailsData | null {
       turn: turnWords(m),
       playedBy: players.length > 0 ? listed(players) : null,
       hidden: r.status === "active" && r.hidden,
-      hiddenFrom: hiddenFrom(state, r.id),
       items: r.inPlay
         .filter((c) => !injuries.has(c.uid))
         .map((c) => {
@@ -262,10 +237,10 @@ export function RogueCardView({ rogue }: { rogue: RogueCardData }) {
             Played by {rogue.playedBy}
           </span>
         )}
-        {(rogue.hidden || rogue.hiddenFrom) && (
+        {rogue.hidden && (
           <span className="r-details-line">
             <Glyph name="hidden" />
-            {rogue.hiddenFrom ? `Hidden from ${rogue.hiddenFrom}` : "Hidden"}
+            Hidden
           </span>
         )}
       </RogueDetailsView>

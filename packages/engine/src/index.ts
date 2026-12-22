@@ -45,6 +45,7 @@ export {
   injuriesOf,
   nextRogue,
   resolvedTestTerms,
+  rollBand,
   successChance,
   type TestStatus,
   type TestTerm,
@@ -73,8 +74,6 @@ export {
   enemyKeywords,
   enemyMove,
   enemySight,
-  type Hiding,
-  hidingOf,
   type Keyword,
 } from "./sight.ts";
 export type * from "./types.ts";

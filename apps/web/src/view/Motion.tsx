@@ -18,7 +18,7 @@
  */
 import { useLayoutEffect } from "react";
 import cardBackUrl from "../assets/branding/card-back.svg";
-import { MOTION_MS, type Motion, type Plan, planMs } from "../game/motions.ts";
+import { anchor, MOTION_MS, type Motion, type Plan, planMs } from "../game/motions.ts";
 import { onSettleMotion, type Transition, useGame } from "../game/store.ts";
 import { cameraNow } from "../ui/camera.ts";
 import { scaled } from "../ui/settings.ts";
@@ -675,6 +675,79 @@ function playShuffle(m: Extract<Motion, { kind: "shuffle" }>, p: Played): void {
   );
 }
 
+/** How long the dice take to land, the second a little after the first; then the pin travels until their beat ends. */
+const DICE_LAND = 500;
+const DICE_APART = 120;
+
+/** A roll's dice landing one after the other; then their values and the total show, as the pin travels from the bar's worst end to the roll's place. */
+function playDice(p: Played): void {
+  p.after.get(anchor.die)?.forEach(({ el }, i) => {
+    animate(
+      el,
+      [
+        { opacity: 0, transform: "translateY(-18px) rotate(-160deg) scale(1.3)" },
+        { opacity: 1, transform: "none" },
+      ],
+      {
+        duration: scaled(DICE_LAND - DICE_APART),
+        delay: scaled(i * DICE_APART),
+        easing: "cubic-bezier(0.3, 1.4, 0.5, 1)",
+        fill: "backwards",
+      },
+    );
+  });
+  for (const { el } of p.after.get(anchor.rollFigure) ?? []) {
+    animate(el, [{ opacity: 0 }, { opacity: 1 }], {
+      duration: scaled(150),
+      delay: scaled(DICE_LAND),
+      fill: "backwards",
+    });
+  }
+  const pin = firstOf(p.after, anchor.rollPin);
+  const bar = firstOf(p.after, anchor.rollBar);
+  if (!pin || !bar) return;
+  const worst = bar.box.x + bar.box.w - (pin.box.x + pin.box.w / 2);
+  animate(
+    pin.el,
+    [
+      { opacity: 0, transform: `translateX(${worst}px)` },
+      { opacity: 1, offset: 0.15 },
+      { opacity: 1, transform: "translateX(0)" },
+    ],
+    {
+      duration: scaled(MOTION_MS.dice - DICE_LAND),
+      delay: scaled(DICE_LAND),
+      easing: "cubic-bezier(0.2, 0.8, 0.3, 1)",
+      fill: "backwards",
+    },
+  );
+}
+
+/** The filled part of a roll's bar growing, with the pin where it is, from the rolls that succeeded to those a card just made succeed. */
+function playFill(p: Played): void {
+  const was = firstOf(p.before.seen, anchor.rollFill);
+  const is = firstOf(p.after, anchor.rollFill);
+  if (!was || !is || is.box.w === 0) return;
+  animate(is.el, [{ transform: `scaleX(${was.box.w / is.box.w})` }, { transform: "none" }], {
+    duration: scaled(MOTION_MS.fill),
+    easing: "ease-in-out",
+  });
+}
+
+/** A roll's outcome appearing. */
+function playOutcome(p: Played): void {
+  for (const { el } of p.after.get(anchor.outcome) ?? []) {
+    animate(
+      el,
+      [
+        { opacity: 0, transform: "scale(1.25)" },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: scaled(MOTION_MS.outcome), easing: "ease-out" },
+    );
+  }
+}
+
 function playMotion(m: Motion, p: Played): void {
   switch (m.kind) {
     case "card":
@@ -702,6 +775,13 @@ function playMotion(m: Motion, p: Played): void {
       playShuffle(m, p);
       return;
     case "dice":
+      playDice(p);
+      return;
+    case "fill":
+      playFill(p);
+      return;
+    case "outcome":
+      playOutcome(p);
       return;
   }
 }
@@ -760,7 +840,8 @@ function play(transition: Transition): void {
   for (const hold of plan.holds) {
     // Wherever it shows: Lydia's gear on her frame and on her side of the table alike.
     const now = p.after.get(hold.anchor) ?? [];
-    const copies = (was.seen.get(hold.anchor) ?? []).flatMap((at, i) => {
+    const old = hold.blank ? [] : (was.seen.get(hold.anchor) ?? []);
+    const copies = old.flatMap((at, i) => {
       const copy = at.look ? place(at.look, at.box) : null;
       if (!copy) return [];
       // It goes with what holds it, as that slides: the gear on a plate re-centred in the row.

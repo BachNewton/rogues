@@ -14,7 +14,7 @@
  * the state underneath is already the new one, and the "now" box and the log
  * say the same in words.
  */
-import type { CellId, GameEvent, GameState, RogueId, Uid, Zone } from "@rogues/engine";
+import type { CellId, GameEvent, GameState, RogueId, SkillTest, Uid, Zone } from "@rogues/engine";
 
 /** The anchors views put on what they show (`data-motion`), so a motion finds a thing by what it is. */
 export const anchor = {
@@ -34,6 +34,19 @@ export const anchor = {
   attachment: (uid: Uid) => `attach:${uid}`,
   /** The "now" box's stage. */
   stage: "stage",
+  /** A roll in the "now" box: each of its dice, */
+  die: "roll:die",
+  /** its sum, and in it what only the dice decide (their values, the total), */
+  rollSum: "roll:sum",
+  rollFigure: "roll:figure",
+  /** its bar, the filled part of that, and the pin at the roll's place on it, */
+  rollBar: "roll:bar",
+  rollFill: "roll:fill",
+  rollPin: "roll:pin",
+  /** its outcome, */
+  outcome: "roll:outcome",
+  /** and what is said of it: what it did, why it matters, how to answer it. */
+  rollSaid: "roll:said",
   /** The round strip's count of the enemies on the map. */
   enemies: "enemies",
 } as const;
@@ -64,8 +77,12 @@ export const MOTION_MS = {
   strike: 450,
   /** A blow landing: the token flinches, and the amount rises off it (and stays twice as long). */
   hit: 750,
-  /** The dice landing in the "now" box and its bar filling to the total (`now.css`). */
+  /** The dice landing in the "now" box, then the pin travelling to the roll's place on the bar. */
   dice: 1100,
+  /** The filled part of the bar growing, when a card changes a roll already made. */
+  fill: 600,
+  /** A roll's outcome appearing. */
+  outcome: 400,
   /** A deck shaken as it's shuffled. */
   shuffle: 600,
 } as const;
@@ -73,7 +90,8 @@ export const MOTION_MS = {
 /**
  * The rest between one beat and the next, as designed, so a sequence reads as
  * separate things happening: the rogue arrives, then the room turns, then the
- * guard comes. None after a lunge: the blow lands as it reaches the rogue.
+ * guard comes. None after a lunge: the blow lands as it reaches the rogue. None
+ * before a roll's outcome: it comes as the bar settles it.
  */
 export const REST_MS = 180;
 
@@ -107,8 +125,12 @@ export type Motion =
   | { kind: "strike"; piece: string; target: string; held: boolean }
   /** A blow landing on a piece, with the amount it did. */
   | { kind: "hit"; piece: string; amount: number }
-  /** The dice of a roll landing in the "now" box: what comes after waits for them. */
+  /** The dice of a roll landing in the "now" box, and the roll on its bar: what comes after waits for them. */
   | { kind: "dice" }
+  /** The filled part of the bar growing, for a roll already made that a card just changed. */
+  | { kind: "fill" }
+  /** The outcome of a roll appearing, once its bar has settled it. */
+  | { kind: "outcome" }
   /** A deck shaken as it's shuffled. */
   | { kind: "shuffle"; pile: string };
 
@@ -124,12 +146,14 @@ export interface Beat {
  * Something shown that keeps how it looked on the screen before, until a beat
  * starts or ends: a pile's count until the card going to it lands, a rogue's
  * health until the blow lands, an enemy until the dice that defeated it land.
- * Something that wasn't shown before stays out of sight until then.
+ * Something that wasn't shown before stays out of sight until then, and so does
+ * something `blank`, whose old look would say what is no longer so.
  */
 export interface Hold {
   anchor: string;
   beat: number;
   at: "start" | "end";
+  blank?: true;
 }
 
 export interface Plan {
@@ -166,6 +190,20 @@ function pileOf(zone: Zone): string | null {
   if (zone.kind === "deck") return anchor.deck(zone.rogue);
   if (zone.kind === "discard") return anchor.discard(zone.rogue);
   return null;
+}
+
+/**
+ * Whether these events changed the total of a roll made before them: a card
+ * among what the test has had since its dice landed was played in them.
+ */
+function changesRoll(events: readonly GameEvent[], after: GameState, test: SkillTest): boolean {
+  const rolled = after.log.find((e) => e.type === "rolled" && e.test.id === test.id);
+  if (rolled?.type !== "rolled" || events.includes(rolled)) return false;
+  return test.boosts
+    .slice(rolled.test.boosts.length)
+    .some(
+      (b) => b.card !== null && events.some((e) => e.type === "cardMoved" && e.card === b.card),
+    );
 }
 
 /** The total length of a plan, as designed. */
@@ -213,6 +251,16 @@ export function plan(events: readonly GameEvent[], after: GameState): Plan {
   };
   /** The last beat so far: a number that changes with no motion of its own changes when it lands. */
   const last = () => beats.length - 1;
+  /** A card changed a roll already made: the bar's filled part grows once the card has landed, then the outcome comes, then what is said of it. */
+  const reroll = (test: SkillTest) => {
+    if (!changesRoll(events, after, test)) return;
+    const fill = add({ kind: "fill" }, "fill");
+    hold(anchor.rollSum, fill, "start");
+    hold(anchor.rollBar, fill, "start");
+    const outcome = add({ kind: "outcome" }, "outcome");
+    hold(anchor.outcome, outcome, "start");
+    holds.push({ anchor: anchor.rollSaid, beat: outcome, at: "end", blank: true });
+  };
 
   for (const e of events) {
     switch (e.type) {
@@ -317,6 +365,10 @@ export function plan(events: readonly GameEvent[], after: GameState): Plan {
       }
       case "rolled":
         add({ kind: "dice" }, `dice:${e.test.id}`);
+        hold(anchor.outcome, add({ kind: "outcome" }, "outcome"), "start");
+        break;
+      case "testResolved":
+        reroll(e.test);
         break;
       case "gear":
         hold(anchor.gear(e.rogue), last(), "end");
@@ -336,15 +388,18 @@ export function plan(events: readonly GameEvent[], after: GameState): Plan {
   }
   // An attack whose blow waits on a window: the enemy stays at the rogue until it lands.
   const trigger = after.pending?.trigger;
+  // A roll changed, and still open to an answer.
+  if (trigger?.kind === "afterRoll") reroll(trigger.test);
   if (strike && trigger?.kind === "wouldTakeDamage" && trigger.source === "enemy") {
     strike.held = true;
   }
-  // Each beat starts as the one before lands, after a rest.
+  // Each beat starts as the one before lands, after a rest where there is one.
   beats.forEach((beat, i) => {
     const prev = beats[i - 1];
     if (!prev) return;
     const lunge = prev.motions.every((m) => m.kind === "strike");
-    beat.at = prev.at + prev.ms + (lunge ? 0 : REST_MS);
+    const outcome = beat.motions.every((m) => m.kind === "outcome");
+    beat.at = prev.at + prev.ms + (lunge || outcome ? 0 : REST_MS);
   });
   return { beats, holds };
 }

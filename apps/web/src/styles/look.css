@@ -282,15 +282,6 @@
   background: var(--r-mark-edge);
   color: var(--r-mark-ink);
 }
-.r-app .r-piece-ignores {
-  background: var(--r-own);
-  color: var(--r-on-rogue);
-  box-shadow: 0 0 0 1px var(--r-mark-edge);
-  font-weight: 800;
-}
-.r-app .r-piece-ignores::after {
-  background: var(--r-danger);
-}
 .r-app .r-piece-count {
   color: var(--r-bg);
   background: var(--r-fg);

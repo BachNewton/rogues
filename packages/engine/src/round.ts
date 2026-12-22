@@ -4,7 +4,7 @@
  * `nextRogue` in `preview.ts`), the end of the player phase, and the threat phase with its own steps. Lives in the engine so
  * the client never works out the order of play.
  */
-import { seenBy } from "./engine/enemies.ts";
+import { visibleRogues } from "./engine/enemies.ts";
 import type { GameState, ThreatStep } from "./types.ts";
 
 /** A step of the round: finished, happening now, or still to come. */
@@ -84,7 +84,7 @@ export function threatSummary(state: GameState): string {
   const total = state.enemies.length;
   if (total === 0) return "No enemies";
   const attacking = state.enemies.filter((enemy) =>
-    seenBy(state, enemy).some((r) => r.location === enemy.location),
+    visibleRogues(state).some((r) => r.location === enemy.location),
   ).length;
   const count = `${total} ${total === 1 ? "enemy" : "enemies"}`;
   return attacking === 0 ? count : `${count}, ${attacking} will attack`;

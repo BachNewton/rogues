@@ -49,7 +49,7 @@ function entered(): void {
 
 let making = false;
 
-/** Makes a room for a new game with these rogues, in seat order, and goes to it, holding every one. */
+/** Makes a room for a new game with these rogues, in seat order, and goes to it. */
 export async function newGame(rogues: readonly RogueId[]): Promise<void> {
   if (making) return;
   making = true;

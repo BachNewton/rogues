@@ -67,8 +67,8 @@ Skillful ×2, Good Luck Charm ×1 and First Aid ×1 (the print run holds both se
 |---|---|---|---|---|---|
 | Quick | Event — Talent | 1 | — | 2 | **Fast.** Move to an adjacent location. |
 | Sleight of Hand | Event — Trick | 1 | — | 2 | **Fast.** Play when you roll a 1 on a die. Change that die to a 6 instead. |
-| Spycraft | Event — Scheme | 1 | — | 2 | **Action.** Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, hide from them and remove two locks. |
-| They Went That Way | Event — Trick | 2 | — | 2 | **Action.** Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, discard them, or hide from them instead if they are **Unique**. |
+| Spycraft | Event — Scheme | 1 | — | 2 | **Action.** Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, you are automatically hidden and remove two locks. |
+| They Went That Way | Event — Trick | 2 | — | 2 | **Action.** Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, discard them, or you are automatically hidden instead if they are **Unique**. |
 | Stolen Uniform | Item — Clothing | 3 | 3 | 2 | Spend a use and exhaust: Attempt to Hide without spending an action. Add your Will to the test. |
 
 ### Neutral (grey)

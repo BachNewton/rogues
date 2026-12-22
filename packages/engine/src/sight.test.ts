@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "./game.ts";
-import { enemyKeywords, enemyMove, enemySight, hidingOf } from "./sight.ts";
-import { endTurn, newGame, onlyAnswer, pending, roll, stateFingerprint } from "./testing.ts";
+import { enemyKeywords, enemyMove, enemySight } from "./sight.ts";
+import { endTurn, newGame, roll, stateFingerprint } from "./testing.ts";
 import type { RogueId } from "./types.ts";
 
 /** Puts an enemy at a cell, and returns its uid. */
@@ -16,62 +16,6 @@ function place(game: Game, rogue: RogueId, cell: string): void {
   game.debug({ op: "placeRogue", rogue, cell });
 }
 
-/** Falo hides from one enemy in his room with Spycraft. */
-function hideFrom(game: Game, enemy: number): void {
-  const card = game.state.rogues[0]?.hand.find((u) => game.state.cards[u]?.defId === "spycraft");
-  game.debug({ op: "forceDice", values: [6, 6] });
-  game.choose("falo", `play:${card}`);
-  const answer = pending(game).options.find((o) => o.enemy === enemy);
-  if (!answer) throw new Error("Spycraft can't pick that enemy");
-  game.choose("falo", answer.id);
-  roll(game);
-  onlyAnswer(game); // where the two locks go
-}
-
-const withFalo = () => newGame({ rogues: ["falo", "spider"] });
-
-describe("hidingOf", () => {
-  it("says a rogue in plain sight is hidden from nobody", () => {
-    const game = newGame();
-    spawn(game, "imperial-guard", "B1");
-    expect(hidingOf(game.state, "spider")).toEqual({ hidden: false, from: [], all: false });
-  });
-
-  it("names the one enemy of two a rogue is hidden from", () => {
-    const game = withFalo();
-    const guard = spawn(game, "imperial-guard", "B1");
-    const official = spawn(game, "imperial-official", "B1");
-    hideFrom(game, guard);
-    expect(hidingOf(game.state, "falo")).toEqual({ hidden: true, from: [guard], all: false });
-    expect(hidingOf(game.state, "spider").from).toEqual([]);
-    expect(enemySight(game.state, guard).here).toEqual(["spider"]);
-    expect(enemySight(game.state, official).here).toEqual(["falo", "spider"]);
-  });
-
-  it("counts a rogue hidden from the only enemy there as hidden from all", () => {
-    const game = withFalo();
-    const guard = spawn(game, "imperial-guard", "B1");
-    hideFrom(game, guard);
-    expect(hidingOf(game.state, "falo")).toEqual({ hidden: true, from: [guard], all: true });
-  });
-
-  it("lists every enemy there for a rogue who took the Hide action, and none in an empty room", () => {
-    const game = newGame();
-    const guard = spawn(game, "imperial-guard", "B1");
-    const official = spawn(game, "imperial-official", "B1");
-    game.debug({ op: "forceDice", values: [6, 6] });
-    game.choose("spider", "hide");
-    roll(game);
-    expect(hidingOf(game.state, "spider")).toEqual({
-      hidden: true,
-      from: [guard, official],
-      all: true,
-    });
-    place(game, "spider", "D3");
-    expect(hidingOf(game.state, "spider")).toEqual({ hidden: true, from: [], all: true });
-  });
-});
-
 describe("enemySight", () => {
   it("sees rogues in its room and in connected ones, no further", () => {
     const game = newGame();
@@ -81,6 +25,19 @@ describe("enemySight", () => {
     expect(enemySight(game.state, guard)).toEqual({ here: ["lydia"], near: ["spider"] });
     place(game, "lydia", "D2");
     expect(enemySight(game.state, guard)).toEqual({ here: [], near: ["spider"] });
+  });
+
+  it("doesn't see a hidden rogue, whichever enemy looks", () => {
+    const game = newGame();
+    const here = [spawn(game, "imperial-guard", "B1"), spawn(game, "imperial-official", "B1")];
+    const near = spawn(game, "imperial-guard", "B2");
+    game.debug({ op: "forceDice", values: [6, 6] });
+    game.choose("spider", "hide");
+    roll(game);
+    for (const enemy of here) {
+      expect(enemySight(game.state, enemy)).toEqual({ here: ["lydia"], near: [] });
+    }
+    expect(enemySight(game.state, near)).toEqual({ here: [], near: ["lydia"] });
   });
 });
 
@@ -213,7 +170,6 @@ describe("the facts about sight", () => {
     game.debug({ op: "setAlarm", value: 10 });
     const before = stateFingerprint(game.state);
     const logged = game.state.log.length;
-    for (const r of game.state.rogues) hidingOf(game.state, r.id);
     for (const { uid } of game.state.enemies) {
       enemySight(game.state, uid);
       enemyMove(game.state, uid);

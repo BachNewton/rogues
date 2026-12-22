@@ -2,6 +2,7 @@ import { Game } from "@rogues/engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { showGame, useGame } from "../game/store.ts";
+import { useOnline } from "../net/online.ts";
 import { useSettings } from "../ui/settings.ts";
 import { useUi } from "../ui/store.ts";
 import { REPORT_INDEX, systemItems } from "../ui/systemMenu.ts";
@@ -388,6 +389,49 @@ describe("backing out of a test", () => {
     dispatch({ type: "back" });
     expect(useGame.getState().state.pending?.kind).toBe("test");
     expect(useGame.getState().game.commands).toHaveLength(commands);
+  });
+});
+
+describe("choosing seats", () => {
+  const room = {
+    room: "K7QM",
+    connection: "online",
+    seats: [],
+    chosen: false,
+    players: [],
+    me: "me",
+  } as const;
+  const other = (seats: string[]) => ({ id: "b", name: "Sarah", seats, chosen: true, build: "" });
+  const at = (online: Partial<ReturnType<typeof useOnline.getState>>) => {
+    show("turn");
+    useOnline.setState({ ...room, seats: [], players: [], ...online });
+    useUi.setState({ system: "players" });
+  };
+  afterEach(() => {
+    useOnline.setState({ room: null, connection: "offline", seats: [], chosen: false });
+    useUi.setState({ system: null });
+  });
+
+  it("confirm holds every rogue of a game nobody has taken one in, and stays on the seats", () => {
+    at({ players: [other([])] });
+    // Start, still held down, isn't an answer.
+    dispatch({ type: "confirm", held: true });
+    expect(useOnline.getState().chosen).toBe(false);
+    dispatch({ type: "confirm" });
+    expect(useOnline.getState()).toMatchObject({ seats: ["spider", "lydia"], chosen: true });
+    expect(useUi.getState().system).toBe("players");
+  });
+
+  it("confirm takes nothing once someone holds a rogue, this player has chosen, or the room isn't reached", () => {
+    for (const online of [
+      { players: [other(["lydia"])] },
+      { chosen: true },
+      { connection: "connecting" },
+    ] as const) {
+      at({ ...online, players: [...("players" in online ? online.players : [])] });
+      dispatch({ type: "confirm" });
+      expect(useOnline.getState().seats).toEqual([]);
+    }
   });
 });
 

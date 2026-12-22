@@ -45,16 +45,23 @@ export interface PlayedStep {
 /**
  * What to show of the game's last command, which found its log `from` events
  * long: the steps worth showing, in order, then the test's result to show with
- * the game as it stands, if one was resolved after them.
+ * the game as it stands, if one was resolved after them. A roll is a step of
+ * its own, before anything it leads to: the dice, their place on the bar and the outcome are
+ * seen before what the roll did, and before anyone is asked to answer it.
  */
 export function playback(
   game: Game,
   from: number,
 ): { steps: PlayedStep[]; lastResult: LastResult | null } {
   const { log, pending } = game.state;
-  const steps = moments(game)
+  const rolls = game.updates
+    .filter(({ event }) => event.type === "rolled")
+    .map(({ event, state }): PlayedStep => ({ state, events: [event] }));
+  const played = moments(game)
     .filter((moment) => isNews(moment, moment.state.log.length === log.length ? pending : null))
     .map(({ state, events }): PlayedStep => ({ state, events }));
+  // The dice are thrown at a player's press, so the roll comes before everything else the command did.
+  const steps = [...rolls, ...played];
   const shown = steps.at(-1)?.state.log.length ?? from;
   return { steps, lastResult: resultIn(log.slice(shown)) };
 }
@@ -83,6 +90,7 @@ function isNews({ kind, events }: Moment, next: GameState["pending"]): boolean {
 
 /** What a step is, for how the "now" box words it. */
 export type StepKind =
+  | "roll"
   | "result"
   | "encounter"
   | "enemyAttacked"
@@ -101,6 +109,8 @@ function has(events: readonly GameEvent[], type: GameEvent["type"]): boolean {
 }
 
 export function stepKind(events: readonly GameEvent[]): StepKind {
+  // The dice just thrown, before anything has come of them.
+  if (events.at(-1)?.type === "rolled") return "roll";
   if (has(events, "handReplaced")) return "handReplaced";
   // First of what can happen in a move: a reveal can bring enemies in, or move them.
   if (has(events, "revealed")) return "reveal";
@@ -122,7 +132,8 @@ export function stepKind(events: readonly GameEvent[]): StepKind {
  * round and its turns moving on, what Refresh gives every rogue every round, and what only
  * goes with something else in the step (actions paid, an On Reveal finished, a
  * room losing the ability whose test was just failed, an objective settled by a
- * death, an escape or an enemy defeated). Anything else (an enemy
+ * death, an escape or an enemy defeated), and the dice, whose step is their
+ * own motion: what came of them is told next. Anything else (an enemy
  * moving, attacking or appearing, an encounter card, a test's outcome, damage,
  * locks, an Alarm threshold) is news.
  */
@@ -143,6 +154,7 @@ function quiet(e: GameEvent): boolean {
     case "revealResolved":
     case "abilityLost":
     case "objectiveSettled":
+    case "rolled":
       return true;
     case "gear":
       return e.amount > 0;
@@ -180,6 +192,9 @@ export function stepHolds(events: readonly GameEvent[]): boolean {
  */
 export function stepTime(events: readonly GameEvent[]): number {
   switch (stepKind(events)) {
+    // The dice, the bar and the outcome are its motion: once they have played, it goes on.
+    case "roll":
+      return 0;
     case "refresh":
       return 1600;
     case "alarm":
@@ -189,7 +204,7 @@ export function stepTime(events: readonly GameEvent[]): number {
   }
 }
 
-/** The room where a step happened, if it happened in one: the room revealed, where an enemy moved to or attacked, where an encounter landed, where a card attached to a room took effect. */
+/** The room where a step happened, if it happened in one: the room revealed, a roll's room, where an enemy moved to or attacked, where an encounter landed, where a card attached to a room took effect. */
 export function stepCell(state: GameState, events: readonly GameEvent[]): CellId | null {
   const revealed = events.find((e) => e.type === "revealed");
   if (revealed?.type === "revealed") return revealed.cell;
@@ -203,7 +218,7 @@ export function stepCell(state: GameState, events: readonly GameEvent[]): CellId
     if (e.type === "enemyAttacked") {
       return state.enemies.find((x) => x.uid === e.enemy)?.location ?? where(e.rogue);
     }
-    if (e.type === "testResolved") return e.test.cell;
+    if (e.type === "testResolved" || e.type === "rolled") return e.test.cell;
     if (e.type === "encounterResolved") return where(e.rogue);
   }
   return null;

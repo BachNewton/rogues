@@ -116,7 +116,7 @@
   width: 1.05em;
   height: 1.05em;
 }
-/* In a menu's row: the roll, quiet, and its mark beside it. */
+/* In a menu's row: what it costs, quiet, and its odds' mark. */
 .r-odds-side {
   display: inline-flex;
   align-items: center;

@@ -14,8 +14,6 @@ export interface Odds {
   text: string;
   /** For a roll that still fails, but for less: the damage it deals now and then, "2 → 1". */
   damage: string | null;
-  /** The dice and what they need, for a menu's row: "2d6 + 2 against 8"; "" once they are down. */
-  roll: string;
   /** All of it in one line, for screen readers: "Pick a lock: 2d6 + 2 against 8, 72%". */
   label: string;
 }
@@ -24,18 +22,6 @@ export interface Odds {
 function against({ target, modifier }: TestStatus): string {
   const added = modifier === 0 ? "" : ` ${modifier < 0 ? "−" : "+"} ${Math.abs(modifier)}`;
   return `2d6${added} against ${target}`;
-}
-
-/** The rolls an option can lead to, each once: "2d6 + 2 against 8", "2d6 + 1 or + 2 against 9". */
-function rolls(tests: TestPreview[]): string {
-  const each = [...new Set(tests.map((t) => against(t.chosen)))];
-  const targets = new Set(tests.map((t) => t.chosen.target));
-  const [target] = targets;
-  if (each.length < 2 || targets.size > 1 || tests.some((t) => t.chosen.modifier <= 0)) {
-    return each.join(" or ");
-  }
-  const added = [...new Set(tests.map((t) => `+ ${t.chosen.modifier}`))];
-  return `2d6 ${added.join(" or ")} against ${target}`;
 }
 
 type TestPreview = Extract<OptionPreview, { kind: "test" }>;
@@ -75,7 +61,6 @@ function chanceOdds(tests: TestPreview[]): Odds | null {
             ? `${then}, ${instead}`
             : `Still ${then}`,
     damage: null,
-    roll: rolls(tests),
     label: `${first.test.label}: ${[...new Set(each)].join(" or ")}${now ? ` (now ${now})` : ""}`,
   };
 }
@@ -93,7 +78,6 @@ function outcomeOdds({ now, chosen }: Extract<OptionPreview, { kind: "outcome" }
       tone: "success",
       text: "Succeeds",
       damage: null,
-      roll: "",
       label: `Would succeed: ${total}`,
     };
   }
@@ -103,7 +87,6 @@ function outcomeOdds({ now, chosen }: Extract<OptionPreview, { kind: "outcome" }
     // Double 1s fail whatever they add up to, so adding to them does nothing.
     text: result.margin < 0 ? `${-result.margin} short` : less ? "Fails" : "Still fails",
     damage: less ? `${now.damage} → ${chosen.damage}` : null,
-    roll: "",
     label: `Would still fail: ${total}${less ? `, for ${chosen.damage} damage, not ${now.damage}` : ""}`,
   };
 }
@@ -134,9 +117,9 @@ function costOf({ actionCost }: Option): string {
   return actionCost === 0 ? "free" : `${actionCost} action${actionCost === 1 ? "" : "s"}`;
 }
 
-/** An option's side in a menu's row: in quiet words what it costs or rolls, then its odds, as the mark they have everywhere. */
+/** An option's side in a menu's row: in quiet words what it costs, or its odds, as the mark they have everywhere. */
 export interface OptionSide {
-  /** "1 action", "2d6 + 2 against 8", "1 action, then 2d6 + 1 against 8"; "" for nothing. */
+  /** "1 action"; "1 action, then" before the odds of a move whose room asks for a roll; "" for nothing. */
   text: string;
   odds: Odds | null;
 }
@@ -145,8 +128,5 @@ export function optionSide(option: Option, preview: OptionPreview | null): Optio
   const odds = oddsOf(preview);
   if (!odds) return { text: costOf(option), odds: null };
   // A move isn't what is rolled for: it costs what it costs, and then the room asks for a roll.
-  return {
-    text: option.kind === "move" ? `${costOf(option)}, then ${odds.roll}` : odds.roll,
-    odds,
-  };
+  return { text: option.kind === "move" ? `${costOf(option)}, then` : "", odds };
 }

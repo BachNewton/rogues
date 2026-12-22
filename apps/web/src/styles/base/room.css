@@ -538,31 +538,6 @@
   rotate: -90deg;
 }
 
-/* A rogue the enemy is fooled into ignoring: their colour and initial, struck through, inside its bottom-left corner. */
-.r-piece-ignores {
-  position: absolute;
-  left: 1px;
-  bottom: calc(1px + var(--i) * 10px);
-  width: 13px;
-  height: 13px;
-  box-sizing: border-box;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  font-size: 8px;
-  line-height: 1;
-}
-.r-piece-ignores::after {
-  content: "";
-  position: absolute;
-  left: -1px;
-  right: -1px;
-  top: 50%;
-  height: 1.5px;
-  margin-top: -0.75px;
-  rotate: -45deg;
-}
-
 /* How many identical enemies one token stands for: at its bottom-right corner. */
 .r-piece-count {
   position: absolute;

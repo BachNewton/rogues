@@ -32,7 +32,7 @@ export function describeEvent(state: GameState, e: GameEvent): string | null {
         ? `${-e.change} lock${e.change === -1 ? "" : "s"} removed at ${place(e.cell)}`
         : `${e.change} lock${e.change === 1 ? "" : "s"} added at ${place(e.cell)}`;
     case "hidden":
-      return `${who(e.rogue)} is hidden${e.enemy !== undefined ? ` from ${card(e.enemy)}` : ""}`;
+      return `${who(e.rogue)} is hidden`;
     case "testResolved": {
       const [a, b] = e.result.dice;
       return `${who(e.test.rogue)}: ${e.test.label}, rolled ${a}+${b} for ${e.result.total} vs ${e.test.target}: ${e.result.success ? "success" : "failure"}`;

@@ -1,6 +1,7 @@
 /** The screens about a game's room: the list of games to join, and who plays which rogue in this one. Pure views. */
 import { getRogueDef, type RogueId, type RogueState } from "@rogues/engine";
 import type { Player, RoomSummary } from "@rogues/server/protocol";
+import type { Device } from "../ui/store.ts";
 import { Button, MenuItem } from "./kit.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 
@@ -111,6 +112,23 @@ export interface PlayersData {
   spectating: boolean;
   /** The player holds every rogue already. */
   holdsAll: boolean;
+  /** Holding all is the default: the game is new to everyone in it (`unclaimed`). */
+  unclaimed: boolean;
+}
+
+/**
+ * Whether this player has yet to choose in a game where nobody holds a rogue:
+ * most likely they are playing it alone, or first of those who will, so taking
+ * every rogue is what comes next.
+ */
+export function unclaimed({
+  chosen,
+  players,
+}: {
+  chosen: boolean;
+  players: readonly Player[];
+}): boolean {
+  return !chosen && players.every((p) => p.seats.length === 0);
 }
 
 export function playersData(
@@ -148,6 +166,7 @@ export function playersData(
     watching: watching.length > 0 ? watching.map(seatedAs).join(", ") : null,
     spectating: online.chosen && online.seats.length === 0,
     holdsAll: online.seats.length === rogues.length,
+    unclaimed: unclaimed(online),
   };
 }
 
@@ -221,13 +240,23 @@ export function PlayersView({
   );
 }
 
-/** Spectate and Hold all, once the room is reached; neither is a default. */
+/** The key or button that takes every rogue, while that is the default. */
+export const HOLD_ALL_HINT: Record<Device, string | null> = {
+  keyboard: "Enter",
+  mouse: "Enter",
+  touch: null,
+  gamepad: "A",
+};
+
+/** Spectate and Hold all, once the room is reached. Hold all is the default while nobody holds a rogue. */
 export function PlayersActions({
   players,
+  hint,
   onSpectate,
   onHoldAll,
 }: {
   players: PlayersData;
+  hint: string | null;
   onSpectate?: (() => void) | undefined;
   onHoldAll?: (() => void) | undefined;
 }) {
@@ -237,7 +266,12 @@ export function PlayersActions({
       <Button pressed={players.spectating} onPress={onSpectate}>
         Spectate
       </Button>
-      <Button disabled={players.holdsAll} onPress={onHoldAll}>
+      <Button
+        kind={players.unclaimed ? "primary" : "plain"}
+        hint={players.unclaimed ? hint : null}
+        disabled={players.holdsAll}
+        onPress={onHoldAll}
+      >
         Hold all
       </Button>
     </>

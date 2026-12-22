@@ -136,6 +136,13 @@
 .r-isolate-frame[data-component="Title"] > .r-isolate-subject {
   position: static;
 }
+/* The studio's lockup, large. */
+.r-isolate-studio {
+  justify-content: center;
+}
+.r-isolate-studio > svg {
+  height: 120px;
+}
 /* A pile's list, at the size it has in a 1280 × 720 window. */
 .r-isolate-subject > .r-viewer {
   width: 912px;

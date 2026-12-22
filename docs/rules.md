@@ -169,7 +169,8 @@ Location cards can also grant actions ("As an action, …").
 ## Hiding
 
 A hidden rogue is ignored by enemies. You stop being hidden at the start of the
-next round, or after you move or attack. Some cards hide you from a single enemy.
+next round, or after you move or attack. A card that says you are
+automatically hidden makes you hidden with no test.
 
 ## Enemies
 
@@ -292,6 +293,9 @@ designer's confirmation.
   missing?
 - **Hand Crossbow:** when hidden, Dexterity is added on top of Might.
 - **Spycraft** removes its two locks from your location or an adjacent one.
+- **"Automatically hidden"** (Spycraft, They Went That Way) makes you hidden with
+  no test, exactly as a successful Hide action does: from every enemy, until the
+  next round starts or you move or attack.
 - **Sprained Ankle** raises the cost of the Move action only. Moves that use no
   action stay free: Quick, and Lydia's move after she removes a location's last
   lock.
@@ -302,9 +306,7 @@ designer's confirmation.
 
 - **Lydia's ability** only applies when the unlocked location is adjacent and she
   could legally move there.
-- **Zara's ability** counts her as hidden when she is hidden from the enemy she
-  attacks, as the attack starts, so being hidden from that one enemy (Spycraft,
-  They Went That Way) is enough. It applies to every attack she makes: the Attack
+- **Zara's ability** applies to every attack she makes while hidden: the Attack
   action, weapons and attack cards.
 - **Falo's ability** applies to his own skill tests only, not other rogues', and
   can be used once per test.
@@ -313,8 +315,6 @@ designer's confirmation.
 
 - In the threat phase, **all enemies move first, then all attack**.
 - **Imperial Official** raises the Alarm once for each rogue it attacks.
-- A rogue hidden from one enemy (Spycraft, They Went That Way) counts as
-  **hidden** for Varick's pin and the Sonoscope when that enemy is the only one there.
 - A **set-aside enemy** that leaves play is removed from the game rather than
   discarded (see Enemies), so a defeated Varick can't come back as an encounter,
   and a Patrol Route's guard never joins the encounter deck.

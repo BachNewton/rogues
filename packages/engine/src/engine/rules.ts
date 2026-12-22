@@ -9,7 +9,6 @@ import {
   enemyDef,
   getEnemy,
   getLocation,
-  isHiddenFrom,
   locationDefense,
   neighbours,
   rogueDef,
@@ -56,7 +55,7 @@ export function attackTargets(state: GameState, rogue: RogueState, ranged = fals
 /**
  * Might test against an enemy's Defense; success deals 1 damage plus any bonus,
  * the attacker's own ability included (Zara's). A failed attack on a Retaliate
- * enemy draws an attack back unless the attacker is hidden from it. Attacking
+ * enemy draws an attack back unless the attacker is hidden. Attacking
  * ends hiding.
  */
 export function* attemptAttack(
@@ -67,7 +66,7 @@ export function* attemptAttack(
 ): Gen<boolean> {
   const enemy = getEnemy(state, enemyUid);
   const def = enemyDef(enemy);
-  const wasHidden = isHiddenFrom(rogue, enemy);
+  const wasHidden = rogue.hidden;
   const test = newTest(state, rogue, {
     stat: "might",
     target: def.defense,
@@ -80,12 +79,7 @@ export function* attemptAttack(
     enemy: enemy.uid,
     ...(options.source !== undefined ? { source: options.source } : {}),
   });
-  const rogueBonus = rogueDef(rogue).attackBonusDamage?.({
-    state,
-    rogue,
-    enemy,
-    hidden: wasHidden,
-  });
+  const rogueBonus = rogueDef(rogue).attackBonusDamage?.({ state, rogue, enemy });
   if (rogueBonus) {
     test.bonusDamage += rogueBonus;
     test.boosts.push({

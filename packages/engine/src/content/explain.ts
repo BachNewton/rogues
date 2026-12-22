@@ -11,7 +11,6 @@ import {
   enemyDef,
   getLocation,
   getRogue,
-  isHiddenFrom,
   neighbours,
   rogueDef,
   visibleSide,
@@ -72,13 +71,11 @@ export function noLockToPick(state: GameState, rogue: RogueState, name: string):
     return { plain: "Not on the map", detail: `${nameOf(rogue)} isn't on the map.` };
   }
   if (isPinned(state, rogue)) {
-    const pinner = enemiesAt(state, rogue.location).find(
-      (e) => enemyDef(e).pinsRogues && !isHiddenFrom(rogue, e),
-    );
+    const pinner = enemiesAt(state, rogue.location).find((e) => enemyDef(e).pinsRogues);
     const who = pinner ? enemyDef(pinner).name : "An enemy";
     return {
       plain: `${who.split(",")[0]} stops lock picks`,
-      detail: `${who} at ${place(state, rogue.location)} stops rogues there picking locks unless they are hidden from him, and ${nameOf(rogue)} isn't.`,
+      detail: `${who} at ${place(state, rogue.location)} stops rogues there picking locks unless they are hidden, and ${nameOf(rogue)} isn't.`,
     };
   }
   return {
