@@ -781,8 +781,9 @@ precedence:
 The room where a test or window happens, or where the step on screen
 happened, has a dashed ring on the map.
 
-Motion, all short: a boost's row slides in, the dice tumble and land, the roll
-bar fills to the total, and the outcome settles.
+Motion: a boost's row slides in; the dice tumble and land one after the other,
+the roll bar fills to the total, and only then do the outcome and what it did
+settle, so the roll is watched before it is read.
 
 ### Choosing from a pile
 
@@ -862,8 +863,9 @@ the rogues' health, the cards, and the log up to there. Nothing can be played
 until the screen has caught up, and then the "now" box shows whatever the game
 is asking.
 
-A step **passes** by itself, once its motion has played and then about half a
-second to a second more, when all it does is what the game always does:
+A step **passes** by itself, once its motion has played and then a little under
+a second more (longer for the Alarm and Refresh), when all it does is what the
+game always does:
 
 - the end of the player phase, when nothing resolved in it ("Nothing to
   resolve");
@@ -1007,8 +1009,17 @@ Four rules cover every case:
 | An enemy defeated | It waits for the dice to land in the box, then falls over and fades, and its row closes up | The roll did this |
 | A rogue dying, an enemy discarded | The token falls, or fades | It's gone |
 
-**Pace.** Every duration is as designed in one table (`MOTION_MS` in
-`game/motions.ts`) and played at the player's game speed (`scaled`). A step
+**Pace.** The game is dense with decisions and players take their time over
+each, so nothing that shows the game changing hurries: each motion lasts long
+enough for the eye to find what moves, follow it and see where it lands (about
+half a second for a card, three quarters for a piece crossing the map), what
+surprises is given more (a room turning over, an enemy arriving, a blow), and
+beats come one after another with a short rest between them, so a sequence
+reads as separate things happening. What answers the player's hand (a card
+lifting under the pointer, a menu opening, a refusal's shake) stays quick, so
+the controls never feel slow. Every duration is as designed, the motions' in
+one table (`MOTION_MS` and `REST_MS` in `game/motions.ts`), and played at the
+player's game speed (`scaled`). A step
 that passes on a timer stays for its motion and then its own time. A press, or
 the next change arriving (the player's own command, a partner's), brings
 whatever is playing to its end at once, and the next change moves from there:
@@ -1225,7 +1236,7 @@ The cards that were on screen, in play and in hand, slide down out of the
 band, and the next rogue's slide up under a label across the top of the band:
 their token and "Lydia's turn", "Lydia to answer" (a window, test or choice
 asks them), or their name alone (the player brought them up). The label stays
-a moment over a second, then fades; it can't be pressed and blocks nothing.
+about two seconds, then fades; it can't be pressed and blocks nothing.
 The piles change to the next rogue's with them, and on the round strip the
 ring moves to that rogue's step, arriving with a pulse. A pile's list that was
 open closes: it was the other rogue's.

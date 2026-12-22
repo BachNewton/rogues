@@ -11,7 +11,7 @@ import {
   pending,
   type TestSetup,
 } from "../../../../packages/engine/src/testing.ts";
-import { anchor, MOTION_MS, type Motion, type Plan, plan, planMs } from "./motions.ts";
+import { anchor, MOTION_MS, type Motion, type Plan, plan, planMs, REST_MS } from "./motions.ts";
 
 function recorded(setup: TestSetup = {}): Game {
   const game = newGame(setup);
@@ -195,14 +195,20 @@ describe("pieces on the map", () => {
 });
 
 describe("a plan", () => {
-  it("puts motions of one kind side by side in a beat, and lasts as long as its beats", () => {
+  it("puts motions of one kind side by side in a beat, and rests between beats but after a lunge", () => {
     const game = recorded({ encounters: ["heightened-security", "heightened-security"] });
     endTurn(game);
     const p = planned(game, () => endTurn(game));
     // Refresh: every rogue draws at once.
     const draws = p.beats.find((b) => b.motions.filter((m) => m.kind === "card").length === 2);
     expect(draws?.ms).toBe(MOTION_MS.card);
-    expect(planMs(p)).toBe(p.beats.reduce((sum, b) => sum + b.ms, 0));
+    p.beats.forEach((beat, i) => {
+      const prev = p.beats[i - 1];
+      const lunge = prev?.motions.every((m) => m.kind === "strike") ?? false;
+      expect(beat.at).toBe(prev ? prev.at + prev.ms + (lunge ? 0 : REST_MS) : 0);
+    });
+    const last = p.beats.at(-1);
+    expect(planMs(p)).toBe((last?.at ?? 0) + (last?.ms ?? 0));
     expect(planMs(null)).toBe(0);
   });
 

@@ -42,27 +42,40 @@ export const anchor = {
  * How long each kind of motion takes, in milliseconds as designed: played at
  * the player's game speed (`scaled`). A beat lasts as long as its longest
  * motion.
+ *
+ * The game is dense with decisions, and a player takes their time over each:
+ * nothing here needs to hurry. Each motion is long enough for the eye to find
+ * what moves, follow it and see where it lands, and what surprises (a room
+ * turning over, an enemy arriving, a blow) is given more. None of it holds a
+ * player up: a press brings it to its end at once.
  */
 export const MOTION_MS = {
   /** A card travelling from one place to another. */
-  card: 340,
-  /** A piece carried from one room to another. */
-  carry: 420,
-  /** A room turning over: its back turning away, then its face turning in. */
-  turn: 640,
+  card: 560,
+  /** A piece carried from one room to another: across the map, so the eye has further to follow. */
+  carry: 750,
+  /** A room turning over: its back turning away (two fifths), then its face turning in. */
+  turn: 1200,
   /** A piece arriving where it is. */
-  enter: 360,
+  enter: 650,
   /** A piece going: falling, when it was defeated or died. */
-  leave: 440,
+  leave: 800,
   /** An enemy lunging at a rogue, up to the moment it reaches them. */
-  strike: 260,
-  /** A blow landing: the token flinches, and the amount rises off it. */
-  hit: 460,
+  strike: 450,
+  /** A blow landing: the token flinches, and the amount rises off it (and stays twice as long). */
+  hit: 750,
   /** The dice landing in the "now" box and its bar filling to the total (`now.css`). */
-  dice: 560,
+  dice: 1100,
   /** A deck shaken as it's shuffled. */
-  shuffle: 420,
+  shuffle: 600,
 } as const;
+
+/**
+ * The rest between one beat and the next, as designed, so a sequence reads as
+ * separate things happening: the rogue arrives, then the room turns, then the
+ * guard comes. None after a lunge: the blow lands as it reaches the rogue.
+ */
+export const REST_MS = 180;
 
 export type Motion =
   /**
@@ -101,8 +114,10 @@ export type Motion =
 
 export interface Beat {
   motions: Motion[];
-  /** How long it lasts before the next beat starts, as designed. */
+  /** How long it lasts, as designed. */
   ms: number;
+  /** When it starts, from the start of the plan, as designed. */
+  at: number;
 }
 
 /**
@@ -155,7 +170,8 @@ function pileOf(zone: Zone): string | null {
 
 /** The total length of a plan, as designed. */
 export function planMs(plan: Plan | null): number {
-  return plan ? plan.beats.reduce((sum, beat) => sum + beat.ms, 0) : 0;
+  const last = plan?.beats.at(-1);
+  return last ? last.at + last.ms : 0;
 }
 
 /**
@@ -177,7 +193,7 @@ export function plan(events: readonly GameEvent[], after: GameState): Plan {
   const add = (motion: Motion, kind: string): number => {
     let beat = beats.at(-1);
     if (!beat || kind !== group) {
-      beat = { motions: [], ms: 0 };
+      beat = { motions: [], ms: 0, at: 0 };
       beats.push(beat);
       group = kind;
     }
@@ -323,5 +339,12 @@ export function plan(events: readonly GameEvent[], after: GameState): Plan {
   if (strike && trigger?.kind === "wouldTakeDamage" && trigger.source === "enemy") {
     strike.held = true;
   }
+  // Each beat starts as the one before lands, after a rest.
+  beats.forEach((beat, i) => {
+    const prev = beats[i - 1];
+    if (!prev) return;
+    const lunge = prev.motions.every((m) => m.kind === "strike");
+    beat.at = prev.at + prev.ms + (lunge ? 0 : REST_MS);
+  });
   return { beats, holds };
 }

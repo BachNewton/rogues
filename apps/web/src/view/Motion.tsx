@@ -18,7 +18,7 @@
  */
 import { useLayoutEffect } from "react";
 import cardBackUrl from "../assets/branding/card-back.svg";
-import { MOTION_MS, type Motion, type Plan } from "../game/motions.ts";
+import { MOTION_MS, type Motion, type Plan, planMs } from "../game/motions.ts";
 import { onSettleMotion, type Transition, useGame } from "../game/store.ts";
 import { cameraNow } from "../ui/camera.ts";
 import { scaled } from "../ui/settings.ts";
@@ -280,6 +280,15 @@ interface Played {
   after: Seens;
   /** Copies kept of how held things looked, by anchor, until their hold ends. */
   held: Map<string, HTMLElement[]>;
+  /** Pieces carried into a room still out of sight (one about to turn over), standing there until it shows. */
+  resting: Map<string, HTMLElement>;
+}
+
+/** Whether something is out of sight because a motion is keeping what it is in hidden. */
+function hiddenWithin(el: HTMLElement): boolean {
+  for (let at = el.parentElement; at; at = at.parentElement)
+    if (running.hidden.has(at)) return true;
+  return false;
 }
 
 /** Takes the copy a hold keeps of something for a motion of its own (a room turning, a piece leaving); any others go. */
@@ -391,11 +400,13 @@ function playCarry(m: Extract<Motion, { kind: "carry" }>, p: Played): void {
       { transform: `translate(${dx * 0.85}px, ${dy * 0.85}px) scale(${LIFT})`, offset: 0.8 },
       { transform: `translate(${dx}px, ${dy}px)` },
     ],
-    { duration: scaled(MOTION_MS.carry), easing: "ease-in-out" },
+    { duration: scaled(MOTION_MS.carry), easing: "ease-in-out", fill: "forwards" },
   ).finished.then(
     () => {
-      drop(copy);
       show(is.el);
+      // Into a room still face down: it stands there, where it landed, until the room shows.
+      if (hiddenWithin(is.el)) p.resting.set(m.piece, copy);
+      else drop(copy);
     },
     () => drop(copy),
   );
@@ -406,13 +417,18 @@ function playTurn(m: Extract<Motion, { kind: "turn" }>, p: Played): void {
   const is = firstOf(p.after, m.room);
   if (!is) return;
   const back = takeHeld(p, m.room);
-  const half = MOTION_MS.turn / 2;
+  // The back turns away quicker than the face turns in: the face is what to read.
+  const away = MOTION_MS.turn * 0.4;
+  const into = MOTION_MS.turn - away;
   // The pieces stand while the card turns under them.
   const standing: { el: HTMLElement; copy: HTMLElement }[] = [];
   for (const piece of is.el.querySelectorAll<HTMLElement>("[data-motion^='piece:']")) {
     const box = boxOf(piece);
     if (!box || piece.style.visibility === "hidden") continue;
-    const copy = place(copyOf(piece), box);
+    // A piece carried in stands where it landed; any other is copied where it is.
+    const name = piece.dataset.motion ?? "";
+    const copy = p.resting.get(name) ?? place(copyOf(piece), box);
+    p.resting.delete(name);
     if (!copy) continue;
     hide(piece);
     standing.push({ el: piece, copy });
@@ -433,7 +449,7 @@ function playTurn(m: Extract<Motion, { kind: "turn" }>, p: Played): void {
         { transform: "perspective(900px) rotateY(8deg)", offset: 0.7 },
         { transform: "perspective(900px) rotateY(0deg)" },
       ],
-      { duration: scaled(half), easing: "ease-out" },
+      { duration: scaled(into), easing: "ease-out" },
     ).finished.then(done, done);
   };
   if (!back) {
@@ -446,7 +462,7 @@ function playTurn(m: Extract<Motion, { kind: "turn" }>, p: Played): void {
       { transform: "perspective(900px) rotateY(0deg)" },
       { transform: "perspective(900px) rotateY(90deg)" },
     ],
-    { duration: scaled(half), easing: "ease-in" },
+    { duration: scaled(away), easing: "ease-in" },
   ).finished.then(
     () => {
       drop(back);
@@ -663,12 +679,9 @@ function play(transition: Transition): void {
   before = null;
   if (!was || was.n !== transition.n) return;
   const { plan } = transition;
-  const p: Played = { before: was, after: scan(), held: new Map() };
+  const p: Played = { before: was, after: scan(), held: new Map(), resting: new Map() };
   // What a beat hasn't reached keeps its old look; what wasn't there stays out of sight.
-  const starts = plan.beats.reduce<number[]>((at, _beat, i) => {
-    at.push(i === 0 ? 0 : (at[i - 1] ?? 0) + (plan.beats[i - 1]?.ms ?? 0));
-    return at;
-  }, []);
+  const starts = plan.beats.map((beat) => beat.at);
   const releases: { ms: number; release: () => void }[] = [];
   for (const hold of plan.holds) {
     // Wherever it shows: Lydia's gear on her frame and on her side of the table alike.
@@ -714,6 +727,11 @@ function play(transition: Transition): void {
   });
   // After the beats starting at the same moment, which may take a held copy for themselves.
   for (const { ms, release } of releases) later(ms, release);
+  // A piece left standing in a room that never turned shows as itself once all is done.
+  later(planMs(plan), () => {
+    for (const copy of p.resting.values()) drop(copy);
+    p.resting.clear();
+  });
 }
 
 // Just before the screen changes, while it still shows what it showed: settle

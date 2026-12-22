@@ -8,11 +8,11 @@
   opacity: 0;
   transform: translateY(100%);
   pointer-events: none;
-  animation: r-hand-out calc(200 * var(--r-ms)) ease-in;
+  animation: r-hand-out calc(300 * var(--r-ms)) ease-in;
 }
 /* The new row waits below the edge until the old one has gone. */
 .r-row[data-slide="in"] {
-  animation: r-hand-in calc(260 * var(--r-ms)) ease-out calc(180 * var(--r-ms)) backwards;
+  animation: r-hand-in calc(400 * var(--r-ms)) ease-out calc(280 * var(--r-ms)) backwards;
 }
 /* Whose cards they are now, across the top of the band as the row arrives. It can't be pressed, and covers nothing for long. */
 .r-hud > .r-handover {
@@ -29,7 +29,7 @@
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
-  animation: r-handover-label calc(1700 * var(--r-ms)) ease-out calc(180 * var(--r-ms));
+  animation: r-handover-label calc(2200 * var(--r-ms)) ease-out calc(280 * var(--r-ms));
 }
 .r-handover > .r-rogue-token[data-size="inline"] {
   width: 24px;

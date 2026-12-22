@@ -101,10 +101,10 @@ describe("playing the rules' own steps back", () => {
     choose("endTurn");
     choose("endTurn");
     expect(kind()).toBe("phaseEnd");
-    // 450 ms as designed: a third of that at three times the speed.
-    vi.advanceTimersByTime(140);
+    // 800 ms as designed: a third of that at three times the speed.
+    vi.advanceTimersByTime(260);
     expect(kind()).toBe("phaseEnd");
-    vi.advanceTimersByTime(20);
+    vi.advanceTimersByTime(10);
     expect(kind()).toBe("enemyMoved");
     vi.advanceTimersByTime(60_000);
     expect(kind()).toBe("enemyMoved");
@@ -138,13 +138,13 @@ describe("playing the rules' own steps back", () => {
     // The Alarm passes, the encounters hold, Refresh passes, and the screen has caught up.
     useGame.getState().advance();
     expect(kind()).toBe("alarm");
-    vi.advanceTimersByTime(1000);
+    vi.advanceTimersByTime(1500);
     expect(kind()).toBe("encounter");
     useGame.getState().advance();
     expect(kind()).toBe("encounter");
     useGame.getState().advance();
     expect(kind()).toBe("refresh");
-    vi.advanceTimersByTime(2000);
+    vi.advanceTimersByTime(3000);
     expect(useGame.getState().step).toBeNull();
     expect(useGame.getState().state.round).toBe(2);
     expect(useGame.getState().state.pending?.kind).toBe("action");
@@ -155,7 +155,7 @@ describe("playing the rules' own steps back", () => {
     expect(useGame.getState().transition).toBeNull();
     choose("endTurn");
     choose("endTurn");
-    vi.advanceTimersByTime(450);
+    vi.advanceTimersByTime(800);
     expect(kind()).toBe("enemyMoved");
     const moving = useGame.getState().transition;
     expect(moving?.plan.beats.flatMap((b) => b.motions.map((m) => m.kind))).toEqual(["carry"]);
@@ -185,7 +185,7 @@ describe("playing the rules' own steps back", () => {
     }
     const motion = planMs(useGame.getState().transition?.plan ?? null);
     expect(motion).toBeGreaterThan(0);
-    vi.advanceTimersByTime(1100 + motion - 1);
+    vi.advanceTimersByTime(1600 + motion - 1);
     expect(kind()).toBe("refresh");
     vi.advanceTimersByTime(1);
     expect(useGame.getState().step).toBeNull();
