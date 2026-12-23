@@ -787,8 +787,3 @@ deploys it with the Worker in one step (`apps/web/wrangler.jsonc`).
    accounts and no codes to type. One player holding every rogue, or up to four
    sharing them.
 5. **Later:** campaign progression and XP spending, more scenarios, desktop builds.
-
-## Questions for the designer before online play
-
-- Does Fast-card timing allow several players to respond in the same window, and
-  in what order?

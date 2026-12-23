@@ -21,6 +21,8 @@
   --r-focus: #2f6fe4;
   --r-hover: #262d38;
   --r-selected: #1e2b45;
+  /* What fills a thing's background while it's held down. */
+  --r-hold: #233a6e;
   --r-room-bg: #1b2129;
   --r-room-border: 1px solid #343d4b;
   --r-room-down-bg: #11151b;
@@ -63,17 +65,12 @@
   --r-odds-bg: #f2f4f7;
   --r-odds-ink: #141920;
   --r-meter-off: #10141a;
-  /* A roll's bar: what the rogue brings, locked in; what the dice gave, a die's own ivory; and how far the dice can reach. */
+  /* A roll's bar: what the rogue brings, locked in; and what the dice gave, a die's own ivory. */
   --r-roll-mine: #2f6fe4;
   --r-roll-mine-ghost: rgba(47, 111, 228, 0.3);
   --r-on-roll-mine: #ffffff;
   --r-roll-dice: #e9e3d0;
   --r-on-roll-dice: #141920;
-  --r-roll-reach: repeating-linear-gradient(
-    -45deg,
-    rgba(233, 227, 208, 0.24) 0 3px,
-    rgba(233, 227, 208, 0.1) 3px 6px
-  );
   --r-roll-mark: #ffffff;
   /* Words about what is only being weighed. */
   --r-weighed: #8fb4ff;
@@ -478,9 +475,6 @@
   background: var(--r-meter-off);
   box-shadow: 0 0 0 1px var(--r-link);
 }
-.r-app .r-roll-reach {
-  background: var(--r-roll-reach);
-}
 .r-app .r-roll-part[data-kind="mine"] {
   background: var(--r-roll-mine);
   color: var(--r-on-roll-mine);
@@ -519,6 +513,9 @@
   margin: 0 6px;
   padding: 4px 10px;
   border-radius: 8px;
+}
+.r-app .r-hold {
+  background: var(--r-hold);
 }
 .r-app .r-option[data-focused="true"] {
   outline: none;

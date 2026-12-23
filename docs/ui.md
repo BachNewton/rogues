@@ -147,7 +147,7 @@ nothing moves when something appears, goes or changes.
 | The round: its phases, over a frame per rogue and the Alarm | A strip across the top, 90px tall: the phases the full width, and under them a box each for the rogues (200px wide) and the Alarm (260px) | The same, scrolling sideways |
 | A rogue's menu: switching to them, finding them on the map | Under the strip, from their frame's left edge, inside the map's free area | A sheet from the bottom |
 | A details card (while a thing is hovered, focused or under the cursor) | Beside the thing, inside the map's free area | The same |
-| The "now" box | Right, just above the band, with the column under the strip to itself: 398 × 380px in a 1280 × 720 window, growing with the cards, whose size its stage has | The same, a little smaller |
+| The "now" box | Right, just above the band, with the column under the strip to itself: 398 × 416px in a 1280 × 720 window, growing with the cards, whose size its stage has | The same, a little smaller |
 | The objectives' summary, and the log's button on the row under it | Top left, under the round: 36px tall each | The same |
 | The log or the objectives (only while one is open) | A panel down the left side, below both controls: 340px wide, the log to the band, the objectives as tall as they need up to it | The same |
 | The band: the discard pile, the rogue on screen's cards in play, their plate, their hand, the deck | Along the bottom, the full width: a card's height and 42px | The same, with smaller cards and the piles above the row |
@@ -601,10 +601,10 @@ changes nothing in the box.
 |---|---|
 | On a turn | The roll it would be, in place of the turn: "You're considering · Pick a lock · Cell Block A", **Need 8**, its bar, the chance and the sum. On stage, the card, the enemy or the room it is about. No dice, no outcome and no Roll: the turn's own buttons stay |
 | The last roll's result is still there | The same, covering the result, which is back when the pointer moves away. Pointing puts nothing away. A pointer that hasn't moved since the result came in shows nothing, so it never covers a result nobody has read |
-| It would ask something first | One roll, when every answer comes to the same; otherwise each answer's, one under the other, up to three ("Will: need 9", "Might: need 9"). Nothing, when an answer rolls nothing: then only the answers can say |
+| It would ask something first | One roll, when every answer comes to the same; otherwise each answer's, one under the other, up to three ("Will: need 9", "Might: need 9"), each with the box's whole width, in the stage's place too. Nothing, when an answer rolls nothing: then only the answers can say |
 | A choice is asked | The question stays, and the roll of the answer pointed at is under it |
-| A roll waits, on what would help it | The roll stays, with what would be added on its bar, hollow, and "72% now, 97% with this". One that leaves the chance as it is says so, and what it does instead: "Still 97% with this, +1 lock" |
-| A failed roll can still be answered | The same, on the end of the bar: "Would succeed with this", or "Would still be 1 short: 1 damage, not 2" |
+| A roll waits, on what would help it | The roll stays, with what would be added on its bar, hollow, and "72% now, 97% with Skillful", naming the card or the ability ("with Falo's ability"). One that leaves the chance as it is says so, and what it does instead: "Still 97% with Finesse, +1 lock". On a partner's screen a card in hand has no name: "97% with a card in hand" |
+| A failed roll can still be answered | The same, on the end of the bar: "Would succeed with All According to Plan", or "Would still be 1 short: 1 damage, not 2" |
 | Steps are being shown | Nothing: the box isn't the player's to change |
 
 A roll only considered is told from one being made at a glance: the box's light
@@ -726,7 +726,10 @@ It always has the same parts, in the same places:
   keeps its room from the start, so the small capitals wrap before a part of
   theirs that would reach it (the room's name, after "Attack Varick, the Prison
   Warden"), before the roll as after it, and nothing moves when it comes.
-- **The stage**, under that at the left, a hand card's size whatever it holds: what
+- **A roll**, under that with the box's whole width, whether it's being made or only
+  weighed: its bar, the chance or how it came out, and its sum (see
+  [A test's bar](#a-tests-bar)). With no roll, the stage is there instead.
+- **The stage**, next at the left, a hand card's size whatever it holds: what
   this is about. The engine says what that is (`state.effects`, a test's
   `source`):
   - the card being resolved or that started the test: an encounter, an event
@@ -739,10 +742,12 @@ It always has the same parts, in the same places:
   - a basic action's test (Pick a lock, Attack, Sneak): its two dice, blank
     until rolled, then landing with their faces;
   - a window with no card: the damage about to land, as an icon.
-- **The rest**, beside the stage, the only part that scrolls: a test's bar and
-  its sum or the text of the card being resolved, its boosts, what a result
-  did, why this matters, and how to answer. The box is tall enough to
-  show a test's bar, sum and four boosts without scrolling.
+- **The rest**, beside the stage, the only part that scrolls: the text of the
+  card being resolved, a test's boosts, what a result did, why this matters, and
+  how to answer. The box is tall enough to show a roll and, under it, four boosts
+  without scrolling. With a partner's side of the table in it too, over the roll,
+  the roll's words and sum share a line and the stage is a card at its smallest,
+  so the actions still fit.
 - **The actions**, at its bottom right, the default one (what Enter picks)
   rightmost: Roll, Back, Pass, a choice's answers, a result's Done, End turn (with
   Hold to its left). A
@@ -871,17 +876,22 @@ gains rescales it, and a total past the end just fills the bar.
   stat and every bonus are a stretch each, as long as what they add, with the
   number on it ("+2") and a thin divider between. The sum under the bar names
   them.
-- **How far the dice can take it** is striped faintly beyond, from the least two
-  dice can add to the most. How much of that lies past the mark is the player's
-  hope, and the chance is under the bar in words: "72% chance to succeed".
+- **Every number is on its stretch**, whatever its length: the bar has the box's
+  whole width, and with 18 points across it a single one is about 21px, room for
+  "+1" at the size of the rest. Where the mark would cross a number, it is in the
+  middle of the stretch's longer side (`placeParts`).
+- **The gap to the mark is what the dice must close.** It is empty, and nothing is
+  written on it. What the dice can do is the chance's to say, under the bar: "72%
+  chance to succeed". It is what tells a roll whose blue already reaches the mark
+  from a certain one: "97% chance to succeed".
 - **The dice fill it on** from the end of the blue, in a die's ivory, up to the
-  total, and the stripes go. At the mark or past it is a success; short of it is
-  a failure, and the gap is by how much.
+  total. At the mark or past it is a success; short of it is a failure, and the
+  gap is by how much.
 - **A bonus fills more.** One before the roll joins the blue. One after it (All
   According to Plan) is as locked in, so it is blue too, on the end of what the
   dice gave.
-- **Something only being pointed at** is hollow blue on the end of the fill, and
-  before the roll the stripes start from there.
+- **Something only being pointed at** is hollow blue on the end of the fill, with
+  its number on it.
 - **The colours never say how it went.** They are the same for a success and a
   failure: the mark and the outcome's pill say that.
 
@@ -889,8 +899,8 @@ After the roll the words under the bar say how it came out: "Made 8 with 3 to
 spare", "2 short of 8". Double 1s always fail and double 6s always succeed,
 whatever they add up to. The bar shows the true total even so, and the words say
 why it doesn't count ("Double 1s always fail"). The words are the engine's
-(`rollVerdict`), as are the chance (`successChance`) and which bonuses came
-after the dice.
+(`rollVerdict`), as are the chance (`successChance`) and which bonuses came after
+the dice.
 
 ### Backing out
 
@@ -1327,7 +1337,7 @@ next, lists every objective.
 ## Card art
 
 Cards are **full-art**: the art fills the whole card face, and the text sits on
-it. The designer is still to confirm this for the printed cards too.
+it.
 
 - **One card face, several sizes.** A card changes size but is never replaced by
   a chip or a button: in hand and in play (up to 126px wide, down to 84px when
@@ -1578,7 +1588,8 @@ without the rule or the line. The foot stays as it is.
   [tech-stack.md](tech-stack.md#online-play)): it stays in its place, faded,
   with an **Outdated** badge at its right, and a press does nothing.
 
-  A **long press** on any game asks to delete it, in a dialog
+  A **long press** on any game (see [Long presses](#long-presses)), with the
+  pointer or with Enter or Space, asks to delete it, in a dialog
   over the list that says who is in it and that it can't be undone. **Delete**
   removes it for good, for everyone; Close, Esc or a click outside leaves it.
   Anyone may delete any game. The list then loads again, and says at its top if
@@ -1804,6 +1815,26 @@ is the one it names), or when a hover card of a part's own comes back.
 The kit's layout is `styles/base/kit.css` (the details card's is
 `styles/base/details.css`), and its look is in `look.css` with everything
 else's.
+
+### Long presses
+
+Two things do something else when they are held down for 0.8 seconds: a game in
+the list of games (it asks to delete it) and the touch screen's menu button (it
+opens the debug menu). One piece does both (`useHold` in `view/hold.ts`, with the
+kit's `HoldBar`), so a hold always looks and works the same:
+
+- **A click shows nothing.** The hold shows only once a press has lasted 0.2
+  seconds, longer than an ordinary click.
+- **Then a bar fills the background**, left to right behind the words, and reaches
+  the far end as the hold is done and its action happens.
+- **Letting go early, or the pointer moving off, cancels it**: the bar goes back
+  quickly and nothing happens. Once the bar has shown, the press is no longer a
+  click, so letting go doesn't open the game either.
+- **A row that takes its keys natively** is held with Enter or Space the same way,
+  so there the key acts when it's let go.
+
+The hold's length is the player's press being timed, so the game speed doesn't
+change it.
 
 ## Styles
 

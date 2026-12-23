@@ -1075,7 +1075,7 @@ function RollWords({ numbers }: { numbers: TestNumbersData }) {
   );
 }
 
-/** The rolls being weighed, each with its bar, the chance and the sum. Nothing here is anchored for motion: none of it has happened. */
+/** The rolls being weighed, across the box, each with its bar, the chance and the sum. Nothing here is anchored for motion: none of it has happened. */
 function Proposal({ rolls, more, stakes }: NonNullable<NowData["proposal"]>) {
   return (
     <div className="r-now-proposal">
@@ -1270,6 +1270,7 @@ export function NowView({
   onHover?: (button: NowButton | null) => void;
   onPress?: (action: NowAction) => void;
 }) {
+  const several = (data.proposal?.rolls.length ?? 0) > 1;
   return (
     <section
       className="r-now r-panel"
@@ -1291,62 +1292,65 @@ export function NowView({
         {data.test?.outcome && <Outcome success={data.test.outcome.success} />}
       </div>
       {data.table && data.table.length > 0 && <TableView table={data.table} />}
-      <div className="r-now-main">
-        <div className="r-now-stage" data-motion={anchor.stage}>
-          <Stage
-            partners={Boolean(data.reading)}
-            piece={
-              data.reading
-                ? data.reading.defId
-                  ? { kind: "card", defId: data.reading.defId }
-                  : { kind: "location", name: data.reading.name, type: "" }
-                : data.stage
-            }
-          />
+      {data.test && (
+        <div className="r-now-roll">
+          <RollBar numbers={data.test} />
+          <RollWords numbers={data.test} />
+          <TestSum test={data.test} diceOnStage={data.stage.kind === "dice"} />
         </div>
-        {data.reading ? (
-          <div className="r-now-scroll">
-            <ReadingView reading={data.reading} />
+      )}
+      {data.proposal && !several && <Proposal {...data.proposal} />}
+      {data.proposal && several ? (
+        // Each needs the box's width for its bar, so together they have the stage's place too.
+        <div className="r-now-scroll">
+          <Proposal {...data.proposal} />
+        </div>
+      ) : (
+        <div className="r-now-main">
+          <div className="r-now-stage" data-motion={anchor.stage}>
+            <Stage
+              partners={Boolean(data.reading)}
+              piece={
+                data.reading
+                  ? data.reading.defId
+                    ? { kind: "card", defId: data.reading.defId }
+                    : { kind: "location", name: data.reading.name, type: "" }
+                  : data.stage
+              }
+            />
           </div>
-        ) : data.proposal ? (
-          <div className="r-now-scroll">
-            <Proposal {...data.proposal} />
-          </div>
-        ) : (
-          <div className="r-now-scroll">
-            {data.test ? (
-              <>
-                <RollBar numbers={data.test} />
-                <RollWords numbers={data.test} />
-                <TestSum test={data.test} diceOnStage={data.stage.kind === "dice"} />
-              </>
-            ) : (
-              data.summary && <span className="r-now-summary">{data.summary}</span>
-            )}
-            <Boosts boosts={data.boosts} />
-            {data.effects.length > 0 && (
-              <div className="r-now-effects" data-motion={anchor.rollSaid}>
-                {data.effects.map((line, i) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: the lines are in order, and two can read the same
-                  <div key={i}>{line}</div>
-                ))}
-              </div>
-            )}
-            {data.why && (
-              <div className="r-now-why" data-motion={anchor.rollSaid}>
-                {data.why}
-              </div>
-            )}
-            {data.hint && (
-              <div className="r-now-hint" data-motion={anchor.rollSaid}>
-                {data.hint}
-              </div>
-            )}
-            {/* Last: it's there to refer to, and the card on stage shows it too. */}
-            {data.test && data.summary && <div className="r-now-text">{data.summary}</div>}
-          </div>
-        )}
-      </div>
+          {data.reading ? (
+            <div className="r-now-scroll">
+              <ReadingView reading={data.reading} />
+            </div>
+          ) : (
+            <div className="r-now-scroll">
+              {!data.test && data.summary && <span className="r-now-summary">{data.summary}</span>}
+              <Boosts boosts={data.boosts} />
+              {data.effects.length > 0 && (
+                <div className="r-now-effects" data-motion={anchor.rollSaid}>
+                  {data.effects.map((line, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: the lines are in order, and two can read the same
+                    <div key={i}>{line}</div>
+                  ))}
+                </div>
+              )}
+              {data.why && (
+                <div className="r-now-why" data-motion={anchor.rollSaid}>
+                  {data.why}
+                </div>
+              )}
+              {data.hint && (
+                <div className="r-now-hint" data-motion={anchor.rollSaid}>
+                  {data.hint}
+                </div>
+              )}
+              {/* Last: it's there to refer to, and the card on stage shows it too. */}
+              {data.test && data.summary && <div className="r-now-text">{data.summary}</div>}
+            </div>
+          )}
+        </div>
+      )}
       {data.buttons.length > 0 && (
         <div className="r-now-foot">
           <Buttons buttons={data.buttons} onHover={onHover} onPress={onPress} />

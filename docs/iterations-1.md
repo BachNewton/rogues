@@ -112,10 +112,9 @@ a lock already reaches your location or an adjacent one.
 **Root cause:** The card text limited it to adjacent locations.
 
 **Resolution:** The card reads *"Action. Remove two locks from your location or
-an adjacent location"*, and targets the same locations as picking a lock (the
-wording matches the Pick lock rule and is for the designer to confirm). Open
-question added for the designer: smashing isn't picking a lock, so Smash in the
-Door can be played while Varick pins you. Since then, the designer has made that
+an adjacent location"*, and targets the same locations as picking a lock.
+Smashing isn't picking a lock, so Smash in the Door can be played while Varick
+pins you. Since then, the designer has made that
 reach the default for any card that picks or removes locks without saying where,
 so the card reads *"Action. Remove two locks."*
 
@@ -142,7 +141,7 @@ step for effects to trigger on.
 player turns and the threat phase, where attached cards trigger. The card reads
 *"Attach to your location. At the end of each player phase, if there are any
 Rogues at that location, deal 2 damage to each of them and discard Grasping
-Shadows"* (wording for the designer to confirm). For the UI: an attached shadow
+Shadows"*. For the UI: an attached shadow
 needs a clear warning on its room, not just the word "shadows".
 
 ### 6. Sprained Ankle should make moving cost 2 actions, not end your turn
@@ -161,8 +160,8 @@ an injury becomes more valuable.
 **Root cause:** The card's rule, read literally.
 
 **Resolution:** Agreed. Moving costs 2 actions while Sprained Ankle is in play,
-so the Move action is offered only with 2 actions left. Card text along the lines
-of *"Moving costs you 2 actions"*, for the designer to confirm. Moves that don't
+so the Move action is offered only with 2 actions left. The card says *"Moving
+costs you 2 actions"*. Moves that don't
 use an action (Quick, Lydia's ability) stay free. Since then
 ([issue #8](https://github.com/BachNewton/rogues/issues/8)), the injury is tested
 at the end of every turn: Might 10 after moving, Might 8 after resting.
@@ -245,9 +244,8 @@ clock.
 
 **Resolution:** Scenarios get Alarm threshold effects that fire once, the first
 time the Alarm reaches or passes them; Jailbreak's Alarm 10 puts Varick into
-play at the Front Office without revealing it. Open questions for the designer:
-nothing happens if he's already in play; he doesn't return if defeated; Alarm
-20 stays unwritten.
+play at the Front Office without revealing it. Nothing happens if he's already
+in play, and he doesn't return if defeated. Alarm 20 stays unwritten.
 
 ## Next steps
 
@@ -271,8 +269,9 @@ are chosen. It opens on the last team started on that device. The room is made
 with that team, its maker holding every rogue, and the order they were chosen in
 is their seat order. Restarting from the game-over screen or the debug menu
 keeps the team. The engine refuses a game with no rogue or a rogue twice, and
-the full-game tests play whole games with one to four rogues. Turn order stays
-seat order until the designer confirms it (an open question in `rules.md`).
+the full-game tests play whole games with one to four rogues. The turn is offered
+in seat order, and a rogue may hold it
+([rules.md](rules.md#holding-a-turn)).
 
 ## Tooling
 
@@ -302,19 +301,13 @@ Where the first round of feedback stands, and what's left of it.
   shield for one threat phase rather than a way past guards; moving ends hiding;
   walking away beats hiding; hiding is all or nothing and goes stale; you can't
   hide in advance; locks trap rogues but not enemies; Awareness only matters when
-  hiding; failing to hide costs nothing but the action. Waiting on what the
-  designer felt was wrong.
+  hiding; failing to hide costs nothing but the action.
 
 **Done, with loose ends**
 
 - **1. Encumbered:** the Resolution panel and click-to-roll now show the result.
   The engine test for the no-items case was never written.
-- **5, 6, 10:** done; each left open questions in `docs/rules.md`.
 - **Rooms:** the room's action appears twice (in its text and as an action pill).
-- **Questions for the designer** have built up in `docs/rules.md` (Open
-  questions), plus: a hand-size limit; whether "any order" actions are worth
-  testing (the message about it was sent); the radar chart (they found it
-  confusing; stats as icons with pips is the alternative).
 
 **Our own follow-ups**
 
@@ -327,8 +320,8 @@ Where the first round of feedback stands, and what's left of it.
 - **Hotseat hand-over:** how the last turn ended is easy to miss in hotseat; an
   idea in `ui.md`.
 
-- **A summary for the designer:** how we understood each item, our process, and
-  the open questions, written for them as designer and product owner.
+- **A summary for the designer:** how we understood each item and our process,
+  written for them as designer and product owner.
 - **Party frames:** one component for all the rogues, WoW-style, built for up to
   4 players, showing the online seat. Being mocked in its own session.
 - **Smooth map panning:** an idea in `ui.md`.

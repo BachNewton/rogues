@@ -162,6 +162,20 @@ describe("a roll", () => {
     });
   });
 
+  it("has every number on its stretch of the bar", () => {
+    const numbers = (name: string) =>
+      [...box(name).html.matchAll(/class="r-roll-label"[^>]*>(.*?)</g)].map((m) => m[1]);
+    expect(numbers("test")).toEqual(["+2"]);
+    expect(numbers("test-plus-ones")).toEqual(["+1", "+1", "+1", "+1"]);
+    expect(numbers("propose-boost-one")).toEqual(["+2", "+1"]);
+  });
+
+  it("says only its chance before the roll, even when what is brought reaches the mark", () => {
+    expect(box("test").data.test?.words).toBe("72% chance to succeed");
+    expect(box("test-covered").data.test?.words).toBe("97% chance to succeed");
+    expect(box("test-covered").html).not.toContain("ouble 1s");
+  });
+
   it("is on the tester's side of the table while it lands, whoever's turn it is", () => {
     const example = findExample("Now", "encounter-test");
     if (!example) throw new Error("No example");
@@ -630,17 +644,32 @@ describe("something being weighed", () => {
     expect(data).toMatchObject({
       showing: "test",
       kicker: ["Spider", "Pick a lock", "Cell Block A"],
-      test: { weighed: true, words: "72% now, 97% with this", bar: { ghost: { amount: 3 } } },
+      test: { weighed: true, words: "72% now, 97% with Skillful", bar: { ghost: { amount: 3 } } },
     });
     expect(data.proposal ?? null).toBeNull();
     expect(data.buttons.map((b) => b.kind)).toEqual(["roll", "back"]);
-    expect(box("propose-boost-extra").data.test?.words).toBe("72% now, 83% with this, +1 lock");
+    expect(box("propose-boost-extra").data.test?.words).toBe("72% now, 83% with Finesse, +1 lock");
+  });
+
+  it("names a rogue's own ability, and not the card it asks to discard", () => {
+    const example = findExample("Band", "odds-falo");
+    if (!example) throw new Error("No example");
+    const words = (option: string, steps = example.steps) =>
+      nowData(runExample({ ...example, steps, pointing: () => ({ over: option }) }).scene).test
+        ?.words;
+    expect(words("rogueAbility:falo")).toBe("72% now, 92% with Falo's ability");
+  });
+
+  it("never names a card in a partner's hand that would help their roll", () => {
+    const { data, html } = box("propose-partner-boost");
+    expect(data.test?.words).toBe("72% now, 97% with a card in hand");
+    expect(html).not.toContain("Skillful");
   });
 
   it("says what a card would make of a roll already failed", () => {
     const rescue = box("propose-rescue");
     expect(rescue.data.test).toMatchObject({
-      words: "Would succeed with this",
+      words: "Would succeed with All According to Plan",
       bar: { ghost: { amount: 2 } },
     });
     // It still stands as it is until the card is played.

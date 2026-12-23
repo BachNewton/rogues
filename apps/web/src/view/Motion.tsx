@@ -766,7 +766,7 @@ function playShuffle(m: Extract<Motion, { kind: "shuffle" }>, p: Played): void {
 const DICE_LAND = 500;
 const DICE_APART = 120;
 
-/** A roll's dice landing one after the other; then their values and the total show, as they fill the bar on from what the rogue brought, and how far they could have gone fades. */
+/** A roll's dice landing one after the other; then their values and the total show, as they fill the bar on from what the rogue brought. */
 function playDice(p: Played): void {
   p.after.get(anchor.die)?.forEach(({ el }, i) => {
     animate(
@@ -795,8 +795,6 @@ function playDice(p: Played): void {
     delay: scaled(DICE_LAND),
     fill: "backwards" as const,
   };
-  const reach = firstOf(p.after, anchor.rollReach);
-  if (reach) animate(reach.el, [{ opacity: 1 }, { opacity: 0 }], timing);
   const fill = firstOf(p.after, anchor.rollFill);
   const dice = firstOf(p.after, anchor.rollDice);
   if (fill && dice) growFrom(fill, dice.box.x - fill.box.x, timing);

@@ -36,12 +36,12 @@ body,
   /*
    * The column at the right, under the strip, has the "now" box at its bottom,
    * at one size whatever it shows: wide enough for what it's about to be said
-   * on one line, and tall enough for a test with its boosts. Its stage is a
+   * on one line, and tall enough for a roll with four boosts under it. Its stage is a
    * hand card's size whatever it holds, and the box grows with it, so what is
    * beside the stage always has the same room.
    */
   --r-now-w: calc(302px + var(--r-card-max));
-  --r-now-h: calc(244px + var(--r-card-max) * 1.4);
+  --r-now-h: calc(280px + var(--r-card-max) * 1.4);
   --r-stage-w: var(--r-card-max);
   /* The log's or the objectives' panel, down the left side while one is open. */
   --r-left-w: 340px;

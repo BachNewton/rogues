@@ -1,9 +1,9 @@
 /**
  * A roll as the "now" box draws it: its numbers, the words under its bar, and
  * the bar itself, a scale of the roll's total that fills from the left towards
- * the mark at what it needs. What the rogue brings is filled in already; the
- * dice fill it on from there. Every number is the engine's (`testStatus`,
- * `optionPreviews`); this only lays them along the scale and words them.
+ * the mark at what it needs. What the rogue brings is filled in already, and the
+ * dice fill it on. Every number is the engine's (`testStatus`,
+ * `optionPreviews`); this only lays them along the scale.
  */
 import {
   type GameState,
@@ -31,8 +31,6 @@ export interface RollBar {
   end: number;
   /** What it is filled with, from the left, in the order it came. */
   parts: BarPart[];
-  /** How far the dice can take it from what the rogue brings: from their least to their most. It goes as they land. */
-  reach: { from: number; to: number };
   /** What the card or ability being weighed would add, on the end of the fill; null for none. */
   ghost: BarPart | null;
 }
@@ -55,11 +53,11 @@ export interface TestNumbersData {
   weighed: boolean;
 }
 
-/** The least and the most two dice can add. */
-const DICE_LEAST = 2;
-const DICE_MOST = 12;
-
-/** The scale's end: room past the target, and past what two dice and a good bonus come to. */
+/**
+ * The scale's end: room past the target, and past what two dice and a good
+ * bonus come to. The bar is as wide as the "now" box, so with 18 points on it
+ * a single one has room for its number.
+ */
 export function barEnd(target: number): number {
   return Math.max(target + 4, 18);
 }
@@ -99,6 +97,48 @@ export function barParts(terms: readonly TestTerm[], dice: [number, number] | nu
   return parts;
 }
 
+/** A stretch of the bar as it is drawn, in fractions of the bar: where it is, and the middle of its number, on it. */
+export interface PlacedPart extends BarPart {
+  from: number;
+  to: number;
+  /** Only being weighed. */
+  weighed: boolean;
+  x: number;
+}
+
+/** Half the mark's line, in points: what it covers of a stretch it stands beside. */
+const MARK = 0.12;
+
+/**
+ * Lays a bar's stretches along it, true to scale, each with its number in the
+ * middle of it, or of its longer side where the mark would cross the number.
+ * What is past the scale's end isn't drawn.
+ */
+export function placeParts({ end, parts, ghost }: RollBar, target: number): PlacedPart[] {
+  let sum = 0;
+  return [...parts, ...(ghost ? [ghost] : [])].flatMap((part): PlacedPart[] => {
+    const from = Math.min(sum, end);
+    sum += part.amount;
+    const to = Math.min(sum, end);
+    if (to === from) return [];
+    // What the number has to be in the middle of, clear of the mark.
+    let [left, right] = [from, to];
+    if (from <= target && target <= to && Math.abs((from + to) / 2 - target) < 1) {
+      if (target - from > to - target) right = target - MARK;
+      else left = target + MARK;
+    }
+    return [
+      {
+        ...part,
+        from: from / end,
+        to: to / end,
+        weighed: part === ghost,
+        x: (left + right) / 2 / end,
+      },
+    ];
+  });
+}
+
 /** Where a test stands, by the engine's count: `testStatus`, or a preview's. */
 export interface Standing {
   target: number;
@@ -111,7 +151,6 @@ export interface Standing {
 /** A roll's numbers from where it stands. */
 export function rollNumbers(id: number, status: Standing): TestNumbersData {
   const { target, terms, result } = status;
-  const brought = terms.reduce((sum, t) => (t.afterRoll ? sum : sum + t.value), 0);
   const dice = result?.dice ?? null;
   return {
     rollKey: dice ? `${id}:${dice[0]}:${dice[1]}` : `${id}`,
@@ -123,7 +162,6 @@ export function rollNumbers(id: number, status: Standing): TestNumbersData {
     bar: {
       end: barEnd(target),
       parts: barParts(terms, dice),
-      reach: { from: Math.max(0, brought + DICE_LEAST), to: Math.max(0, brought + DICE_MOST) },
       ghost: null,
     },
     words: result ? rollVerdict(result, target) : `${percent(status.chance)} chance to succeed`,
@@ -149,15 +187,11 @@ export function testNumbers(
 
 /** A roll with what is being weighed drawn on the end of its fill, `more` points of it, and in words what it would make of the roll. */
 export function withWeighed(now: TestNumbersData, more: number, words: string): TestNumbersData {
-  const { reach } = now.bar;
-  // Before the roll, the dice start from the end of what it would add.
-  const from = now.dice ? 0 : more;
   return {
     ...now,
     bar: {
       ...now.bar,
       ghost: more > 0 ? mine(more) : null,
-      reach: { from: reach.from + from, to: reach.to + from },
     },
     words,
     weighed: true,

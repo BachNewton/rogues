@@ -13,11 +13,12 @@
  */
 import { getScenario, type RogueId, type RoundPhase } from "@rogues/engine";
 import type { ReactNode } from "react";
-import { useRef } from "react";
 import { anchor } from "../game/motions.ts";
 import { type PhaseData, roundPhases } from "../game/round.ts";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
+import { useHold } from "./hold.ts";
+import { HoldBar } from "./kit.tsx";
 import { FrameView, type PartyMember, partyData } from "./Party.tsx";
 import type { Scene } from "./scene.ts";
 
@@ -114,20 +115,15 @@ function PhaseView({ phase }: { phase: PhaseData }) {
 
 /** The game menu's button, for a touch screen, which has no key for it. A long press opens the debug menu. */
 function TouchMenu({ onMenu, onLongPress }: { onMenu?: () => void; onLongPress?: () => void }) {
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const clear = () => timer.current && clearTimeout(timer.current);
+  const hold = useHold(onMenu, onLongPress);
   return (
     <button
       type="button"
-      className="r-strip-menu"
+      className="r-strip-menu r-holdable"
       aria-label="Game menu"
-      onClick={() => onMenu?.()}
-      onPointerDown={() => {
-        if (onLongPress) timer.current = setTimeout(onLongPress, 800);
-      }}
-      onPointerUp={clear}
-      onPointerLeave={clear}
+      {...hold.pointer}
     >
+      <HoldBar filling={hold.filling} />
       <Glyph name="menu" />
     </button>
   );
