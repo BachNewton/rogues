@@ -1,0 +1,191 @@
+// @vitest-environment happy-dom
+/** The motion layer over the real screen, in a page with no layout: every thing is given a place of its own. */
+import type { Command } from "@rogues/engine";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { findExample, runExample } from "../dev/examples.ts";
+import { showCommand, showGame, useGame } from "../game/store.ts";
+import { scaled } from "../ui/settings.ts";
+import { useUi } from "../ui/store.ts";
+import { Hud } from "./Hud.tsx";
+import { MapView } from "./MapView.tsx";
+import { MotionLayer } from "./Motion.tsx";
+
+/** A place for each element by where it is among those beside it and around it, so what moves in the page moves on screen. */
+function boxOf(this: Element): DOMRect {
+  let at = 0;
+  for (let el: Element | null = this; el; el = el.parentElement)
+    for (let side = el.previousElementSibling; side; side = side.previousElementSibling) at++;
+  return new DOMRect(at * 30, at * 10, 24, 24);
+}
+
+/** An animation that ends on the test's clock, as the browser's does on its own. */
+function animate(this: Element, _: unknown, options: KeyframeAnimationOptions): Animation {
+  let end: () => void = () => {};
+  let cancel: () => void = () => {};
+  const finished = new Promise<void>((resolve, reject) => {
+    end = resolve;
+    cancel = () => reject(new Error("cancelled"));
+  });
+  const timer = setTimeout(end, Number(options.duration) + Number(options.delay ?? 0));
+  return {
+    finished,
+    cancel() {
+      clearTimeout(timer);
+      cancel();
+    },
+  } as unknown as Animation;
+}
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+let root: ReturnType<typeof createRoot> | null = null;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  Element.prototype.getBoundingClientRect = boxOf;
+  Element.prototype.animate = animate as typeof Element.prototype.animate;
+});
+afterEach(() => {
+  act(() => root?.unmount());
+  root = null;
+  document.body.replaceChildren();
+  vi.useRealTimers();
+});
+
+/** An example's game on screen, less its last `drop` steps. */
+function onScreen(component: string, name: string, drop = 0) {
+  const example = findExample(component, name);
+  if (!example) throw new Error(`No example ${name}`);
+  const { game } = runExample({
+    ...example,
+    ui: {},
+    steps: example.steps.slice(0, example.steps.length - drop),
+  });
+  useUi.setState({ viewport: { width: 1280, height: 720 } });
+  showGame(game, null);
+  const app = document.createElement("div");
+  app.className = "r-app";
+  document.body.appendChild(app);
+  root = createRoot(app);
+  act(() =>
+    root?.render([
+      createElement(MapView, { key: "map" }),
+      createElement(Hud, { key: "hud" }),
+      createElement(MotionLayer, { key: "motion" }),
+    ]),
+  );
+  return {
+    game,
+    does(command: Command) {
+      const from = game.state.log.length;
+      game.submit(command);
+      act(() => showCommand(game, from));
+    },
+  };
+}
+
+const flying = () => [...document.querySelectorAll(".r-flying")];
+const unseen = () =>
+  [...document.querySelectorAll<HTMLElement>(".r-app *")].filter(
+    (el) => el.style.visibility === "hidden",
+  );
+
+/** The clock goes on, and what waits for an animation to end hears of it. */
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+describe("the motion layer, over a game played through its rounds", () => {
+  /** Plays on, a different kind of thing each time, showing every step; `shown` after each change on screen. */
+  async function playOn(changes: number, shown: () => Promise<void>): Promise<void> {
+    const { game, does } = onScreen("Room", "stacked-enemies");
+    does({ type: "debug", change: { op: "setLocks", cell: "B1", locks: 0 } });
+    for (let i = 0; i < changes && !game.state.result; i++) {
+      const options = game.state.pending?.options ?? [];
+      const move = i % 3 === 0 ? options.find((o) => o.kind === "move") : undefined;
+      const option = move ?? options[(i * 7) % options.length];
+      if (!option) break;
+      const cards = option.pick?.slice(0, option.pickMax ?? option.pick.length);
+      does({ type: "choose", player: option.player, option: option.id, ...(cards && { cards }) });
+      await shown();
+      while (useGame.getState().step) {
+        act(() => useGame.getState().advance());
+        await shown();
+      }
+    }
+  }
+
+  it("leaves nothing hidden and no copy behind when it is cut short", async () => {
+    const moved = new Set<string>();
+    await playOn(40, async () => {
+      for (const beat of useGame.getState().transition?.plan.beats ?? [])
+        for (const m of beat.motions) moved.add(m.kind);
+      await wait(200);
+      act(() => useGame.setState({ transition: null }));
+      expect(flying()).toEqual([]);
+      expect(unseen()).toEqual([]);
+    });
+    expect([...moved]).toEqual(
+      expect.arrayContaining([
+        "card",
+        "carry",
+        "turn",
+        "enter",
+        "leave",
+        "strike",
+        "tally",
+        "phase",
+      ]),
+    );
+  });
+
+  it("nor when it runs to its end", async () => {
+    await playOn(40, async () => {
+      // A step that passes by itself goes on to the next, until one waits for the player.
+      await wait(30_000);
+      expect(flying()).toEqual([]);
+      expect(unseen()).toEqual([]);
+    });
+  });
+});
+
+describe("a room's locks, changed as it turns over", () => {
+  it("are on its back until it has turned, then shown as they were, then as they are", async () => {
+    // Sudden Portcullis: locks come as Spider walks in.
+    const { game, does } = onScreen("Room", "sudden-portcullis", 1);
+    /** Copies of the locks drawn by themselves, over the room. */
+    const alone = () =>
+      flying().filter(
+        (el) => el.matches(".r-room-locks") && (el as HTMLElement).style.visibility !== "hidden",
+      ).length;
+    const move = game.state.pending?.options.find((o) => o.kind === "move" && o.cell === "C4");
+    if (!move) throw new Error("No move into the room");
+    does({ type: "choose", player: move.player, option: move.id });
+    const beats = useGame.getState().transition?.plan.beats ?? [];
+    const turn = beats.find((b) => b.motions.some((m) => m.kind === "turn"));
+    const locks = beats.find((b) => b.motions.some((m) => m.kind === "locks"));
+    if (!turn || !locks) throw new Error("The room doesn't turn, or its locks don't change");
+    await wait(scaled(turn.at + turn.ms) - 20);
+    expect(alone()).toBe(0);
+    await wait(scaled(locks.at - turn.at - turn.ms));
+    expect(alone()).toBe(1);
+    await wait(100);
+    expect(alone()).toBe(0);
+  });
+});
+
+describe("one enemy of several sharing a token", () => {
+  /** What is seen of the Guards' token in B1: how many it counts, wherever it is drawn. */
+  const guards = () =>
+    [...document.querySelectorAll<HTMLElement>("[data-piece-count]")]
+      .filter((el) => (el.parentElement as HTMLElement).style.visibility !== "hidden")
+      .map((el) => el.textContent);
+
+  it("arrives by itself, and is counted once it lands", async () => {
+    const { does } = onScreen("Room", "stacked-enemies");
+    expect(guards()).toEqual(["3", "2"]);
+    does({ type: "debug", change: { op: "spawnEnemy", defId: "imperial-guard", cell: "B1" } });
+    expect(guards().toSorted()).toEqual(["2", "3"]);
+    await wait(10_000);
+    expect(guards()).toEqual(["4", "2"]);
+  });
+});

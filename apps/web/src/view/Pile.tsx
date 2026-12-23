@@ -25,15 +25,16 @@ import {
   deckContents,
   deckCount,
   getCardDef,
-  type Option,
   type RogueState,
   SCRAP_GEAR,
   type Uid,
 } from "@rogues/engine";
 import type { Attention } from "@rogues/server/protocol";
 import cardBackUrl from "../assets/branding/card-back.svg";
+import { counted } from "../game/describe.ts";
 import { shownDiscard } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
+import { costOf } from "../game/odds.ts";
 import { drawOption, scrapOption } from "../game/options.ts";
 import { canMark, choiceFor, markOption, pileChoice } from "../ui/menuModel.ts";
 import type { PileName } from "../ui/store.ts";
@@ -103,16 +104,6 @@ export function pilesData(scene: Scene, rogue: RogueState | null): PilesData {
   };
 }
 
-/** What an option costs of the turn: "1 action", or "free". */
-function costOf(option: Option): string {
-  const cost = option.actionCost ?? 0;
-  return cost === 0 ? "free" : `${cost} action${cost === 1 ? "" : "s"}`;
-}
-
-function count(n: number): string {
-  return `${n} card${n === 1 ? "" : "s"}`;
-}
-
 /** Both piles, each at its end of the band. */
 export function PilesView({
   piles,
@@ -148,7 +139,7 @@ export function PilesView({
         data-drop={discard.drop !== "none"}
         data-over={discard.drop === "over"}
         aria-expanded={discard.open}
-        aria-label={`${whose}discard pile: ${count(discard.count)}. Show them`}
+        aria-label={`${whose}discard pile: ${counted(discard.count, "card")}. Show them`}
         onClick={() => onPile?.("discard")}
         onPointerEnter={() => onHover?.({ kind: "pile", pile: "discard" }, true)}
         onPointerLeave={() => onHover?.({ kind: "pile", pile: "discard" }, false)}
@@ -187,7 +178,7 @@ export function PilesView({
           data-empty={deck.count === 0}
           data-ready={deck.draw !== null}
           aria-disabled={deck.draw === null}
-          aria-label={`${whose}deck: ${count(deck.count)}${deck.draw ? `. ${deck.draw}` : ""}`}
+          aria-label={`${whose}deck: ${counted(deck.count, "card")}${deck.draw ? `. ${deck.draw}` : ""}`}
           onClick={() => deck.draw && onDraw?.()}
           {...deckEvents}
           onPointerEnter={() => onHover?.({ kind: "pile", pile: "deck" }, true)}
@@ -301,7 +292,7 @@ export function PileViewerView({
           's {viewer.what}
         </span>
       }
-      aside={`${count(viewer.cards.length)} · ${viewer.note}`}
+      aside={`${counted(viewer.cards.length, "card")} · ${viewer.note}`}
       leave={{ label: "Close", hint, onPress: onClose }}
       bodyClassName="r-viewer-scroll"
       data={{ "data-pile": viewer.pile }}

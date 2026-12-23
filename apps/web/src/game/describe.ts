@@ -9,15 +9,23 @@ import {
   getRogueDef,
   type LocationDef,
   type LocationState,
+  type RogueId,
   type RogueState,
   type TestTerm,
   type Uid,
 } from "@rogues/engine";
+import type { Attention } from "@rogues/server/protocol";
 
 export function cardDef(state: GameState, uid: Uid): CardDef {
   const card = state.cards[uid];
   if (!card) throw new Error(`No card ${uid}`);
   return getCardDef(card.defId);
+}
+
+/** A card's name, for a title; "A card" for one the game has no more. */
+export function cardName(state: GameState, uid: Uid): string {
+  const card = state.cards[uid];
+  return card ? getCardDef(card.defId).name : "A card";
 }
 
 export function location(state: GameState, cell: CellId): LocationState {
@@ -31,8 +39,13 @@ export function shownSide(l: LocationState): LocationDef {
   return getLocationDef(l.revealed || l.back === null ? l.front : l.back);
 }
 
-export function rogueName(rogue: RogueState): string {
-  return getRogueDef(rogue.defId).name;
+/** The name of the place players can see at a cell. */
+export function placeName(state: GameState, cell: CellId): string {
+  return shownSide(location(state, cell)).name;
+}
+
+export function rogueName(state: GameState, id: string): string {
+  return getRogueDef(rogueById(state, id).defId).name;
 }
 
 export function rogueById(state: GameState, id: string): RogueState {
@@ -65,6 +78,16 @@ export function signed(n: number): string {
   return n < 0 ? `− ${-n}` : `+ ${n}`;
 }
 
+/** A noun after a number: "lock" after 1, "locks" after any other. */
+export function plural(n: number, one: string): string {
+  return n === 1 ? one : `${one}s`;
+}
+
+/** So many of something: "1 lock", "3 locks". */
+export function counted(n: number, one: string): string {
+  return `${n} ${plural(n, one)}`;
+}
+
 /** What a test adds to its dice, as a sum reads: "+ 3 Dexterity + 1 Good Luck Charm". */
 export function termsText(terms: TestTerm[]): string {
   return terms.map((t) => `${signed(t.value)} ${t.label}`).join(" ");
@@ -74,14 +97,24 @@ export function percent(chance: number): string {
   return `${Math.round(chance * 100)}%`;
 }
 
-/** The rogue the screen is about: whoever is being asked, else whoever's turn it is. */
-export function focusRogue(state: GameState): RogueState | null {
-  const id = state.pending?.players[0] ?? state.activeRogue;
-  return id ? (state.rogues.find((r) => r.id === id) ?? null) : null;
+/** Whose move it is: whoever is being asked, their own turn's action included, else whoever's turn it is. */
+export function roguesToMove(state: GameState): readonly RogueId[] {
+  return state.pending?.players ?? (state.activeRogue ? [state.activeRogue] : []);
 }
 
-export function enemyName(state: GameState, uid: Uid): string {
-  return cardDef(state, uid).name;
+/**
+ * Whom a window, a test or a choice asks. Not the rogue who has a turn to
+ * take, nor those settling their opening hands, which everyone does at once.
+ */
+export function roguesAsked(state: GameState): readonly RogueId[] {
+  const prompt = state.pending;
+  return !prompt || prompt.kind === "action" || prompt.kind === "mulligan" ? [] : prompt.players;
+}
+
+/** The rogue the screen is about: whoever is being asked, else whoever's turn it is. */
+export function focusRogue(state: GameState): RogueState | null {
+  const [id] = roguesToMove(state);
+  return id ? (state.rogues.find((r) => r.id === id) ?? null) : null;
 }
 
 /** Who is looking at the game, for deciding which rogue their screen shows. */
@@ -135,4 +168,11 @@ export function viewedRogue(state: GameState, { held, picked, last }: Viewer): R
   return (
     mine.find((r) => r.id === last) ?? mine.find((r) => r.status === "active") ?? mine[0] ?? null
   );
+}
+
+/** The room something pointed at is in, or is itself; null for what is in none. An enemy is found where it stands now. */
+export function roomPointedAt(state: GameState, target: Attention["target"]): CellId | null {
+  if (target.kind === "location") return target.cell;
+  if (target.kind !== "enemy") return null;
+  return state.enemies.find((e) => e.uid === target.enemy)?.location ?? null;
 }

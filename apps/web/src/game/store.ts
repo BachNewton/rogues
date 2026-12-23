@@ -24,10 +24,7 @@ import {
   type GameSetup,
   type GameState,
   type HeldCosts,
-  heldCosts,
   type Option,
-  type OptionPreviews,
-  optionPreviews,
   type Rebuilt,
   type Replay,
   type RogueId,
@@ -41,47 +38,27 @@ import { scaled } from "../ui/settings.ts";
 import { mayBackOut } from "./held.ts";
 import type { LastResult } from "./lastResult.ts";
 import { leadMs, type Plan, plan, planBack, planMs } from "./motions.ts";
-import { offeredTo } from "./options.ts";
+import { type OnScreen, onScreen, type Shown } from "./onScreen.ts";
 import { phaseNow } from "./round.ts";
-import { playback, type StepShown, stepHolds, stepIsFor, stepTime } from "./steps.ts";
+import { playback, stepIsFor, stepShown } from "./steps.ts";
 
-export interface GameStore {
+/**
+ * What the screen shows (`OnScreen`), and what changes it. `lastResult` is the
+ * last test the latest answer resolved, kept until the next answer or until
+ * the player dismisses it. Debug changes keep it; undo and a new game clear it.
+ */
+export interface GameStore extends OnScreen {
   game: Game;
-  /**
-   * What the screen shows: a deep copy of the engine state, offering only what
-   * this player may do (the options of the rogues they hold, `seats`). While a
-   * step of the rules' own is being shown (`step`), it is the state as it
-   * stood at that step, which offers nothing.
-   */
-  state: GameState;
-  /** The step of the rules' own on screen; null when the screen shows the game as it stands. */
-  step: StepShown | null;
   /**
    * How the screen moves to `state` from what it showed before
    * (`game/motions.ts`), new with every change presented; null when the screen
    * cuts to it (a game rebuilt, an undo, a debug change), with nothing to move.
    */
   transition: Transition | null;
-  /** The rogues this player acts for: the seats they hold in the room; every rogue of a detached game. */
-  seats: readonly RogueId[];
-  /**
-   * What the action being built up to costs, while its rogue can still back out
-   * of it (`heldCosts`): shown as held, to everyone. None while a step is being
-   * shown. Who can back out is `mayBackOut`'s to say.
-   */
-  held: HeldCosts | null;
-  /** What each option of the prompt waiting would do to a roll (`previewsOf`). None while a step is being shown. */
-  previews: OptionPreviews;
   /** Where the game on screen came from: a room, a replay loaded with no room, or none yet (the title screen). */
   source: "none" | "room" | "replay";
   /** Set when a command was refused; cleared by the next change. */
   error: string | null;
-  /**
-   * The last test the latest answer resolved, kept until the next answer or
-   * until the player dismisses it. Debug changes keep it; undo and a new game
-   * clear it.
-   */
-  lastResult: LastResult | null;
   /** Puts away the last test's result (its Done): the "now" box goes back to the turn, and the log keeps it. While the motion that leads to it plays, a press only settles that, as on a step that holds. */
   dismissResult(): void;
   /** Moves on from the step on screen to the next: what its timer does. */
@@ -145,31 +122,13 @@ const DETACHED: GameLink = {
 
 let link: GameLink = DETACHED;
 
-const NO_PREVIEWS: OptionPreviews = () => null;
-/** The previews of each game's prompt, and how many commands it had then. */
-const previewed = new WeakMap<Game, { commands: number; previews: OptionPreviews }>();
-
-/** The previews of a game's pending prompt: made once for each prompt, and each option worked out once, when it's first drawn. */
-function previewsOf(game: Game): OptionPreviews {
-  const commands = game.commands.length;
-  const kept = previewed.get(game);
-  if (kept?.commands === commands) return kept.previews;
-  const previews = optionPreviews(game);
-  previewed.set(game, { commands, previews });
-  return previews;
+/** What `game`'s screen has of something it shows, for the seats this player holds. */
+function screenOf(game: Game, shown: Shown): OnScreen {
+  return onScreen(game, shown, link.seats(shown.state));
 }
 
-/** What the screen shows of a state: only the options of the rogues this player holds. */
-function narrowed(state: GameState): Pick<GameStore, "state" | "seats"> {
-  const seats = link.seats(state);
-  return { state: offeredTo(state, seats), seats };
-}
-
-/** Something for the screen to show: a step of the rules' own, or (last) the game as it stands. */
-interface Shown {
-  state: GameState;
-  step: StepShown | null;
-  lastResult: LastResult | null;
+/** Something waiting to be shown, and how the screen goes to it. */
+interface Queued extends Shown {
   /** Shown as a cut, with no motion: a game rebuilt, an undo, a debug change. */
   cut: boolean;
   /** What an action that was backed out of had held, and gives back now. */
@@ -183,7 +142,7 @@ export interface Transition {
 }
 
 /** What is on screen (the first) and what is waiting behind it. Its last entry is always the game as it stands. */
-let queue: Shown[] = [];
+let queue: Queued[] = [];
 let stepsShown = 0;
 let timer: ReturnType<typeof setTimeout> | null = null;
 /** When the last step of a playback was moved on from. */
@@ -204,26 +163,14 @@ export function sincePlayback(): number {
   return Date.now() - playbackEnded;
 }
 
-/** What the screen offers of something shown. Something is held only once the screen has caught up with the game. */
-function shownOf(shown: Shown): Pick<GameStore, "state" | "seats" | "held" | "previews"> {
-  const view = narrowed(shown.state);
-  const { game } = useGame.getState();
-  const caughtUp = shown.step === null;
-  return {
-    ...view,
-    held: caughtUp ? heldCosts(game) : null,
-    previews: caughtUp ? previewsOf(game) : NO_PREVIEWS,
-  };
-}
-
 /** Puts the head of the queue on screen, and starts its timer if it's a step that passes by itself. */
 function present(): void {
   if (timer) clearTimeout(timer);
   timer = null;
   const head = queue[0];
   if (!head) return;
-  const { state: was, held } = useGame.getState();
-  const next = shownOf(head);
+  const { game, state: was, held } = useGame.getState();
+  const next = screenOf(game, head);
   const events = head.state.log.slice(was.log.length);
   // Only what follows on from what was on screen moves; anything else is a cut.
   const follows = !head.cut && head.state.log.length >= was.log.length;
@@ -242,9 +189,7 @@ function present(): void {
   motionUntil = Date.now() + scaled(motion);
   useGame.setState({
     ...next,
-    step: head.step,
     transition,
-    lastResult: head.lastResult,
     error: null,
   });
   // A step that passes stays for its motion, then its own time, which already runs as the round goes to its phase.
@@ -267,12 +212,13 @@ function backedOut(game: Game): HeldCosts | null {
 }
 
 /**
- * Shows the game as it stands, with nothing new played back. What this player
+ * Shows the game as it stands, with nothing new played back. `lastResult` is a
+ * result to keep on screen with it, if there is one. What this player
  * has yet to see comes first, as far as it happened in `game` too: when someone
  * backs out or undoes, or the room fills in what a lost connection missed, only
  * what `game` no longer has goes. A debug change shows at once.
  */
-function showNow(game: Game, lastResult: LastResult | null): void {
+export function showGame(game: Game, lastResult: LastResult | null): void {
   const { game: was } = useGame.getState();
   const back = backedOut(game);
   const shared = was === game ? 0 : sharedCommands(was, game);
@@ -300,14 +246,14 @@ function sharedCommands(a: Game, b: Game): number {
  * stands. They join the end of the queue, so nothing already waiting is
  * skipped.
  */
-function showPlayed(game: Game, from: number): void {
+export function showCommand(game: Game, from: number): void {
   const seats = link.seats(game.state);
   const { steps: played, lastResult } = playback(game, from);
-  const steps = played.flatMap(({ state, events }): Shown[] => {
-    if (!stepIsFor(events, seats)) return [];
-    const step = { n: ++stepsShown, events, hold: stepHolds(events), ms: stepTime(events) };
-    return [{ state, step, lastResult: null, cut: false }];
-  });
+  const steps = played.flatMap(({ state, events }): Queued[] =>
+    stepIsFor(events, seats)
+      ? [{ state, step: stepShown(++stepsShown, events), lastResult: null, cut: false }]
+      : [],
+  );
   const head = queue[0];
   // What was the game as it stood is now behind it: only the steps still to be seen stay.
   queue = [
@@ -322,7 +268,7 @@ function showPlayed(game: Game, from: number): void {
 /** Recomputes what the screen offers, after the seats this player holds changed. */
 export function refreshView(): void {
   const head = queue[0];
-  if (head) useGame.setState(shownOf(head));
+  if (head) useGame.setState(screenOf(useGame.getState().game, head));
 }
 
 /** Plays in a room from now on, through its link; null leaves it, for the title screen. */
@@ -348,21 +294,18 @@ export const useGame = create<GameStore>((set, get) => {
     if (count <= 0 || count > game.commands.length) return;
     const kept = Game.replay(game.setup, game.commands.slice(0, -count));
     link.undone(kept, game.commands.length);
-    showNow(kept, null);
+    showGame(kept, null);
   };
   // Stands in until a room's game arrives; the title screen shows none of it.
   const initial = new Game(freshSetup(allRogueDefs().map((r) => r.id)));
-  queue = [{ state: initial.snapshot(), step: null, lastResult: null, cut: true }];
+  const shown: Queued = { state: initial.snapshot(), step: null, lastResult: null, cut: true };
+  queue = [shown];
   return {
+    ...screenOf(initial, shown),
     game: initial,
-    ...narrowed(initial.snapshot()),
-    held: null,
-    previews: NO_PREVIEWS,
-    step: null,
     transition: null,
     source: "none",
     error: null,
-    lastResult: null,
     choose(option, cards) {
       if (!link.ready()) return;
       const { game } = get();
@@ -371,7 +314,7 @@ export const useGame = create<GameStore>((set, get) => {
         game.record = true;
         game.choose(option.player, option.id, cards);
         link.sent(game, game.commands.at(-1) as Command);
-        showPlayed(game, from);
+        showCommand(game, from);
       } catch (e) {
         set({ error: e instanceof Error ? e.message : String(e) });
       }
@@ -382,7 +325,7 @@ export const useGame = create<GameStore>((set, get) => {
       try {
         game.debug(change);
         link.sent(game, game.commands.at(-1) as Command);
-        showNow(game, get().lastResult);
+        showGame(game, get().lastResult);
       } catch (e) {
         set({ error: e instanceof Error ? e.message : String(e) });
       }
@@ -429,13 +372,13 @@ export const useGame = create<GameStore>((set, get) => {
       if (!link.ready()) return;
       const fresh = new Game(freshSetup(get().game.setup.rogues, seed));
       link.replaced(fresh, get().game.commands.length);
-      showNow(fresh, null);
+      showGame(fresh, null);
     },
     loadReplay(replay) {
       link.leave();
       link = DETACHED;
       const { game, applied, divergence } = rebuildGame(replay);
-      showNow(game, null);
+      showGame(game, null);
       set({ source: "replay" });
       return { applied, divergence };
     },
@@ -444,20 +387,3 @@ export const useGame = create<GameStore>((set, get) => {
     },
   };
 });
-
-/**
- * Shows a game the link brought in from the room, at once, as it stands.
- * `lastResult` is a result to keep on screen with it, if there is one.
- */
-export function showGame(game: Game, lastResult: LastResult | null): void {
-  showNow(game, lastResult);
-}
-
-/**
- * Shows what a command from the room just did to `game`, whose log had `from`
- * events before it: the steps the rules played, then the game as it stands,
- * behind whatever this player has yet to see.
- */
-export function showCommand(game: Game, from: number): void {
-  showPlayed(game, from);
-}

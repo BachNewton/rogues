@@ -6,7 +6,7 @@
  * number is the engine's (`optionPreviews`); this only words them.
  */
 import type { Option, OptionPreview, SuccessGains, TestStatus, TestTerm } from "@rogues/engine";
-import { percent } from "./describe.ts";
+import { counted, percent } from "./describe.ts";
 
 export interface Odds {
   /** A chance ("72%", "58–83%", "72% → 97%"), or how a roll already made would come out: it makes it, or it doesn't. */
@@ -38,7 +38,7 @@ export function range(chances: number[]): string {
 export function extras({ bonusDamage, extraLocks }: SuccessGains): string {
   return [
     ...(bonusDamage > 0 ? [`+${bonusDamage} damage`] : []),
-    ...(extraLocks > 0 ? [`+${extraLocks} lock${extraLocks === 1 ? "" : "s"}`] : []),
+    ...(extraLocks > 0 ? [`+${counted(extraLocks, "lock")}`] : []),
   ].join(", ");
 }
 
@@ -111,9 +111,9 @@ export function oddsOf(preview: OptionPreview | null): Odds | null {
 }
 
 /** What an option costs: "1 action", "free"; "" for one that costs nothing to speak of. */
-function costOf({ actionCost }: Option): string {
+export function costOf({ actionCost }: Option): string {
   if (actionCost === undefined) return "";
-  return actionCost === 0 ? "free" : `${actionCost} action${actionCost === 1 ? "" : "s"}`;
+  return actionCost === 0 ? "free" : counted(actionCost, "action");
 }
 
 /**

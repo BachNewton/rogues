@@ -26,12 +26,3 @@ export function discardPile(state: GameState, rogue: RogueId): Uid[] {
 export function discardCount(state: GameState, rogue: RogueId): number {
   return getRogue(state, rogue).discard.length;
 }
-
-export function encounterDeckCount(state: GameState): number {
-  return state.encounterDeck.length;
-}
-
-/** The encounter discard pile in the order the cards arrived: the newest (the top) last. */
-export function encounterDiscardPile(state: GameState): Uid[] {
-  return [...state.encounterDiscard];
-}

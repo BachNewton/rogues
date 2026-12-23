@@ -1,9 +1,10 @@
 /**
- * The HUD over the map in the live game: the round across the top, the log's
- * button under it at the left, the "now" box in the column at the right, and
- * the band along the bottom with the rogue on screen's piles and cards. Each part is a pure view
- * (`Round.tsx`, `Now.tsx`, `Log.tsx`, `Band.tsx`, `Pile.tsx`) drawn from the
- * stores here, with what pressing, dragging and dropping does.
+ * The HUD over the map in the live game: the round across the top, the
+ * objectives and the log under it at the left (`LeftColumn.tsx`), the "now" box
+ * in the column at the right, and the band along the bottom with the rogue on
+ * screen's piles and cards. Each part is a pure view (`Round.tsx`, `Now.tsx`,
+ * `Band.tsx`, `Pile.tsx`) drawn from the stores here, with what pressing,
+ * dragging and dropping does.
  */
 
 import type { RogueId, RogueState, Uid } from "@rogues/engine";
@@ -13,10 +14,11 @@ import { viewedRogue } from "../game/describe.ts";
 import { drawOption } from "../game/options.ts";
 import { useGame } from "../game/store.ts";
 import { dispatch } from "../input/intents.ts";
+import { keyHint } from "../input/keys.ts";
 import { dropZonesFor, pileAnswersHeld, sheetOption } from "../ui/menuModel.ts";
 import { runRogueAction } from "../ui/rogueActions.ts";
 import { scaled } from "../ui/settings.ts";
-import { type Device, type DropZone, useUi } from "../ui/store.ts";
+import { type DropZone, useUi } from "../ui/store.ts";
 import { BandView, bandData, type CardEvents } from "./Band.tsx";
 import { activateCard, dropCard } from "./cardActions.ts";
 import {
@@ -33,14 +35,6 @@ import { RogueMenuView, rogueMenuActions, rogueMenuData } from "./RogueMenu.tsx"
 import { RoundView, roundData } from "./Round.tsx";
 import { type Scene, viewerOf } from "./scene.ts";
 import { useScene, useWeighing } from "./useScene.ts";
-
-/** The key or button that goes back, which closes a pile's list. */
-const BACK_HINT: Record<Device, string | null> = {
-  keyboard: "Backspace",
-  mouse: "Backspace",
-  touch: null,
-  gamepad: "B",
-};
 
 /** How long a refused card shows its reason. */
 const REFUSAL_MS = 1800;
@@ -395,7 +389,7 @@ export function Hud() {
         <PileViewerView
           viewer={viewer}
           // While it answers an action being built up to, the back key is the "now" box's Back.
-          hint={pileAnswersHeld(scene, scene.ui.pileOpen) ? null : BACK_HINT[scene.ui.device]}
+          hint={pileAnswersHeld(scene, scene.ui.pileOpen) ? null : keyHint("back", scene.ui.device)}
           onClose={() => useUi.getState().togglePile(null)}
           onPick={activateCard}
         />

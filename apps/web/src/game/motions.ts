@@ -27,7 +27,11 @@ import {
   zoneOf,
 } from "@rogues/engine";
 
-/** The anchors views put on what they show (`data-motion`), so a motion finds a thing by what it is. */
+/**
+ * The anchors views put on what they show (`data-motion`), so a motion finds a
+ * thing by what it is. What stands for several things (one token for identical
+ * enemies) has the anchor of each, with a space between them.
+ */
 export const anchor = {
   card: (uid: Uid) => `card:${uid}`,
   deck: (rogue: RogueId) => `deck:${rogue}`,
@@ -111,6 +115,8 @@ export const MOTION_MS = {
   shuffle: 600,
   /** What was held (pips, gear, an item's uses) becoming spent, or coming back. */
   tally: 420,
+  /** A room's locks changing: its marks swell and settle at their new number. */
+  locks: 450,
   /** The light on the round's phases going from one to the next. */
   phase: 700,
 } as const;
@@ -177,6 +183,8 @@ export type Motion =
   | { kind: "shuffle"; pile: string }
   /** A row of pips or a number that was partly held: what was held goes (`spent`), or comes back. */
   | { kind: "tally"; what: string; spent: boolean }
+  /** A room's locks changing, once what changed them has been seen. */
+  | { kind: "locks"; locks: string }
   /** The light on the round's phases going from one to the next; `wraps` when a new round begins, off the end and in at the start. */
   | { kind: "phase"; from: RoundPhase; to: RoundPhase; wraps: boolean };
 
@@ -543,9 +551,11 @@ export function plan(
         if (e.rogue === held.now?.rogue && e.amount < 0) break;
         hold(anchor.gear(e.rogue), last(), "end");
         break;
-      case "locks":
-        hold(anchor.locks(e.cell), last(), "end");
+      case "locks": {
+        const locks = anchor.locks(e.cell);
+        hold(locks, add({ kind: "locks", locks }, "locks"), "start");
         break;
+      }
       case "alarm":
         hold(anchor.alarm, last(), "end");
         break;

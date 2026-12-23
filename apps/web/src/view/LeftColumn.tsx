@@ -6,15 +6,11 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useGame } from "../game/store.ts";
 import { dispatch } from "../input/intents.ts";
+import { keyHint } from "../input/keys.ts";
 import { useUi } from "../ui/store.ts";
 import { LeftView } from "./Left.tsx";
-import { LOG_HINT, LogButton, LogPanelView, logData } from "./Log.tsx";
-import {
-  OBJECTIVES_HINT,
-  ObjectivesButton,
-  ObjectivesPanelView,
-  objectivesData,
-} from "./Objectives.tsx";
+import { LogButton, LogPanelView, logData } from "./Log.tsx";
+import { ObjectivesButton, ObjectivesPanelView, objectivesData } from "./Objectives.tsx";
 
 /** How close to its end the log counts as at its end, in pixels. */
 const AT_END = 24;
@@ -59,12 +55,12 @@ export function LeftColumn() {
           <ObjectivesButton
             objectives={objectives}
             open={open === "objectives"}
-            hint={OBJECTIVES_HINT[device]}
+            hint={keyHint("objectives", device)}
             onToggle={() => dispatch({ type: "objectives" })}
           />
           <LogButton
             open={open === "log"}
-            hint={LOG_HINT[device]}
+            hint={keyHint("log", device)}
             onToggle={() => dispatch({ type: "log" })}
           />
         </>

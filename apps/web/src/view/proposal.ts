@@ -37,7 +37,7 @@ type Outcome = Extract<OptionPreview, { kind: "outcome" }>;
 
 /** The option being weighed, and by which partner; `who` null for this player. */
 function considered(scene: Scene): { option: Option; who: RogueBadge | null } | null {
-  const { state, step, weighing, attention, others = [] } = scene;
+  const { state, step, weighing, attention, others } = scene;
   if (step) return null;
   if (weighing) return { option: weighing, who: null };
   for (const id of attention ? tableRogues(scene) : []) {

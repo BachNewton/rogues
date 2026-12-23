@@ -24,7 +24,7 @@ import { Glyph } from "./Glyph.tsx";
 import type { Side } from "./geometry.ts";
 import { ActionPips, LOW_HEALTH } from "./Party.tsx";
 import { ownColour } from "./RogueBadge.tsx";
-import type { RoomPiece } from "./Room.tsx";
+import type { EnemyPiece, RoguePiece, RoomPiece } from "./Room.tsx";
 
 /** Past this much health a plate takes two rows, half each. */
 const ONE_ROW = 8;
@@ -65,91 +65,113 @@ function MoveMark({ sides }: { sides: Side[] }) {
   );
 }
 
-export function Piece({
+/** An injury's badge at a rogue's top right, with a count for several. */
+function InjuryMark({ injuries }: { injuries: RoguePiece["injuries"] }) {
+  const [injury] = injuries;
+  if (!injury) return null;
+  const icon = cardIcon(injury.defId);
+  return (
+    <span className="r-piece-mark" data-mark="injury">
+      {icon ? <span className="r-piece-mark-icon" style={mask(icon)} /> : <Glyph name="injury" />}
+      {injuries.length > 1 && <span className="r-piece-mark-n">{injuries.length}</span>}
+    </span>
+  );
+}
+
+/** A piece where it stands: what its details card is about, and that the pointer is on it. */
+interface PieceProps<P extends RoomPiece> {
+  piece: P;
+  onPiece: ((piece: RoomPiece | null) => void) | undefined;
+  /** Its details card's key. */
+  details: string;
+}
+
+interface AnswerProps {
+  /** An enemy the pending choice picks: clicking it answers. */
+  onAnswer: (answer: Option) => (e: React.MouseEvent) => void;
+}
+
+function RogueInRoom({ piece: p, onPiece, details }: PieceProps<RoguePiece>) {
+  const acting = p.actions !== null || undefined;
+  return (
+    <span
+      className="r-piece"
+      data-motion={anchor.rogue(p.rogue)}
+      data-kind="rogue"
+      data-acting={acting}
+      data-struck={p.struck || undefined}
+      data-details={details}
+      onPointerEnter={onPiece && (() => onPiece(p))}
+      onPointerLeave={onPiece && (() => onPiece(null))}
+      style={ownColour(p.defId)}
+    >
+      <span className="r-token" data-kind="rogue" data-hidden={p.hidden} data-acting={acting}>
+        {p.hidden && <Glyph name="hidden" />}
+        <span className="r-token-initial">{p.name[0]}</span>
+      </span>
+      <Plate health={p.health} max={p.maxHealth} low={p.health <= LOW_HEALTH} />
+      {p.actions && (
+        <span className="r-piece-actions" data-motion={anchor.actions(p.rogue)}>
+          <ActionPips className="r-piece-action" left={p.actions.left} held={p.actions.held} />
+        </span>
+      )}
+      <InjuryMark injuries={p.injuries} />
+    </span>
+  );
+}
+
+function EnemyInRoom({
   piece: p,
   onAnswer,
   onPiece,
   details,
-}: {
-  piece: RoomPiece;
-  /** The piece answers the pending choice: clicking it does. */
-  onAnswer: (answer: Option) => (e: React.MouseEvent) => void;
-  onPiece: ((piece: RoomPiece | null) => void) | undefined;
-  /** Its details card's key. */
-  details: string;
-}) {
-  const injury = p.injuries[0];
+}: PieceProps<EnemyPiece> & AnswerProps) {
   return (
-    <span className="r-piece-slot" data-kind={p.kind}>
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: the choice's buttons in the "now" box answer it by keyboard */}
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: as above */}
-      <span
-        className="r-piece"
-        data-piece={p.key}
-        data-motion={`piece:${p.key}`}
-        data-kind={p.kind}
-        data-acting={p.actions !== null || undefined}
-        data-attacking={p.attacking || undefined}
-        data-struck={p.struck || undefined}
-        data-target={p.answer !== null}
-        data-target-focused={p.focused}
-        data-details={details}
-        onClick={p.answer ? onAnswer(p.answer) : undefined}
-        onPointerEnter={onPiece && (() => onPiece(p))}
-        onPointerLeave={onPiece && (() => onPiece(null))}
-        style={p.own ? ownColour(p.own) : undefined}
-      >
-        <span
-          className="r-token"
-          data-kind={p.kind}
-          data-hidden={p.kind === "rogue" ? p.hidden : undefined}
-          data-acting={p.actions !== null || undefined}
-          data-unique={p.unique || undefined}
-        >
-          {p.icon ? (
-            <span className="r-token-icon" style={mask(p.icon)} />
-          ) : (
-            <>
-              {p.hidden && <Glyph name="hidden" />}
-              <span className="r-token-initial">{p.name[0]}</span>
-            </>
-          )}
-        </span>
-        <Plate
-          health={p.health}
-          max={p.maxHealth}
-          low={p.kind === "rogue" && p.health <= LOW_HEALTH}
-        />
-        {p.actions !== null && (
-          <span
-            className="r-piece-actions"
-            data-motion={p.rogue === null ? undefined : anchor.actions(p.rogue)}
-          >
-            <ActionPips
-              className="r-piece-action"
-              left={p.actions?.left ?? 0}
-              held={p.actions?.held ?? 0}
-            />
-          </span>
+    // biome-ignore lint/a11y/noStaticElementInteractions: the choice's buttons in the "now" box answer it by keyboard
+    // biome-ignore lint/a11y/useKeyWithClickEvents: as above
+    <span
+      className="r-piece"
+      data-motion={p.uids.map(anchor.enemy).join(" ")}
+      data-kind="enemy"
+      data-attacking={p.attacking || undefined}
+      data-target={p.answer !== null}
+      data-target-focused={p.focused}
+      data-details={details}
+      onClick={p.answer ? onAnswer(p.answer) : undefined}
+      onPointerEnter={onPiece && (() => onPiece(p))}
+      onPointerLeave={onPiece && (() => onPiece(null))}
+    >
+      <span className="r-token" data-kind="enemy" data-unique={p.unique || undefined}>
+        {p.icon ? (
+          <span className="r-token-icon" style={mask(p.icon)} />
+        ) : (
+          <span className="r-token-initial">{p.name[0]}</span>
         )}
-        {injury && (
-          <span className="r-piece-mark" data-mark="injury">
-            {cardIcon(injury.defId) ? (
-              <span className="r-piece-mark-icon" style={mask(cardIcon(injury.defId))} />
-            ) : (
-              <Glyph name="injury" />
-            )}
-            {p.injuries.length > 1 && <span className="r-piece-mark-n">{p.injuries.length}</span>}
-          </span>
-        )}
-        {p.attacks && (
-          <span className="r-piece-mark" data-mark="attack">
-            <Glyph name="attack" />
-          </span>
-        )}
-        {p.moves && <MoveMark sides={p.moves} />}
-        {p.count > 1 && <span className="r-piece-count">{p.count}</span>}
       </span>
+      <Plate health={p.health} max={p.maxHealth} low={false} />
+      {p.attacks && (
+        <span className="r-piece-mark" data-mark="attack">
+          <Glyph name="attack" />
+        </span>
+      )}
+      {p.moves && <MoveMark sides={p.moves} />}
+      {p.uids.length > 1 && (
+        <span className="r-piece-count" data-piece-count="">
+          {p.uids.length}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function Piece({ piece, onAnswer, onPiece, details }: PieceProps<RoomPiece> & AnswerProps) {
+  return (
+    <span className="r-piece-slot" data-kind={piece.kind}>
+      {piece.kind === "rogue" ? (
+        <RogueInRoom piece={piece} onPiece={onPiece} details={details} />
+      ) : (
+        <EnemyInRoom piece={piece} onAnswer={onAnswer} onPiece={onPiece} details={details} />
+      )}
     </span>
   );
 }

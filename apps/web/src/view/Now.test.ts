@@ -383,7 +383,9 @@ describe("a choice with one answer", () => {
     const ringed = (name: string) =>
       scene(name).state.locations.filter((l) => roomData(scene(name), l.cell).target);
     expect(ringed("choice-one-room").map((l) => l.cell)).toEqual(["B1"]);
-    const enemy = roomData(scene("choice-one-enemy"), "B1").pieces.filter((p) => p.answer);
+    const enemy = roomData(scene("choice-one-enemy"), "B1").pieces.filter(
+      (p) => p.kind === "enemy" && p.answer,
+    );
     expect(enemy.map((p) => p.name)).toEqual(["Imperial Guard"]);
   });
 

@@ -6,7 +6,7 @@ import { useGame } from "../game/store.ts";
 import { activateCard, answerOption } from "../view/cardActions.ts";
 import { nowData } from "../view/Now.tsx";
 import { pilesData, pileViewerData } from "../view/Pile.tsx";
-import type { Scene } from "../view/scene.ts";
+import { type Scene, sceneOf } from "../view/scene.ts";
 import "./pileList.ts";
 import { useUi } from "./store.ts";
 
@@ -21,12 +21,7 @@ const spider = (): GameState["rogues"][number] => {
   return rogue;
 };
 /** The live game's scene, as the views are drawn from it. */
-const scene = (): Scene => {
-  const { state, seats, previews } = useGame.getState();
-  const ui = useUi.getState();
-  const rest = { step: null, lastResult: null, online: null, held: null };
-  return { state, seats, previews, ui, ...rest };
-};
+const scene = (): Scene => sceneOf(useGame.getState(), useUi.getState(), null, undefined);
 const list = () => pileViewerData(scene(), spider());
 const buttons = () => nowData(scene()).buttons.map((b) => b.label);
 
@@ -41,7 +36,7 @@ describe("Cool Head's cards", () => {
     expect(useUi.getState().pileOpen).toBe("discard");
     expect(nowData(scene())).toMatchObject({ title: "Shuffle up to 3 cards back" });
     expect(nowData(scene()).hint).toMatch(/click cards in the list/);
-    expect(buttons()).toEqual(["Shuffle none back"]);
+    expect(buttons()).toEqual(["Shuffle none back", "Back"]);
     expect(list()?.cards.every((c) => c.pick?.ready && !c.pick.marked)).toBe(true);
 
     const pile = [...spider().discard];
@@ -50,7 +45,7 @@ describe("Cool Head's cards", () => {
     // The fourth is one too many: it's dimmed, and takes no mark.
     expect(useUi.getState().marked).toEqual(four.slice(0, 3));
     expect(list()?.cards.filter((c) => c.pick?.ready)).toHaveLength(3);
-    expect(buttons()).toEqual(["Shuffle back: 3"]);
+    expect(buttons()).toEqual(["Shuffle back: 3", "Back"]);
 
     const option = useGame.getState().state.pending?.options[0];
     if (!option) throw new Error("Nothing asked");

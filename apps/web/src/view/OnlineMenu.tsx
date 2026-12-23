@@ -1,7 +1,7 @@
 /** The screens about a game's room: the list of games to join, and who plays which rogue in this one. Pure views. */
 import { getRogueDef, type RogueId, type RogueState } from "@rogues/engine";
 import type { Player, RoomSummary } from "@rogues/server/protocol";
-import type { Device } from "../ui/store.ts";
+import { counted } from "../game/describe.ts";
 import { Button, MenuItem, Panel } from "./kit.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 
@@ -48,7 +48,7 @@ export function ago(then: number, now: number): string {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} h ago`;
   const days = Math.floor(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
+  return `${counted(days, "day")} ago`;
 }
 
 /** The list of games as it stands: loading (null), or the games, with when it was updated; or why it failed. */
@@ -255,9 +255,7 @@ export function PlayersView({
           </span>
           <Button onPress={onCopy}>{copied ? "Link copied" : "Copy invite link"}</Button>
         </span>
-        <label className="r-system-label" htmlFor="player-name">
-          Your name
-        </label>
+        <label htmlFor="player-name">Your name</label>
         <input
           id="player-name"
           className="r-input"
@@ -292,14 +290,6 @@ export function PlayersView({
     </div>
   );
 }
-
-/** The key or button that takes every rogue, while that is the default. */
-export const HOLD_ALL_HINT: Record<Device, string | null> = {
-  keyboard: "Enter",
-  mouse: "Enter",
-  touch: null,
-  gamepad: "A",
-};
 
 /** Spectate and Hold all, once the room is reached. Hold all is the default while nobody holds a rogue. */
 export function PlayersActions({

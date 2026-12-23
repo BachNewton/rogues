@@ -9,18 +9,9 @@
 import type { GameState } from "@rogues/engine";
 import { rogueById } from "../game/describe.ts";
 import { type LogLine, logRounds } from "../game/log.ts";
-import type { Device } from "../ui/store.ts";
 import { Glyph } from "./Glyph.tsx";
 import { Button, Panel } from "./kit.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
-
-/** The key or button that opens and closes the log. */
-export const LOG_HINT: Record<Device, string | null> = {
-  keyboard: "L",
-  mouse: "L",
-  touch: null,
-  gamepad: "Y",
-};
 
 export interface LogSectionData {
   key: string;
@@ -119,10 +110,10 @@ export function LogPanelView({
       onBodyScroll={onScroll}
     >
       {log.rounds.map((round) => (
-        <section key={round.key} className="r-log-round">
+        <section key={round.key}>
           <h3 className="r-log-round-title">{round.title}</h3>
           {round.sections.map((s) => (
-            <div key={s.key} className="r-log-section">
+            <div key={s.key}>
               {s.who ? (
                 <h4 className="r-log-section-title">
                   <RogueName who={s.who} />

@@ -5,7 +5,7 @@
  * same (`net/attention.ts`). Pointing commits to nothing.
  */
 import type { GameState, Option, RogueId, Uid } from "@rogues/engine";
-import { viewedRogue } from "../game/describe.ts";
+import { roomPointedAt, viewedRogue } from "../game/describe.ts";
 import type { LastResult } from "../game/lastResult.ts";
 import { drawOption } from "../game/options.ts";
 import {
@@ -79,7 +79,8 @@ export function weighedOption(game: WeighingGame, ui: WeighingUi): Option | null
         if (prompt.kind !== "choice") return null;
         // An enemy the choice doesn't pick lets a click through to its room.
         const enemy = at.kind === "enemy" && prompt.options.find((o) => o.enemy === at.enemy);
-        return enemy || (prompt.options.find((o) => o.cell === at.cell) ?? null);
+        const cell = roomPointedAt(state, at);
+        return enemy || (prompt.options.find((o) => o.cell === cell) ?? null);
       }
       default:
         return null;

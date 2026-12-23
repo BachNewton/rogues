@@ -16,19 +16,18 @@ import {
   Game,
   type GameSetup,
   type GameState,
-  heldCosts,
   type Option,
-  optionPreviews,
   type RogueId,
 } from "@rogues/engine";
+import type { Attention } from "@rogues/server/protocol";
 import type { LastResult } from "../game/lastResult.ts";
-import { offeredTo } from "../game/options.ts";
-import { playback, type StepKind, stepHolds, stepKind, stepTime } from "../game/steps.ts";
+import { onScreen, type Shown } from "../game/onScreen.ts";
+import { playback, type StepKind, stepIsFor, stepKind, stepShown } from "../game/steps.ts";
 import { dropZonesFor } from "../ui/menuModel.ts";
 import type { DropZone, UiStore } from "../ui/store.ts";
 import { weighedOption } from "../ui/weighing.ts";
 import { detailsKey } from "../view/detailsKey.ts";
-import { RESTING_UI, type Scene, type ScenePlayer, type SceneUi } from "../view/scene.ts";
+import { RESTING_UI, type Scene, type ScenePlayer, type SceneUi, sceneOf } from "../view/scene.ts";
 
 /** One step of an example: the command it sends, worked out from the game as it stands. */
 export type Step = (game: Game) => Command;
@@ -98,47 +97,35 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
     // As the game store does: an answer sets the result it resolved; a debug change keeps it.
     if (command.type === "choose") ({ lastResult } = playback(game, from));
   });
-  // The step asked for, of those the screen shows of the last command.
-  const played = playback(game, from).steps;
-  const shown = example.step ? played.find((p) => stepKind(p.events) === example.step) : undefined;
-  if (example.step && !shown) {
+  const { online, attention, step: kind } = example;
+  const seats = online?.seats ?? game.state.rogues.map((r) => r.id);
+  // The step asked for, of those the screen shows this player of the last command.
+  const played = playback(game, from).steps.filter((p) => stepIsFor(p.events, seats));
+  const at = kind ? played.find((p) => stepKind(p.events) === kind) : undefined;
+  if (kind && !at) {
     const kinds = played.map((p) => stepKind(p.events)).join(", ");
-    throw new Error(
-      `${example.name}: the last command played no "${example.step}" step (${kinds})`,
-    );
+    throw new Error(`${example.name}: the last command played no "${kind}" step (${kinds})`);
   }
-  const state = shown?.state ?? game.snapshot();
+  const shown: Shown = at
+    ? { state: at.state, step: stepShown(1, at.events), lastResult: null }
+    : { state: game.snapshot(), step: null, lastResult };
+  const { state } = shown;
   const ui = typeof example.ui === "function" ? example.ui(state) : example.ui;
-  const online = example.online;
-  const seats = online?.seats ?? state.rogues.map((r) => r.id);
-  const { attention } = example;
-  const on = typeof attention === "function" ? attention(state) : attention;
-  const step = shown
-    ? { n: 1, events: shown.events, hold: stepHolds(shown.events), ms: stepTime(shown.events) }
-    : null;
-  const offered = offeredTo(state, seats);
-  const shownUi = { ...RESTING_UI, ...ui };
-  const at = example.pointing?.(state);
-  const weighing = weighedOption(
-    { state: offered, step, lastResult: shown ? null : lastResult, seats },
-    { ...shownUi, hover: null, over: null, pointing: at ? "pointer" : "cursor", ...at },
+  const scene = sceneOf(
+    onScreen(game, shown, seats),
+    { ...RESTING_UI, ...ui },
+    online ? { players: online.players } : null,
+    typeof attention === "function" ? attention(state) : attention,
   );
-  return {
-    game,
-    scene: {
-      state: offered,
-      step,
-      lastResult: shown ? null : lastResult,
-      ui: shownUi,
-      weighing,
-      others: (state.pending?.options ?? []).filter((o) => !seats.includes(o.player)),
-      seats,
-      online: online ? { players: online.players } : null,
-      ...(on ? { attention: on } : {}),
-      held: shown ? null : heldCosts(game),
-      previews: shown ? () => null : optionPreviews(game),
-    },
-  };
+  const pointed = example.pointing?.(state);
+  const weighing = weighedOption(scene, {
+    ...scene.ui,
+    hover: null,
+    over: null,
+    pointing: pointed ? "pointer" : "cursor",
+    ...pointed,
+  });
+  return { game, scene: { ...scene, weighing } };
 }
 
 // ── Steps ────────────────────────────────────────────────────────────────────
@@ -548,6 +535,15 @@ const BOOTS_MOVED: Step[] = [
   choose("lydia", "move:C2"),
 ];
 
+/** The room of a player who holds Lydia, and watches a partner play Spider. */
+const WATCHING: NonNullable<Example["online"]> = {
+  seats: ["lydia"],
+  players: [{ name: "Alex", seats: ["spider"] }],
+};
+
+/** The partner who plays Spider is on this. */
+const spiderOn = (on: Attention): Scene["attention"] => ({ spider: { player: "a", on } });
+
 const ROOM: Example[] = [
   {
     name: "face-down",
@@ -946,6 +942,24 @@ const ROOM: Example[] = [
     cell: "A1",
   },
   {
+    name: "two-watchers",
+    about: "Two partners on one room: Spider's player, whose turn it is, and Zara's",
+    setup: quiet({ rogues: ["spider", "lydia", "zara"] }),
+    steps: [],
+    cell: "B1",
+    online: {
+      seats: ["lydia"],
+      players: [
+        { name: "Alex", seats: ["spider"] },
+        { name: "Sarah", seats: ["zara"] },
+      ],
+    },
+    attention: {
+      ...spiderOn({ target: { kind: "location", cell: "B1" }, how: "menu" }),
+      zara: { player: "b", on: { target: { kind: "location", cell: "B1" }, how: "point" } },
+    },
+  },
+  {
     name: "cell-block-used",
     about: "Cell Block A with its action already used this turn",
     setup: quiet(),
@@ -987,8 +1001,7 @@ function onEnemy(n: number) {
   return ({ enemies }: GameState) => {
     const e = enemies[n];
     if (!e) throw new Error(`No enemy ${n}`);
-    const { location: cell, defId, uid } = e;
-    return { hover: { kind: "enemy" as const, cell, defId, enemy: uid } };
+    return { hover: { kind: "enemy" as const, enemy: e.uid } };
   };
 }
 
@@ -1017,12 +1030,6 @@ const TWO_SHORT: Step[] = [
   choose("spider", "pickLock:B1"),
   roll,
 ];
-
-/** What a partner playing Spider has their pointer on, for a player who holds Lydia. */
-const WATCHING: NonNullable<Example["online"]> = {
-  seats: ["lydia"],
-  players: [{ name: "Alex", seats: ["spider"] }],
-};
 
 /** What is being weighed: the roll it would be, or what it would do to the one that waits. */
 const PROPOSALS: Example[] = [
@@ -1175,12 +1182,11 @@ const PROPOSALS: Example[] = [
     setup: quiet(),
     steps: [],
     online: WATCHING,
-    attention: {
-      spider: {
-        player: "a",
-        on: { target: { kind: "location", cell: "B1" }, how: "menu", option: "pickLock:B1" },
-      },
-    },
+    attention: spiderOn({
+      target: { kind: "location", cell: "B1" },
+      how: "menu",
+      option: "pickLock:B1",
+    }),
   },
   {
     name: "propose-partner-hidden",
@@ -1190,12 +1196,7 @@ const PROPOSALS: Example[] = [
     online: WATCHING,
     attention: (state) => {
       const card = state.rogues[0]?.hand.find((u) => state.cards[u]?.defId === "chokehold") ?? 0;
-      return {
-        spider: {
-          player: "a",
-          on: { target: { kind: "card", card }, how: "point", option: `play:${card}` },
-        },
-      };
+      return spiderOn({ target: { kind: "card", card }, how: "point", option: `play:${card}` });
     },
   },
   {
@@ -1221,9 +1222,40 @@ const PROPOSALS: Example[] = [
     setup: quiet(),
     steps: [debug({ op: "spawnEnemy", defId: "varick", cell: "B1" })],
     online: WATCHING,
-    attention: {
-      spider: { player: "a", on: { target: { kind: "location", cell: "B1" }, how: "menu" } },
-    },
+    attention: spiderOn({ target: { kind: "location", cell: "B1" }, how: "menu" }),
+  },
+  {
+    name: "partner-card",
+    about: "A partner points at the second card in their hand: its back lifts, and says no more",
+    setup: quiet(),
+    steps: [],
+    online: WATCHING,
+    attention: ({ rogues }) =>
+      spiderOn({ target: { kind: "card", card: rogues[0]?.hand[1] ?? -1 }, how: "point" }),
+  },
+  {
+    name: "partner-card-menu",
+    about: "A partner has the menu of a card in their hand open: its back is marked as well",
+    setup: quiet(),
+    steps: [],
+    online: WATCHING,
+    attention: ({ rogues }) =>
+      spiderOn({ target: { kind: "card", card: rogues[0]?.hand[1] ?? -1 }, how: "menu" }),
+  },
+  {
+    name: "partner-enemy",
+    about: "A partner points at the unhurt one of two guards, one wounded: its health",
+    setup: quiet(),
+    steps: [
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      debug({ op: "forceDice", values: [6, 6] }),
+      attack("spider"),
+      roll,
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      choose("spider", "draw"),
+    ],
+    online: WATCHING,
+    attention: (state) => spiderOn({ target: onEnemy(1)(state).hover, how: "point" }),
   },
   {
     name: "card-longest-name",

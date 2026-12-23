@@ -23,7 +23,7 @@ export type { DebugChange } from "./engine/debug.ts";
 export { missionScore } from "./engine/objectives.ts";
 export type { GameSetup } from "./engine/setup.ts";
 export { connections } from "./engine/state.ts";
-export { sameZone, zoneOf } from "./engine/zones.ts";
+export { zoneOf } from "./engine/zones.ts";
 export { type Command, type CommandMark, Game, type Update } from "./game.ts";
 export { cardKeywords } from "./keywords.ts";
 export {
@@ -38,8 +38,6 @@ export {
   deckCount,
   discardCount,
   discardPile,
-  encounterDeckCount,
-  encounterDiscardPile,
 } from "./piles.ts";
 export {
   defenseAt,
@@ -75,9 +73,11 @@ export {
 export {
   type EnemyMove,
   type EnemySight,
+  type EnemyVitals,
   enemyKeywords,
   enemyMove,
   enemySight,
+  enemyVitals,
   type Keyword,
 } from "./sight.ts";
 export type * from "./types.ts";
@@ -86,6 +86,7 @@ export { HIDDEN_CARD, seesMove, seesZone, viewFor } from "./view.ts";
 export {
   cantMoveTo,
   enemyNote,
+  listed,
   promptNote,
   type RogueNote,
   type RoomNote,

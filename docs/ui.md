@@ -1124,7 +1124,9 @@ between what it showed and what it shows now. `game/motions.ts` plans the
 motions from those events, in beats in the events' order (motions of one kind
 next to each other share a beat, as every rogue's draw at Refresh does), and
 the layer plays them over the new state. Views only say what each thing is,
-with `data-motion` (a card by its uid, a rogue's deck, a piece, a room), and
+with `data-motion` (a card by its uid, a rogue's deck, a piece, a room; a token
+identical enemies share, by each of them, so the one that comes or goes moves
+alone and the token counts it as it lands or leaves), and
 mark what is there only for the pointer (`data-transient`, a pile's "Scrap ·
 +2 gear" while a card is over it), which a held look leaves out; a new token
 or a new plate keeps its anchor and needs nothing else. A game shown
@@ -1184,6 +1186,7 @@ Five rules cover every case:
 | The round going to its next phase | On the strip's track, the light glides over to the next phase in one piece, words darkening as it passes; for a new round it goes off the right end as it comes in at the left. Nothing else moves until it is there | The round is here now |
 | A roll | In the box, the dice land one after the other; they fill the bar on from what the rogue brings, left to right, as the total shows; then the outcome appears; then what the roll did, or the cards that can answer it light up | How close it was, before what came of it |
 | A card changing a roll already made | The card lands; what it adds fills the bar further, to the mark if the card makes it; then the outcome changes, then what the roll did | This card made it |
+| A room's locks changing | What changed them is seen first (the roll's outcome, the card arriving); then the lock marks swell and settle at their new number | These locks went, or came |
 | An enemy defeated | It waits for the dice to land in the box and the outcome, then falls over and fades, and its row closes up | The roll did this |
 | A rogue dying, an enemy discarded | The token falls, or fades | It's gone |
 
@@ -1827,9 +1830,11 @@ without touching layout or logic.
   `data-state`, `data-size`, …), so a state gets its look without a new
   class name. A card's state is `data-state` (`ready`, `waiting`,
   `blocked`) on the `r-card` that holds its face.
-- **The look** is `apps/web/src/styles/look.css`: it sets every token and how
-  each part looks. Colours, fonts, borders and shadows live there and nowhere
-  else, and a change to how the game looks is a change to that file.
+- **The look** is `apps/web/src/styles/look.css`: it sets every token, and
+  whatever of a part's look takes more than a token. A `base/` file may give a
+  part a token's colour, font, border or shadow where it lays the part out,
+  and never one of its own. So changing a colour everywhere is a change to
+  `look.css` alone; changing how one part looks can take both files.
 - **Every duration goes through the game speed.** A stylesheet never
   names a time: a transition or animation lasts a number of `--r-ms`, one
   millisecond of animation at the player's speed (`calc(200 * var(--r-ms))`),

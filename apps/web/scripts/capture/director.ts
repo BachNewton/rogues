@@ -72,7 +72,7 @@ export function locate(page: Page, target: Target): Locator {
       case "option":
         return page.getByRole("menu").getByRole("button", { name: value });
       case "motion":
-        return page.locator(attr("data-motion", "=", value));
+        return page.locator(attr("data-motion", "~=", value));
       case "details":
         return page.locator(attr("data-details", "=", value));
       case "text":
