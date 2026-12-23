@@ -3,7 +3,8 @@
  * view (`GameOverView`), drawn from the game's result by `gameOverData`.
  */
 import type { GameState } from "@rogues/engine";
-import { rogueById, rogueName } from "../game/describe.ts";
+import { listed } from "@rogues/engine";
+import { rogueName } from "../game/describe.ts";
 import { Button, Panel } from "./kit.tsx";
 import { ObjectiveList, type ObjectivesData, objectivesData } from "./Objectives.tsx";
 
@@ -17,7 +18,7 @@ export interface GameOverData {
 export function gameOverData(state: GameState): GameOverData | null {
   const result = state.result;
   if (!result) return null;
-  const names = (ids: string[]) => ids.map((id) => rogueName(rogueById(state, id))).join(" and ");
+  const names = (ids: string[]) => listed(ids.map((id) => rogueName(state, id)));
   return {
     escaped: result.escaped.length > 0,
     lines: [

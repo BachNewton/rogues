@@ -7,18 +7,9 @@
  * word and number about it, is the engine's (`missionScore`).
  */
 import { type GameState, missionScore, type ObjectiveStatus, type Standing } from "@rogues/engine";
-import type { Device } from "../ui/store.ts";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
 import { Button, Panel } from "./kit.tsx";
-
-/** The key that opens and closes the objectives. */
-export const OBJECTIVES_HINT: Record<Device, string | null> = {
-  keyboard: "O",
-  mouse: "O",
-  touch: null,
-  gamepad: null,
-};
 
 /** What each objective's mark shows, by its id. */
 const GLYPHS: Record<string, GlyphName> = {
@@ -144,7 +135,7 @@ function ObjectiveRow({
         </span>
         {text && <span className="r-objective-text">{text}</span>}
         {detail && progress && (
-          <span className="r-objective-progress">
+          <span>
             <span className="r-objective-standing">{STANDING_NAMES[standing]}:</span> {progress}
           </span>
         )}

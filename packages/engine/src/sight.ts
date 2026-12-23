@@ -1,12 +1,18 @@
 /**
- * Which rogues each enemy on the map can see, and what it does about it:
+ * Each enemy on the map: its health, which rogues it can see, and what it does about it:
  * whether it moves in the threat phase and what its keywords mean. Facts for a
  * UI to show on a token or a card, with a move and a keyword also in words.
  * They only read the state and never draw on the RNG: where the rules pick at
  * random, they say that it isn't known.
  */
 import { keeperName } from "./content/explain.ts";
-import { type MovePlan, openSteps, planMove, visibleRogues } from "./engine/enemies.ts";
+import {
+  enemyHealth,
+  type MovePlan,
+  openSteps,
+  planMove,
+  visibleRogues,
+} from "./engine/enemies.ts";
 import { enemyDef, getEnemy, neighbours } from "./engine/state.ts";
 import type { CellId, GameEvent, GameState, RogueId, RogueState, Uid } from "./types.ts";
 import { listed, nameOf, placeName } from "./why.ts";
@@ -27,6 +33,18 @@ export function enemySight(state: GameState, enemy: Uid): EnemySight {
     here: seen.filter((r) => r.location === e.location).map((r) => r.id),
     near: seen.filter((r) => r.location !== null && around.includes(r.location)).map((r) => r.id),
   };
+}
+
+/** An enemy's health: what it has left, of what it has unhurt. */
+export interface EnemyVitals {
+  health: number;
+  maxHealth: number;
+}
+
+export function enemyVitals(state: GameState, enemy: Uid): EnemyVitals {
+  const e = getEnemy(state, enemy);
+  const maxHealth = enemyHealth(state, e);
+  return { health: maxHealth - e.damage, maxHealth };
 }
 
 /**

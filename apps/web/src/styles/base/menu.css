@@ -5,7 +5,7 @@
 .r-menu {
   position: absolute;
   z-index: 20;
-  /* Wide enough for the longest option's words beside its cost and its roll, on one line; Connected.tsx places it by this width. */
+  /* Wide enough for the longest option's words beside its cost and its roll, on one line. */
   width: 424px;
   max-height: calc(100vh - 32px);
   overflow-y: auto;
@@ -38,8 +38,7 @@
 }
 /*
  * A card's menu sits above the band, in the map's free area: the card large on
- * its own, its foot level with the menu's beside it (Connected.tsx places it by
- * their widths).
+ * its own, its foot level with the menu's beside it.
  */
 .r-card-menu {
   position: absolute;

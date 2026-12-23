@@ -64,8 +64,6 @@ export type Zone =
    */
   | { kind: "removed"; rogue: RogueId | null };
 
-export type ZoneKind = Zone["kind"];
-
 export interface InPlayCard {
   uid: Uid;
   exhausted: boolean;

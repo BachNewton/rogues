@@ -4,6 +4,7 @@ import {
   CLOSE_DELETED,
   CLOSE_NO_ROOM,
   type ClientMessage,
+  type Player,
   type ServerMessage,
 } from "@rogues/server/protocol";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -12,7 +13,7 @@ import { useGame } from "../game/store.ts";
 import { dispatch } from "../input/intents.ts";
 import { joinGame, leaveGame, newGame } from "../ui/rooms.ts";
 import { useUi } from "../ui/store.ts";
-import { reconnect, useOnline } from "./online.ts";
+import { holdSeats, reconnect, useOnline } from "./online.ts";
 
 /** The connections made, latest last. */
 const { sockets } = vi.hoisted(() => {
@@ -89,6 +90,33 @@ describe("a new game", () => {
     expect(useOnline.getState().seats).toEqual(["spider", "lydia"]);
     dispatch({ type: "systemMenu" });
     expect(useUi.getState().system).toBeNull();
+  });
+});
+
+describe("what a player is on", () => {
+  const me: Player = { id: "me", name: "Alex", seats: ["spider"], chosen: true, build: "" };
+  const attention = () =>
+    latest()
+      .sent.map((data) => JSON.parse(data) as ClientMessage)
+      .filter((message) => message.type === "attention");
+
+  it("is sent only while someone else is in the room, who is told it as they arrive", () => {
+    inRoom();
+    holdSeats(["spider"]);
+    hears({ type: "presence", players: [me], you: "me" });
+    useUi.setState({ shownRogue: "spider" });
+    useUi.getState().setHover({ kind: "location", cell: "B1" });
+    expect(attention()).toEqual([]);
+
+    const sarah: Player = { ...me, id: "sarah", name: "Sarah", seats: ["lydia"] };
+    hears({ type: "presence", players: [me, sarah], you: "me" });
+    const on = { target: { kind: "location", cell: "B1" }, how: "point" };
+    expect(attention()).toEqual([{ type: "attention", rogue: "spider", on }]);
+
+    // Alone again: nothing more is sent.
+    hears({ type: "presence", players: [me], you: "me" });
+    useUi.getState().setHover({ kind: "location", cell: "B2" });
+    expect(attention()).toHaveLength(1);
   });
 });
 

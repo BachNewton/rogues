@@ -37,6 +37,12 @@ export interface StepShown {
   ms: number;
 }
 
+/** A step as the screen shows it, the `n`th. */
+export function stepShown(n: number, played: PlayedStep): StepShown {
+  const { events, ahead } = played;
+  return { n, events, ...(ahead && { ahead }), ...stepPace(played) };
+}
+
 /**
  * How long after the screen catches up with the game a press of the control
  * that moves on is still taken as meant for the last step, in milliseconds: a

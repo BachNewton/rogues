@@ -572,11 +572,14 @@
   align-self: stretch;
 }
 /* A card whose menu the partner has open: three dots over it. */
+.r-seat-back[data-menu="true"] {
+  z-index: 1;
+}
 .r-seat-back[data-menu="true"]::after {
   content: "···";
   position: absolute;
   left: 50%;
-  top: -14px;
+  top: 3px;
   translate: -50% 0;
   padding: 0 4px;
   font-size: 10px;

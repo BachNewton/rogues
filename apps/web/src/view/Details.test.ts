@@ -31,7 +31,7 @@ describe("a rogue's card", () => {
 describe("an enemy's card", () => {
   it("says whom it sees, what it does next and what its keywords mean", () => {
     const scene = sceneOf("enemy-hunts-either");
-    const piece = roomData(scene, "B2").pieces.find((p) => p.enemy !== null);
+    const piece = roomData(scene, "B2").pieces.find((p) => p.kind === "enemy");
     const data = detailsData(scene, detailsKey.piece("B2", piece?.key ?? ""));
     const facts = data?.kind === "card" ? data.facts : null;
     expect(facts?.sees).toEqual(["Spider", "Lydia"]);
@@ -41,7 +41,7 @@ describe("an enemy's card", () => {
 
   it("says that a card keeps it where it is, whomever it sees", () => {
     const scene = sceneOf("enemy-kept");
-    const piece = roomData(scene, "B1").pieces.find((p) => p.enemy !== null);
+    const piece = roomData(scene, "B1").pieces.find((p) => p.kind === "enemy");
     expect(detailsData(scene, detailsKey.piece("B1", piece?.key ?? ""))).toMatchObject({
       facts: { sees: ["Spider"], move: "Stays: Lure keeps it here until the round ends." },
     });
@@ -50,7 +50,7 @@ describe("an enemy's card", () => {
 
   it("leaves a hidden rogue out of whom it sees and attacks", () => {
     const scene = sceneOf("enemy-attacks");
-    const piece = roomData(scene, "B1").pieces.find((p) => p.enemy !== null);
+    const piece = roomData(scene, "B1").pieces.find((p) => p.kind === "enemy");
     expect(detailsData(scene, detailsKey.piece("B1", piece?.key ?? ""))).toMatchObject({
       facts: { sees: ["Spider"], move: "Stays and attacks Spider." },
     });

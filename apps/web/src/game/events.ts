@@ -1,9 +1,9 @@
 /** Plain-language lines for the engine's event log. Null for events not worth a line. */
 import { type GameEvent, type GameState, getScenario } from "@rogues/engine";
-import { cardDef, location, rogueById, rogueName, shownSide } from "./describe.ts";
+import { cardDef, counted, placeName, rogueName } from "./describe.ts";
 
 export function describeEvent(state: GameState, e: GameEvent): string | null {
-  const who = (id: string) => rogueName(rogueById(state, id));
+  const who = (id: string) => rogueName(state, id);
   const card = (uid: number) => {
     try {
       return cardDef(state, uid).name;
@@ -11,7 +11,7 @@ export function describeEvent(state: GameState, e: GameEvent): string | null {
       return "a card";
     }
   };
-  const place = (cell: string) => shownSide(location(state, cell)).name;
+  const place = (cell: string) => placeName(state, cell);
   switch (e.type) {
     case "roundStarted":
       return `Round ${e.round}`;
@@ -22,7 +22,7 @@ export function describeEvent(state: GameState, e: GameEvent): string | null {
     case "handReplaced":
       return e.count === 0
         ? `${who(e.rogue)} kept their hand`
-        : `${who(e.rogue)} replaced ${e.count} card${e.count === 1 ? "" : "s"}`;
+        : `${who(e.rogue)} replaced ${counted(e.count, "card")}`;
     case "moved":
       return `${who(e.rogue)} moved to ${place(e.to)}`;
     case "revealed":
@@ -30,7 +30,7 @@ export function describeEvent(state: GameState, e: GameEvent): string | null {
     case "locks":
       return e.change < 0
         ? `${-e.change} lock${e.change === -1 ? "" : "s"} removed at ${place(e.cell)}`
-        : `${e.change} lock${e.change === 1 ? "" : "s"} added at ${place(e.cell)}`;
+        : `${counted(e.change, "lock")} added at ${place(e.cell)}`;
     case "hidden":
       return `${who(e.rogue)} is hidden`;
     case "freeMove":

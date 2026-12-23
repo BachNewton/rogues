@@ -15,6 +15,7 @@ import {
   type TurnState,
   turnState,
 } from "@rogues/engine";
+import { roguesAsked } from "../game/describe.ts";
 import {
   type HeldActions,
   heldGear,
@@ -100,7 +101,7 @@ export function partyData(scene: Scene, viewed: RogueId | null): PartyMember[] {
   const { state } = scene;
   const settled = settledHands(state);
   const next = nextRogue(state);
-  const prompt = state.pending;
+  const asked = roguesAsked(state);
   return state.rogues.map((r) => ({
     ...rogueBadge(r),
     status: r.status,
@@ -123,12 +124,8 @@ export function partyData(scene: Scene, viewed: RogueId | null): PartyMember[] {
     ...seatOf(scene, r.id),
     open: scene.ui.menu?.kind === "rogue" && scene.ui.menu.rogue === r.id,
     upNext: r.id === next,
-    asked:
-      prompt !== null &&
-      prompt.kind !== "action" &&
-      prompt.kind !== "mulligan" &&
-      prompt.players.includes(r.id) &&
-      state.activeRogue !== r.id,
+    // The acting rogue's frame is lit already.
+    asked: asked.includes(r.id) && state.activeRogue !== r.id,
   }));
 }
 
@@ -203,17 +200,10 @@ function describe(m: PartyMember): string {
 }
 
 /** A rogue's health and gear, as their frame shows them: a heart and a segment per point of health, then the gear. */
-export function VitalsView({
-  m,
-  who,
-}: {
-  m: Pick<PartyMember, "health" | "maxHealth" | "gear" | "heldGear">;
-  /** Whose they are, on their frame: what changes them moves to them (`game/motions.ts`). */
-  who?: RogueId;
-}) {
+function VitalsView({ m }: { m: PartyMember }) {
   return (
     <>
-      <span className="r-frame-health" data-motion={who && anchor.health(who)}>
+      <span className="r-frame-health" data-motion={anchor.health(m.id)}>
         <span className="r-frame-heart">
           <Glyph name="damage" />
         </span>
@@ -223,11 +213,11 @@ export function VitalsView({
             <span key={i} className="r-frame-seg" data-on={i < m.health} />
           ))}
         </span>
-        <span className="r-frame-n">
+        <span>
           {m.health}/{m.maxHealth}
         </span>
       </span>
-      <span className="r-frame-gear" data-motion={who && anchor.gear(who)}>
+      <span className="r-frame-gear" data-motion={anchor.gear(m.id)}>
         <Glyph name="gear" />
         <GearCount gear={m.gear} held={m.heldGear} />
       </span>
@@ -402,7 +392,7 @@ export function FrameView({
         <span className="r-frame-marks">{!out && <Marks m={m} />}</span>
         <span className="r-frame-turn">
           {(m.turn === "offered" || m.turn === "acting") && (
-            <span className="r-frame-pips" data-motion={anchor.actions(m.id)}>
+            <span data-motion={anchor.actions(m.id)}>
               <ActionPips className="r-frame-pip" actions={m.actions} />
             </span>
           )}
@@ -425,7 +415,7 @@ export function FrameView({
             {m.status === "dead" ? "Dead" : "Escaped"}
           </span>
         ) : (
-          <VitalsView m={m} who={m.id} />
+          <VitalsView m={m} />
         )}
       </span>
     </button>

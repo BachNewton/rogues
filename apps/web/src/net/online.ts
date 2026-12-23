@@ -259,9 +259,11 @@ function receive(message: ServerMessage): void {
 /** What this player last told the room they're on. */
 let sentAttention: ReturnType<typeof attentionOf> = null;
 
-/** Tells the room what this player is on now, if it changed: never on a timer, only on a change. */
+/** Tells the others in the room what this player is on now, if it changed: never on a timer, only on a change, and never to an empty room. */
 function sendAttention(): void {
-  if (socket?.readyState !== WebSocket.OPEN || useOnline.getState().connection !== "online") return;
+  const { connection, players } = useOnline.getState();
+  if (socket?.readyState !== WebSocket.OPEN || connection !== "online") return;
+  if (players.length < 2) return;
   const now = attentionOf(useUi.getState(), useGame.getState());
   if (sameAttention(now, sentAttention)) return;
   // Moving to another rogue, or to none: the one before is on nothing now.

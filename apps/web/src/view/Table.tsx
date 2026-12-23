@@ -11,9 +11,9 @@
  * Pure views: they draw only their props, which `tableData` and `readingData`
  * derive from a scene.
  */
-import { getCardDef, getRogueDef, type RogueId } from "@rogues/engine";
+import { enemyVitals, getCardDef, getRogueDef, type RogueId } from "@rogues/engine";
 import cardBackUrl from "../assets/branding/card-back.svg";
-import { shownSide } from "../game/describe.ts";
+import { roguesAsked, roguesToMove, shownSide } from "../game/describe.ts";
 import {
   type HeldItem,
   heldGear,
@@ -25,7 +25,7 @@ import {
 import { anchor } from "../game/motions.ts";
 import { optionSide } from "../game/odds.ts";
 import { cellOptions } from "../game/options.ts";
-import { CardFace } from "./Card.tsx";
+import { AbilityFace, CardFace } from "./Card.tsx";
 import { detailsKey } from "./detailsKey.ts";
 import { ActionPips, actionWords, GearCount, gearWords } from "./Party.tsx";
 import { type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
@@ -70,9 +70,7 @@ export interface TableSeat {
 
 /** What a partner is reading, in their box: a room's options with what they roll, or an enemy's card. */
 export interface Reading {
-  kind: "location" | "enemy";
-  /** The room's cell, or the enemy's card, for the stage. */
-  cell: string;
+  /** The enemy's card, for the stage; null for a room. */
   defId: string | null;
   name: string;
   rows: { label: string; side: string }[];
@@ -92,8 +90,7 @@ export function tableRogues(scene: Scene): RogueId[] {
   const tested = scene.step?.events.findLast(
     (e) => e.type === "rolled" || e.type === "testResolved",
   );
-  const acting = tested && "test" in tested ? tested.test.rogue : state.activeRogue;
-  const on = prompt ? prompt.players : acting ? [acting] : [];
+  const on = !prompt && tested && "test" in tested ? [tested.test.rogue] : roguesToMove(state);
   return state.rogues
     .filter((r) => on.includes(r.id) && !seats.includes(r.id) && r.status === "active")
     .map((r) => r.id);
@@ -101,7 +98,7 @@ export function tableRogues(scene: Scene): RogueId[] {
 
 export function tableData(scene: Scene): TableSeat[] {
   const { state } = scene;
-  const prompt = state.pending;
+  const asked = roguesAsked(state);
   return tableRogues(scene).map((id) => {
     const r = state.rogues.find((x) => x.id === id);
     if (!r) throw new Error(`No rogue ${id}`);
@@ -125,7 +122,7 @@ export function tableData(scene: Scene): TableSeat[] {
       : [];
     return {
       who: rogueBadge(r),
-      asked: prompt !== null && prompt.kind !== "action" && prompt.players.includes(id),
+      asked: asked.includes(id),
       gear: r.gear,
       heldGear: heldGear(scene.held, id),
       actions: state.activeRogue === id ? turnActions(r, scene.held) : null,
@@ -172,24 +169,22 @@ export function readingData(scene: Scene, table: TableSeat[]): Reading | null {
   if (target.kind === "location" && on.how === "menu") {
     const room = state.locations.find((l) => l.cell === target.cell);
     if (!room) return null;
-    const prompt = { ...state.pending, options: [...(scene.others ?? [])] };
+    const prompt = { ...state.pending, options: [...scene.others] };
     const options = cellOptions(state, prompt, target.cell).filter((o) => o.player === seat.who.id);
     return {
-      kind: "location",
-      cell: target.cell,
       defId: null,
       name: shownSide(room).name,
       rows: options.map((o) => ({ label: o.label, side: optionSide(o, scene.previews(o)) })),
     };
   }
   if (target.kind === "enemy") {
-    const def = getCardDef(target.defId);
+    const enemy = state.enemies.find((e) => e.uid === target.enemy);
+    if (!enemy) return null;
+    const def = getCardDef(enemy.defId);
     if (def.category !== "enemy") return null;
-    const enemy = state.enemies.find((e) => e.location === target.cell && e.defId === target.defId);
+    const { health, maxHealth } = enemyVitals(state, enemy.uid);
     return {
-      kind: "enemy",
-      cell: target.cell,
-      defId: target.defId,
+      defId: enemy.defId,
       name: def.name,
       rows: [
         { label: "Defense", side: String(def.defense) },
@@ -197,22 +192,12 @@ export function readingData(scene: Scene, table: TableSeat[]): Reading | null {
         { label: "Damage", side: String(def.damage) },
         {
           label: "Health",
-          side: enemy ? `${def.health(state) - enemy.damage} of ${def.health(state)}` : "",
+          side: `${health} of ${maxHealth}`,
         },
       ],
     };
   }
   return null;
-}
-
-function AbilityFace({ who }: { who: RogueBadge }) {
-  return (
-    <span className="r-face" data-size="hand" data-class={who.classes[0]}>
-      <span className="r-face-art r-face-art-rogue">
-        <RogueToken who={who} size="stage" />
-      </span>
-    </span>
-  );
 }
 
 /** One partner's side of the table, small: the band's order, left to right. */
@@ -346,7 +331,7 @@ export function TableView({ table }: { table: TableSeat[] }) {
 /** What a partner is reading, in the box's lower part: a heading, then each row and its side. */
 export function ReadingView({ reading }: { reading: Reading }) {
   return (
-    <div className="r-reading">
+    <div>
       <div className="r-reading-name">{reading.name}</div>
       {reading.rows.map((row) => (
         <div key={row.label} className="r-reading-row">

@@ -90,12 +90,6 @@ export function playerDefOf(state: GameState, uid: Uid): PlayerCardDef {
   return def;
 }
 
-export function enemyDefOf(state: GameState, uid: Uid): EnemyDef {
-  const def = defOf(state, uid);
-  if (def.category !== "enemy") throw new Error(`${def.id} is not an enemy`);
-  return def;
-}
-
 export function dangerDefOf(state: GameState, uid: Uid): DangerDef {
   const def = defOf(state, uid);
   if (def.category !== "danger") throw new Error(`${def.id} is not a danger`);

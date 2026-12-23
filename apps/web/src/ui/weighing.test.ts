@@ -56,8 +56,7 @@ describe("the option being weighed", () => {
   it("is the answer on the room or the enemy pointed at, and nothing on a room during a turn", () => {
     const asked = scene("propose-enemy");
     const [guard, servitor] = asked.state.enemies;
-    const hover = (e: typeof guard) =>
-      e && ({ kind: "enemy", cell: "B1", defId: e.defId, enemy: e.uid } as const);
+    const hover = (e: typeof guard) => e && ({ kind: "enemy", enemy: e.uid } as const);
     expect(at(asked, { hover: hover(guard) ?? null })?.enemy).toBe(guard?.uid);
     expect(at(asked, { hover: hover(servitor) ?? null })?.enemy).toBe(servitor?.uid);
     expect(at(scene("turn"), { hover: { kind: "location", cell: "B1" } })).toBeNull();

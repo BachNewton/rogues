@@ -373,7 +373,9 @@ describe("pieces on the map", () => {
     game.choose("spider", "roll");
     const uid = inHand(game, "spider", "all-according-to-plan");
     const p = planned(game, () => playCard(game, "spider", uid));
-    expect(kinds(p)).toEqual([["card"], ["fill"], ["outcome"]]);
+    expect(kinds(p)).toEqual([["card"], ["fill"], ["outcome"], ["locks"]]);
+    // The room keeps its locks until the roll that removed them has come out, then shows them change.
+    expect(p.holds).toContainEqual({ anchor: anchor.locks("B1"), beat: 3, at: "start" });
     expect(p.beats[2]?.at).toBe((p.beats[1]?.at ?? 0) + MOTION_MS.fill);
     expect(p.holds).toEqual(
       expect.arrayContaining([
