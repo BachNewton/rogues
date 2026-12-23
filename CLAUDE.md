@@ -55,16 +55,21 @@ raise the question with the engineer. Never invent rules silently.
 
 ### Asking the designer
 
-1. **The engineer approves each question first.** Until then it stays in the
+1. **Try to settle it first.** Before proposing a question to the engineer, have
+   subagents check that it isn't already answered in `design/`, the issues or
+   the existing rules, and that it isn't stale or without effect in play.
+   Propose only what survives, with the evidence, worded to be answered at a
+   glance.
+2. **The engineer approves each question.** Until then it stays in the
    conversation or the report: don't create the issue, and don't write the
    question in the repo.
-2. **Create the issue** in `BachNewton/rogues`, one per question, assigned to
+3. **Create the issue** in `BachNewton/rogues`, one per question, assigned to
    `obsidian-dice` with the `question` label. Say what the game does now and what
    the choices are, in the game's words, not the code's.
-3. **Link it** from the docs, beside the rule it's about, where a reader would
+4. **Link it** from the docs, beside the rule it's about, where a reader would
    want to know the rule isn't settled. The link is enough: the question itself
    stays in the issue.
-4. **When the designer answers**, update the docs and the code as if the answer
+5. **When the designer answers**, update the docs and the code as if the answer
    had always been there, remove the link, and close the issue.
 
 ## Layout and commands
