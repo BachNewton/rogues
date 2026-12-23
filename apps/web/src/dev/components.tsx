@@ -448,7 +448,7 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
           team={
             <TeamPickerView
               rogues={allRogueDefs().map((r) => teamChoice(r.id))}
-              team={["spider", "lydia"]}
+              team={["spider", "whisper"]}
               focused={cursorAt(scene)}
               notice={null}
             />

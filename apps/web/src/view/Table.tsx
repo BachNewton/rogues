@@ -16,23 +16,20 @@ import cardBackUrl from "../assets/branding/card-back.svg";
 import { roguesAsked, roguesToMove, shownSide } from "../game/describe.ts";
 import {
   type HeldItem,
-  type HeldTally,
+  heldGear,
   heldItem,
-  heldOf,
-  heldWords,
   shownDiscard,
+  type TurnActions,
+  turnActions,
 } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { optionSide } from "../game/odds.ts";
 import { cellOptions } from "../game/options.ts";
 import { AbilityFace, CardFace } from "./Card.tsx";
 import { detailsKey } from "./detailsKey.ts";
-import { ActionPips, GearCount, gearWords } from "./Party.tsx";
+import { ActionPips, actionWords, GearCount, gearWords } from "./Party.tsx";
 import { type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
-
-/** Actions in a turn: one pip each. */
-const ACTIONS = 4;
 
 export interface SeatCard {
   key: string;
@@ -61,10 +58,10 @@ export interface TableSeat {
   /** A window, test or choice asks them: the game is waiting on them. */
   asked: boolean;
   gear: number;
-  /** What is held of their gear and actions. */
-  held: HeldTally;
-  /** Their actions left, while it's their turn. */
-  actionsLeft: number | null;
+  /** What is held of their gear. */
+  heldGear: number;
+  /** Their actions, while it's their turn. */
+  actions: TurnActions | null;
   discard: { count: number; top: string | null; lifted: boolean };
   deck: { count: number; lifted: boolean };
   inPlay: SeatCard[];
@@ -127,8 +124,8 @@ export function tableData(scene: Scene): TableSeat[] {
       who: rogueBadge(r),
       asked: asked.includes(id),
       gear: r.gear,
-      held: heldOf(scene.held, id),
-      actionsLeft: state.activeRogue === id ? r.actionsLeft : null,
+      heldGear: heldGear(scene.held, id),
+      actions: state.activeRogue === id ? turnActions(r, scene.held) : null,
       discard: {
         count: discard.length,
         top: top === undefined ? null : (state.cards[top]?.defId ?? null),
@@ -221,20 +218,16 @@ export function SeatView({ seat, compact }: { seat: TableSeat; compact: boolean 
           role="img"
           aria-label={gearWords(seat)}
         >
-          <GearCount gear={seat.gear} held={seat.held.gear} />
+          <GearCount gear={seat.gear} held={seat.heldGear} />
         </span>
-        {seat.actionsLeft !== null && (
+        {seat.actions && (
           <span
             className="r-seat-pips"
             data-motion={anchor.actions(seat.who.id)}
             role="img"
-            aria-label={`${seat.actionsLeft + seat.held.actions} of ${ACTIONS} actions left${heldWords(seat.held.actions)}`}
+            aria-label={actionWords(seat.actions)}
           >
-            <ActionPips
-              className="r-frame-pip"
-              left={seat.actionsLeft ?? 0}
-              held={seat.held.actions}
-            />
+            <ActionPips className="r-frame-pip" actions={seat.actions} />
           </span>
         )}
       </span>

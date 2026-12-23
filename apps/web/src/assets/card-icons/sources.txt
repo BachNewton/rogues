@@ -37,3 +37,8 @@ grasping-shadows lorc/shadow-grasp
 crack-under-pressure lorc/cracked-mask
 encumbered delapouite/backpack
 sprained-ankle lorc/broken-bone
+knock drawn for the game
+blood-lance drawn for the game
+invisibility drawn for the game
+transmutation drawn for the game
+arcane-focus drawn for the game

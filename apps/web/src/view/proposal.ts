@@ -10,6 +10,7 @@ import {
   getCardDef,
   type Option,
   type OptionPreview,
+  priceNote,
   type SkillTest,
   type TestStatus,
   type TestTerm,
@@ -195,7 +196,7 @@ export function withProposal(scene: Scene, now: NowData): NowData {
     if (!numbers) return now;
     const roll = { head: `Need ${numbers.target}`, numbers };
     const kicker = [lead, hidden === null ? option.label : "A card in hand"];
-    return { ...now, ...empty, kicker, proposal: { rolls: [roll], more: 0 }, spoken };
+    return { ...now, ...empty, kicker, proposal: { rolls: [roll], more: 0, stakes: null }, spoken };
   }
 
   const [first] = tests ?? [];
@@ -216,6 +217,14 @@ export function withProposal(scene: Scene, now: NowData): NowData {
       };
     }),
     more: Math.max(0, rolls.length - MOST_ROLLS),
+    // What a partner's hidden card would do isn't this player's to read.
+    stakes:
+      hidden === null
+        ? priceNote(
+            scene.state,
+            tests.map((t) => t.test),
+          )
+        : null,
   };
   // The question stays; the roll of the answer pointed at is under it.
   if (asking) {

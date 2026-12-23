@@ -92,6 +92,7 @@ export function noEnemyToAttack(
   rogue: RogueState,
   name: string,
   ranged = false,
+  does = "attacks",
 ): Explanation {
   if (!rogue.location) {
     return { plain: "Not on the map", detail: `${nameOf(rogue)} isn't on the map.` };
@@ -99,13 +100,13 @@ export function noEnemyToAttack(
   if (ranged) {
     return {
       plain: "No enemy in range",
-      detail: `${name} attacks an enemy at your location or a connected one. There is none at ${places(state, aroundRogue(state, rogue))}.`,
+      detail: `${name} ${does} an enemy at your location or a connected one. There is none at ${places(state, aroundRogue(state, rogue))}.`,
     };
   }
   const nearby = enemiesIn(state, neighbours(state, rogue.location));
   return {
     plain: "No enemy here",
-    detail: `${name} attacks an enemy at your location, ${place(state, rogue.location)}, and there is none.${nearby === "none" ? "" : ` Nearby, out of reach: ${nearby}.`}`,
+    detail: `${name} ${does} an enemy at your location, ${place(state, rogue.location)}, and there is none.${nearby === "none" ? "" : ` Nearby, out of reach: ${nearby}.`}`,
   };
 }
 
@@ -122,14 +123,26 @@ export function notUnseen(
   };
 }
 
+/** What keeps a piece where it is, or out of a room, by name: "Lure", "Grav". */
+export function keeperName(state: GameState, keeper: Keeper): string {
+  switch (keeper.by) {
+    case "enemy":
+      return enemyDef(keeper.enemy).name;
+    case "card":
+      return cardName(state, keeper.card);
+    case "rogue":
+      return nameOf(keeper.rogue);
+  }
+}
+
 /** What keeps a rogue in their room, and for how long: "Lure keeps Lydia in Cell Block A until the round ends." */
 export function keptText(state: GameState, rogue: RogueState, keeper: Keeper): string {
   const name = nameOf(rogue);
   if (keeper.by === "enemy") {
-    return `${enemyDef(keeper.enemy).name} keeps ${name} from moving or picking locks while ${name} isn't hidden.`;
+    return `${keeperName(state, keeper)} keeps ${name} from moving or picking locks while ${name} isn't hidden.`;
   }
   const room = rogue.location ? visibleSide(getLocation(state, rogue.location)).name : "their room";
-  return `${cardName(state, keeper.card)} keeps ${name} in ${room} until the round ends.`;
+  return `${keeperName(state, keeper)} keeps ${name} in ${room} until the round ends.`;
 }
 
 /** Why nothing can hide a rogue where they are. */

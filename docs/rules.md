@@ -18,7 +18,7 @@ holds:
 
 ## Overview
 
-Cooperative. A game has one to four rogues, any of the four, each at most once,
+Cooperative. A game has one to four rogues, any of the six, each at most once,
 and each with a 30-card deck. Players hold the rogues in any split: one player
 can play them all, or several players can share them. The first scenario,
 **Jailbreak**, is a linear escape that doubles as a tutorial.
@@ -32,7 +32,7 @@ Each rogue has:
 - A special ability.
 - Two **classes**. A deck is 10 cards of each of the rogue's two classes plus 10
   neutral cards. Cards are colour-coded by class: Mastermind blue, Brute red,
-  Burglar green, Grifter gold, neutral grey.
+  Burglar green, Grifter gold, Mage violet, neutral grey.
 
 ## Setup
 
@@ -79,7 +79,6 @@ settled one way or the other. In Jailbreak:
   beside the objectives.
 - Objectives count even when no rogue escapes: if every rogue dies, Value of Life
   and Value of Justice still give their XP, and so does what the Barracks gave.
-  ([Issue #19](https://github.com/BachNewton/rogues/issues/19))
 - Barlo is lost with the rogue he is with: when that rogue dies, nobody else can
   take him along. ([Issue #18](https://github.com/BachNewton/rogues/issues/18))
 
@@ -114,7 +113,6 @@ in seat order. That rogue either takes it or **holds** it:
 - **Doing anything takes the turn**: an action, a play or an ability that costs
   no action (Quick, Silent Boots, Barlo), or ending the turn. From then on it
   can't be held, and the rogue finishes it before anyone else acts.
-  ([Issue #15](https://github.com/BachNewton/rogues/issues/15))
 - **When a turn ends**, the next rogue after that one who hasn't taken theirs is
   offered the turn, rogues who held included. They may hold again: there is no
   limit.
@@ -147,18 +145,25 @@ take an action you don't have enough actions left to pay for.
 
 Location cards can also grant actions ("As an action, …").
 
+**Whisper has one more action each turn, for an event.** It pays only for
+playing an Action event, and it is spent before the other four, so an event
+costs one of the four only once it is gone. An event that costs no action
+(**Fast**) doesn't touch it. A turn that is held hasn't used it.
+
 A card that picks or removes locks, without saying where, reaches the same
 locations as picking a lock: yours or an adjacent one.
 
+- **Knock** picks two locks from one location, or the last one where there is
+  only one. It is a lock picked without a test for it, so what is played on a
+  test to pick a lock (Finesse) has no part in it, and Varick's pin stops it.
 - **Lydia's ability** needs her to remove the lock herself, on her own turn, by
   any means: a pick, or a card such as Smash in the Door.
 - **Sprained Ankle** raises the cost of the Move action only. Moves that use no
   action stay free (Quick, and the one Lydia's ability gives), and count as
-  having moved for its test. ([Issue #14](https://github.com/BachNewton/rogues/issues/14))
+  having moved for its test.
 - **Lydia's free move** can go anywhere she could move, at any time later in that
   turn, even with no actions left. Her next move uses it up, even one that costs
   nothing already (Quick), and she has at most one waiting.
-  ([Issue #13](https://github.com/BachNewton/rogues/issues/13))
 
 ## Card timing
 
@@ -201,6 +206,31 @@ locations as picking a lock: yours or an adjacent one.
   played on double 1s, though they still fail whatever it adds.
 - Some effects care about the margin ("if you fail by 3 or more").
 
+### Spells
+
+Some events are **Spells**: they do something for certain, and then test to see
+what it costs. "Test 9 Might or take 1 damage" means that a success costs
+nothing and a failure costs 1 damage. Either way, the spell has worked.
+
+- **The card is played, and its roll waits**, like any other: nothing has
+  happened yet, boosts can be added, and the rogue may back out.
+- **When the rogue rolls, the spell does what it does first**, and then the dice
+  decide only whether they pay.
+- **Blood Lance** isn't an attack: nothing strikes back, nothing that improves
+  an attack improves it, and it doesn't reveal a hidden rogue. An enemy it
+  defeats was killed by the rogue who cast it. What it costs isn't damage from an
+  enemy or a danger, so Dodge can't prevent it.
+- **Invisibility** makes the rogue Hidden, and can't be played where nobody can
+  be. Cards it discards from the deck go to the discard pile unplayed; with fewer
+  than five left, those go, and nobody takes damage for the rest.
+- **Transmutation** gives its gear at once, with no roll, so playing it is final.
+  Its test comes at the end of that turn, after what injuries do then, even if
+  the gear is spent by that time: a rogue who fails with fewer than 5 gear loses
+  what is left. Each one played has a test of its own. A rogue who has died or
+  escaped has none to make.
+- **Arcane Focus** adds to a Spell's test and no other, Transmutation's included.
+  It doesn't exhaust, so several of its uses can go into one test.
+
 ## Backing out
 
 A rogue commits to an action when they do something that can't be taken back:
@@ -214,7 +244,6 @@ first is still being built up to, and the rogue may back out of it.
   (First Aid), which cards of a pile (Cool Head), and the test waiting for its
   roll. It covers the basic actions (Attack, Pick a lock, Sneak), an item's
   ability, an Action card and a location's action alike, with a roll or without.
-  ([Issue #16](https://github.com/BachNewton/rogues/issues/16))
 - **Backing out goes all the way back**, from any of its questions: to the moment
   before the rogue chose the action, with everything it cost given back.
 - **What it costs is held, not spent**, until the rogue can no longer back out:
@@ -249,8 +278,8 @@ no such roll, and hides you exactly as a successful Sneak does.
 
 ## Leaving a location
 
-Locks keep rogues in and out, not enemies. Two things keep a piece where it is
-even with every lock gone:
+Locks keep rogues in and out, not enemies. Three things keep a piece where it
+is even with every lock gone:
 
 - **Varick's pin:** a rogue at his location who isn't hidden can't move away, or
   pick locks. Other ways of removing locks still work there: Smash in the Door can
@@ -260,8 +289,16 @@ even with every lock gone:
   enemies are still there to attack in that round's threat phase. Other rogues
   there can leave. It can move any enemy, Unique ones included, and locks don't
   stop it; but not a Shadow Servitor that isn't moving yet (Alarm below 5), nor an
-  enemy another Lure keeps in its location. Moving an enemy is optional: Lure can be played with none
-  next door. ([Issue #12](https://github.com/BachNewton/rogues/issues/12))
+  enemy another Lure keeps in its location. Moving an enemy is optional: Lure
+  can be played with none next door.
+- **Grav, while hidden:** no enemy that isn't Unique can leave the location Grav
+  is in, or enter it. Rogues come and go as they like. It ends when Grav stops
+  being hidden.
+
+An enemy that Grav keeps out stays where it is, unless it is a Hunter with
+another way that is as short. An enemy that an encounter card brings appears
+beside the rogue who drew it, Grav's location included: it was never outside.
+Enemies already with Grav still attack any other rogue there who isn't hidden.
 
 A piece that can't leave isn't moved by anything: not by its own Move, not by a
 card (Quick), not by the threat phase, and not by a location that calls enemies

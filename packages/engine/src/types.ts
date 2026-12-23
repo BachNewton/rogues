@@ -7,7 +7,7 @@
 export type Stat = "might" | "dexterity" | "agility" | "will";
 export const STATS: readonly Stat[] = ["might", "dexterity", "agility", "will"];
 
-export type CardClass = "mastermind" | "brute" | "burglar" | "grifter" | "neutral";
+export type CardClass = "mastermind" | "brute" | "burglar" | "grifter" | "mage" | "neutral";
 
 /** A map cell, row letter plus column number: "A1" to "E4". */
 export type CellId = string;
@@ -91,6 +91,10 @@ export interface RogueState {
   /** Where they stand in this round's turns. `turnState` (`preview.ts`) is what a UI reads. */
   turn: RogueTurn;
   actionsLeft: number;
+  /** Further actions left this turn that only playing an event can spend (Whisper). They go first when one is played. */
+  eventActionsLeft: number;
+  /** Cards this rogue played that still have something to do as this turn ends (Transmutation), in the order played. */
+  owed: Uid[];
   movedThisTurn: boolean;
   /** Their next move this turn costs no action (Lydia). */
   freeMove: boolean;
@@ -169,6 +173,19 @@ export interface SkillTest {
    * a basic action.
    */
   source: EffectSource | null;
+  /**
+   * Set when the roll doesn't decide the main effect, only whether the rogue
+   * pays for it (a Spell); null for a test whose success is the point.
+   */
+  price: TestPrice | null;
+}
+
+/** What a test with a price is about, each a clause with no full stop: "the Imperial Guard takes 2 damage". */
+export interface TestPrice {
+  /** What happens as the tester rolls, whatever the dice say; null when it has happened already. */
+  effect: string | null;
+  /** What a failure costs. */
+  cost: string;
 }
 
 /** What an effect being resolved belongs to: a card (a player's or an encounter), a rogue's own ability, or a location's. */
@@ -245,6 +262,8 @@ export interface Option {
   label: string;
   /** How many of the turn's actions choosing it spends: 0 for free plays on your turn. Unset outside the turn prompt. */
   actionCost?: number;
+  /** Set when what it spends is an action only playing an event can spend (Whisper). */
+  eventAction?: true;
   /**
    * What the option is about. A choice names the map cell, enemy, rogue or card
    * it picks, when it picks one, so a UI can offer it on that thing.
@@ -299,8 +318,16 @@ export type GameEvent =
   | { type: "turnHeld"; rogue: RogueId }
   /** A rogue who could have held their turn did something else, so it is theirs to finish. What they did follows. */
   | { type: "turnTaken"; rogue: RogueId }
-  /** The active rogue paid for what they chose to do with this many of their turn's actions. What it did follows. */
-  | { type: "actionsSpent"; rogue: RogueId; amount: number }
+  /**
+   * The active rogue paid for what they chose to do with this many of their
+   * turn's actions: of the ones only an event can spend, with `eventOnly`. What
+   * it did follows.
+   */
+  | { type: "actionsSpent"; rogue: RogueId; amount: number; eventOnly?: true }
+  /** A card a rogue played has more to do as their turn ends (Transmutation). */
+  | { type: "owed"; rogue: RogueId; card: Uid }
+  /** A rogue's turn is ending, and what a card they played still had to do is due. What it does follows. */
+  | { type: "owedDue"; rogue: RogueId; card: Uid }
   /**
    * A rogue settled their opening hand, replacing `count` of its cards (0: they
    * kept it). The moves that follow are the replacements drawn, then the cards

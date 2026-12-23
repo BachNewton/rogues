@@ -8,7 +8,13 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { basename, isAbsolute, join, resolve } from "node:path";
-import { type GameState, getCardDef, type Prompt, rebuildGame } from "@rogues/engine";
+import {
+  actionsLeftText,
+  type GameState,
+  getCardDef,
+  type Prompt,
+  rebuildGame,
+} from "@rogues/engine";
 import { cardDef, location, rogueName, shownSide } from "../src/game/describe.ts";
 import { describeEvent } from "../src/game/events.ts";
 import { buildComparison, parseReport, type Report } from "../src/report/format.ts";
@@ -138,9 +144,7 @@ function main(): number {
   const active = state.rogues.find((r) => r.id === state.activeRogue);
   out.push(
     `Round ${state.round}, ${state.phase} phase, Alarm ${state.alarm}` +
-      (active
-        ? `, ${rogueName(state, active.id)}'s turn (${active.actionsLeft} actions left)`
-        : ""),
+      (active ? `, ${rogueName(state, active.id)}'s turn (${actionsLeftText(active)})` : ""),
   );
   if (state.result) {
     out.push(

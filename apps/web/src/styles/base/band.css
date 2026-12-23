@@ -189,6 +189,12 @@
   border-color: var(--r-fg);
   background: var(--r-pip-held);
 }
+/* The action only an event can spend: a diamond, a little apart from the round ones. */
+.r-plate-pip[data-for="event"] {
+  margin-left: 3px;
+  border-radius: 1.5px;
+  rotate: 45deg;
+}
 /* While another rogue acts, the pips rest dimmed. */
 .r-plate[data-acting="false"] .r-plate-pips {
   opacity: 0.35;

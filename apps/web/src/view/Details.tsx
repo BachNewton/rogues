@@ -41,6 +41,7 @@ import { type PhaseData, roundPhases } from "../game/round.ts";
 import { freeArea } from "../ui/freeArea.ts";
 import { CardFace } from "./Card.tsx";
 import { cardNote } from "./cardNote.ts";
+import { detailsKey } from "./detailsKey.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
 import type { Bounds } from "./geometry.ts";
 import { DetailsCard } from "./kit.tsx";
@@ -201,9 +202,11 @@ export function detailsData(scene: Scene, key: string): DetailsData | null {
     case "def":
       return { kind: "card", defId: a, keywords: cardKeywords(getCardDef(a)), note: null };
     case "kept": {
-      const kept = roomNotes(state, a).find((n) => n.card === Number(b));
-      const defId = state.cards[Number(b)]?.defId;
-      return kept && defId ? { kind: "card", defId, note: kept.text } : null;
+      const kept = roomNotes(state, a).find((n) => detailsKey.kept(a, n.by) === key);
+      if (!kept) return null;
+      // A rogue's own card says it: their ability, and that they're hidden.
+      if ("rogue" in kept.by) return rogueCard(scene, kept.by.rogue);
+      return { kind: "card", defId: state.cards[kept.by.card]?.defId ?? "", note: kept.text };
     }
     case "rogue":
       return rogueCard(scene, a);
@@ -286,7 +289,7 @@ export function RogueCardView({ rogue }: { rogue: RogueCardData }) {
           </span>
         )}
         {rogue.notes.map((n) => (
-          <span key={n.kind} className="r-details-line r-details-sentence">
+          <span key={n.text} className="r-details-line r-details-sentence">
             <Glyph name={NOTE_GLYPH[n.kind]} />
             <span>{n.text}</span>
           </span>

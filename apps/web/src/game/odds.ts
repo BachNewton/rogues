@@ -110,9 +110,10 @@ export function oddsOf(preview: OptionPreview | null): Odds | null {
   }
 }
 
-/** What an option costs: "1 action", "free"; "" for one that costs nothing to speak of. */
-export function costOf({ actionCost }: Option): string {
+/** What an option costs: "1 action", "1 event action" for one kept for events, "free"; "" for one that costs nothing to speak of. */
+export function costOf({ actionCost, eventAction }: Option): string {
   if (actionCost === undefined) return "";
+  if (eventAction) return "1 event action";
   return actionCost === 0 ? "free" : counted(actionCost, "action");
 }
 

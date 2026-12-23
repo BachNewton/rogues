@@ -17,6 +17,10 @@
   --r-k: var(--r-class-grifter);
   --r-on: var(--r-on-grifter);
 }
+[data-class="mage"] {
+  --r-k: var(--r-class-mage);
+  --r-on: var(--r-on-mage);
+}
 [data-class="neutral"] {
   --r-k: var(--r-class-neutral);
   --r-on: var(--r-on-neutral);

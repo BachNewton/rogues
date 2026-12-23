@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { backOut, heldCosts } from "./backOut.ts";
 import { type CardState, cardStates } from "./cardStates.ts";
-import { raiseAlarm } from "./engine/effects.ts";
+import { rogueActions } from "./engine/actions.ts";
+import { discardFromDeck, raiseAlarm } from "./engine/effects.ts";
 import { enemyHealth } from "./engine/enemies.ts";
 import { runSync } from "./engine/prompt.ts";
 import { evaluate, newTest } from "./engine/skillTest.ts";
-import { connections, isUnseen, neighbours, playerDefOf } from "./engine/state.ts";
+import { connections, isUnseen, neighbours, playerDefOf, rogueDef } from "./engine/state.ts";
 import {
   cardsIn,
   deckOf,
@@ -22,7 +24,7 @@ import { cardKeywords } from "./keywords.ts";
 import { deckContents, deckCount, discardCount, discardPile } from "./piles.ts";
 import { injuriesOf, nextRogue, turnState } from "./preview.ts";
 import { parseReplay, rebuildGame, toReplay } from "./replay.ts";
-import { enemyMove } from "./sight.ts";
+import { enemyMove, heldEnemies } from "./sight.ts";
 import {
   checkMoves,
   endTurn,
@@ -39,7 +41,7 @@ import {
 } from "./testing.ts";
 import type { GameEvent } from "./types.ts";
 import { HIDDEN_CARD, seesMove, viewFor } from "./view.ts";
-import { cantMoveTo, promptNote, rogueNotes, roomNotes } from "./why.ts";
+import { cantMoveTo, promptNote, resultNote, rogueNotes, roomNotes, turnLeft } from "./why.ts";
 
 /** The def ids of the cards set aside. */
 const setAsideIds = (game: Game) => game.state.setAside.map((u) => game.state.cards[u]?.defId);
@@ -137,8 +139,11 @@ describe("setup", () => {
     expect(game.state.activeRogue).toBe("spider");
   });
 
-  it("refuses a game with no rogue, or with a rogue in it twice", () => {
+  it("refuses a game with no rogue, with more than four, or with a rogue in it twice", () => {
     expect(() => new Game({ seed: 1, rogues: [] })).toThrow(/at least one rogue/);
+    expect(
+      () => new Game({ seed: 1, rogues: ["spider", "lydia", "zara", "falo", "grav"] }),
+    ).toThrow(/at most 4/);
     expect(() => new Game({ seed: 1, rogues: ["spider", "lydia", "spider"] })).toThrow(/twice/);
     expect(() => new Game({ seed: 1, rogues: ["barlo"] })).toThrow();
   });
@@ -1074,6 +1079,13 @@ function putInPlay(game: Game, id: string, defId: string): number {
 function enemyAt(game: Game, defId: string, cell: string): number {
   game.debug({ op: "spawnEnemy", defId, cell });
   return game.state.enemies.at(-1)?.uid as number;
+}
+
+/** The game as backing out of the pending prompt leaves it. */
+function backedOut(game: Game): Game {
+  const out = backOut(game);
+  if (!out) throw new Error("Nothing to back out of");
+  return Game.replay(game.setup, game.commands.slice(0, -out.commands));
 }
 
 function rollsNext(game: Game, a: number, b: number): void {
@@ -2644,5 +2656,621 @@ describe("a choice with one answer is asked like any other", () => {
     const { game, uid } = holding("lure", 1);
     game.choose("spider", `play:${uid}`);
     expect(pending(game).kind).toBe("action");
+  });
+});
+
+/** Gives a rogue this card unless they hold one already. */
+function hold(game: Game, defId: string, id = "whisper"): void {
+  if (rogue(game, id).hand.some((uid) => game.state.cards[uid]?.defId === defId)) return;
+  game.debug({ op: "giveCard", rogue: id, defId });
+}
+
+describe("Whisper: one more action each turn, for an event", () => {
+  const whisper = (setup: Parameters<typeof newGame>[0] = {}) => {
+    const game = newGame({ rogues: ["whisper", "spider"], ...setup });
+    game.debug({ op: "setGear", rogue: "whisper", value: 20 });
+    for (const defId of ["hidden-cache", "transmutation", "invisibility"]) hold(game, defId);
+    return game;
+  };
+  const left = (game: Game) => {
+    const { actionsLeft, eventActionsLeft } = rogue(game, "whisper");
+    return [actionsLeft, eventActionsLeft];
+  };
+  const drawAll = (game: Game) => {
+    for (let i = 0; i < 4; i++) game.choose("whisper", "draw");
+  };
+
+  it("has it at the start of every turn, and no other rogue does", () => {
+    const game = whisper({ encounters: ["heightened-security", "heightened-security"] });
+    expect(left(game)).toEqual([4, 1]);
+    expect(pending(game).message).toBe("Whisper: 4 actions left, and 1 for an event");
+    game.choose("whisper", `play:${inHand(game, "whisper", "hidden-cache")}`);
+    expect(rogueActions(rogue(game, "whisper"))).toEqual({
+      any: { each: 4, left: 4 },
+      event: { each: 1, left: 0 },
+    });
+    endTurn(game);
+    expect(rogue(game, "spider")).toMatchObject({ actionsLeft: 4, eventActionsLeft: 0 });
+    expect(rogueActions(rogue(game, "spider"))).toEqual({ any: { each: 4, left: 4 }, event: null });
+    endTurn(game);
+    passWindows(game);
+    expect(game.state.activeRogue).toBe("whisper");
+    expect(left(game)).toEqual([4, 1]);
+  });
+
+  it("goes first when an event is played, and the next event takes one of the turn's own", () => {
+    const game = whisper();
+    const [cache, transmutation] = ["hidden-cache", "transmutation"].map((id) =>
+      inHand(game, "whisper", id),
+    );
+    const option = (uid: number | undefined) =>
+      pending(game).options.find((o) => o.id === `play:${uid}`);
+    expect(option(cache)).toMatchObject({ actionCost: 1, eventAction: true });
+    game.choose("whisper", `play:${cache}`);
+    expect(left(game)).toEqual([4, 0]);
+    expect(game.state.log.findLast((e) => e.type === "actionsSpent")).toEqual({
+      type: "actionsSpent",
+      rogue: "whisper",
+      amount: 1,
+      eventOnly: true,
+    });
+    expect(option(transmutation)).not.toHaveProperty("eventAction");
+    game.choose("whisper", `play:${transmutation}`);
+    expect(left(game)).toEqual([3, 0]);
+    expect(game.state.log.findLast((e) => e.type === "actionsSpent")).not.toHaveProperty(
+      "eventOnly",
+    );
+  });
+
+  it("isn't spent by anything else, and is all an event needs once the rest are gone", () => {
+    const game = whisper();
+    drawAll(game);
+    expect(left(game)).toEqual([0, 1]);
+    expect(pending(game).message).toBe("Whisper: 1 action left, for an event");
+    expect(turnLeft(game.state, "whisper")).toEqual({
+      title: "1 action left, for an event",
+      detail: "It can only be used to play an Event.",
+      onlyEndTurn: false,
+    });
+    const kinds = new Set(pending(game).options.map((o) => o.kind));
+    expect([...kinds].sort()).toEqual(["endTurn", "play"]);
+    for (const o of pending(game).options.filter((x) => x.card !== undefined)) {
+      expect(playerDefOf(game.state, o.card as number).type).toBe("event");
+    }
+    expect(cardState(game, "whisper", "arcane-focus")).toMatchObject({
+      status: "blocked",
+      reason: { kind: "noActionsLeft", forEvents: true },
+      plain: "The action left is for an event",
+    });
+    game.choose("whisper", `play:${inHand(game, "whisper", "hidden-cache")}`);
+    expect(left(game)).toEqual([0, 0]);
+    expect(cardState(game, "whisper", "transmutation")).toMatchObject({
+      reason: { kind: "noActionsLeft", forEvents: false },
+      plain: "No actions left",
+    });
+    expect(turnLeft(game.state, "whisper").onlyEndTurn).toBe(true);
+  });
+
+  it("leaves nothing to do when it is all that's left and there is no event to play", () => {
+    const game = whisper();
+    drawAll(game);
+    game.debug({ op: "setGear", rogue: "whisper", value: 0 });
+    expect(optionIds(game)).toEqual(["endTurn"]);
+    expect(left(game)).toEqual([0, 1]);
+    expect(turnLeft(game.state, "whisper")).toMatchObject({
+      title: "Nothing left to do",
+      onlyEndTurn: true,
+    });
+  });
+
+  it("isn't spent by a Fast event", () => {
+    const game = whisper();
+    game.debug({ op: "giveCard", rogue: "whisper", defId: "skillful" });
+    game.choose("whisper", "pickLock:B1");
+    game.choose("whisper", `play:${inHand(game, "whisper", "skillful")}`);
+    expect(left(game)).toEqual([3, 1]);
+  });
+
+  it("is held, apart from the turn's own, and backing out gives it back", () => {
+    const game = whisper();
+    game.choose("whisper", `play:${inHand(game, "whisper", "invisibility")}`);
+    expect(left(game)).toEqual([4, 0]);
+    expect(heldCosts(game)).toMatchObject({ actions: 0, eventActions: 1 });
+    expect(left(backedOut(game))).toEqual([4, 1]);
+  });
+
+  it("comes afresh with a turn that was held", () => {
+    const game = whisper();
+    game.choose("whisper", "hold");
+    endTurn(game);
+    expect(game.state.activeRogue).toBe("whisper");
+    expect(left(game)).toEqual([4, 1]);
+  });
+});
+
+describe("Grav: a room closed while hidden", () => {
+  /** Grav, hidden in this room and free to be, with no locks anywhere. */
+  function warded(cell = "B1", rogues = ["grav", "spider"]): Game {
+    const game = newGame({ rogues, encounters: ["heightened-security", "heightened-security"] });
+    for (const l of game.state.locations) {
+      if (l.locks > 0) game.debug({ op: "setLocks", cell: l.cell, locks: 0 });
+    }
+    game.debug({ op: "placeRogue", rogue: "grav", cell });
+    game.debug({ op: "reveal", cell });
+    game.debug({ op: "setGear", rogue: "grav", value: 20 });
+    game.choose("grav", `play:${inHand(game, "grav", "invisibility")}`);
+    rollsNext(game, 6, 6);
+    roll(game);
+    expect(rogue(game, "grav").hidden).toBe(true);
+    return game;
+  }
+  const where = (game: Game, uid: number) =>
+    game.state.enemies.find((e) => e.uid === uid)?.location;
+  const endRound = (game: Game) => {
+    const { round } = game.state;
+    while (game.state.round === round) endTurn(game);
+  };
+
+  it("keeps an enemy in it from leaving for a rogue next door, and says so", () => {
+    const game = warded();
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "B2" });
+    const guard = enemyAt(game, "imperial-guard", "B1");
+    expect(enemyMove(game.state, guard)).toMatchObject({
+      moves: false,
+      why: "kept",
+      text: "Stays: Grav keeps it here while hidden.",
+    });
+    expect(roomNotes(game.state, "B1")).toEqual([
+      {
+        by: { rogue: "grav" },
+        name: "Grav",
+        text: "Enemies that aren't unique can't enter or leave this room while Grav is hidden.",
+      },
+    ]);
+    endRound(game);
+    expect(where(game, guard)).toBe("B1");
+    expect(rogue(game, "spider").health).toBe(8);
+  });
+
+  it("keeps an enemy next door from entering for another rogue there, and says so", () => {
+    const game = warded();
+    const guard = enemyAt(game, "imperial-guard", "B2");
+    expect(enemyMove(game.state, guard)).toMatchObject({
+      moves: false,
+      why: "keptOut",
+      rooms: [],
+      text: "Stays: Grav keeps it out of Cell Block A while hidden.",
+    });
+    expect(
+      heldEnemies(game.state, [
+        { type: "phase", phase: "threat" },
+        { type: "threatStep", step: "move" },
+      ]),
+    ).toEqual(["Imperial Guard stays in Passage: Grav keeps it out of Cell Block A while hidden."]);
+    endRound(game);
+    expect(where(game, guard)).toBe("B2");
+    expect(rogue(game, "spider").health).toBe(8);
+  });
+
+  it("is open again once Grav isn't hidden", () => {
+    const game = warded();
+    const guard = enemyAt(game, "imperial-guard", "B2");
+    game.choose("grav", "move:B2");
+    passWindows(game);
+    expect(rogue(game, "grav").hidden).toBe(false);
+    expect(roomNotes(game.state, "B2")).toEqual([]);
+    expect(enemyMove(game.state, guard).why).toBe("attacks");
+  });
+
+  it("lets a unique enemy in and out", () => {
+    const game = warded();
+    const varick = enemyAt(game, "varick", "B2");
+    expect(enemyMove(game.state, varick)).toMatchObject({ moves: true, to: "B1" });
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "B2" });
+    const inside = enemyAt(game, "varick", "B1");
+    expect(enemyMove(game.state, inside)).toMatchObject({ moves: true, to: "B2" });
+  });
+
+  it("sends an enemy that sees rogues in two rooms to the one it can enter", () => {
+    const game = warded("B1", ["grav", "spider", "lydia"]);
+    game.debug({ op: "placeRogue", rogue: "lydia", cell: "A2" });
+    const guard = enemyAt(game, "imperial-guard", "B2");
+    expect(enemyMove(game.state, guard)).toMatchObject({ to: "A2", rooms: ["A2"] });
+  });
+
+  it("turns a Hunter back at the door, and leaves it be anywhere else", () => {
+    const game = warded("B2");
+    game.debug({ op: "setAlarm", value: 10 });
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "B1" });
+    // Every way from C2 to B1 is through B2.
+    const near = enemyAt(game, "shadow-servitor", "C2");
+    const far = enemyAt(game, "shadow-servitor", "D2");
+    expect(enemyMove(game.state, near)).toMatchObject({ moves: false, why: "keptOut" });
+    expect(enemyMove(game.state, far)).toMatchObject({ why: "hunts", to: "C2" });
+    endRound(game);
+    expect(where(game, near)).toBe("C2");
+    expect(where(game, far)).toBe("C2");
+  });
+
+  it("stops Lure and the Barracks' call at the door, both ways", () => {
+    const game = warded();
+    const next = enemyAt(game, "imperial-guard", "B2");
+    // Grav's own Lure finds nobody it could bring in, and asks nothing.
+    game.choose("grav", `play:${inHand(game, "grav", "lure")}`);
+    expect(pending(game).kind).toBe("action");
+    expect(where(game, next)).toBe("B2");
+
+    const called = warded();
+    const inside = enemyAt(called, "imperial-guard", "B1");
+    const outside = enemyAt(called, "imperial-guard", "D2");
+    endTurn(called);
+    called.debug({ op: "placeRogue", rogue: "spider", cell: "D4" });
+    called.debug({ op: "reveal", cell: "D4" });
+    called.choose("spider", "move:E4");
+    expect([where(called, inside), where(called, outside)]).toEqual(["B1", "E4"]);
+  });
+
+  it("doesn't stop an enemy drawn there from appearing, or those there from attacking a rogue they see", () => {
+    const game = newGame({
+      rogues: ["grav", "spider"],
+      encounters: ["imperial-guard", "heightened-security"],
+    });
+    game.debug({ op: "setGear", rogue: "grav", value: 20 });
+    game.choose("grav", `play:${inHand(game, "grav", "invisibility")}`);
+    rollsNext(game, 6, 6);
+    roll(game);
+    enemyAt(game, "imperial-guard", "B1");
+    endTurn(game);
+    endTurn(game);
+    passWindows(game);
+    expect(game.state.enemies.map((e) => e.location)).toEqual(["B1", "B1"]);
+    expect(rogue(game, "spider").health).toBe(7);
+    expect(rogue(game, "grav").health).toBe(6);
+  });
+});
+
+describe("Spells", () => {
+  /** Whisper with 20 gear, on their turn in Cell Block A (B1), with this card in hand. */
+  function casting(defId: string, id = "whisper"): Game {
+    const game = newGame({ rogues: [id, "spider"] });
+    game.debug({ op: "setGear", rogue: id, value: 20 });
+    game.debug({ op: "giveCard", rogue: id, defId });
+    return game;
+  }
+  const cast = (game: Game, defId: string, id = "whisper") => {
+    hold(game, defId, id);
+    game.choose(id, `play:${inHand(game, id, defId)}`);
+  };
+  /** What the last command logged, by type. */
+  const logged = (game: Game, act: () => void) => {
+    const from = game.state.log.length;
+    act();
+    return game.state.log.slice(from).map((e) => e.type);
+  };
+  const waiting = (game: Game) => {
+    const trigger = pending(game).trigger;
+    if (trigger?.kind !== "beforeTest") throw new Error("No test is waiting");
+    return trigger.test;
+  };
+
+  it("are ten Mage cards, two of each, in Whisper's deck and in Grav's", () => {
+    const game = newGame({ rogues: ["whisper", "grav"] });
+    for (const [id, other, health, stats] of [
+      ["whisper", "mastermind", 7, { might: 2, dexterity: 2, agility: 1, will: 3 }],
+      ["grav", "grifter", 6, { might: 1, dexterity: 3, agility: 2, will: 2 }],
+    ] as const) {
+      const r = rogue(game, id);
+      expect(r.health).toBe(health);
+      expect(rogueDef(r).stats).toEqual(stats);
+      const classes: Record<string, number> = {};
+      const mage: Record<string, number> = {};
+      for (const uid of [...r.deck, ...r.hand]) {
+        const def = playerDefOf(game.state, uid);
+        classes[def.cardClass] = (classes[def.cardClass] ?? 0) + 1;
+        if (def.cardClass === "mage") mage[def.id] = (mage[def.id] ?? 0) + 1;
+      }
+      expect(classes).toEqual({ mage: 10, [other]: 10, neutral: 10 });
+      expect(mage).toEqual({
+        knock: 2,
+        "blood-lance": 2,
+        invisibility: 2,
+        transmutation: 2,
+        "arcane-focus": 2,
+      });
+    }
+    const costs = Object.fromEntries(
+      ["knock", "blood-lance", "invisibility", "transmutation", "arcane-focus"].map((id) => {
+        const uid = game.state.cards.find((c) => c.defId === id)?.uid as number;
+        return [id, playerDefOf(game.state, uid).cost];
+      }),
+    );
+    expect(costs).toEqual({
+      knock: 2,
+      "blood-lance": 2,
+      invisibility: 1,
+      transmutation: 1,
+      "arcane-focus": 3,
+    });
+  });
+
+  describe("Knock", () => {
+    it("picks nothing until the roll, then two locks before the dice, whatever they say", () => {
+      const game = casting("knock");
+      cast(game, "knock");
+      onlyAnswer(game);
+      expect(waiting(game)).toMatchObject({ label: "Knock", target: 9, stats: ["dexterity"] });
+      expect(locks(game, "B1")).toBe(4);
+      expect(promptNote(game.state)).toBe(
+        "As Whisper rolls, two locks are picked at Cell Block A. On a failure, the Alarm rises by 1.",
+      );
+      rollsNext(game, 1, 2);
+      expect(logged(game, () => roll(game))).toEqual(["locks", "rolled", "testResolved", "alarm"]);
+      expect(locks(game, "B1")).toBe(2);
+      expect(game.state.alarm).toBe(1);
+    });
+
+    it("costs nothing more on a success", () => {
+      const game = casting("knock");
+      cast(game, "knock");
+      onlyAnswer(game);
+      rollsNext(game, 6, 5);
+      expect(logged(game, () => roll(game))).toEqual(["locks", "rolled", "testResolved"]);
+      expect(game.state.alarm).toBe(0);
+      const resolved = game.state.log.findLast((e) => e.type === "testResolved");
+      if (resolved?.type !== "testResolved") throw new Error("No result");
+      const { test, result } = resolved;
+      expect(resultNote(test, result)).toBe("Knock worked, and costs nothing more.");
+      expect(resultNote(test, { ...result, success: false })).toBe(
+        "Knock worked all the same. This is its price.",
+      );
+      expect(resultNote({ ...test, price: null }, result)).toBeNull();
+    });
+
+    it("can be backed out of from its roll, with everything given back and no lock touched", () => {
+      const game = casting("knock");
+      const before = game.snapshot();
+      cast(game, "knock");
+      onlyAnswer(game);
+      expect(heldCosts(game)).toMatchObject({ eventActions: 1, gear: 2 });
+      expect(backedOut(game).snapshot()).toEqual(before);
+    });
+
+    it("reaches where a lock can be picked, and takes one lock where there is one", () => {
+      const game = casting("knock");
+      game.debug({ op: "placeRogue", rogue: "whisper", cell: "A2" });
+      game.debug({ op: "setLocks", cell: "B2", locks: 1 });
+      const picks = optionIds(game, "whisper").filter((id) => id.startsWith("pickLock:"));
+      cast(game, "knock");
+      expect(optionIds(game)).toEqual(picks.map((id) => id.replace("pickLock:", "choice:")));
+      game.choose("whisper", "choice:B2");
+      expect(waiting(game).price?.effect).toMatch(/^the last lock is picked at /);
+      rollsNext(game, 6, 6);
+      roll(game);
+      expect(locks(game, "B2")).toBe(0);
+    });
+
+    it("is refused with no lock in reach, and where Varick stops lock picks", () => {
+      const open = casting("knock");
+      open.debug({ op: "setLocks", cell: "B1", locks: 0 });
+      expect(cardState(open, "whisper", "knock").plain).toBe("No lock to pick");
+      const pinned = casting("knock");
+      enemyAt(pinned, "varick", "B1");
+      expect(cardState(pinned, "whisper", "knock").plain).toBe("Varick stops lock picks");
+      expect(optionIds(pinned)).not.toContain(`play:${inHand(pinned, "whisper", "knock")}`);
+    });
+  });
+
+  describe("Blood Lance", () => {
+    it("hurts nobody until the roll, then deals 2 before the dice, and 1 back on a failure", () => {
+      const game = casting("blood-lance");
+      const varick = enemyAt(game, "varick", "B1");
+      cast(game, "blood-lance");
+      game.choose("whisper", `choice:${varick}`);
+      expect(waiting(game)).toMatchObject({ target: 9, stats: ["might"], kind: "other" });
+      expect(game.state.enemies[0]?.damage).toBe(0);
+      expect(promptNote(game.state)).toBe(
+        "As Whisper rolls, Varick, the Prison Warden takes 2 damage. On a failure, Whisper takes 1 damage.",
+      );
+      rollsNext(game, 1, 2);
+      expect(logged(game, () => roll(game))).toEqual([
+        "enemyDamaged",
+        "rolled",
+        "testResolved",
+        "damage",
+      ]);
+      expect(game.state.enemies[0]?.damage).toBe(2);
+      expect(rogue(game, "whisper").health).toBe(6);
+    });
+
+    it("defeats a guard before the dice land, and counts as a kill", () => {
+      const game = casting("blood-lance");
+      enemyAt(game, "imperial-guard", "B1");
+      cast(game, "blood-lance");
+      onlyAnswer(game);
+      rollsNext(game, 6, 5);
+      expect(logged(game, () => roll(game)).slice(0, 4)).toEqual([
+        "enemyDamaged",
+        "enemyDefeated",
+        "cardMoved",
+        "objectiveSettled",
+      ]);
+      expect(game.state.enemies).toEqual([]);
+      expect(game.state.humansKilled).toBe(1);
+      expect(rogue(game, "whisper").health).toBe(7);
+    });
+
+    it("isn't an attack: no attack back, and a hidden rogue stays hidden", () => {
+      const game = casting("blood-lance");
+      cast(game, "invisibility");
+      rollsNext(game, 6, 6);
+      roll(game);
+      const varick = enemyAt(game, "varick", "B1");
+      cast(game, "blood-lance");
+      game.choose("whisper", `choice:${varick}`);
+      rollsNext(game, 1, 2);
+      expect(logged(game, () => roll(game))).not.toContain("enemyAttacked");
+      expect(rogue(game, "whisper")).toMatchObject({ hidden: true, health: 6 });
+    });
+
+    it("says it is for an enemy at your location, and reaches no further", () => {
+      const game = casting("blood-lance");
+      enemyAt(game, "imperial-guard", "B2");
+      expect(cardState(game, "whisper", "blood-lance").plain).toBe("No enemy here");
+      const lance = inHand(game, "whisper", "blood-lance");
+      expect(playerDefOf(game.state, lance).text).toContain("an enemy at your location");
+      expect(optionIds(game)).not.toContain(`play:${lance}`);
+    });
+
+    it("can be backed out of, the enemy unhurt", () => {
+      const game = casting("blood-lance");
+      enemyAt(game, "imperial-guard", "B1");
+      const before = game.snapshot();
+      cast(game, "blood-lance");
+      onlyAnswer(game);
+      expect(backedOut(game).snapshot()).toEqual(before);
+    });
+  });
+
+  describe("Invisibility", () => {
+    it("hides its rogue as they roll, and a failure discards the top 5 cards of their deck", () => {
+      const game = casting("invisibility");
+      cast(game, "invisibility");
+      expect(waiting(game)).toMatchObject({ target: 9, stats: ["will"] });
+      expect(rogue(game, "whisper").hidden).toBe(false);
+      const top = rogue(game, "whisper").deck.slice(-5).reverse();
+      rollsNext(game, 1, 2);
+      expect(logged(game, () => roll(game))).toEqual([
+        "hidden",
+        "rolled",
+        "testResolved",
+        ...Array(5).fill("cardMoved"),
+      ]);
+      expect(rogue(game, "whisper").hidden).toBe(true);
+      expect(rogue(game, "whisper").discard.slice(-5)).toEqual(top);
+    });
+
+    it("discards what there is of a deck with fewer, and deals no damage for the rest", () => {
+      const game = casting("invisibility");
+      while (rogue(game, "whisper").deck.length > 3) {
+        const uid = rogue(game, "whisper").deck.at(-1) as number;
+        moveCard(game.state, uid, discardOf("whisper"));
+      }
+      discardFromDeck(game.state, rogue(game, "whisper"), 5);
+      expect(rogue(game, "whisper")).toMatchObject({ deck: [], health: 7 });
+    });
+
+    it("is refused where nobody can be hidden", () => {
+      const game = casting("invisibility");
+      game.debug({ op: "placeRogue", rogue: "whisper", cell: "A2" });
+      game.debug({ op: "reveal", cell: "A2" }); // Empty Hall
+      expect(cardState(game, "whisper", "invisibility").plain).toBe("Can't be hidden here");
+      const uid = inHand(game, "whisper", "invisibility");
+      expect(optionIds(game)).not.toContain(`play:${uid}`);
+    });
+  });
+
+  describe("Transmutation", () => {
+    it("gives 5 gear at once, and its test only as the turn ends", () => {
+      const game = casting("transmutation", "grav");
+      const uid = inHand(game, "grav", "transmutation");
+      cast(game, "transmutation", "grav");
+      expect(rogue(game, "grav")).toMatchObject({ gear: 24, owed: [uid] });
+      expect(pending(game).kind).toBe("action");
+      const text =
+        "Transmutation: As this turn ends, Grav tests 9 Agility. On a failure, they lose 5 gear, or what they have if it is less.";
+      expect(rogueNotes(game.state, "grav")).toEqual([{ kind: "owed", text }]);
+      expect(promptNote(game.state)).toBe(text);
+      expect(logged(game, () => game.choose("grav", "endTurn"))).toEqual([
+        "owedDue",
+        "testStarted",
+      ]);
+      expect(waiting(game)).toMatchObject({ target: 9, stats: ["agility"] });
+      expect(rogue(game, "grav").owed).toEqual([]);
+      expect(backOut(game)).toBeNull();
+      rollsNext(game, 1, 2);
+      roll(game);
+      expect(rogue(game, "grav").gear).toBe(19);
+      expect(game.state.activeRogue).toBe("spider");
+    });
+
+    it("keeps the gear on a success, and takes what is left of it when that is less than 5", () => {
+      for (const [dice, gear, after] of [
+        [[6, 5], 3, 3],
+        [[1, 2], 3, 0],
+      ] as const) {
+        const game = casting("transmutation", "grav");
+        cast(game, "transmutation", "grav");
+        game.debug({ op: "setGear", rogue: "grav", value: gear });
+        endTurn(game);
+        rollsNext(game, dice[0], dice[1]);
+        roll(game);
+        expect(rogue(game, "grav").gear).toBe(after);
+      }
+    });
+
+    it("asks once for each one played, and nothing of a rogue who has escaped", () => {
+      const twice = casting("transmutation", "grav");
+      cast(twice, "transmutation", "grav");
+      twice.debug({ op: "giveCard", rogue: "grav", defId: "transmutation" });
+      cast(twice, "transmutation", "grav");
+      endTurn(twice);
+      roll(twice);
+      expect(waiting(twice).label).toBe("Transmutation");
+      roll(twice);
+      expect(twice.state.activeRogue).toBe("spider");
+
+      const gone = casting("transmutation", "grav");
+      cast(gone, "transmutation", "grav");
+      gone.debug({ op: "placeRogue", rogue: "grav", cell: "B4" });
+      gone.debug({ op: "reveal", cell: "B4" });
+      for (const cell of ["B4", "A4"]) gone.debug({ op: "setLocks", cell, locks: 0 });
+      gone.choose("grav", "move:A4");
+      expect(rogue(gone, "grav")).toMatchObject({ status: "escaped", owed: [] });
+      expect(gone.state.activeRogue).toBe("spider");
+    });
+  });
+
+  describe("Arcane Focus", () => {
+    const focused = (id = "whisper") => {
+      const game = casting("arcane-focus", id);
+      cast(game, "arcane-focus", id);
+      const uid = rogue(game, id).inPlay[0]?.uid as number;
+      return { game, uid, use: `ability:${uid}:focus` };
+    };
+
+    it("adds +2 to a Spell's test for a use, as often as it has them", () => {
+      const { game, uid, use } = focused();
+      cast(game, "invisibility");
+      game.choose("whisper", use);
+      expect(waiting(game).bonus).toBe(2);
+      game.choose("whisper", use);
+      expect(waiting(game).bonus).toBe(4);
+      expect(rogue(game, "whisper").inPlay[0]).toMatchObject({ usesLeft: 2, exhausted: false });
+      expect(heldCosts(game)?.items).toEqual([{ card: uid, uses: 2, exhausts: false }]);
+      expect(rogue(backedOut(game), "whisper").inPlay[0]?.usesLeft).toBe(4);
+      game.choose("whisper", use);
+      game.choose("whisper", use);
+      expect(optionIds(game)).toEqual(["roll"]);
+      roll(game);
+      expect(rogue(game, "whisper").inPlay).toEqual([]);
+    });
+
+    it("isn't offered on any other test, nor on another rogue's", () => {
+      const { game, use } = focused();
+      game.choose("whisper", "pickLock:B1");
+      expect(optionIds(game)).not.toContain(use);
+      expect(cardState(game, "whisper", "arcane-focus")).toMatchObject({
+        status: "waiting",
+        plain: "Waits for your test on a Spell, before the roll",
+      });
+      expect(cardState(game, "whisper", "arcane-focus").detail).toContain("Pick a lock");
+    });
+
+    it("works on Transmutation's test at the end of the turn", () => {
+      const { game, use } = focused("grav");
+      cast(game, "transmutation", "grav");
+      endTurn(game);
+      expect(optionIds(game, "grav")).toContain(use);
+    });
   });
 });

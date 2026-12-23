@@ -226,8 +226,10 @@ with them, which is why it sits between what's in play and what's in hand:
 from top to bottom, the rogue's name, ruled off; their health, a heart and a
 segment per point with the number (the danger colour at 2 or less, as on
 their frame); their gear, large; a pip per action, lit for each action left
-while they act and dimmed while anyone else does; and their status marks
-(hidden, each injury, Barlo), as on their frame. What an action still being built
+while they act and dimmed while anyone else does, with a diamond after them
+for the action Whisper has for an event (see [Whisper's diamond](#whispers-diamond));
+and their status marks (hidden, each injury, Barlo, a test still to come), as on
+their frame. What an action still being built
 up to costs is marked there as held (see [What is held](#what-is-held)). It divides the row, so it
 must never read as one more card: it's the row's full height but narrower
 than a card (104px), with square corners, set into the band's glass like an
@@ -415,9 +417,9 @@ nothing appears or disappears with zoom.
   haze in its colour creeps in from the room's edges and its icon sits in a
   column under the padlock, one per copy. Hovering an icon shows its card; its
   name and rules are also in the room's menu and its label for screen readers.
-- **A room pieces can't leave** (Lure) has an anchor at the top of that same
-  column. Hovering it shows the card that keeps them there and whom it keeps
-  (`roomNotes`), which the room's menu and its label say too. The rogue it keeps
+- **A room pieces can't leave** (Lure, or Grav while hidden) has an anchor at the
+  top of that same column. Hovering it shows what keeps them there, Lure's card or
+  Grav's own, and whom it keeps (`roomNotes`), which the room's menu and its label say too. The rogue it keeps
   has the same anchor on their frame and plate.
 
 **Phones in landscape** (under 500px tall). The HUD shrinks: the strip is
@@ -754,7 +756,10 @@ It always has the same parts, in the same places:
 
 **Why it matters** is one line in the engine's words (`promptNote`), worded
 there as card states are, so the client never works out a rule or a number.
-The engine has a line for: a test before its roll ("A success removes a lock
+The engine has a line for: a Spell's test before its roll, with what will happen
+either way and what a failure costs ("As Whisper rolls, Varick, the Prison Warden
+takes 2 damage. On a failure, Whisper takes 1 damage."), which is there while the
+card is only being weighed too; any other test before its roll ("A success removes a lock
 from Cell Block A, which has 4.", "A success deals 1 damage to Imperial Guard,
 which has 2 health left.", and that a failure lets an enemy that strikes back
 do so); damage about to land ("It would leave Spider with 7 of 8 health."); an enemy
@@ -838,7 +843,10 @@ precedence:
   **Hold**, a plain button with its key, is to the left of End turn. The last
   rogue left to act has no Hold. A turn ends only when its player ends it. With the
   actions spent, the box says which of two things that leaves, in the engine's
-  words (`turnLeft`):
+  words (`turnLeft`). Whisper's action for an event counts as one left ("4 actions
+  left, and 1 for an event", "1 action left, for an event"). A test the turn still
+  owes (Transmutation) is said here from when the card is played, and End turn
+  shows its chance:
   - **Nothing left to do**, "All that's left is for Spider to end the turn.":
     End turn has a ring, and dips once as it comes to this;
   - **No actions left**, "Spider can still do what costs no action.", when
@@ -927,6 +935,14 @@ A dashed edge means held wherever a tag or an outline says it. When the roll, or
 whatever else makes the action final, comes, all of it is spent together: the
 card goes to the discard pile, the pip empties, the gear drops. Backed out of, it
 all comes back the same way. Every player sees the same.
+
+#### Whisper's diamond
+
+The action Whisper has for an event is a pip like the others, last in their row,
+but a diamond where they are round: full while it is left, a diamond round a dot
+while held, an empty diamond once spent. Its shape says that it isn't one more
+of the same, and the box's title says what it is for. A card it can't pay for
+says so when it is refused: "The action left is for an event".
 
 ### Choosing from a pile
 
@@ -1040,7 +1056,10 @@ couldn't have known before it happened:
   Reveal, or whose On Reveal did nothing this time (the Front Office at Alarm
   10), just turns over, with no step;
 - an enemy moves ("Imperial Guard moves to Passage"), one step for each enemy
-  that does;
+  that does. Enemies that something holds back are named in the first of these
+  steps, or in the one that says no enemy moves, with why ("Imperial Guard stays
+  in Trapped Hallway: Grav keeps it out of Cell Block A while hidden."), and that
+  one stays a little longer to be read;
 - an enemy attacks ("Imperial Guard attacks Spider", "Spider took 1 damage
   from an enemy", "Spider has 7 of 8 health left."), one step for each attack,
   seen on the map (see [Where it happens](#the-rules-own-steps) below);
@@ -1169,7 +1188,7 @@ Five rules cover every case:
 | What changed | How it moves | What it says |
 |---|---|---|
 | A card drawn | It leaves the deck as a back, turns over in flight and lands in its place; the deck's count drops as it leaves | This card came from your deck |
-| Cards lost from the deck (Crack Under Pressure) | One after another, each turns face up over the deck, then crosses to the discard pile; the deck's count drops as each leaves, the discard pile's rises as each lands | These are the cards you lost, and this many |
+| Cards lost from the deck (Crack Under Pressure, Invisibility) | One after another, each turns face up over the deck, then crosses to the discard pile; the deck's count drops as each leaves, the discard pile's rises as each lands | These are the cards you lost, and this many |
 | Cards shuffled back into a deck (Cool Head) | One after another they turn face down and go into it, then the deck shakes | These can be drawn again |
 | An encounter card drawn | It comes from Encounters in the round strip, since the encounter deck isn't on screen, and turns face up onto the "now" box's stage | The threat phase dealt this |
 | A card played or scrapped | It rises out of the hand and goes to the discard pile, or to the stage while the box resolves it; the count and the gear change as it lands | You spent it, and this is what it gave |
@@ -1184,6 +1203,7 @@ Five rules cover every case:
 | An enemy attacking | It lunges at the rogue and back; the rogue's token flinches as the blow lands, the damage rises off it, and their health drops then | This enemy hit this rogue, for this much |
 | Damage from no enemy | The token flinches, the damage rises off it | Something here hurt them |
 | The round going to its next phase | On the strip's track, the light glides over to the next phase in one piece, words darkening as it passes; for a new round it goes off the right end as it comes in at the left. Nothing else moves until it is there | The round is here now |
+| A Spell being rolled | What the spell does comes first and is seen to its end (the enemy is hurt, the locks go), with the box saying it beside a roll still to come; then the dice | This was certain; the dice are only about the price |
 | A roll | In the box, the dice land one after the other; they fill the bar on from what the rogue brings, left to right, as the total shows; then the outcome appears; then what the roll did, or the cards that can answer it light up | How close it was, before what came of it |
 | A card changing a roll already made | The card lands; what it adds fills the bar further, to the mark if the card makes it; then the outcome changes, then what the roll did | This card made it |
 | A room's locks changing | What changed them is seen first (the roll's outcome, the card arriving); then the lock marks swell and settle at their new number | These locks went, or came |
@@ -1344,8 +1364,8 @@ it.
   top row, so it wraps only when it's long. A dimmed card's cost stays bright:
   it is often why the card can't be played.
 - **The class colour is the card's edge.** The figure on a cost badge passes
-  4.5:1 on every class colour: white on Mastermind blue (5.7), Brute red (5.4)
-  and Burglar green (4.5); dark on Grifter gold (6.4) and on neutral grey
+  4.5:1 on every class colour: white on Mastermind blue (5.7), Brute red (5.4),
+  Burglar green (4.5) and Mage violet (7.2); dark on Grifter gold (6.4) and on neutral grey
   (5.2), where white would fail.
 - **Names wrap, never cut off.** A name wraps between words, and a long word
   breaks only where a hyphen is given for it (`breakableName` in
@@ -1358,7 +1378,8 @@ it.
   for each card, centred on a glow of its class colour. Which icon each card has
   is presentation, so it lives in the client: the file named after the card's id
   in `apps/web/src/assets/card-icons/`, looked up by `view/cardArt.ts` (a test
-  checks every card has one). `sources.txt` there names each icon and its author.
+  checks every card has one). `sources.txt` there names each icon and its
+  author. The Mage cards' five are drawn for the game in the same manner.
 - **Art is painted for the template.** Every card shares one template with a safe
   area for the subject and calm, darker zones where the text goes. The safe area
   also sets the crops for smaller sizes. Art with a light background behind the
@@ -1444,7 +1465,8 @@ Each frame (`view/Party.tsx`) shows:
   holding every rogue, sees none of these: there is nothing to tell apart;
 - status marks after them, toward the right: what is true of them for now, in
   the engine's words on their card (`rogueNotes`), a free move waiting
-  (footprints) and being kept in their room (an anchor); hidden (an eye struck
+  (footprints), being kept in their room (an anchor) and a test to come at the end of
+  their turn (a card with a clock); hidden (an eye struck
   through), each injury in
   play (a bandage in the danger colour, which shows that injury's card when
   hovered: Sprained Ankle),
@@ -1452,7 +1474,8 @@ Each frame (`view/Party.tsx`) shows:
   the rogue gives way to them (it is on the rogue's card), and then they draw
   closer and smaller;
 - where their turn stands, right-aligned on the same row as their name: the
-  rogue acting now has the lit frame, with a pip per action left; a rogue whose
+  rogue acting now has the lit frame, with a pip per action left, Whisper's
+  diamond among them; a rogue whose
   turn is done this round has a quieter frame and a tick; one still to act is
   plain. A rogue who held their turn is still to act, so their frame is plain
   too, with an hourglass. The engine says where each rogue stands
@@ -1495,8 +1518,8 @@ or on their side of the table, or their ability in play shows their card
 (`RogueCardView` in `view/Details.tsx`). Their token, name and title and their
 classes; what their frame's marks say, in words: health, gear, where their turn
 stands ("Acting: 3 of 4 actions left", "Held their turn: still to act this
-round", "Turn done"), everyone who plays them, that they're hidden, that their next move is free, and
-what keeps them in their room; then
+round", "Turn done"), everyone who plays them, that they're hidden, that their next move is free,
+what keeps them in their room, and a test they have still to make and what failing it costs; then
 their four stats, their ability, what each injury in play does, their items in
 play with the uses left on each and whether it's exhausted, and Barlo when he's with them. Each stat is its icon (a dumbbell
 for Might, a key for Dexterity, chevrons for Agility, a flame for Will) over its
@@ -1577,9 +1600,12 @@ without the rule or the line. The foot stays as it is.
 
 **The team picker** (`view/TeamPicker.tsx`) is a panel under the brand, with
 **Back** in its header and **Start**, its main button, at its bottom right. A game has one to four
-rogues, any of them, each at most once, so the picker has a tile per rogue, side
-by side (two by two in a window under about 920px wide), and pressing a tile
-adds that rogue to the team or takes them out. Each tile shows what there is to
+rogues, any of the six, each at most once, so the picker has a tile per rogue, three
+to a row (two in a window under about 900px wide), and pressing a tile
+adds that rogue to the team or takes them out. The mark stands beside the name on
+this screen, which leaves the tiles the height to show all six in a window 720px
+tall. With four chosen the other tiles dim, and pressing one says that the team
+is full. Each tile shows what there is to
 choose by, all from the engine's content: the rogue's token, name and title,
 their two classes in their class colours, their health (a heart and the
 number), their four stats as on their menu, and their ability. A rogue in the
@@ -1594,8 +1620,8 @@ team again is one press; on a device that has never started a game, nothing is
 chosen. Restarting a game from the debug menu keeps its rogues and their seats.
 
 - **Keyboard and mouse:** click a tile, Start or Back. The arrow keys move a
-  cursor: left and right step through the rogues, down goes to Start and up
-  comes back to the rogue it left; Enter presses whatever the cursor is on, and
+  cursor: left and right step through the rogues, up and down go between their
+  rows, down from the last goes to Start and up comes back to the rogue it left; Enter presses whatever the cursor is on, and
   Backspace or Esc goes back to the title's choices.
 - **Touch:** tap a tile, Start or Back.
 - **Gamepad:** the d-pad or left stick moves the cursor as the arrow keys do; A
@@ -1853,11 +1879,11 @@ drawing. Cards are full-art and dark. Muted text keeps 4.5:1 contrast on
 panels.
 
 The class colours (`--r-class-mastermind`, `-brute`, `-burglar`,
-`-grifter`, `-neutral`, plus a readable text colour on each) are a
+`-grifter`, `-mage`, `-neutral`, plus a readable text colour on each) are a
 requirement of the design: cards use them. Each rogue also has a colour of
-their own (`--r-rogue-spider`, `-lydia`, `-zara`, `-falo`), used wherever that
+their own (`--r-rogue-spider`, `-lydia`, `-zara`, `-falo`, `-whisper`, `-grav`), used wherever that
 rogue is drawn: their token and the rings of the player looking through them.
-Checking the four for colour-blind players waits with phone and controller
+Checking the six for colour-blind players waits with phone and controller
 support: wanted later, not a priority now.
 
 ## Known bugs

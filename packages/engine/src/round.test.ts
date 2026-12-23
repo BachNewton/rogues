@@ -321,6 +321,21 @@ describe("roundOutlook", () => {
     expect(shorts(game).slice(1, 3)).toEqual(["1 will move", "2 will attack"]);
   });
 
+  it("leaves an enemy a hidden Grav keeps in or out of their room out of those that move", () => {
+    const game = newGame({ rogues: ["grav", "spider"] });
+    game.debug({ op: "setGear", rogue: "grav", value: 9 });
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" });
+    game.debug({ op: "giveCard", rogue: "grav", defId: "invisibility" });
+    expect(shorts(game).slice(1, 3)).toEqual(["1 will move", "1 will attack"]);
+    game.choose("grav", `play:${inHand(game, "grav", "invisibility")}`);
+    game.debug({ op: "forceDice", values: [6, 6] });
+    game.choose("grav", "roll");
+    expect(shorts(game).slice(1, 3)).toEqual(["None can move", "No one beside them"]);
+    expect(roundOutlook(game.state).move.text).toBe(
+      "Grav keeps every enemy where it is while hidden.",
+    );
+  });
+
   it("counts only what a step being played has left, and never changes the game", () => {
     const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" });

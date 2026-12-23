@@ -45,6 +45,10 @@ export function describeEvent(state: GameState, e: GameEvent): string | null {
     }
     case "played":
       return `${who(e.rogue)} played ${card(e.card)}`;
+    case "owed":
+      return `${card(e.card)} has more to do as ${who(e.rogue)}'s turn ends`;
+    case "owedDue":
+      return `${who(e.rogue)}'s turn ends, and ${card(e.card)} comes due`;
     case "ability":
       return `${who(e.rogue)} used ${card(e.card)}`;
     case "damage":

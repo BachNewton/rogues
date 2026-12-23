@@ -266,9 +266,3 @@ export function stepsToward(state: GameState, from: CellId, to: CellId): CellId[
   if (here === undefined) return [];
   return neighbours(state, from).filter((n) => toTarget.get(n) === here - 1);
 }
-
-/** The first step on a random shortest path from one cell to another. */
-export function stepToward(state: GameState, from: CellId, to: CellId): CellId | null {
-  const steps = stepsToward(state, from, to);
-  return steps.length === 0 ? null : pickRandom(state, steps);
-}

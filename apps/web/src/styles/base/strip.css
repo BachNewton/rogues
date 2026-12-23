@@ -310,6 +310,12 @@
   border-color: var(--r-fg);
   background: var(--r-pip-held);
 }
+/* The action only an event can spend, as on the plate. */
+.r-frame-pip[data-for="event"] {
+  margin-left: 2px;
+  border-radius: 1px;
+  rotate: 45deg;
+}
 
 /* The Alarm, at the right, just wide enough for its levels to be counted, with the ones that set something off marked. */
 .r-alarm {

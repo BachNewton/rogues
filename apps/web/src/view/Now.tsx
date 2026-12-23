@@ -28,12 +28,14 @@ import {
   getRogueDef,
   getScenario,
   type HeldCosts,
+  heldEnemies,
   listed,
   locationText,
   type Option,
   onRevealText,
   type Prompt,
   promptNote,
+  resultNote,
   roundOutlook,
   type SkillTest,
   stepNote,
@@ -191,8 +193,8 @@ export interface NowData {
   table?: TableSeat[];
   /** What the one partner the game is on is reading, in place of the text beside the stage. */
   reading?: Reading | null;
-  /** Something being weighed, by this player or a partner, that would start a roll: its rolls, in place of the rest beside the stage. `more`: how many of them don't fit. */
-  proposal?: { rolls: ProposedRoll[]; more: number } | null;
+  /** Something being weighed, by this player or a partner, that would start a roll: its rolls, in place of the rest beside the stage. `more`: how many of them don't fit. `stakes`: what comes of them either way and what a failure costs, for a Spell. */
+  proposal?: { rolls: ProposedRoll[]; more: number; stakes: string | null } | null;
   /** What this player is weighing would roll, in one line, for screen readers. */
   spoken?: string | null;
 }
@@ -580,6 +582,7 @@ function resultNow(scene: Scene, result: LastResult): NowData {
     title: `Need ${numbers.target}`,
     test: numbers,
     effects: effectLines(state, result.effects).slice(0, 3),
+    why: resultNote(result.test, result.result),
     buttons: [
       {
         key: "done",
@@ -633,7 +636,7 @@ function turnNow(scene: Scene, prompt: Prompt): NowData {
             index: -1,
             kind: "endTurn",
             // Plain while there are actions to take: ending the turn isn't what comes next yet.
-            primary: rogue.actionsLeft === 0,
+            primary: rogue.actionsLeft + rogue.eventActionsLeft === 0 || left.onlyEndTurn,
             calling: left.onlyEndTurn,
             focused: false,
             hint: keyHint("endTurn", ui.device),
@@ -703,6 +706,24 @@ function hurts(e: GameEvent): boolean {
   return ["fatigue", "damage", "damagePrevented", "died", "objectiveSettled"].includes(e.type);
 }
 
+/** A roll as a step shows it: its stage, its numbers and what was added to it. */
+function rollHead(
+  scene: Scene,
+  test: SkillTest,
+): Pick<NowData, "label" | "stage" | "kicker" | "title" | "summary" | "test" | "boosts"> {
+  const { state } = scene;
+  const numbers = testNumbers(state, test);
+  return {
+    label: test.label,
+    stage: testStage(state, test, test.dice),
+    kicker: testKicker(state, test),
+    title: `Need ${numbers.target}`,
+    summary: test.source ? sourceText(state, test.source) : null,
+    test: numbers,
+    boosts: boostRows(scene, test),
+  };
+}
+
 /**
  * A step the rules played on their own, shown before the game moves on: what
  * happened, from the events it logged, with the game as it stood then. It has
@@ -728,25 +749,22 @@ function stepNow(scene: Scene, step: StepShown): NowData {
     why: stepNote(state, events),
     buttons: [moveOn(scene, "Continue")],
   };
+  // What a Spell does, with its roll still to come: nothing to press, as while the dice land.
+  if (step.ahead) {
+    return {
+      ...base,
+      ...rollHead(scene, step.ahead),
+      effects: effectLines(state, events),
+      why: null,
+      buttons: [],
+    };
+  }
   switch (stepKind(events)) {
     case "roll": {
       const rolled = events.find((e) => e.type === "rolled");
       if (rolled?.type !== "rolled") break;
-      const { test } = rolled;
-      const numbers = testNumbers(state, test);
       // The dice, and nothing to press: the step is their landing, and passes with it.
-      return {
-        ...base,
-        label: test.label,
-        stage: testStage(state, test, test.dice),
-        kicker: testKicker(state, test),
-        title: `Need ${numbers.target}`,
-        summary: test.source ? sourceText(state, test.source) : null,
-        test: numbers,
-        boosts: boostRows(scene, test),
-        why: null,
-        buttons: [],
-      };
+      return { ...base, ...rollHead(scene, rolled.test), why: null, buttons: [] };
     }
     case "result": {
       const result = resultIn(events);
@@ -755,7 +773,7 @@ function stepNow(scene: Scene, step: StepShown): NowData {
       return {
         ...resultNow(scene, result),
         showing: "step",
-        why: stepNote(state, events),
+        why: resultNote(result.test, result.result) ?? stepNote(state, events),
         buttons: [{ ...moveOn(scene, "Done"), kind: "done" }],
       };
     }
@@ -816,6 +834,7 @@ function stepNow(scene: Scene, step: StepShown): NowData {
         stage: cardPiece(state, move.enemy),
         kicker: ["Threat", "Enemies move"],
         title,
+        effects: heldEnemies(state, events),
       };
     }
     case "alarm": {
@@ -886,15 +905,18 @@ function stepNow(scene: Scene, step: StepShown): NowData {
         effects: first === undefined ? [] : [first, ...rest],
       };
     }
-    case "noMove":
+    case "noMove": {
+      const held = heldEnemies(state, events);
       return {
         ...base,
         label: "No enemy moves",
         stage: { kind: "glyph", glyph: "move", big: "0", danger: false },
         kicker: ["Threat", "Enemies move"],
         title: "No enemy moves",
-        summary: roundOutlook(state).move.text,
+        // What held each one back; when nothing did, why none had anywhere to go.
+        ...(held.length > 0 ? { effects: held } : { summary: roundOutlook(state).move.text }),
       };
+    }
     case "noAttack":
       return {
         ...base,
@@ -1022,7 +1044,7 @@ function RollWords({ numbers }: { numbers: TestNumbersData }) {
 }
 
 /** The rolls being weighed, across the box, each with its bar, the chance and the sum. Nothing here is anchored for motion: none of it has happened. */
-function Proposal({ rolls, more }: NonNullable<NowData["proposal"]>) {
+function Proposal({ rolls, more, stakes }: NonNullable<NowData["proposal"]>) {
   return (
     <div className="r-now-proposal">
       {rolls.map(({ head, numbers }, i) => (
@@ -1035,6 +1057,7 @@ function Proposal({ rolls, more }: NonNullable<NowData["proposal"]>) {
         </div>
       ))}
       {more > 0 && <span className="r-now-hint">and {more} more</span>}
+      {stakes && <div className="r-now-why">{stakes}</div>}
     </div>
   );
 }

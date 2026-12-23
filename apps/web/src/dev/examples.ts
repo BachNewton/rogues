@@ -22,7 +22,7 @@ import {
 import type { Attention } from "@rogues/server/protocol";
 import type { LastResult } from "../game/lastResult.ts";
 import { onScreen, type Shown } from "../game/onScreen.ts";
-import { playback, type StepKind, stepIsFor, stepKind, stepShown } from "../game/steps.ts";
+import { kindOf, playback, type StepKind, stepIsFor, stepShown } from "../game/steps.ts";
 import { dropZonesFor } from "../ui/menuModel.ts";
 import type { DropZone, UiStore } from "../ui/store.ts";
 import { weighedOption } from "../ui/weighing.ts";
@@ -101,13 +101,13 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
   const seats = online?.seats ?? game.state.rogues.map((r) => r.id);
   // The step asked for, of those the screen shows this player of the last command.
   const played = playback(game, from).steps.filter((p) => stepIsFor(p.events, seats));
-  const at = kind ? played.find((p) => stepKind(p.events) === kind) : undefined;
+  const at = kind ? played.find((p) => kindOf(p) === kind) : undefined;
   if (kind && !at) {
-    const kinds = played.map((p) => stepKind(p.events)).join(", ");
+    const kinds = played.map((p) => kindOf(p)).join(", ");
     throw new Error(`${example.name}: the last command played no "${kind}" step (${kinds})`);
   }
   const shown: Shown = at
-    ? { state: at.state, step: stepShown(1, at.events), lastResult: null }
+    ? { state: at.state, step: stepShown(1, at), lastResult: null }
     : { state: game.snapshot(), step: null, lastResult };
   const { state } = shown;
   const ui = typeof example.ui === "function" ? example.ui(state) : example.ui;
@@ -304,6 +304,26 @@ const QUIET_DECKS: Record<string, string[]> = {
     "they-went-that-way",
     "cool-head",
     "plans-within-plans",
+  ],
+  whisper: [
+    "blood-lance",
+    "hidden-cache",
+    "transmutation",
+    "arcane-focus",
+    "invisibility",
+    "knock",
+    "lockpicks",
+    "shiv",
+  ],
+  grav: [
+    "transmutation",
+    "invisibility",
+    "lure",
+    "arcane-focus",
+    "knock",
+    "blood-lance",
+    "shiv",
+    "hidden-cache",
   ],
 };
 
@@ -535,6 +555,31 @@ const BOOTS_MOVED: Step[] = [
   choose("lydia", "move:C2"),
 ];
 
+/** Whisper has played Hidden Cache, on the action only an event can spend: their other four are untouched. */
+const EVENT_PLAYED: Step[] = [play("whisper", "hidden-cache")];
+
+/** Whisper's Blood Lance is on a guard and waits to be rolled: nothing has come of it yet. */
+const LANCE_WAITING: Step[] = [
+  debug({ op: "setGear", rogue: "whisper", value: 5 }),
+  debug({ op: "spawnEnemy", defId: "varick", cell: "B1" }),
+  play("whisper", "blood-lance"),
+  onlyAnswer,
+];
+
+/** Grav, hidden in Cell Block A with Spider, and a guard next door that sees Spider. */
+const WARDED: Step[] = [
+  debug({ op: "setGear", rogue: "grav", value: 5 }),
+  debug({ op: "setLocks", cell: "B1", locks: 0 }),
+  debug({ op: "reveal", cell: "B2" }),
+  debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
+  play("grav", "invisibility"),
+  debug({ op: "forceDice", values: [6, 6] }),
+  roll,
+];
+
+/** Grav has made 5 gear with Transmutation, and its test waits for the end of the turn. */
+const TRANSMUTED: Step[] = [play("grav", "transmutation")];
+
 /** The room of a player who holds Lydia, and watches a partner play Spider. */
 const WATCHING: NonNullable<Example["online"]> = {
   seats: ["lydia"],
@@ -545,6 +590,20 @@ const WATCHING: NonNullable<Example["online"]> = {
 const spiderOn = (on: Attention): Scene["attention"] => ({ spider: { player: "a", on } });
 
 const ROOM: Example[] = [
+  {
+    name: "warded",
+    about: "Grav hidden: the mark on a room that enemies can't enter or leave meanwhile",
+    setup: quiet({ rogues: ["grav", "spider"] }),
+    steps: WARDED,
+    cell: "B1",
+  },
+  {
+    name: "kept-out",
+    about: "The guard next door to it: it sees Spider in there, and doesn't show a move",
+    setup: quiet({ rogues: ["grav", "spider"] }),
+    steps: WARDED,
+    cell: "B2",
+  },
   {
     name: "face-down",
     about: "A passage not yet explored: its back",
@@ -1288,6 +1347,56 @@ const PROPOSALS: Example[] = [
 ];
 
 const NOW: Example[] = [
+  {
+    name: "spell-waiting",
+    about: "Blood Lance waits to be rolled: what will happen either way, and what a failure costs",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: LANCE_WAITING,
+  },
+  {
+    name: "spell-ahead",
+    about: "It is rolled, and does what it does ahead of the dice",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: [...LANCE_WAITING, debug({ op: "forceDice", values: [1, 2] }), roll],
+    step: "ahead",
+  },
+  {
+    name: "spell-failed",
+    about: "The dice fail: the spell worked all the same, and this is what it costs",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: [...LANCE_WAITING, debug({ op: "forceDice", values: [1, 2] }), roll],
+  },
+  {
+    name: "spell-discards",
+    about: "Invisibility failed: hidden, for the top five cards of the deck",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: [play("whisper", "invisibility"), debug({ op: "forceDice", values: [1, 2] }), roll],
+  },
+  {
+    name: "owed-turn",
+    about: "Grav's turn, with Transmutation's test to come as it ends",
+    setup: quiet({ rogues: ["grav", "spider"] }),
+    steps: TRANSMUTED,
+  },
+  {
+    name: "owed-due",
+    about: "The turn has ended, and the test is due",
+    setup: quiet({ rogues: ["grav", "spider"] }),
+    steps: [...TRANSMUTED, choose("grav", "endTurn")],
+  },
+  {
+    name: "event-action-left",
+    about: "Whisper's turn with only the action for an event left",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: spendTurn("whisper"),
+  },
+  {
+    name: "enemies-held-back",
+    about: "Enemies move, and the one a hidden Grav keeps out doesn't: who, and why",
+    setup: quiet({ rogues: ["grav", "spider"] }),
+    steps: [...WARDED, ...endRound(["grav", "spider"])],
+    step: "noMove",
+  },
   ...PROPOSALS,
   {
     name: "opening",
@@ -1975,6 +2084,36 @@ const NOW: Example[] = [
 // ── The band: cards in play and in hand ──────────────────────────────────────
 
 const BAND: Example[] = [
+  {
+    name: "event-action",
+    about: "Whisper's turn: four actions, and one more, a diamond, for an event",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: [],
+  },
+  {
+    name: "event-action-spent",
+    about: "The same once an event has been played: the diamond has gone first",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: EVENT_PLAYED,
+  },
+  {
+    name: "event-action-held",
+    about: "The same with a Spell waiting to be rolled: the diamond is held",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: LANCE_WAITING,
+  },
+  {
+    name: "event-action-last",
+    about: "Only the diamond is left: events can be played, and nothing else",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: spendTurn("whisper"),
+  },
+  {
+    name: "owed",
+    about: "Grav's plate with a test waiting for the end of the turn",
+    setup: quiet({ rogues: ["grav", "spider"] }),
+    steps: TRANSMUTED,
+  },
   {
     name: "plate-acting",
     about: "Spider's plate on his turn: two actions left, an item and an injury in play",
@@ -2741,6 +2880,12 @@ const ROUND: Example[] = [
     ],
   },
   {
+    name: "four-mages",
+    about: "Whisper and Grav with two others: Whisper acting, a diamond among their actions",
+    setup: quiet({ rogues: ["whisper", "grav", "falo", "lydia"] }),
+    steps: [],
+  },
+  {
     name: "four-marks",
     about:
       "The most marks a frame holds: Lydia with a free move, kept by Lure, hidden, hurt, and gear and an action held",
@@ -2938,6 +3083,27 @@ const ROGUE_MENU: Example[] = [
 
 const DETAILS: Example[] = [
   {
+    name: "enemy-kept-out",
+    about: "A guard a hidden Grav keeps out of the room where it sees Spider",
+    setup: quiet({ rogues: ["grav", "spider"] }),
+    steps: WARDED,
+    cell: "B2",
+  },
+  {
+    name: "room-warded",
+    about: "The mark on Grav's room while hidden: Grav's own card, which says why",
+    setup: quiet({ rogues: ["grav", "spider"] }),
+    steps: WARDED,
+    details: () => detailsKey.kept("B1", { rogue: "grav" }),
+  },
+  {
+    name: "rogue-owed",
+    about: "Grav with Transmutation's test still to come, in words",
+    setup: quiet({ rogues: ["grav", "spider"] }),
+    steps: TRANSMUTED,
+    rogue: "grav",
+  },
+  {
     name: "phase-next",
     about: "A phase of the round still to come: what it is, and what it will do as things stand",
     setup: quiet(),
@@ -3033,7 +3199,7 @@ const DETAILS: Example[] = [
     about: "The mark on a room pieces can't leave: the card that keeps them, and whom",
     setup: quiet({ rogues: ["lydia", "spider"] }),
     steps: LURED,
-    details: (state) => detailsKey.kept("B1", state.holds[0]?.card ?? -1),
+    details: (state) => detailsKey.kept("B1", { card: state.holds[0]?.card ?? -1 }),
   },
   {
     name: "card-keywords",
@@ -3216,6 +3382,14 @@ const GAME_MENU: Example[] = [
     online: IN_A_ROOM,
   },
   {
+    name: "players-four",
+    about: "Players and seats with four rogues, Whisper and Grav among them",
+    setup: quiet({ rogues: ["whisper", "grav", "falo", "lydia"] }),
+    steps: [],
+    screen: "players",
+    online: { seats: ["whisper", "grav"], players: [{ name: "Sarah", seats: ["falo"] }] },
+  },
+  {
     name: "settings",
     about: "Settings: the game speed",
     setup: quiet(),
@@ -3255,7 +3429,7 @@ const TITLE: Example[] = [
   },
   {
     name: "team",
-    about: "The team picker, with Spider and Lydia chosen",
+    about: "The team picker, with Spider and Whisper chosen",
     setup: quiet(),
     steps: [],
     screen: "team",

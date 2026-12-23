@@ -1,7 +1,9 @@
-/** Player cards: the four classes, the neutral cards, and Jailbreak's rewards. */
+/** Player cards: the five classes, the neutral cards, and Jailbreak's rewards. */
 import type { CardContext, Explanation, PlayerCardDef } from "../defs.ts";
 import {
   canMove,
+  dealDamage,
+  discardFromDeck,
   discardFromPlay,
   drawCards,
   gainGear,
@@ -11,10 +13,11 @@ import {
   loseGear,
   moveRogue,
   nearbyLockedCells,
+  raiseAlarm,
   removeLocks,
   setRoundTestBonus,
 } from "../engine/effects.ts";
-import { canBeMoved, discardEnemy, moveEnemyTo } from "../engine/enemies.ts";
+import { canBeMoved, damageEnemy, discardEnemy, moveEnemyTo } from "../engine/enemies.ts";
 import { holdRoom, keptBy } from "../engine/leaving.ts";
 import { type ChoiceAnswer, choose, chooseCards, type Gen } from "../engine/prompt.ts";
 import {
@@ -44,7 +47,7 @@ import {
   visibleSide,
 } from "../engine/state.ts";
 import { deckOf, discardOf, moveCard, shufflePile } from "../engine/zones.ts";
-import type { CellId, RogueState, Trigger, Uid } from "../types.ts";
+import type { CellId, RogueState, SkillTest, Trigger, Uid } from "../types.ts";
 import {
   aroundRogue,
   cantBeHidden,
@@ -700,7 +703,7 @@ const GRIFTER: PlayerCardDef[] = [
         if (!here) return;
         const near = neighbours(state, here);
         const enemies = state.enemies.filter(
-          (e) => near.includes(e.location) && canBeMoved(state, e),
+          (e) => near.includes(e.location) && canBeMoved(state, e, here),
         );
         if (enemies.length > 0) {
           const lured = yield* choose(rogue.id, "Move an enemy here?", [
@@ -786,6 +789,197 @@ function movableCells(ctx: CardContext): CellId[] {
     canMove(ctx.state, ctx.rogue, cell),
   );
 }
+
+// ── Mage ──────────────────────────────────────────────────────────────────────
+
+/** Whether a test was started by a Spell card: one played as a rogue's action, or as it falls due at the end of their turn. */
+function isSpellTest(ctx: CardContext, test: SkillTest | null): boolean {
+  if (test?.source?.kind !== "card") return false;
+  const def = defOf(ctx.state, test.source.card);
+  return def.category === "player" && def.subtype === "Spell";
+}
+
+/*
+ * A Spell works whatever the dice say: its rogue rolls for whether it costs
+ * them something. Its effect lands as they roll, never before, so the test
+ * carries it (`onCommit` in `runTest`), with what is at stake (`price`).
+ */
+const MAGE: PlayerCardDef[] = [
+  {
+    category: "player",
+    id: "knock",
+    name: "Knock",
+    type: "event",
+    subtype: "Spell",
+    cardClass: "mage",
+    cost: 2,
+    uses: null,
+    text: "Action. Pick two locks. Test 9 Dexterity or increase the Alarm by 1.",
+    action: {
+      canPlay: (ctx) => lockTargets(ctx.state, ctx.rogue).length > 0,
+      whyNot: (ctx) => noLockToPick(ctx.state, ctx.rogue, "Knock"),
+      *resolve(ctx) {
+        const { state, rogue } = ctx;
+        const cell = yield* chooseCell(ctx, lockTargets(state, rogue), "Pick two locks where?");
+        const { locks } = getLocation(state, cell);
+        const { success } = yield* skillTest(
+          state,
+          rogue,
+          {
+            stat: "dexterity",
+            target: 9,
+            label: "Knock",
+            cell,
+            price: {
+              effect: `${locks > 1 ? "two locks are" : "the last lock is"} picked at ${visibleSide(getLocation(state, cell)).name}`,
+              cost: "the Alarm rises by 1",
+            },
+          },
+          function* () {
+            removeLocks(state, rogue, cell, 2);
+          },
+        );
+        if (!success) yield* raiseAlarm(state, 1);
+      },
+    },
+  },
+  {
+    category: "player",
+    id: "blood-lance",
+    name: "Blood Lance",
+    type: "event",
+    subtype: "Spell",
+    cardClass: "mage",
+    cost: 2,
+    uses: null,
+    text: "Action. Deal 2 damage to an enemy at your location. Test 9 Might or take 1 damage.",
+    action: {
+      canPlay: (ctx) => attackTargets(ctx.state, ctx.rogue).length > 0,
+      whyNot: (ctx) => noEnemyToAttack(ctx.state, ctx.rogue, "Blood Lance", false, "damages"),
+      *resolve(ctx) {
+        const { state, rogue } = ctx;
+        const uid = yield* chooseEnemy(ctx, attackTargets(state, rogue), "Damage which enemy?");
+        const enemy = getEnemy(state, uid);
+        const { success } = yield* skillTest(
+          state,
+          rogue,
+          {
+            stat: "might",
+            target: 9,
+            label: "Blood Lance",
+            price: {
+              effect: `${enemyDef(enemy).name} takes 2 damage`,
+              cost: `${nameOf(rogue)} takes 1 damage`,
+            },
+          },
+          function* () {
+            yield* damageEnemy(state, rogue, enemy, 2);
+          },
+        );
+        if (!success) yield* dealDamage(state, rogue, 1, "other");
+      },
+    },
+  },
+  {
+    category: "player",
+    id: "invisibility",
+    name: "Invisibility",
+    type: "event",
+    subtype: "Spell",
+    cardClass: "mage",
+    cost: 1,
+    uses: null,
+    text: "Action. You become Hidden. Test 9 Will or discard 5 cards from your deck.",
+    action: {
+      canPlay: (ctx) => canHide(ctx.state, ctx.rogue),
+      whyNot: (ctx) => cantBeHidden(ctx.state, ctx.rogue),
+      *resolve({ state, rogue }) {
+        const { success } = yield* skillTest(
+          state,
+          rogue,
+          {
+            stat: "will",
+            target: 9,
+            label: "Invisibility",
+            price: {
+              effect: `${nameOf(rogue)} becomes hidden`,
+              cost: `${nameOf(rogue)} discards the top 5 cards of their deck`,
+            },
+          },
+          function* () {
+            hide(state, rogue);
+          },
+        );
+        if (!success) discardFromDeck(state, rogue, 5);
+      },
+    },
+  },
+  {
+    category: "player",
+    id: "transmutation",
+    name: "Transmutation",
+    type: "event",
+    subtype: "Spell",
+    cardClass: "mage",
+    cost: 1,
+    uses: null,
+    text: "Action. You gain 5 Gear. At the end of your turn, test 9 Agility or lose 5 Gear.",
+    action: {
+      *resolve({ state, rogue }) {
+        gainGear(state, rogue, 5);
+      },
+      endOfTurn: {
+        text: ({ rogue }) =>
+          `As this turn ends, ${nameOf(rogue)} tests 9 Agility. On a failure, they lose 5 gear, or what they have if it is less.`,
+        *resolve({ state, rogue }) {
+          const { success } = yield* skillTest(state, rogue, {
+            stat: "agility",
+            target: 9,
+            label: "Transmutation",
+            price: {
+              effect: null,
+              cost: `${nameOf(rogue)} loses 5 gear, or what they have if it is less`,
+            },
+          });
+          if (!success) loseGear(state, rogue, 5);
+        },
+      },
+    },
+  },
+  {
+    category: "player",
+    id: "arcane-focus",
+    name: "Arcane Focus",
+    type: "item",
+    subtype: "Charm",
+    cardClass: "mage",
+    cost: 3,
+    uses: 4,
+    text: "Spend a use: You get +2 on a test on a Spell card.",
+    abilities: [
+      {
+        id: "focus",
+        label: "+2 on a Spell's test",
+        timing: "beforeTest",
+        spendUse: true,
+        waitsFor: "your test on a Spell, before the roll",
+        canUse: (ctx, trigger) => isSpellTest(ctx, ownTest(ctx, trigger)),
+        whyNot: (ctx, trigger) =>
+          notOwnTest(
+            ctx,
+            trigger,
+            "Arcane Focus",
+            "on your own test on a Spell card, before the roll",
+            "Not a Spell's test",
+          ),
+        *resolve(ctx, trigger) {
+          const test = ownTest(ctx, trigger);
+          if (test) test.bonus += 2;
+        },
+      },
+    ],
+  },
+];
 
 // ── Neutral (grey) ────────────────────────────────────────────────────────────
 
@@ -1000,6 +1194,7 @@ export const PLAYER_CARDS: PlayerCardDef[] = [
   ...BRUTE,
   ...BURGLAR,
   ...GRIFTER,
+  ...MAGE,
   ...NEUTRAL,
   ...REWARDS,
 ];

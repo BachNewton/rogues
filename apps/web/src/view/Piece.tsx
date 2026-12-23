@@ -112,7 +112,7 @@ function RogueInRoom({ piece: p, onPiece, details }: PieceProps<RoguePiece>) {
       <Plate health={p.health} max={p.maxHealth} low={p.health <= LOW_HEALTH} />
       {p.actions && (
         <span className="r-piece-actions" data-motion={anchor.actions(p.rogue)}>
-          <ActionPips className="r-piece-action" left={p.actions.left} held={p.actions.held} />
+          <ActionPips className="r-piece-action" actions={p.actions} />
         </span>
       )}
       <InjuryMark injuries={p.injuries} />

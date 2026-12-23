@@ -35,6 +35,7 @@ import {
   getLocation,
   neighbours,
   playerDefOf,
+  rogueDef,
   visibleSide,
 } from "./state.ts";
 
@@ -73,6 +74,38 @@ export function moveActionCost(state: GameState, rogue: RogueState): number {
   return cost;
 }
 
+/** What every rogue has to spend on a turn. */
+const ACTIONS_A_TURN = 4;
+
+/** One kind of action: how many of them a turn gives the rogue, and how many are left. */
+export interface ActionCount {
+  each: number;
+  left: number;
+}
+
+/** A rogue's actions, by kind: those that pay for anything, and those that only playing an event can spend, null for a rogue who gets none. */
+export interface RogueActions {
+  any: ActionCount;
+  event: ActionCount | null;
+}
+
+/** What a turn gives this rogue to spend, and how much of it is left; none is, but on their turn. */
+export function rogueActions(rogue: RogueState): RogueActions {
+  const forEvents = rogueDef(rogue).eventActions ?? 0;
+  return {
+    any: { each: ACTIONS_A_TURN, left: rogue.actionsLeft },
+    event: forEvents > 0 ? { each: forEvents, left: rogue.eventActionsLeft } : null,
+  };
+}
+
+/** What a rogue's turn has left to spend: "2 actions left", with the ones only an event can spend told apart. */
+export function actionsLeftText({ actionsLeft, eventActionsLeft }: RogueState): string {
+  const count = (n: number) => `${n} action${n === 1 ? "" : "s"} left`;
+  if (eventActionsLeft === 0) return count(actionsLeft);
+  if (actionsLeft === 0) return `${count(eventActionsLeft)}, for an event`;
+  return `${count(actionsLeft)}, and ${eventActionsLeft} for an event`;
+}
+
 /** Every option the active rogue has right now. Always includes ending the turn, and holding it until they commit to it. */
 export function turnOptions(state: GameState, rogue: RogueState): Option[] {
   const player = rogue.id;
@@ -98,7 +131,13 @@ export function turnOptions(state: GameState, rogue: RogueState): Option[] {
       moveCost,
     );
   }
-  if (rogue.actionsLeft > 0) {
+  /** An event is paid for with an action only events can spend, for as long as the rogue has one. */
+  const playEventCard = (option: Omit<Option, "player" | "actionCost">) => {
+    if (rogue.eventActionsLeft > 0) {
+      options.push({ ...option, player, actionCost: 1, eventAction: true });
+    } else action(option);
+  };
+  if (rogue.actionsLeft > 0 || rogue.eventActionsLeft > 0) {
     for (const cell of lockTargets(state, rogue)) {
       action({
         id: `pickLock:${cell}`,
@@ -133,7 +172,7 @@ export function turnOptions(state: GameState, rogue: RogueState): Option[] {
       if (def.type === "item" || def.type === "ally") {
         action({ id: `play:${uid}`, kind: "play", label: `Play ${def.name}`, card: uid });
       } else if (def.action && canPlay(state, rogue, uid, null)) {
-        action({ id: `play:${uid}`, kind: "play", label: `Play ${def.name}`, card: uid });
+        playEventCard({ id: `play:${uid}`, kind: "play", label: `Play ${def.name}`, card: uid });
       }
     }
     for (const item of rogue.inPlay) {

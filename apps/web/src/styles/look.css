@@ -83,11 +83,13 @@
   --r-class-brute: #c4352c;
   --r-class-burglar: #23874a;
   --r-class-grifter: #d49b17;
+  --r-class-mage: #7339af;
   --r-class-neutral: #7c8592;
   --r-on-mastermind: #ffffff;
   --r-on-brute: #ffffff;
   --r-on-burglar: #ffffff;
   --r-on-grifter: #1b2330;
+  --r-on-mage: #ffffff;
   --r-on-neutral: #0b0e12;
 
   /* Each rogue's own colour: their token, their rings, a mark naming them. Cards keep the class colours. */
@@ -95,6 +97,8 @@
   --r-rogue-lydia: #ec7fae;
   --r-rogue-zara: #cad94e;
   --r-rogue-falo: #b48cff;
+  --r-rogue-whisper: #62bbf5;
+  --r-rogue-grav: #f49752;
   --r-on-rogue: #0b0e12;
   --r-rogue-rim: #e6eaf0;
 

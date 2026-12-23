@@ -37,6 +37,7 @@ const BREAKS: Record<string, string> = {
   Grasping: "Grasp-ing",
   Heightened: "Height-ened",
   Imperial: "Im-pe-ri-al",
+  Invisibility: "In-vis-i-bil-i-ty",
   Lockpicks: "Lock-picks",
   Masterstroke: "Master-stroke",
   Official: "Of-fi-cial",
@@ -45,6 +46,7 @@ const BREAKS: Record<string, string> = {
   Servitor: "Ser-vi-tor",
   Skillful: "Skill-ful",
   Sonoscope: "Sono-scope",
+  Transmutation: "Trans-mu-ta-tion",
 };
 
 /** A card's name with soft hyphens where its long words may break. */

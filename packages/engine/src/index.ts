@@ -18,10 +18,16 @@ export {
   onRevealText,
 } from "./content/registry.ts";
 export type * from "./defs.ts";
-export { SCRAP_GEAR } from "./engine/actions.ts";
+export {
+  type ActionCount,
+  actionsLeftText,
+  type RogueActions,
+  rogueActions,
+  SCRAP_GEAR,
+} from "./engine/actions.ts";
 export type { DebugChange } from "./engine/debug.ts";
 export { missionScore } from "./engine/objectives.ts";
-export type { GameSetup } from "./engine/setup.ts";
+export { type GameSetup, MAX_ROGUES } from "./engine/setup.ts";
 export { connections } from "./engine/state.ts";
 export { zoneOf } from "./engine/zones.ts";
 export { type Command, type CommandMark, Game, type Update } from "./game.ts";
@@ -78,6 +84,7 @@ export {
   enemyMove,
   enemySight,
   enemyVitals,
+  heldEnemies,
   type Keyword,
 } from "./sight.ts";
 export type * from "./types.ts";
@@ -87,9 +94,11 @@ export {
   cantMoveTo,
   enemyNote,
   listed,
+  priceNote,
   promptNote,
   type RogueNote,
   type RoomNote,
+  resultNote,
   rogueNotes,
   roomNotes,
   stepNote,

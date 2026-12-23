@@ -1,10 +1,13 @@
-/** What each rogue's frame says of them, and that their plate in the band says the same. */
-import type { RogueId } from "@rogues/engine";
+/** What each rogue's frame says of them, that their plate in the band says the same, and the pips of a turn. */
+import { type RogueId, rogueActions } from "@rogues/engine";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { type EXAMPLES, findExample, runExample } from "../dev/examples.ts";
 import { viewedRogue } from "../game/describe.ts";
+import { noneLeft, turnActions } from "../game/held.ts";
 import { bandData } from "./Band.tsx";
-import { type PartyMember, partyData } from "./Party.tsx";
+import { ActionPips, actionWords, type PartyMember, partyData } from "./Party.tsx";
 import { viewerOf } from "./scene.ts";
 
 function scene(component: keyof typeof EXAMPLES, name: string) {
@@ -104,5 +107,48 @@ describe("a rogue's plate in the band", () => {
     const spider = s.state.rogues.find((r) => r.id === "spider") ?? null;
     expect(bandData(s, spider).row).toBeNull();
     expect(bandData(s, spider).piles.deck.count).toBeGreaterThan(0);
+  });
+});
+
+/** The acting rogue of an example of the band, and their actions. */
+function acting(name: string) {
+  const { state, held } = scene("Band", name);
+  const rogue = state.rogues.find((r) => r.id === state.activeRogue);
+  if (!rogue) throw new Error("Nobody is acting");
+  return { rogue, actions: turnActions(rogue, held) };
+}
+
+/** The pips drawn, in order: "event" before one that only an event can spend. */
+const pips = (actions: ReturnType<typeof turnActions>) =>
+  [
+    ...renderToStaticMarkup(createElement(ActionPips, { className: "pip", actions })).matchAll(
+      /<span class="pip"( data-for="event")? data-on="(\w+)">/g,
+    ),
+  ].map(([, event, on]) => (event ? `event ${on}` : on));
+
+describe("a turn's pips", () => {
+  it("are one per action the engine gives, with Whisper's for an event last", () => {
+    const { rogue, actions } = acting("event-action");
+    const { any, event } = rogueActions(rogue);
+    expect(pips(actions)).toEqual([
+      ...Array(any.each).fill("true"),
+      ...Array(event?.each).fill("event true"),
+    ]);
+    expect(actionWords(actions)).toBe("4 of 4 actions left, and 1 for an event");
+  });
+
+  it("show the one for an event as held, then as spent, and the others untouched", () => {
+    const held = acting("event-action-held").actions;
+    expect(pips(held)).toEqual(["true", "true", "true", "true", "event held"]);
+    expect(actionWords(held)).toBe("4 of 4 actions left, and 1 for an event, 1 held");
+    const spent = acting("event-action-spent").actions;
+    expect(pips(spent)).toEqual(["true", "true", "true", "true", "event false"]);
+    expect(actionWords(spent)).toBe("4 of 4 actions left, and none for an event");
+  });
+
+  it("have none for an event for any other rogue, and are all out on nobody's turn", () => {
+    const { actions } = acting("owed");
+    expect(pips(actions)).toEqual(["true", "true", "true", "false"]);
+    expect(pips(noneLeft(actions))).toEqual(["false", "false", "false", "false"]);
   });
 });

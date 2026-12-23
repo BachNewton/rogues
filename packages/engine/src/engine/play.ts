@@ -67,7 +67,13 @@ export function* playEvent(
   const ctx = { state, rogue, uid };
   const source: EffectSource = { kind: "card", card: uid };
   if (def.fast) yield* resolvingEffect(state, source, def.fast.resolve(ctx, trigger));
-  else if (def.action) yield* resolvingEffect(state, source, def.action.resolve(ctx));
+  else if (def.action) {
+    yield* resolvingEffect(state, source, def.action.resolve(ctx));
+    if (def.action.endOfTurn && rogue.status === "active") {
+      rogue.owed.push(uid);
+      log(state, { type: "owed", rogue: rogue.id, card: uid });
+    }
+  }
 }
 
 /** Puts an item from hand into play. */

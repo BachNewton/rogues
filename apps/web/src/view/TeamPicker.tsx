@@ -3,7 +3,7 @@
  * which pressing adds to the team or takes out of it, and Start. Everything a
  * tile says comes from the engine's content. A pure view (`TeamPickerView`).
  */
-import { type CardClass, getRogueDef, type RogueId, type Stat } from "@rogues/engine";
+import { type CardClass, getRogueDef, MAX_ROGUES, type RogueId, type Stat } from "@rogues/engine";
 import { Glyph } from "./Glyph.tsx";
 import { Button, Panel } from "./kit.tsx";
 import { type RogueBadge, RogueToken } from "./RogueBadge.tsx";
@@ -58,6 +58,7 @@ export function TeamPickerView({
 }: TeamPickerProps) {
   const start = rogues.length;
   const canStart = team.length > 0;
+  const full = team.length >= MAX_ROGUES;
   return (
     <Panel
       className="r-team"
@@ -88,6 +89,7 @@ export function TeamPickerView({
             className="r-team-rogue"
             aria-pressed={picked}
             data-picked={picked}
+            aria-disabled={full && !picked}
             data-focused={focused === i}
             onClick={() => onToggle?.(r.badge.id)}
             onPointerEnter={() => onHover?.(i)}
@@ -96,18 +98,22 @@ export function TeamPickerView({
             <span className="r-team-check" aria-hidden="true">
               <Glyph name="success" />
             </span>
-            <RogueToken who={r.badge} size="pick" />
-            <span className="r-team-name">{r.badge.name}</span>
-            <span className="r-team-title">{r.title}</span>
-            <span className="r-team-classes">
-              {r.classes.map((c) => (
-                <span key={c} className="r-team-class" data-class={c}>
-                  {classLabel(c)}
+            <span className="r-team-head">
+              <RogueToken who={r.badge} size="pick" />
+              <span className="r-team-who">
+                <span className="r-team-name">{r.badge.name}</span>
+                <span className="r-team-title">{r.title}</span>
+              </span>
+              <span className="r-team-classes">
+                {r.classes.map((c) => (
+                  <span key={c} className="r-team-class" data-class={c}>
+                    {classLabel(c)}
+                  </span>
+                ))}
+                <span className="r-team-health" role="img" aria-label={`${r.health} health`}>
+                  <Glyph name="damage" />
+                  <span aria-hidden="true">{r.health}</span>
                 </span>
-              ))}
-              <span className="r-team-health" role="img" aria-label={`${r.health} health`}>
-                <Glyph name="damage" />
-                <span aria-hidden="true">{r.health}</span>
               </span>
             </span>
             <StatsView stats={r.stats} />

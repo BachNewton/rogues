@@ -249,9 +249,16 @@ function sharedCommands(a: Game, b: Game): number {
 export function showCommand(game: Game, from: number): void {
   const seats = link.seats(game.state);
   const { steps: played, lastResult } = playback(game, from);
-  const steps = played.flatMap(({ state, events }): Queued[] =>
-    stepIsFor(events, seats)
-      ? [{ state, step: stepShown(++stepsShown, events), lastResult: null, cut: false }]
+  const steps = played.flatMap((each): Queued[] =>
+    stepIsFor(each.events, seats)
+      ? [
+          {
+            state: each.state,
+            step: stepShown(++stepsShown, each),
+            lastResult: null,
+            cut: false,
+          },
+        ]
       : [],
   );
   const head = queue[0];
@@ -297,7 +304,7 @@ export const useGame = create<GameStore>((set, get) => {
     showGame(kept, null);
   };
   // Stands in until a room's game arrives; the title screen shows none of it.
-  const initial = new Game(freshSetup(allRogueDefs().map((r) => r.id)));
+  const initial = new Game(freshSetup([allRogueDefs()[0]?.id ?? ""]));
   const shown: Queued = { state: initial.snapshot(), step: null, lastResult: null, cut: true };
   queue = [shown];
   return {

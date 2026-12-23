@@ -2,7 +2,7 @@
  * What a thing on screen is, for its details card: the value of the
  * `data-details` attribute a view puts on it (`Details.tsx` reads it).
  */
-import type { CellId, RogueId, RoundPhase, Uid } from "@rogues/engine";
+import type { CellId, RogueId, RoomNote, RoundPhase, Uid } from "@rogues/engine";
 
 export const detailsKey = {
   /** A card in a zone: in hand, in play, on the stage, a boost, attached to a room. */
@@ -12,8 +12,9 @@ export const detailsKey = {
   rogue: (rogue: RogueId) => `rogue:${rogue}`,
   /** A token in a room: an enemy (its card) or a rogue (theirs). */
   piece: (cell: CellId, piece: string) => `piece:${cell}:${piece}`,
-  /** What keeps pieces in a room: the card that does. */
-  kept: (cell: CellId, card: Uid) => `kept:${cell}:${card}`,
+  /** What keeps pieces in a room, or out of it: the card that does, or the rogue. */
+  kept: (cell: CellId, by: RoomNote["by"]) =>
+    `kept:${cell}:${"card" in by ? `card:${by.card}` : `rogue:${by.rogue}`}`,
   /** A partner's pile or hand, which shows only its count. */
   pile: (rogue: RogueId, pile: "discard" | "deck" | "hand") => `pile:${rogue}:${pile}`,
   /** A phase of the round, in the strip. */

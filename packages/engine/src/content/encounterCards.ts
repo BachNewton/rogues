@@ -1,6 +1,13 @@
 /** Encounter cards: Jailbreak's enemies and dangers, and the set-aside warden. */
 import type { DangerDef, EnemyDef } from "../defs.ts";
-import { addLocks, dealDamage, discardFromPlay, loseGear, raiseAlarm } from "../engine/effects.ts";
+import {
+  addLocks,
+  dealDamage,
+  discardFromDeck,
+  discardFromPlay,
+  loseGear,
+  raiseAlarm,
+} from "../engine/effects.ts";
 import { choose } from "../engine/prompt.ts";
 import { skillTest } from "../engine/skillTest.ts";
 import {
@@ -11,7 +18,7 @@ import {
   nearest,
   roguesAt,
 } from "../engine/state.ts";
-import { deckOf, discardOf, inPlayOf, moveCard, topOf } from "../engine/zones.ts";
+import { inPlayOf, moveCard } from "../engine/zones.ts";
 
 const ENEMIES: EnemyDef[] = [
   {
@@ -154,13 +161,7 @@ const DANGERS: DangerDef[] = [
         target: 10,
         label: "Crack Under Pressure",
       });
-      if (!result.success) {
-        for (let i = 0; i < 3; i++) {
-          const uid = topOf(state, deckOf(rogue.id));
-          if (uid === undefined) break;
-          moveCard(state, uid, discardOf(rogue.id));
-        }
-      }
+      if (!result.success) discardFromDeck(state, rogue, 3);
       return "discard";
     },
   },

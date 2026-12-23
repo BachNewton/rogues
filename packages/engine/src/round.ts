@@ -4,10 +4,11 @@
  * `nextRogue` in `preview.ts`), the end of the player phase, and the threat phase with its own steps. Lives in the engine so
  * the client never works out the order of play.
  */
+import { keeperName } from "./content/explain.ts";
 import { getScenario } from "./content/registry.ts";
 import { planMove, visibleRogues } from "./engine/enemies.ts";
 import { activeRogues, dangerDefOf } from "./engine/state.ts";
-import { enemyMove, keeperName } from "./sight.ts";
+import { enemyMove } from "./sight.ts";
 import type { EnemyState, GameState, ThreatStep } from "./types.ts";
 import { listed } from "./why.ts";
 
@@ -165,13 +166,18 @@ function moveOutlook(state: GameState): StepOutlook {
   if (why("noRogue")) {
     return { count, short: "No one in reach", text: "No enemy sees a rogue to go to." };
   }
-  const keepers = plans.flatMap((p) => (p.kind === "stays" && p.why === "kept" ? [p.keeper] : []));
+  const keepers = plans.flatMap((p) =>
+    p.kind === "stays" && (p.why === "kept" || p.why === "keptOut") ? [p.keeper] : [],
+  );
   if (keepers.length > 0 && keepers.length === plans.length) {
     const names = [...new Set(keepers.map((k) => keeperName(state, k)))];
+    const hidden = keepers.filter((k) => k.by === "rogue").length;
+    const until =
+      hidden === 0 ? " until the round ends" : hidden === keepers.length ? " while hidden" : "";
     return {
       count,
       short: "None can move",
-      text: `${listed(names)} ${names.length === 1 ? "keeps" : "keep"} every enemy where it is until the round ends.`,
+      text: `${listed(names)} ${names.length === 1 ? "keeps" : "keep"} every enemy where it is${until}.`,
     };
   }
   return { count, short: "None can move", text: "No enemy can move, or has a rogue to go to." };
