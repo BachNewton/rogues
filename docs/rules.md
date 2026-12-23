@@ -79,7 +79,6 @@ settled one way or the other. In Jailbreak:
   beside the objectives.
 - Objectives count even when no rogue escapes: if every rogue dies, Value of Life
   and Value of Justice still give their XP, and so does what the Barracks gave.
-  ([Issue #19](https://github.com/BachNewton/rogues/issues/19))
 - Barlo is lost with the rogue he is with: when that rogue dies, nobody else can
   take him along. ([Issue #18](https://github.com/BachNewton/rogues/issues/18))
 
@@ -114,7 +113,6 @@ in seat order. That rogue either takes it or **holds** it:
 - **Doing anything takes the turn**: an action, a play or an ability that costs
   no action (Quick, Silent Boots, Barlo), or ending the turn. From then on it
   can't be held, and the rogue finishes it before anyone else acts.
-  ([Issue #15](https://github.com/BachNewton/rogues/issues/15))
 - **When a turn ends**, the next rogue after that one who hasn't taken theirs is
   offered the turn, rogues who held included. They may hold again: there is no
   limit.
@@ -154,11 +152,10 @@ locations as picking a lock: yours or an adjacent one.
   any means: a pick, or a card such as Smash in the Door.
 - **Sprained Ankle** raises the cost of the Move action only. Moves that use no
   action stay free (Quick, and the one Lydia's ability gives), and count as
-  having moved for its test. ([Issue #14](https://github.com/BachNewton/rogues/issues/14))
+  having moved for its test.
 - **Lydia's free move** can go anywhere she could move, at any time later in that
   turn, even with no actions left. Her next move uses it up, even one that costs
   nothing already (Quick), and she has at most one waiting.
-  ([Issue #13](https://github.com/BachNewton/rogues/issues/13))
 
 ## Card timing
 
@@ -214,7 +211,6 @@ first is still being built up to, and the rogue may back out of it.
   (First Aid), which cards of a pile (Cool Head), and the test waiting for its
   roll. It covers the basic actions (Attack, Pick a lock, Sneak), an item's
   ability, an Action card and a location's action alike, with a roll or without.
-  ([Issue #16](https://github.com/BachNewton/rogues/issues/16))
 - **Backing out goes all the way back**, from any of its questions: to the moment
   before the rogue chose the action, with everything it cost given back.
 - **What it costs is held, not spent**, until the rogue can no longer back out:
@@ -260,8 +256,8 @@ even with every lock gone:
   enemies are still there to attack in that round's threat phase. Other rogues
   there can leave. It can move any enemy, Unique ones included, and locks don't
   stop it; but not a Shadow Servitor that isn't moving yet (Alarm below 5), nor an
-  enemy another Lure keeps in its location. Moving an enemy is optional: Lure can be played with none
-  next door. ([Issue #12](https://github.com/BachNewton/rogues/issues/12))
+  enemy another Lure keeps in its location. Moving an enemy is optional: Lure
+  can be played with none next door.
 
 A piece that can't leave isn't moved by anything: not by its own Move, not by a
 card (Quick), not by the threat phase, and not by a location that calls enemies
