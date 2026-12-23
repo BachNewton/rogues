@@ -29,7 +29,6 @@ import type { DropZone, UiStore } from "../ui/store.ts";
 import { weighedOption } from "../ui/weighing.ts";
 import { detailsKey } from "../view/detailsKey.ts";
 import { RESTING_UI, type Scene, type ScenePlayer, type SceneUi } from "../view/scene.ts";
-import { PALETTES } from "./palettes.ts";
 
 /** One step of an example: the command it sends, worked out from the game as it stands. */
 export type Step = (game: Game) => Command;
@@ -3446,15 +3445,6 @@ const CONTEXT_MENU: Example[] = [
   },
 ];
 
-/** Each set of colours to choose between (`palettes.ts`), over the game's own components. */
-const COLOURS: Example[] = Object.entries(PALETTES).map(([name, { about }]) => ({
-  name,
-  about,
-  setup: quiet(),
-  steps: [],
-  screen: name,
-}));
-
 const DEBUG: Example[] = [{ name: "open", about: "The debug panel", setup: quiet(), steps: [] }];
 
 const ROOM_NOTICE: Example[] = [
@@ -3511,7 +3501,6 @@ export const EXAMPLES = {
   GameOver: GAME_OVER,
   GameMenu: GAME_MENU,
   Title: TITLE,
-  Colours: COLOURS,
   ContextMenu: CONTEXT_MENU,
   Debug: DEBUG,
   RoomNotice: ROOM_NOTICE,

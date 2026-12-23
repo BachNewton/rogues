@@ -11,7 +11,6 @@ import { pileAnswersHeld } from "../ui/menuModel.ts";
 import type { LoadedReport } from "../ui/store.ts";
 import { BandView, bandData } from "../view/Band.tsx";
 import { Studio } from "../view/Brand.tsx";
-import { CardFace } from "../view/Card.tsx";
 import { DebugPanelView } from "../view/DebugPanel.tsx";
 import { DetailsLayer, DetailsView, detailsData, detailsNote } from "../view/Details.tsx";
 import { detailsKey } from "../view/detailsKey.ts";
@@ -41,8 +40,7 @@ import {
 } from "../view/OnlineMenu.tsx";
 import { PilesView, PileViewerView, pilesData, pileViewerData } from "../view/Pile.tsx";
 import { ReportBannerView } from "../view/ReportBanner.tsx";
-import { RogueName, RogueToken } from "../view/RogueBadge.tsx";
-import { classLabel, RogueMenuView, rogueMenuData } from "../view/RogueMenu.tsx";
+import { RogueMenuView, rogueMenuData } from "../view/RogueMenu.tsx";
 import { Room, roomData } from "../view/Room.tsx";
 import { RoundView, roundData } from "../view/Round.tsx";
 import {
@@ -59,8 +57,7 @@ import {
 import { type Scene, viewerOf } from "../view/scene.ts";
 import { TeamPickerView, teamChoice } from "../view/TeamPicker.tsx";
 import { JoinPanelView, type TitleItemId, TitleScreenView } from "../view/TitleScreen.tsx";
-import { type ComponentName, type Example, runExample } from "./examples.ts";
-import { PALETTES } from "./palettes.ts";
+import type { ComponentName, Example } from "./examples.ts";
 
 export interface IsolatedComponent {
   /** What it is, for the index. */
@@ -302,69 +299,6 @@ function detailsFor(scene: Scene, example: Example): string {
   return example.details?.(scene.state) ?? detailsKey.rogue(subject(scene, example)?.id ?? "");
 }
 
-/** A card of each class, in the order the classes are listed. */
-const CLASS_CARDS = ["masterstroke", "chokehold", "finesse", "lure", "blood-lance", "shiv"];
-
-/** Every rogue's token, on the map and off it, and a card of every class, in one set of colours. */
-function Colours({ example }: { example: Example }) {
-  const all = allRogueDefs().map((r) => teamChoice(r.id));
-  // A room holds a game's rogues, four at most: two rooms, for all of them.
-  const rooms = [all.slice(0, 3), all.slice(3)].map((three) => {
-    const rogues = three.map((r) => r.badge.id);
-    const { scene } = runExample({
-      ...example,
-      setup: { ...example.setup, rogues },
-      steps: [
-        ...example.steps,
-        () => ({
-          type: "debug",
-          change: { op: "spawnEnemy", defId: "imperial-guard", cell: "B1" },
-        }),
-      ],
-    });
-    return roomData(scene, "B1");
-  });
-  return (
-    <div
-      className="r-isolate-colours"
-      style={PALETTES[example.screen ?? ""]?.tokens as React.CSSProperties}
-    >
-      <div>
-        {rooms.map((room, i) => (
-          <Room
-            // biome-ignore lint/suspicious/noArrayIndexKey: two rooms, always in this order
-            key={i}
-            room={room}
-            style={{ position: "relative", width: CELL_W, height: CELL_H }}
-          />
-        ))}
-      </div>
-      <div>
-        {all.map((r) => (
-          <span key={r.badge.id} className="r-isolate-rogue">
-            <RogueToken who={r.badge} size="pick" />
-            <RogueName who={r.badge} />
-            <span className="r-team-classes">
-              {r.classes.map((c) => (
-                <span key={c} className="r-team-class" data-class={c}>
-                  {classLabel(c)}
-                </span>
-              ))}
-            </span>
-          </span>
-        ))}
-      </div>
-      <div>
-        {CLASS_CARDS.map((defId) => (
-          <span key={defId} className="r-now-card">
-            <CardFace defId={defId} size="hand" />
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
   Room: {
     about: "A room on the map: name, locks, Defense, attachments, rogues and enemies",
@@ -532,12 +466,6 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
         />
       );
     },
-  },
-  Colours: {
-    about: "A set of class and rogue colours: every rogue's token and a card of every class",
-    viewport: { width: 1280, height: 860 },
-    problem: (_, example) => screenProblem(example, Object.keys(PALETTES)),
-    render: (_, example) => <Colours example={example} />,
   },
   ContextMenu: {
     about: "A room's menu or a card's: what it is, and what can be done with it now",
