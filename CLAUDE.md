@@ -22,7 +22,7 @@ engineer answers in `docs/` and the code:
 | The designer writes | The engineer answers in |
 |---|---|
 | `design/material/`: the game as designed (rules, cards, locations, rogues, print files) | `docs/rules.md` and `docs/content.md`, the game as the code implements it, and the code |
-| `design/feedback/iterations-N.md`: one playtest round's bugs and change requests | `docs/iterations-N.md`: each item's intent, cause, resolution and status |
+| `design/feedback/iterations-N.md`: one playtest round's bugs and change requests | the code, with `docs/` brought in line: what was built shows in the game |
 | `design/ideas/`: designs not ready to build (scenarios, rogues, mechanics) | nothing yet: read for what's coming |
 
 A question for the designer is a GitHub issue assigned to them (`obsidian-dice`),
@@ -36,8 +36,8 @@ likes (Markdown is easiest for agents and diffs). To change a rule or a card, ed
 request for the engineer to review.
 
 **Working with the engineer:** read `design/`. Change it only when the engineer
-has explicitly approved that change: without that, never edit it. Work through a
-feedback file in its paired `docs/iterations-N.md`. When `design/material/`
+has explicitly approved that change: without that, never edit it. Work through
+feedback with the playtest-feedback skill. When `design/material/`
 changes, bring `docs/` and the code in line. Don't build from `design/ideas/`, but
 tell the designer early when an idea would be hard to build.
 
@@ -102,7 +102,7 @@ calls for it:
   in a folder, have its file read.
 - **How to do a particular job is a skill** in `.claude/skills/`, loaded when
   the job comes up: a still of a component or of the game, a film of a clip, a
-  bug report to read.
+  bug report to read, a round of feedback to work through.
 
 A new rule about some code goes in that folder's file, and a new procedure in a
 skill. Add to this file only what a session needs whatever it is working on.
