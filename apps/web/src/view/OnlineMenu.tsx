@@ -69,10 +69,13 @@ export interface JoinListData {
  */
 export function JoinListView({
   list,
+  heldAt,
   onJoin,
   onDelete,
 }: {
   list: JoinListData;
+  /** Shows the first game part-way through a long press, from 0 to 1: for an example. */
+  heldAt?: number | undefined;
   onJoin?: (code: string) => void;
   onDelete?: (room: RoomSummary) => void;
 }) {
@@ -82,7 +85,7 @@ export function JoinListView({
       {error && <span className="r-menu-empty r-report-warning">{error}</span>}
       {rooms === null && !error && <span className="r-menu-empty">Loading games…</span>}
       {rooms?.length === 0 && <span className="r-menu-empty">No games to join right now.</span>}
-      {rooms?.map((room) => (
+      {rooms?.map((room, i) => (
         <MenuItem
           key={room.code}
           className="r-online-room"
@@ -90,6 +93,7 @@ export function JoinListView({
           detail={room.stamp !== stamp && <span className="r-online-outdated">Outdated</span>}
           onPress={() => onJoin?.(room.code)}
           onLongPress={() => onDelete?.(room)}
+          heldAt={i === 0 ? heldAt : undefined}
         >
           <span>
             <span className="r-online-code">{room.code}</span> {team(room.rogues)}

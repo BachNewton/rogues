@@ -39,8 +39,8 @@ questions here. The engineer works through the file in the matching
 `docs/iterations-N.md`, recording for each item what you meant, why the game did
 what it did, and what was done about it.
 
-The engineer's questions for you are in the **Open questions** at the end of
-[docs/rules.md](../docs/rules.md) and in the current `docs/iterations-N.md`.
+The engineer's questions for you are GitHub issues in `BachNewton/rogues`, assigned
+to you with the `question` label; the docs link each one beside the rule it's about.
 
 ### ideas/
 

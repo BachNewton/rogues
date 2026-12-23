@@ -1133,6 +1133,14 @@ const PROPOSALS: Example[] = [
     pointing: onCard("spider", "skillful"),
   },
   {
+    name: "propose-boost-one",
+    about:
+      "Pointing at the Good Luck Charm while the roll waits: a single point, with its +1 on it",
+    setup: quiet(),
+    steps: BOOSTS_LIT,
+    pointing: onCard("spider", "good-luck-charm"),
+  },
+  {
     name: "propose-boost-extra",
     about: "Pointing at Finesse while the roll waits: a better chance, and one more lock",
     setup: quiet(),
@@ -1182,6 +1190,22 @@ const PROPOSALS: Example[] = [
     online: WATCHING,
     attention: (state) => {
       const card = state.rogues[0]?.hand.find((u) => state.cards[u]?.defId === "chokehold") ?? 0;
+      return {
+        spider: {
+          player: "a",
+          on: { target: { kind: "card", card }, how: "point", option: `play:${card}` },
+        },
+      };
+    },
+  },
+  {
+    name: "propose-partner-boost",
+    about: "A partner points at Skillful in their hand while the roll waits: what it adds, unnamed",
+    setup: quiet(),
+    steps: BOOSTS_LIT,
+    online: WATCHING,
+    attention: (state) => {
+      const card = state.rogues[0]?.hand.find((u) => state.cards[u]?.defId === "skillful") ?? 0;
       return {
         spider: {
           player: "a",
@@ -1600,6 +1624,36 @@ const NOW: Example[] = [
       debug({ op: "setGear", rogue: "spider", value: 10 }),
       play("spider", "good-luck-charm"),
       choose("spider", "pickLock:B1"),
+      play("spider", "skillful"),
+    ],
+  },
+  {
+    name: "test-plus-ones",
+    about:
+      "Falo attacks with +1 Might and three charms: four single points, each with its +1 on it",
+    setup: quiet({ rogues: ["falo", "spider"] }),
+    steps: [
+      ...give("falo", "good-luck-charm", "good-luck-charm", "good-luck-charm"),
+      debug({ op: "setGear", rogue: "falo", value: 10 }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      play("falo", "good-luck-charm"),
+      play("falo", "good-luck-charm"),
+      play("falo", "good-luck-charm"),
+      (game) => pendingOption(game, "falo", "attack", (o) => o.kind === "attack"),
+      ...[1, 2, 3].map(
+        (): Step => (game) => pendingOption(game, "falo", "a charm", (o) => o.kind === "ability"),
+      ),
+    ],
+  },
+  {
+    name: "test-covered",
+    about: "Skillful twice: what Spider brings reaches the mark already, at 97%",
+    setup: quiet(),
+    steps: [
+      ...give("spider", "skillful", "skillful"),
+      debug({ op: "setGear", rogue: "spider", value: 10 }),
+      choose("spider", "pickLock:B1"),
+      play("spider", "skillful"),
       play("spider", "skillful"),
     ],
   },
@@ -3187,6 +3241,13 @@ const TITLE: Example[] = [
     setup: quiet(),
     steps: [],
     screen: "outdated",
+  },
+  {
+    name: "join-held",
+    about: "The first game being held down, more than half-way to asking whether to delete it",
+    setup: quiet(),
+    steps: [],
+    screen: "held",
   },
   {
     name: "delete",

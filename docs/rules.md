@@ -43,16 +43,22 @@ Each rogue has:
   of the cards in their hand, once. They choose the cards, draw that many from
   their deck, and only then shuffle the cards they gave up into it, so a card
   given up can't be its own replacement. A rogue whose hand suits them keeps
-  it.
+  it. Every rogue's hand is settled at the same time, in any order.
 - **Hands are hidden:** a rogue's hand is seen only by the players who hold that
   rogue. Cards in play are face up for everyone.
+- **There is no limit** to how many cards a hand can hold.
+- **Decks and discard piles:** a player may look through the cards left in their
+  own deck at any time, but not at the order they will be drawn in. Nobody may
+  look through another rogue's deck or the encounter deck. Every discard pile, the
+  encounter discard pile included, is open to everyone.
 - Each rogue starts with 5 **gear**, the resource spent to play cards (a card's
   cost is the number in its top-right corner).
 - The scenario provides objectives, a map, alarm thresholds and an encounter deck.
 
 ## Objectives
 
-Each objective is worth XP. During the scenario it is **open** while it can
+Each objective is worth XP. A scenario's objectives are public from its start:
+every player can read all of them, and what each is worth, at any time. During the scenario it is **open** while it can
 still be achieved, **done** once it is secured, and **lost** once it can't be
 achieved any more. When the last rogue dies or escapes, each one still open is
 settled one way or the other. In Jailbreak:
@@ -66,7 +72,9 @@ settled one way or the other. In Jailbreak:
 | **Value of Justice** | when Varick is defeated | when the scenario ends and he wasn't |
 
 - **Human** enemies are those with the Human trait: Imperial Guards, Imperial
-  Officials and Varick.
+  Officials and Varick. So defeating Varick achieves Value of Justice and loses
+  Value of Life, unless he is spared: an enemy spared with Chokehold is defeated
+  but not killed.
 - XP a location gives (the Barracks) is secured when it is gained, and counts
   beside the objectives.
 - Objectives count even when no rogue escapes: if every rogue dies, Value of Life
@@ -87,8 +95,9 @@ settled one way or the other. In Jailbreak:
 3. **End of the player phase** — once every rogue has taken their turn, effects
    that say "at the end of the player phase" resolve, such as Grasping Shadows
    attached to a location.
-4. **Threat phase** — enemies move and attack, the Alarm rises by 1, and each rogue
-   still in the scenario (not dead or escaped) draws an encounter card.
+4. **Threat phase** — all enemies move, then all enemies attack, the Alarm rises
+   by 1, and each rogue still in the scenario (not dead or escaped) draws an
+   encounter card.
 
 Anything that scales with the number of rogues ("+2 health per player", locks
 written "2P") uses the number of rogues the scenario started with, not the number
@@ -141,6 +150,8 @@ Location cards can also grant actions ("As an action, …").
 A card that picks or removes locks, without saying where, reaches the same
 locations as picking a lock: yours or an adjacent one.
 
+- **Lydia's ability** needs her to remove the lock herself, on her own turn, by
+  any means: a pick, or a card such as Smash in the Door.
 - **Sprained Ankle** raises the cost of the Move action only. Moves that use no
   action stay free (Quick, and the one Lydia's ability gives), and count as
   having moved for its test. ([Issue #14](https://github.com/BachNewton/rogues/issues/14))
@@ -154,12 +165,24 @@ locations as picking a lock: yours or an adjacent one.
 - **Action** events are played as one of your four actions.
 - **Fast** events cost no action. Each says when it can be played ("Play when you
   attempt to pick a lock", "Play when a Rogue draws an encounter card", …).
+- **Quick**, which doesn't say, and **Barlo** can be used any time during your own
+  turn. **Silent Boots** can once you have moved in it, by any move, one that cost
+  no action (Quick) included.
+- **Responding:** when something can be responded to (a roll made, damage coming,
+  an encounter card drawn), every rogue may respond, in any order. It stays open
+  until each has passed since the last card was played, or until a card settles
+  it: once Dodge prevents the damage or Not Today cancels the encounter card,
+  nobody is asked again about it.
 - **Ranged** attacks can be made against enemies at connected locations as well as
   your own.
 - **Items** stay in play. A number in an item's bottom-right corner is its
   **uses** (also called charges); spending the last one uses it up. An item that
   **exhausts** can't be used again until the next Refresh.
-- **Good Luck Charm** is used before the roll, on your own test, like Skillful.
+- **Skillful, Finesse, Brute Force and Good Luck Charm** are used before the roll,
+  on your own test.
+- **Masterstroke** helps from when it's played until the next Refresh: the rest of
+  that rogue's turn, the turns after it, and the threat phase's tests (encounter
+  cards).
 
 ## Skill tests
 
@@ -167,10 +190,15 @@ locations as picking a lock: yours or an adjacent one.
   meets or exceeds the target value.
 - The testing rogue rolls when they're ready: before the roll they may add any
   boosts they have (Skillful, Finesse, Brute Force, Good Luck Charm, Falo's
-  ability), one after another, then roll.
+  ability), one after another, then roll. The moment before the roll is theirs:
+  once they roll, nobody can respond to that test before the roll any more.
+- **Falo's ability** applies to his own skill tests only, once per test.
 - **Rolling is the commitment**, for a test the rogue chose: until the roll they
   may back out of it (see [Backing out](#backing-out)).
 - Double 1s is an automatic failure; double 6s is an automatic success.
+- **All According to Plan** goes by the total alone: "fails by 2 or less" is a total
+  within 2 of the target, or one that reaches it and failed on double 1s. It can be
+  played on double 1s, though they still fail whatever it adds.
 - Some effects care about the margin ("if you fail by 3 or more").
 
 ## Backing out
@@ -203,17 +231,21 @@ first is still being built up to, and the rogue may back out of it.
 
 **Sneak** is the action: the roll to become hidden. **Hidden** is the state a
 success leaves you in. A card that says "Sneak" makes that same roll, against
-the same Awareness; one that says you become Hidden asks for no roll.
+the same Awareness; one that says you become Hidden (They Went That Way) asks for
+no such roll, and hides you exactly as a successful Sneak does.
 
 - A hidden rogue is ignored by enemies.
 - You stop being hidden at the start of the next round, or after you move or
   attack. An attack that does not reveal you when it succeeds (Hand Crossbow)
   still does when it fails.
 - Where you can't be hidden (Empty Hall), nothing hides you: you can't Sneak, by
-  the action or by a card, and coming in hidden ends it.
+  the action or by a card, and coming in hidden ends it. They Went That Way can't
+  pick a Unique enemy from there, since the success it tests for can't happen.
 - **Unseen** is wider: you are Unseen when you are hidden, or when no enemy is at
   your location or a connected one. A card that works "only when Unseen" can't be
   played or used otherwise.
+- **Zara's ability** applies to every attack she makes while hidden: the Attack
+  action, weapons and attack cards.
 
 ## Leaving a location
 
@@ -221,10 +253,14 @@ Locks keep rogues in and out, not enemies. Two things keep a piece where it is
 even with every lock gone:
 
 - **Varick's pin:** a rogue at his location who isn't hidden can't move away, or
-  pick locks.
-- **Lure:** the rogue who played it, and every enemy at the location, can't leave
-  it until the round ends, so the enemies are still there to attack in that
-  round's threat phase. Moving an enemy is optional: Lure can be played with none
+  pick locks. Other ways of removing locks still work there: Smash in the Door can
+  remove them, from his location itself too.
+- **Lure:** the rogue who played it, and every enemy at the location, one that
+  arrives later in the round included, can't leave it until the round ends, so the
+  enemies are still there to attack in that round's threat phase. Other rogues
+  there can leave. It can move any enemy, Unique ones included, and locks don't
+  stop it; but not a Shadow Servitor that isn't moving yet (Alarm below 5), nor an
+  enemy another Lure keeps in its location. Moving an enemy is optional: Lure can be played with none
   next door. ([Issue #12](https://github.com/BachNewton/rogues/issues/12))
 
 A piece that can't leave isn't moved by anything: not by its own Move, not by a
@@ -241,6 +277,7 @@ Enemy cards show **Defense** (attack target), **Awareness** (Sneak target),
   move from an adjacent location into a visible rogue's location, but no further.
 - Enemies move one location at a time, to a connected location, and ignore locks.
 - In the threat phase, enemies attack every non-hidden rogue at their location.
+- **Imperial Official** raises the Alarm once for each rogue it attacks.
 - No engagement and no attacks of opportunity.
 - An enemy is defeated when it has taken damage equal to its health.
 - A scenario can **set enemies aside**: they start out of play, outside the
@@ -248,6 +285,7 @@ Enemy cards show **Defense** (attack target), **Awareness** (Sneak target),
   them in. When a set-aside enemy leaves play, defeated or discarded, it is removed
   from the game. It never goes to the encounter discard pile, so it can't return
   through the encounter deck.
+- When the encounter deck runs out, its discard pile is shuffled into a new deck.
 
 Keywords:
 
@@ -277,6 +315,20 @@ Keywords:
   face down in the grid's Hallway cells. A face-down passage has Defense 8 and no
   locks.
 
+In Jailbreak:
+
+- **Holding Cells**' once-per-game limit counts attempts, not successes.
+- **Barlo's Cell** can be attempted until it succeeds. During Jailbreak, Barlo
+  just follows the rogue; his card's ability is only a reward for later.
+- **Front Office:** the Alarm 9-or-lower condition also applies to moving Varick
+  there if he's already in play.
+- **Barracks:** "no guards here" means no Imperial Guards. Its search takes two of
+  the encounter deck's three guards and shuffles the deck after, and never takes a
+  Patrol Route's set-aside guard.
+  ([Issue #17](https://github.com/BachNewton/rogues/issues/17))
+- **Patrol Route:** Jailbreak sets aside an Imperial Guard for each one, so a
+  reveal always brings one, and never searches or shuffles the encounter deck.
+
 ## Damage, fatigue and the end of the game
 
 - When your deck runs out you don't reshuffle. Each attempt to draw from an empty
@@ -290,141 +342,11 @@ The Alarm starts at 0 and rises by 1 each threat phase, plus whatever cards add.
 Scenarios set thresholds, each with an event. A threshold's event happens once,
 the first time the Alarm reaches or passes it, even when one rise jumps over it.
 
+Jailbreak's **Alarm 10** puts Varick into play in the Front Office, even while it's
+still face down, and doesn't reveal it: only a rogue entering reveals a location.
+It does nothing if he is already in play, wherever he is, or has been defeated.
+
 ## Out of scope for the first playable
 
 - Jailbreak's Alarm 20 event (Codex B): its content isn't written yet.
 - Campaign progression: spending XP and gold on upgrades between scenarios.
-
-
-## Open questions
-
-How the engine currently reads rules the cards leave open. Each needs the
-designer's confirmation.
-
-**Timing**
-
-- **Opening hands** are settled by every player at the same time, in any
-  order, each without waiting for the others. Should they go one after
-  another in seat order instead?
-- **Turn order** is the players' choice, by holding (see
-  [Holding a turn](#holding-a-turn)): our reading of your "Hold Turn button". The
-  turn is offered in seat order, the order the rogues were picked in; anything a
-  rogue does with it takes it; the last rogue left can't hold; and a rogue may
-  hold any number of times. Is that the rule you want?
-- **Quick** ("Fast. Move to an adjacent location") can be played any time during
-  your own turn.
-- **Barlo** can be used any time during your own turn.
-- **Silent Boots** can be used any time during your own turn once you have moved
-  in it. Any move counts, one that cost no action (Quick) included.
-- **Skillful, Finesse and Brute Force** are played before the roll, on your own
-  test.
-- **Reaction windows:** every rogue may respond, in any order, and the window
-  stays open until each has passed since the last card was played, or until a
-  card settles it: once Dodge prevents the damage or Not Today cancels the
-  encounter card, nobody is asked again about it.
-- **Before the roll**, the moment belongs to the testing rogue: once they roll,
-  other rogues can no longer respond to that test before the roll, even if they
-  hadn't passed. (No card in Jailbreak lets another rogue respond before someone
-  else's roll yet.)
-- **All According to Plan on double 1s:** "fails by 2 or less" goes by the total
-  alone. Double 1s fail whatever the total, so when boosts bring it to within 2
-  of the target, or to the target and past it, the card can be played, though it
-  changes nothing. Should it be playable when the total meets the target?
-
-**Cards**
-
-- **All According to Plan's type** is Event — Trick, as printed. Your message on
-  playing it only when failing by 2 or less wrote "Event - Scheme". Is it to
-  become a Scheme?
-- **Masterstroke's text** is ours: "Action. Rogues get +2 to all of their skill
-  tests this round."
-- **Masterstroke's +2** lasts until the next Refresh, so it also covers the
-  threat phase's tests (encounter cards), not only the player turns.
-- **Masterstroke** helps from when it's played, so it's weaker in the hands of
-  the rogue who acts last in the round: it covers the rest of their turn and the
-  threat phase, but no other rogue's turn.
-- **"The new round structure"** (issue #2, on Masterstroke): the engine plays the
-  round as above (Refresh, player turns, end of the player phase, threat
-  phase). Which change does it mean, and is there one the engine is
-  missing?
-- **Hand Crossbow** keeps its 4 uses.
-- **Unseen** decides both ways for Plans within Plans: a hidden rogue can play it
-  with an enemy in the room, and a rogue who isn't can't with one next door.
-- **"Become Hidden"** (They Went That Way) needs no test, and hides you exactly as
-  a successful Sneak does: from every enemy, until the next round starts or you
-  move or attack.
-- **Which enemies Lure can move:** any, Unique ones included, and locks don't stop
-  it. Not a Shadow Servitor that isn't moving yet (Alarm below 5), nor an enemy
-  another Lure keeps in its location.
-- **Whom Lure keeps:** the rogue who played it, and every enemy at the location,
-  one that arrives later in the round included. Other rogues there can leave.
-- **Lure's type** is ours, Event — Scheme.
-- **They Went That Way** can't pick a Unique enemy from Empty Hall, where the
-  success it tests for, becoming Hidden, can't happen.
-
-**Rogue abilities**
-
-- **Lydia's ability** needs her to remove the lock herself, on her own turn, by
-  any means: a pick, or a card such as Smash in the Door.
-- **Zara's ability** applies to every attack she makes while hidden: the Attack
-  action, weapons and attack cards.
-- **Falo's ability** applies to his own skill tests only, not other rogues', and
-  can be used once per test.
-
-**Enemies**
-
-- In the threat phase, **all enemies move first, then all attack**.
-- **Imperial Official** raises the Alarm once for each rogue it attacks.
-- A **set-aside enemy** that leaves play is removed from the game rather than
-  discarded (see Enemies), so a defeated Varick can't come back as an encounter,
-  and a Patrol Route's guard never joins the encounter deck.
-- **Varick's pin** stops picking locks, not other ways of removing them. Smash in
-  the Door can remove locks at Varick's location, including from his
-  location itself.
-
-**Locations and the encounter deck**
-
-- When the **encounter deck** runs out, its discard pile is shuffled into a new deck.
-- **Holding Cells**' once-per-game limit counts attempts, not successes.
-- **Barlo's Cell** can be attempted until it succeeds. During Jailbreak, Barlo
-  just follows the rogue; his card's ability is only a reward for later.
-- **Front Office:** the Alarm 9-or-lower condition also applies to moving Varick
-  there if he's already in play.
-- **Barracks:** "no guards here" means no Imperial Guards.
-- **Patrol Route's text** is ours: "On Reveal: Put an Imperial Guard into play at
-  this location." Jailbreak sets aside an Imperial Guard for each Patrol Route, so
-  a reveal always brings one, and never searches or shuffles the encounter deck.
-- **A Patrol Route's guard** is removed from the game when it is defeated or
-  discarded, like any set-aside enemy, rather than going to the encounter discard
-  pile and from there into the encounter deck.
-- **Barracks' search** ("search the encounter deck and discard pile for two")
-  takes two of the encounter deck's three guards and shuffles the deck after, and
-  never takes a Patrol Route's set-aside guard. ([Issue #17](https://github.com/BachNewton/rogues/issues/17))
-
-**Objectives**
-
-- **A scenario's objectives are public** from its start: every player can read
-  all of them, and what each is worth, at any time. May a scenario have an
-  objective that stays hidden until something in play reveals it?
-- **Varick is human**, so defeating him achieves Value of Justice and loses
-  Value of Life, unless he is spared: an enemy spared with Chokehold is
-  defeated but not killed, which achieves the one and keeps the other. Is that
-  what you want?
-
-**Decks and discard piles**
-
-- **Your own deck:** a player may look through the cards left in their own deck
-  at any time, but not at the order they will be drawn in. Nobody may look
-  through another rogue's deck or the encounter deck.
-- **Discard piles** are open to everyone: any player may look through any
-  rogue's discard pile, and the encounter discard pile.
-
-**Alarm thresholds**
-
-- **Alarm 10** does nothing if Varick is already in play: he isn't moved back to
-  the Front Office.
-- **Alarm 10** doesn't bring Varick back once he has been defeated.
-- **Alarm 10** puts Varick in the Front Office even while it's still face down,
-  and doesn't reveal it: only a rogue entering reveals a location.
-- **Alarm 10**'s whole effect is putting Varick into play. Alarm 20 has no effect
-  yet.

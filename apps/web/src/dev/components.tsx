@@ -158,13 +158,20 @@ const GAME_MENU_SCREENS = ["menu", "players", "settings", "credits", "report"];
 /** The title screen's cases: which of its views each shows, with which games, and what is being deleted. The studio's lockup is shown alone. */
 const TITLE_SCREENS: Record<
   string,
-  { view: "menu" | "team" | "join"; rooms?: RoomSummary[]; deleting?: RoomSummary; notice?: string }
+  {
+    view: "menu" | "team" | "join";
+    rooms?: RoomSummary[];
+    deleting?: RoomSummary;
+    heldAt?: number;
+    notice?: string;
+  }
 > = {
   menu: { view: "menu" },
   deleted: { view: "menu", notice: "The game K7QM was deleted." },
   team: { view: "team" },
   join: { view: "join" },
   outdated: { view: "join", rooms: [...ROOMS, ...OUTDATED] },
+  held: { view: "join", heldAt: 0.6 },
   delete: { view: "join", deleting: ROOMS[0] as RoomSummary },
 };
 const NOTICES = ["offline", "builds", "everything", "outdated"];
@@ -453,7 +460,7 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
           games={
             <>
               <JoinPanelView note={joinListNote(list)} actions={<JoinListActions />}>
-                <JoinListView list={list} />
+                <JoinListView list={list} heldAt={screen.heldAt} />
               </JoinPanelView>
               {screen.deleting && (
                 <div className="r-system-layer">

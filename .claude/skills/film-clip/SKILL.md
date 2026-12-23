@@ -66,7 +66,8 @@ export default clip({
     about to happen, do it, then `hold` long enough to read the caption and see
     the result: about 2.5 seconds for a line, 4 or more when there is something
     to find on screen.
-  - `d.click(target)`, `d.hover(target)`, `d.drag(from, to)`, `d.key("o")`:
+  - `d.click(target)`, `d.press(target, ms)` (held down that long),
+    `d.hover(target)`, `d.drag(from, to)`, `d.key("o")`:
     what a player does. The pointer glides there and shows each press. Each
     takes `{ after: ms }`, how long to watch before the next step.
   - `d.away()` moves the pointer off whatever it is on, so a details card

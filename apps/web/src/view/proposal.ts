@@ -11,6 +11,7 @@ import {
   type Option,
   type OptionPreview,
   type SkillTest,
+  type TestStatus,
   type TestTerm,
   zoneOf,
 } from "@rogues/engine";
@@ -67,20 +68,49 @@ function outcomeOf(preview: OptionPreview): Outcome | null {
   return first && same ? first : null;
 }
 
+/**
+ * What an option adds to a roll, by name: "Skillful", or "Falo's ability", also
+ * while that asks which card to discard. A card in a partner's hand has no name.
+ */
+function addedBy(
+  scene: Scene,
+  option: Option,
+  who: RogueBadge | null,
+  now: TestStatus,
+  chosen: TestStatus,
+): string {
+  const boosts = (status: TestStatus) => status.terms.filter((t) => t.kind === "boost");
+  const gained = boosts(chosen)[boosts(now).length];
+  if (gained && gained.card === undefined) return gained.label;
+  if (hiddenCard(scene, option, who) !== null) return "a card in hand";
+  if (gained) return gained.label;
+  const defId = option.card === undefined ? undefined : scene.state.cards[option.card]?.defId;
+  return defId ? getCardDef(defId).name : option.label;
+}
+
 /** A roll that waits, with what these would add to it: one boost, or each answer to what it asks first. */
-function boosted(now: TestNumbersData, tests: readonly TestPreview[]): TestNumbersData {
+function boosted(
+  now: TestNumbersData,
+  tests: readonly TestPreview[],
+  name: (now: TestStatus, chosen: TestStatus) => string,
+): TestNumbersData {
   const [first] = tests;
   if (!first?.now) return now;
   const was = percent(first.now.chance);
   const then = range(tests.map((t) => t.chosen.chance));
   const more = Math.min(...tests.map((t) => t.chosen.modifier - (t.now?.modifier ?? 0)));
   const instead = tests.map((t) => extras(t.gains)).find(Boolean);
-  const chance = then === was ? `Still ${was} with this` : `${was} now, ${then} with this`;
+  const added = name(first.now, first.chosen);
+  const chance = then === was ? `Still ${was} with ${added}` : `${was} now, ${then} with ${added}`;
   return withWeighed(now, more, instead ? `${chance}, ${instead}` : chance);
 }
 
 /** A roll already made, with what this would make of it; null when it would change nothing. */
-function rescued(now: TestNumbersData, { now: was, chosen }: Outcome): TestNumbersData | null {
+function rescued(
+  now: TestNumbersData,
+  { now: was, chosen }: Outcome,
+  name: (now: TestStatus, chosen: TestStatus) => string,
+): TestNumbersData | null {
   const { result } = chosen.status;
   const less = chosen.damage !== was.damage;
   const more = chosen.status.total - was.status.total;
@@ -88,7 +118,7 @@ function rescued(now: TestNumbersData, { now: was, chosen }: Outcome): TestNumbe
     return null;
   const damage = less ? `: ${chosen.damage} damage, not ${was.damage}` : "";
   const words = result.success
-    ? "Would succeed with this"
+    ? `Would succeed with ${name(was.status, chosen.status)}`
     : result.margin < 0
       ? `Would still be ${-result.margin} short${damage}`
       : `Would still fail${damage}`;
@@ -117,13 +147,14 @@ function stageOf(
 function rollsOf(
   previews: readonly { label: string | null; test: TestPreview }[],
   veil: (terms: TestTerm[]) => TestTerm[],
+  name: (now: TestStatus, chosen: TestStatus) => string,
 ): { labels: string[]; numbers: TestNumbersData }[] {
   const rolls = new Map<string, { labels: string[]; numbers: TestNumbersData }>();
   for (const { label, test } of previews) {
     const { chosen, now } = test;
     const standing = now ?? chosen;
     const plain = rollNumbers(test.test.id, { ...standing, terms: veil(standing.terms) });
-    const numbers = boosted(plain, [test]);
+    const numbers = boosted(plain, [test], name);
     const key = `${numbers.target} ${numbers.sum} ${numbers.words}`;
     const same = rolls.get(key);
     if (same) same.labels.push(...(label === null ? [] : [label]));
@@ -140,12 +171,13 @@ export function withProposal(scene: Scene, now: NowData): NowData {
   const { option, who } = on;
   const spoken = who ? null : (oddsOf(preview)?.label ?? null);
   const tests = testsOf(preview);
+  const name = (was: TestStatus, chosen: TestStatus) => addedBy(scene, option, who, was, chosen);
 
   // The roll on screen stays, with what this would make of it on its bar.
   if (now.test && now.showing !== "result") {
-    if (tests?.every((t) => t.now)) return { ...now, test: boosted(now.test, tests), spoken };
+    if (tests?.every((t) => t.now)) return { ...now, test: boosted(now.test, tests, name), spoken };
     const outcome = outcomeOf(preview);
-    const test = outcome && rescued(now.test, outcome);
+    const test = outcome && rescued(now.test, outcome, name);
     if (test) return { ...now, test, spoken };
   }
 
@@ -159,7 +191,7 @@ export function withProposal(scene: Scene, now: NowData): NowData {
   // A choice asked after a roll, whose answers change it.
   const outcome = outcomeOf(preview);
   if (outcome) {
-    const numbers = rescued(rollNumbers(outcome.test.id, outcome.now.status), outcome);
+    const numbers = rescued(rollNumbers(outcome.test.id, outcome.now.status), outcome, name);
     if (!numbers) return now;
     const roll = { head: `Need ${numbers.target}`, numbers };
     const kicker = [lead, hidden === null ? option.label : "A card in hand"];
@@ -172,6 +204,7 @@ export function withProposal(scene: Scene, now: NowData): NowData {
   const rolls = rollsOf(
     tests.map((test, i) => ({ label: labels[i] ?? null, test })),
     veil,
+    name,
   );
   const alone = rolls.length === 1 ? rolls[0] : null;
   const proposal = {

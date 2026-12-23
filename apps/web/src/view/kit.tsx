@@ -13,6 +13,8 @@
  *   a status line at its left.
  * - `MenuItem`: a row of a list: its words at the left, at the right what it
  *   costs, who holds it or its key.
+ * - `HoldBar`: behind a button's words while it is held down for its long press
+ *   (`hold.ts`), filling as the hold goes on. A `MenuItem` with one has its own.
  * - `DetailsCard`: more about a thing in the game, its card shown large, with
  *   a line under it for what is true of it now. `placeDetails` puts it beside
  *   the thing; nothing else places one.
@@ -35,6 +37,7 @@ import {
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
 import type { Area } from "./geometry.ts";
+import { HOLD_STYLE, useHold } from "./hold.ts";
 
 // ── Button ───────────────────────────────────────────────────────────────────
 
@@ -254,11 +257,28 @@ export interface MenuItemProps {
   /** Where its part of the UI places or shapes it. */
   className?: string;
   onPress?: (() => void) | undefined;
-  /** Held down for a moment, instead of pressed; it works on a disabled row too. */
+  /** Held down for a moment, instead of pressed (`hold.ts`); it works on a disabled row too. */
   onLongPress?: (() => void) | undefined;
+  /** Shows its long press part-way and standing still, from 0 to 1: for an example. */
+  heldAt?: number | undefined;
   onPointerEnter?: PointerEventHandler<HTMLButtonElement> | undefined;
   onPointerLeave?: PointerEventHandler<HTMLButtonElement> | undefined;
   onFocus?: FocusEventHandler<HTMLButtonElement> | undefined;
+}
+
+/**
+ * The bar behind what is being held down: the button it is in goes over it
+ * (`r-holdable`). `at` has it stand still part-way.
+ */
+export function HoldBar({ filling, at }: { filling: boolean; at?: number | undefined }) {
+  return (
+    <span
+      className="r-hold"
+      aria-hidden="true"
+      data-filling={filling}
+      style={at === undefined ? HOLD_STYLE : { clipPath: `inset(0 ${(1 - at) * 100}% 0 0)` }}
+    />
+  );
 }
 
 export function MenuItem({
@@ -273,47 +293,36 @@ export function MenuItem({
   className,
   onPress,
   onLongPress,
+  heldAt,
   onPointerEnter,
   onPointerLeave,
   onFocus,
 }: MenuItemProps) {
   const toggle = checked !== undefined;
-  const hold = useRef<number | undefined>(undefined);
-  /** The press now ending was a long one: letting go of it is no press. */
-  const held = useRef(false);
-  const letGo = () => window.clearTimeout(hold.current);
+  const press = () => {
+    if (!disabled) onPress?.();
+  };
+  const hold = useHold(press, onLongPress);
+  const classes = ["r-option", onLongPress && "r-holdable", className];
   return (
     <button
       type="button"
-      className={className ? `r-option ${className}` : "r-option"}
+      className={classes.filter(Boolean).join(" ")}
       // A toggle is a switch, on or off.
       {...(toggle ? { role: "switch", "aria-checked": checked } : {})}
       aria-label={label}
       data-focused={focused}
       data-selected={selected}
       aria-disabled={disabled}
-      onPointerDown={(e) => {
-        held.current = false;
-        if (!onLongPress || e.button !== 0) return;
-        letGo();
-        hold.current = window.setTimeout(() => {
-          held.current = true;
-          onLongPress();
-        }, 800);
-      }}
-      onPointerUp={letGo}
+      {...(onLongPress ? { ...hold.pointer, ...hold.keys } : { onClick: press })}
       onPointerLeave={(e) => {
-        letGo();
+        if (onLongPress) hold.pointer.onPointerLeave();
         onPointerLeave?.(e);
-      }}
-      onPointerCancel={letGo}
-      onClick={() => {
-        if (!disabled && !held.current) onPress?.();
-        held.current = false;
       }}
       onPointerEnter={onPointerEnter}
       onFocus={onFocus}
     >
+      {onLongPress && <HoldBar filling={hold.filling} at={heldAt} />}
       <span className="r-option-main">
         {toggle && (
           <span className="r-option-check" data-on={checked}>

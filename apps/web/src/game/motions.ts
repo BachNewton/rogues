@@ -54,11 +54,10 @@ export const anchor = {
   /** its sum, and in it what only the dice decide (their values, the total), */
   rollSum: "roll:sum",
   rollFigure: "roll:figure",
-  /** its bar: what fills it, the dice's stretch of that, and how far they could take it, */
+  /** its bar: what fills it, and the dice's stretch of that, */
   rollBar: "roll:bar",
   rollFill: "roll:fill",
   rollDice: "roll:dice",
-  rollReach: "roll:reach",
   /** its outcome, */
   outcome: "roll:outcome",
   /** and what is said of it: how it came out, what it did, why it matters, how to answer it. */

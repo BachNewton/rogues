@@ -114,6 +114,8 @@ export interface Director {
   /** Lets the viewer read or watch, for this many milliseconds of the game's time. */
   hold(ms: number): Promise<void>;
   click(target: Target, wait?: Wait): Promise<void>;
+  /** Presses a thing and keeps it down for this many milliseconds of the game's time, then lets go. */
+  press(target: Target, ms: number, wait?: Wait): Promise<void>;
   /** Rests the pointer on a thing, as a player does to see its details card. */
   hover(target: Target, wait?: Wait): Promise<void>;
   drag(from: Target, to: Target, wait?: Wait): Promise<void>;
@@ -289,6 +291,15 @@ export async function direct(stage: Stage, { glide }: { glide: boolean }): Promi
       await page.mouse.up();
       await wait(after);
       await note(`click ${name(target)}`);
+    },
+    async press(target, ms, { after = 600 } = {}) {
+      await reach(target);
+      track.acts.push(now());
+      await page.mouse.down();
+      await wait(ms);
+      await page.mouse.up();
+      await wait(after);
+      await note(`press ${name(target)} for ${ms} ms`);
     },
     async hover(target, { after = 500 } = {}) {
       await reach(target);

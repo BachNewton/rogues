@@ -233,6 +233,27 @@
   background: var(--r-focus);
   color: var(--r-on-focus);
 }
+/*
+ * What a long press works on: a bar fills its background as it is held, behind
+ * its words, in the time the hold takes from when it shows (`view/hold.ts`).
+ * Let go, it goes back quickly.
+ */
+.r-holdable {
+  position: relative;
+  isolation: isolate;
+}
+.r-hold {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path calc(120 * var(--r-ms)) ease-out;
+}
+.r-hold[data-filling="true"] {
+  clip-path: inset(0);
+  transition: clip-path var(--r-hold-fill) linear;
+}
 /* A notice in a list, such as the list of games' "Loading games…". */
 .r-menu-empty {
   padding: 10px 12px;

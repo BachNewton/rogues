@@ -23,8 +23,8 @@
 /*
  * The "now" box: what is happening now, and why. It has one place and one size
  * whatever it shows, and is never empty, so nothing in it moves as it changes:
- * what this is across its top, on one line; the stage under that at the left,
- * with everything else beside it; the actions at its bottom right. It is the
+ * what this is across its top, on one line; a roll under that, when there is
+ * one; then the stage at the left, with everything else beside it; the actions at its bottom right. It is the
  * loudest thing on screen: a light edge, like the step that is lit in the
  * strip.
  */
@@ -248,62 +248,65 @@
   animation: r-row-in calc(300 * var(--r-ms)) ease-out backwards;
 }
 
+/* A roll, across the box under what this is: its bar, what it comes to in words, and its sum. */
+.r-now-roll,
+.r-proposed {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+/* The sum has room for its dice from the start, so nothing under it moves as they land. */
+:is(.r-now-roll, .r-proposed) > .r-now-summary {
+  min-height: 24px;
+}
 /*
  * A roll's bar: a scale of its total, filled from the left. What the rogue
  * brings, then what the dice gave, each stretch as long as what it adds, with
- * its number on it; how far the dice could take it, faintly; and the mark at
- * what it needs, across the bar, with its number above.
+ * its number on it; and the mark at what it needs, across the bar, with its
+ * number above.
  */
 .r-roll {
+  --track: 18px;
+  --over: 15px;
   position: relative;
   flex: none;
-  padding-top: 15px;
+  padding: var(--over) 0 3px;
 }
 .r-roll-track {
   position: relative;
   display: block;
-  height: 16px;
+  height: var(--track);
   overflow: hidden;
   border-radius: 4px;
 }
-.r-roll-reach,
 .r-roll-ghost {
   position: absolute;
   top: 0;
   bottom: 0;
   box-sizing: border-box;
 }
-.r-roll-reach {
-  transition:
-    left calc(150 * var(--r-ms)) ease-out,
-    width calc(150 * var(--r-ms)) ease-out;
-}
-.r-roll[data-rolled="true"] .r-roll-reach {
-  opacity: 0;
-}
 .r-roll-fill {
   position: absolute;
   inset: 0 auto 0 0;
   display: flex;
 }
-.r-roll-part,
-.r-roll-ghost {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  font-size: 10.5px;
+.r-roll-part {
+  position: relative;
+  flex: none;
+}
+.r-roll-label {
+  position: absolute;
+  top: 50%;
+  translate: -50% -50%;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1;
-}
-.r-roll-part {
-  flex: 1 1 0;
-  min-width: 0;
 }
 .r-roll-mark {
   position: absolute;
   top: 0;
-  bottom: -3px;
+  height: calc(var(--over) + var(--track) + 3px);
   width: 20px;
   margin-left: -10px;
   text-align: center;
@@ -324,16 +327,34 @@
   font-size: 12px;
   line-height: 1.35;
 }
-/* What is being weighed: each roll with its bar, where the rest would be. */
+/* With a partner's side of the table over it, the words and the sum share a line, and the stage is a card at its smallest. */
+.r-now-table ~ .r-now-roll {
+  flex-flow: row wrap;
+  justify-content: space-between;
+}
+.r-now-table ~ .r-now-roll > .r-roll {
+  width: 100%;
+}
+.r-now-table ~ .r-now-roll ~ .r-now-main {
+  --r-stage-w: var(--r-card-min);
+}
+/* What is being weighed: each roll with its bar, where a roll's own would be. */
 .r-now-proposal {
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.r-proposed {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
+/* Several, one under the other, each with its words and its sum on one line, so more of them show at once. */
+.r-now-scroll .r-proposed {
+  flex-flow: row wrap;
+  justify-content: space-between;
+}
+.r-now-scroll .r-proposed > .r-now-summary {
+  min-height: 0;
+}
+.r-now-scroll :is(.r-proposed-head, .r-roll) {
+  width: 100%;
 }
 .r-proposed-head {
   font-family: var(--r-font-heading);
