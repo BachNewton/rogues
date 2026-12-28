@@ -29,5 +29,7 @@
 @import "./base/system.css";
 @import "./base/online.css";
 @import "./base/title.css";
+@import "./base/lobby.css";
+@import "./base/book.css";
 @import "./base/rogue-menu.css";
 @import "./base/responsive.css";

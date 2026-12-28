@@ -69,7 +69,7 @@ export interface Example {
   /** Starts at the opening hands, for the steps to settle. Unset, every rogue has kept theirs and the first turn has begun. */
   opening?: boolean;
   /**
-   * For a view around the game (the game menu, the title screen, a notice):
+   * For a view around the game (the game menu, the title screen, the lobby, a notice):
    * which of its screens or cases to show. Its component says what each is.
    */
   screen?: string;
@@ -3512,7 +3512,7 @@ const GAME_MENU: Example[] = [
 const TITLE: Example[] = [
   {
     name: "menu",
-    about: "The brand and its two choices",
+    about: "The brand and its choices",
     setup: quiet(),
     steps: [],
     screen: "menu",
@@ -3525,46 +3525,134 @@ const TITLE: Example[] = [
     screen: "studio",
   },
   {
-    name: "team",
-    about: "The team picker, with Spider and Whisper chosen",
+    name: "first",
+    about: "A first visit: no name yet",
     setup: quiet(),
     steps: [],
-    screen: "team",
+    screen: "first",
   },
   {
-    name: "join",
-    about: "The list of games to join",
+    name: "name",
+    about: "Asked for a name, after pressing New campaign without one",
     setup: quiet(),
     steps: [],
-    screen: "join",
-  },
-  {
-    name: "join-outdated",
-    about: "The list with games to join and two out-of-date ones, one with Tom still in it",
-    setup: quiet(),
-    steps: [],
-    screen: "outdated",
-  },
-  {
-    name: "join-held",
-    about: "The first game being held down, more than half-way to asking whether to delete it",
-    setup: quiet(),
-    steps: [],
-    screen: "held",
+    screen: "name",
   },
   {
     name: "delete",
-    about: "Asking before deleting a game, with Alex and Sarah in it",
+    about: "Asking before deleting a campaign",
     setup: quiet(),
     steps: [],
     screen: "delete",
   },
   {
     name: "deleted",
-    about: "Back on the title screen after the game was deleted",
+    about: "Back on the title screen after a campaign was deleted",
     setup: quiet(),
     steps: [],
     screen: "deleted",
+  },
+  {
+    name: "join",
+    about:
+      "The campaigns to join: those someone is in, one of them on an older version, then this player's own",
+    setup: quiet(),
+    steps: [],
+    screen: "join",
+  },
+  {
+    name: "join-many",
+    about: "Thirty campaigns: the list scrolls in its place",
+    setup: quiet(),
+    steps: [],
+    screen: "join-many",
+  },
+  {
+    name: "join-held",
+    about: "The first campaign held down, more than half-way to asking whether to delete it",
+    setup: quiet(),
+    steps: [],
+    screen: "join-held",
+  },
+  {
+    name: "join-none",
+    about: "Nobody is in a campaign",
+    setup: quiet(),
+    steps: [],
+    screen: "join-none",
+  },
+];
+
+const LOBBY: Example[] = [
+  {
+    name: "book",
+    about: "A new campaign: the storybook open at the first scenario",
+    setup: quiet(),
+    steps: [],
+    screen: "book",
+  },
+  {
+    name: "turning",
+    about: "The page part-way through turning to the next",
+    setup: quiet(),
+    steps: [],
+    screen: "turning",
+  },
+  {
+    name: "page-to-come",
+    about: "A page with no scenario yet, which can't be chosen",
+    setup: quiet(),
+    steps: [],
+    screen: "page-to-come",
+  },
+  {
+    name: "book-played",
+    about: "Back from Jailbreak: its page says who played it and what they managed",
+    setup: quiet(),
+    steps: [],
+    screen: "book-played",
+  },
+  {
+    name: "pool",
+    about: "A scenario chosen: the book closed in its corner, and every rogue in the pool",
+    setup: quiet(),
+    steps: [],
+    screen: "pool",
+  },
+  {
+    name: "dragging",
+    about: "Whisper dragged over the player's own area",
+    setup: quiet(),
+    steps: [],
+    screen: "dragging",
+  },
+  {
+    name: "lifted",
+    about: "Whisper picked up with a click, and the area they can go to lit",
+    setup: quiet(),
+    steps: [],
+    screen: "lifted",
+  },
+  {
+    name: "putting-back",
+    about: "Lydia picked up from the player's own area, and their place in the pool lit",
+    setup: quiet(),
+    steps: [],
+    screen: "putting-back",
+  },
+  {
+    name: "full",
+    about: "Four rogues taken, three of them Sarah's: the pool dims",
+    setup: quiet(),
+    steps: [],
+    screen: "full",
+  },
+  {
+    name: "crowd",
+    about: "Eight players, most of them holding no rogue",
+    setup: quiet(),
+    steps: [],
+    screen: "crowd",
   },
 ];
 
@@ -3661,10 +3749,17 @@ const ROOM_NOTICE: Example[] = [
   },
   {
     name: "outdated",
-    about: "A game started on an older version, opened by its address",
+    about: "A scenario begun on an older version, with nobody else playing it",
     setup: quiet(),
     steps: [],
     screen: "outdated",
+  },
+  {
+    name: "outdated-playing",
+    about: "A scenario begun on an older version, which others are still playing",
+    setup: quiet(),
+    steps: [],
+    screen: "outdated-playing",
   },
 ];
 
@@ -3691,6 +3786,7 @@ export const EXAMPLES = {
   GameOver: GAME_OVER,
   GameMenu: GAME_MENU,
   Title: TITLE,
+  Lobby: LOBBY,
   ContextMenu: CONTEXT_MENU,
   Debug: DEBUG,
   RoomNotice: ROOM_NOTICE,

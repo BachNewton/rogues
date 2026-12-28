@@ -127,13 +127,13 @@
 .r-isolate-subject > .r-sidepanel {
   height: 696px;
 }
-/* The title screen is the whole window, as in the game. */
-.r-isolate-frame[data-component="Title"] {
+/* The title screen and the lobby are the whole window, as in the game. */
+.r-isolate-frame:is([data-component="Title"], [data-component="Lobby"]) {
   position: absolute;
   inset: 0;
   padding: 0;
 }
-.r-isolate-frame[data-component="Title"] > .r-isolate-subject {
+.r-isolate-frame:is([data-component="Title"], [data-component="Lobby"]) > .r-isolate-subject {
   position: static;
 }
 /* The studio's lockup, large. */

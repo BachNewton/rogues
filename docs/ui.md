@@ -154,7 +154,7 @@ nothing moves when something appears, goes or changes.
 | The hand-over's label (while the rogue on screen changes) | Centred across the top of the band | The same |
 | Game menu | Centre, over everything | Centre, over everything |
 | Room notice (only when something failed) | Top centre, under the strip | The same |
-| Title screen (no game on screen) | Centre, alone | Centre, alone |
+| Title screen, or a campaign's lobby (no game on screen) | The whole window, alone | The same |
 
 **The map's free area** is what the HUD leaves clear: under the strip, left of
 the "now" column and above the band (865 × 452px in a 1280 × 720 window, 1476
@@ -1564,18 +1564,19 @@ One place decides that a hand-over is happening, from whom and to whom
 it looks can change without touching the rest: a panel the player dismisses
 ("Spider's turn is over", "Lydia's turn") would replace that view alone.
 
-**A rogue's card.** Hovering a rogue's frame, their plate, their token on the map
-or on their side of the table, or their ability in play shows their card
+**A rogue's card.** Hovering a rogue's frame, their plate, their token on the
+map or on their side of the table, or their ability in play shows their card
 (`RogueCardView` in `view/Details.tsx`). Their token, name and title and their
 classes; what their frame's marks say, in words: health, gear, where their turn
 stands ("Acting: 3 of 4 actions left", "Held their turn: still to act this
-round", "Turn done"), everyone who plays them, that they're hidden, that their next move is free,
-what keeps them in their room, and a test they have still to make and what failing it costs; then
-their four stats, their ability, what each injury in play does, their items in
-play with the uses left on each and whether it's exhausted, and Barlo when he's with them. Each stat is its icon (a dumbbell
-for Might, a key for Dexterity, chevrons for Agility, a flame for Will) over its
-name and a pip per point, so a rogue's strengths read at a glance without
-reading numbers; the team picker's tiles show them the same way.
+round", "Turn done"), everyone who plays them, that they're hidden, that their
+next move is free, what keeps them in their room, and a test they have still to
+make and what failing it costs; then their four stats, their ability, what each
+injury in play does, their items in play with the uses left on each and whether
+it's exhausted, and Barlo when he's with them. Each stat is its icon (a
+dumbbell for Might, a key for Dexterity, chevrons for Agility, a flame for
+Will) over its name and a pip per point, so a rogue's strengths read at a
+glance without reading numbers.
 
 **An enemy's card.** Hovering an enemy's token shows its card, and under it what
 follows from the game as it stands (`EnemyFactsView` in `view/Details.tsx`):
@@ -1611,85 +1612,113 @@ opened by a click, it starts with none focused. Its actions:
 With no room in its address, the page opens on the title screen. It is the
 brand's own screen, not a menu: a poster, on the card back's lattice fading
 into the dark, inside a fine gold frame. At the left, in one column, are the
-wordmark, large, a short gold rule, the game's line and the two choices; up and
+wordmark, large, a short gold rule, the game's line and the choices; up and
 down move between them and confirm picks one. At the right is the mark, as tall
-as half the window and lit from behind. The mark appears once.
+as half the window and lit from behind. The list of campaigns opens in the mark's
+place, and nothing else moves.
 
 Along the foot is who made the game: the studio's lockup in the left corner,
 lined up with the column above it, and the people in the right, each role in
 small capitals over the name, with a thin rule between them. The names are the
 people in `apps/web/src/credits.ts`.
 
-With the team picker or the list of games open, that panel is what the screen is
-for, so the brand is centred and small above it: the mark over the wordmark,
-without the rule or the line. The foot stays as it is.
+The game is played as a **campaign**: the same players going from one scenario
+to the next, over as many sessions as it takes. Nobody hosts one. Every player
+goes back to it on their own, and lands where the others are.
 
-- **New game** opens the **team picker**, to choose the game's rogues. Start
-  makes the game and goes to it, where its maker chooses their seats as anyone
-  who joins does. A game is
-  always in a room: one player holding every rogue is how it's played alone,
-  and a friend who joins takes the rogues they'll play.
-- **Join a game** lists the games to join, each on two lines: its room code and
-  rogues, then its round, when it was last played, who is in it and which
-  rogues nobody plays ("Alex as Spider · Lydia open", "Sarah spectating", "Tom
-  choosing a seat", "Nobody in it"). Games someone is in come first. The list
-  scrolls inside the panel. **Refresh**, at its bottom right, empties the list
-  while it reloads, then shows at its left the time it was updated, so a press
-  always visibly does something.
-  Picking a game goes to it. **Back** returns to the two choices.
+- **New campaign** makes one and goes to [its lobby](#the-lobby).
+- **Join a campaign** lists the campaigns someone is in now, whoever they are,
+  then the ones this device has held a rogue in that nobody is in, each last
+  played first. It is how a player joins a friend, and how they go back to a
+  campaign another day. Each row says what they look it up by: who plays in it
+  ("Sarah and you", "Only you", "Alex and Tom") and when it was last played
+  ("Playing now", "Today", "Saturday", "14 Dec"); then the scenario and how far
+  into it they are ("Jailbreak · Round 4", "In the lobby", "Finished", "Not
+  started"), with its rogues' tokens. **Refresh** loads the list again.
 
-  A game made on another version of the rules engine can't be played (see
-  [tech-stack.md](tech-stack.md#online-play)): it stays in its place, faded,
-  with an **Outdated** badge at its right, and a press does nothing.
+  A scenario begun on another version of the rules engine says "Has to start
+  over", and can still be opened (see [its notice](#game-menu)). While someone
+  plays it on that version it says "On another version", and for a player who
+  hasn't played in it, it is faded and can't be pressed.
 
-  A **long press** on any game (see [Long presses](#long-presses)), with the
-  pointer or with Enter or Space, asks to delete it, in a dialog
-  over the list that says who is in it and that it can't be undone. **Delete**
-  removes it for good, for everyone; Close, Esc or a click outside leaves it.
-  Anyone may delete any game. The list then loads again, and says at its top if
-  the game couldn't be deleted.
+  A **long press** on a campaign of the player's own (see
+  [Long presses](#long-presses)) asks to delete it, in a dialog that says whose
+  it is, who is in it now and that it can't be undone. **Delete** removes it
+  for good, for everyone; Close, Esc or a click outside leaves it.
 
-**The team picker** (`view/TeamPicker.tsx`) is a panel under the brand, with
-**Back** in its header and **Start**, its main button, at its bottom right. A game has one to four
-rogues, any of the six, each at most once, so the picker has a tile per rogue, three
-to a row (two in a window under about 900px wide), and pressing a tile
-adds that rogue to the team or takes them out. The mark stands beside the name on
-this screen, which leaves the tiles the height to show all six in a window 720px
-tall. With four chosen the other tiles dim, and pressing one says that the team
-is full. Each tile shows what there is to
-choose by, all from the engine's content: the rogue's token, name and title,
-their two classes in their class colours, their health (a heart and the
-number), their four stats as on their menu, and their ability. A rogue in the
-team has a ring in the focus colour on the selected background and a filled
-tick in the tile's corner; one out of it has an empty ring there. Start is
-disabled until at least one rogue is chosen.
+The list scrolls in its place, fading out where there is more. Esc or Backspace
+puts it away. Picking a campaign goes to it.
 
-The order rogues are chosen in is their seat order, but the picker shows no
-order: the players choose the order they act in as they play, by holding. The picker opens
-on the last team started on this device (`ui/team.ts`), so starting the same
-team again is one press; on a device that has never started a game, nothing is
-chosen. Restarting a game from the debug menu keeps its rogues and their seats.
+**The player's name** is in the top right corner, here and in the lobby
+(`view/Profile.tsx`). A click opens their profile under it, which for now is
+the name they go by, kept on the device. Until they give one it says "Add your
+name", in a ring of the focus colour. Pressing one of the choices without a
+name opens the profile first, and **Continue** goes on to what was pressed. A
+player who arrives by an invite isn't stopped to give one, and is "Someone"
+until they do.
 
-- **Keyboard and mouse:** click a tile, Start or Back. The arrow keys move a
-  cursor: left and right step through the rogues, up and down go between their
-  rows, down from the last goes to Start and up comes back to the rogue it left; Enter presses whatever the cursor is on, and
-  Backspace or Esc goes back to the title's choices.
-- **Touch:** tap a tile, Start or Back.
-- **Gamepad:** the d-pad or left stick moves the cursor as the arrow keys do; A
-  presses, B goes back.
-
-Going to a game puts its room code in the address, so a reload returns to it
+Going to a campaign puts its room code in the address, so a reload returns to it
 and the address is the invite; the browser's Back returns to the title screen.
-Nothing else remembers which game a browser was in, so there is no Resume: a
-game is found again by its address or in the list. An address whose room
-doesn't exist opens the title screen, which says so ("There is no game K7QM"),
-and when a game is deleted, everyone in it lands there too ("The game K7QM was
-deleted"). An address whose game is out of date shows
-[its notice](#game-menu) in place of the game.
-A player who arrives in a room without seats there (having just made it, from the
-list, or by the address) starts on **Players and seats**, and closing it is how
-they go into the game. Playing alone is four presses from here with a team
-kept from last time: New game, Start, Hold all, Close.
+An address whose room doesn't exist opens the title screen, which says so
+("There is no campaign K7QM"), and when a campaign is deleted, everyone in it
+lands there too ("The campaign K7QM was deleted").
+
+A player back in a campaign holds the rogues they last held there, but for any
+someone else has taken since. One who arrives in the middle of a scenario with
+none starts on **Players and seats**, and closing it is how they go into the
+game.
+
+## The lobby
+
+Between scenarios, everyone in a campaign is in its lobby (`view/Lobby.tsx`),
+and sees the same table: whatever one player does there, all of them see.
+Anyone may turn the book, choose the scenario and press Start. The lobby is laid
+out on a table of 1280 × 720, scaled as one to fit the window. Along its top are
+**Leave**, the room's code with **Copy invite link**, and the player's name.
+
+**The storybook** (`view/Storybook.tsx`) chooses the scenario. It lies open
+across the table, a scenario to each pair of pages: its picture on the left,
+and its name, its story and its objectives on the right. The arrows at the
+book's sides turn the page, as a leaf that goes over from one side to the
+other; the left and right keys do too. **Choose**, on the page and Enter, picks
+the scenario it's open at. The book then closes into the lower left corner,
+with the scenario's name on its cover, and the rogues take its place; a click
+on it opens it again.
+
+- **What is still to come shows as a placeholder**: a dashed box with stripes
+  that says "Placeholder" and what goes there, so that nobody takes it for the
+  real thing. Jailbreak has its picture and no story yet. The last pages keep the
+  next scenario's place, and can't be chosen. The pages are in
+  `apps/web/src/ui/storybook.ts`: a picture or a story is added there, and a
+  picture's credit in `credits.ts`.
+- **A scenario the campaign has finished** says so on its page: a tick or a
+  cross at each objective, who played it and when ("Played by Kyle and Sarah,
+  14 December"), and **Play again** in place of Choose. Played more than once,
+  it shows the last time.
+
+**The rogues** are cards, handled as cards are anywhere in the game. The six
+are in a row along the top, the **pool**, each a full card with all there is to
+choose by: their name and title, token, two classes, health, four stats and
+ability, all from the engine's content. A card is flat and dark, and its edge
+is half in the colour of each class (`view/RogueCard.tsx`). Under the pool is a
+row of **areas**, one for each player, the player's own first and named "You".
+
+- **Taking a rogue** is dragging their card down from the pool to the player's
+  own area. Or a click picks it up: it rises, and where it can go lights up; a
+  second click, on it or on the place, puts it there, and Esc puts it back.
+  **Giving one back** is the same, from the area to the pool.
+- **In an area a rogue is a small card**: name, token and health. Their full
+  card is their details card. The place they left in the pool stays empty, so
+  none of the others move.
+- **Any player holds any number of rogues**, and there are four at most
+  between them. With four taken the pool dims, and no more can be picked up.
+- **A player who holds none** has an empty area, with a dashed edge. Past six
+  areas, those who hold none are named in a line under the row.
+
+**Start**, in the lower right corner and on Enter, begins the scenario for
+everyone, with every rogue that is taken. It is dimmed until one is. The order
+the rogues are held in, player by player, is their seat order, which decides
+nothing: the players choose the order they act in as they play, by holding.
 
 ## Game menu
 
@@ -1704,22 +1733,21 @@ decisions, not a stack: back (Esc, Backspace, B), the header's **Close** and
 clicking outside all close the whole menu from any screen, and the player
 reopens it to choose differently.
 
-- **Players and seats.** The room's code, with **Copy invite link** (the
-  game's address), and the player's name, kept on the device for every game and
+- **Players and seats.** The room's code, with **Copy invite link** (the room's
+  address), and the player's name, kept on the device for every campaign and
   optional. Then a toggle per rogue, with everyone who holds it ("You", "You,
   Sarah", "Alex", "No player"): pressing one takes that seat or lets it go. The
   menu stays open, so a player can take several. **Hold all** takes every
-  rogue, and **Spectate** lets them all go, to watch. For a player who has yet to
-  choose in a game where nobody holds a rogue, Hold all is the screen's main
+  rogue, and **Spectate** lets them all go, to watch. For a player who has yet
+  to choose in a game where nobody holds a rogue, Hold all is the screen's main
   button, and Enter presses it (A on a gamepad); otherwise the screen has no
-  default. Anyone can change what
-  they hold at any time. Whoever else is watching or still choosing is listed
-  under the rogues.
+  default. Anyone can change what they hold at any time. Whoever else is
+  watching or still choosing is listed under the rogues.
 
   Seats are shared: several players, or one player's several devices, can hold
   the same rogue, and whoever acts for them first, acts. Taking a seat takes it
-  from nobody, so a host whose friend has taken Lydia still holds her too,
-  until the host lets go of her here.
+  from nobody, so a player whose friend has taken Lydia still holds her too,
+  until they let go of her here.
 
   A player acts for every rogue they hold, and only for those: the map, the
   cards, the deck and the "now" box offer nothing else. On a turn, test or
@@ -1744,7 +1772,8 @@ reopens it to choose differently.
   game (icons, illustrations, fonts, sounds), with the licence. Who made the
   game is on the title screen, so it isn't repeated here. Entries live in
   `apps/web/src/credits.ts`.
-- **Leave game.** Back to the title screen. The game stays in its room.
+- **Leave game.** Back to the title screen. The scenario stays where it is, in
+  its room, for whoever goes back to the campaign.
 
 A game with no room (a bug report loaded in dev) has neither Players and seats
 nor Leave game.
@@ -1772,20 +1801,25 @@ reached", with **Reconnect** under it at the right; the game takes no input unti
 again), players are on different builds, or this build can't replay the room's
 game. How rooms work is in [tech-stack.md](tech-stack.md#online-play).
 
-An out-of-date game, opened by its address, shows the notice alone in the middle
-of the window, with nothing of the game behind it: "The game K7QM was started on
-an older version, so it can't be played any more". Its one action, **Title
-screen**, is its main button; Enter, Backspace and Esc do the same.
+A scenario begun on another version of the rules engine can't be played on this
+one (see [tech-stack.md](tech-stack.md#online-play)). Opened, it shows the
+notice alone in the middle of the window. With nobody playing it, the notice
+says that the scenario has to start over, and **To the lobby**, its main
+button, goes to the campaign's lobby, which has all the rest of the campaign.
+While others are still playing it on the version they began it on, the notice
+says so, and its one action is **Title screen**. Enter presses the main button,
+and Backspace and Esc go to the title screen.
 
 ## Game over
 
-When the game ends, a panel in the centre says how it went
+When a scenario ends, a panel in the centre says how it went
 (`view/GameOver.tsx`): who escaped and who died, each objective, as a row like
 those in [the objectives' panel](#the-objectives) without where it stands in
-words, any XP found along the way, and the total. Its one action is **Title screen**,
-at its bottom right as its main button, which takes the player who presses it back to the title screen. Each player
-leaves when they have read it; the finished game stays in its room. There is no
-restart here: a new game is made from the title screen.
+words, any XP found along the way, and the total. Its one action is **Back to
+the lobby**, at its bottom right as its main button and on Enter. The first
+player to press it takes everyone back together. There the storybook is open at
+the scenario they played, with what came of it on its page, and each player
+still holds the rogues they had.
 
 ## Debug menu
 
@@ -1805,15 +1839,15 @@ Every dialog, panel, menu and button is built from one kit
 (`apps/web/src/view/kit.tsx`), so where a control sits is decided once, not by
 each view:
 
-- **`Panel`**: a dialog (the game menu, game over, the team picker), a panel
-  of the HUD (a pile's list, the log, the objectives, the debug panel) or a notice. Its
-  **header** has its title at the left and, at the right, any tools (the
-  report button) and then the one control that leaves it, with its key: Close,
-  or Back on the title screen's panels. Its **body** is the only part that
-  scrolls, and never sideways. Its **footer** is a row of actions.
+- **`Panel`**: a dialog (the game menu, game over), a panel of the HUD (a
+  pile's list, the log, the objectives, the debug panel) or a notice. Its
+  **header** has its title at the left and, at the right, any tools (the report
+  button) and then the one control that leaves it, with its key: Close, or
+  Back. Its **body** is the only part that scrolls, and never sideways. Its
+  **footer** is a row of actions.
 - **`ActionRow`**: buttons right-aligned, in reading order with the default
-  last, so it is rightmost; a line of status at the row's left ("Updated
-  8:00 PM", "Saved …"). The "now" box's actions are one.
+  last, so it is rightmost; a line of status at the row's left ("Saved …"). The
+  "now" box's actions are one.
 - **`Button`**: plain, or primary, filled, for the default of its row and no
   other. The key that presses it follows its words, inside it, for the device
   used last. One that can't be used now stays where it is, dimmed
@@ -1822,10 +1856,10 @@ each view:
   only marks (the objectives' summary): then its name and its key are on a
   details card, which the kit gives it.
 - **`MenuItem`**: a row of a list (the game menu, a room's, card's or rogue's
-  menu, the seats, the list of games): its words at the left, and at the right
-  what it costs and rolls, who holds it, or its key. One that can't be used now
-  stays where it is, dimmed, as a button does. One can have a second action on
-  a long press (deleting a game).
+  menu, the seats, the list of campaigns): its words at the left, and at the
+  right what it costs and rolls, who holds it, or its key. One that can't be
+  used now stays where it is, dimmed, as a button does. One can have a second
+  action on a long press (deleting a campaign).
 - **`DetailsCard`**: more about a thing in the game, shown while it's hovered,
   focused from the keyboard or under the cursor, and gone when the pointer
   leaves, anything is pressed, a card is dragged or the map moves. It is the
@@ -1872,10 +1906,11 @@ else's.
 
 ### Long presses
 
-Two things do something else when they are held down for 0.8 seconds: a game in
-the list of games (it asks to delete it) and the touch screen's menu button (it
-opens the debug menu). One piece does both (`useHold` in `view/hold.ts`, with the
-kit's `HoldBar`), so a hold always looks and works the same:
+Two things do something else when they are held down for 0.8 seconds: a
+campaign of the player's own in the list (it asks to delete it) and the touch
+screen's menu button (it opens the debug menu). One piece does both (`useHold`
+in `view/hold.ts`, with the kit's `HoldBar`), so a hold always looks and works
+the same:
 
 - **A click shows nothing.** The hold shows only once a press has lasted 0.2
   seconds, longer than an ordinary click.
@@ -1883,7 +1918,7 @@ kit's `HoldBar`), so a hold always looks and works the same:
   the far end as the hold is done and its action happens.
 - **Letting go early, or the pointer moving off, cancels it**: the bar goes back
   quickly and nothing happens. Once the bar has shown, the press is no longer a
-  click, so letting go doesn't open the game either.
+  click, so letting go doesn't open the campaign either.
 - **A row that takes its keys natively** is held with Enter or Space the same way,
   so there the key acts when it's let go.
 
@@ -1946,22 +1981,11 @@ support: wanted later, not a priority now.
 
 ## Ideas to explore later
 
-- **A lobby, before a game and between games.** New game would open the room
-  first, before there is a game in it: players gather there, each picks the
-  rogue they'll play, and the game starts once the team is set, rather than
-  its maker choosing every rogue and the others taking seats afterwards. When
-  a game ends, its players would go back to that lobby together, where they
-  pick the next scenario or new rogues and see their progress through the
-  objectives, where today each returns to the title screen alone. The room
-  needs a state with no game in it for this: the players and their picks, but
-  no setup or command log yet.
-
-  The lobby is also where a legacy game lives: the same players work through
-  several scenarios with the same rogues, and their progress persists from one
-  to the next. Anything kept between games depends on it and waits for it: the
-  card upgrade screen (a rogue's whole deck, the XP earned, an upgraded
-  version of each card bought for XP and carried into later scenarios), XP and
-  gold. None of it is built as a screen after a single game.
+- **What a campaign carries from one scenario to the next.** It keeps its
+  players, its rogues and what they managed. XP and gold could go with the rogues,
+  and be spent in the lobby: the card upgrade screen is a rogue's whole deck,
+  the XP earned, and an upgraded version of each card bought for XP and carried
+  into later scenarios. None of it is a screen after a single scenario.
 
 - **A room's actions, shown better.** A room's menu is its card with a list of
   what can be done there under it: workable, but a plain row of options under a

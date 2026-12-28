@@ -116,6 +116,30 @@
   --r-halo: rgba(255, 244, 214, 0.85);
   --r-hidden-bg: #0b0e12;
 
+  /* A rogue's card in the lobby: flat, so that its edge and its token carry the colour. */
+  --r-rogue-card: #20262f;
+  --r-rogue-card-foot: #0e1218;
+  /* The place a rogue taken from the pool leaves. */
+  --r-slot: rgba(255, 255, 255, 0.03);
+
+  /* The storybook: old paper in a leather cover, its headings in red ink. */
+  --r-font-book: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --r-book-cover: #5a3223;
+  --r-book-cover-edge: #8a5c36;
+  --r-book-spine: #41241a;
+  --r-book-gilt: #e2b860;
+  --r-book-paper: #e6d8b8;
+  --r-book-fold: rgba(70, 45, 20, 0.55);
+  --r-book-leaves: #cdbd98;
+  --r-book-leaves-under: #b8a782;
+  --r-book-ink: #2b2118;
+  --r-book-ink-soft: #6d5335;
+  --r-book-red: #7a1f1a;
+  --r-book-on-red: #f6ead0;
+  --r-book-done: #2c6a35;
+  --r-book-not-done: #a3281f;
+  --r-book-note: #3d4f7d;
+
   --r-card-art-base: #0e1218;
   --r-card-scrim: rgba(8, 11, 16, 0.85);
   --r-card-scrim-foot: rgba(8, 11, 16, 0.88);
@@ -610,4 +634,162 @@
 }
 .r-app .r-step-slot:has(> .r-frame[data-up-next="true"])::before {
   background: var(--r-fg);
+}
+
+/* ── The lobby ────────────────────────────────────────────────────────── */
+
+.r-app .r-campaign {
+  padding: 9px 16px;
+}
+.r-app .r-profile-name.r-button {
+  border-radius: 22px;
+  font-weight: 600;
+}
+.r-app .r-profile[data-named="false"] > .r-profile-name {
+  border: 2px solid var(--r-focus);
+}
+.r-app .r-pick {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+  transition:
+    translate calc(120 * var(--r-ms)) ease,
+    box-shadow calc(120 * var(--r-ms)) ease;
+}
+.r-app .r-pick[data-lifted="true"],
+.r-app .r-pick:focus-visible {
+  outline: 3px solid var(--r-focus);
+  outline-offset: 2px;
+}
+.r-app .r-pick[data-lifted="true"],
+.r-app .r-pick:not([aria-disabled="true"]):hover {
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.7);
+}
+.r-app .r-pick-ghost > .r-roguecard {
+  box-shadow: 0 28px 44px 6px rgba(0, 0, 0, 0.75);
+}
+.r-app .r-area-mat {
+  border: 1.5px solid #343d4b;
+  background: rgba(6, 8, 11, 0.55);
+}
+.r-app .r-area[data-you="true"] > .r-area-mat {
+  border-color: #8a93a1;
+  background: rgba(40, 50, 66, 0.4);
+}
+.r-app .r-area[data-empty="true"] > .r-area-mat {
+  border-style: dashed;
+}
+/* Where the rogue picked up can go; and, stronger, where letting go now would put them. */
+.r-app .r-area[data-goes="true"] > .r-area-mat,
+.r-app .r-pool[data-goes="true"] > .r-pool-gap {
+  border-color: var(--r-weighed);
+  box-shadow: 0 0 0 1.5px var(--r-weighed);
+}
+.r-app .r-area[data-over="true"] > .r-area-mat,
+.r-app .r-pool[data-over="true"] > .r-pool-gap {
+  background: rgba(47, 111, 228, 0.28);
+  box-shadow:
+    0 0 0 1.5px var(--r-weighed),
+    0 0 40px 6px rgba(80, 140, 255, 0.45);
+}
+.r-app .r-put:focus-visible {
+  outline: 3px solid var(--r-focus);
+}
+
+/* ── The storybook ────────────────────────────────────────────────────── */
+
+.r-app .r-book {
+  border: 1px solid var(--r-book-cover-edge);
+  border-radius: 10px;
+  background: var(--r-book-cover);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.7);
+}
+.r-app .r-book-page {
+  background: var(--r-book-paper);
+}
+.r-app .r-book-page[data-side="left"] {
+  border-radius: 5px 0 0 5px;
+  box-shadow:
+    inset -26px 0 26px -20px var(--r-book-fold),
+    -3px 2px 0 var(--r-book-leaves),
+    -6px 4px 0 var(--r-book-leaves-under);
+}
+.r-app .r-book-page[data-side="right"] {
+  border-radius: 0 5px 5px 0;
+  box-shadow:
+    inset 26px 0 26px -20px var(--r-book-fold),
+    3px 2px 0 var(--r-book-leaves),
+    6px 4px 0 var(--r-book-leaves-under);
+}
+/* The turning leaf is one sheet, with none of the others under it. */
+.r-app .r-book-leaf > .r-book-page[data-side="left"] {
+  box-shadow: inset -26px 0 26px -20px var(--r-book-fold);
+}
+.r-app .r-book-leaf > .r-book-page[data-side="right"] {
+  box-shadow: inset 26px 0 26px -20px var(--r-book-fold);
+}
+.r-app .r-book-plate {
+  border: 1.5px solid var(--r-book-ink-soft);
+  outline: 1px solid var(--r-book-ink-soft);
+  outline-offset: 3px;
+}
+.r-app .r-book-words h2 {
+  color: var(--r-book-red);
+}
+.r-app .r-book-open-mark {
+  border: 1.5px solid var(--r-book-ink-soft);
+  border-radius: 50%;
+}
+.r-app .r-book-words li[data-done="true"] > span {
+  color: var(--r-book-done);
+}
+.r-app .r-book-words li[data-done="false"] {
+  color: var(--r-book-ink-soft);
+}
+.r-app .r-book-words li[data-done="false"] > span {
+  color: var(--r-book-not-done);
+}
+.r-app .r-book-told {
+  color: var(--r-book-note);
+  font-style: italic;
+}
+/* Loud, so nobody takes it for the real thing. */
+.r-app .r-book-todo {
+  border: 3px dashed var(--r-book-not-done);
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(163, 40, 31, 0.1) 0 12px,
+    transparent 12px 24px
+  );
+  color: var(--r-book-red);
+}
+.r-app .r-book-choose.r-button {
+  border-color: var(--r-book-red);
+  border-radius: 4px;
+  background: var(--r-book-red);
+  color: var(--r-book-on-red);
+  font-weight: 700;
+}
+.r-app .r-book-turn {
+  border-radius: 8px;
+  color: var(--r-book-leaves);
+}
+.r-app .r-book-turn:hover {
+  color: var(--r-book-on-red);
+  background: var(--r-hover);
+}
+.r-app :is(.r-book-turn, .r-book-closed):focus-visible {
+  outline: 3px solid var(--r-focus);
+  outline-offset: 2px;
+}
+.r-app .r-book-closed {
+  border: 1px solid var(--r-book-cover-edge);
+  border-left: 9px solid var(--r-book-spine);
+  border-radius: 4px 8px 8px 4px;
+  background: var(--r-book-cover);
+  box-shadow:
+    4px 4px 0 -1px var(--r-book-leaves),
+    0 12px 24px rgba(0, 0, 0, 0.6);
+  color: var(--r-book-gilt);
+}
+.r-app .r-book-closed:hover {
+  filter: brightness(1.15);
 }

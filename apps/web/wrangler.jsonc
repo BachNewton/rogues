@@ -1,6 +1,6 @@
 {
   // The web client as Workers static assets, plus the Worker for online play
-  // (apps/server): the list of games and one Durable Object per room. Free plan:
+  // (apps/server): the list of campaigns and one Durable Object per room. Free plan:
   // Durable Objects must use the SQLite storage backend (new_sqlite_classes).
   // `vite build` writes the client to ./dist; `wrangler deploy` bundles the Worker
   // from `main` and uploads both. In `pnpm dev`, vite.config.ts runs the Worker

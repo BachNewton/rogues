@@ -1,6 +1,7 @@
 /**
- * The room a game is played in: the connection to it, the seats this tab
- * holds there, and the link that keeps the game store in step with it (see
+ * The room a campaign is played in: the connection to it, how its lobby stands
+ * between scenarios, the seats this tab holds there, and the link that keeps the
+ * game store in step with the scenario being played (see
  * `@rogues/server/protocol` for the design).
  *
  * Every change a player makes is applied to their own game at once and then
@@ -13,8 +14,9 @@
  * reconnects it (the browser coming back online, the tab being shown again, or
  * the player).
  */
-import { type Command, Game, type RogueId, rebuildGame, toReplay } from "@rogues/engine";
+import { type Command, Game, MAX_ROGUES, type RogueId, rebuildGame } from "@rogues/engine";
 import {
+  type Book,
   CLOSE_DELETED,
   CLOSE_NO_ROOM,
   type ClientMessage,
@@ -23,6 +25,7 @@ import {
   type Player,
   type RoomCode,
   type ServerMessage,
+  type Tale,
 } from "@rogues/server/protocol";
 import { create } from "zustand";
 import { BUILD, STAMP } from "../build.ts";
@@ -39,7 +42,7 @@ import {
   useGame,
 } from "../game/store.ts";
 import { useUi } from "../ui/store.ts";
-import { hostRoom, roomSocketUrl } from "./api.ts";
+import { makeRoom, roomSocketUrl } from "./api.ts";
 import {
   attentionArrived,
   attentionOf,
@@ -47,6 +50,7 @@ import {
   keepAttentionOf,
   sameAttention,
 } from "./attention.ts";
+import { deviceId, rememberCampaign, rememberedCampaigns, savedName, saveName } from "./device.ts";
 import { commandOutcome, matchesLog, type RoomLog } from "./sync.ts";
 
 export type Connection = "connecting" | "online" | "offline";
@@ -59,6 +63,12 @@ export interface OnlineStore {
    * once a failure is known. "online" only means no failure is known yet.
    */
   connection: Connection;
+  /** Where the room is, as far as it has said: its lobby, or playing a scenario; null until it has said. */
+  at: "lobby" | "game" | null;
+  /** The lobby's storybook, as everyone sees it. */
+  book: Book;
+  /** The scenarios the campaign has finished, oldest first, as of when it was last in its lobby. */
+  tales: Tale[];
   /** The name this player goes by, kept on the device for every room; "" until they give one. */
   name: string;
   /** The rogues this tab plays; none while spectating, or before choosing. Others may hold the same ones. */
@@ -71,33 +81,29 @@ export interface OnlineStore {
   me: string | null;
   /** Set when the room's game doesn't replay on this build, so the game stopped short. */
   divergence: string | null;
-  /** The room's game was made on another version of the engine: this client isn't connected to it, and shows none of it. */
-  outdated: boolean;
-  /** The room this tab was sent away from, and why, until it joins another: its code names no room, or its game was deleted. */
+  /**
+   * The scenario being played was begun on another version of the engine: this
+   * client isn't connected to the room, and shows none of it. `playing` is how
+   * many were in there, still playing it.
+   */
+  outdated: { playing: number } | null;
+  /** The room this tab was sent away from, and why, until it joins another: its code names no room, or its campaign was deleted. */
   gone: { room: RoomCode; why: "missing" | "deleted" } | null;
-}
-
-/** Per device: the name a player gave themselves, for every room they join. */
-const NAME_KEY = "rogues.playerName.v1";
-
-function savedName(): string {
-  try {
-    return localStorage.getItem(NAME_KEY) ?? "";
-  } catch {
-    return "";
-  }
 }
 
 export const useOnline = create<OnlineStore>(() => ({
   room: null,
   connection: "offline",
+  at: null,
+  book: { page: null, open: true },
+  tales: [],
   name: savedName(),
   seats: [],
   chosen: false,
   players: [],
   me: null,
   divergence: null,
-  outdated: false,
+  outdated: null,
   gone: null,
 }));
 
@@ -130,6 +136,15 @@ function savedHeld(room: RoomCode): Held | null {
 let socket: WebSocket | null = null;
 /** The room's log as far as this client has been told; null until the room answers. */
 let log: RoomLog | null = null;
+/** Counts the room's scenarios and rewrites of their logs, as it last said in its lobby. */
+let lobbyEpoch = 0;
+/**
+ * The rogues this device last held in the room, for a tab that comes to it
+ * anew: it takes back those nobody else holds, once it knows who does.
+ */
+let returning: RogueId[] = [];
+/** Connecting to end a scenario this version can't play, rather than to stay away from it. */
+let ending = false;
 
 /**
  * A press of this player's in a command of their own the room hasn't relayed
@@ -146,7 +161,9 @@ function sayPlace(place: Place): void {
 }
 
 function statusOf(game: Game): GameStatus {
-  return { round: game.state.round, over: game.over };
+  const { result, round } = game.state;
+  const done = result?.objectives.filter((o) => o.standing === "done").map((o) => o.id);
+  return { round, done: done ?? null };
 }
 
 /** The connection is known to have failed: show offline until something reconnects it. */
@@ -169,9 +186,11 @@ function send(message: ClientMessage): void {
   }
 }
 
+/** Keeps what this tab holds for a reload of it, and what this player does for when they come back to the campaign. */
 function remember(): void {
   const { room, seats, chosen } = useOnline.getState();
   if (!room) return;
+  if (chosen) rememberCampaign(room, seats);
   try {
     sessionStorage.setItem(HELD_KEY + room, JSON.stringify({ seats, chosen } satisfies Held));
   } catch {
@@ -181,7 +200,21 @@ function remember(): void {
 
 function hello(have: number | null, epoch: number | null): void {
   const { name, seats, chosen } = useOnline.getState();
-  send({ type: "hello", have, epoch, name, seats, chosen, build: BUILD.commit });
+  const who = deviceId();
+  send({ type: "hello", have, epoch, who, name, seats, chosen, build: BUILD.commit });
+}
+
+/** The rogues held in the room by anyone but this tab. */
+function heldByOthers(players: readonly Player[], me: string): Set<RogueId> {
+  return new Set(players.filter((p) => p.id !== me).flatMap((p) => p.seats));
+}
+
+/** The rogues a player back in the campaign takes back: those nobody else has taken, as far as there's room for them. */
+function takenBack(players: readonly Player[], me: string): RogueId[] {
+  const held = heldByOthers(players, me);
+  const free = returning.filter((rogue) => !held.has(rogue));
+  if (log) return log.setup.rogues.filter((rogue) => free.includes(rogue));
+  return free.slice(0, Math.max(0, MAX_ROGUES - held.size));
 }
 
 /** The seats this tab holds changed: keep them for a reload, and offer the game their options. */
@@ -199,13 +232,36 @@ function rebuild(): void {
   showGameAt(game, log.place);
 }
 
+/** Per tab: the room, its stamp and this page's own, when the page last reloaded because the two stamps differ. */
+const RELOADED_KEY = "rogues.reloaded.v1";
+
+/**
+ * The room's scenario was begun on another version. It may be a newer one than
+ * this page has, if the page has been open for a while, so it reloads, once.
+ * True when it already has: then this is the newest version there is, and the
+ * scenario's is older.
+ */
+function reloaded(stamp: string): boolean {
+  const now = [useOnline.getState().room, stamp, STAMP].join(" ");
+  try {
+    if (sessionStorage.getItem(RELOADED_KEY) === now) return true;
+    sessionStorage.setItem(RELOADED_KEY, now);
+  } catch {
+    // Nothing can say it has reloaded, so it mustn't: it could go on for ever.
+    return true;
+  }
+  disconnect();
+  location.reload();
+  return false;
+}
+
 /** After the room has sent its whole log, or the rest of it: the client's game must be exactly that, and its screen where everyone is. */
 function caughtUp(): void {
   if (!log) return;
   pressed = null;
   if (matchesLog(useGame.getState().game, log)) returnTo(log.place);
   else rebuild();
-  useOnline.setState({ connection: "online" });
+  useOnline.setState({ connection: "online", at: "game" });
 }
 
 function applyRemote(game: Game, command: Command): void {
@@ -227,24 +283,57 @@ function receive(message: ServerMessage): void {
   switch (message.type) {
     case "stamp":
       // Compared before anything is said, so the players in the room never see this one come and go.
-      if (message.stamp === STAMP) {
+      if (message.stamp === null || message.stamp === STAMP) {
         hello(log ? log.commands.length : null, log?.epoch ?? null);
-      } else {
+      } else if (ending && message.playing === 0) {
+        send({ type: "finish", epoch: message.epoch });
+        hello(null, null);
+      } else if (reloaded(message.stamp)) {
         disconnect();
-        useOnline.setState({ outdated: true, connection: "offline" });
+        useOnline.setState({ outdated: { playing: message.playing }, connection: "offline" });
       }
+      ending = false;
       return;
-    case "presence":
-      useOnline.setState({ players: message.players, me: message.you });
+    case "lobby":
+      log = null;
+      pressed = null;
+      sentAttention = null;
+      clearAttention();
+      lobbyEpoch = message.epoch;
+      useOnline.setState({
+        at: "lobby",
+        connection: "online",
+        book: message.book,
+        tales: message.tales,
+        divergence: null,
+      });
+      return;
+    case "presence": {
+      const { players, you } = message;
+      const back = useOnline.getState().chosen ? [] : takenBack(players, you);
+      returning = [];
+      useOnline.setState({ players, me: you, ...(back.length > 0 ? { chosen: true } : {}) });
+      if (back.length > 0) holdSeats(back);
       keepAttentionOf(message.players.map((p) => p.id));
       // Someone may have just arrived, knowing nothing of what this player is on.
       sentAttention = null;
       sendAttention();
       return;
+    }
     case "attention":
       attentionArrived(message.player, message.rogue, message.on);
       return;
-    case "game":
+    case "game": {
+      if (message.stamp !== STAMP) {
+        reloaded(message.stamp);
+        return;
+      }
+      const { at, chosen, seats } = useOnline.getState();
+      // Whoever was in the lobby had their pick of the rogues there: holding none is watching.
+      useOnline.setState({
+        seats: message.setup.rogues.filter((rogue) => seats.includes(rogue)),
+        chosen: chosen || at === "lobby",
+      });
       log = {
         epoch: message.epoch,
         setup: message.setup,
@@ -253,6 +342,7 @@ function receive(message: ServerMessage): void {
       };
       caughtUp();
       return;
+    }
     case "synced":
       if (!log || log.epoch !== message.epoch || message.from > log.commands.length) {
         hello(null, null);
@@ -298,7 +388,7 @@ let sentAttention: ReturnType<typeof attentionOf> = null;
 /** Tells the others in the room what this player is on now, if it changed: never on a timer, only on a change, and never to an empty room. */
 function sendAttention(): void {
   const { connection, players } = useOnline.getState();
-  if (socket?.readyState !== WebSocket.OPEN || connection !== "online") return;
+  if (!log || socket?.readyState !== WebSocket.OPEN || connection !== "online") return;
   if (players.length < 2) return;
   const now = attentionOf(useUi.getState(), useGame.getState());
   if (sameAttention(now, sentAttention)) return;
@@ -361,7 +451,7 @@ function disconnect(): void {
 }
 
 const link: GameLink = {
-  ready: () => useOnline.getState().connection === "online",
+  ready: () => log !== null && useOnline.getState().connection === "online",
   sent(game, command) {
     if (!log) return;
     const n = game.commands.length - 1;
@@ -390,10 +480,13 @@ const link: GameLink = {
 
 /**
  * Plays in a room from now on, holding what this tab held there before (after
- * a reload); otherwise nothing, until the player chooses.
+ * a reload), or else what this device last did there, unless someone else has
+ * taken it since; otherwise nothing, until the player chooses.
  */
 export function joinOnline(room: RoomCode): void {
   const held = savedHeld(room);
+  returning = held ? [] : (rememberedCampaigns().find((c) => c.code === room)?.seats ?? []);
+  ending = false;
   disconnect();
   log = null;
   pressed = null;
@@ -403,27 +496,58 @@ export function joinOnline(room: RoomCode): void {
     room,
     seats: held?.seats ?? [],
     chosen: held?.chosen ?? false,
+    at: null,
+    book: { page: null, open: true },
+    tales: [],
     players: [],
     me: null,
     divergence: null,
-    outdated: false,
+    outdated: null,
     gone: null,
     connection: "connecting",
   });
   setGameLink(link);
-  remember();
   connect();
 }
 
-/** Makes a room for a new game with these rogues, in seat order, and joins it, as anyone else would. */
-export async function hostOnline(rogues: readonly RogueId[]): Promise<RoomCode> {
-  const game = new Game(freshSetup(rogues));
-  const room = await hostRoom({ stamp: STAMP, ...toReplay(game), status: statusOf(game) });
+/** Makes a room for a new campaign, and joins it as anyone else would. */
+export async function makeCampaign(): Promise<RoomCode> {
+  const room = await makeRoom();
   joinOnline(room);
   return room;
 }
 
-/** Leaves the room, for the title screen. The game stays in its room. */
+/** In the lobby: turns the storybook's page, closes it on a scenario or opens it again, for everyone. */
+export function setBook(book: Book): void {
+  const { at, connection } = useOnline.getState();
+  if (at !== "lobby" || connection !== "online") return;
+  useOnline.setState({ book });
+  send({ type: "book", book });
+}
+
+/** In the lobby: begins a scenario with these rogues, in seat order, for everyone. It shows once the room has begun it. */
+export function startScenario(scenario: string, rogues: readonly RogueId[]): void {
+  const { at, connection } = useOnline.getState();
+  if (at !== "lobby" || connection !== "online") return;
+  const game = new Game(freshSetup(rogues, scenario));
+  const { setup } = game;
+  send({ type: "start", epoch: lobbyEpoch, stamp: STAMP, setup, status: statusOf(game) });
+}
+
+/** Takes everyone back to the lobby from a scenario that is over. */
+export function finishScenario(): void {
+  if (log) send({ type: "finish", epoch: log.epoch });
+}
+
+/** Ends a scenario begun on another version, which nobody is playing any more, and goes to the campaign's lobby. */
+export function endOutdated(): void {
+  if (!useOnline.getState().outdated) return;
+  ending = true;
+  useOnline.setState({ outdated: null });
+  connect();
+}
+
+/** Leaves the room, for the title screen. The campaign stays in its room. */
 export function leaveOnline(): void {
   disconnect();
   log = null;
@@ -434,10 +558,11 @@ export function leaveOnline(): void {
     room: null,
     seats: [],
     chosen: false,
+    at: null,
     players: [],
     me: null,
     divergence: null,
-    outdated: false,
+    outdated: null,
     connection: "offline",
   });
   setGameLink(null);
@@ -467,11 +592,7 @@ export function holdSeats(next: readonly RogueId[]): void {
 /** The name this player goes by, kept on the device. The room hears it from `announceName`. */
 export function setName(name: string): void {
   useOnline.setState({ name });
-  try {
-    localStorage.setItem(NAME_KEY, name);
-  } catch {
-    // Storage unavailable: the name lasts until the page closes.
-  }
+  saveName(name);
 }
 
 /** Tells the room the player's name, once they have finished typing it, if it changed. */

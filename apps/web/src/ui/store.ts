@@ -36,8 +36,12 @@ export type Cursor =
 export type DropZone = "table" | "play" | "discard" | "hand";
 /** The game menu (Esc): its list of items, or a screen inside it. */
 export type SystemView = "menu" | "settings" | "report" | "credits" | "players" | null;
-/** The title screen: its two choices, choosing the rogues for a new game, or the list of games to join. */
-export type TitleView = "menu" | "team" | "join";
+/** The title screen: its choices alone, or with the list of campaigns to join open beside them. */
+export type TitleView = "menu" | "join";
+/** What the title screen offers to do. */
+export type TitleItemId = "new" | "join";
+/** Its choices, in order. */
+export const TITLE_ITEMS: readonly TitleItemId[] = ["new", "join"];
 
 /**
  * The rogue on screen just changed from one rogue to another, and the screen
@@ -136,14 +140,20 @@ export interface UiStore {
   title: TitleView;
   /** Highlighted choice on the title screen, for keyboard and gamepad. */
   titleIndex: number;
-  /** A line shown on the title screen, such as why a game couldn't be made. */
+  /** A line shown on the title screen, such as why a campaign couldn't be made. */
   titleNotice: string | null;
-  /** The game in the list the player is being asked to confirm deleting; null: none. */
+  /** The campaign in the list the player is being asked to confirm deleting; null: none. */
   deleting: RoomSummary | null;
-  /** The rogues chosen for a new game, in the order they were chosen: their seat order. */
-  team: RogueId[];
-  /** The rogue the cursor goes back up to from Start, when choosing the team. */
-  teamTile: number;
+  /** Counts the campaigns deleted here, so the list is loaded again after each. */
+  deleted: number;
+  /**
+   * The player's profile, open from their name in the corner; null: closed.
+   * `next` is the title's choice it stands in the way of: a player says who
+   * they are before they start or join anything.
+   */
+  profile: { next: TitleItemId | null } | null;
+  /** In the lobby, the rogue the player has picked up with a click, and not yet put down. */
+  lifted: RogueId | null;
   /** A line shown in the game menu, such as why a report didn't load. */
   systemNotice: string | null;
   /** The report being written; kept when the menu closes so nothing typed is lost. */
@@ -179,8 +189,8 @@ export interface UiStore {
   setTitleIndex(index: number): void;
   setTitleNotice(notice: string | null): void;
   setDeleting(room: RoomSummary | null): void;
-  setTeam(team: RogueId[]): void;
-  setTeamTile(index: number): void;
+  setProfile(profile: UiStore["profile"]): void;
+  setLifted(rogue: RogueId | null): void;
   /** Ends the hand-over numbered `n`, once it has been presented; a later one is left alone. */
   endHandOver(n: number): void;
   setReportDraft(draft: Partial<{ kind: ReportKind; text: string }>): void;
@@ -215,8 +225,9 @@ export const useUi = create<UiStore>((set) => ({
   titleIndex: 0,
   titleNotice: null,
   deleting: null,
-  team: [],
-  teamTile: 0,
+  deleted: 0,
+  profile: null,
+  lifted: null,
   reportDraft: { kind: "bug", text: "" },
   loadedReport: null,
   setViewport: (viewport) => set({ viewport }),
@@ -251,12 +262,12 @@ export const useUi = create<UiStore>((set) => ({
   setSystem: (system) => set({ system, systemIndex: 0, systemNotice: null }),
   setSystemIndex: (systemIndex) => set({ systemIndex }),
   setSystemNotice: (systemNotice) => set({ systemNotice }),
-  setTitle: (title) => set({ title, titleIndex: 0, titleNotice: null, deleting: null }),
+  setTitle: (title) => set({ title, titleNotice: null, deleting: null }),
   setTitleIndex: (titleIndex) => set({ titleIndex }),
   setTitleNotice: (titleNotice) => set({ titleNotice }),
   setDeleting: (deleting) => set({ deleting }),
-  setTeam: (team) => set({ team }),
-  setTeamTile: (teamTile) => set({ teamTile }),
+  setProfile: (profile) => set({ profile }),
+  setLifted: (lifted) => set({ lifted }),
   endHandOver: (n) => set((s) => (s.handOver?.n === n ? { handOver: null } : s)),
   setReportDraft: (draft) => set((s) => ({ reportDraft: { ...s.reportDraft, ...draft } })),
   setLoadedReport: (loadedReport) => set({ loadedReport }),

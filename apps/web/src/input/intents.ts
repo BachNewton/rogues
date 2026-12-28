@@ -9,9 +9,10 @@ import { mayBackOut } from "../game/held.ts";
 import { generalOptions } from "../game/options.ts";
 import { PLAYBACK_GUARD_MS } from "../game/steps.ts";
 import { sincePlayback, useGame } from "../game/store.ts";
-import { holdSeats, useOnline } from "../net/online.ts";
+import { endOutdated, finishScenario, holdSeats, useOnline } from "../net/online.ts";
 import { focusCamera, panCamera, zoomCamera } from "../ui/camera.ts";
 import { freeArea } from "../ui/freeArea.ts";
+import { chooseScenario, startChosen, turnPage } from "../ui/lobby.ts";
 import {
   bandRing,
   cardUnder,
@@ -25,7 +26,7 @@ import {
 import { runRogueAction } from "../ui/rogueActions.ts";
 import { leaveGame } from "../ui/rooms.ts";
 import { useSettings } from "../ui/settings.ts";
-import { type Cursor, useUi } from "../ui/store.ts";
+import { type Cursor, TITLE_ITEMS, useUi } from "../ui/store.ts";
 import {
   openReport,
   openSystemMenu,
@@ -34,13 +35,12 @@ import {
   SETTINGS,
   systemItems,
 } from "../ui/systemMenu.ts";
-import { startTeam, teamChoices, teamColumns, toggleTeamRogue } from "../ui/team.ts";
+import { runTitleItem } from "../ui/title.ts";
 import { activateCard, answerOption } from "../view/cardActions.ts";
 import { areaCentre, cellCenter, cellInDirection } from "../view/geometry.ts";
 import { unclaimed } from "../view/OnlineMenu.tsx";
 import { rogueMenuActions, rogueMenuData } from "../view/RogueMenu.tsx";
 import { viewerOf } from "../view/scene.ts";
-import { runTitleItem, TITLE_ITEMS } from "../view/Title.tsx";
 
 export type Direction = "up" | "down" | "left" | "right";
 
@@ -120,64 +120,48 @@ function dispatchSystem(intent: Intent): void {
   }
 }
 
-/**
- * Choosing the team: left and right step through the rogues, down goes to
- * Start and up comes back to the rogue it left; confirm adds the rogue under
- * the cursor or takes them out, or presses Start.
- */
-function dispatchTeam(intent: Intent): void {
+/** The title screen: no game is on screen, so no intent reaches one. Back and Esc close whatever is open over the choices: the question whether to delete a campaign, the profile, or the list. */
+function dispatchTitle(intent: Intent): void {
   const ui = useUi.getState();
-  const choices = teamChoices();
-  const start = choices.length;
-  const at = ui.titleIndex;
-  if (intent.type === "move") {
-    const across = teamColumns();
-    if (at === start) {
-      if (intent.dir === "up") ui.setTitleIndex(ui.teamTile);
-    } else if (intent.dir === "up") {
-      if (at >= across) ui.setTitleIndex(at - across);
-    } else if (intent.dir === "down") {
-      // A row down, or to the last tile where the row under is shorter; from the last row, to Start.
-      const lastRow = Math.floor(at / across) === Math.floor((start - 1) / across);
-      if (lastRow) ui.setTeamTile(at);
-      ui.setTitleIndex(lastRow ? start : Math.min(at + across, start - 1));
-    } else if (intent.dir === "left" || intent.dir === "right") {
-      const step = intent.dir === "left" ? -1 : 1;
-      ui.setTitleIndex((at + step + start) % start);
-    }
+  if (intent.type === "back" || intent.type === "systemMenu") {
+    if (ui.deleting) ui.setDeleting(null);
+    else if (ui.profile) ui.setProfile(null);
+    else ui.setTitle("menu");
     return;
   }
-  if (intent.type === "confirm") {
-    const rogue = choices[at];
-    if (rogue) toggleTeamRogue(rogue);
-    else startTeam();
+  if (ui.deleting || ui.profile) return;
+  const items = TITLE_ITEMS;
+  if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {
+    const step = intent.dir === "up" ? -1 : 1;
+    ui.setTitleIndex((ui.titleIndex + step + items.length) % items.length);
+    return;
+  }
+  if (intent.type === "confirm" && !intent.held) {
+    const item = items[ui.titleIndex];
+    if (item) runTitleItem(item);
   }
 }
 
-/** The title screen: no game is on screen, so no intent reaches one. Back and Esc leave the team, the list of games, or the question whether to delete one. */
-function dispatchTitle(intent: Intent): void {
+/**
+ * The lobby: left and right turn the storybook's pages while it's open, and
+ * confirm chooses its scenario; once it's closed, confirm starts. Back and Esc
+ * close the profile, or put down the rogue that's picked up.
+ */
+function dispatchLobby(intent: Intent): void {
   const ui = useUi.getState();
-  if (ui.deleting && (intent.type === "back" || intent.type === "systemMenu")) {
-    ui.setDeleting(null);
+  if (intent.type === "back" || intent.type === "systemMenu") {
+    if (ui.profile) ui.setProfile(null);
+    else ui.setLifted(null);
     return;
   }
-  if (ui.title !== "menu" && (intent.type === "back" || intent.type === "systemMenu")) {
-    ui.setTitle("menu");
-    return;
-  }
-  if (ui.title === "team") {
-    dispatchTeam(intent);
-    return;
-  }
-  if (ui.title === "join") return;
-  if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {
-    const step = intent.dir === "up" ? -1 : 1;
-    ui.setTitleIndex((ui.titleIndex + step + TITLE_ITEMS.length) % TITLE_ITEMS.length);
-    return;
-  }
-  if (intent.type === "confirm") {
-    const item = TITLE_ITEMS[ui.titleIndex];
-    if (item) runTitleItem(item.id);
+  if (ui.profile) return;
+  const { open } = useOnline.getState().book;
+  if (intent.type === "move" && open) {
+    if (intent.dir === "left") turnPage(-1);
+    else if (intent.dir === "right") turnPage(1);
+  } else if (intent.type === "confirm" && !intent.held) {
+    if (open) chooseScenario();
+    else startChosen();
   }
 }
 
@@ -189,12 +173,19 @@ export function dispatch(intent: Intent): void {
     dispatchTitle(intent);
     return;
   }
-  // An out-of-date game shows only its notice, whose one action goes back to the title screen.
-  if (useOnline.getState().outdated) {
-    if (intent.type === "confirm" || intent.type === "back" || intent.type === "systemMenu")
-      leaveGame();
+  // A scenario begun on an older version shows only its notice: confirm is its main action, and back leaves.
+  const { room, at, outdated } = useOnline.getState();
+  if (outdated) {
+    if (intent.type === "confirm" && outdated.playing === 0) endOutdated();
+    else if (["confirm", "back", "systemMenu"].includes(intent.type)) leaveGame();
     return;
   }
+  if (at === "lobby") {
+    dispatchLobby(intent);
+    return;
+  }
+  // The room hasn't said yet where it is: there is nothing on screen to act on.
+  if (room && at === null) return;
   if (intent.type === "systemMenu") {
     if (ui.system) ui.setSystem(null);
     else openSystemMenu();
@@ -249,6 +240,7 @@ export function dispatch(intent: Intent): void {
   };
   if (state.result) {
     if (intent.type === "back") closeLeft();
+    else if (intent.type === "confirm") finishScenario();
     return;
   }
 
