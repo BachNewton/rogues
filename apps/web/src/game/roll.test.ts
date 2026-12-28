@@ -16,7 +16,7 @@ const numbers = (terms: TestTerm[], dice: [number, number] | null, target = 8) =
   const total = terms.reduce((sum, t) => sum + t.value, dice ? dice[0] + dice[1] : 0);
   const success = total >= target;
   const result = dice && { dice, total, target, success, margin: total - target, roundBonuses: [] };
-  return rollNumbers(1, { target, terms, total, chance: 0.72, result });
+  return rollNumbers({ target, terms, total, chance: 0.72, result });
 };
 
 describe("a roll's numbers", () => {
@@ -30,10 +30,8 @@ describe("a roll's numbers", () => {
     expect(numbers([rescue, dexterity], [2, 2]).terms).toEqual([dexterity, rescue]);
   });
 
-  it("have no outcome before the dice, and a key of their own once they are thrown", () => {
-    const before = numbers([dexterity], null);
-    expect(before.success).toBeNull();
-    expect(numbers([dexterity], [2, 3]).rollKey).not.toBe(before.rollKey);
+  it("have no outcome before the dice", () => {
+    expect(numbers([dexterity], null).success).toBeNull();
   });
 });
 

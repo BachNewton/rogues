@@ -1,11 +1,10 @@
 /**
  * What an option would do to a roll, in few words. Its odds, for a button of
  * the "now" box and for screen readers: its chance, the chance it changes from
- * and to, or, once the dice are down, how the roll would come out. And for a
- * menu's row, only what is rolled: the dice and what is added to them. Every
+ * and to, or, once the dice are down, how the roll would come out. Every
  * number is the engine's (`optionPreviews`); this only words them.
  */
-import type { Option, OptionPreview, SuccessGains, TestStatus, TestTerm } from "@rogues/engine";
+import type { Option, OptionPreview, SuccessGains, TestStatus } from "@rogues/engine";
 import { counted, percent } from "./describe.ts";
 
 export interface Odds {
@@ -112,37 +111,6 @@ export function costOf({ actionCost, eventAction }: Option): string {
   if (actionCost === undefined) return "";
   if (eventAction) return "1 event action";
   return actionCost === 0 ? "free" : counted(actionCost, "action");
-}
-
-/**
- * What a roll adds to its dice, by name: its stat, then everything else as one
- * number, since that is an item's or the round's. "Dexterity + 2".
- */
-function adds(terms: readonly TestTerm[]): { stats: string; bonus: number } {
-  const stats = terms.filter((t) => t.kind === "stat").map((t) => t.label);
-  const bonus = terms.reduce((sum, t) => (t.kind === "stat" ? sum : sum + t.value), 0);
-  return { stats: stats.join(" + "), bonus };
-}
-
-/**
- * What an option rolls: "2d6 + Dexterity", "2d6 + Dexterity + 2" with an
- * item's bonus, "2d6 + Will or Might" when it asks which. Null for one that
- * rolls nothing, or that asks something an answer of which rolls nothing.
- */
-export function rollOf(preview: OptionPreview | null): string | null {
-  const tests = testsOf(preview);
-  if (!tests) return null;
-  // Which stats go with each bonus: answers that differ only in the stat share it.
-  const byBonus = new Map<number, Set<string>>();
-  for (const { chosen } of tests) {
-    const { stats, bonus } = adds(chosen.terms);
-    byBonus.set(bonus, (byBonus.get(bonus) ?? new Set()).add(stats));
-  }
-  const ways = [...byBonus].map(([bonus, stats]) => {
-    const sign = bonus < 0 ? ` − ${-bonus}` : bonus > 0 ? ` + ${bonus}` : "";
-    return `${[...stats].join(" or ")}${sign}`;
-  });
-  return `2d6 + ${ways.join(" or ")}`;
 }
 
 /** The rolls an option leads to: its own, or one for each answer of what it asks first. Null when there are none, or an answer rolls nothing. */

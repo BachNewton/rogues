@@ -25,8 +25,8 @@ function fakeLink(
     ready: () => true,
     movedOn: (place) => places.push(place),
     sent() {},
-    undone(game: Game, n: number) {
-      cuts.push({ keep: game.commands.length, n });
+    undone(game: Game, was: Game) {
+      cuts.push({ keep: game.commands.length, n: was.commands.length });
     },
     replaced() {},
     leave() {},

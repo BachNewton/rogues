@@ -50,7 +50,7 @@ import {
 } from "./testing.ts";
 import type { GameEvent, LocationState } from "./types.ts";
 import { HIDDEN_CARD, seesMove, viewFor } from "./view.ts";
-import { cantMoveTo, promptNote, resultNote, rogueNotes, roomNotes, turnLeft } from "./why.ts";
+import { cantMoveTo, rogueNotes, roomNotes, turnLeft } from "./why.ts";
 
 /** The def ids of this many guards. */
 const guardIds = (count: number) => Array.from({ length: count }, () => "imperial-guard");
@@ -1424,12 +1424,6 @@ describe("Empty Hall", () => {
     game.choose("spider", `play:${card}`);
     expect(pending(game).options.map((o) => o.enemy)).toEqual([guard]);
   });
-
-  it("says a rogue there can only be gone by the threat phase", () => {
-    expect(promptNote(inHall().state)).toBe(
-      "Imperial Guard is here. It attacks if Spider leaves, and in the threat phase unless Spider is gone by then.",
-    );
-  });
 });
 
 describe("Lure", () => {
@@ -1523,10 +1517,6 @@ describe("Lure", () => {
         text: "Spider and enemies can't leave this room until the round ends.",
       },
     ]);
-    // Nobody is told to be gone by the threat phase who can't leave.
-    expect(promptNote(game.state)).toBe(
-      "Imperial Guard is here. It attacks in the threat phase unless Spider is hidden by then.",
-    );
     rollsNext(game, 6, 6);
     game.choose("spider", "sneak");
     roll(game);
@@ -2140,6 +2130,30 @@ describe("Alarm 20", () => {
     expect(game.state.result).toMatchObject({ escaped: [], dead: ["spider", "lydia"] });
     expect(game.state.log.some((e) => e.type === "damage")).toBe(false);
     expect(game.state.log.some((e) => e.type === "encounterDrawn")).toBe(false);
+    // The threat phase goes no further than the Alarm.
+    expect(game.state.log.findLast((e) => e.type === "threatStep")).toMatchObject({
+      step: "alarm",
+    });
+  });
+
+  it("ends the game when an Imperial Official attacks a rogue who is leaving, before they have moved", () => {
+    const game = newGame();
+    game.debug({ op: "setLocks", cell: "B1", locks: 0 });
+    for (const defId of ["imperial-official", "imperial-guard"])
+      game.debug({ op: "spawnEnemy", defId, cell: "B1" });
+    game.debug({ op: "setAlarm", value: 19 });
+    const from = game.state.log.length;
+    game.choose("spider", "move:B2");
+    expect(game.over).toBe(true);
+    expect(game.state.result).toMatchObject({ escaped: [], dead: ["spider", "lydia"] });
+    const events = game.state.log.slice(from);
+    // The guard, next in line, has nobody left to attack.
+    expect(events.filter((e) => e.type === "enemyAttacked")).toHaveLength(1);
+    for (const type of ["moved", "revealed", "damage", "threatStep"])
+      expect(
+        events.some((e) => e.type === type),
+        type,
+      ).toBe(false);
   });
 
   it("spares a rogue who has escaped, and settles the objectives as any death does", () => {
@@ -3553,11 +3567,16 @@ describe("Spells", () => {
       const game = casting("knock");
       cast(game, "knock");
       onlyAnswer(game);
-      expect(waiting(game)).toMatchObject({ label: "Knock", target: 9, stats: ["dexterity"] });
+      expect(waiting(game)).toMatchObject({
+        label: "Knock",
+        target: 9,
+        stats: ["dexterity"],
+        price: {
+          effect: "two locks are picked at Cell Block A",
+          cost: "the Alarm rises by 1",
+        },
+      });
       expect(locks(game, "B1")).toBe(4);
-      expect(promptNote(game.state)).toBe(
-        "As Whisper rolls, two locks are picked at Cell Block A. On a failure, the Alarm rises by 1.",
-      );
       rollsNext(game, 1, 2);
       expect(logged(game, () => roll(game))).toEqual(["locks", "rolled", "testResolved", "alarm"]);
       expect(locks(game, "B1")).toBe(2);
@@ -3571,14 +3590,6 @@ describe("Spells", () => {
       rollsNext(game, 6, 5);
       expect(logged(game, () => roll(game))).toEqual(["locks", "rolled", "testResolved"]);
       expect(game.state.alarm).toBe(0);
-      const resolved = game.state.log.findLast((e) => e.type === "testResolved");
-      if (resolved?.type !== "testResolved") throw new Error("No result");
-      const { test, result } = resolved;
-      expect(resultNote(test, result)).toBe("Knock worked, and costs nothing more.");
-      expect(resultNote(test, { ...result, success: false })).toBe(
-        "Knock worked all the same. This is its price.",
-      );
-      expect(resultNote({ ...test, price: null }, result)).toBeNull();
     });
 
     it("can be backed out of from its roll, with everything given back and no lock touched", () => {
@@ -3621,11 +3632,16 @@ describe("Spells", () => {
       const varick = enemyAt(game, "varick", "B1");
       cast(game, "blood-lance");
       game.choose("whisper", `choice:${varick}`);
-      expect(waiting(game)).toMatchObject({ target: 9, stats: ["might"], kind: "other" });
+      expect(waiting(game)).toMatchObject({
+        target: 9,
+        stats: ["might"],
+        kind: "other",
+        price: {
+          effect: "Varick, the Prison Warden takes 2 damage",
+          cost: "Whisper takes 1 damage",
+        },
+      });
       expect(game.state.enemies[0]?.damage).toBe(0);
-      expect(promptNote(game.state)).toBe(
-        "As Whisper rolls, Varick, the Prison Warden takes 2 damage. On a failure, Whisper takes 1 damage.",
-      );
       rollsNext(game, 1, 2);
       expect(logged(game, () => roll(game))).toEqual([
         "enemyDamaged",
@@ -3734,7 +3750,6 @@ describe("Spells", () => {
       const text =
         "Transmutation: As this turn ends, Grav tests 9 Agility. On a failure, they lose 5 gear, or what they have if it is less.";
       expect(rogueNotes(game.state, "grav")).toEqual([{ kind: "owed", text }]);
-      expect(promptNote(game.state)).toBe(text);
       expect(logged(game, () => game.choose("grav", "endTurn"))).toEqual([
         "owedDue",
         "testStarted",

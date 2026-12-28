@@ -2,11 +2,13 @@ import { Game } from "@rogues/engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { showGame, useGame } from "../game/store.ts";
-import { useOnline } from "../net/online.ts";
-import { useSettings, VOLUME } from "../ui/settings.ts";
-import { useUi } from "../ui/store.ts";
+import { finishScenario, useOnline } from "../net/online.ts";
+import { SETTINGS, type Setting } from "../ui/settings.ts";
+import { titleItems, useUi } from "../ui/store.ts";
 import { REPORT_INDEX, systemItems } from "../ui/systemMenu.ts";
 import { closeProfile } from "../ui/title.ts";
+import { useVolume, VOLUME } from "../ui/volume.ts";
+import { useSettledObjectives } from "../view/settledObjectives.ts";
 import { dispatch } from "./intents.ts";
 
 // The online link, which the game menu's items reach, listens for the browser's network events as it loads.
@@ -16,9 +18,14 @@ vi.hoisted(() => {
   vi.stubGlobal("document", listens);
 });
 
+vi.mock("../net/online.ts", async (original) => ({
+  ...(await original<typeof import("../net/online.ts")>()),
+  finishScenario: vi.fn(),
+}));
+
 /** Puts an example's game on screen, as one in play: the player holds every rogue. */
-function show(name: string): void {
-  const example = findExample("Now", name);
+function show(name: string, component = "Now"): void {
+  const example = findExample(component, name);
   if (!example) throw new Error("No example");
   const { game, scene } = runExample(example);
   showGame(game, scene.rest);
@@ -539,6 +546,25 @@ describe("backing out of an action still being built up to", () => {
   });
 });
 
+describe("the end of the scenario", () => {
+  afterEach(() => {
+    useSettledObjectives.setState({ playing: false });
+    vi.useRealTimers();
+  });
+
+  it("goes back to the lobby on confirm, only once the settled objectives' cards are done", () => {
+    show("escaped", "GameOver");
+    // Well clear of any step an earlier test moved on from.
+    vi.useFakeTimers({ now: Date.now() + 3_600_000 });
+    useSettledObjectives.setState({ playing: true });
+    dispatch({ type: "confirm" });
+    expect(finishScenario).not.toHaveBeenCalled();
+    useSettledObjectives.setState({ playing: false });
+    dispatch({ type: "confirm" });
+    expect(finishScenario).toHaveBeenCalledOnce();
+  });
+});
+
 describe("choosing seats", () => {
   const room = {
     room: "K7QM",
@@ -603,8 +629,37 @@ describe("the title screen", () => {
     expect(useUi.getState().title).toBe("join");
     dispatch({ type: "back" });
     expect(useUi.getState().title).toBe("menu");
-    dispatch({ type: "move", dir: "down" });
+    dispatch({ type: "move", dir: "up" });
     expect(useUi.getState().titleIndex).toBe(0);
+  });
+
+  it("steps down to Settings with Credits beside it, and round to New campaign", () => {
+    const at = () => titleItems()[useUi.getState().titleIndex];
+    dispatch({ type: "move", dir: "right" });
+    expect(at()).toBe("new");
+    dispatch({ type: "move", dir: "down" });
+    dispatch({ type: "move", dir: "down" });
+    expect(at()).toBe("settings");
+    dispatch({ type: "move", dir: "right" });
+    expect(at()).toBe("credits");
+    dispatch({ type: "move", dir: "right" });
+    expect(at()).toBe("settings");
+    dispatch({ type: "move", dir: "down" });
+    expect(at()).toBe("new");
+    dispatch({ type: "move", dir: "up" });
+    expect(at()).toBe("settings");
+  });
+
+  it("opens Credits for a player with no name too, and Esc or back closes them", () => {
+    useOnline.setState({ name: "" });
+    const titleIndex = titleItems().indexOf("credits");
+    for (const type of ["back", "systemMenu"] as const) {
+      useUi.setState({ titleIndex });
+      dispatch({ type: "confirm" });
+      expect(useUi.getState()).toMatchObject({ title: "credits", profile: null });
+      dispatch({ type });
+      expect(useUi.getState()).toMatchObject({ title: "menu", titleIndex });
+    }
   });
 
   it("asks a player with no name for one, then goes on to what they pressed", () => {
@@ -629,8 +684,6 @@ describe("the game menu", () => {
   });
   afterEach(() => {
     useUi.getState().setSystem(null);
-    useSettings.getState().setGameSpeed(1);
-    useSettings.getState().setVolume(VOLUME.normal);
   });
 
   it("lists Settings and Credits for a game with no room, and no report item", () => {
@@ -649,34 +702,83 @@ describe("the game menu", () => {
     dispatch({ type: "confirm" });
     expect(useUi.getState().system).toBe("report");
   });
+});
 
-  it("opens Settings, where left and right change the game speed a step at a time", () => {
+describe("Settings", () => {
+  const list = SETTINGS as Setting[];
+  const steps: number[] = [];
+  const setting: Setting = { id: "test", row: () => null, step: (by) => steps.push(by) };
+  const offered = () => [
+    systemItems().some((item) => item.id === "settings"),
+    titleItems().includes("settings"),
+  ];
+  /** Left and right change the setting, and nothing else is reached but back. */
+  const change = () => {
+    steps.length = 0;
+    for (const dir of ["right", "right", "left", "down"] as const) dispatch({ type: "move", dir });
+    dispatch({ type: "confirm" });
+    expect(steps).toEqual([1, 1, -1]);
+  };
+  let before: Setting[] = [];
+  beforeEach(() => {
+    before = list.splice(0);
+    show("turn");
+    useUi.setState({ title: "menu", titleIndex: 0, profile: null, cursorVisible: true });
+  });
+  afterEach(() => {
+    list.splice(0, list.length, ...before);
+    useUi.setState({ system: null, title: "menu", titleIndex: 0 });
+  });
+
+  it("is offered in the game menu and on the title screen only while there is a setting", () => {
+    expect(offered()).toEqual([false, false]);
+    list.push(setting);
+    expect(offered()).toEqual([true, true]);
+  });
+
+  it("in the game menu, has the arrow keys until back closes the menu", () => {
+    list.push(setting);
+    useUi.getState().setSystem("menu");
     dispatch({ type: "confirm" });
     expect(useUi.getState().system).toBe("settings");
-    dispatch({ type: "move", dir: "right" });
-    dispatch({ type: "move", dir: "right" });
-    expect(useSettings.getState().gameSpeed).toBe(1.5);
-    dispatch({ type: "move", dir: "left" });
-    expect(useSettings.getState().gameSpeed).toBe(1.25);
-    // Confirm does nothing there, and back closes the menu.
-    dispatch({ type: "confirm" });
+    change();
     expect(useUi.getState().system).toBe("settings");
     dispatch({ type: "back" });
     expect(useUi.getState().system).toBeNull();
   });
 
-  it("has the sound under the speed: left and right change the volume, confirm mutes and unmutes", () => {
-    dispatch({ type: "confirm" });
-    dispatch({ type: "move", dir: "down" });
+  it("on the title screen, is beside Credits and has the arrow keys until back closes it", () => {
+    list.push(setting);
+    useGame.setState({ source: "none" });
+    useOnline.setState({ room: null, name: "" });
+    const at = () => titleItems()[useUi.getState().titleIndex];
+    dispatch({ type: "move", dir: "up" });
+    expect(at()).toBe("settings");
     dispatch({ type: "move", dir: "right" });
-    expect(useSettings.getState()).toMatchObject({ volume: 0.8, muted: false, gameSpeed: 1 });
+    expect(at()).toBe("credits");
+    dispatch({ type: "move", dir: "left" });
     dispatch({ type: "confirm" });
-    expect(useSettings.getState()).toMatchObject({ volume: 0.8, muted: true });
+    expect(useUi.getState()).toMatchObject({ title: "settings", profile: null });
+    change();
+    expect(useUi.getState().title).toBe("settings");
+    expect(at()).toBe("settings");
+    dispatch({ type: "back" });
+    expect(useUi.getState().title).toBe("menu");
+  });
+
+  it("has the sound: left and right change the volume, and confirm mutes and unmutes", () => {
+    list.push(...before);
+    useUi.getState().setSystem("settings");
+    dispatch({ type: "move", dir: "right" });
+    expect(useVolume.getState()).toMatchObject({ volume: 0.8, muted: false });
+    dispatch({ type: "confirm" });
+    expect(useVolume.getState()).toMatchObject({ volume: 0.8, muted: true });
     // A held key was meant for something else.
     dispatch({ type: "confirm", held: true });
-    expect(useSettings.getState().muted).toBe(true);
+    expect(useVolume.getState().muted).toBe(true);
     // Changing the volume is asking to hear it.
     dispatch({ type: "move", dir: "left" });
-    expect(useSettings.getState()).toMatchObject({ volume: 0.7, muted: false });
+    expect(useVolume.getState()).toMatchObject({ volume: 0.7, muted: false });
+    useVolume.getState().setVolume(VOLUME.normal);
   });
 });

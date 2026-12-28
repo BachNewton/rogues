@@ -4,10 +4,10 @@
  */
 import type { Option } from "@rogues/engine";
 import { useEffect, useState } from "react";
+import { scaled } from "../game/speed.ts";
 import { PLAYBACK_GUARD_MS } from "../game/steps.ts";
 import { sincePlayback, useGame } from "../game/store.ts";
 import { aimAt } from "../ui/acting.ts";
-import { scaled } from "../ui/settings.ts";
 import { useUi } from "../ui/store.ts";
 import { answerOption } from "./cardActions.ts";
 import { NowView, nowData } from "./Now.tsx";

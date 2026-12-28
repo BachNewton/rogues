@@ -11,9 +11,7 @@
     --r-now-w: min(300px, 100vw - 2 * var(--r-edge));
     --r-now-h: 280px;
     --r-card-max: 84px;
-    --r-card-min: 60px;
     --r-pile-w: 52px;
-    --r-look-w: 40px;
     /* The piles sit above the row, which has the whole width. */
     --r-band: calc(var(--r-edge) + var(--r-card-max) * 1.4 + var(--r-pile-w) * 1.4 + 42px);
   }
@@ -81,8 +79,6 @@
     --r-now-w: 264px;
     --r-now-h: 100%;
     --r-card-max: 72px;
-    --r-card-min: 56px;
-    --r-look-w: 40px;
     --r-band: calc(var(--r-edge) + var(--r-card-max) * 1.4 + 20px);
   }
   .r-now {
@@ -115,11 +111,6 @@
   }
   .r-row .r-face-type {
     display: none;
-  }
-  .r-card-menu {
-    bottom: 8px;
-    /* biome-ignore lint/complexity/noImportantStyles: overrides the menu's inline height */
-    max-height: calc(100vh - 16px) !important;
   }
   .r-report-banner {
     top: calc(var(--r-strip-h) + 6px);

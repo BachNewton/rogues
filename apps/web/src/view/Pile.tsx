@@ -4,11 +4,11 @@
  * cards. They are real places on screen, so a card has somewhere to come from
  * and go to.
  *
- * - The deck shows its back and how many cards are left. Pressing it draws,
- *   when the engine offers Draw, and it says so (with what it costs) while
- *   it's hovered or focused; otherwise pressing it does nothing. Its top card
- *   can also be dragged into the hand, which draws it. A Look tab
- *   beside it, not on it, lists the cards left in it.
+ * - The deck shows its back and how many cards are left. When the engine
+ *   offers Draw, its top card can be dragged into the hand, which draws it, or
+ *   held up with a press and drawn with a second, and the deck says so (with
+ *   what it costs) while it's hovered or focused; otherwise pressing it does
+ *   nothing. A Look tab beside it, not on it, lists the cards left in it.
  * - The discard pile shows how many cards are in it; pressing it lists them.
  *   While a card the rogue can scrap is dragged, it's where that card can go,
  *   and it says what dropping it there does: "Scrap · +2 gear · 1 action".

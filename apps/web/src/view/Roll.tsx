@@ -89,8 +89,6 @@ export function RollView({
   const total = totalSoFar(numbers, at.added);
   const lines = terms.length + (weighed ? 1 : 0);
   const line = Math.min(LINE.most, (crowded ? LINE.beside : LINE.all) / Math.max(1, lines));
-  // Double 1s fail, whatever they add up to.
-  const made = at.summed && total >= target && !(success === false && at.settled);
   return (
     <div className="r-rolling" style={{ "--line": `${line}px` } as CSSProperties}>
       <div className="r-roll-top">
@@ -116,7 +114,11 @@ export function RollView({
       ))}
       {weighed && <WeighedTerm weighed={weighed} />}
       <Track numbers={numbers} at={at} />
-      <div className="r-roll-total" data-made={made} data-weighed={weighed !== null}>
+      <div
+        className="r-roll-total"
+        data-made={at.settled && success === true}
+        data-weighed={weighed !== null}
+      >
         <span className="r-roll-need">
           Need <b>{target}</b>
         </span>

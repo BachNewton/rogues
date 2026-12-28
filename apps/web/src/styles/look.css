@@ -83,6 +83,11 @@
   --r-roll-well: #12161c;
   --r-roll-well-edge: #56606f;
   --r-roll-dice: #efe8d3;
+  /* The dice themselves: a side in full light and out of it, the pips, the shadow. */
+  --r-die-lit: #fffcf3;
+  --r-die-shade: #8c826c;
+  --r-die-pip: #171b22;
+  --r-die-shadow: #000000;
   --r-roll-mine: #2f6fe4;
   --r-roll-bonus: #8fb4ff;
   --r-roll-made: #6fe0a0;
@@ -183,7 +188,6 @@
   --r-stopped-ink: #ffffff;
   --r-card-radius: 10px;
   --r-card-radius-lg: 14px;
-  --r-card-radius-sm: 9px;
   /* The strip and the band: glass over the map, frosted only a little, to give their text some contrast. */
   --r-glass: rgba(13, 17, 22, 0.24);
   --r-glass-blur: blur(4px);
@@ -822,6 +826,12 @@
 .r-app .r-area[data-empty="true"] > .r-area-mat {
   border-style: dashed;
 }
+.r-app .r-area[data-empty="true"] > .r-area-mat::before {
+  border: 1.5px dashed #56606f;
+}
+.r-app .r-area[data-goes="true"] > .r-area-mat::before {
+  border-color: var(--r-weighed);
+}
 /* Where the rogue picked up can go; and, stronger, where letting go now would put them. */
 .r-app .r-area[data-goes="true"] > .r-area-mat,
 .r-app .r-pool[data-goes="true"] > .r-pool-gap {
@@ -913,17 +923,15 @@
   color: var(--r-book-on-red);
   font-weight: 700;
 }
-.r-app .r-book-turn {
-  border-radius: 8px;
+.r-app .r-book-turn.r-button {
+  border: 0;
+  background: none;
+  box-shadow: none;
   color: var(--r-book-leaves);
 }
-.r-app .r-book-turn:hover {
+.r-app .r-book-turn.r-button:hover {
   color: var(--r-book-on-red);
   background: var(--r-hover);
-}
-.r-app :is(.r-book-turn, .r-book-closed):focus-visible {
-  outline: 3px solid var(--r-focus);
-  outline-offset: 2px;
 }
 .r-app .r-book-closed {
   border: 1px solid var(--r-book-cover-edge);
@@ -934,6 +942,10 @@
     4px 4px 0 -1px var(--r-book-leaves),
     0 12px 24px rgba(0, 0, 0, 0.6);
   color: var(--r-book-gilt);
+}
+.r-app .r-book-closed:focus-visible {
+  outline: 3px solid var(--r-focus);
+  outline-offset: 2px;
 }
 .r-app .r-book-closed:hover {
   filter: brightness(1.15);

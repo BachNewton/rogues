@@ -8,7 +8,7 @@
  */
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 
-/** How long a hold takes, in milliseconds. It's the player's own press being timed, so game speed doesn't change it. */
+/** How long a hold takes, in milliseconds. It's the player's own press being timed, so the game's speed doesn't change it. */
 export const HOLD_MS = 800;
 /** How long a press lasts before the bar starts: longer than an ordinary click, so a click never shows it. */
 export const HOLD_SHOWS_MS = 200;

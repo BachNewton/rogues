@@ -102,6 +102,7 @@ function* playRound(state: GameState): Gen {
   if (isOver(state)) return;
   log(state, { type: "threatStep", step: "alarm" });
   yield* raiseAlarm(state, 1);
+  if (isOver(state)) return;
   log(state, { type: "threatStep", step: "encounters" });
   for (const rogue of state.rogues) {
     if (rogue.status === "active") yield* drawEncounter(state, rogue);

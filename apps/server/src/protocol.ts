@@ -15,11 +15,19 @@
  * commands show the moment they're made and other players' commands show as they
  * arrive.
  *
- * Each command carries `n`, its place in the log, and `epoch`, which counts the
- * times the log has been rewritten (a scenario begun, ended or restarted, an undo
- * or a back-out). The room accepts a command only when both still match: the
- * first command to arrive wins, and a client whose command lost corrects itself
- * from the commands it receives.
+ * Each command has an id that stands for it and everything before it in its log,
+ * worked out by the client that makes it (the engine's `commandId`). The log's
+ * setup has one too, which the first command comes after. Every change to the
+ * log says the id it was made `after`, and `epoch`, which counts the times the
+ * log has been rewritten (a scenario begun, ended or restarted, an undo or a
+ * back-out). The room accepts it only when `after` is the id its own log ends
+ * with and the epoch is its own, so the first change to arrive wins, and nothing
+ * made on top of one that lost is taken. To the room an id is an opaque string.
+ *
+ * A client whose change lost corrects itself from the commands it receives. The
+ * room also tells it the change was refused and what the log ends with, so a
+ * client whose game is wrong for any other reason finds out, and asks for the
+ * whole game.
  *
  * The rules play steps of their own between commands, which every screen shows
  * at the same place, moved on by the press of the one player who leads each
@@ -172,13 +180,15 @@ export type ClientMessage =
   /**
    * The first message a client sends, once the room has said its stamp and it
    * is the client's own: it joins the room with it. `have` is how many commands of
-   * `epoch` the client already has (null for none), so the room sends only the
-   * rest. In the lobby it is told how the lobby stands. `seats` are the seats the tab chose before (after a reload, or a
+   * `epoch` the client already has (null for none) and `last` the id they end
+   * with, so the room sends only the rest, or the whole game if its own log
+   * isn't the same that far. In the lobby it is told how the lobby stands. `seats` are the seats the tab chose before (after a reload, or a
    * dropped connection).
    */
   | {
       type: "hello";
       have: number | null;
+      last: string | null;
       epoch: number | null;
       who: string;
       name: string;
@@ -190,23 +200,52 @@ export type ClientMessage =
   | { type: "seats"; name: string; seats: RogueId[] }
   /** The player changed their name. */
   | { type: "name"; name: string }
-  /** A command made against a log of `n` commands: it becomes command `n`. */
-  | { type: "command"; epoch: number; n: number; command: Command; status: GameStatus }
-  /** Cut a log of `n` commands back to its first `keep`: an undo drops one, backing out of an action a few. */
-  | { type: "undo"; epoch: number; n: number; keep: number; status: GameStatus }
+  /** A command, with its id, made after the one with the id `after`. */
+  | {
+      type: "command";
+      epoch: number;
+      after: string;
+      id: string;
+      command: Command;
+      status: GameStatus;
+    }
+  /** Cut the log that ends with `after` back to its first `keep` commands, which end with `id`: an undo drops one, backing out of an action a few. */
+  | {
+      type: "undo";
+      epoch: number;
+      after: string;
+      id: string;
+      keep: number;
+      status: GameStatus;
+    }
   /** In the lobby: the storybook is now like this, for everyone. The last to arrive wins. */
   | { type: "book"; book: Book }
-  /** In the lobby: everyone begins this scenario, whose clients must have this stamp. */
-  | { type: "start"; epoch: number; stamp: string; setup: GameSetup; status: GameStatus }
+  /** In the lobby: everyone begins this scenario, whose clients must have this stamp. `id` is its setup's. */
+  | {
+      type: "start";
+      epoch: number;
+      stamp: string;
+      setup: GameSetup;
+      id: string;
+      status: GameStatus;
+    }
   /**
    * The scenario is done with, and everyone goes back to the lobby: it's over,
-   * or was begun on another version, whose client sends this before a hello.
+   * or was begun on another version, whose client sends this before a hello
+   * (with the id the room's stamp message gave).
    */
-  | { type: "finish"; epoch: number }
-  /** Replace the scenario being played with a fresh start of it, made against a log of `n` commands. */
-  | { type: "newGame"; epoch: number; n: number; setup: GameSetup; status: GameStatus }
-  /** The player, leading, moved everyone on to this place in the log's last command. */
-  | { type: "place"; epoch: number; place: Place }
+  | { type: "finish"; epoch: number; after: string | null }
+  /** Replace the scenario being played, whose log ends with `after`, with a fresh start of it. `id` is the new setup's. */
+  | {
+      type: "newGame";
+      epoch: number;
+      after: string;
+      id: string;
+      setup: GameSetup;
+      status: GameStatus;
+    }
+  /** The player, leading, moved everyone on to this place in the log's last command, whose id is `after`. */
+  | { type: "place"; epoch: number; after: string; place: Place }
   /** What the player is on now, for `rogue`; null when nothing. Relayed to the others, never stored. */
   | { type: "attention"; rogue: RogueId; on: Attention | null };
 
@@ -215,9 +254,16 @@ export type ServerMessage =
   /**
    * The first message on every connection: the stamp of the scenario being
    * played, for the client to compare with its own (null in the lobby, which any
-   * client may join), and how many players are in the room.
+   * client may join), the id its log ends with (null in the lobby), and how many
+   * players are in the room.
    */
-  | { type: "stamp"; stamp: string | null; epoch: number; playing: number }
+  | {
+      type: "stamp";
+      stamp: string | null;
+      epoch: number;
+      last: string | null;
+      playing: number;
+    }
   /** The room is in its lobby, which stands like this: after a hello there, the end of a scenario, or a change to the storybook. `tales` are oldest first. */
   | { type: "lobby"; epoch: number; book: Book; tales: Tale[] }
   /** The whole game: as a scenario begins, or after a hello that can't be answered with a tail, an undo or a back-out, or a restart. */
@@ -231,8 +277,14 @@ export type ServerMessage =
     }
   /** The answer to a hello: the commands from `from` on, all the client is missing. */
   | { type: "synced"; epoch: number; from: number; commands: Command[]; place: Place }
-  /** A command just accepted, at place `n` in the log; sent to everyone, its sender included. */
-  | { type: "command"; epoch: number; n: number; command: Command }
+  /** A command just accepted, the log's last now; sent to everyone, its sender included. */
+  | { type: "command"; epoch: number; id: string; command: Command }
+  /**
+   * To one client: a change it sent wasn't made on the log as it is, and is
+   * dropped. `id` is the refused change's (null if it has none), and `last` is
+   * the id the log ends with (null in the lobby).
+   */
+  | { type: "refused"; epoch: number; last: string | null; id: string | null }
   /** Another player, leading, moved everyone on to this place. */
   | { type: "place"; epoch: number; place: Place }
   /** Who is in the room and what each holds; `you` is the id of the connection it is sent to. */

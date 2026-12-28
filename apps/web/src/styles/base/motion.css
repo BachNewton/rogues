@@ -21,12 +21,6 @@
     transform: translateX(-24px);
   }
 }
-@keyframes r-row-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-}
 @keyframes r-fresh {
   from {
     background: var(--r-selected);

@@ -7,7 +7,7 @@ describe("a roll as it is told", () => {
     const { landed, summed } = rollTimes(2);
     expect(rollAt(2, -1)).toEqual(UNROLLED);
     expect(rollAt(2, landed - 1)).toEqual({ ...UNROLLED, thrown: true });
-    expect(rollAt(2, summed - 1)).toEqual({ ...UNROLLED, thrown: true, landed: true });
+    expect(rollAt(2, summed - 1)).toEqual({ ...UNROLLED, thrown: true });
     expect(summed - landed).toBe(ROLL_MS.see);
   });
 

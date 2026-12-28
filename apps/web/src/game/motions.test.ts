@@ -258,8 +258,8 @@ describe("what an action being built up to costs", () => {
     expect(p.beats.flatMap((b) => b.motions)).toMatchObject([
       { kind: "card", card: uid, from: anchor.hand("spider"), to: anchor.stage },
     ]);
-    // Nothing of the game waits for it to land.
-    expect(p.holds.filter((h) => !h.anchor.startsWith("now:"))).toEqual([]);
+    // Nothing of the game waits for it to land, only what the box says.
+    expect(p.holds).toEqual([{ anchor: anchor.nowDid, beat: 0, at: "end", blank: true }]);
   });
 
   it("stays held while it asks more: answering which enemy spends nothing", () => {

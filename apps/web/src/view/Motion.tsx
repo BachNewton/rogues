@@ -13,8 +13,8 @@
  * The screen underneath is already the new state: settling a motion, which a
  * press or the next change does, only takes the copies away.
  *
- * Every duration is as designed (`MOTION_MS`) and played at the player's game
- * speed (`scaled`).
+ * Every duration is as designed (`MOTION_MS`) and played at the game's speed
+ * (`scaled`).
  *
  * What is heard goes with what moves: the layer plays a transition's sounds
  * (`game/sounds.ts`) in the same time, and settling drops those still to come.
@@ -36,9 +36,9 @@ import {
 } from "../game/motions.ts";
 import { ROLL_MS, type RollMoment, rollAt, rolled, rollTimes } from "../game/rollPlay.ts";
 import { FALL_LANDS_MS, LOCK_CLICK_MS } from "../game/sounds.ts";
+import { scaled } from "../game/speed.ts";
 import { onSettleMotion, type Transition, useGame } from "../game/store.ts";
 import { cameraNow } from "../ui/camera.ts";
-import { scaled } from "../ui/settings.ts";
 import { playSound } from "../ui/sound.ts";
 import { CardFace } from "./Card.tsx";
 import { drawDice } from "./Dice.tsx";

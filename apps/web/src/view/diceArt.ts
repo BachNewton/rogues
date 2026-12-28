@@ -39,10 +39,18 @@ const PIPS: Record<number, [number, number][]> = {
   ],
 };
 const LIGHT: V = [-0.37, -0.55, 0.75];
-const mix = (k: number) => {
-  const at = (a: number, b: number) => Math.round(a + (b - a) * Math.max(0, Math.min(1, k)));
-  return `rgb(${at(140, 255)}, ${at(130, 252)}, ${at(108, 243)})`;
-};
+
+/** A die's colours, from the look (`--r-die-*`): a side in full light and out of it, its pips and its shadow. */
+export interface DieColours {
+  lit: string;
+  shade: string;
+  pip: string;
+  shadow: string;
+}
+
+/** `k` of one colour, from 0 to 1, in another. */
+const mix = (one: string, k: number, other: string) =>
+  `color-mix(in srgb, ${one} ${Math.max(0, Math.min(1, k)) * 100}%, ${other})`;
 
 /** The outline round a set of points. */
 function hull(points: [number, number][]): [number, number][] {
@@ -66,17 +74,26 @@ function hull(points: [number, number][]): [number, number][] {
 }
 
 /** A die's shadow, softer and further off the higher it is. */
-export function drawShadow(g: CanvasRenderingContext2D, p: Pose, die: number): void {
+export function drawShadow(
+  g: CanvasRenderingContext2D,
+  p: Pose,
+  die: number,
+  { shadow }: DieColours,
+): void {
   const [x, y, r] = [p.x + p.h * 14, p.y + p.h * 46 + 3 + p.h * 12, die * (0.72 + p.h * 0.3)];
   const fill = g.createRadialGradient(x, y, r * 0.35, x, y, r);
-  fill.addColorStop(0, `rgba(0, 0, 0, ${0.55 - 0.3 * p.h})`);
-  fill.addColorStop(1, "rgba(0, 0, 0, 0)");
+  fill.addColorStop(0, mix(shadow, 0.55 - 0.3 * p.h, "transparent"));
+  fill.addColorStop(1, "transparent");
   g.fillStyle = fill;
   g.fillRect(x - r, y - r, r * 2, r * 2);
 }
 
 /** One solid: its whole outline first, so nothing shows through at its corners, then the sides that face us. */
-export function drawDie(g: CanvasRenderingContext2D, p: Pose): void {
+export function drawDie(
+  g: CanvasRenderingContext2D,
+  p: Pose,
+  { lit, shade, pip }: DieColours,
+): void {
   const half = p.size / 2;
   const r = p.size * 0.17;
   const corners = [-1, 1].flatMap((x) =>
@@ -93,7 +110,7 @@ export function drawDie(g: CanvasRenderingContext2D, p: Pose): void {
   for (const [i, [x, y]] of hull(corners).entries()) i === 0 ? g.moveTo(x, y) : g.lineTo(x, y);
   g.closePath();
   g.lineWidth = r * 2;
-  g.strokeStyle = g.fillStyle = mix(0.7);
+  g.strokeStyle = g.fillStyle = mix(lit, 0.7, shade);
   g.stroke();
   g.fill();
   for (const [value, normal, along] of SIDES) {
@@ -106,11 +123,11 @@ export function drawDie(g: CanvasRenderingContext2D, p: Pose): void {
     // A side comes in as it turns to us, so none of them ever pops into sight.
     g.globalAlpha = Math.min(1, n[2] / 0.18);
     const flat = half - r * 0.5;
-    g.fillStyle = mix(0.42 + 0.72 * dot(n, LIGHT));
+    g.fillStyle = mix(lit, 0.42 + 0.72 * dot(n, LIGHT), shade);
     g.beginPath();
     g.roundRect(-flat, -flat, flat * 2, flat * 2, r * 0.8);
     g.fill();
-    g.fillStyle = "#171b22";
+    g.fillStyle = pip;
     for (const [px, py] of PIPS[value] as [number, number][]) {
       g.beginPath();
       g.arc(px * half * 0.5, py * half * 0.5, half * 0.18, 0, Math.PI * 2);

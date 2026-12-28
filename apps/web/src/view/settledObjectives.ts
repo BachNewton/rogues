@@ -10,8 +10,8 @@
  */
 import { create } from "zustand";
 import { anchor, SETTLED_MS, type Settled, settledMs, settledTimes } from "../game/motions.ts";
+import { scaled } from "../game/speed.ts";
 import { freeArea } from "../ui/freeArea.ts";
-import { scaled } from "../ui/settings.ts";
 import { playSound } from "../ui/sound.ts";
 
 /** Whether any card is on screen or about to be: the game-over screen comes after them. */

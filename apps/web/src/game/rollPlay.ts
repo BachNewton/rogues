@@ -37,7 +37,6 @@ export function rollTimes(bonuses: number) {
 export interface RollMoment {
   /** The dice are in the air, or down. */
   thrown: boolean;
-  landed: boolean;
   /** What the dice come to is said. */
   summed: boolean;
   /** How many of the bonuses are on the total. */
@@ -49,7 +48,6 @@ export interface RollMoment {
 /** A roll still to be made. */
 export const UNROLLED: RollMoment = {
   thrown: false,
-  landed: false,
   summed: false,
   added: 0,
   settled: false,
@@ -57,7 +55,7 @@ export const UNROLLED: RollMoment = {
 
 /** A roll with all of it told, as it rests. */
 export function rolled(bonuses: number): RollMoment {
-  return { thrown: true, landed: true, summed: true, added: bonuses, settled: true };
+  return { thrown: true, summed: true, added: bonuses, settled: true };
 }
 
 /** What has been told `ms` into a roll. */
@@ -65,7 +63,6 @@ export function rollAt(bonuses: number, ms: number): RollMoment {
   const times = rollTimes(bonuses);
   return {
     thrown: ms >= 0,
-    landed: ms >= times.landed,
     summed: ms >= times.summed,
     added: times.added.filter((at) => ms >= at).length,
     settled: ms >= times.outcome,

@@ -9,12 +9,12 @@
 import type { RogueId, RogueState } from "@rogues/engine";
 import { useEffect, useRef } from "react";
 import { viewedRogue } from "../game/describe.ts";
+import { scaled } from "../game/speed.ts";
 import { dispatch } from "../input/intents.ts";
 import { keyHint } from "../input/keys.ts";
 import { pointerAt } from "../input/useTaking.ts";
 import { pileAnswersHeld } from "../ui/menuModel.ts";
 import { runRogueAction } from "../ui/rogueActions.ts";
-import { scaled } from "../ui/settings.ts";
 import { useUi } from "../ui/store.ts";
 import { type BandEvents, BandView, bandData } from "./Band.tsx";
 import { activateCard, press, pressEndTurn, pressHold } from "./cardActions.ts";

@@ -1495,7 +1495,7 @@ const NOW: Example[] = [
   },
   {
     name: "turn",
-    about: "The start of Spider's turn: to act on, end or hold",
+    about: "The start of Spider's turn: nothing to resolve, so no box",
     setup: quiet(),
     steps: [],
   },
@@ -1507,7 +1507,7 @@ const NOW: Example[] = [
   },
   {
     name: "turn-hold-not-yours",
-    about: "The same, for a player holding Lydia: the same words, with nothing to press",
+    about: "The same, for a player holding Lydia: no box, and nothing on Spider's plate to press",
     setup: quiet({ rogues: ["spider", "lydia", "zara"] }),
     steps: HELD_ONCE,
     online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider", "zara"] }] },
@@ -1532,7 +1532,7 @@ const NOW: Example[] = [
   },
   {
     name: "turn-nothing-left-not-yours",
-    about: "The same, for a player holding Lydia: the same words, with nothing to press",
+    about: "The same, for a player holding Lydia: no box, and nothing on Spider's plate to press",
     setup: quiet(),
     steps: spendTurn("spider"),
     online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
@@ -1562,21 +1562,15 @@ const NOW: Example[] = [
     ],
   },
   {
-    name: "turn-enemy-here",
-    about: "Spider's turn with a guard in his room: why it matters, from the engine",
-    setup: quiet(),
-    steps: [debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" })],
-  },
-  {
     name: "turn-not-yours",
-    about: "Holding Lydia while Spider acts: what's happening, with nothing to press",
+    about: "Holding Lydia while Spider only takes his turn: no box",
     setup: quiet(),
     steps: [],
     online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
   },
   {
     name: "damage-window",
-    about: "A guard's attack on Spider, with Dodge to answer it: what the damage would leave",
+    about: "A guard's attack on Spider, with Dodge to answer it: the guard, 1 damage, and Pass",
     setup: quiet(),
     steps: [
       ...give("spider", "dodge"),
@@ -1587,13 +1581,14 @@ const NOW: Example[] = [
   },
   {
     name: "enemy-drawn",
-    about: "An Imperial Guard drawn as an encounter: what it does, and where it appears",
+    about:
+      "An Imperial Guard drawn as an encounter, with Not Today to cancel it: its card, and Pass",
     setup: quiet({ encounters: ["imperial-guard", "imperial-official"] }),
     steps: [...give("spider", "not-today"), ...endRound(["spider", "lydia"])],
   },
   {
     name: "attack",
-    about: "An attack waiting for its roll: what a success does to the guard",
+    about: "An attack waiting for its roll: the guard it is against, what it needs and the chance",
     setup: quiet(),
     steps: [
       debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
@@ -1612,7 +1607,7 @@ const NOW: Example[] = [
   },
   {
     name: "step-enemy-attacks",
-    about: "A step that passes on a timer: the guard attacks Spider, with what it left him",
+    about: "A step that passes on a timer: the guard attacks Spider, with the health it cost him",
     setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
     steps: [
       debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
@@ -1741,7 +1736,8 @@ const NOW: Example[] = [
   },
   {
     name: "result-objective-lost",
-    about: "Spider killed an Imperial Official: the result says Value of Life is lost",
+    about:
+      "Spider killed an Imperial Official: only the roll, since Value of Life is lost on its card",
     setup: quiet(),
     steps: HUMAN_KILLED,
   },
@@ -1789,11 +1785,27 @@ const NOW: Example[] = [
   },
   {
     name: "step-waiting-for",
-    about: "Spider drew Heightened Security, as Lydia's player sees it: who everyone waits for",
+    about:
+      "Spider drew Heightened Security, as Lydia's player sees it: his already, so no Waiting for",
     setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
     steps: [...endRound(["spider", "lydia"])],
     step: "encounter",
     online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
+  },
+  {
+    name: "step-threshold-test",
+    about: "Whisper failed Knock and the Alarm reached 10: what that set off, told after the roll",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: [
+      ...give("whisper", "knock"),
+      debug({ op: "setGear", rogue: "whisper", value: 5 }),
+      debug({ op: "setAlarm", value: 9 }),
+      play("whisper", "knock"),
+      choose("whisper", "choice:B1"),
+      debug({ op: "forceDice", values: [1, 2] }),
+      roll,
+    ],
+    step: "threshold",
   },
   {
     name: "step-threshold-waiting-for",
@@ -1973,15 +1985,9 @@ const NOW: Example[] = [
     steps: [debug({ op: "forceDice", values: [1, 2] }), choose("spider", "pickLock:B1"), roll],
   },
   {
-    name: "result-keyboard",
-    about: "A result resting on Spider's turn, with the keyboard: the turn's own buttons under it",
-    setup: quiet(),
-    steps: [debug({ op: "forceDice", values: [6, 5] }), choose("spider", "pickLock:B1"), roll],
-    ui: { cursorVisible: true, device: "keyboard" },
-  },
-  {
     name: "result-cursor-on-card",
-    about: "The same with the cursor on a card in hand, which Enter acts on",
+    about:
+      "A result resting on Spider's turn, with the cursor on a card in hand, which Enter acts on",
     setup: quiet(),
     steps: [debug({ op: "forceDice", values: [6, 5] }), choose("spider", "pickLock:B1"), roll],
     ui: (state) => ({ ...cursorOnHand("spider", "crowbar")(state), device: "keyboard" }),
@@ -2075,6 +2081,7 @@ const NOW: Example[] = [
       debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" }),
       ...give("spider", "first-aid"),
       play("spider", "first-aid"),
+      choose("spider", "choice:spider"),
     ],
   },
   {
@@ -2200,7 +2207,8 @@ const NOW: Example[] = [
   },
   {
     name: "choice-longest",
-    about: "Extreme: Falo's discard for +2 from a 16-card hand, an answer for each card",
+    about:
+      "Extreme: Falo's discard for +2 from a 16-card hand: answered on the cards, so only Back",
     setup: quiet({ rogues: ["falo", "spider"] }),
     steps: [
       ...give(
@@ -2242,7 +2250,7 @@ const NOW: Example[] = [
   {
     name: "choice-focused",
     about:
-      "First Aid's choice with its second answer highlighted (keyboard): ringed on the map, no button",
+      "First Aid's choice with its second answer, Lydia's button, highlighted for the keyboard",
     setup: quiet(),
     steps: [
       debug({ op: "setHealth", rogue: "spider", value: 5 }),
@@ -3683,7 +3691,7 @@ const GAME_MENU: Example[] = [
   },
   {
     name: "menu-keyboard",
-    about: "The list with the keyboard's cursor on Settings",
+    about: "The list with the keyboard's cursor on Credits",
     setup: quiet(),
     steps: [],
     screen: "menu",
@@ -3724,10 +3732,17 @@ const GAME_MENU: Example[] = [
   },
   {
     name: "settings",
-    about: "Settings: the game speed and the sound",
+    about: "Settings: the sound, and Mute",
     setup: quiet(),
     steps: [],
     screen: "settings",
+  },
+  {
+    name: "settings-muted",
+    about: "Settings with the sound muted: the volume it goes back to stays",
+    setup: quiet(),
+    steps: [],
+    screen: "settings-muted",
   },
   {
     name: "credits",
@@ -3816,6 +3831,20 @@ const TITLE: Example[] = [
     setup: quiet(),
     steps: [],
     screen: "join-none",
+  },
+  {
+    name: "settings",
+    about: "The settings, in the mark's place",
+    setup: quiet(),
+    steps: [],
+    screen: "settings",
+  },
+  {
+    name: "credits",
+    about: "The credits, in the mark's place",
+    setup: quiet(),
+    steps: [],
+    screen: "credits",
   },
 ];
 

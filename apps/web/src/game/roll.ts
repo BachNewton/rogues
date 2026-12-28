@@ -24,8 +24,6 @@ export interface Weighed {
 
 /** A test's numbers. */
 export interface TestNumbersData {
-  /** Changes with each roll. */
-  rollKey: string;
   target: number;
   /** What is added to the dice, one by one, in the order it goes onto the total: what came after them last. */
   terms: readonly TestTerm[];
@@ -53,11 +51,10 @@ export interface Standing {
 }
 
 /** A roll's numbers from where it stands. */
-export function rollNumbers(id: number, status: Standing): TestNumbersData {
+export function rollNumbers(status: Standing): TestNumbersData {
   const { target, terms, total, chance, result } = status;
   const dice = result?.dice ?? null;
   return {
-    rollKey: dice ? `${id}:${dice[0]}:${dice[1]}` : `${id}`,
     target,
     terms: [...terms.filter((t) => !t.afterRoll), ...terms.filter((t) => t.afterRoll)],
     dice,
@@ -79,9 +76,9 @@ export function testNumbers(
   final?: TestResult,
 ): TestNumbersData {
   const status = testStatus(state, test);
-  if (!final) return rollNumbers(test.id, status);
+  if (!final) return rollNumbers(status);
   const terms = resolvedTestTerms(state, test, final);
-  return rollNumbers(test.id, { ...status, terms, total: final.total, result: final });
+  return rollNumbers({ ...status, terms, total: final.total, result: final });
 }
 
 /** What a term is called beside its number: "Dexterity", "Might (Crowbar)" for a stat a card lends. */

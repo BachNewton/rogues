@@ -96,10 +96,8 @@
 }
 .r-now-who > span:last-child {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: 13.5px;
+  line-height: 1.15;
 }
 
 .r-now-title {

@@ -17,6 +17,36 @@ export function toReplay(game: Game): Replay {
   return structuredClone({ setup: game.setup, commands: game.commands });
 }
 
+/** 64 bits of a text, in hex: enough that two different logs never share one by chance. */
+function digest(text: string): string {
+  let a = 0xdeadbeef;
+  let b = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x9e3779b1);
+    b = Math.imul(b ^ c, 0x5f356495);
+  }
+  a = Math.imul(a ^ (a >>> 16), 0x85ebca6b) ^ Math.imul(b ^ (b >>> 13), 0xc2b2ae35);
+  b = Math.imul(b ^ (b >>> 16), 0x85ebca6b) ^ Math.imul(a ^ (a >>> 13), 0xc2b2ae35);
+  return [a, b].map((half) => (half >>> 0).toString(16).padStart(8, "0")).join("");
+}
+
+/**
+ * The id of a command made after the one with the id `after`. It stands for the
+ * command and everything before it, setup included, so two logs whose last
+ * commands have the same id are the same log.
+ */
+export function commandId(after: string, command: Command): string {
+  return digest(after + JSON.stringify(command));
+}
+
+/** The ids along a log: its setup's, which its first command comes after, then each command's. */
+export function logIds({ setup, commands }: Pick<Game, "setup" | "commands">): string[] {
+  const ids = [digest(JSON.stringify(setup))];
+  for (const command of commands) ids.push(commandId(ids.at(-1) as string, command));
+  return ids;
+}
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

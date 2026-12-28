@@ -100,6 +100,8 @@ export function withProposal(scene: Scene, now: NowData | null): NowData | null 
   const { state, step, weighing } = scene;
   const preview = weighing && !step ? previewOf(scene, weighing) : null;
   if (!weighing || !preview) return now;
+  // A choice's answers stay where they are while one is weighed: it may be the one under the pointer.
+  const buttons = now?.showing === "choice" ? now.buttons : [];
   const spoken = oddsOf(preview)?.label ?? null;
 
   // The roll on screen stays, with what this would make of it.
@@ -118,19 +120,18 @@ export function withProposal(scene: Scene, now: NowData | null): NowData | null 
   if (outcome) {
     const weighed = weighedOn(scene, weighing, preview);
     if (!weighed) return now;
-    const test = { ...rollNumbers(outcome.test.id, outcome.now.status), weighed };
+    const test = { ...rollNumbers(outcome.now.status), weighed };
     const card = weighedCard(scene, now, weighing, outcome.test);
-    return { ...about, about: outcome.test.label, card, test, says: [weighed.text] };
+    return { ...about, about: outcome.test.label, card, test, says: [weighed.text], buttons };
   }
 
   const tests = testsOf(preview);
   const [first] = tests ?? [];
   if (!tests || !first) return now;
-  const buttons = now?.showing === "choice" ? now.buttons.filter((b) => b.kind === "back") : [];
   const labels = preview.kind === "choice" ? preview.answers.map((a) => a.option.label) : [];
   const ways = new Map<string, { labels: string[]; test: TestPreview; numbers: TestNumbersData }>();
   tests.forEach((test, i) => {
-    const numbers = rollNumbers(test.test.id, test.chosen);
+    const numbers = rollNumbers(test.chosen);
     const key = `${numbers.target} ${numbers.terms.map((t) => `${termName(t)} ${t.value}`).join()}`;
     const same = ways.get(key);
     if (same) same.labels.push(labels[i] ?? "");
@@ -157,7 +158,7 @@ export function withProposal(scene: Scene, now: NowData | null): NowData | null 
     ...about,
     about: test.label,
     card: alone ? weighedCard(scene, now, weighing, test) : null,
-    test: rollNumbers(test.id, first.chosen),
+    test: rollNumbers(first.chosen),
     says: [extras(test), alone ? wouldSettle(state, test) : null].flatMap((line) =>
       line ? [line] : [],
     ),

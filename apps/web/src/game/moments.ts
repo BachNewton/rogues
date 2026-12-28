@@ -13,7 +13,8 @@
  *
  * To make moments finer or coarser, change `ROUND`, which says how each part
  * of the round divides, or `endsHere`, for what is a moment wherever it
- * happens: a test, a reveal and an attack on a rogue who leaves.
+ * happens: a test, a reveal, an attack on a rogue who leaves and what an Alarm
+ * threshold set off.
  */
 import type { Game, GameEvent, GameState, ThreatStep } from "@rogues/engine";
 
@@ -22,10 +23,11 @@ export interface Moment {
    * "test" is a test and what came of it, where that isn't told as part of
    * something larger. "reveal" is a room turned over, from the move into it.
    * "leaving" is one enemy's attack on a rogue moving out of its room.
-   * "round" is what the round itself does, as `ROUND` divides it, and what an
-   * Alarm threshold reached by such an attack set off.
+   * "threshold" is what an Alarm threshold set off, whatever raised the Alarm,
+   * with what was left of that. "round" is what the round itself does, as
+   * `ROUND` divides it.
    */
-  kind: "round" | "reveal" | "test" | "leaving";
+  kind: "round" | "reveal" | "test" | "leaving" | "threshold";
   /** The game as it stood when it ended, with nobody asked. */
   state: GameState;
   /** What was logged in it, which may have begun before the command. */
@@ -52,8 +54,6 @@ type Part =
 interface Division {
   /** Each of these begins a moment of its own. A part with none of them is one moment. */
   each?: EventType;
-  /** Each of these begins a moment of its own, apart from what the part began with. */
-  apart?: EventType;
   /** Each of these ends a moment. What comes after the last isn't one. */
   upTo?: EventType;
 }
@@ -66,7 +66,7 @@ const ROUND: Record<Part, Division | null> = {
   endOfPlayerPhase: {},
   move: { each: "enemyMoved" },
   attack: { each: "enemyAttacked" },
-  alarm: { apart: "alarmThreshold" },
+  alarm: {},
   encounters: { upTo: "encounterResolved" },
   over: null,
 };
@@ -110,6 +110,19 @@ const has = (events: readonly GameEvent[], type: EventType | undefined) =>
 /** Whether an event is an enemy's attack on a rogue moving out of its room. */
 const onLeaving = (e: GameEvent) => e.type === "enemyAttacked" && e.leaving === true;
 
+/**
+ * Whether the event at `at` is an Alarm threshold that set something off, which
+ * the engine logs right after it. One that did nothing (Varick already in play)
+ * is part of whatever raised the Alarm.
+ */
+function setsOff(log: readonly GameEvent[], at: number): boolean {
+  const then = log[at + 1];
+  return (
+    log[at]?.type === "alarmThreshold" &&
+    (then?.type === "died" || (then?.type === "cardMoved" && then.to.kind === "enemies"))
+  );
+}
+
 /** Whether the event at `at` is a move into a room that then turned over. */
 function movesToReveal(log: readonly GameEvent[], at: number): boolean {
   if (log[at]?.type !== "moved") return false;
@@ -129,35 +142,42 @@ function endsHere(
   const next = log[at];
   if (!next || stop === "free" || next.type === "turnStarted" || partBegun(next)) return true;
   if (last === "revealResolved" || movesToReveal(log, at)) return true;
-  // Each attack on the way out is over before the next one, and before the move
-  // itself. An Alarm threshold it reached is told apart from it.
-  if (events.some(onLeaving) && next.type === "alarmThreshold") return true;
-  if (events.some(onLeaving) || (!division && events[0]?.type === "alarmThreshold")) {
-    if (onLeaving(next) || next.type === "moved") return true;
+  // What a threshold sets off is told apart from what raised the Alarm, and is
+  // over before anything is asked or anything else begins.
+  if (setsOff(log, at)) return true;
+  const threshold = events[0]?.type === "alarmThreshold";
+  if (threshold && (stop || next.type === "testStarted" || next.type === division?.each)) {
+    return true;
+  }
+  // Each attack on the way out is over before the next one, and before the move itself.
+  if ((threshold || events.some(onLeaving)) && (onLeaving(next) || next.type === "moved")) {
+    return true;
   }
   // A test's outcome is known before anything else is asked, and before another test.
   if (has(events, "testResolved") && (stop || next.type === "testStarted")) return true;
   if (division?.upTo) return last === division.upTo;
-  if (next.type === division?.apart) return true;
   return next.type === division?.each && has(events, division.each);
 }
 
-/** Whether `events`, followed by `next`, are all of a moment of their part of the round. */
+/** Whether `events`, followed by `log[at]`, are all of a moment of their part of the round. */
 function finished(
+  log: readonly GameEvent[],
+  at: number,
   events: readonly GameEvent[],
-  next: GameEvent | undefined,
   division: Division | null,
   stop: Stop | undefined,
 ): boolean {
+  const next = log[at];
   const over = partBegun(next) === "over";
   // What killed the last rogue is a moment, wherever it happened; a test on a turn is one already.
   if (over && has(events, "died")) return division !== null || !has(events, "testResolved");
   if (!division) return false;
+  if (setsOff(log, at)) return true;
   if (division.upTo) return events.at(-1)?.type === division.upTo;
   // Otherwise a part that is one moment never got to its end if the game ended in it.
   if (over) return has(events, division.each);
   if (stop === "free" || partBegun(next) !== null) return true;
-  return !!next && (next.type === division.each || next.type === division.apart);
+  return !!next && next.type === division.each;
 }
 
 /** What `events` are a moment of, and which of them are in it; null for none. `waiting`: the rules have stopped in the middle of them, to ask something. */
@@ -166,10 +186,11 @@ function momentIn(
   whole: boolean,
   waiting: boolean,
 ): Omit<Moment, "state"> | null {
+  if (events[0]?.type === "alarmThreshold") return { kind: "threshold", events };
   if (events.at(-1)?.type === "revealResolved") return { kind: "reveal", events };
   const attack = events.findIndex(onLeaving);
   if (attack >= 0) return waiting ? null : { kind: "leaving", events: events.slice(attack) };
-  if (whole || events[0]?.type === "alarmThreshold") return { kind: "round", events };
+  if (whole) return { kind: "round", events };
   const resolved = events.findLast((e) => e.type === "testResolved");
   if (resolved?.type !== "testResolved") return null;
   const { id } = resolved.test;
@@ -203,7 +224,7 @@ export function moments(game: Game): Moment[] {
     if (!endsHere(log, at, events, division, stop)) continue;
     const moment = momentIn(
       events,
-      finished(events, log[at], division, stop),
+      finished(log, at, events, division, stop),
       at === log.length && stop === "midway",
     );
     const update = game.updates[at - 1 - before];

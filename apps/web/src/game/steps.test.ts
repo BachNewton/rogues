@@ -2,7 +2,6 @@ import { Game, toReplay } from "@rogues/engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { newGame } from "../../../../packages/engine/src/testing.ts";
 import { findExample, runExample } from "../dev/examples.ts";
-import { useSettings } from "../ui/settings.ts";
 import { leadMs, MOTION_MS, planMs } from "./motions.ts";
 import { leads, ownStep, PLAYBACK_GUARD_MS, restsOnTurn, stepCell, stepKind } from "./steps.ts";
 import { onSettleMotion, showCommand, sincePlayback, useGame } from "./store.ts";
@@ -127,21 +126,6 @@ describe("playing the rules' own steps back", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
-    useSettings.getState().setGameSpeed(1);
-  });
-
-  it("passes a timed step sooner at a faster game speed, and still waits at the ones that wait", () => {
-    useSettings.getState().setGameSpeed(3);
-    choose("endTurn");
-    choose("endTurn");
-    while (kind() !== "alarm") useGame.getState().advance();
-    // 1800 ms as designed: a third of that at three times the speed.
-    vi.advanceTimersByTime(599);
-    expect(kind()).toBe("alarm");
-    vi.advanceTimersByTime(1);
-    expect(kind()).toBe("encounter");
-    vi.advanceTimersByTime(60_000);
-    expect(kind()).toBe("encounter");
   });
 
   it("shows each step in turn: passing ones by themselves, the rest when their leader moves on", () => {

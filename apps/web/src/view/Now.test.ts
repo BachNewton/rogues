@@ -110,10 +110,10 @@ describe("a roll", () => {
     const { data } = box("after-roll");
     const at = (moment: Parameters<typeof NowView>[0]["at"]) =>
       drawn(data, moment === undefined ? {} : { at: moment });
-    const landing = at({ thrown: true, landed: true, summed: false, added: 0, settled: false });
+    const landing = at({ thrown: true, summed: false, added: 0, settled: false });
     expect(landing).not.toContain("r-roll-sum");
     expect(landing).not.toContain("r-roll-outcome");
-    const summed = at({ thrown: true, landed: true, summed: true, added: 0, settled: false });
+    const summed = at({ thrown: true, summed: true, added: 0, settled: false });
     expect(summed).toMatch(/class="r-roll-sum"[^>]*>5</);
     expect(summed).toMatch(/class="r-roll-now"[^>]*>5</);
     expect(summed).not.toContain("r-roll-outcome");
@@ -240,6 +240,13 @@ describe("a step that waits", () => {
     }
   });
 
+  it("highlights Continue while the keyboard's cursor is on screen", () => {
+    const focused = (cursorVisible: boolean) =>
+      box("step-encounter", { ui: { cursorVisible, device: "keyboard" } }).data.buttons;
+    expect(focused(true)).toMatchObject([{ kind: "continue", focused: true, hint: "Enter" }]);
+    expect(focused(false)).toMatchObject([{ kind: "continue", focused: false }]);
+  });
+
   it("has nothing to press for anyone else, who is told who they wait for unless it is already whose moment it is", () => {
     const { data: encounter, html } = box("step-waiting-for");
     expect(encounter).toMatchObject({ who: { name: "Spider" }, buttons: [], waitingFor: null });
@@ -253,12 +260,14 @@ describe("a step that waits", () => {
     expect(threshold.html).toContain("Waiting for");
   });
 
-  it("is an Alarm threshold's with its level, its text and the card it brought in", () => {
-    expect(box("step-alarm-threshold").data).toMatchObject({
-      title: "Alarm 10",
-      card: { defId: "varick" },
-      says: ["Put Varick into play in the Front Office."],
-    });
+  it("is an Alarm threshold's with its level, its text and the card it brought in, whatever reached it", () => {
+    for (const name of ["step-alarm-threshold", "step-threshold-test"])
+      expect(box(name).data, name).toMatchObject({
+        title: "Alarm 10",
+        card: { defId: "varick" },
+        test: null,
+        says: ["Put Varick into play in the Front Office."],
+      });
   });
 
   it("doesn't show an encounter's roll again once it is resolved, only what came of it", () => {
@@ -501,13 +510,29 @@ describe("something being weighed", () => {
     expect(box("propose-enemy").data).toMatchObject({
       showing: "weighed",
       card: { defId: "shiv" },
-      test: { target: 10 },
+      test: { target: 10, chance: expect.closeTo(0.83, 2) },
       buttons: [{ kind: "back" }],
     });
   });
 
+  it("leaves a choice's own buttons where they are, so the one pointed at can be pressed", () => {
+    const asked = box("choice-odds").data;
+    for (const answer of asked.buttons) {
+      if (answer.action.kind !== "entry" || answer.action.entry.kind !== "option") continue;
+      const { option } = answer.action.entry;
+      const { data } = box("choice-odds", { pointing: () => ({ over: option.id }) });
+      expect(data).toMatchObject({ showing: "weighed", test: { dice: null } });
+      expect(data.buttons).toEqual(asked.buttons);
+    }
+    expect(labels(asked)).toEqual(["Will", "Might", "Back"]);
+  });
+
   it("says what else a card adds to a success, beside the chance it leaves", () => {
-    expect(box("propose-boost-extra").data.test?.weighed?.text).toBe("72% → 83%, +1 lock");
+    expect(box("propose-boost-extra").data.test?.weighed).toEqual({
+      label: "Finesse",
+      value: 1,
+      text: "72% → 83%, +1 lock",
+    });
   });
 
   it("stays on a roll that waits as one more line, with what it makes of the chance", () => {
@@ -528,6 +553,7 @@ describe("something being weighed", () => {
     });
     expect(nowData(scene)?.test?.weighed).toMatchObject({
       label: "Falo's ability",
+      value: 2,
       text: "72% → 92%",
     });
   });
@@ -535,6 +561,7 @@ describe("something being weighed", () => {
   it("says what a card would make of a roll already failed, which stands until the card is played", () => {
     const { data, html } = box("propose-rescue");
     expect(data.says).toEqual(["Succeeds"]);
+    expect(data.test?.weighed).toMatchObject({ label: "All According to Plan", value: 2 });
     expect(html).toContain(">Failure</span>");
     expect(box("propose-rescue-less").data.says).toEqual(["Fails, damage 2 → 1"]);
   });

@@ -30,7 +30,7 @@ import swordSwingUrl from "../assets/sounds/sword-swing.mp3";
 import thresholdUrl from "../assets/sounds/threshold.mp3";
 import victoryUrl from "../assets/sounds/victory.mp3";
 import type { SoundName } from "../game/sounds.ts";
-import { useSettings } from "./settings.ts";
+import { useVolume } from "./volume.ts";
 
 /** Each sound's file, and how loud it is beside the others: what happens often is quieter. */
 const CLIPS: Record<SoundName, { url: string; gain: number }> = {
@@ -62,7 +62,7 @@ const loaded = new Map<SoundName, AudioBuffer>();
 
 /** The volume as it is played: squared, since loudness is heard that way, so half the slider sounds half as loud. */
 function level(): number {
-  const { volume, muted } = useSettings.getState();
+  const { volume, muted } = useVolume.getState();
   return muted ? 0 : volume ** 2;
 }
 
@@ -91,7 +91,7 @@ function wake(): void {
 if (typeof window !== "undefined" && "AudioContext" in window) {
   for (const type of ["pointerdown", "pointerup", "keydown"])
     window.addEventListener(type, wake, { capture: true });
-  useSettings.subscribe(() => {
+  useVolume.subscribe(() => {
     if (out) out.volume.gain.value = level();
   });
 }

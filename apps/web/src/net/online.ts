@@ -7,14 +7,23 @@
  * Every change a player makes is applied to their own game at once and then
  * sent; the room relays each accepted command to everyone. When a command of
  * this client's loses a race, or never reached the room, the client rebuilds
- * its game from what the room sent. Nothing waits on a timer and nothing is
- * retried. With no heartbeat, the client can't know the room is reachable, only
- * that something failed: the browser closed the connection, or a message
- * couldn't be sent. Only then does it show as offline, until something
- * reconnects it (the browser coming back online, the tab being shown again, or
- * the player).
+ * its game from what the room sent. When its game turns out not to be the
+ * room's in any other way, it asks for the whole game, and takes no input until
+ * it has it. Nothing waits on a timer and nothing is retried. With no heartbeat,
+ * the client can't know the room is reachable, only that something failed: the
+ * browser closed the connection, or a message couldn't be sent. Only then does it
+ * show as offline, until something reconnects it (the browser coming back online,
+ * the tab being shown again, or the player).
  */
-import { type Command, Game, MAX_ROGUES, type RogueId, rebuildGame } from "@rogues/engine";
+import {
+  type Command,
+  commandId,
+  Game,
+  logIds,
+  MAX_ROGUES,
+  type RogueId,
+  rebuildGame,
+} from "@rogues/engine";
 import {
   type Book,
   CLOSE_DELETED,
@@ -51,7 +60,7 @@ import {
   sameAttention,
 } from "./attention.ts";
 import { deviceId, rememberCampaign, rememberedCampaigns, savedName, saveName } from "./device.ts";
-import { commandOutcome, matchesLog, type RoomLog } from "./sync.ts";
+import { commandOutcome, lastId, type RoomLog, showsRefused } from "./sync.ts";
 
 export type Connection = "connecting" | "online" | "offline";
 
@@ -79,7 +88,7 @@ export interface OnlineStore {
   players: Player[];
   /** This tab's connection among `players`. */
   me: string | null;
-  /** Set when the room's game doesn't replay on this build, so the game stopped short. */
+  /** Set while the room's game doesn't replay on this build, so the game stopped short: it takes no input. */
   divergence: string | null;
   /**
    * The scenario being played was begun on another version of the engine: this
@@ -134,7 +143,7 @@ function savedHeld(room: RoomCode): Held | null {
 }
 
 let socket: WebSocket | null = null;
-/** The room's log as far as this client has been told; null until the room answers. */
+/** The room's log as far as this client has been told; null until the room answers, and there is no input without it. */
 let log: RoomLog | null = null;
 /** Counts the room's scenarios and rewrites of their logs, as it last said in its lobby. */
 let lobbyEpoch = 0;
@@ -157,7 +166,7 @@ let pressed: Place | null = null;
 function sayPlace(place: Place): void {
   if (!log) return;
   log.place = place;
-  send({ type: "place", epoch: log.epoch, place });
+  send({ type: "place", epoch: log.epoch, after: log.last, place });
 }
 
 function statusOf(game: Game): GameStatus {
@@ -198,10 +207,21 @@ function remember(): void {
   }
 }
 
-function hello(have: number | null, epoch: number | null): void {
+/** Joins the room, saying how much of its game this client has. */
+function hello(): void {
+  const have = log?.commands.length ?? null;
+  const last = log?.last ?? null;
+  const epoch = log?.epoch ?? null;
   const { name, seats, chosen } = useOnline.getState();
   const who = deviceId();
-  send({ type: "hello", have, epoch, who, name, seats, chosen, build: BUILD.commit });
+  send({ type: "hello", have, last, epoch, who, name, seats, chosen, build: BUILD.commit });
+}
+
+/** This client's game isn't the room's: takes no input, and nothing the room says, until it has sent the whole of its own. */
+function askForGame(): void {
+  log = null;
+  pressed = null;
+  hello();
 }
 
 /** The rogues held in the room by anyone but this tab. */
@@ -223,13 +243,34 @@ function seatsChanged(): void {
   refreshView();
 }
 
-/** Replaces the client's game with the room's, at the place everyone is, dropping any command of its own still on its way. */
-function rebuild(): void {
-  if (!log) return;
+/**
+ * Replaces the client's game with this log, at the place everyone is, dropping
+ * any command of its own still on its way. False when this engine refuses some
+ * of the log, and the game stops there.
+ */
+function rebuild({ setup, commands, place }: RoomLog): boolean {
   pressed = null;
-  const { game, divergence } = rebuildGame({ setup: log.setup, commands: log.commands });
+  const { game, divergence } = rebuildGame({ setup, commands });
   useOnline.setState({ divergence: divergence?.message ?? null });
-  showGameAt(game, log.place);
+  showGameAt(game, place);
+  return divergence === null;
+}
+
+/** Corrects the client's game from what it has been told of the room's, or else from the whole of it. */
+function correct(from: RoomLog): void {
+  if (!rebuild(from)) askForGame();
+}
+
+/**
+ * The room's own log has a command this engine refuses, and so does everyone's,
+ * since they all run the same one: nobody could play on from it. Cuts the log
+ * back to the last command that stands. Every client says so, and the first to
+ * arrive does it.
+ */
+function cutBack({ epoch, last, setup, commands }: RoomLog): void {
+  const { game, applied } = rebuildGame({ setup, commands });
+  const id = logIds({ setup, commands })[applied] as string;
+  send({ type: "undo", epoch, after: last, id, keep: applied, status: statusOf(game) });
 }
 
 /** Per tab: the room, its stamp and this page's own, when the page last reloaded because the two stamps differ. */
@@ -255,23 +296,34 @@ function reloaded(stamp: string): boolean {
   return false;
 }
 
-/** After the room has sent its whole log, or the rest of it: the client's game must be exactly that, and its screen where everyone is. */
-function caughtUp(): void {
-  if (!log) return;
-  pressed = null;
-  if (matchesLog(useGame.getState().game, log)) returnTo(log.place);
-  else rebuild();
-  useOnline.setState({ connection: "online", at: "game" });
+/** Leaves the connection to a room whose scenario this page can't play, with `playing` others in it, and says so. */
+function shutOut(playing: number): void {
+  disconnect();
+  useOnline.setState({ outdated: { playing }, connection: "offline" });
 }
 
-function applyRemote(game: Game, command: Command): void {
+/** After the room has sent its `whole` log, or the rest of it: the client's game must be exactly that, and its screen where everyone is. */
+function caughtUp(now: RoomLog, whole: boolean): void {
+  log = now;
+  pressed = null;
+  const { divergence } = useOnline.getState();
+  let plays = true;
+  if (divergence === null && lastId(useGame.getState().game) === now.last) returnTo(now.place);
+  else plays = rebuild(now);
+  useOnline.setState({ connection: "online", at: "game" });
+  if (plays) return;
+  if (whole) cutBack(now);
+  else askForGame();
+}
+
+function applyRemote(game: Game, command: Command, now: RoomLog): void {
   const from = game.state.log.length;
   try {
     game.record = true;
     game.submit(command);
   } catch {
-    // This build's engine refuses it: rebuild, which says where the game stopped.
-    rebuild();
+    // The game it was applied to isn't the room's, or this build's engine refuses it.
+    correct(now);
     return;
   }
   // A debug change shows at once. Anything else plays out, behind what this player has yet to see.
@@ -284,13 +336,12 @@ function receive(message: ServerMessage): void {
     case "stamp":
       // Compared before anything is said, so the players in the room never see this one come and go.
       if (message.stamp === null || message.stamp === STAMP) {
-        hello(log ? log.commands.length : null, log?.epoch ?? null);
+        hello();
       } else if (ending && message.playing === 0) {
-        send({ type: "finish", epoch: message.epoch });
-        hello(null, null);
+        send({ type: "finish", epoch: message.epoch, after: message.last });
+        hello();
       } else if (reloaded(message.stamp)) {
-        disconnect();
-        useOnline.setState({ outdated: { playing: message.playing }, connection: "offline" });
+        shutOut(message.playing);
       }
       ending = false;
       return;
@@ -325,7 +376,7 @@ function receive(message: ServerMessage): void {
       return;
     case "game": {
       if (message.stamp !== STAMP) {
-        reloaded(message.stamp);
+        if (reloaded(message.stamp)) shutOut(Math.max(0, useOnline.getState().players.length - 1));
         return;
       }
       const { at, chosen, seats } = useOnline.getState();
@@ -334,24 +385,21 @@ function receive(message: ServerMessage): void {
         seats: message.setup.rogues.filter((rogue) => seats.includes(rogue)),
         chosen: chosen || at === "lobby",
       });
-      log = {
-        epoch: message.epoch,
-        setup: message.setup,
-        commands: message.commands,
-        place: message.place,
-      };
-      caughtUp();
+      const { epoch, setup, commands, place } = message;
+      caughtUp({ epoch, setup, commands, last: lastId({ setup, commands }), place }, true);
       return;
     }
-    case "synced":
+    case "synced": {
       if (!log || log.epoch !== message.epoch || message.from > log.commands.length) {
-        hello(null, null);
+        askForGame();
         return;
       }
-      log.commands = [...log.commands.slice(0, message.from), ...message.commands];
-      log.place = message.place;
-      caughtUp();
+      const { epoch, setup } = log;
+      const commands = [...log.commands.slice(0, message.from), ...message.commands];
+      const last = lastId({ setup, commands });
+      caughtUp({ epoch, setup, commands, last, place: message.place }, false);
       return;
+    }
     case "place":
       if (!log || log.epoch !== message.epoch) return;
       log.place = message.place;
@@ -360,23 +408,31 @@ function receive(message: ServerMessage): void {
     case "command": {
       if (!log || log.epoch !== message.epoch) return;
       const { game } = useGame.getState();
-      const outcome = commandOutcome(
-        game.commands,
-        log.commands.length,
-        message.n,
-        message.command,
-      );
+      const outcome = commandOutcome(game, log, message.id, message.command);
       if (outcome === "resync") {
-        hello(null, null);
+        askForGame();
         return;
       }
       log.commands.push(message.command);
-      if (outcome === "rebuild") rebuild();
-      else if (outcome === "apply") applyRemote(game, message.command);
-      else if (pressed?.n === message.n) {
+      log.last = message.id;
+      if (outcome === "rebuild") correct(log);
+      else if (outcome === "apply") applyRemote(game, message.command, log);
+      else if (pressed?.n === log.commands.length - 1) {
         sayPlace(pressed);
         pressed = null;
       }
+      return;
+    }
+    case "refused": {
+      // A lost race is corrected by the time this comes, from what won it. Anything
+      // left is a disagreement nothing else would have shown.
+      const { epoch, last, id } = message;
+      if (!log) {
+        if (useOnline.getState().at === "lobby" && epoch !== lobbyEpoch) askForGame();
+        return;
+      }
+      if (log.epoch !== epoch || log.last !== last) askForGame();
+      else if (id !== null && showsRefused(useGame.getState().game, log, id)) correct(log);
       return;
     }
   }
@@ -449,23 +505,42 @@ function disconnect(): void {
 }
 
 const link: GameLink = {
-  ready: () => log !== null && useOnline.getState().connection === "online",
+  ready() {
+    const { connection, divergence } = useOnline.getState();
+    return log !== null && connection === "online" && divergence === null;
+  },
   sent(game, command) {
     if (!log) return;
-    const n = game.commands.length - 1;
-    send({ type: "command", epoch: log.epoch, n, command, status: statusOf(game) });
+    const { setup, commands } = game;
+    const after = lastId({ setup, commands: commands.slice(0, -1) });
+    const id = commandId(after, command);
+    send({ type: "command", epoch: log.epoch, after, id, command, status: statusOf(game) });
   },
   movedOn(place) {
     if (log && place.n < log.commands.length) sayPlace(place);
     else pressed = place;
   },
-  undone(game, n) {
+  undone(game, was) {
     if (!log) return;
-    send({ type: "undo", epoch: log.epoch, n, keep: game.commands.length, status: statusOf(game) });
+    send({
+      type: "undo",
+      epoch: log.epoch,
+      after: lastId(was),
+      id: lastId(game),
+      keep: game.commands.length,
+      status: statusOf(game),
+    });
   },
-  replaced(game, n) {
+  replaced(game, was) {
     if (!log) return;
-    send({ type: "newGame", epoch: log.epoch, n, setup: game.setup, status: statusOf(game) });
+    send({
+      type: "newGame",
+      epoch: log.epoch,
+      after: lastId(was),
+      id: lastId(game),
+      setup: game.setup,
+      status: statusOf(game),
+    });
   },
   leave: () => leaveOnline(),
   // A player acts only for the rogues they hold; spectating, for nobody. The
@@ -529,12 +604,14 @@ export function startScenario(scenario: string, rogues: readonly RogueId[]): voi
   if (at !== "lobby" || connection !== "online") return;
   const game = new Game(freshSetup(rogues, scenario));
   const { setup } = game;
-  send({ type: "start", epoch: lobbyEpoch, stamp: STAMP, setup, status: statusOf(game) });
+  const id = lastId(game);
+  send({ type: "start", epoch: lobbyEpoch, stamp: STAMP, setup, id, status: statusOf(game) });
 }
 
 /** Takes everyone back to the lobby from a scenario that is over. */
 export function finishScenario(): void {
-  if (log) send({ type: "finish", epoch: log.epoch });
+  if (!log || !link.ready()) return;
+  send({ type: "finish", epoch: log.epoch, after: lastId(useGame.getState().game) });
 }
 
 /** Ends a scenario begun on another version, which nobody is playing any more, and goes to the campaign's lobby. */

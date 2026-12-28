@@ -9,7 +9,7 @@ import { nowData } from "../view/Now.tsx";
 import { Room, roomData } from "../view/Room.tsx";
 import { viewerOf } from "../view/scene.ts";
 import { viewedRogue } from "./describe.ts";
-import { oddsOf, rollOf } from "./odds.ts";
+import { oddsOf } from "./odds.ts";
 
 function scene(component: string, name: string) {
   const example = findExample(component, name);
@@ -52,6 +52,17 @@ describe("an option's odds, in words", () => {
       text: "Fails",
       damage: "2 → 1",
     });
+  });
+});
+
+describe("the odds of something that asks first", () => {
+  it("are none when an answer rolls nothing: then only the answers can say", () => {
+    const { option, preview: test } = preview("Band", "ready", (o) => o.kind === "pickLock");
+    const answers = [
+      { option, preview: test },
+      { option, preview: null },
+    ];
+    expect(oddsOf({ kind: "choice", message: "", answers })).toBeNull();
   });
 });
 
@@ -98,35 +109,5 @@ describe("the now box's own buttons", () => {
     expect(now("pass-odds")).toEqual([["Pass", "8%"]]);
     expect(now("after-roll")?.[0]).toEqual(["Pass", null]);
     expect(now("test")?.[0]).toEqual(["Roll", null]);
-  });
-});
-
-describe("what an option rolls", () => {
-  const rolls = (component: string, name: string, match: (o: Option) => boolean) =>
-    rollOf(preview(component, name, match).preview);
-
-  it("is the dice and the stat they add, by name", () => {
-    expect(rolls("Band", "full-turn", (o) => o.kind === "pickLock")).toBe("2d6 + Dexterity");
-    expect(rolls("Band", "full-turn", (o) => o.kind === "attack")).toBe("2d6 + Might");
-    expect(rolls("Band", "full-turn", (o) => o.kind === "sneak")).toBe("2d6 + Agility");
-  });
-
-  it("names both stats of a choice between them, and adds an item's bonus", () => {
-    expect(rolls("Room", "own-action-odds", (o) => o.kind === "locationAction")).toBe(
-      "2d6 + Will or Might",
-    );
-    expect(rolls("Now", "propose-card", (o) => o.label.startsWith("Lockpicks"))).toBe(
-      "2d6 + Dexterity + 2",
-    );
-  });
-
-  it("is nothing when an answer of what it asks first rolls nothing", () => {
-    const { option, preview: test } = preview("Band", "ready", (o) => o.kind === "pickLock");
-    const answers = [
-      { option, preview: test },
-      { option, preview: null },
-    ];
-    expect(rollOf({ kind: "choice", message: "", answers })).toBeNull();
-    expect(oddsOf({ kind: "choice", message: "", answers })).toBeNull();
   });
 });

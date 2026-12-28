@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { getLocationDef, getScenario, locationText } from "./content/registry.ts";
 import type { Game } from "./game.ts";
-import { roundOutlook, roundProgress } from "./round.ts";
+import { firstRogue, roundOutlook, roundProgress } from "./round.ts";
 import { enemyForecast } from "./sight.ts";
 import { endTurn, inHand, newGame, pending } from "./testing.ts";
 import type { GameEvent } from "./types.ts";
-import { enemyNote, promptNote, stepNote, turnLeft, wouldSettle } from "./why.ts";
+import { stepNote, turnLeft, wouldSettle } from "./why.ts";
 
 describe("roundProgress", () => {
   it("has Refresh done and the rest to come during the turns", () => {
@@ -67,38 +67,19 @@ describe("roundProgress", () => {
   });
 });
 
-describe("promptNote", () => {
-  it("says what a lock pick's success does, with the room's locks", () => {
-    const game = newGame();
-    expect(promptNote(game.state)).toBeNull();
-    game.choose("spider", "pickLock:B1");
-    expect(promptNote(game.state)).toBe("A success removes a lock from Cell Block A, which has 4.");
-  });
-
-  it("warns of an enemy in the acting rogue's room, and says what an attack does", () => {
-    const game = newGame();
-    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
-    expect(promptNote(game.state)).toBe(
-      "Imperial Guard is here. It attacks in the threat phase unless Spider is hidden or gone by then.",
-    );
-    const attack = pending(game).options.find((o) => o.kind === "attack");
-    if (!attack) throw new Error("no attack");
-    game.choose("spider", attack.id);
-    expect(promptNote(game.state)).toMatch(
-      /^A success deals 1 damage to Imperial Guard, which has \d health left\.$/,
-    );
-  });
-
-  it("says what incoming damage would leave", () => {
-    const game = newGame();
-    game.debug({ op: "giveCard", rogue: "lydia", defId: "dodge" });
-    game.debug({ op: "setGear", rogue: "lydia", value: 5 });
-    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+describe("firstRogue", () => {
+  it("is the first in seat order still in the game, whoever's turn it is, and nobody once all are gone", () => {
+    const game = newGame({ rogues: ["lydia", "spider"] });
+    expect(firstRogue(game.state)).toBe("lydia");
     endTurn(game);
-    endTurn(game);
-    const trigger = pending(game).trigger;
-    expect(trigger?.kind).toBe("wouldTakeDamage");
-    expect(promptNote(game.state)).toMatch(/^It would leave \w+ with \d of \d health\.$/);
+    expect(game.state.activeRogue).toBe("spider");
+    expect(firstRogue(game.state)).toBe("lydia");
+    const [lydia, spider] = game.state.rogues;
+    if (!lydia || !spider) throw new Error("no rogues");
+    lydia.status = "escaped";
+    expect(firstRogue(game.state)).toBe("spider");
+    spider.status = "dead";
+    expect(firstRogue(game.state)).toBeNull();
   });
 });
 
@@ -194,28 +175,6 @@ describe("turnLeft", () => {
       detail: "Spider can still do what costs no action.",
       onlyEndTurn: false,
     });
-  });
-
-  it("leaves out the warning about an enemy once nothing can be done about it", () => {
-    const quick = spent("quick");
-    quick.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
-    expect(promptNote(quick.state)).toMatch(/^Imperial Guard is here/);
-    const nothing = spent();
-    nothing.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
-    expect(promptNote(nothing.state)).toBeNull();
-  });
-});
-
-describe("enemyNote", () => {
-  it("says what an enemy does in the threat phase, and nothing for another card", () => {
-    const game = newGame();
-    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "D3" });
-    const guard = game.state.enemies[0];
-    if (!guard) throw new Error("no guard");
-    expect(enemyNote(game.state, guard.uid)).toBe(
-      "In the threat phase it attacks every rogue in its room who isn't hidden, for 1 damage each.",
-    );
-    expect(enemyNote(game.state, game.state.rogues[0]?.hand[0] ?? -1)).toBeNull();
   });
 });
 
@@ -395,6 +354,14 @@ describe("roundOutlook", () => {
     expect(at("enemyMoved").map((s) => roundOutlook(s).move.count)).toEqual([1, 0]);
     expect(at("enemyMoved").map((s) => roundOutlook(s).attack.count)).toEqual([2, 2]);
     expect(at("enemyAttacked").at(-1)).toBeDefined();
+    // Every enemy has moved: none is said to stay.
+    for (const s of [...at("enemyMoved").slice(-1), ...at("enemyAttacked")]) {
+      expect(roundOutlook(s).move).toEqual({
+        count: 0,
+        short: "None left to move",
+        text: "No enemy has a move left this round.",
+      });
+    }
     expect(JSON.stringify(at("enemyMoved"))).toBe(before);
   });
 });

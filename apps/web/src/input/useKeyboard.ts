@@ -20,7 +20,7 @@ const PAN_KEYS: Record<string, readonly [x: number, y: number]> = {
   KeyD: [-1, 0],
 };
 
-/** The intents a held key repeats: moving a cursor, zooming, and confirm (which, held, only moves on from steps). */
+/** The intents a held key repeats: moving a cursor, zooming, and confirm (which, held, answers nothing and moves nothing on). */
 const REPEATS: ReadonlySet<Intent["type"]> = new Set(["move", "hand", "zoom", "confirm"]);
 
 export function useKeyboard(): void {
@@ -49,12 +49,13 @@ export function useKeyboard(): void {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       // Typing never triggers game keys. Esc (the game menu) always works, and ~
       // works in the debug panel's fields; in text areas and [data-native-keys]
-      // forms, Esc is the only game key.
+      // forms, Esc is the only game key. A slider isn't typed in: its keys are
+      // intents, like every other control's.
       const target = e.target instanceof Element ? e.target : null;
       const debugKey = e.code === "Backquote" || e.key === "`" || e.key === "~";
       if (e.code !== "Escape") {
         if (target?.closest("textarea, [data-native-keys]")) return;
-        if (target?.closest("input, select") && !debugKey) return;
+        if (target?.closest('input:not([type="range"]), select') && !debugKey) return;
       }
       if (e.code in PAN_KEYS) {
         e.preventDefault();
@@ -73,7 +74,7 @@ export function useKeyboard(): void {
       const intent = intentFor(e);
       if (!intent) return;
       e.preventDefault();
-      // A held key steps a cursor and runs through steps on screen; it never repeats a decision.
+      // A held key steps a cursor and zooms; it never repeats a decision.
       if (e.repeat && !REPEATS.has(intent.type)) return;
       useUi.getState().setDevice("keyboard");
       dispatch(intent);

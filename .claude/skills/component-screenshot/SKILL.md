@@ -41,7 +41,7 @@ Options after a capture are that capture's; before the first, every capture's:
   pointer drawn where their hand is. Repeat it for several, in order: `click
   room:B1`, `hover hand:Skillful` (its details card opens), `key l`, `drag
   hand:Shiv to discard`, `carry button:Attack over enemy` (drag it there and
-  don't let go), `away` (move the pointer off things), `hold 800`, `until text:No enemy moves` (wait for
+  don't let go), `away` (move the pointer off things), `hold 800`, `until text:Success` (wait for
   something to come on screen, for a step that passes by itself).
   A target names a thing by what it is, never by where: `room:<cell>`,
   `rogue:<id>`, `enemy`, `card:<name>`, `hand:<name>`, `inplay:<name>`, `deck`,

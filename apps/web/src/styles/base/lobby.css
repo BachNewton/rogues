@@ -84,9 +84,8 @@
 }
 .r-area-name {
   max-width: 200px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-align: center;
   font-size: 14px;
   font-weight: 600;
   line-height: 20px;
@@ -105,9 +104,12 @@
 .r-area[data-you="true"][data-empty="true"] > .r-area-mat {
   min-width: 300px;
 }
-.r-area-hint {
-  color: var(--r-muted);
-  font-size: 15px;
+/* An empty area of the player's own has the place of a card in it: a rogue goes here. */
+.r-area[data-you="true"][data-empty="true"] > .r-area-mat::before {
+  content: "";
+  width: var(--card-w);
+  height: calc(var(--card-w) * 1.4);
+  border-radius: var(--r-card-radius);
 }
 /* Where the rogue picked up goes: the whole place is what's clicked. */
 .r-put {
@@ -124,10 +126,9 @@
   left: 220px;
   right: 220px;
   bottom: 24px;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-wrap: balance;
   font-size: 13px;
   color: var(--r-muted);
 }

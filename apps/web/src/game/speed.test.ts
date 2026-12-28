@@ -1,16 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import {
-  SPEED,
-  scaled,
-  speedLabel,
-  useSettings,
-  VOLUME,
-  validSpeed,
-  validVolume,
-  volumeLabel,
-} from "./settings.ts";
+import { describe, expect, it } from "vitest";
 
 const SRC = join(import.meta.dirname, "..");
 
@@ -42,68 +32,14 @@ function argumentsFrom(text: string, start: number): string[] {
   return args;
 }
 
-afterEach(() => useSettings.getState().setGameSpeed(SPEED.normal));
-
-describe("game speed", () => {
-  it("starts as designed, and reads as the player would say it", () => {
-    expect(useSettings.getState().gameSpeed).toBe(1);
-    expect(speedLabel(1)).toBe("1×");
-    expect(speedLabel(1.25)).toBe("1.25×");
+describe("every duration goes through the game's speed", () => {
+  it("which is set in one place: no stylesheet gives it a value of its own", () => {
+    const set = files(join(SRC, "styles"), [".css"]).filter((path) =>
+      /--r-speed\s*:/.test(readFileSync(path, "utf8")),
+    );
+    expect(set).toEqual([]);
   });
 
-  it("keeps to the slider's range and steps, whatever it's given", () => {
-    expect(validSpeed(0.1)).toBe(0.5);
-    expect(validSpeed(9)).toBe(3);
-    expect(validSpeed(1.3)).toBe(1.25);
-    expect(validSpeed("fast")).toBe(1);
-    expect(validSpeed(Number.NaN)).toBe(1);
-  });
-
-  it("moves a step at a time and stops at either end", () => {
-    const { stepGameSpeed } = useSettings.getState();
-    stepGameSpeed(1);
-    expect(useSettings.getState().gameSpeed).toBe(1.25);
-    stepGameSpeed(20);
-    expect(useSettings.getState().gameSpeed).toBe(3);
-    stepGameSpeed(-20);
-    expect(useSettings.getState().gameSpeed).toBe(0.5);
-  });
-
-  it("scales a duration: twice the speed, half the time", () => {
-    expect(scaled(400)).toBe(400);
-    useSettings.getState().setGameSpeed(2);
-    expect(scaled(400)).toBe(200);
-    useSettings.getState().setGameSpeed(0.5);
-    expect(scaled(400)).toBe(800);
-  });
-});
-
-describe("the sound", () => {
-  afterEach(() => useSettings.getState().setVolume(VOLUME.normal));
-
-  it("is on as the game starts, and reads as the player would say it", () => {
-    expect(useSettings.getState()).toMatchObject({ volume: 0.7, muted: false });
-    expect(volumeLabel({ volume: 0.7, muted: false })).toBe("70%");
-    expect(volumeLabel({ volume: 0.7, muted: true })).toBe("Muted");
-  });
-
-  it("keeps to the slider's range and steps, whatever it's given", () => {
-    expect(validVolume(-1)).toBe(0);
-    expect(validVolume(4)).toBe(1);
-    expect(validVolume(0.34)).toBe(0.3);
-    expect(validVolume("loud")).toBe(0.7);
-  });
-
-  it("keeps its volume while muted, and is heard again once the volume is changed", () => {
-    const { toggleMuted, stepVolume } = useSettings.getState();
-    toggleMuted();
-    expect(useSettings.getState()).toMatchObject({ volume: 0.7, muted: true });
-    stepVolume(1);
-    expect(useSettings.getState()).toMatchObject({ volume: 0.8, muted: false });
-  });
-});
-
-describe("every duration goes through the speed", () => {
   it("in the stylesheets: no transition or animation names a time but in --r-ms", () => {
     const bare: string[] = [];
     for (const path of files(join(SRC, "styles"), [".css"])) {

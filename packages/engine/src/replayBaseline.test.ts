@@ -134,3 +134,24 @@ describe("replay baseline: searches", () => {
     expect({ commands: game.commands.length, states }).toMatchSnapshot();
   });
 });
+
+/** The guards rooms bring in from outside the encounter deck, by hand: the bots seldom get as far as the Barracks. */
+describe("replay baseline: set-aside guards", () => {
+  it("a Patrol Route brings in one, and the Barracks two", () => {
+    const game = newGame();
+    const states: string[] = [];
+    const guards = () =>
+      game.state.enemies.filter((e) => e.defId === "imperial-guard").map((e) => e.location);
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "D2" });
+    game.debug({ op: "setLocks", cell: "D2", locks: 0 });
+    game.choose("spider", "move:C2");
+    states.push(stateFingerprint(game.state));
+    expect(guards()).toEqual(["C2"]);
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "D4" });
+    game.debug({ op: "reveal", cell: "D4" });
+    game.choose("spider", "move:E4");
+    states.push(stateFingerprint(game.state));
+    expect(guards()).toEqual(["C2", "E4", "E4"]);
+    expect({ commands: game.commands.length, states }).toMatchSnapshot();
+  });
+});

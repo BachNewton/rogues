@@ -18,6 +18,7 @@ import {
   type InPlayCard,
   type LocationDef,
   onRevealText,
+  type PlayerCardDef,
   type RogueId,
   STATS,
   type Uid,
@@ -83,31 +84,41 @@ function rulesText(def: CardDef): string {
   return def.text.replace(/^Injury — Put [^.]+ into play\. /, "");
 }
 
-/**
- * An ability's printed words as its card says them: what it costs first and in
- * short ("Action, 1 use"), then what it does. One with no cost has only words.
- */
-export function abilityWords(text: string): { cost: string | null; does: string } {
-  const opening =
-    /^(?:Action: |As an action[,:]? (?:spend [^:.]{0,40}: |exhaust [^:.]{0,40}: )?|(?:spend|exhaust) [^:.]{0,40}: )/i.exec(
-      text,
-    )?.[0];
-  if (!opening) return { cost: null, does: text };
-  const said = opening.toLowerCase();
-  const gear = /spend (\d+) gear/.exec(said)?.[1];
+/** The words a card's printed ability opens with to say what using it costs. */
+const COST_WORDS =
+  /^(?:Action: |As an action[,:]? (?:(?:spend|exhaust) [^:.]{0,40}: )?|(?:spend|exhaust) [^:.]{0,40}: )/i;
+
+/** What using a card in play costs, in short: "Action, 1 use". Null for a card with nothing to use, or a use that costs nothing. */
+export function costToUse({ abilities, uses }: PlayerCardDef): string | null {
+  const [ability] = abilities ?? [];
+  if (!ability) return null;
   const cost = [
-    said.includes("action") && "Action",
-    /spend a (use|charge)/.test(said) && "1 use",
-    said.includes("exhaust") && "Exhaust",
-    gear && `${gear} gear`,
+    ability.timing === "action" && "Action",
+    ability.spendUse && uses !== null && "1 use",
+    ability.exhaust && "Exhaust",
   ].filter(Boolean);
+  return cost.join(", ") || null;
+}
+
+/** An ability's printed words as its card says them, with what it costs said in short, `cost`, before them. */
+export function abilityWords(
+  text: string,
+  cost: string | null,
+): { cost: string | null; does: string } {
+  const opening = cost === null ? undefined : COST_WORDS.exec(text)?.[0];
+  if (!opening) return { cost: null, does: text };
+  // Gear an ability asks for is only in its words: the engine's data has no field for it.
+  const gear = /spend (\d+ gear)/i.exec(opening)?.[1];
   const rest = text.slice(opening.length);
-  return { cost: cost.join(", "), does: rest.charAt(0).toUpperCase() + rest.slice(1) };
+  return {
+    cost: gear ? `${cost}, ${gear}` : cost,
+    does: rest.charAt(0).toUpperCase() + rest.slice(1),
+  };
 }
 
 /** One paragraph of a card's rules: what it costs in bold, and any limit on it in small type under it. */
-function Ability({ text }: { text: string }) {
-  const { cost, does } = abilityWords(text);
+function Ability({ text, asks }: { text: string; asks: string | null }) {
+  const { cost, does } = abilityWords(text, asks);
   const lead = /^(On Reveal:|Ranged\.|Hunter, Retaliate\.)/.exec(does)?.[0] ?? "";
   const limit = /\([^)]*limit[^)]*\)$/i.exec(does)?.[0] ?? "";
   return (
@@ -172,17 +183,20 @@ interface Face {
   has: { glyph: GlyphName; text?: string; word?: string } | null;
   /** An enemy's or a rogue's numbers, by name, on a full card. */
   stats: { glyph: GlyphName; label: string; value: string | number; hurt?: boolean }[];
+  /** What using its ability costs, in short, which its rules open with. */
+  asks: string | null;
   /** Its rules, a paragraph each. */
   rules: string[];
 }
 
-const PLAIN: Pick<Face, "sub" | "cost" | "fast" | "defense" | "has" | "stats"> = {
+const PLAIN: Pick<Face, "sub" | "cost" | "fast" | "defense" | "has" | "stats" | "asks"> = {
   sub: null,
   cost: null,
   fast: false,
   defense: null,
   has: null,
   stats: [],
+  asks: null,
 };
 
 const PLAYER_TYPES = { event: "Event", item: "Item", ally: "Ally" } as const;
@@ -230,6 +244,7 @@ function cardFace(def: CardDef, inPlay: boolean, enemy: EnemyVitals | undefined)
     // One in play is paid for, and what it takes to use is in its rules.
     cost: inPlay ? null : def.cost,
     fast: !inPlay && def.fast !== undefined,
+    asks: costToUse(def),
     // What it does, then its keyword.
     rules: def.ranged ? [text.replace(/^Ranged\. /, ""), "Ranged."] : [text],
   };
@@ -263,6 +278,7 @@ function roomFace(def: LocationDef, now: RoomNow | undefined): Face {
       text: String(locks.count),
       ...(locks.perRogue ? { word: "each" } : {}),
     },
+    asks: def.actions?.length ? "Action" : null,
     rules: [onRevealText(def) ?? "", def.text],
   };
 }
@@ -453,7 +469,7 @@ function Layout({
         {full && rules.length > 0 && (
           <span className="r-face-rules">
             {rules.map((text) => (
-              <Ability key={text} text={text} />
+              <Ability key={text} text={text} asks={face.asks} />
             ))}
           </span>
         )}

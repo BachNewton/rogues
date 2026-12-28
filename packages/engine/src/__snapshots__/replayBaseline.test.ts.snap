@@ -1352,3 +1352,13 @@ exports[`replay baseline: searches > Holding Cells takes an item from the deck a
   ],
 }
 `;
+
+exports[`replay baseline: set-aside guards > a Patrol Route brings in one, and the Barracks two 1`] = `
+{
+  "commands": 8,
+  "states": [
+    "e40a8ad1c1f84",
+    "1b69d7e1fd8c6b",
+  ],
+}
+`;

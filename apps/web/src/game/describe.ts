@@ -1,6 +1,6 @@
 /** Turning engine ids into what players read. */
 import {
-  type CardClass,
+  allRogueDefs,
   type CardDef,
   type CellId,
   type GameState,
@@ -20,12 +20,6 @@ export function cardDef(state: GameState, uid: Uid): CardDef {
   const card = state.cards[uid];
   if (!card) throw new Error(`No card ${uid}`);
   return getCardDef(card.defId);
-}
-
-/** A card's name, for a title; "A card" for one the game has no more. */
-export function cardName(state: GameState, uid: Uid): string {
-  const card = state.cards[uid];
-  return card ? getCardDef(card.defId).name : "A card";
 }
 
 export function location(state: GameState, cell: CellId): LocationState {
@@ -54,14 +48,10 @@ export function rogueById(state: GameState, id: string): RogueState {
   return r;
 }
 
-export const CLASS_NAMES: Record<CardClass, string> = {
-  mastermind: "Mastermind",
-  brute: "Brute",
-  burglar: "Burglar",
-  grifter: "Grifter",
-  mage: "Mage",
-  neutral: "Neutral",
-};
+/** A rogue's name, from their card; its id, for one this version doesn't have, which a room can still name. */
+export function rogueCalled(defId: string): string {
+  return allRogueDefs().find((def) => def.id === defId)?.name ?? defId;
+}
 
 /** A phase's name for people. */
 export const PHASE_NAMES: Record<string, string> = {

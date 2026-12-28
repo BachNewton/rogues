@@ -7,7 +7,7 @@ import { type EXAMPLES, findExample, runExample } from "../dev/examples.ts";
 import { viewedRogue } from "../game/describe.ts";
 import { noneLeft, turnActions } from "../game/held.ts";
 import { bandData } from "./Band.tsx";
-import { ActionPips, actionWords, type PartyMember, partyData } from "./Party.tsx";
+import { ActionPips, actionWords, gearWords, type PartyMember, partyData } from "./Party.tsx";
 import { viewerOf } from "./scene.ts";
 
 function scene(component: keyof typeof EXAMPLES, name: string) {
@@ -45,6 +45,13 @@ describe("a rogue's frame", () => {
     expect(four.zara?.health).toBe(2);
     expect(four.falo?.injuries.map((i) => i.name)).toEqual(["Sprained Ankle"]);
     expect(four.lydia?.injuries).toEqual([]);
+  });
+
+  it("has the gear held for what is being built up to, beside what is left", () => {
+    const { spider, lydia } = party("Now", "test-held");
+    expect(spider).toMatchObject({ gear: 4, heldGear: 1 });
+    expect(spider && gearWords(spider)).toBe("5 gear, 1 held");
+    expect(lydia?.heldGear).toBe(0);
   });
 
   it("says who a window asks when it isn't their turn, and no one during a turn", () => {

@@ -76,20 +76,40 @@ How the digital prototype is built. The rules it implements are in
 - **Every campaign is a room, so every one spends from those limits,** one that a
   single person plays alone included. Rows written run out first:
   - *Making a campaign* is one Worker request, three Durable Object requests (a
-    code from the list, the room, its listing) and three rows.
+    code from the list, the room, its listing) and four rows (the listing's
+    code is indexed, which is a row of its own).
   - *Being in it* is two requests to connect, and one request and two rows each
     time the list's entry changes: someone joins, leaves or changes seats, a
     round starts, a scenario starts or ends.
   - *The lobby* is one row and 1/20 of a request each time someone turns the
-    storybook's page, opens or closes it, and a row to start a scenario and to
-    end one. Picking rogues costs only the list's entry. A session's lobby
-    comes to some 20 to 30 rows.
-  - *Playing* is one row and 1/20 of a request per command. An idle room is
-    hibernated and costs no compute.
+    storybook's page, opens or closes it. Starting a scenario writes the
+    campaign's row twice (the scenario, then who plays in it), and ending one
+    writes it once. Picking rogues costs only the list's entry. A session's
+    lobby comes to some 20 to 30 rows.
+  - *Playing* is one row and 1/20 of a request per command, and the same for
+    each press of a leader's that moves everyone on. A new round writes the
+    campaign's row, beside the list's entry. An undo or a back-out is a row for
+    each command it drops and one for the campaign's.
+  - *Attention* (what each player is pointing at, passed on to the others) is
+    1/20 of a request each time it changes, and stores nothing. A player alone
+    in a room sends none.
+  - *Rows read* are two each time a room wakes, one or two for each change to
+    the list's entry, and the whole log, a row per command, for each client that
+    joins or reloads and each undo or back-out.
 
-  A whole scenario of 500 commands comes to about 570 rows and 60 requests with
-  its lobby, so about 175 of them a day fit, however many people play each. A
-  day that runs out stops new commands until 00:00 UTC; campaigns stay in their
+  An idle room is hibernated and costs no compute.
+
+  A whole scenario of 500 commands with four players comes to about 630 rows:
+  500 for the commands, about 55 for the leaders' presses, 45 for some 15 rounds
+  at three each, and 30 for its lobby. (The presses and rounds are what bot games
+  have for that many commands; fewer players take more rounds over them, so one
+  playing alone comes to about 800.) So about 160 of them a day fit. Each is
+  about 60 requests before attention. Rows written still run out first until
+  a scenario has some 11,000 changes of attention. Rows read come to some
+  10,000 with 20 joins, reloads and undos between them, a third of what 160
+  scenarios a day leave for each.
+
+  A day that runs out stops new commands until 00:00 UTC; campaigns stay in their
   rooms. A finished scenario's commands are left where they are, since deleting
   a row costs as much as writing it. A room stays until a player deletes its
   campaign: a scenario is about 50 KB, so 5 GB holds some 100,000 of them.
@@ -199,8 +219,8 @@ front.
   pips is drawn from it: the client has no number of its own for a turn's actions.
 - **A Spell's effect and its price.** A test may carry a `price` (`SkillTest`):
   what happens as it is rolled, which the test applies once the rogue commits
-  and before any die is thrown, and what a failure costs. `priceNote`
-  and `resultNote` (`why.ts`) put its two clauses in words. A card with
+  and before any die is thrown, and what a failure costs, each a clause in words
+  for the client to show. A card with
   `endOfTurn` leaves something `owed` on the rogue instead: it is in the state
   until their turn ends, and its coming and going are events.
 - **Prompts are the legal moves.** Every prompt lists exactly the options its
@@ -328,8 +348,7 @@ front.
   updates), so a game rebuilt from its commands divides the same way.
   `playback` (`game/steps.ts`) chooses which moments are shown, which of those
   wait and who leads each, and which one rests beside what is asked next (see
-  [Online play](#online-play)), and `stepNote(state, events)` (`why.ts`) says
-  why one matters.
+  [Online play](#online-play)).
 - **Motion: how the screen moves from one state to the next.** The game store
   presents one thing at a time (a step, or the game as it stands), and with
   each a `transition`: `plan(events, state)` (`apps/web/src/game/motions.ts`)
@@ -399,17 +418,14 @@ front.
 - **What a success settles.** `wouldSettle(state, test)` (`why.ts`) says it in a
   word or two when it settles something for good: "Opens" for a room's last
   lock, "Kills it" for an enemy's last health.
-- **Why a prompt matters.** `promptNote(state)` (`why.ts`) says in one plain
-  line why the pending prompt matters, or null when it has nothing to add: what
-  a test's success does, how a roll stands while it can still be changed, what
-  incoming damage would leave, where a drawn enemy appears, an enemy standing
-  over the acting rogue. `enemyNote` says what an enemy does in the threat
-  phase. They are worded in the engine, as card states are.
 - **Who sees whom.** Plain facts per enemy (`sight.ts`), for a card or a token
   to show. `enemySight(state, enemy)` gives the rogues it can see, in its room
   and in connected ones: those who aren't hidden. `enemyForecast(state, enemy)` says what it still
   does this round, as things stand: the room it moves to (`to`, null when it
-  stays), why, and every rogue it attacks where it ends (`attacks`). The marks
+  stays), why, and every rogue it attacks where it ends (`attacks`). A rogue
+  the attacks before its own would kill isn't among them: `attacksToCome`
+  (`engine/enemies.ts`) goes through them in the order the threat phase does,
+  taking each to land. What an Alarm threshold would do is never told. The marks
   on its token, its details card and the round strip's counts (`roundOutlook`)
   all read it, so they agree. `enemyKeywords(state, enemy)` spells out the keywords it has now.
   They never draw on the RNG or change the state: the threat phase and
@@ -713,10 +729,11 @@ move from one device to another, and find it exactly as it was.
   Versions below), or that it is in its lobby, and says hello. In the lobby the
   room answers with how the lobby stands, about a kilobyte at most. In a
   scenario whose stamp is the client's own, the client says how much of the log
-  it has, and the room sends the rest (or the whole game, about 10 KB, to a
-  client that has none), with the place everyone is at. After that each message
-  is one command of about 50 bytes, or a press that moves everyone on, which is
-  smaller. The protocol is in `apps/server/src/protocol.ts`.
+  it has and the id it ends with (see Races below), and the room sends the rest,
+  with the place everyone is at. A client that has none of it, or whose log isn't
+  the room's that far, gets the whole game, about 10 KB. After that each message
+  is one command of about 50 bytes with two ids of 16 characters, or a press that
+  moves everyone on. The protocol is in `apps/server/src/protocol.ts`.
 - **Every change is applied at once.** A player's command is applied to their own game
   the moment they make it, then sent. Dice come from the RNG in the state, so even
   a roll shows its real result before the room confirms it. Other players'
@@ -727,8 +744,12 @@ move from one device to another, and find it exactly as it was.
   test's result before the next question) is applied to the game at once, like
   any other, with its updates recorded. `playback` (`game/steps.ts`) takes the
   moments they divide into and picks the ones worth showing as steps: not a room
-  that only turned over, a hand that was kept, or a roll or a reveal that is
-  followed by something a player is asked, which rests beside it. The game store
+  that only turned over, or a hand that was kept. A roll's result, or what a
+  reveal did, rests beside what is asked next when that is the same rogue's own
+  turn going on. Before anything else that is asked (a choice, another rogue's
+  turn) a result is a step that passes on a timer, and a reveal isn't shown.
+  One that killed a rogue, or in which the Alarm brought an enemy in, is always
+  a step that waits. The game store
   then shows those steps one at a time, a roll's dice always first, some passing
   on a timer and some held until the player who leads them presses
   (`game/store.ts`). Each step names its leader, a rogue, so whoever holds that
@@ -747,8 +768,9 @@ move from one device to another, and find it exactly as it was.
   command into the same steps, so the two numbers mean the same on all of them.
   A leader's press moves their own screen at once and goes to the room, which
   stores it beside the log and passes it on, and each client moves on to it
-  (`moveOnTo`). The room takes a place only for the current `epoch` and the log's
-  last command, and only further on than the one it has, so a press that a
+  (`moveOnTo`). The room takes a place only for the log's last command, by the
+  same test as a command (see Races below), and only further on than the one it
+  has, so a press that a
   command, an undo or another holder's press overtook does nothing. A press in a
   command the room hasn't relayed back yet is said once it has. The room never
   works out a step, who leads it, or whether anyone is waited for. Only the last
@@ -759,13 +781,39 @@ move from one device to another, and find it exactly as it was.
   `returnTo`). Nothing times out: a step waits as long as its leader takes, or
   until someone else takes that rogue's seat. A new game and a debug change show
   at once.
-- **Races.** Each command carries `n`, the length of the log it was made against,
-  and `epoch`, which counts rewrites of the log (an undo, backing out of
-  an action, a restart, a scenario begun or finished). The room
-  accepts a command only when both still match, so the first to arrive wins and a
-  late one is dropped. The client whose command lost sees the winning command
-  arrive in its place and rebuilds its game from the room's log, with no message:
-  races only come from misclicks, since players are talking to each other.
+- **Races.** The room takes commands in order, and the first to arrive wins. In
+  order means after the exact command its sender made it after: a
+  compare-and-swap on the end of the log.
+  - Every command has an **id**, a hash of the command and the id before it, so it
+    stands for the whole log up to there. The setup's own id is the first. The
+    client that makes a command works its id out (`commandId` in the engine's
+    `replay.ts`, so that the stamp covers it), and can name it at once as what
+    its next command comes after. The room stores the id in the command's row and
+    never works one out: to it, ids are strings to compare.
+  - Everything that changes the log or ends the scenario (a command, an undo or
+    back-out, a restart, `finish`), and a leader's press, says the id it was made
+    `after`, and `epoch`, which counts rewrites of the log. The room takes it only
+    when `after` is the id its own log ends with and the epoch is its own. So when
+    a gesture sends two commands and another player's beats the first, the second
+    is dropped with it, though the next place in the log is free. `start` has no
+    log to follow: its epoch says which lobby it was made in.
+  - The client whose command lost sees the winning command arrive in its place and
+    rebuilds its game from the room's log, with no message: races only come from
+    misclicks, since players are talking to each other.
+- **A client whose game isn't the room's** gets the whole of the room's, and
+  rebuilds from it. It finds out when a command arrives that doesn't follow its
+  log, when its log's end isn't the room's as it reconnects, or when the room
+  drops something it sent: the room answers that with `refused` and the id its
+  log ends with, which after a race only confirms what the client has already
+  corrected. From finding out until the game arrives, it takes no input. If the
+  engine refuses a command of the room's own log, it does so on every client,
+  since all have the same one, and nobody could play on. Each then has the room cut
+  the log back to the last command that stands, as an undo does, and the first to
+  arrive does it. Until then the game takes no input, and a notice says where it
+  stopped.
+- **The room stores a change before it makes it,** so a write that fails leaves
+  the room as it was, with nobody told of the change. The client that made it is
+  ahead of the room until the next thing it does is refused, or it reconnects.
 - **Offline.** With no heartbeat the client can't know the room is reachable,
   only that something failed: the browser closed the connection, or a message
   couldn't be sent. Only then does it count as offline: the game takes no input
@@ -800,8 +848,8 @@ move from one device to another, and find it exactly as it was.
 - **Names.** Players name themselves, and the room passes names and seats on, so
   everyone sees who plays whom. A player without a name is "Someone".
 - **A player acts for the rogues they hold.** The game state the UI gets offers
-  only those rogues' options (`snapshot` in `game/store.ts`, from the link's
-  `seats` in `net/online.ts`), so the map, the cards, the deck, the "now" box
+  only those rogues' options (`offeredTo` in `game/options.ts`, by way of
+  `onScreen` in `game/onScreen.ts`, from the link's `seats` in `net/online.ts`), so the map, the cards, the deck, the "now" box
   and the keyboard all follow them, and a player who holds none can't act.
 - **The rogue on screen** is always one the player holds: the one a window, test
   or choice asks, else the one acting, else the one shown last (`viewedRogue` in
@@ -845,8 +893,7 @@ move from one device to another, and find it exactly as it was.
   than the scenario being played, and one that leaves the engine alone costs
   nothing. A tab already playing keeps its game until it reloads. Each
   connection also reports its build's commit, and a notice warns when players
-  are on different builds. A log that the engine refuses all the same stops
-  where it diverged, and the notice says so. Nothing reads data in an older
+  are on different builds. Nothing reads data in an older
   build's shape: when how campaigns are stored changes, the old ones are gone.
 - **Undo and debug commands** work for everyone in the room: they're playtesting
   tools. Undo, backing out of an action and a restart (with the same rogues, in

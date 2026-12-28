@@ -139,26 +139,20 @@ export function StorybookView({
         </div>
       )}
       {at > 0 && (
-        <button
-          type="button"
-          className="r-book-turn"
-          data-side="left"
-          aria-label="Page before"
-          onClick={() => onTurn?.(-1)}
-        >
-          <Glyph name="turnLeft" />
-        </button>
+        <Button
+          className="r-book-turn r-book-before"
+          icon="turnLeft"
+          label="Page before"
+          onPress={() => onTurn?.(-1)}
+        />
       )}
       {at < pages.length - 1 && (
-        <button
-          type="button"
-          className="r-book-turn"
-          data-side="right"
-          aria-label="Next page"
-          onClick={() => onTurn?.(1)}
-        >
-          <Glyph name="turnRight" />
-        </button>
+        <Button
+          className="r-book-turn r-book-next"
+          icon="turnRight"
+          label="Next page"
+          onPress={() => onTurn?.(1)}
+        />
       )}
     </section>
   );

@@ -7,9 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { anchor, plan, settledMs, settledTimes } from "../game/motions.ts";
 import { LOCK_APART_MS, soundsOf } from "../game/sounds.ts";
+import { scaled } from "../game/speed.ts";
 import { showCommand, showGame, useGame } from "../game/store.ts";
 import { cameraNow } from "../ui/camera.ts";
-import { scaled } from "../ui/settings.ts";
 import { playSound } from "../ui/sound.ts";
 import { useUi } from "../ui/store.ts";
 import { GameOver } from "./Connected.tsx";
@@ -242,26 +242,26 @@ describe("an enemy shot out of a token it shared", () => {
     debug({ op: "giveCard", rogue: "spider", defId: "hand-crossbow" });
     const bow = Object.values(game.state.cards).findLast((c) => c.defId === "hand-crossbow")?.uid;
     choose("crossbow to play", (id) => id === `play:${bow}`);
-    // More than fit in the row, so they share one.
-    for (let i = 0; i < 7; i++) debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    // More than fit in the row, so they share one; and few enough that all of them would attack both rogues.
+    for (let i = 0; i < 6; i++) debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
     choose("attack", (id) => id === `ability:${bow}:attack`);
     choose("guard", () => true);
     debug({ op: "forceDice", values: [6, 6] });
     choose("roll", (id) => id === "roll");
     vi.mocked(playSound).mockClear();
-    expect(guards()).toEqual([[2, "7"]]);
+    expect(guards()).toEqual([[2, "6"]]);
     act(() => useGame.getState().advance());
     await wait(scaled(726) - 20);
     expect(heard()).toEqual(["boltShot"]);
     expect(guards().toSorted()).toEqual([
       [2, "1"],
-      [2, "6"],
+      [2, "5"],
     ]);
     await wait(40);
     expect(heard()).toEqual(["boltShot", "boltHit"]);
     expect(guards().toSorted()).toEqual([
       [1, "1"],
-      [2, "6"],
+      [2, "5"],
     ]);
   });
 });

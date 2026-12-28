@@ -126,10 +126,9 @@ decides a rule itself.
   never there only for style. It reinforces and adds to what is happening on
   screen. It's tuned to be satisfying, and balanced so that a new player can
   follow what happened and an experienced player isn't slowed down by it. The
-  player sets the game's speed (Settings, in the game menu), one setting for
-  animation and pacing together, and everything that moves follows it. It's part of the game, so it doesn't turn
-  off with the system's reduce-motion setting. How the screen moves is in
-  [Motion](#motion).
+  game goes at one speed, animation and pacing together, the same for everyone
+  in it. Animation is part of the game, so it doesn't turn off with the system's
+  reduce-motion setting. How the screen moves is in [Motion](#motion).
 
 ## Screen layout
 
@@ -475,7 +474,7 @@ device that was used last.
 | Move | Drag the rogue's piece to a room, or click it and then the room; Enter on the room, twice | — | A on the room, twice |
 | Take a room's own action | Click it on the room; Enter on the room | Tap it | A on the room |
 | Aim what is held up | Click its target; arrow keys, then Enter | — | D-pad, then A |
-| Put back what is held up | Backspace, Esc, or click anything else | — | B |
+| Put back what is held up | Backspace, Esc, or click the map or another thing that can be picked up | — | B |
 | A rogue's menu (open or close) | Click their frame in the round strip | Tap their frame | — |
 | Bring another rogue the player holds on screen | `[` and `]` step through them; Switch in their menu | Switch in their menu | Select + LB and Select + RB |
 | Move through a menu | Arrow keys | Tap | D-pad or left stick |
@@ -619,13 +618,13 @@ changes nothing in the box.
 | On a turn | The roll it would be: whose, what for, what they add, **Need 8** and the chance, with the enemy's card beside the box when it is against one. A card pointed at in hand is shown there and not a second time beside the box. No dice and nothing to press |
 | What the last action came to rests in the box | The same, covering what rests, which is back when the pointer moves away. A pointer that hasn't moved since it came in shows nothing, so it never covers something nobody has read |
 | It would ask something first | One roll, when every answer comes to the same; otherwise a line for each answer, up to six ("Will · Need 9 · 42%"). Nothing, when an answer rolls nothing: then only the answers can say |
-| A choice is asked | The roll of the answer pointed at, with the choice's Back, and still the card that asks |
+| A choice is asked | The roll of the answer pointed at, with the choice's own buttons where they were, and still the card that asks |
 | A roll waits, on what would help it | The roll stays, with one more line, in the colour of what is only considered, for what would be added ("Skillful +3"), and the chance as "72% → 97%". What else it adds is said with it ("72% → 83%, +1 lock") |
 | A failed roll can still be answered | The same, and what it would come to: "Succeeds", or "Fails, damage 2 → 1" |
 | Steps are being shown | Nothing: the box isn't the player's to change |
 
 A roll only considered is told from one being made at a glance: the box's light
-edge goes quiet and it has no Roll. It fades in and out, since nothing in the
+edge goes quiet and it has no Roll. It fades in, since nothing in the
 game has changed, and a short linger (`NowPanel.tsx`) carries it across the gap
 from one card to the next. The thing's details card opens beside it as ever,
 clear of the box, and says nothing of odds.
@@ -677,8 +676,8 @@ where each can go comes from the engine's options.
 - **Clicked**, it is held up where it is, glowing, with the same places lit.
   A click on one of them does it. When there is only one thing it can do, a
   second click on the thing itself does it too, never for the rogue's piece,
-  whose room is always chosen on the map. A click on anything else, Backspace or
-  Esc puts it back. No words say what to press: the thing stands up with a lit
+  whose room is always chosen on the map. A click anywhere else on the map, or on
+  another thing that can be picked up, Backspace or Esc puts it back. No words say what to press: the thing stands up with a lit
   edge, and the place it goes has a dashed one.
 - **With the keyboard**, Enter on a thing is a click on it. The arrow keys aim at
   the places in turn, those on the map by where they lie, and Enter does it.
@@ -942,7 +941,7 @@ holds that rogue, and the first turn begins when all are.
   **Continue** goes on to that hand. The hands are settled all at once, so
   nobody leads here and this waits on no other screen. A hand that was kept has
   no such step.
-- **The strip's phase counts** those still choosing
+- **The phase's details card counts** those still choosing
   ("1 choosing"), and once all are ready says how it went ("2 cards replaced",
   "Hands kept").
 - **A player who holds several rogues** settles them one at a time. The box
@@ -950,7 +949,7 @@ holds that rogue, and the first turn begins when all are.
   hand on screen; once one is settled the next comes on by itself.
 - **A player whose rogues are all ready**, or who is watching, sees who the
   game is waiting for ("Waiting for Lydia"). Another player's replacement is no step on this screen:
-  the strip's count goes down and the log says how many cards they replaced,
+  that count goes down and the log says how many cards they replaced,
   never which.
 
 ### The rules' own steps
@@ -973,9 +972,9 @@ or which phase it is.
 | The Alarm rises, to a threshold or not | No | |
 | A roll lands | No | |
 | A rogue draws an encounter | Yes | Whoever drew it |
-| The Alarm reaches a threshold that does something (Varick at 10) | Yes | The rogue who draws the round's first encounter, or whose leaving the room raised it |
+| The Alarm reaches a threshold that does something (Varick at 10) | Yes | On a turn, the rogue whose turn it is; in the threat phase, whoever drew the encounter that raised it, or else the rogue who draws the round's first |
 | A rogue dies | Yes | That rogue |
-| A roll comes to something, or a room's On Reveal does | It rests, if that rogue's turn goes on; a roll before anything else that is asked passes; otherwise yes | Whoever rolled, or walked in |
+| A roll comes to something, or a room's On Reveal does | It rests, if that rogue's turn goes on; before anything else that is asked, or a threshold it brought the Alarm to, it passes; otherwise yes | Whoever rolled, or walked in |
 
 A step **passes** by itself, once its motion has played and then a moment more:
 about two seconds when there is something to read (2.8 when it hurt someone), one
@@ -987,7 +986,9 @@ when there isn't:
 - a roll's result, when something else is asked straight after it: the choice it
   led to (Chokehold asking whether to spare the enemy it defeated, a chance to
   Dodge what an attack back would do), or the next rogue's turn (Spider's Sprained
-  Ankle, tested as his turn ended);
+  Ankle, tested as his turn ended); and when the roll brought the Alarm to a
+  threshold, which has the step after it (Knock, failed at Alarm 9). An encounter's
+  roll waits even then, since it is the one step that card has;
 - an enemy moves, one step for each enemy that does, or none does: the map shows
   it. Enemies that something holds back are named in the first of these steps, or
   in the one in which no enemy moves, with why, since the map can't show it
@@ -1021,7 +1022,8 @@ nobody can act until it is over:
   picked (Encumbered, "Discard which item?"): they have read it and chose what it
   did, so that step passes by itself, for the others to see what was chosen;
 - the Alarm reached a threshold that did something, right after the step in which
-  it rose: "Alarm 10", the threshold's text, and the card it brought into play
+  it rose, whatever raised it (the round, a failed roll, an encounter, an attack):
+  "Alarm 10", the threshold's text, and the card it brought into play
   when it brought one. When it kills every rogue still in the scenario, the first
   of them leads it. A threshold that did nothing has no step;
 - a rogue died, by itself after whatever killed them. When a roll or an encounter
@@ -1030,7 +1032,7 @@ nobody can act until it is over:
   over;
 - a roll was resolved, or a room's On Reveal did something, and the game asks
   nobody anything next (Sprained Ankle's test at the end of the round's last
-  turn), or it brought a death, or a card the Alarm brings.
+  turn), or it brought a death.
 
 The engine says where each step ends and what happened in it (see
 [tech-stack.md](tech-stack.md#engine-design)); `game/steps.ts` says which
@@ -1065,10 +1067,9 @@ many doesn't roll a test or pass a window. Back doesn't move on.
 
 **Every screen in a room is at the same step.** The leader's press moves them
 all, and so does anyone's next command: whoever made it had been through
-everything before it. A step that passes does so on each screen's own timer, at
-that player's game speed, so screens can be a moment apart until the next press
-or command brings them together. A player who joins, or comes back, is at the
-step still waiting, or at the game as it stands.
+everything before it. A step that passes does so on each screen's own timer, so
+screens can be a moment apart until the next press or command brings them
+together. A player who joins, or comes back, is at the step still waiting, or at the game as it stands.
 
 **Where it happens.** The step's room has the dashed ring. The map stays where
 the player has it, whether or not that room is in view. What changed moves
@@ -1088,7 +1089,7 @@ and the damage; pressing it centres the map there, as Show on map does
 What an action came to never stands between a player and what they can do. When
 a roll is resolved, or a room's On Reveal did something the map doesn't show, and
 that rogue's turn goes on, it **rests** in the "now" box, on every screen, with
-the turn's own buttons on it: nobody closes it or puts it away, and it is
+nothing to press: nobody closes it or puts it away, and it is
 replaced by whatever happens next. Spider walks into Sudden Portcullis, reads
 "+2 locks", and picks one: there is nothing to press in between. A guard that
 came in is on the map, so that room says nothing, and one with no On Reveal just
@@ -1122,7 +1123,7 @@ or a new plate keeps its anchor and needs nothing else. A game shown
 afresh (rebuilt, undone, a debug change) cuts to it, with no motion; one backed
 out of an action shows what was held coming back.
 
-Five rules cover every case:
+Six rules cover every case:
 
 - **A card goes where the screen shows it next**: to its place in hand or in
   play, beside the "now" box, onto its line of a roll; where it isn't shown, to
@@ -1199,15 +1200,13 @@ reads as separate things happening. What answers the player's hand (a card
 lifting under the pointer, a menu opening, a refusal's shake) stays quick, so
 the controls never feel slow. Every duration is as designed, the motions' in
 one table (`MOTION_MS` and `REST_MS` in `game/motions.ts`), and played at the
-player's game speed (`scaled`). A step
-that passes on a timer stays for its motion and then its own time, which
+game's speed (`scaled`). A step that passes on a timer stays for its motion and then its own time, which
 already runs while the light goes to its phase, since that says at once what
 the phase is. A press of Continue on a step that waits, or
 the next change arriving (the player's own command, a partner's), brings
 whatever is playing to its end at once, and the next change moves from there:
-nothing is lost, since the screen is already right underneath. A player who
-wants the timed steps faster has the game speed. An attack whose blow waits on a window
-(Dodge) keeps the enemy at the rogue until it lands.
+nothing is lost, since the screen is already right underneath. An attack whose blow
+waits on a window (Dodge) keeps the enemy at the rogue until it lands.
 
 An objective's card is the one motion a press doesn't end, since it is easily
 missed: it plays over whatever the screen goes on to, with nothing to
@@ -1262,7 +1261,7 @@ What happens at the same moment and sounds the same is heard once (every
 rogue's draw at Refresh). Discarding makes no sound, nor does losing a card from
 a deck, an enemy moving, locks being added or damage prevented.
 
-Sounds keep the game's time: the gaps between them follow the game speed, though
+Sounds keep the game's time: the gaps between them follow the game's speed, though
 no sound is itself sped up. When a press or the next change brings a motion to
 its end, the sounds still to come are dropped with it. An objective's sound
 stays with its card, which a press doesn't end.
@@ -1614,10 +1613,12 @@ opened by a click, it starts with none focused. Its actions:
 With no room in its address, the page opens on the title screen. It is the
 brand's own screen, not a menu: a poster, on the card back's lattice fading
 into the dark, inside a fine gold frame. At the left, in one column, are the
-wordmark, large, a short gold rule, the game's line and the choices; up and
-down move between them and confirm picks one. At the right is the mark, as tall
-as half the window and lit from behind. The list of campaigns opens in the mark's
-place, and nothing else moves.
+wordmark, large, a short gold rule, the game's line and the choices. The two
+ways into a campaign are boxed, one under the other; **Credits** is on a line
+of its own under them, smaller, muted and with no box. Up and down move between
+them and confirm picks one. At the right is the mark, as tall as half the window
+and lit from behind. The list of campaigns and the credits open in the mark's
+place, one at a time, and nothing else moves.
 
 Along the foot is who made the game: the studio's lockup in the left corner,
 lined up with the column above it, and the people in the right, each role in
@@ -1651,11 +1652,15 @@ goes back to it on their own, and lands where the others are.
 The list scrolls in its place, fading out where there is more. Esc or Backspace
 puts it away. Picking a campaign goes to it.
 
+- **Credits** opens the [game menu](#game-menu)'s own screen, in a panel with
+  Close in its header. Esc and Backspace close it too. The report button isn't
+  on it: a report carries a game, and there is none here.
+
 **The player's name** is in the top right corner, here and in the lobby
 (`view/Profile.tsx`). A click opens their profile under it, which for now is
 the name they go by, kept on the device. Until they give one it says "Add your
-name", in a ring of the focus colour. Pressing one of the choices without a
-name opens the profile first, and **Continue** goes on to what was pressed. A
+name", in a ring of the focus colour. Pressing New campaign or
+Join a campaign without a name opens the profile first, and **Continue** goes on to what was pressed. A
 player who arrives by an invite isn't stopped to give one, and is "Someone"
 until they do.
 
@@ -1712,7 +1717,8 @@ row of **areas**, one for each player, the player's own first and named "You".
   none of the others move.
 - **Any player holds any number of rogues**, and there are four at most
   between them. With four taken the pool dims, and no more can be picked up.
-- **A player who holds none** has an empty area, with a dashed edge. Past six
+- **A player who holds none** has an empty area, with a dashed edge, and in the
+  player's own the dashed place of a card. Past six
   areas, those who hold none are named in a line under the row.
 
 **Start**, in the lower right corner and on Enter, begins the scenario for
@@ -1754,20 +1760,13 @@ reopens it to choose differently.
   window of a rogue they don't hold, the "now" box shows what's happening with
   nothing to press. A player who holds none watches whoever is acting, with no
   actions.
-- **Settings.** The player's own settings, one under another: each has its
-  name and its value on a line, its control under them, and a line on what it
-  does. They are kept on the device, like the player's name, and never sent
-  to the room, so each player has the game their own way. Up and down step
-  through them, and left and right change the one highlighted.
-  - **Game speed**: one slider for animation and pacing together, from 0.5×
-    to 3× in steps of a quarter, 1×
-    as designed, with its value beside its name ("1.5×") and **Slower** and
-    **Faster** at its ends. Dragging changes it, as do left and right, and it
-    takes effect at once. It is the only speed control there is. It sets the
-    speed of everything that moves: hovers and highlights, cards flying,
-    the hand-over, a room turning over, the dice, panels opening, and how long
-    a step that passes on a timer stays on screen. A step that waits for a
-    press still waits, whatever the speed.
+- **Settings.** The player's own settings, kept on the device, like the player's
+  name, and never sent to the room, so each player has the game their own way.
+  It's here above Credits, and on the title screen beside it. The settings are
+  listed in `SETTINGS` (`apps/web/src/ui/settings.ts`), one under another: each
+  has its name and its value on a line, its control under them, and a line on
+  what it does. Up and down step through them, and left and right change the one
+  highlighted.
   - **Sound**: a slider for the volume, from 0% to 100% in tens, with its value
     beside its name and **Quieter** and **Louder** at its ends, and **Mute**
     beside the value. It starts on, at 70%. Dragging or left and right change it,
@@ -1900,7 +1899,8 @@ it always looks and behaves the same. A name for screen readers is an
 
 A thing the player acts on is not a button in this sense, and is drawn by its
 own component: a card, a basic action, a room, a rogue's frame, the touch screen's menu button, a pile and
-its Look tab, a team tile. A test (`view/kit.test.ts`) fails when a view writes
+its Look tab, the marker of an attack out of view, a rogue's card in the lobby and
+the place it is put down, the closed storybook. A test (`view/kit.test.ts`) fails when a view writes
 a `<button>` or the `r-button` class by hand outside the kit, except for those,
 which it names, or brings back a header, footer or button class of its own. It
 fails too when anything has a browser tooltip (a `title` on one of the page's own
@@ -1931,7 +1931,7 @@ the same:
 - **A row that takes its keys natively** is held with Enter or Space the same way,
   so there the key acts when it's let go.
 
-The hold's length is the player's press being timed, so the game speed doesn't
+The hold's length is the player's press being timed, so the game's speed doesn't
 change it.
 
 ## Styles
@@ -1956,12 +1956,14 @@ without touching layout or logic.
   part a token's colour, font, border or shadow where it lays the part out,
   and never one of its own. So changing a colour everywhere is a change to
   `look.css` alone; changing how one part looks can take both files.
-- **Every duration goes through the game speed.** A stylesheet never
-  names a time: a transition or animation lasts a number of `--r-ms`, one
-  millisecond of animation at the player's speed (`calc(200 * var(--r-ms))`),
-  which `.r-app` sets from `--r-speed`, the setting. A script's animation, and
-  any timer that exists for show (a refused card's reason, a timed step),
-  passes its duration through `scaled` (`ui/settings.ts`). A test fails when a
+- **Every duration goes through the game's speed**, `GAME_SPEED` in
+  `apps/web/src/game/speed.ts`: one number, for everyone. It is no player's
+  setting, since the timed steps run on each screen's own timer and the screens
+  in a room have to agree. A stylesheet never names a time: a transition or
+  animation lasts a number of `--r-ms`, one millisecond of animation at that
+  speed (`calc(200 * var(--r-ms))`). A script's animation, and any timer that
+  exists for show (a refused card's reason, a timed step), passes its duration
+  through `scaled`, in the same file. A test fails when a
   stylesheet or a script names a duration any other way. What is not
   animation keeps its own time: how long a press is held, a gamepad's key
   repeat, and the moment after the last step in which a press answers nothing.

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /** The player of sounds, over a stand-in for the browser's audio. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useSettings, VOLUME } from "./settings.ts";
+import { useVolume, VOLUME } from "./volume.ts";
 
 const played: { rate: number }[] = [];
 let master: { gain: { value: number } } | null = null;
@@ -43,7 +43,7 @@ const press = async () => {
 describe("sound", () => {
   beforeEach(() => {
     played.length = 0;
-    useSettings.getState().setVolume(VOLUME.normal);
+    useVolume.getState().setVolume(VOLUME.normal);
   });
 
   it("is silent until the player clicks or presses something, and keeps nothing for then", async () => {
@@ -62,9 +62,9 @@ describe("sound", () => {
 
   it("follows the volume, and is silent while muted", async () => {
     await press();
-    useSettings.getState().setVolume(0.5);
+    useVolume.getState().setVolume(0.5);
     expect(master?.gain.value).toBeCloseTo(0.25);
-    useSettings.getState().toggleMuted();
+    useVolume.getState().toggleMuted();
     expect(master?.gain.value).toBe(0);
   });
 

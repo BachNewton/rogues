@@ -6,6 +6,7 @@
  */
 import { keeperName } from "./content/explain.ts";
 import {
+  attacksToCome,
   enemyHealth,
   type MovePlan,
   planMove,
@@ -13,8 +14,8 @@ import {
   stillToMove,
   visibleRogues,
 } from "./engine/enemies.ts";
-import { enemyDef, getEnemy, neighbours } from "./engine/state.ts";
-import type { CellId, GameEvent, GameState, RogueId, Uid } from "./types.ts";
+import { enemyDef, getEnemy, getRogue, neighbours } from "./engine/state.ts";
+import type { CellId, GameEvent, GameState, RogueId, RogueState, Uid } from "./types.ts";
 import { listed, nameOf, placeName } from "./why.ts";
 
 /** The rogues an enemy can see: in its own room and in the rooms connected to it. */
@@ -61,7 +62,7 @@ export interface EnemyForecast {
   why: "attacks" | "cantMove" | "kept" | "keptOut" | "noRogue" | "moved" | "enters" | "hunts";
   /** The room it moves to; null when it stays. */
   to: CellId | null;
-  /** The rogues it attacks: everyone it sees in the room it ends in. */
+  /** The rogues it attacks: everyone it sees in the room it ends in, but for those the attacks before its own would kill. */
   attacks: RogueId[];
   /** All of that in one line. */
   text: string;
@@ -95,28 +96,35 @@ export function heldEnemies(state: GameState, events: readonly GameEvent[]): Hel
   });
 }
 
+/** Why an enemy attacks none of the rogues in the room it ends in. */
+function tooLate(victims: RogueState[]): string {
+  return `The attacks before its own would kill ${listed(victims.map(nameOf))}.`;
+}
+
 export function enemyForecast(state: GameState, enemy: Uid): EnemyForecast {
   const e = getEnemy(state, enemy);
   const victimsIn = (cell: CellId) => stillToAttack(state, e, cell);
+  const attacks = attacksToCome(state)
+    .filter((a) => a.enemy === enemy)
+    .map((a) => getRogue(state, a.rogue));
+  const names = listed(attacks.map(nameOf));
 
   if (!stillToMove(state, e)) {
-    const attacks = victimsIn(e.location);
     return {
       why: "moved",
       to: null,
       attacks: attacks.map((r) => r.id),
-      text:
-        attacks.length > 0
-          ? `Attacks ${listed(attacks.map(nameOf))}.`
-          : "Does nothing more this round.",
+      text: attacks.length > 0 ? `Attacks ${names}.` : "Does nothing more this round.",
     };
   }
 
   const plan = planMove(state, e);
   if (plan.kind === "stays") {
-    const attacks = victimsIn(e.location);
     const text = {
-      attacks: `Stays and attacks ${listed(attacks.map(nameOf))}.`,
+      attacks:
+        attacks.length > 0
+          ? `Stays and attacks ${names}.`
+          : `Stays. ${tooLate(victimsIn(e.location))}`,
       cantMove: `Stays. ${enemyDef(e).whyStill?.(state) ?? ""}`.trim(),
       kept: `Stays: ${heldBack(state, plan)}.`,
       keptOut: `Stays: ${heldBack(state, plan)}.`,
@@ -127,16 +135,18 @@ export function enemyForecast(state: GameState, enemy: Uid): EnemyForecast {
     return { why: plan.why, to: null, attacks: attacks.map((r) => r.id), text };
   }
 
-  const attacks = victimsIn(plan.to);
+  const there = victimsIn(plan.to);
   const then =
-    attacks.length === 0 && plan.kind === "hunts"
-      ? `, toward ${listed(victimsIn(plan.target).map(nameOf))}`
-      : ` and attacks ${listed(attacks.map(nameOf))}`;
+    attacks.length > 0
+      ? ` and attacks ${names}.`
+      : there.length > 0 || plan.kind === "enters"
+        ? `. ${tooLate(there)}`
+        : `, toward ${listed(victimsIn(plan.target).map(nameOf))}.`;
   return {
     why: plan.kind,
     to: plan.to,
     attacks: attacks.map((r) => r.id),
-    text: `Moves to ${placeName(state, plan.to)}${then}.`,
+    text: `Moves to ${placeName(state, plan.to)}${then}`,
   };
 }
 
