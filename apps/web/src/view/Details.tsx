@@ -28,6 +28,7 @@ import {
   type Keyword,
   listed,
   PHASE_RULES,
+  type RogueId,
   type RogueNote,
   rogueNotes,
   roomNotes,
@@ -49,6 +50,7 @@ import { ObjectiveCardView, type ObjectiveData, objectivesData } from "./Objecti
 import { gearWords, NOTE_GLYPH, partyData, turnWords } from "./Party.tsx";
 import type { Box } from "./placing.ts";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
+import { RogueCard } from "./RogueCard.tsx";
 import { type RogueDetails, RogueDetailsView, rogueDetails } from "./RogueMenu.tsx";
 import { roomData } from "./Room.tsx";
 import { PHASE_GLYPHS } from "./Round.tsx";
@@ -99,6 +101,8 @@ export type DetailsData =
       note: string | null;
     }
   | { kind: "rogue"; rogue: RogueCardData }
+  /** A rogue in the lobby, where no game has them yet. */
+  | { kind: "pick"; id: RogueId }
   | { kind: "objective"; objective: ObjectiveData }
   | { kind: "phase"; phase: PhaseData }
   /** A partner's pile or hand. */
@@ -208,6 +212,8 @@ export function detailsData(scene: Scene, key: string): DetailsData | null {
     }
     case "rogue":
       return rogueCard(scene, a);
+    case "pick":
+      return { kind: "pick", id: a };
     case "piece": {
       const piece = roomData(scene, a).pieces.find((p) => p.key === rest);
       if (!piece) return null;
@@ -375,6 +381,8 @@ export function DetailsView({ data }: { data: DetailsData }) {
       );
     case "rogue":
       return <RogueCardView rogue={data.rogue} />;
+    case "pick":
+      return <RogueCard rogue={data.id} size="full" />;
     case "objective":
       return <ObjectiveCardView objective={data.objective} />;
     case "phase": {
@@ -463,10 +471,13 @@ function underCursor(): DetailsOn | null {
 export function DetailsLayer({
   scene,
   viewport,
+  wide = false,
   onMove,
 }: {
   scene: Scene;
   viewport: Bounds;
+  /** No game is on screen, so a card may go anywhere in the window. */
+  wide?: boolean;
   /** Subscribes to the map starting to move, which puts the card away; returns the unsubscribe. */
   onMove?: (fn: () => void) => () => void;
 }) {
@@ -556,7 +567,7 @@ export function DetailsLayer({
     <DetailsCard
       at={shown.at}
       // A dialog is over the whole HUD, so its card has the whole window.
-      within={shown.dialog ? { x: 0, y: 0, ...viewport } : freeArea(viewport)}
+      within={shown.dialog || wide ? { x: 0, y: 0, ...viewport } : freeArea(viewport)}
       overDialog={shown.dialog}
       avoid={shown.avoid}
       note={detailsNote(data)}

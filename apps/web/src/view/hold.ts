@@ -1,6 +1,6 @@
 /**
  * A long press: a thing held down for a moment does something else than when it
- * is pressed (a row of the list of games asks to delete the game). Once a press
+ * is pressed (one of the player's campaigns in the list asks to delete it). Once a press
  * has lasted longer than a click does, a bar fills the thing's background
  * (`HoldBar` in `kit.tsx`), and reaches the far end as the hold is done. From
  * then on the press is a hold and no longer a click: letting go early, or the

@@ -14,14 +14,18 @@ import {
   SystemMenu,
 } from "./view/Connected.tsx";
 import { Hud } from "./view/Hud.tsx";
+import { LobbyScreen } from "./view/LobbyScreen.tsx";
 import { MapView } from "./view/MapView.tsx";
 import { MotionLayer } from "./view/Motion.tsx";
 import { Title } from "./view/Title.tsx";
 
 export function App() {
-  // No game yet: the page's address names no room.
+  // The page's address names no room.
   const title = useGame((s) => s.source === "none");
-  const outdated = useOnline((s) => s.outdated);
+  const outdated = useOnline((s) => s.outdated !== null);
+  // A campaign is in its lobby or playing a scenario; nothing is on screen until its room says which.
+  const inRoom = useOnline((s) => s.room !== null);
+  const at = useOnline((s) => s.at);
   const speed = useSettings((s) => s.gameSpeed);
   useKeyboard();
   useGamepad();
@@ -31,6 +35,10 @@ export function App() {
         <Title />
       ) : outdated ? (
         <OutdatedGame />
+      ) : inRoom && at === null ? (
+        <OnlineBanner />
+      ) : at === "lobby" ? (
+        <LobbyScreen />
       ) : (
         <>
           <MapView />

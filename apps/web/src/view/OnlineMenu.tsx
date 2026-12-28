@@ -1,8 +1,8 @@
-/** The screens about a game's room: the list of games to join, and who plays which rogue in this one. Pure views. */
+/** Who plays which rogue in the scenario being played: the Players and seats screen. Pure views. */
 import { getRogueDef, type RogueId, type RogueState } from "@rogues/engine";
-import type { Player, RoomSummary } from "@rogues/server/protocol";
-import { counted } from "../game/describe.ts";
-import { Button, MenuItem, Panel } from "./kit.tsx";
+import type { Player } from "@rogues/server/protocol";
+import { Button, MenuItem } from "./kit.tsx";
+import { nameOf } from "./People.ts";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 
 function rogueName(defId: string): string {
@@ -13,11 +13,6 @@ function rogueName(defId: string): string {
   }
 }
 
-/** A player as others see them: their name, or "Someone" until they give one. */
-function playerName(player: Player): string {
-  return player.name.trim() || "Someone";
-}
-
 /** "Spider & Lydia", "Spider, Lydia, Zara & Falo". */
 function team(rogues: readonly string[]): string {
   const names = rogues.map(rogueName);
@@ -26,129 +21,10 @@ function team(rogues: readonly string[]): string {
 
 /** "Alex as Spider & Lydia", "Sarah spectating", "Tom choosing a seat". */
 function seatedAs(player: Player): string {
-  if (!player.chosen) return `${playerName(player)} choosing a seat`;
+  if (!player.chosen) return `${nameOf(player)} choosing a seat`;
   return player.seats.length > 0
-    ? `${playerName(player)} as ${team(player.seats)}`
-    : `${playerName(player)} spectating`;
-}
-
-/** Who is in a room, then the rogues nobody there plays: "Alex as Spider · Lydia open". */
-function whoIsIn(room: RoomSummary): string {
-  if (room.players.length === 0) return "Nobody in it";
-  const open = room.rogues.filter((r) => !room.players.some((p) => p.seats.includes(r)));
-  const players = room.players.map(seatedAs).join(", ");
-  return open.length > 0 ? `${players} · ${team(open)} open` : players;
-}
-
-/** "just now", "5 min ago", "3 h ago", "2 days ago". */
-export function ago(then: number, now: number): string {
-  const minutes = Math.floor((now - then) / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  const days = Math.floor(hours / 24);
-  return `${counted(days, "day")} ago`;
-}
-
-/** The list of games as it stands: loading (null), or the games, with when it was updated; or why it failed. */
-export interface JoinListData {
-  rooms: RoomSummary[] | null;
-  updated: number | null;
-  error: string | null;
-  /** This build's stamp: a game with another is out of date, and can't be played here. */
-  stamp: string;
-  /** The time "5 min ago" counts back from. */
-  now: number;
-}
-
-/**
- * The games there are: a press goes to one, and a long press asks to delete it.
- * An out-of-date one is faded, with a badge that says so, and can't be gone to.
- * A pure view; its footer is `JoinListActions` and `joinListNote`.
- */
-export function JoinListView({
-  list,
-  heldAt,
-  onJoin,
-  onDelete,
-}: {
-  list: JoinListData;
-  /** Shows the first game part-way through a long press, from 0 to 1: for an example. */
-  heldAt?: number | undefined;
-  onJoin?: (code: string) => void;
-  onDelete?: (room: RoomSummary) => void;
-}) {
-  const { rooms, error, stamp, now } = list;
-  return (
-    <div className="r-online-list" data-native-keys>
-      {error && <span className="r-menu-empty r-report-warning">{error}</span>}
-      {rooms === null && !error && <span className="r-menu-empty">Loading games…</span>}
-      {rooms?.length === 0 && <span className="r-menu-empty">No games to join right now.</span>}
-      {rooms?.map((room, i) => (
-        <MenuItem
-          key={room.code}
-          className="r-online-room"
-          disabled={room.stamp !== stamp}
-          detail={room.stamp !== stamp && <span className="r-online-outdated">Outdated</span>}
-          onPress={() => onJoin?.(room.code)}
-          onLongPress={() => onDelete?.(room)}
-          heldAt={i === 0 ? heldAt : undefined}
-        >
-          <span>
-            <span className="r-online-code">{room.code}</span> {team(room.rogues)}
-          </span>
-          <span className="r-online-detail">
-            Round {room.round} · {ago(room.lastPlayed, now)} · {whoIsIn(room)}
-          </span>
-        </MenuItem>
-      ))}
-    </div>
-  );
-}
-
-/** When the list was last loaded, at its footer's left; null while it loads. */
-export function joinListNote({ rooms, updated }: JoinListData): string | null {
-  return rooms && updated !== null ? `Updated ${new Date(updated).toLocaleTimeString()}` : null;
-}
-
-/** Refresh: empties the list while it reloads, so a press always visibly does something. */
-export function JoinListActions({ onRefresh }: { onRefresh?: (() => void) | undefined }) {
-  return <Button onPress={onRefresh}>Refresh</Button>;
-}
-
-/** Asks before deleting a game, over the list: it can't be undone, so it says who is in it. A pure view. */
-export function DeleteGameView({
-  room,
-  onDelete,
-  onClose,
-}: {
-  room: RoomSummary;
-  onDelete?: () => void;
-  onClose?: () => void;
-}) {
-  const title = `Delete ${room.code}?`;
-  return (
-    <Panel
-      role="dialog"
-      className="r-online-delete"
-      label={title}
-      title={title}
-      leave={{ label: "Close", onPress: onClose }}
-      actions={
-        <Button kind="primary" onPress={onDelete}>
-          Delete
-        </Button>
-      }
-      // Its keys are native, as the list's are; only Esc reaches the game, to close it.
-      data={{ "data-native-keys": "" }}
-    >
-      <div className="r-notice-lines">
-        <p>{whoIsIn(room)}</p>
-        <p>This can't be undone.</p>
-      </div>
-    </Panel>
-  );
+    ? `${nameOf(player)} as ${team(player.seats)}`
+    : `${nameOf(player)} spectating`;
 }
 
 /** Who plays which rogue in this room, as the Players and seats screen shows it. */
@@ -206,7 +82,7 @@ export function playersData(
       const mine = online.seats.includes(r.id);
       const holders = [
         ...(mine ? ["You"] : []),
-        ...others.filter((p) => p.seats.includes(r.id)).map(playerName),
+        ...others.filter((p) => p.seats.includes(r.id)).map(nameOf),
       ];
       return {
         id: r.id,

@@ -73,4 +73,11 @@ export const ART: ArtCredit[] = [
     licence: "CC BY 4.0",
     url: "https://wellcomecollection.org",
   },
+  {
+    name: "Early Poems of William Morris",
+    what: "Jailbreak's picture in the storybook",
+    author: "Florence Harrison, 1914 (scan: Wikimedia Commons)",
+    licence: "Public domain",
+    url: "https://commons.wikimedia.org/wiki/File:Early_poems_of_William_Morris_-_Florence_Harrison_color_plate_to_page_182.jpg",
+  },
 ];

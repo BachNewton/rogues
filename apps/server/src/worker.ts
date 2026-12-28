@@ -2,14 +2,14 @@
  * The site's Worker. Static files (the web client) are served by Workers static
  * assets before this runs; only `/api/*` reaches it:
  *
- * - `GET    /api/rooms`             the list of games
- * - `POST   /api/rooms`             makes a room for a new game and returns its code
- * - `DELETE /api/rooms/<code>`      deletes a game for good
+ * - `GET    /api/rooms?codes=A,B`   the campaigns someone is in now, and those of these there are
+ * - `POST   /api/rooms`             makes a room for a new campaign and returns its code
+ * - `DELETE /api/rooms/<code>`      deletes a campaign for good
  * - `GET    /api/rooms/<code>/ws`   a room's WebSocket
  */
 
 import type { Lobby } from "./lobby.ts";
-import type { GameStatus, HostRequest, HostResponse } from "./protocol.ts";
+import type { HostResponse } from "./protocol.ts";
 import { isRoomCode } from "./protocol.ts";
 import type { Room } from "./room.ts";
 
@@ -21,43 +21,23 @@ export interface Env {
   LOBBY: DurableObjectNamespace<Lobby>;
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** Checks a host request's shape. Whether its commands are legal is for the clients' engines. */
-function parseHost(value: unknown): HostRequest | null {
-  if (!isObject(value) || !isObject(value.setup) || !isObject(value.status)) return null;
-  const { stamp, setup, commands, status } = value;
-  if (typeof stamp !== "string") return null;
-  if (typeof setup.seed !== "number" || !Array.isArray(setup.rogues)) return null;
-  if (!setup.rogues.every((r) => typeof r === "string")) return null;
-  if (!Array.isArray(commands) || !commands.every(isObject)) return null;
-  if (typeof status.round !== "number" || typeof status.over !== "boolean") return null;
-  return value as unknown as HostRequest & { status: GameStatus };
-}
-
-async function host(request: Request, env: Env): Promise<Response> {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return new Response("Expected JSON", { status: 400 });
-  }
-  const game = parseHost(body);
-  if (!game)
-    return new Response("Expected a game: stamp, setup, commands and status", { status: 400 });
+async function make(env: Env): Promise<Response> {
   const code = await env.LOBBY.getByName("lobby").claimCode();
-  await env.ROOMS.getByName(code).create(code, game);
+  await env.ROOMS.getByName(code).create(code);
   return Response.json({ code } satisfies HostResponse);
+}
+
+async function list(url: URL, env: Env): Promise<Response> {
+  const codes = (url.searchParams.get("codes") ?? "").split(",").filter(isRoomCode);
+  return Response.json(await env.LOBBY.getByName("lobby").list(codes));
 }
 
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/api/rooms") {
-      if (request.method === "GET") return Response.json(await env.LOBBY.getByName("lobby").list());
-      if (request.method === "POST") return host(request, env);
+      if (request.method === "GET") return list(url, env);
+      if (request.method === "POST") return make(env);
       return new Response("Method not allowed", { status: 405 });
     }
     const room = /^\/api\/rooms\/([^/]+)$/.exec(url.pathname);

@@ -1,19 +1,12 @@
 /**
  * The title screen: what the page opens on when its address names no room.
- * New game chooses the rogues, then makes a room; Join a game lists the rooms
- * there are. The view is `TitleScreen.tsx`; this draws it from the stores.
+ * New campaign makes one and goes to its lobby; Join lists those someone is in now
+ * and those this device has played. A player says who they are before either. The view is `TitleScreen.tsx`; this draws it from the stores.
  */
 import { useUi } from "../ui/store.ts";
-import { openTeam } from "../ui/team.ts";
-import { JoinGames, TeamPicker } from "./Connected.tsx";
-import { TITLE_ITEMS, type TitleItemId, TitleScreenView } from "./TitleScreen.tsx";
-
-export { TITLE_ITEMS };
-
-export function runTitleItem(id: TitleItemId): void {
-  if (id === "new") openTeam();
-  else useUi.getState().setTitle("join");
-}
+import { runTitleItem } from "../ui/title.ts";
+import { Campaigns, DeletingCampaign, ProfileCorner } from "./Connected.tsx";
+import { TitleScreenView } from "./TitleScreen.tsx";
 
 export function Title() {
   const view = useUi((s) => s.title);
@@ -25,8 +18,9 @@ export function Title() {
       view={view}
       focused={cursorVisible ? index : null}
       notice={notice}
-      team={view === "team" && <TeamPicker />}
-      games={view === "join" && <JoinGames />}
+      profile={<ProfileCorner />}
+      list={view === "join" && <Campaigns />}
+      dialog={<DeletingCampaign />}
       onRun={runTitleItem}
       onHover={(i) => useUi.getState().setTitleIndex(i)}
     />
