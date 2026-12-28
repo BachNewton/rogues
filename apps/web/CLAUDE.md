@@ -15,7 +15,9 @@ The React client. Paths here are in `src/`.
   picking a rogue (their token and name). Each input device reaches that one
   control its own way.
 - **A card is drawn in one of two layouts, mini or full, and no other**
-  (`view/Card.tsx`): a new kind of card fills in the same layout's places.
+  (`view/Card.tsx`): a new kind of card fills in the same layout's places. The
+  one exception is an objective's card (`view/SettledCard.tsx`), which is only
+  an animation of it being achieved or lost.
 - **Dialogs, menus and buttons come from the kit** (`view/kit.tsx`): a
   `Panel`'s header holds its title and, at the right, Close or Back with its
   key; only its body scrolls; its footer's actions are right-aligned with the
