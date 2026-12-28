@@ -1,5 +1,13 @@
 /** Enemies: spawning, damage, defeat, and the threat phase's movement and attacks. */
-import type { CellId, EnemyState, GameState, RogueState, Uid } from "../types.ts";
+import type {
+  CellId,
+  EnemyState,
+  GameEvent,
+  GameState,
+  RogueState,
+  ThreatStep,
+  Uid,
+} from "../types.ts";
 import { dealDamage, toDiscard } from "./effects.ts";
 import { type Keeper, keptBy, keptOut } from "./leaving.ts";
 import { settlingObjectives } from "./objectives.ts";
@@ -9,9 +17,9 @@ import {
   allNearest,
   enemyDef,
   getEnemy,
+  getRogue,
   log,
   neighbours,
-  pickRandom,
   stepsToward,
 } from "./state.ts";
 import { findIn, moveCard, SET_ASIDE } from "./zones.ts";
@@ -112,7 +120,7 @@ export function openSteps(state: GameState, enemy: EnemyState, to: CellId): Cell
   );
 }
 
-/** What an enemy does when enemies move, up to what is picked at random. */
+/** Whether an enemy goes somewhere when enemies move, and where. */
 export type MovePlan =
   /** A rogue it sees is in its room, its card keeps it still, or there is no rogue to go to. */
   | { kind: "stays"; why: "attacks" | "cantMove" | "noRogue" }
@@ -120,12 +128,19 @@ export type MovePlan =
   | { kind: "stays"; why: "kept"; keeper: Keeper }
   /** Every room it would go to is closed to it (Grav); `cell` is the first of them. */
   | { kind: "stays"; why: "keptOut"; keeper: Keeper; cell: CellId }
-  /** It moves into one of these rooms, connected to its own, where it sees a rogue. */
-  | { kind: "enters"; cells: CellId[] }
-  /** A Hunter: it moves a step (`openSteps`) toward one of these rooms, a room for each of the nearest rogues it sees. */
-  | { kind: "hunts"; targets: CellId[] };
+  /** It moves into a connected room where it sees a rogue. */
+  | { kind: "enters"; to: CellId }
+  /** A Hunter: it moves to `to`, a step toward `target`, the room of the nearest rogue it sees. */
+  | { kind: "hunts"; to: CellId; target: CellId };
 
-/** The rule for an enemy's move. It only reads the state: `moveEnemy` makes the random picks. */
+/** Whichever of several an enemy favours this round. */
+function favourite<T>(order: readonly T[], among: readonly T[]): T {
+  const first = order.find((x) => among.includes(x));
+  if (first === undefined) throw new Error("favourite: none of them is in the order");
+  return first;
+}
+
+/** The rule for an enemy's move, from the state alone: its ties are already settled, by its `favours`. */
 export function planMove(state: GameState, enemy: EnemyState): MovePlan {
   const def = enemyDef(enemy);
   const visible = visibleRogues(state);
@@ -147,23 +162,66 @@ export function planMove(state: GameState, enemy: EnemyState): MovePlan {
       visible.map((r) => r.location as CellId),
     );
     const open = targets.filter((cell) => openSteps(state, enemy, cell).length > 0);
-    if (open.length > 0) return { kind: "hunts", targets: open };
-    return shutOut(targets.flatMap((cell) => stepsToward(state, enemy.location, cell)));
+    if (open.length === 0) {
+      return shutOut(targets.flatMap((cell) => stepsToward(state, enemy.location, cell)));
+    }
+    const nearest = visible.filter((r) => open.includes(r.location as CellId)).map((r) => r.id);
+    const target = getRogue(state, favourite(enemy.favours.rogues, nearest)).location as CellId;
+    const to = favourite(enemy.favours.rooms, openSteps(state, enemy, target));
+    return { kind: "hunts", to, target };
   }
   const cells = neighbours(state, enemy.location).filter((cell) =>
     visible.some((r) => r.location === cell),
   );
   const open = cells.filter((cell) => keptOut(state, enemy, cell) === null);
-  return open.length > 0 ? { kind: "enters", cells: open } : shutOut(cells);
+  return open.length > 0
+    ? { kind: "enters", to: favourite(enemy.favours.rooms, open) }
+    : shutOut(cells);
+}
+
+/** The threat phase's step being played, from the log; null outside the threat phase. */
+export function threatStepNow(state: GameState): ThreatStep | null {
+  if (state.phase !== "threat") return null;
+  for (let i = state.log.length - 1; i >= 0; i--) {
+    const e = state.log[i];
+    if (e?.type === "threatStep") return e.step;
+    if (e?.type === "phase") break;
+  }
+  return null;
+}
+
+/** What the threat step being played has logged. */
+function thisStep(state: GameState): GameEvent[] {
+  return state.log.slice(state.log.findLastIndex((e) => e.type === "threatStep"));
+}
+
+/** Whether an enemy's move this round is still to come. */
+export function stillToMove(state: GameState, enemy: EnemyState): boolean {
+  const step = threatStepNow(state);
+  if (step === null) return true;
+  return (
+    step === "move" &&
+    !thisStep(state).some((e) => e.type === "enemyMoved" && e.enemy === enemy.uid)
+  );
+}
+
+/** The rogues an enemy still has to attack this round, if it is at `cell` when enemies attack. */
+export function stillToAttack(state: GameState, enemy: EnemyState, cell: CellId): RogueState[] {
+  const step = threatStepNow(state);
+  if (step === "alarm" || step === "encounters") return [];
+  const attacked =
+    step === "attack"
+      ? thisStep(state).flatMap((e) =>
+          e.type === "enemyAttacked" && e.enemy === enemy.uid ? [e.rogue] : [],
+        )
+      : [];
+  return visibleRogues(state).filter((r) => r.location === cell && !attacked.includes(r.id));
 }
 
 /** Moves an enemy as the threat phase does. */
 function moveEnemy(state: GameState, enemy: EnemyState): void {
   const plan = planMove(state, enemy);
-  if (plan.kind === "stays") return;
-  const cells =
-    plan.kind === "hunts" ? openSteps(state, enemy, pickRandom(state, plan.targets)) : plan.cells;
-  moveEnemyTo(state, enemy, pickRandom(state, cells));
+  if (plan.kind !== "stays") moveEnemyTo(state, enemy, plan.to);
 }
 
 /** Threat phase, part one: every enemy moves, then every enemy attacks the rogues it sees at its location. */

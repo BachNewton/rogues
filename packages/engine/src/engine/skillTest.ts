@@ -20,7 +20,7 @@ import type {
 } from "../types.ts";
 import { currentSource } from "./play.ts";
 import type { Gen } from "./prompt.ts";
-import { log, rogueDef, rollDie } from "./state.ts";
+import { cardName, log, rogueDef, rollDie } from "./state.ts";
 import { openWindow, reactionOptions, respond } from "./windows.ts";
 
 export interface TestSpec {
@@ -28,7 +28,7 @@ export interface TestSpec {
   target: number;
   kind?: SkillTest["kind"];
   label: string;
-  /** Further stats added to the attempt (Crowbar adds Might to a lock pick). */
+  /** Further stats the source adds to the attempt (Crowbar adds Might to a lock pick). */
   extraStats?: Stat[];
   bonus?: number;
   bonusDamage?: number;
@@ -36,7 +36,7 @@ export interface TestSpec {
   /** Where the test happens; the rogue's room if unset. */
   cell?: CellId;
   enemy?: Uid;
-  /** The card whose bonuses the spec carries (an item's own attack or lock pick). */
+  /** The card whose stats and bonuses the spec carries (an item's own attack or lock pick). Required when it carries any. */
   source?: Uid;
   /** For a test that only decides whether a card's effect costs the rogue something: what is at stake. */
   price?: TestPrice;
@@ -46,14 +46,29 @@ export function newTest(state: GameState, rogue: RogueState, spec: TestSpec): Sk
   const bonus = spec.bonus ?? 0;
   const bonusDamage = spec.bonusDamage ?? 0;
   const extraLocks = spec.extraLocks ?? 0;
+  const extraStats = spec.extraStats ?? [];
+  /** The card behind what the spec adds. Every number in a roll names where it came from. */
+  const source = (): Uid => {
+    if (spec.source === undefined) throw new Error(`${spec.label}: a bonus from no card`);
+    return spec.source;
+  };
   const boosts: TestBoost[] =
     bonus !== 0 || bonusDamage !== 0 || extraLocks !== 0
-      ? [{ card: spec.source ?? null, label: spec.label, amount: bonus, bonusDamage, extraLocks }]
+      ? [
+          {
+            card: source(),
+            label: cardName(state, source()),
+            amount: bonus,
+            bonusDamage,
+            extraLocks,
+          },
+        ]
       : [];
   return {
     id: state.nextTestId++,
     rogue: rogue.id,
-    stats: [spec.stat, ...(spec.extraStats ?? [])],
+    stats: [spec.stat, ...extraStats],
+    lentBy: extraStats.length > 0 ? source() : null,
     target: spec.target,
     bonus,
     dice: null,
@@ -74,7 +89,8 @@ export function testTotal(state: GameState, rogue: RogueState, test: SkillTest):
   const stats = rogueDef(rogue).stats;
   const statTotal = test.stats.reduce((sum, s) => sum + stats[s], 0);
   const dice = test.dice ? test.dice[0] + test.dice[1] : 0;
-  return dice + statTotal + test.bonus + state.roundTestBonus;
+  const round = state.roundTestBonuses.reduce((sum, b) => sum + b.amount, 0);
+  return dice + statTotal + test.bonus + round;
 }
 
 /** The outcome of a rolled test as it stands. */
@@ -84,7 +100,13 @@ export function evaluate(state: GameState, rogue: RogueState, test: SkillTest): 
   const margin = total - test.target;
   const [a, b] = test.dice;
   const success = a === 1 && b === 1 ? false : a === 6 && b === 6 ? true : margin >= 0;
-  return { success, total, margin, dice: test.dice };
+  return {
+    success,
+    total,
+    margin,
+    dice: test.dice,
+    roundBonuses: [...state.roundTestBonuses],
+  };
 }
 
 /**

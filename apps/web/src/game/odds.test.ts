@@ -88,7 +88,7 @@ describe("outside the now box", () => {
     expect(roomData(scene("Room", "choice-odds"), "C2").roll).toMatch(/against 8, 92%$/);
     const { pieces } = roomData(scene("Room", "choice-odds-enemies"), "B1");
     const rolls = pieces.filter((p) => p.kind === "enemy").map((p) => p.roll?.slice(-3));
-    expect(rolls).toEqual(["97%", "97%", "58%"]);
+    expect(rolls).toEqual(["97%", "97%", "83%"]);
   });
 });
 

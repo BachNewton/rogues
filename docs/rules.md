@@ -312,8 +312,17 @@ Enemy cards show **Defense** (attack target), **Awareness** (Sneak target),
 - An enemy drawn from the encounter deck spawns at the drawing rogue's location.
 - Enemies see rogues at their own location and adjacent locations. By default they
   move from an adjacent location into a visible rogue's location, but no further.
+  With visible rogues in several adjacent locations, an enemy picks one of those
+  locations at random (see Ties, below).
 - Enemies move one location at a time, to a connected location, and ignore locks.
-- In the threat phase, enemies attack every non-hidden rogue at their location.
+- In the threat phase, enemies attack every non-hidden rogue at their location,
+  one they have just moved into included.
+- **Ties.** Where an enemy would pick at random (between locations, between rogues
+  equally near, between paths equally short), the pick is made before the players
+  act: at the start of each round, and when an enemy comes into play. The players
+  see it. It only settles ties: where the enemy goes always follows from the board
+  as it stands. An enemy that favours Lydia goes to Spider while Spider is nearer,
+  or while Lydia is hidden, and back to Lydia once they are equally near again.
 - **Imperial Official** raises the Alarm once for each rogue it attacks.
 - No engagement and no attacks of opportunity.
 - An enemy is defeated when it has taken damage equal to its health.
@@ -329,7 +338,7 @@ Keywords:
 - **Hunter** — pursues rogues regardless of distance, moving one location each
   threat phase toward the nearest rogue that isn't hidden. If several rogues are
   equally near, it picks one at random; if several shortest paths lead there, it
-  picks one of them at random.
+  picks one of them at random (see Ties, above).
 - **Retaliate** — when an attack against it fails, it attacks the attacker back,
   unless the attacker is hidden.
 - **Unique** — a marker with no rules of its own; some effects don't work on unique

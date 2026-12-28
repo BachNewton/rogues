@@ -384,13 +384,14 @@ nothing appears or disappears with zoom.
     eye.
   - **An enemy's token** is its card's icon on the enemy colour, Varick's with
     a gold edge, over a plate with a pip per health point (two rows of half
-    each past eight; never red, since an enemy's full health can be 2). A red
-    sword badge at its top right means it sees a rogue in its room and will
-    attack every rogue there who isn't hidden. A white badge at its top left
-    means it will move when enemies next move: its arrow points to the side of
-    the room it leaves by, or it shows footprints when the room it goes to will
-    be picked at random (its details card names the rooms). The engine says
-    each (`enemySight`, `enemyMove`); every mark stays on the token's own
+    each past eight; never red, since an enemy's full health can be 2). Its
+    marks say what it would do if the turns ended now. A white badge at its top
+    left means it will move: its arrow points to the side of the room it leaves
+    by. A red sword badge at its top right means it will attack: every rogue
+    who isn't hidden in its room, or in the room it moves to. An enemy that
+    moves and then attacks has both. Each mark goes once the threat phase has
+    played what it stands for. The engine says both (`enemyForecast`), as it
+    does for the round strip's counts, so they always agree; every mark stays on the token's own
     outline, so neighbours never cover each other.
   - **A piece a choice picks** has one ring in the focus colour round the whole
     of it, its marks, plate and actions included, edged dark to read on any
@@ -403,7 +404,7 @@ nothing appears or disappears with zoom.
   does next, with "N of these here" for a stacked token. A rogue's is the card their frame shows. Hover is the mouse's: the
   cursor doesn't reach a token, and a rogue's card is also on their frame in
   the strip. Pieces stand 46 apart, 40 when there are more than five. When more
-  than seven share a room, identical enemies (same card, same damage) share one
+  than seven share a room, identical enemies (same card, same damage, same marks) share one
   token with a count at its bottom-right corner; past that, the pieces spread
   evenly across the room and touch. No piece ever leaves the room.
 - **Another player's attention** is a ring round the room they're on, in their
@@ -876,6 +877,13 @@ gains rescales it, and a total past the end just fills the bar.
   stat and every bonus are a stretch each, as long as what they add, with the
   number on it ("+2") and a thin divider between. The sum under the bar names
   them.
+- **Every number in the sum names where it came from**: the tester's stat ("+ 2
+  Dexterity"), or the card or ability that gave it ("+ 2 Lockpicks", "+ 2 Falo's
+  ability"). No label is generic. A bonus that lasts the round names its card on
+  every test it adds to ("+ 2 Masterstroke"), and two cards are two numbers, not
+  one. A second stat says the card that adds it ("+ 3 Might (Crowbar)"). The
+  engine names them (`testStatus`, `resolvedTestTerms`), so the "now" box and the
+  log say the same; `rollSources.test.ts` tries every card and ability.
 - **Every number is on its stretch**, whatever its length: the bar has the box's
   whole width, and with 18 points across it a single one is about 21px, room for
   "+1" at the size of the rest. Where the mark would cross a number, it is in the
@@ -1529,10 +1537,10 @@ reading numbers; the team picker's tiles show them the same way.
 **An enemy's card.** Hovering an enemy's token shows its card, and under it what
 follows from the game as it stands (`EnemyFactsView` in `view/Details.tsx`):
 the rogues it sees in its room and next to it; what it does in the threat phase
-(stays and attacks, stays and why, or moves, to which room and toward whom, or
-that the room will be picked at random); and what each of its keywords means
+(stays and attacks, stays and why, or moves, to which room, and whom it attacks
+there or is on its way to); and what each of its keywords means
 (Hunter, Retaliate). The engine works all of it out and words it
-(`enemySight`, `enemyMove`, `enemyKeywords`).
+(`enemySight`, `enemyForecast`, `enemyKeywords`).
 
 **A player card's keywords** (Ranged, Unseen) are explained under its card in the
 same way, in the engine's words (`cardKeywords`).
@@ -1922,6 +1930,15 @@ support: wanted later, not a priority now.
   would be left with what has no thing to sit on, and stay the keyboard's
   list of everything. It needs a look for "this can be done here" on badges and
   tokens as clear as a ready card's, without lighting up the whole map.
+
+- **A ping.** A way for a player to tell their partners "look here" or "what
+  about this?" on purpose, for those playing without voice chat or wanting to
+  point at the board. Two kinds: a mark a player places on a room, an enemy or
+  a rogue, in their rogue's colour with their token on it; and a proposal, a
+  card or action they hold over a target and choose to show, with its odds.
+  One per player, moved by placing another, and kept until its owner moves or
+  clears it, so the board never fills with them. Showing a card from one's own
+  hand this way is a question for the designer, since hands are hidden.
 
 - **Diegetic controls.** Pass, End turn, Hold and Roll are buttons. Each could become
   an object in the game's world instead:

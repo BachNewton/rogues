@@ -1,4 +1,5 @@
 /** What details cards say, from examples run through the engine. */
+import { roundOutlook } from "@rogues/engine";
 import { describe, expect, it } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { detailsData } from "./Details.tsx";
@@ -35,24 +36,51 @@ describe("an enemy's card", () => {
     const data = detailsData(scene, detailsKey.piece("B2", piece?.key ?? ""));
     const facts = data?.kind === "card" ? data.facts : null;
     expect(facts?.sees).toEqual(["Spider", "Lydia"]);
-    expect(facts?.move).toMatch(/picked at random/);
+    // The room it is said to go to is the one its token's arrow points to, whoever that is.
+    const [to, whom] =
+      piece?.kind === "enemy" && piece.moves === "up"
+        ? ["Empty Hall", "Lydia"]
+        : ["Cell Block A", "Spider"];
+    expect(facts?.forecast).toBe(`Moves to ${to} and attacks ${whom}.`);
+    expect(piece).toMatchObject({ attacks: true, forecast: facts?.forecast });
     expect(facts?.keywords.map((k) => k.name)).toEqual(["Hunter", "Retaliate"]);
+  });
+
+  it("has the marks on its token agree with it and with the round strip: a move, an attack, or both", () => {
+    for (const [example, cell, marks] of [
+      ["enemy-moves", "B2", { moves: "left", attacks: true }],
+      ["enemy-hunts", "C2", { moves: "up", attacks: false }],
+      ["enemy-attacks", "B1", { moves: null, attacks: true }],
+      ["enemy-still", "B2", { moves: null, attacks: false }],
+    ] as const) {
+      const scene = sceneOf(example);
+      const piece = roomData(scene, cell).pieces.find((p) => p.kind === "enemy");
+      expect(piece, example).toMatchObject(marks);
+      const { move, attack } = roundOutlook(scene.state);
+      const tokens = scene.state.locations
+        .flatMap((l) => roomData(scene, l.cell).pieces)
+        .filter((p) => p.kind === "enemy");
+      expect([move.count, attack.count], example).toEqual([
+        tokens.filter((p) => p.moves !== null).length,
+        tokens.filter((p) => p.attacks).length,
+      ]);
+    }
   });
 
   it("says that a card keeps it where it is, whomever it sees", () => {
     const scene = sceneOf("enemy-kept");
     const piece = roomData(scene, "B1").pieces.find((p) => p.kind === "enemy");
     expect(detailsData(scene, detailsKey.piece("B1", piece?.key ?? ""))).toMatchObject({
-      facts: { sees: ["Spider"], move: "Stays: Lure keeps it here until the round ends." },
+      facts: { sees: ["Spider"], forecast: "Stays: Lure keeps it here until the round ends." },
     });
-    expect(piece?.moves).toBeNull();
+    expect(piece).toMatchObject({ moves: null, attacks: false });
   });
 
   it("leaves a hidden rogue out of whom it sees and attacks", () => {
     const scene = sceneOf("enemy-attacks");
     const piece = roomData(scene, "B1").pieces.find((p) => p.kind === "enemy");
     expect(detailsData(scene, detailsKey.piece("B1", piece?.key ?? ""))).toMatchObject({
-      facts: { sees: ["Spider"], move: "Stays and attacks Spider." },
+      facts: { sees: ["Spider"], forecast: "Stays and attacks Spider." },
     });
   });
 });

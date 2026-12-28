@@ -40,7 +40,7 @@ describe("the roll's bar", () => {
   });
 
   it("adds nothing for a zero, and is shortened by what takes away", () => {
-    const less = (value: number): TestTerm => ({ kind: "round", label: "Round bonus", value });
+    const less = (value: number): TestTerm => ({ kind: "round", label: "Masterstroke", value });
     expect(barParts([dexterity, less(0)], null)).toHaveLength(1);
     expect(barParts([dexterity, less(-1)], null)).toEqual([
       { kind: "mine", amount: 1, label: "+1" },

@@ -109,7 +109,7 @@ From the designer's Pactmage expansion. How a Spell's test works is in
 |---|---|---|---|---|---|---|---|
 | Imperial Guard | Human | 8 | 8 | 1 | 2 | 3 | — |
 | Imperial Official | Human | 6 | 6 | 0 | 1 | 2 | When Imperial Official attacks, raise the Alarm level. |
-| Shadow Servitor | Shadow | 12 | 8 | 2 | 4 | 2 | Does not move unless Alarm is at least 5. Gains **Hunter** if Alarm is 10 or higher. |
+| Shadow Servitor | Shadow | 10 | 8 | 2 | 4 | 2 | Does not move unless Alarm is at least 5. Gains **Hunter** if Alarm is 10 or higher. |
 
 ### Dangers
 

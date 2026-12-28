@@ -6,10 +6,10 @@
  */
 import { keeperName } from "./content/explain.ts";
 import { getScenario } from "./content/registry.ts";
-import { planMove, visibleRogues } from "./engine/enemies.ts";
+import { planMove, stillToMove, threatStepNow } from "./engine/enemies.ts";
 import { activeRogues, dangerDefOf } from "./engine/state.ts";
-import { enemyMove } from "./sight.ts";
-import type { EnemyState, GameState, ThreatStep } from "./types.ts";
+import { enemyForecast } from "./sight.ts";
+import type { GameState, ThreatStep } from "./types.ts";
 import { listed } from "./why.ts";
 
 /** A step of the round: finished, happening now, or still to come. */
@@ -45,17 +45,6 @@ const THREAT_STEPS: { id: ThreatStep; label: string }[] = [
 
 function status(at: number, now: number): StepStatus {
   return at < now ? "done" : at === now ? "now" : "next";
-}
-
-/** The threat phase's step being played, from the log; null outside the threat phase. */
-function threatStepNow(state: GameState): ThreatStep | null {
-  if (state.phase !== "threat") return null;
-  for (let i = state.log.length - 1; i >= 0; i--) {
-    const e = state.log[i];
-    if (e?.type === "threatStep") return e.step;
-    if (e?.type === "phase") break;
-  }
-  return null;
 }
 
 /** Where the round stands. A game that is over has every step done. */
@@ -126,32 +115,11 @@ function phaseEndOutlook(state: GameState): StepOutlook {
     : { count: 0, short: "No one there", text: `${names} has no rogue in its room.` };
 }
 
-/** The enemies the threat step being played has already dealt with. */
-function handled(state: GameState, step: "move" | "attack"): Set<number> {
-  if (threatStepNow(state) !== step) return new Set();
-  const from = state.log.findLastIndex((e) => e.type === "threatStep");
-  return new Set(
-    state.log
-      .slice(from)
-      .flatMap((e) => (e.type === "enemyMoved" || e.type === "enemyAttacked" ? [e.enemy] : [])),
-  );
-}
-
-/** Whether an enemy is with a rogue it sees once enemies have moved: in its room now, or in every room it may move to. */
-function willAttack(state: GameState, enemy: EnemyState): boolean {
-  const move = enemyMove(state, enemy.uid);
-  if (!move.moves) return move.why === "attacks";
-  const seen = visibleRogues(state);
-  return move.rooms.every((cell) => seen.some((r) => r.location === cell));
-}
-
 function moveOutlook(state: GameState): StepOutlook {
   if (state.enemies.length === 0) {
     return { count: 0, short: "No enemies", text: "There are no enemies on the map." };
   }
-  const done = handled(state, "move");
-  const plans = state.enemies.filter((e) => !done.has(e.uid)).map((e) => planMove(state, e));
-  const count = plans.filter((p) => p.kind !== "stays").length;
+  const count = state.enemies.filter((e) => enemyForecast(state, e.uid).to !== null).length;
   if (count > 0) {
     return {
       count,
@@ -159,6 +127,7 @@ function moveOutlook(state: GameState): StepOutlook {
       text: `${count === 1 ? "1 enemy has" : `${count} enemies have`} a rogue to go to.`,
     };
   }
+  const plans = state.enemies.filter((e) => stillToMove(state, e)).map((e) => planMove(state, e));
   const why = (reason: string) => plans.every((p) => p.kind === "stays" && p.why === reason);
   if (why("attacks")) {
     return { count, short: "All stay to attack", text: "Every enemy has a rogue in its own room." };
@@ -187,16 +156,7 @@ function attackOutlook(state: GameState): StepOutlook {
   if (state.enemies.length === 0) {
     return { count: 0, short: "No enemies", text: "There are no enemies on the map." };
   }
-  const done = handled(state, "attack");
-  // Once enemies have moved, only one already with a rogue can attack.
-  const moved = threatStepNow(state) === "attack";
-  const count = state.enemies.filter((e) =>
-    done.has(e.uid)
-      ? false
-      : moved
-        ? visibleRogues(state).some((r) => r.location === e.location)
-        : willAttack(state, e),
-  ).length;
+  const count = state.enemies.filter((e) => enemyForecast(state, e.uid).attacks.length > 0).length;
   if (count > 0) {
     return {
       count,
@@ -219,7 +179,6 @@ function attackOutlook(state: GameState): StepOutlook {
  * What the round's coming steps will do as things stand, and when that is
  * nothing, why: for a UI to say what to expect, and to say why a step passed.
  * It only reads the state. A step being played counts only what it has left.
- * Where the rules pick at random, only what is certain is counted.
  */
 export function roundOutlook(state: GameState): Record<"phaseEnd" | ThreatStep, StepOutlook> {
   const level = state.alarm + 1;

@@ -8,8 +8,7 @@ import {
   type CellId,
   defenseAt,
   type EnemyState,
-  enemyMove,
-  enemySight,
+  enemyForecast,
   enemyVitals,
   type GameState,
   getCardDef,
@@ -82,10 +81,12 @@ export interface EnemyPiece extends PieceBase {
   focused: boolean;
   /** It is attacking, for as long as its attack is on screen. */
   attacking: boolean;
-  /** It sees a rogue in its room: it will attack them in the threat phase. */
+  /** It will attack this round, as things stand: where it is, or where it moves to. */
   attacks: boolean;
-  /** The sides it leaves by when enemies next move, one per room it may go to; null when it stays. */
-  moves: Side[] | null;
+  /** The side it will leave its room by this round, as things stand; null when it stays. */
+  moves: Side | null;
+  /** Both in the engine's words, for screen readers. */
+  forecast: string;
 }
 
 export type RoomPiece = RoguePiece | EnemyPiece;
@@ -220,12 +221,12 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
       };
     }),
     ...(rogues.length + enemies.length > FULL_ROW
-      ? stackEnemies(enemies, targets.enemies, attack?.enemy ?? null)
+      ? stackEnemies(state, enemies, targets.enemies, attack?.enemy ?? null)
       : enemies.map((e) => [e] as const)
     ).map(([e, ...same]): EnemyPiece => {
       const answer = targets.enemies.get(e.uid) ?? null;
       const def = getCardDef(e.defId);
-      const move = enemyMove(state, e.uid);
+      const { to, attacks, text } = enemyForecast(state, e.uid);
       return {
         key: `enemy:${e.uid}`,
         kind: "enemy",
@@ -240,8 +241,9 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         focused: answer !== null && answer === focusedTarget,
         attacking: attack?.enemy === e.uid,
         ...enemyVitals(state, e.uid),
-        attacks: enemySight(state, e.uid).here.length > 0,
-        moves: move.moves ? [...new Set(move.rooms.map((to) => sideToward(cell, to)))] : null,
+        attacks: attacks.length > 0,
+        moves: to === null ? null : sideToward(cell, to),
+        forecast: text,
       };
     }),
   ];
@@ -310,11 +312,12 @@ const FULL_ROW = 7;
 
 /**
  * When a room's pieces don't all fit in its row, identical enemies share one
- * token, with a count: same card and same damage. An enemy a pending choice
+ * token, with a count: same card, same damage and the same forecast. An enemy a pending choice
  * picks keeps its own token, so clicking it picks that one, and so does the
  * enemy attacking, so it is plain which one it is.
  */
 function stackEnemies(
+  state: GameState,
   enemies: EnemyState[],
   targets: Map<number, Option>,
   attacking: number | null,
@@ -322,7 +325,9 @@ function stackEnemies(
   const stacks = new Map<string, [EnemyState, ...EnemyState[]]>();
   for (const e of enemies) {
     const apart = targets.has(e.uid) || e.uid === attacking;
-    const key = apart ? `uid:${e.uid}` : `${e.defId}:${e.damage}`;
+    const key = apart
+      ? `uid:${e.uid}`
+      : `${e.defId}:${e.damage}:${enemyForecast(state, e.uid).text}`;
     const stack = stacks.get(key);
     if (stack) stack.push(e);
     else stacks.set(key, [e]);
@@ -364,7 +369,7 @@ function label(room: RoomData): string {
 function pieceName(p: RoomPiece): string {
   if (p.kind === "rogue") return p.hidden ? `${p.name} (hidden)` : p.name;
   const name = p.uids.length > 1 ? `${p.uids.length} × ${p.name}` : p.name;
-  return p.roll ? `${name} (${p.roll})` : name;
+  return `${name} (${p.roll ? `${p.roll}. ` : ""}${p.forecast})`;
 }
 
 export function Room({

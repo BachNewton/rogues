@@ -24,7 +24,7 @@ import { cardKeywords } from "./keywords.ts";
 import { deckContents, deckCount, discardCount, discardPile } from "./piles.ts";
 import { injuriesOf, nextRogue, turnState } from "./preview.ts";
 import { parseReplay, rebuildGame, toReplay } from "./replay.ts";
-import { enemyMove, heldEnemies } from "./sight.ts";
+import { enemyForecast, heldEnemies } from "./sight.ts";
 import {
   checkMoves,
   endTurn,
@@ -616,7 +616,7 @@ describe("Masterstroke", () => {
     // The next Refresh ends it.
     passWindows(game);
     expect(game.state.round).toBe(2);
-    expect(game.state.roundTestBonus).toBe(0);
+    expect(game.state.roundTestBonuses).toEqual([]);
     game.debug({ op: "forceDice", values: [2, 2] }); // 4 + Dex 2 = 6 < 8
     const before = locks(game, "B1");
     game.choose("spider", "pickLock:B1");
@@ -1491,12 +1491,10 @@ describe("Lure", () => {
     game.choose("spider", "sneak");
     roll(game);
     for (const enemy of [varick, guard]) {
-      expect(enemyMove(game.state, enemy)).toEqual({
-        moves: false,
+      expect(enemyForecast(game.state, enemy)).toEqual({
         why: "kept",
         to: null,
-        rooms: [],
-        rogues: [],
+        attacks: [],
         text: "Stays: Lure keeps it here until the round ends.",
       });
     }
@@ -1512,7 +1510,7 @@ describe("Lure", () => {
       { type: "roomReleased", cell: "B1" },
     ]);
     expect(roomNotes(game.state, "B1")).toEqual([]);
-    expect(enemyMove(game.state, guard).why).not.toBe("kept");
+    expect(enemyForecast(game.state, guard).why).not.toBe("kept");
   });
 
   it("keeps a guard from being called to the Barracks later in the round", () => {
@@ -2815,8 +2813,7 @@ describe("Grav: a room closed while hidden", () => {
     const game = warded();
     game.debug({ op: "placeRogue", rogue: "spider", cell: "B2" });
     const guard = enemyAt(game, "imperial-guard", "B1");
-    expect(enemyMove(game.state, guard)).toMatchObject({
-      moves: false,
+    expect(enemyForecast(game.state, guard)).toMatchObject({
       why: "kept",
       text: "Stays: Grav keeps it here while hidden.",
     });
@@ -2835,10 +2832,8 @@ describe("Grav: a room closed while hidden", () => {
   it("keeps an enemy next door from entering for another rogue there, and says so", () => {
     const game = warded();
     const guard = enemyAt(game, "imperial-guard", "B2");
-    expect(enemyMove(game.state, guard)).toMatchObject({
-      moves: false,
+    expect(enemyForecast(game.state, guard)).toMatchObject({
       why: "keptOut",
-      rooms: [],
       text: "Stays: Grav keeps it out of Cell Block A while hidden.",
     });
     expect(
@@ -2859,23 +2854,23 @@ describe("Grav: a room closed while hidden", () => {
     passWindows(game);
     expect(rogue(game, "grav").hidden).toBe(false);
     expect(roomNotes(game.state, "B2")).toEqual([]);
-    expect(enemyMove(game.state, guard).why).toBe("attacks");
+    expect(enemyForecast(game.state, guard).why).toBe("attacks");
   });
 
   it("lets a unique enemy in and out", () => {
     const game = warded();
     const varick = enemyAt(game, "varick", "B2");
-    expect(enemyMove(game.state, varick)).toMatchObject({ moves: true, to: "B1" });
+    expect(enemyForecast(game.state, varick)).toMatchObject({ to: "B1" });
     game.debug({ op: "placeRogue", rogue: "spider", cell: "B2" });
     const inside = enemyAt(game, "varick", "B1");
-    expect(enemyMove(game.state, inside)).toMatchObject({ moves: true, to: "B2" });
+    expect(enemyForecast(game.state, inside)).toMatchObject({ to: "B2" });
   });
 
   it("sends an enemy that sees rogues in two rooms to the one it can enter", () => {
     const game = warded("B1", ["grav", "spider", "lydia"]);
     game.debug({ op: "placeRogue", rogue: "lydia", cell: "A2" });
     const guard = enemyAt(game, "imperial-guard", "B2");
-    expect(enemyMove(game.state, guard)).toMatchObject({ to: "A2", rooms: ["A2"] });
+    expect(enemyForecast(game.state, guard)).toMatchObject({ to: "A2" });
   });
 
   it("turns a Hunter back at the door, and leaves it be anywhere else", () => {
@@ -2885,8 +2880,8 @@ describe("Grav: a room closed while hidden", () => {
     // Every way from C2 to B1 is through B2.
     const near = enemyAt(game, "shadow-servitor", "C2");
     const far = enemyAt(game, "shadow-servitor", "D2");
-    expect(enemyMove(game.state, near)).toMatchObject({ moves: false, why: "keptOut" });
-    expect(enemyMove(game.state, far)).toMatchObject({ why: "hunts", to: "C2" });
+    expect(enemyForecast(game.state, near)).toMatchObject({ to: null, why: "keptOut" });
+    expect(enemyForecast(game.state, far)).toMatchObject({ why: "hunts", to: "C2" });
     endRound(game);
     expect(where(game, near)).toBe("C2");
     expect(where(game, far)).toBe("C2");

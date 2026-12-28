@@ -77,11 +77,11 @@ export {
   type StepStatus,
 } from "./round.ts";
 export {
-  type EnemyMove,
+  type EnemyForecast,
   type EnemySight,
   type EnemyVitals,
+  enemyForecast,
   enemyKeywords,
-  enemyMove,
   enemySight,
   enemyVitals,
   heldEnemies,

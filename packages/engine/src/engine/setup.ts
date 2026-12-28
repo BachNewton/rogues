@@ -90,7 +90,7 @@ export function createState(setup: GameSetup): GameState {
     alarm: 0,
     alarmThresholdsReached: [],
     holds: [],
-    roundTestBonus: 0,
+    roundTestBonuses: [],
     humansKilled: 0,
     defeated: [],
     removed: [],

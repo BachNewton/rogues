@@ -7,10 +7,10 @@ import type { GameState, Option, RogueState } from "../types.ts";
 import { actionsLeftText, performTurnOption, rogueActions, turnOptions } from "./actions.ts";
 import {
   drawCards,
+  endRoundTestBonuses,
   gainGear,
   raiseAlarm,
   setFreeMove,
-  setRoundTestBonus,
   unhide,
 } from "./effects.ts";
 import { drawEncounter } from "./encounters.ts";
@@ -30,6 +30,7 @@ import {
   nextRogue,
   playerDefOf,
   rogueDef,
+  rollFavours,
 } from "./state.ts";
 import { ENCOUNTER_DISCARD, moveCard } from "./zones.ts";
 
@@ -41,13 +42,14 @@ export function* runGame(state: GameState): Gen {
 function* playRound(state: GameState): Gen {
   state.round++;
   for (const rogue of state.rogues) rogue.turn = "waiting";
+  for (const enemy of state.enemies) enemy.favours = rollFavours(state);
   log(state, { type: "roundStarted", round: state.round });
 
   // Refresh; in round 1, the opening hands in its place
   const opening = state.round === 1;
   setPhase(state, opening ? "openingHands" : "refresh");
   if (opening) yield* openingHands(state);
-  setRoundTestBonus(state, 0);
+  endRoundTestBonuses(state);
   releaseRooms(state);
   for (const rogue of activeRogues(state)) {
     unhide(state, rogue);

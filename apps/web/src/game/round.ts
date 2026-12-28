@@ -6,6 +6,7 @@
  * what happened and what will; it decides nothing.
  */
 import {
+  enemyForecast,
   type GameEvent,
   type GameState,
   type RoundPhase,
@@ -15,6 +16,7 @@ import {
   type StepStatus,
   type ThreatStep,
   turnState,
+  type Uid,
 } from "@rogues/engine";
 import { counted, PHASE_NAMES } from "./describe.ts";
 import { logRounds } from "./log.ts";
@@ -99,9 +101,14 @@ function threatEvents(state: GameState, step: ThreatStep): GameEvent[] {
   return to < 0 ? rest : rest.slice(0, to);
 }
 
-/** How many enemies something in `events` happened to. */
-function enemiesIn(events: GameEvent[], type: "enemyMoved" | "enemyAttacked"): number {
-  return new Set(events.flatMap((e) => (e.type === type ? [e.enemy] : []))).size;
+/** The enemies something in `events` happened to. */
+function enemiesIn(events: GameEvent[], type: "enemyMoved" | "enemyAttacked"): Uid[] {
+  return [...new Set(events.flatMap((e) => (e.type === type ? [e.enemy] : [])))];
+}
+
+/** Whether an enemy still has a rogue to attack this round. */
+function attacksYet(state: GameState, uid: Uid): boolean {
+  return state.enemies.some((e) => e.uid === uid) && enemyForecast(state, uid).attacks.length > 0;
 }
 
 /** Enemies moving or attacking: what is to come, "2 moved, 1 to go", "2 moved", or why none do. */
@@ -183,13 +190,16 @@ export function roundPhases(state: GameState): PhaseData[] {
     const events = threatEvents(state, id);
     switch (id) {
       case "move": {
-        const moved = enemiesIn(events, "enemyMoved");
+        const moved = enemiesIn(events, "enemyMoved").length;
         const did = moved > 0 ? `${moved} moved` : null;
         add(id, label, status, enemiesNote(did, "None moved", outlook.move, status));
         break;
       }
       case "attack": {
-        const attacked = enemiesIn(events, "enemyAttacked");
+        // One with another rogue still to attack is among those to go.
+        const attacked = enemiesIn(events, "enemyAttacked").filter(
+          (uid) => !attacksYet(state, uid),
+        ).length;
         const did = attacked > 0 ? `${attacked} attacked` : null;
         add(id, label, status, enemiesNote(did, "None attacked", outlook.attack, status));
         break;
