@@ -16,19 +16,30 @@ import { create } from "zustand";
 export const SPEED = { min: 0.5, max: 3, step: 0.25, normal: 1 } as const;
 
 /** The settings a player can change, in the order the Settings screen lists them. */
-export const SETTINGS = ["gameSpeed"] as const;
+export const SETTINGS = ["gameSpeed", "sound"] as const;
+
+/** The volumes the slider offers, in tenths, and the one the game starts at. */
+export const VOLUME = { min: 0, max: 1, step: 0.1, normal: 0.7 } as const;
 
 const KEY = "rogues.settings";
 
 export interface Settings {
   /** How fast the game goes, animation and timed steps together: 1 is as designed, 2 twice as fast. */
   gameSpeed: number;
+  /** How loud the game's sounds are, from 0 to 1; kept while they are muted. */
+  volume: number;
+  muted: boolean;
 }
 
 interface SettingsStore extends Settings {
   setGameSpeed(speed: number): void;
   /** Moves the game speed by a number of the slider's steps. */
   stepGameSpeed(steps: number): void;
+  /** Sets the volume, and unmutes: a player who moves the slider wants to hear it. */
+  setVolume(volume: number): void;
+  /** Moves the volume by a number of the slider's steps. */
+  stepVolume(steps: number): void;
+  toggleMuted(): void;
 }
 
 /** A speed the slider can show: within its range, on one of its steps. */
@@ -38,37 +49,46 @@ export function validSpeed(value: unknown): number {
   return Math.min(SPEED.max, Math.max(SPEED.min, stepped));
 }
 
+/** A volume the slider can show: within its range, on one of its steps. */
+export function validVolume(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return VOLUME.normal;
+  const tenths = Math.round(value / VOLUME.step);
+  return Math.min(VOLUME.max, Math.max(VOLUME.min, tenths / 10));
+}
+
 function load(): Settings {
+  let saved: Partial<Record<keyof Settings, unknown>> = {};
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-    const speed =
-      typeof saved === "object" && saved !== null ? Reflect.get(saved, "gameSpeed") : null;
-    return { gameSpeed: speed === null ? SPEED.normal : validSpeed(speed) };
+    saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") ?? {};
   } catch {
     // No storage, or nothing readable in it: the settings as designed.
-    return { gameSpeed: SPEED.normal };
   }
+  return {
+    gameSpeed: validSpeed(saved.gameSpeed),
+    volume: validVolume(saved.volume),
+    muted: saved.muted === true,
+  };
 }
 
-function save(settings: Settings): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(settings));
-  } catch {
-    // Not kept: the setting still holds until the page is closed.
-  }
-}
-
-export const useSettings = create<SettingsStore>((set, get) => ({
-  ...load(),
-  setGameSpeed(speed) {
-    const gameSpeed = validSpeed(speed);
-    set({ gameSpeed });
-    save({ gameSpeed });
-  },
-  stepGameSpeed(steps) {
-    get().setGameSpeed(get().gameSpeed + steps * SPEED.step);
-  },
-}));
+export const useSettings = create<SettingsStore>((set, get) => {
+  const change = (changed: Partial<Settings>) => {
+    set(changed);
+    const { gameSpeed, volume, muted } = get();
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ gameSpeed, volume, muted }));
+    } catch {
+      // Not kept: the setting still holds until the page is closed.
+    }
+  };
+  return {
+    ...load(),
+    setGameSpeed: (speed) => change({ gameSpeed: validSpeed(speed) }),
+    stepGameSpeed: (steps) => get().setGameSpeed(get().gameSpeed + steps * SPEED.step),
+    setVolume: (volume) => change({ volume: validVolume(volume), muted: false }),
+    stepVolume: (steps) => get().setVolume(get().volume + steps * VOLUME.step),
+    toggleMuted: () => change({ muted: !get().muted }),
+  };
+});
 
 /** A duration at the player's game speed, in milliseconds: every animation, every timed step and every timer that exists for show goes through this. */
 export function scaled(ms: number): number {
@@ -78,4 +98,9 @@ export function scaled(ms: number): number {
 /** A speed as the player reads it: "1×", "1.25×". */
 export function speedLabel(speed: number): string {
   return `${speed}×`;
+}
+
+/** The volume as the player reads it: "70%", or "Muted". */
+export function volumeLabel({ volume, muted }: Pick<Settings, "volume" | "muted">): string {
+  return muted ? "Muted" : `${Math.round(volume * 100)}%`;
 }

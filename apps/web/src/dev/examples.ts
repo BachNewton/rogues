@@ -3513,7 +3513,7 @@ const GAME_MENU: Example[] = [
   },
   {
     name: "settings",
-    about: "Settings: the game speed",
+    about: "Settings: the game speed and the sound",
     setup: quiet(),
     steps: [],
     screen: "settings",

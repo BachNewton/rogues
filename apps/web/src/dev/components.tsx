@@ -224,7 +224,11 @@ function gameMenu(scene: Scene, example: Example): ReactNode {
   return (
     <SystemMenuView {...frame}>
       {screen === "settings" ? (
-        <SettingsView speed={1.5} focused={cursorAt(scene)} />
+        <SettingsView
+          settings={{ gameSpeed: 1.5, volume: 0.7, muted: false }}
+          focused={cursorAt(scene)}
+          muteHint={keyHint("confirm", scene.ui.device)}
+        />
       ) : screen === "credits" ? (
         <CreditsView />
       ) : (

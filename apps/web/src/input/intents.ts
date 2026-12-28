@@ -25,6 +25,7 @@ import {
 import { runRogueAction } from "../ui/rogueActions.ts";
 import { leaveGame } from "../ui/rooms.ts";
 import { useSettings } from "../ui/settings.ts";
+import { sampleSound } from "../ui/sound.ts";
 import { type Cursor, useUi } from "../ui/store.ts";
 import {
   openReport,
@@ -80,14 +81,24 @@ function dispatchSystem(intent: Intent): void {
     ui.setSystem(null);
     return;
   }
-  // Settings: up and down step through the settings, left and right change the one highlighted.
+  // Settings: up and down step through the settings, left and right change the one highlighted, and confirm mutes the sound.
   if (ui.system === "settings") {
+    const setting = SETTINGS[ui.systemIndex];
+    if (intent.type === "confirm") {
+      if (setting === "sound" && !intent.held) useSettings.getState().toggleMuted();
+      return;
+    }
     if (intent.type !== "move") return;
     if (intent.dir === "up" || intent.dir === "down") {
       const step = intent.dir === "up" ? -1 : 1;
       ui.setSystemIndex((ui.systemIndex + step + SETTINGS.length) % SETTINGS.length);
-    } else if (SETTINGS[ui.systemIndex] === "gameSpeed") {
-      useSettings.getState().stepGameSpeed(intent.dir === "left" ? -1 : 1);
+    } else {
+      const step = intent.dir === "left" ? -1 : 1;
+      if (setting === "gameSpeed") useSettings.getState().stepGameSpeed(step);
+      if (setting === "sound") {
+        useSettings.getState().stepVolume(step);
+        sampleSound();
+      }
     }
     useUi.setState({ cursorVisible: true });
     return;

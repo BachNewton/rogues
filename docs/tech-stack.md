@@ -342,6 +342,17 @@ front.
   (all but the light going to its phase, `leadMs`),
   and the store's `acknowledge` moves on from a step that waits only once its
   motion has ended. How it looks is in [ui.md](ui.md#motion).
+- **Sound goes with motion.** Each `transition` also carries its sounds:
+  `soundsOf(events, plan, state)` (`apps/web/src/game/sounds.ts`) gives each a
+  moment in the plan, so it is planned from the same events and tested the same
+  way. The motion layer plays them in its own time, an objective's card plays
+  its own (`view/settledObjectives.ts`), and `ui/sound.ts` is the one place that
+  makes a sound, through the Web Audio API, which can also play a clip higher
+  or lower. The clips are short MP3s in
+  `apps/web/src/assets/sounds/`, about 490 KB in all, fetched on the player's
+  first click or key press and served as static assets, which are free. All are
+  CC0; each one's source is in `sources.txt` beside them. What is heard and when
+  is in [ui.md](ui.md#sound).
 - **Objectives.** A scenario's `objectives` (`content/jailbreak.ts`) are data
   (id, name, what it takes, XP, the card it also earns) and one hook,
   `check(state)`, which says where it stands: `done`, `open` or `lost`, and its

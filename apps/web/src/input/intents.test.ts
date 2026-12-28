@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { showGame, useGame } from "../game/store.ts";
 import { useOnline } from "../net/online.ts";
-import { useSettings } from "../ui/settings.ts";
+import { useSettings, VOLUME } from "../ui/settings.ts";
 import { useUi } from "../ui/store.ts";
 import { REPORT_INDEX, systemItems } from "../ui/systemMenu.ts";
 import { dispatch } from "./intents.ts";
@@ -528,6 +528,7 @@ describe("the game menu", () => {
   afterEach(() => {
     useUi.getState().setSystem(null);
     useSettings.getState().setGameSpeed(1);
+    useSettings.getState().setVolume(VOLUME.normal);
   });
 
   it("lists Settings and Credits for a game with no room, and no report item", () => {
@@ -560,5 +561,20 @@ describe("the game menu", () => {
     expect(useUi.getState().system).toBe("settings");
     dispatch({ type: "back" });
     expect(useUi.getState().system).toBeNull();
+  });
+
+  it("has the sound under the speed: left and right change the volume, confirm mutes and unmutes", () => {
+    dispatch({ type: "confirm" });
+    dispatch({ type: "move", dir: "down" });
+    dispatch({ type: "move", dir: "right" });
+    expect(useSettings.getState()).toMatchObject({ volume: 0.8, muted: false, gameSpeed: 1 });
+    dispatch({ type: "confirm" });
+    expect(useSettings.getState()).toMatchObject({ volume: 0.8, muted: true });
+    // A held key was meant for something else.
+    dispatch({ type: "confirm", held: true });
+    expect(useSettings.getState().muted).toBe(true);
+    // Changing the volume is asking to hear it.
+    dispatch({ type: "move", dir: "left" });
+    expect(useSettings.getState()).toMatchObject({ volume: 0.7, muted: false });
   });
 });

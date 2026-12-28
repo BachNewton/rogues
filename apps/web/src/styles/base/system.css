@@ -86,6 +86,9 @@
   font-weight: 600;
 }
 .r-setting-value {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-variant-numeric: tabular-nums;
 }
 .r-slider {

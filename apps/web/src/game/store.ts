@@ -43,6 +43,7 @@ import { mayBackOut } from "./held.ts";
 import { leadMs, type Plan, plan, planBack, planMs } from "./motions.ts";
 import { type OnScreen, onScreen, type Shown } from "./onScreen.ts";
 import { phaseNow } from "./round.ts";
+import { type Sounds, soundsOf } from "./sounds.ts";
 import { leads, ownStep, type Playback, type PlayedStep, playback, stepShown } from "./steps.ts";
 
 /** What the screen shows (`OnScreen`), and what changes it. */
@@ -137,10 +138,11 @@ interface Queued extends Shown {
   next?: Place | null;
 }
 
-/** How the screen moves to what it shows now; `n` counts them, so each is played once. */
+/** How the screen moves to what it shows now, and what is heard with it; `n` counts them, so each is played once. */
 export interface Transition {
   n: number;
   plan: Plan;
+  sounds: Sounds;
 }
 
 /** What is on screen (the first) and what is waiting behind it. Its last entry is always the game as it stands. */
@@ -186,7 +188,11 @@ function present(): void {
           { was: phaseNow(was), now: phaseNow(head.state) },
         )
       : null;
-  const transition = moves && { n: ++transitions, plan: moves };
+  const transition = moves && {
+    n: ++transitions,
+    plan: moves,
+    sounds: soundsOf(events, moves, head.state),
+  };
   const motion = planMs(transition?.plan ?? null);
   motionUntil = Date.now() + scaled(motion);
   useGame.setState({

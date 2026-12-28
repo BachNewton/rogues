@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from "react";
 import { AI_USE, ART } from "../credits.ts";
-import { SETTINGS, SPEED, speedLabel } from "../ui/settings.ts";
+import { SETTINGS, type Settings, SPEED, speedLabel, VOLUME, volumeLabel } from "../ui/settings.ts";
 import type { ReportKind, SystemView } from "../ui/store.ts";
 import { Button, MenuItem, Panel } from "./kit.tsx";
 
@@ -104,22 +104,92 @@ function GameSpeed({
   );
 }
 
-/** The player's settings, one under another. */
-export function SettingsView({
-  speed,
+/**
+ * Sound: how loud the game is, and Mute, which keeps the volume for when it is
+ * turned on again. Left and right change the volume while it's highlighted, and
+ * confirm mutes.
+ */
+function Sound({
+  volume,
+  muted,
   focused,
+  hint,
+  onVolume,
+  onMute,
+}: Pick<Settings, "volume" | "muted"> & {
+  focused: boolean;
+  /** The key or button that mutes while it's highlighted. */
+  hint: string | null;
+  onVolume?: ((volume: number) => void) | undefined;
+  onMute?: (() => void) | undefined;
+}) {
+  const label = volumeLabel({ volume, muted });
+  return (
+    <div className="r-setting" data-focused={focused}>
+      <label className="r-setting-name" htmlFor="setting-volume">
+        Sound
+      </label>
+      <span className="r-setting-value">
+        {label}
+        <Button hint={focused ? hint : null} onPress={onMute}>
+          {muted ? "Unmute" : "Mute"}
+        </Button>
+      </span>
+      <input
+        id="setting-volume"
+        className="r-slider"
+        type="range"
+        min={VOLUME.min}
+        max={VOLUME.max}
+        step={VOLUME.step}
+        value={volume}
+        aria-valuetext={label}
+        onChange={(e) => onVolume?.(Number(e.target.value))}
+        // The arrow keys reach it as intents, like every other control: not twice.
+        onKeyDown={(e) => {
+          if (e.key.startsWith("Arrow")) e.preventDefault();
+        }}
+      />
+      <span className="r-setting-ends" aria-hidden="true">
+        <span>Quieter</span>
+        <span>Louder</span>
+      </span>
+      <span className="r-muted r-setting-note">
+        How loud the game is for you. Nobody else's changes.
+      </span>
+    </div>
+  );
+}
+
+/** The player's settings, one under another, in the order of `SETTINGS`. */
+export function SettingsView({
+  settings,
+  focused,
+  muteHint = null,
   onSpeed,
+  onVolume,
+  onMute,
 }: {
-  speed: number;
+  settings: Settings;
   /** The setting the keyboard or gamepad cursor is on; null when hidden. */
   focused: number | null;
+  muteHint?: string | null;
   onSpeed?: (speed: number) => void;
+  onVolume?: (volume: number) => void;
+  onMute?: () => void;
 }) {
+  const at = (id: (typeof SETTINGS)[number]) => focused === SETTINGS.indexOf(id);
   return (
     <div className="r-system-form r-settings">
-      {SETTINGS.map((id, i) => (
-        <GameSpeed key={id} speed={speed} focused={focused === i} onSpeed={onSpeed} />
-      ))}
+      <GameSpeed speed={settings.gameSpeed} focused={at("gameSpeed")} onSpeed={onSpeed} />
+      <Sound
+        volume={settings.volume}
+        muted={settings.muted}
+        focused={at("sound")}
+        hint={muteHint}
+        onVolume={onVolume}
+        onMute={onMute}
+      />
     </div>
   );
 }
@@ -189,7 +259,7 @@ export function CreditsView() {
       <p>{AI_USE}</p>
       {ART.length > 0 && (
         <>
-          <h3 className="r-credits-title">Art</h3>
+          <h3 className="r-credits-title">Art and sound</h3>
           <ul className="r-credits-list">
             {ART.map((t) => (
               <li key={t.name}>

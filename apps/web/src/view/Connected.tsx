@@ -16,6 +16,7 @@ import { onCameraMove } from "../ui/camera.ts";
 import { freeArea } from "../ui/freeArea.ts";
 import { joinGame, leaveGame } from "../ui/rooms.ts";
 import { useSettings } from "../ui/settings.ts";
+import { sampleSound } from "../ui/sound.ts";
 import { useUi } from "../ui/store.ts";
 import {
   clientAtOpen,
@@ -136,7 +137,7 @@ export function SystemMenu() {
   const device = useUi((s) => s.device);
   const index = useUi((s) => s.systemIndex);
   const cursorVisible = useUi((s) => s.cursorVisible);
-  const speed = useSettings((s) => s.gameSpeed);
+  const settings = useSettings();
   if (!view) return null;
   const focused = cursorVisible ? index : null;
   const setIndex = (i: number) => useUi.getState().setSystemIndex(i);
@@ -167,9 +168,15 @@ export function SystemMenu() {
         <SystemMenuView {...frame}>
           {view === "settings" ? (
             <SettingsView
-              speed={speed}
+              settings={settings}
               focused={focused}
-              onSpeed={(s) => useSettings.getState().setGameSpeed(s)}
+              muteHint={keyHint("confirm", device)}
+              onSpeed={settings.setGameSpeed}
+              onVolume={(volume) => {
+                settings.setVolume(volume);
+                sampleSound();
+              }}
+              onMute={settings.toggleMuted}
             />
           ) : view === "credits" ? (
             <CreditsView />

@@ -8,6 +8,8 @@ import { describe, expect, it } from "vitest";
 import {
   endTurn,
   newGame,
+  onlyAnswer,
+  passWindows,
   pending,
   type TestSetup,
 } from "../../../../packages/engine/src/testing.ts";
@@ -461,6 +463,39 @@ describe("pieces on the map", () => {
     // When it lands, it lands as a blow.
     const after = planned(game, () => game.choose("lydia", "pass:lydia"));
     expect(kinds(after)[0]).toEqual(["hit"]);
+  });
+});
+
+describe("a blow with a swing or a shot before it", () => {
+  /** What the screen shows once the dice of an attack with a weapon have landed. */
+  function struck(weapon: string): { p: Plan; piece: string } {
+    const game = recorded({ dice: [6, 6] });
+    game.debug({ op: "setGear", rogue: "spider", value: 10 });
+    game.debug({ op: "giveCard", rogue: "spider", defId: weapon });
+    playCard(game, "spider", inHand(game, "spider", weapon));
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    game.choose("spider", `ability:${game.state.rogues[0]?.inPlay[0]?.uid}:attack`);
+    if (pending(game).kind === "choice") onlyAnswer(game);
+    passWindows(game);
+    const rolled = game.state.log.findLastIndex((e) => e.type === "rolled");
+    return {
+      p: plan(game.state.log.slice(rolled + 1), game.state),
+      piece: anchor.enemy(game.state.enemies[0]?.uid ?? game.state.defeated[0] ?? -1),
+    };
+  }
+
+  it.each([
+    ["hand-crossbow", "hit", 726],
+    ["rusty-sword", "leave", 160],
+  ])("leaves time for it, the enemy as it was until then: %s", (weapon, kind, lead) => {
+    const { p, piece } = struck(weapon);
+    expect(kinds(p)[0]).toEqual([kind]);
+    expect(p.beats[0]?.at).toBe(lead);
+    expect(p.holds).toContainEqual({ anchor: piece, beat: 0, at: "start" });
+  });
+
+  it("is waited for only then: the Shiv's lands at once", () => {
+    expect(struck("shiv").p.beats[0]?.at).toBe(0);
   });
 });
 

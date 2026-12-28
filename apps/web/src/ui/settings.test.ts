@@ -1,7 +1,16 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { SPEED, scaled, speedLabel, useSettings, validSpeed } from "./settings.ts";
+import {
+  SPEED,
+  scaled,
+  speedLabel,
+  useSettings,
+  VOLUME,
+  validSpeed,
+  validVolume,
+  volumeLabel,
+} from "./settings.ts";
 
 const SRC = join(import.meta.dirname, "..");
 
@@ -66,6 +75,31 @@ describe("game speed", () => {
     expect(scaled(400)).toBe(200);
     useSettings.getState().setGameSpeed(0.5);
     expect(scaled(400)).toBe(800);
+  });
+});
+
+describe("the sound", () => {
+  afterEach(() => useSettings.getState().setVolume(VOLUME.normal));
+
+  it("is on as the game starts, and reads as the player would say it", () => {
+    expect(useSettings.getState()).toMatchObject({ volume: 0.7, muted: false });
+    expect(volumeLabel({ volume: 0.7, muted: false })).toBe("70%");
+    expect(volumeLabel({ volume: 0.7, muted: true })).toBe("Muted");
+  });
+
+  it("keeps to the slider's range and steps, whatever it's given", () => {
+    expect(validVolume(-1)).toBe(0);
+    expect(validVolume(4)).toBe(1);
+    expect(validVolume(0.34)).toBe(0.3);
+    expect(validVolume("loud")).toBe(0.7);
+  });
+
+  it("keeps its volume while muted, and is heard again once the volume is changed", () => {
+    const { toggleMuted, stepVolume } = useSettings.getState();
+    toggleMuted();
+    expect(useSettings.getState()).toMatchObject({ volume: 0.7, muted: true });
+    stepVolume(1);
+    expect(useSettings.getState()).toMatchObject({ volume: 0.8, muted: false });
   });
 });
 

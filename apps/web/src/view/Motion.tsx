@@ -15,6 +15,9 @@
  *
  * Every duration is as designed (`MOTION_MS`) and played at the player's game
  * speed (`scaled`).
+ *
+ * What is heard goes with what moves: the layer plays a transition's sounds
+ * (`game/sounds.ts`) in the same time, and settling drops those still to come.
  */
 import { useLayoutEffect } from "react";
 import cardBackUrl from "../assets/branding/card-back.svg";
@@ -22,10 +25,11 @@ import { anchor, MOTION_MS, type Motion, motionMs, type Plan, planMs } from "../
 import { onSettleMotion, type Transition, useGame } from "../game/store.ts";
 import { cameraNow } from "../ui/camera.ts";
 import { scaled } from "../ui/settings.ts";
+import { playSound } from "../ui/sound.ts";
 import { CardFace } from "./Card.tsx";
 import { objectivesData } from "./Objectives.tsx";
 import { SettledCard } from "./SettledCard.tsx";
-import { clearSettled, hurrySettled, playSettled } from "./settledObjectives.ts";
+import { afterSettled, clearSettled, hurrySettled, playSettled } from "./settledObjectives.ts";
 
 /** Where a thing is: on the screen, or in the map's world, which the camera moves. */
 interface Box {
@@ -1173,6 +1177,10 @@ function play(transition: Transition): void {
     const copies = old.flatMap((at, i) => {
       const copy = at.look ? place(at.look, at.box) : null;
       if (!copy) return [];
+      // An enemy that parts from those it shared a token with is held alone: they have theirs already.
+      if (hold.anchor.startsWith("piece:enemy:") && p.after.has(hold.anchor)) {
+        setCount(copy, now[i]?.names.length ?? 1);
+      }
       const to = now[i]?.box;
       const shown = turned(plan, now[i]?.el);
       if (shown > 0) {
@@ -1257,6 +1265,13 @@ function play(transition: Transition): void {
   });
 }
 
+/** Plays what is heard with a transition: each sound as what it belongs to is seen, and the game's end with its panel. */
+function playSounds({ sounds }: Transition): void {
+  for (const { sound, at, pitch } of sounds.cues) later(at, () => playSound(sound, pitch));
+  const { ending } = sounds;
+  if (ending) afterSettled(() => playSound(ending));
+}
+
 // Just before the screen changes, while it still shows what it showed: settle
 // what is playing, and note where everything is.
 useGame.subscribe((s, prev) => {
@@ -1289,7 +1304,9 @@ export function MotionLayer() {
   const state = useGame((s) => s.state);
   const { cards } = state;
   useLayoutEffect(() => {
-    if (transition) play(transition);
+    if (!transition) return;
+    play(transition);
+    playSounds(transition);
   }, [transition]);
   useLayoutEffect(() => clearSettled, []);
   const settled = transition?.plan.settled ?? [];
