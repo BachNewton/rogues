@@ -333,8 +333,9 @@ the engravings it shows. Its name, rules and actions sit at the top left, its
 Defense and locks in its top-right corner, the pieces in it along the bottom,
 each on a darkened edge, and its art fills the rest. Its type isn't shown: no decision needs it. Every room shows all of
 this at every zoom, each part sized by how much it matters: the pieces and the
-name largest, the rules smallest. Zooming in makes the small print readable;
-nothing appears or disappears with zoom.
+name largest, then the rules and actions, which are sized to be read at the
+zoom a game opens at, without zooming in. Nothing appears or disappears with
+zoom.
 
 - **Art.** Every location card, front and back, has an art box, so every room
   shows the art of the side players can see: an engraving by Piranesi or Doré,
@@ -362,8 +363,8 @@ nothing appears or disappears with zoom.
   its Defense instead, since cards like Hail of Arrows still test against it,
   and a face-down room shows its Defense too. The number comes from the engine
   (`defenseAt`).
-- **Rules and actions.** The card's rules, as printed, in small print. Each of
-  its own actions is a pill with the action's name: when it can be taken now,
+- **Rules and actions.** The card's rules, as printed. Each of its own
+  actions is a pill with the action's name: when it can be taken now,
   the pill is lit in the focus colour and clicking it takes it, and the whole
   room lights like a ready card (a ring in the focus colour and its glow). A
   room with anything else to do (a move, a lock to pick) has the plainer active
