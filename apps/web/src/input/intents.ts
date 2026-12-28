@@ -229,17 +229,18 @@ export function dispatch(intent: Intent): void {
       return;
     }
   }
-  // A step the rules played on their own is on screen: confirm moves on from it
-  // once it has been seen (`acknowledge`). Nothing else is confirmed by a held
-  // key, nor by a press that comes just as the steps run out, which was meant
-  // for the last of them.
+  // A step the rules played on their own is on screen: confirm moves on from one
+  // that waits, once it has been seen (`acknowledge`), and does nothing on one
+  // that passes. A held key confirms nothing, nor does a press that comes just as
+  // the steps run out, which was meant for the last of them.
   if (intent.type === "confirm") {
+    if (intent.held) return;
     const game = useGame.getState();
     if (game.step) {
-      game.acknowledge(intent.held ?? false);
+      game.acknowledge();
       return;
     }
-    if (intent.held || sincePlayback() < PLAYBACK_GUARD_MS) return;
+    if (sincePlayback() < PLAYBACK_GUARD_MS) return;
   }
   // The log or the objectives stay open while the game is played: back closes
   // them only once it has nothing else to close or put away.
@@ -427,9 +428,6 @@ export function dispatch(intent: Intent): void {
     focusCamera(cellCenter(next));
     return;
   }
-  // A finished test's result in the "now" box: confirm picks its Done, the box's
-  // default action, unless the cursor is on something in the band; back reaches Done too.
-  const result = useGame.getState().lastResult;
   if (intent.type === "confirm") {
     if (cardAt !== null) {
       activateCard(cardAt);
@@ -446,17 +444,10 @@ export function dispatch(intent: Intent): void {
       if (draw) useGame.getState().choose(draw);
       return;
     }
-    if (result) {
-      useGame.getState().dismissResult();
-      return;
-    }
     if (cursor.zone === "map") ui.openMenu({ kind: "cell", cell: cursor.cell });
     return;
   }
-  if (intent.type === "back") {
-    if (result) useGame.getState().dismissResult();
-    else closeLeft();
-  }
+  if (intent.type === "back") closeLeft();
 }
 
 /** Confirm on the discard pile or the deck's Look tab: opens that pile's list, or closes it. False for anything else. */

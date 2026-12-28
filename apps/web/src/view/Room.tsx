@@ -28,7 +28,7 @@ import { type TurnActions, turnActions } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { oddsOf } from "../game/odds.ts";
 import { cellOptions } from "../game/options.ts";
-import { stepCell } from "../game/steps.ts";
+import { restsOnTurn, stepCell } from "../game/steps.ts";
 import { cardIcon, locationArt } from "./cardArt.ts";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph } from "./Glyph.tsx";
@@ -180,13 +180,12 @@ function spotCell(state: GameState): CellId | null {
   return null;
 }
 
-/** The room with the spot ring: where the step on screen happened, where a test or window happens, or the test just resolved. */
-export function spotOf({ state, step, lastResult, ui }: Scene): CellId | null {
+/** The room with the spot ring: where the step on screen happened, where a test or window happens, or what rests on the acting rogue's own turn. */
+export function spotOf({ state, step, rest, ui }: Scene): CellId | null {
   if (step) return stepCell(state, step.events);
-  return (
-    spotCell(state) ??
-    (state.pending?.kind === "action" && !ui.menu ? (lastResult?.test.cell ?? null) : null)
-  );
+  const spot = spotCell(state);
+  if (spot || !rest || ui.menu) return spot;
+  return restsOnTurn(state, rest) ? stepCell(rest.state, rest.events) : null;
 }
 
 export function roomData(scene: Scene, cell: CellId): RoomData {

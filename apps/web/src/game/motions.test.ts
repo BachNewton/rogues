@@ -243,7 +243,8 @@ describe("what an action being built up to costs", () => {
     expect(p.beats.flatMap((b) => b.motions)).toMatchObject([
       { kind: "card", card: uid, from: anchor.hand("spider"), to: anchor.stage },
     ]);
-    expect(p.holds).toEqual([]);
+    // Nothing of the game waits for it to land.
+    expect(p.holds.filter((h) => !h.anchor.startsWith("now:"))).toEqual([]);
   });
 
   it("stays held while it asks more: answering which enemy spends nothing", () => {
@@ -331,6 +332,38 @@ describe("pieces on the map", () => {
         { anchor: anchor.enemy(guard.uid), beat: 2, at: "start" },
       ]),
     );
+  });
+
+  it("the box says what a room is once it has turned, and what it did once that has been seen", () => {
+    const passages = ["trapped-hallway", "empty-hall", "patrol-route", "sudden-portcullis"];
+    const game = recorded({ pools: { passages: [...passages, ...passages] } });
+    game.debug({ op: "setLocks", cell: "B1", locks: 0 });
+    game.debug({ op: "reveal", cell: "B2" });
+    game.choose("spider", "move:B2");
+    const p = planned(game, () => game.choose("spider", "move:C2"));
+    expect(kinds(p)).toEqual([["carry"], ["turn"], ["enter"]]);
+    for (const part of [anchor.nowHead, anchor.nowRoll, anchor.nowMain, anchor.nowRest]) {
+      expect(p.holds).toContainEqual({ anchor: part, beat: 1, at: "end" });
+    }
+    expect(p.holds).toContainEqual({ anchor: anchor.nowDid, beat: 2, at: "end", blank: true });
+  });
+
+  it("the box names an encounter once its card has come, and says what it did once that has been seen", () => {
+    const game = recorded({ encounters: ["imperial-guard", "heightened-security"] });
+    endTurn(game);
+    const from = game.state.log.length;
+    endTurn(game);
+    // The first encounter alone, as its own step shows it.
+    const drawn = game.updates.findIndex((u) => u.event.type === "encounterDrawn");
+    const done = game.updates.findIndex((u) => u.event.type === "encounterResolved");
+    const last = game.updates[done];
+    if (!last) throw new Error("No encounter resolved");
+    expect(game.state.log.indexOf(last.event)).toBeGreaterThan(from);
+    const events = game.updates.slice(drawn, done + 1).map((u) => u.event);
+    const p = plan(events, last.state);
+    expect(kinds(p)).toEqual([["card"], ["enter"]]);
+    expect(p.holds).toContainEqual({ anchor: anchor.nowText, beat: 0, at: "end", blank: true });
+    expect(p.holds).toContainEqual({ anchor: anchor.nowDid, beat: 1, at: "end", blank: true });
   });
 
   it("an enemy defeated stays until the dice have landed, then falls", () => {

@@ -343,10 +343,12 @@ export function stepNote(state: GameState, events: readonly GameEvent[]): string
   const moved = last("enemyMoved");
   if (moved) return enemyNote(state, moved.enemy);
   if (last("alarm") && !last("alarmThreshold")) {
+    // When it sets something off, never what: that's for the players to find out. A
+    // rise that has just reached one says nothing, since what it did comes next.
     const next = getScenario(state.scenario).alarmThresholds.find(
-      (t) => t.level > state.alarm && t.text !== null,
+      (t) => !state.alarmThresholdsReached.includes(t.level),
     );
-    return next ? `At Alarm ${next.level}: ${next.text}` : null;
+    return next && next.level > state.alarm ? `Next escalation at ${next.level}` : null;
   }
   return null;
 }

@@ -255,46 +255,45 @@ describe("enemies that a hidden Grav holds back", () => {
   });
 });
 
-describe("a finished test's result", () => {
-  it("has one action, Done, a plain button with the confirm key", () => {
+describe("what rests on a turn that goes on", () => {
+  it("has the box, with what is left of the turn and the turn's own buttons: nothing to put it away", () => {
     const { data, html } = box("success");
-    expect(data.showing).toBe("result");
-    expect(buttons(html)).toHaveLength(1);
-    const [done] = buttons(html);
-    expect(done).toContain('data-name="done"');
-    expect(done).toContain('data-kind="plain"');
-    expect(done).toContain("Done");
-    expect(done).toContain("Enter");
-    expect(done).toContain('data-focused="false"');
+    expect(data).toMatchObject({ showing: "rest", title: "Need 8", left: "3 actions left" });
+    expect(pill(html)).toBe("Success");
+    expect(data.buttons.map((b) => b.kind)).toEqual(["endTurn"]);
+    expect(html).toContain("3 actions left");
   });
 
-  it("highlights Done for the keyboard, as the box's default action", () => {
-    const { data } = box("result-keyboard");
-    expect(data.buttons[0]).toMatchObject({ kind: "done", hint: "Enter", focused: true });
+  it("is there for the end of a turn whose last action it was", () => {
+    const { data } = box("result-last-action");
+    expect(data).toMatchObject({ showing: "rest", left: "Nothing left to do" });
+    expect(data.buttons).toMatchObject([{ kind: "endTurn", primary: true }]);
   });
 
-  it("shows no key on Done while the cursor is on a card, which confirm acts on", () => {
-    const { data } = box("result-cursor-on-card");
-    expect(data.buttons[0]).toMatchObject({ kind: "done", hint: null, focused: false });
+  it("is the same on a partner's screen, with nothing to press", () => {
+    const { data, html } = box("rest-partner-turn");
+    const mine = box("rest-reveal-locks").data;
+    expect(data).toMatchObject({ title: mine.title, effects: mine.effects, why: mine.why });
+    expect(data).toMatchObject({ left: mine.left, buttons: [] });
+    expect(buttons(html)).toEqual([]);
   });
 });
 
-describe("a result held before the game moves on", () => {
-  it("is shown with what the roll did and Done, whatever comes next", () => {
-    for (const [name, outcome, kicker, effect] of [
-      ["step-result-before-choice", "Success", "Holding Cells", /^$/],
-      ["step-result-killed", "Failure", "Attack Varick, the Prison Warden", /damage/],
-      ["step-result-injury", "Success", "Sprained Ankle", /^$/],
+describe("what rests under something else", () => {
+  it("is under the choice it led to, or the next rogue's turn, which has the box", () => {
+    for (const [name, showing, title, kicker] of [
+      ["rest-before-choice", "choice", "Your end of the deal", "Holding Cells"],
+      ["rest-next-turn", "turn", "4 actions left", "Sprained Ankle"],
     ] as const) {
       const { data, html } = box(name);
-      expect(data.showing, name).toBe("step");
-      expect(data.title, name).toMatch(/^Need \d+$/);
-      expect(pill(html), name).toBe(outcome);
-      expect(data.kicker, name).toContain(kicker);
-      expect(data.effects.join("\n"), name).toMatch(effect);
-      expect(data.buttons, name).toMatchObject([
-        { kind: "done", label: "Done", action: { kind: "continue" } },
-      ]);
+      expect(data, name).toMatchObject({ showing, title, test: null, effects: [] });
+      expect(data.rest, name).toMatchObject({ title: null, test: { outcome: { success: true } } });
+      expect(data.rest?.kicker, name).toContain(kicker);
+      expect(pill(html), name).toBe("Success");
+      expect(
+        data.buttons.map((b) => b.label),
+        name,
+      ).not.toContain("Continue");
     }
   });
 
@@ -302,12 +301,72 @@ describe("a result held before the game moves on", () => {
     const { data } = box("choice-deck");
     expect(data).toMatchObject({ showing: "choice", title: "Your end of the deal" });
   });
+});
 
-  it("isn't shown again by the encounter it belongs to, which says what came of it", () => {
+describe("a step that waits", () => {
+  it("has one action for the player who leads it, Continue, with the confirm key", () => {
+    for (const [name, title] of [
+      ["step-encounter", "Heightened Security"],
+      ["step-alarm-threshold", "Varick, the Prison Warden"],
+      ["step-death", "Spider died"],
+      ["step-result-killed", null],
+    ] as const) {
+      const { data, html } = box(name);
+      expect(data.showing, name).toBe("step");
+      if (title) expect(data.title, name).toBe(title);
+      expect(data.waitingFor, name).toBeNull();
+      expect(data.buttons, name).toMatchObject([
+        { kind: "continue", label: "Continue", action: { kind: "continue" } },
+      ]);
+      expect(buttons(html), name).toHaveLength(1);
+      expect(buttons(html)[0], name).toContain("Enter");
+    }
+  });
+
+  it("says who everyone waits for to a player who doesn't lead it, with nothing to press", () => {
+    for (const name of ["step-waiting-for", "step-threshold-waiting-for"]) {
+      const { data, html } = box(name);
+      expect(data.buttons, name).toEqual([]);
+      expect(data.waitingFor, name).toMatchObject({ name: "Spider" });
+      expect(html, name).toContain("Waiting for");
+    }
+  });
+
+  it("has nothing to press, nor anyone to wait for, on a step that passes, whoever's screen it is", () => {
+    const seats = findExample("Now", "step-waiting-for")?.online;
+    if (!seats) throw new Error("No example");
+    for (const name of ["step-alarm", "step-enemy-attacks", "step-phase-end"]) {
+      const example = findExample("Now", name);
+      if (!example) throw new Error(`No example ${name}`);
+      for (const { scene } of [runExample(example), runExample({ ...example, online: seats })]) {
+        const passing = { showing: "step", buttons: [], waitingFor: null };
+        expect(nowData(scene), name).toMatchObject(passing);
+      }
+    }
+  });
+
+  it("tells a roll that killed its rogue with what it did", () => {
+    const { data, html } = box("step-result-killed");
+    expect(data.title).toMatch(/^Need \d+$/);
+    expect(pill(html)).toBe("Failure");
+    expect(data.kicker).toContain("Attack Varick, the Prison Warden");
+    expect(data.effects.join("\n")).toMatch(/damage/);
+  });
+
+  it("isn't shown a result again by the encounter it belongs to, which says what came of it", () => {
     const { data } = box("step-encounter-after-result");
     expect(data).toMatchObject({ showing: "step", title: "Hail of Arrows", test: null });
     expect(data.effects.join("\n")).toMatch(/damage/);
     expect(data.buttons.map((b) => b.label)).toEqual(["Continue"]);
+  });
+
+  it("tells a threshold apart from the Alarm's own rise: the card it brought in, and the text that did", () => {
+    const { data } = box("step-alarm-threshold");
+    expect(data).toMatchObject({
+      kicker: ["Threat", "Alarm 10"],
+      stage: { kind: "card", defId: "varick" },
+      summary: "Put Varick into play in the Front Office.",
+    });
   });
 });
 
@@ -323,7 +382,7 @@ describe("a part of the round that hurt someone, as a step", () => {
       why: "Lydia has 4 of 6 health left.",
     });
     expect(data.summary).toMatch(/^Attach to your location/);
-    expect(data.buttons.map((b) => b.label)).toEqual(["Continue"]);
+    expect(data.buttons).toEqual([]);
   });
 
   it("says what killed the last rogue, at the phase's end and at Refresh", () => {
@@ -339,32 +398,32 @@ describe("a part of the round that hurt someone, as a step", () => {
   });
 });
 
-describe("a room's On Reveal, as a step", () => {
+describe("a room's On Reveal, resting", () => {
   it("shows the room, who revealed it, its On Reveal as printed and what it did", () => {
     for (const [name, title, text, effects, why] of [
       [
-        "step-reveal-locks",
+        "rest-reveal-locks",
         "Sudden Portcullis",
         "On Reveal: Place 1P locks on this location.",
         ["2 locks added at Sudden Portcullis"],
         /2 locks to pick/,
       ],
       [
-        "step-reveal-guard",
+        "rest-reveal-guard",
         "Patrol Route",
         "On Reveal: Put an Imperial Guard into play at this location.",
         ["Imperial Guard appeared at Patrol Route"],
         /^It attacks Spider/,
       ],
       [
-        "step-reveal-guards",
+        "rest-reveal-guards",
         "Barracks",
         "On Reveal: Move all Imperial Guards to this location. If there are none, search the encounter deck and discard pile for two to play here.",
         ["Imperial Guard appeared at Barracks ×2"],
         /^They attack Spider/,
       ],
       [
-        "step-reveal-varick",
+        "rest-reveal-varick",
         "Front Office",
         "On Reveal: If Alarm is 9 or lower, put Varick into play here. If he is already in play at another location, move him here.",
         ["Varick, the Prison Warden appeared at Front Office"],
@@ -373,7 +432,7 @@ describe("a room's On Reveal, as a step", () => {
     ] as const) {
       const { data } = box(name);
       expect(data, name).toMatchObject({
-        showing: "step",
+        showing: "rest",
         stage: { kind: "location", name: title },
         kicker: ["Spider", "Room revealed"],
         title,
@@ -384,7 +443,7 @@ describe("a room's On Reveal, as a step", () => {
       expect(
         data.buttons.map((b) => b.label),
         name,
-      ).toEqual(["Continue"]);
+      ).toEqual(["End turn"]);
     }
   });
 });
@@ -587,7 +646,7 @@ describe("something being weighed", () => {
     const { data } = box("propose-over-result");
     expect(data).toMatchObject({ title: "Need 8", test: null, effects: [] });
     expect(data.proposal?.rolls).toHaveLength(1);
-    expect(data.buttons.map((b) => b.kind)).toEqual(["done"]);
+    expect(data.buttons.map((b) => b.kind)).toEqual(["endTurn"]);
     const example = findExample("Now", "propose-over-result");
     if (!example) throw new Error("No example");
     const { scene } = runExample(example);

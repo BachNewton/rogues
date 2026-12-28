@@ -6,7 +6,6 @@
  */
 import type { GameState, Option, RogueId, Uid } from "@rogues/engine";
 import { roomPointedAt, viewedRogue } from "../game/describe.ts";
-import type { LastResult } from "../game/lastResult.ts";
 import { drawOption } from "../game/options.ts";
 import {
   cardUnder,
@@ -38,7 +37,8 @@ export interface WeighingGame {
   state: GameState;
   /** A step the rules played on their own is on screen: nothing is theirs to weigh. */
   step: unknown;
-  lastResult: LastResult | null;
+  /** What the last command came to, resting on screen. */
+  rest: unknown;
   seats: readonly RogueId[];
 }
 
@@ -47,8 +47,8 @@ export function weighedOption(game: WeighingGame, ui: WeighingUi): Option | null
   const { state, seats } = game;
   const prompt = state.pending;
   if (game.step !== null || !prompt || state.result) return null;
-  // A pointer left resting where it was when a roll came in isn't asking about anything: the result shows until it moves.
-  if (game.lastResult && ui.pointing === null) return null;
+  // A pointer left where it was when something came to rest isn't asking about anything: that shows until it moves.
+  if (game.rest && ui.pointing === null) return null;
   const viewed = viewedRogue(state, { held: seats, picked: ui.viewRogue, last: ui.shownRogue });
   const card = (uid: Uid) => (markOption(state, uid) ? null : clickedOption(state, uid));
   const ability = () => (viewed ? sheetOption(state, viewed.id) : null);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getLocationDef, locationText } from "./content/registry.ts";
+import { getLocationDef, getScenario, locationText } from "./content/registry.ts";
 import type { Game } from "./game.ts";
 import { roundOutlook, roundProgress } from "./round.ts";
 import { enemyForecast } from "./sight.ts";
@@ -224,14 +224,24 @@ describe("stepNote", () => {
     );
   });
 
-  it("says what the next Alarm threshold will do when the Alarm rises short of it", () => {
-    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
-    game.record = true;
-    endTurn(game);
-    endTurn(game);
-    expect(note(game, ["alarm", "alarm"])).toBe(
-      "At Alarm 10: Put Varick into play in the Front Office.",
-    );
+  it("says when the Alarm next escalates, and never what any threshold will do", () => {
+    const { alarmThresholds } = getScenario("jailbreak");
+    for (let from = 0; from < 20; from++) {
+      const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+      for (const { level } of alarmThresholds) {
+        if (level <= from) game.state.alarmThresholdsReached.push(level);
+      }
+      game.debug({ op: "setAlarm", value: from });
+      const { text, short } = roundOutlook(game.state).alarm;
+      expect([text, short]).toEqual([`It rises to ${from + 1}.`, `Rises to ${from + 1}`]);
+      game.record = true;
+      endTurn(game);
+      endTurn(game);
+      const next = alarmThresholds.find((t) => t.level > from);
+      // The rise that reaches one says nothing: what it did is told next.
+      const said = next?.level === from + 1 ? null : `Next escalation at ${next?.level}`;
+      expect(note(game, ["alarm", "alarm"]), `from ${from}`).toBe(said);
+    }
   });
 });
 
@@ -260,10 +270,6 @@ describe("roundOutlook", () => {
       "Rises to 1",
       "2 cards",
     ]);
-    game.debug({ op: "setAlarm", value: 9 });
-    expect(roundOutlook(game.state).alarm.text).toBe(
-      "It reaches 10: Put Varick into play in the Front Office.",
-    );
   });
 
   it("names a card that acts at the end of the player phase, while a rogue is in its room", () => {

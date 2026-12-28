@@ -126,13 +126,13 @@ function turnBlock(state: GameState, rogue: RogueState, spends: Spends): Found |
     phase: state.phase,
     prompt: prompt?.kind ?? null,
   };
-  if (!prompt || state.phase !== "turns") return blocked(phase);
+  if (state.phase !== "turns") return blocked(phase);
   if (state.activeRogue !== rogue.id) {
     return state.activeRogue
       ? blocked({ kind: "notYourTurn", activeRogue: state.activeRogue })
       : blocked(phase);
   }
-  if (prompt.kind !== "action" || !prompt.players.includes(rogue.id)) return blocked(phase);
+  if (prompt?.kind !== "action" || !prompt.players.includes(rogue.id)) return blocked(phase);
   if (spends === "nothing" || rogue.actionsLeft > 0) return null;
   const forEvents = rogue.eventActionsLeft > 0;
   if (forEvents && spends === "eventAction") return null;
@@ -346,7 +346,7 @@ function wordBlocked(
         detail: `${name} spends a use, and ${def.name} has none left.`,
       };
     case "turnPhase":
-      if (reason.prompt === null || reason.phase === "over") {
+      if (reason.phase === "over") {
         return {
           plain: "The game is over",
           detail: `${name} can't be ${played}: the game is over.`,
@@ -356,6 +356,13 @@ function wordBlocked(
         return {
           plain: `Not during the ${PHASE_NAMES[reason.phase]}`,
           detail: `${name} is ${played} during your own turn, and the game is in the ${PHASE_NAMES[reason.phase]}.`,
+        };
+      }
+      // Nobody is asked anything yet: the rules are still playing out what was done.
+      if (reason.prompt === null) {
+        return {
+          plain: "Something is still happening",
+          detail: `${name} is ${played} from your turn's options, once what is happening now is over.`,
         };
       }
       return {

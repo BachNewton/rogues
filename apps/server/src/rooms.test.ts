@@ -151,6 +151,75 @@ describe("a connection to a room", () => {
   });
 });
 
+describe("the place everyone in a room is at", () => {
+  /** A room with two players in it, and what the second has heard since. */
+  async function two() {
+    const the = site();
+    const code = await the.make("now");
+    const [leader, other] = [await the.connect(code), await the.connect(code)];
+    await the.say(code, leader, HELLO);
+    await the.say(code, other, { ...HELLO, seats: ["lydia"] });
+    other.sent.length = 0;
+    leader.sent.length = 0;
+    const press = (n: number, step: number, epoch = 0) =>
+      the.say(code, leader, { type: "place", epoch, place: { n, step } });
+    const command = (n: number, epoch = 0) =>
+      the.say(code, leader, {
+        type: "command",
+        epoch,
+        n,
+        command: { type: "choose" },
+        status: { round: 1, over: false },
+      });
+    /** What a player who arrives now is told. */
+    const arrives = async (have: number | null = null, epoch: number | null = null) => {
+      const ws = await the.connect(code);
+      await the.say(code, ws, { ...HELLO, have, epoch });
+      return ws.sent.find((m) => m.type === "game" || m.type === "synced");
+    };
+    return { ...the, code, leader, other, press, command, arrives };
+  }
+
+  it("goes to everyone else with a leader's press, and to whoever arrives later", async () => {
+    const { leader, other, press, command, arrives } = await two();
+    expect(await arrives()).toMatchObject({ place: { n: 1, step: 0 } });
+    await command(1);
+    other.sent.length = 0;
+    leader.sent.length = 0;
+    await press(1, 3);
+    expect(other.sent).toEqual([{ type: "place", epoch: 0, place: { n: 1, step: 3 } }]);
+    expect(leader.sent).toEqual([]);
+    expect(await arrives()).toMatchObject({ type: "game", place: { n: 1, step: 3 } });
+    expect(await arrives(1, 0)).toMatchObject({ type: "synced", place: { n: 1, step: 3 } });
+  });
+
+  it("never goes back, nor moves for a press that a command or an undo overtook", async () => {
+    const { code, leader, other, press, command, say, arrives } = await two();
+    await command(1);
+    await press(1, 3);
+    other.sent.length = 0;
+    await press(1, 3);
+    await press(1, 2);
+    await press(0, 9);
+    await command(2);
+    await press(1, 4);
+    expect(other.sent.map((m) => m.type)).toEqual(["command"]);
+    // Nobody has been moved on in the new command yet.
+    expect(await arrives()).toMatchObject({ place: { n: 1, step: 3 } });
+    await say(code, leader, { type: "undo", epoch: 0, n: 3, keep: 2, status: { round: 1 } });
+    await press(1, 5);
+    expect(await arrives()).toMatchObject({ epoch: 1, place: { n: 2, step: 0 } });
+  });
+
+  it("is kept by the room itself: it is there after the room has slept", async () => {
+    const { code, at, press, command } = await two();
+    await command(1);
+    await press(1, 2);
+    const woken = new Room(stateOf(at(code).state), {} as Env);
+    expect(woken).toMatchObject({ meta: { place: { n: 1, step: 2 } } });
+  });
+});
+
 describe("deleting a game", () => {
   it("removes what it stored and its listing, and leaves the others", async () => {
     const { make, at, request, codes } = site();

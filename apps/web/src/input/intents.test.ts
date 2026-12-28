@@ -20,38 +20,34 @@ function show(name: string): void {
   const example = findExample("Now", name);
   if (!example) throw new Error("No example");
   const { game, scene } = runExample(example);
-  showGame(game, scene.lastResult);
+  showGame(game, scene.rest);
   useGame.setState({ source: "replay" });
 }
 
-/** A game whose last answer resolved a test: its result is in the "now" box. */
+/** A game whose last answer resolved a test: its result rests in the "now" box. */
 function withResult(): void {
   show("success");
 }
 
-describe("a finished test's result", () => {
+describe("a result resting on the turn", () => {
   beforeEach(() => {
     withResult();
     useUi.setState({ menu: null, cursor: { zone: "map", cell: "B1" }, cursorVisible: true });
   });
 
-  it("is put away by confirm, its Done, before the room under the cursor opens its menu", () => {
-    expect(useGame.getState().lastResult).not.toBeNull();
-    dispatch({ type: "confirm" });
-    expect(useGame.getState().lastResult).toBeNull();
-    expect(useUi.getState().menu).toBeNull();
+  it("holds nothing up: confirm opens the room under the cursor at once", () => {
+    expect(useGame.getState().rest).not.toBeNull();
     dispatch({ type: "confirm" });
     expect(useUi.getState().menu).toEqual({ kind: "cell", cell: "B1" });
+    expect(useGame.getState().rest).not.toBeNull();
   });
 
-  it("is put away by back", () => {
+  it("is there until something else happens: nothing puts it away", () => {
     dispatch({ type: "back" });
-    expect(useGame.getState().lastResult).toBeNull();
-  });
-
-  it("stays while the cursor moves over the map", () => {
     dispatch({ type: "move", dir: "right" });
-    expect(useGame.getState().lastResult).not.toBeNull();
+    expect(useGame.getState().rest).not.toBeNull();
+    dispatch({ type: "draw" });
+    expect(useGame.getState().rest).toBeNull();
   });
 });
 
@@ -105,19 +101,14 @@ describe("the log, open while the game is played", () => {
     dispatch({ type: "move", dir: "right" });
     expect(useUi.getState().cursor).not.toEqual({ zone: "map", cell: "B1" });
     dispatch({ type: "confirm" });
-    expect(useGame.getState().lastResult).toBeNull();
-    dispatch({ type: "confirm" });
     expect(useUi.getState().menu?.kind).toBe("cell");
     expect(useUi.getState().leftPanel).toBe("log");
   });
 
-  it("is closed by back only once back has nothing else to close or put away", () => {
+  it("is closed by back only once back has nothing else to close", () => {
     useUi.getState().openMenu({ kind: "cell", cell: "B1" });
     dispatch({ type: "back" });
     expect(useUi.getState().menu).toBeNull();
-    expect(useUi.getState().leftPanel).toBe("log");
-    dispatch({ type: "back" });
-    expect(useGame.getState().lastResult).toBeNull();
     expect(useUi.getState().leftPanel).toBe("log");
     dispatch({ type: "back" });
     expect(useUi.getState().leftPanel).toBeNull();
@@ -256,17 +247,27 @@ describe("a step the rules played, on screen", () => {
     useUi.setState({ menu: null, cursor: { zone: "map", cell: "B1" }, cursorVisible: true });
   });
 
-  it("is moved on from by confirm, and opens no menu meanwhile; a held key stops at each step that holds", () => {
-    expect(useGame.getState().step).not.toBeNull();
-    const first = useGame.getState().step?.n;
+  /** Lets the steps that pass do so, and confirms those that wait. */
+  function through(): void {
+    while (useGame.getState().step) {
+      if (useGame.getState().step?.hold) dispatch({ type: "confirm" });
+      else useGame.getState().advance();
+    }
+  }
+
+  it("is moved on from by confirm only when it waits, never by a held key, and opens no menu meanwhile", () => {
+    const first = useGame.getState().step;
+    expect(first).toMatchObject({ hold: false });
     dispatch({ type: "confirm" });
-    expect(useGame.getState().step?.n).not.toBe(first);
+    dispatch({ type: "confirm", held: true });
+    expect(useGame.getState().step).toBe(first);
     expect(useUi.getState().menu).toBeNull();
-    // Held, it runs through the steps that pass and stops at the first that holds.
+    while (!useGame.getState().step?.hold) useGame.getState().advance();
+    const waiting = useGame.getState().step;
     for (let i = 0; i < 20; i++) dispatch({ type: "confirm", held: true });
-    expect(useGame.getState().step?.hold).toBe(true);
-    // Each press after that moves on, once its step has been seen.
-    while (useGame.getState().step) dispatch({ type: "confirm" });
+    expect(useGame.getState().step).toBe(waiting);
+    // Each press moves on, once its step has been seen.
+    through();
     expect(useGame.getState().state.pending?.kind).toBe("action");
   });
 
@@ -277,14 +278,14 @@ describe("a step the rules played, on screen", () => {
   });
 
   it("keeps a press meant for the last step from answering what follows", () => {
-    while (useGame.getState().step) dispatch({ type: "confirm" });
+    through();
     // One press too many, straight after: it opens no room's menu.
     dispatch({ type: "confirm" });
     expect(useUi.getState().menu).toBeNull();
   });
 
   it("never answers anything with a held key", () => {
-    while (useGame.getState().step) dispatch({ type: "confirm" });
+    through();
     vi.useFakeTimers();
     vi.advanceTimersByTime(5000);
     dispatch({ type: "confirm", held: true });

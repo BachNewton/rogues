@@ -4,8 +4,14 @@ import { newGame } from "../../../../packages/engine/src/testing.ts";
 import { findExample, runExample } from "../dev/examples.ts";
 import { useSettings } from "../ui/settings.ts";
 import { leadMs, MOTION_MS, planMs } from "./motions.ts";
-import { PLAYBACK_GUARD_MS, stepCell, stepHolds, stepIsFor, stepKind } from "./steps.ts";
-import { showCommand, sincePlayback, useGame } from "./store.ts";
+import { leads, ownStep, PLAYBACK_GUARD_MS, restsOnTurn, stepCell, stepKind } from "./steps.ts";
+import { onSettleMotion, showCommand, sincePlayback, useGame } from "./store.ts";
+
+/** The roll whose result rests in the box, if one does. */
+function result() {
+  const resolved = useGame.getState().rest?.events.findLast((e) => e.type === "testResolved");
+  return resolved?.type === "testResolved" ? resolved : null;
+}
 
 function step(name: string) {
   const example = findExample("Now", name);
@@ -15,38 +21,66 @@ function step(name: string) {
   return { state: scene.state, step: scene.step };
 }
 
-describe("which steps hold", () => {
-  it("holds for what a watching player needs to take in", () => {
+/** What rests in an example, with the game as it stands. */
+function resting(name: string) {
+  const example = findExample("Now", name);
+  if (!example) throw new Error(`No example ${name}`);
+  const { scene } = runExample(example);
+  expect(scene.step, name).toBeNull();
+  if (!scene.rest) throw new Error(`${name} has nothing resting`);
+  return { rest: scene.rest, state: scene.state };
+}
+
+describe("what waits, and what passes", () => {
+  it("waits for what is new or has to be read", () => {
     for (const name of [
-      "step-enemy-moves",
-      "step-enemy-attacks",
       "step-encounter",
       "step-encounter-result",
       "step-alarm-threshold",
+      "step-death",
     ]) {
-      expect(step(name).step.hold, name).toBe(true);
+      expect(step(name).step, name).toMatchObject({ hold: true, leader: "spider" });
     }
   });
 
-  it("passes on a timer through what tells them nothing new", () => {
-    for (const name of ["step-alarm", "step-refresh", "step-nothing"]) {
+  it("passes on a timer through what the round always does", () => {
+    for (const name of [
+      "step-enemy-moves",
+      "step-enemy-attacks",
+      "step-alarm",
+      "step-refresh",
+      "step-nothing",
+      "step-phase-end",
+    ]) {
       const shown = step(name).step;
       expect(shown.hold, name).toBe(false);
       expect(shown.ms, name).toBeGreaterThan(0);
     }
   });
 
-  it("takes a reveal as its own kind, whatever it brought in, in the room revealed", () => {
+  it("rests a reveal as its own kind, whatever it brought in, in the room revealed", () => {
     for (const [name, cell] of [
-      ["step-reveal-locks", "C4"],
-      ["step-reveal-guard", "C2"],
-      ["step-reveal-guards", "E4"],
-      ["step-reveal-varick", "B4"],
+      ["rest-reveal-locks", "C4"],
+      ["rest-reveal-guard", "C2"],
+      ["rest-reveal-guards", "E4"],
+      ["rest-reveal-varick", "B4"],
     ] as const) {
-      const shown = step(name);
-      expect(stepKind(shown.step.events), name).toBe("reveal");
-      expect(shown.step.hold, name).toBe(true);
-      expect(stepCell(shown.state, shown.step.events), name).toBe(cell);
+      const { rest, state } = resting(name);
+      expect(stepKind(rest.events), name).toBe("reveal");
+      expect(restsOnTurn(state, rest), name).toBe(true);
+      expect(stepCell(rest.state, rest.events), name).toBe(cell);
+    }
+  });
+
+  it("tells what rests on its own rogue's turn from what rests under something else", () => {
+    for (const [name, onTurn] of [
+      ["success", true],
+      ["result-last-action", true],
+      ["rest-before-choice", false],
+      ["rest-next-turn", false],
+    ] as const) {
+      const { rest, state } = resting(name);
+      expect(restsOnTurn(state, rest), name).toBe(onTurn);
     }
   });
 
@@ -98,23 +132,21 @@ describe("playing the rules' own steps back", () => {
     useSettings.getState().setGameSpeed(1);
   });
 
-  it("passes a timed step sooner at a faster game speed, and still holds the ones that wait", () => {
+  it("passes a timed step sooner at a faster game speed, and still waits at the ones that wait", () => {
     useSettings.getState().setGameSpeed(3);
     choose("endTurn");
     choose("endTurn");
-    expect(kind()).toBe("enemyMoved");
-    vi.advanceTimersByTime(60_000);
-    expect(kind()).toBe("enemyMoved");
-    while (useGame.getState().step?.hold) useGame.getState().advance();
-    expect(kind()).toBe("alarm");
+    while (kind() !== "alarm") useGame.getState().advance();
     // 1800 ms as designed: a third of that at three times the speed.
     vi.advanceTimersByTime(599);
     expect(kind()).toBe("alarm");
     vi.advanceTimersByTime(1);
     expect(kind()).toBe("encounter");
+    vi.advanceTimersByTime(60_000);
+    expect(kind()).toBe("encounter");
   });
 
-  it("shows each step in turn: passing ones by themselves, the rest when the player moves on", () => {
+  it("shows each step in turn: passing ones by themselves, the rest when their leader moves on", () => {
     choose("endTurn");
     expect(useGame.getState().step).toBeNull();
     choose("endTurn");
@@ -124,23 +156,27 @@ describe("playing the rules' own steps back", () => {
     expect(kind()).toBe("enemyMoved");
     expect(useGame.getState().state.pending).toBeNull();
     expect(useGame.getState().state.round).toBe(1);
-    // The guard's move holds, however long it's left.
-    vi.advanceTimersByTime(60_000);
-    expect(kind()).toBe("enemyMoved");
+    /** Lets the steps pass by themselves until one of another kind, or another of the same, is up. */
+    const pass = () => {
+      const n = useGame.getState().step?.n;
+      while (useGame.getState().step?.n === n) vi.advanceTimersByTime(50);
+    };
     expect(useGame.getState().state.enemies[0]?.location).toBe("B1");
-    // Each attack holds too, with the health it left.
-    useGame.getState().advance();
+    pass();
+    // Each attack is a step too, with the health it left.
     expect(kind()).toBe("enemyAttacked");
     expect(useGame.getState().state.rogues[0]?.health).toBe(7);
     expect(useGame.getState().state.rogues[1]?.health).toBe(6);
-    useGame.getState().advance();
+    pass();
     expect(kind()).toBe("enemyAttacked");
     expect(useGame.getState().state.rogues[1]?.health).toBe(5);
-    // The Alarm passes, the encounters hold, Refresh passes, and the screen has caught up.
-    useGame.getState().advance();
+    // The Alarm passes, each encounter waits however long it's left, Refresh passes, and the screen has caught up.
+    pass();
     expect(kind()).toBe("alarm");
-    vi.advanceTimersByTime(1900);
+    pass();
     expect(kind()).toBe("encounter");
+    vi.advanceTimersByTime(600_000);
+    expect(useGame.getState().step).toMatchObject({ hold: true, leader: "spider" });
     useGame.getState().advance();
     expect(kind()).toBe("encounter");
     useGame.getState().advance();
@@ -162,20 +198,25 @@ describe("playing the rules' own steps back", () => {
       "phase",
       "carry",
     ]);
-    // A press while the guard is still being carried only settles it.
-    useGame.getState().acknowledge(false);
+    // A press on a step that passes does nothing at all, to it or to its motion.
+    const settled = vi.fn();
+    onSettleMotion(settled);
+    useGame.getState().acknowledge();
+    expect(settled).not.toHaveBeenCalled();
     expect(kind()).toBe("enemyMoved");
-    useGame.getState().acknowledge(false);
+    useGame.getState().advance();
     expect(kind()).toBe("enemyAttacked");
     expect(useGame.getState().transition?.n).toBeGreaterThan(moving?.n ?? 0);
-    // Once the blow has landed, a held key doesn't leave the step: only a new press does.
-    vi.advanceTimersByTime(planMs(useGame.getState().transition?.plan ?? null));
-    useGame.getState().acknowledge(true);
-    expect(kind()).toBe("enemyAttacked");
-    expect(useGame.getState().state.rogues[1]?.health).toBe(6);
-    useGame.getState().acknowledge(false);
-    expect(kind()).toBe("enemyAttacked");
-    expect(useGame.getState().state.rogues[1]?.health).toBe(5);
+    while (kind() !== "encounter") useGame.getState().advance();
+    const { n } = useGame.getState().step ?? {};
+    // On one that waits, a press while its card is still on its way only settles it.
+    useGame.getState().acknowledge();
+    expect(settled).toHaveBeenCalledTimes(1);
+    expect(useGame.getState().step?.n).toBe(n);
+    // Then a new press leaves it.
+    useGame.getState().acknowledge();
+    expect(useGame.getState().step?.n).toBe((n ?? 0) + 1);
+    onSettleMotion(() => {});
   });
 
   it("stays on a passing step for its motion, then its own time, which runs as the round goes to its phase", () => {
@@ -212,37 +253,37 @@ describe("playing the rules' own steps back", () => {
     expect(useGame.getState().state).toBe(state);
   });
 
-  it("queues what happens meanwhile behind the steps not yet seen", () => {
+  it("goes at once to a command made meanwhile: whoever made it was past all of this", () => {
     choose("endTurn");
     choose("endTurn");
     vi.advanceTimersByTime(1000);
     expect(kind()).toBe("enemyMoved");
-    // The game is at Spider's next turn: someone else who holds him draws a card.
+    // Someone else who holds Spider is at his next turn already, and draws a card.
     const { game } = useGame.getState();
     const from = game.state.log.length;
     const hand = game.state.rogues[0]?.hand.length ?? 0;
     game.choose("spider", "draw");
     showCommand(game, from);
-    // The screen hasn't moved, and nothing it shows has run ahead.
-    expect(kind()).toBe("enemyMoved");
-    while (useGame.getState().step) useGame.getState().advance();
+    expect(useGame.getState().step).toBeNull();
     expect(useGame.getState().state.rogues[0]?.hand.length).toBe(hand + 1);
     expect(useGame.getState().state.rogues[0]?.actionsLeft).toBe(3);
   });
 
-  it("shows a test resolved before a step as that step's result, not again after it", () => {
+  it("shows the dice land, then what they came to resting beside the turn", () => {
     start();
     useGame.getState().debug({ op: "forceDice", values: [6, 5] });
     choose("pickLock:B1");
     choose("roll");
-    // The dice land first; a press meanwhile brings them down and goes on.
+    // The dice land first, whatever is pressed meanwhile.
     expect(kind()).toBe("roll");
-    expect(useGame.getState().lastResult).toBeNull();
+    expect(result()).toBeNull();
     expect(useGame.getState().state.pending).toBeNull();
-    useGame.getState().acknowledge(false);
+    useGame.getState().acknowledge();
+    expect(kind()).toBe("roll");
+    useGame.getState().advance();
     // On a turn, nothing follows the roll: the result is the game as it stands.
     expect(useGame.getState().step).toBeNull();
-    expect(useGame.getState().lastResult?.result.success).toBe(true);
+    expect(result()?.result.success).toBe(true);
   });
 });
 
@@ -297,25 +338,31 @@ describe("a test's result, in the store", () => {
     playLast("success");
     diceLand();
     expect(onScreen()).toBe("action");
-    expect(useGame.getState().lastResult?.result.success).toBe(true);
+    expect(result()?.result.success).toBe(true);
     answer("draw");
-    expect(useGame.getState().lastResult).toBeNull();
+    expect(result()).toBeNull();
   });
 
-  it("holds before the choice, the next turn or the next rogue that follows it, and shows once", () => {
+  it("rests beside the choice or the next turn that follows it, waiting for nobody", () => {
     for (const [name, next] of [
-      ["step-result-before-choice", "choice"],
-      ["step-result-killed", "action"],
-      ["step-result-injury", "action"],
+      ["rest-before-choice", "choice"],
+      ["rest-next-turn", "action"],
     ] as const) {
       playLast(name);
-      vi.advanceTimersByTime(60_000);
-      expect(onScreen(), name).toEqual({ step: "result", hold: true });
-      expect(useGame.getState().state.pending, name).toBeNull();
-      useGame.getState().advance();
+      diceLand();
       expect(onScreen(), name).toBe(next);
-      expect(useGame.getState().lastResult, name).toBeNull();
+      expect(result()?.result.success, name).toBe(true);
     }
+  });
+
+  it("waits when the roll killed the tester, and is gone once it's moved on from", () => {
+    playLast("step-result-killed");
+    vi.advanceTimersByTime(60_000);
+    expect(onScreen()).toEqual({ step: "result", hold: true });
+    expect(useGame.getState().state.pending).toBeNull();
+    useGame.getState().advance();
+    expect(onScreen()).toBe("action");
+    expect(result()).toBeNull();
   });
 
   it("comes once the dice have landed, for a window that can still change it too", () => {
@@ -325,38 +372,24 @@ describe("a test's result, in the store", () => {
     expect(onScreen()).toBe("window");
   });
 
-  it("is put away only once the motion that leads to it has been seen", () => {
-    playLast("after-roll");
-    diceLand();
-    const card = useGame.getState().state.pending?.options.find((o) => o.kind === "play");
-    if (!card) throw new Error("No card to answer with");
-    useGame.getState().choose(card);
-    expect(useGame.getState().lastResult?.result.success).toBe(true);
-    useGame.getState().dismissResult();
-    expect(useGame.getState().lastResult?.result.success).toBe(true);
-    useGame.getState().dismissResult();
-    expect(useGame.getState().lastResult).toBeNull();
-  });
-
   it("doesn't hold up the end of a turn whose last action was the roll, nor come back after it", () => {
     playLast("result-last-action");
     diceLand();
     expect(onScreen()).toBe("action");
-    expect(useGame.getState().lastResult?.result.success).toBe(true);
+    expect(result()?.result.success).toBe(true);
     answer("endTurn");
     expect(onScreen()).toBe("action");
     expect(useGame.getState().state.activeRogue).toBe("lydia");
-    expect(useGame.getState().lastResult).toBeNull();
+    expect(result()).toBeNull();
   });
 
-  it("isn't how a reveal goes: that holds until it's moved on from, on the mover's own turn", () => {
-    playLast("step-reveal-guard");
-    vi.advanceTimersByTime(60_000);
-    expect(onScreen()).toEqual({ step: "reveal", hold: true });
-    // Nothing else can be done meanwhile.
-    expect(useGame.getState().state.pending).toBeNull();
-    useGame.getState().advance();
+  it("is how a reveal goes too: it rests, and the mover's turn goes on at once", () => {
+    playLast("rest-reveal-guard");
     expect(onScreen()).toBe("action");
+    const { rest } = useGame.getState();
+    expect(rest && stepKind(rest.events)).toBe("reveal");
+    answer("draw");
+    expect(useGame.getState().rest).toBeNull();
   });
 
   it("isn't shown again by the encounter it belongs to", () => {
@@ -364,7 +397,7 @@ describe("a test's result, in the store", () => {
     const kinds = runThrough();
     expect(kinds[0]).toBe("encounter");
     expect(kinds).not.toContain("result");
-    expect(useGame.getState().lastResult).toBeNull();
+    expect(result()).toBeNull();
   });
 
   it("stays on the tester's own turn when the round's last roll leaves them nothing to do", () => {
@@ -377,14 +410,14 @@ describe("a test's result, in the store", () => {
     answer("roll");
     vi.advanceTimersByTime(60_000);
     expect(onScreen()).toBe("action");
-    const { state, lastResult } = useGame.getState();
+    const { state, rest } = useGame.getState();
     expect(state.activeRogue).toBe("lydia");
     expect(state.pending?.options.map((o) => o.id)).toEqual(["endTurn"]);
-    expect(lastResult).toMatchObject({
+    expect(result()).toMatchObject({
       test: { rogue: "lydia", kind: "pickLock" },
       result: { success: true, total: 14 },
     });
-    expect(lastResult?.effects).toContainEqual({ type: "locks", cell: "B1", change: -1 });
+    expect(rest?.events).toContainEqual({ type: "locks", cell: "B1", change: -1 });
     // Ending the turn plays the round on, without the result.
     answer("endTurn");
     const kinds = runThrough();
@@ -394,15 +427,14 @@ describe("a test's result, in the store", () => {
 });
 
 describe("whose step it is", () => {
-  it("shows a rogue's new opening hand only to whoever holds that rogue", () => {
-    const replaced = [{ type: "handReplaced", rogue: "spider", count: 2 } as const];
-    expect(stepIsFor(replaced, ["spider", "lydia"])).toBe(true);
-    expect(stepIsFor(replaced, ["lydia"])).toBe(false);
-    expect(stepIsFor(replaced, [])).toBe(false);
-    expect(stepHolds(replaced)).toBe(true);
+  it("knows a rogue's new opening hand as their own, which nobody else is shown", () => {
+    expect(ownStep([{ type: "handReplaced", rogue: "spider", count: 2 }])).toBe("spider");
+    expect(ownStep([{ type: "roundStarted", round: 2 }])).toBeNull();
   });
 
-  it("shows every other step to everyone, a player watching included", () => {
-    expect(stepIsFor([{ type: "roundStarted", round: 2 }], [])).toBe(true);
+  it("is led by whoever holds its rogue: any of several, and no player watching", () => {
+    expect(leads({ leader: "spider" }, ["lydia", "spider"])).toBe(true);
+    expect(leads({ leader: "spider" }, ["lydia"])).toBe(false);
+    expect(leads({ leader: "spider" }, [])).toBe(false);
   });
 });

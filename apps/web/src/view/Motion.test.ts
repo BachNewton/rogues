@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 /** The motion layer over the real screen, in a page with no layout: every thing is given a place of its own. */
-import type { Command } from "@rogues/engine";
+import type { Command, DebugChange } from "@rogues/engine";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
+import { anchor } from "../game/motions.ts";
 import { showCommand, showGame, useGame } from "../game/store.ts";
 import { scaled } from "../ui/settings.ts";
 import { useUi } from "../ui/store.ts";
@@ -20,8 +21,12 @@ function boxOf(this: Element): DOMRect {
   return new DOMRect(at * 30, at * 10, 24, 24);
 }
 
+/** Every animation started, on what and when it begins. */
+const started: { el: Element; delay: number }[] = [];
+
 /** An animation that ends on the test's clock, as the browser's does on its own. */
 function animate(this: Element, _: unknown, options: KeyframeAnimationOptions): Animation {
+  started.push({ el: this, delay: Number(options.delay ?? 0) });
   let end: () => void = () => {};
   let cancel: () => void = () => {};
   const finished = new Promise<void>((resolve, reject) => {
@@ -43,6 +48,7 @@ let root: ReturnType<typeof createRoot> | null = null;
 
 beforeEach(() => {
   vi.useFakeTimers();
+  started.length = 0;
   Element.prototype.getBoundingClientRect = boxOf;
   Element.prototype.animate = animate as typeof Element.prototype.animate;
 });
@@ -187,5 +193,38 @@ describe("one enemy of several sharing a token", () => {
     expect(guards().toSorted()).toEqual(["2", "3"]);
     await wait(10_000);
     expect(guards()).toEqual(["4", "2"]);
+  });
+});
+
+describe("a token that falls", () => {
+  it("is gone before the others in its room close up", async () => {
+    const { game, does } = onScreen("Now", "turn");
+    const debug = (change: DebugChange) => does({ type: "debug", change });
+    debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    debug({ op: "spawnEnemy", defId: "varick", cell: "B1" });
+    const [guard, varick] = game.state.enemies;
+    if (!guard || !varick) throw new Error("No enemies");
+    debug({ op: "setGear", rogue: "spider", value: 5 });
+    const fight = async () => {
+      const attack = game.state.pending?.options.find((o) => o.id === `attack:${guard.uid}`);
+      if (!attack) throw new Error("No attack");
+      does({ type: "choose", player: "spider", option: attack.id });
+      debug({ op: "forceDice", values: [6, 6] });
+      does({ type: "choose", player: "spider", option: "roll" });
+      act(() => useGame.getState().advance());
+    };
+    for (let i = 0; i < 4 && game.state.enemies.length > 1; i++) {
+      started.length = 0;
+      await fight();
+    }
+    expect(game.state.enemies.map((e) => e.uid)).toEqual([varick.uid]);
+    const plan = useGame.getState().transition?.plan;
+    const fall = plan?.beats.find((b) => b.motions.some((m) => m.kind === "leave"));
+    if (!fall) throw new Error("Nothing fell");
+    const slides = started.filter(({ el }) =>
+      (el as HTMLElement).dataset.motion?.split(" ").includes(anchor.enemy(varick.uid)),
+    );
+    expect(slides.length).toBeGreaterThan(0);
+    for (const { delay } of slides) expect(delay).toBe(scaled(fall.at + fall.ms));
   });
 });

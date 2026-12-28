@@ -5,11 +5,10 @@
  * the client never works out the order of play.
  */
 import { keeperName } from "./content/explain.ts";
-import { getScenario } from "./content/registry.ts";
 import { planMove, stillToMove, threatStepNow } from "./engine/enemies.ts";
 import { activeRogues, dangerDefOf } from "./engine/state.ts";
 import { enemyForecast } from "./sight.ts";
-import type { GameState, ThreatStep } from "./types.ts";
+import type { GameState, RogueId, ThreatStep } from "./types.ts";
 import { listed } from "./why.ts";
 
 /** A step of the round: finished, happening now, or still to come. */
@@ -45,6 +44,14 @@ const THREAT_STEPS: { id: ThreatStep; label: string }[] = [
 
 function status(at: number, now: number): StepStatus {
   return at < now ? "done" : at === now ? "now" : "next";
+}
+
+/**
+ * The rogue who goes first of those still in the game: they take a round's
+ * first turn, and draw its first encounter. Null with none left.
+ */
+export function firstRogue(state: GameState): RogueId | null {
+  return activeRogues(state)[0]?.id ?? null;
 }
 
 /** Where the round stands. A game that is over has every step done. */
@@ -179,10 +186,10 @@ function attackOutlook(state: GameState): StepOutlook {
  * What the round's coming steps will do as things stand, and when that is
  * nothing, why: for a UI to say what to expect, and to say why a step passed.
  * It only reads the state. A step being played counts only what it has left.
+ * What an Alarm threshold does is never told before the Alarm reaches it.
  */
 export function roundOutlook(state: GameState): Record<"phaseEnd" | ThreatStep, StepOutlook> {
   const level = state.alarm + 1;
-  const threshold = getScenario(state.scenario).alarmThresholds.find((t) => t.level === level);
   const cards = activeRogues(state).length;
   return {
     phaseEnd: phaseEndOutlook(state),
@@ -191,7 +198,7 @@ export function roundOutlook(state: GameState): Record<"phaseEnd" | ThreatStep, 
     alarm: {
       count: 1,
       short: `Rises to ${level}`,
-      text: threshold?.text ? `It reaches ${level}: ${threshold.text}` : `It rises to ${level}.`,
+      text: `It rises to ${level}.`,
     },
     encounters: {
       count: cards,

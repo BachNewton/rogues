@@ -90,14 +90,15 @@ export interface Rebuilt {
 /**
  * Rebuilds a game from a replay, stopping at the first command this engine
  * refuses instead of throwing, so a replay recorded by different code still
- * loads as far as it agrees and says where and why it stopped. `Game.replay` is
- * the strict version.
+ * loads as far as it agrees and says where and why it stopped. The last
+ * command's updates are kept. `Game.replay` is the strict version.
  */
 export function rebuildGame(replay: Replay): Rebuilt {
   const game = new Game(replay.setup);
   const total = replay.commands.length;
   for (const [index, command] of replay.commands.entries()) {
     const offered = game.state.pending ? structuredClone(game.state.pending) : null;
+    game.record = index === total - 1;
     try {
       game.submit(command);
     } catch (e) {

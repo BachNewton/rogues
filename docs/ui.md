@@ -22,15 +22,15 @@ decides a rule itself.
   or operate the physical board ("Rogues start here"). The engine does that for
   them: that's what makes the game digital. Players are shown what is relevant
   to them as players, what the game does to them and what they can do.
-- **The unexpected is acknowledged.** The test is surprise, not that something
-  happened. What the game always does needs no press: the Alarm rising by one,
-  a room turning over when a rogue walks in, Refresh. What a player couldn't
-  have known before it happened waits until they acknowledge it: a roll's
-  result, what a room's On Reveal did, an encounter card, the Alarm rising by
-  more than its usual one. It shows them that a choice of theirs set off
-  something outside their control, which their next decisions rest on. A
-  decision is different: it's always the player's to make, however few options
-  it has.
+- **What is new is acknowledged, unless there is something to do.** What is
+  normal and expected goes on by itself: enemies moving and attacking, the
+  Alarm rising, Refresh, a card already read taking effect again. What is new,
+  has to be read, or changes how the game stands waits for a press when that
+  press is all there is to do: an encounter card, a card the Alarm brings into
+  play, a death. When the player can act, the same information asks for
+  nothing: it rests in the "now" box, never closed or dismissed, as the last
+  thing that happened, and they act. A decision is different: it's always the
+  player's to make, however few options it has.
 - **Weight follows attention.** What is happening now is the loudest thing on
   screen, what you can do next comes second, status (health, gear, Alarm, actions)
   is a glance, and reference is on demand. Nothing gets equal weight just because
@@ -55,17 +55,15 @@ decides a rule itself.
   edge with the full width. What opens over the map (a menu, a pile's list)
   appears when there is something to show, goes when there isn't, and keeps
   off the "now" box and the band.
-- **The game goes at the pace of understanding.** A player who is watching
-  should be able to follow everything as it happens. What the rules do on
-  their own is shown a step at a time. A step that does only what the game
-  always does passes on a timer. A step with a surprise in it (an enemy moving,
-  attacking or appearing, an encounter card, a roll's result, what a room's On
-  Reveal did, an Alarm threshold) holds until they have acknowledged it, with
-  no time limit; and anything to decide waits for the decision. One control
-  acknowledges a step, once it has been seen: pressed again and again it runs
-  through them, so a player who knows the game isn't slowed down, and held it
-  runs through the steps that pass and stops at each one that holds. Each
-  player goes at their own pace: one player's screen never holds another's.
+- **The game goes at the pace of understanding, and one player sets it.**
+  Everyone in a game is at the same place in it. What the rules do on their own
+  is shown a step at a time, and at each step that waits, one player leads: the
+  one it is about. Their press moves every screen on; the others follow along,
+  see who they are waiting for, and have the log for anything they missed.
+  There is no time limit, and nobody else can press in the leader's place. A
+  step either waits for a press or passes on a timer, never both: with a button
+  on a timed step, a player couldn't tell whether to press or wait, and a press
+  as the timer ran out would land on whatever came next.
 - **Nothing is taken before it is final.** Until an action does something that
   can't be taken back, the player can back out of it, whatever it is asking, and
   what it costs shows as held rather than gone (see
@@ -207,9 +205,9 @@ words change.
 
 Under the phases is the party: a frame per rogue from the left, in seat order
 (see [Rogues on screen](#rogues-on-screen)), and at the right the **Alarm**:
-its level, the next level that sets something off ("Next at 10"), and its meter
-across the whole box with those levels marked. It rises every round, so it
-counts the rounds too. Each is a box of its own, no wider than what it holds
+its level, the next level that sets something off ("Next escalation at 10"), and
+its meter across the whole box with those levels marked. It rises every round,
+so it counts the rounds too. Each is a box of its own, no wider than what it holds
 needs, and the map is clear between them: the fewer rogues, the more
 of it shows.
 
@@ -465,8 +463,7 @@ device that was used last.
 | Roll a test | Enter, whatever is focused, or the Roll button | Roll button | A, or the Roll button |
 | Back out of an action, until it is final | Backspace, or the Back button | Back button | B, or the Back button |
 | Pass a window | The Pass button (Enter while it's focused) | Pass button | A on the Pass button |
-| Put a result away | The Done button, Enter or Backspace | Done button | A or B, or the Done button |
-| Move on from a step the rules played | The Continue button; Enter, pressed again and again to run through them | Continue button | A, pressed again and again to run through them; or the Continue button |
+| Move everyone on from a step that waits, for the player who leads it | The Continue button, or Enter | Continue button | A, or the Continue button |
 | Draw | Click the deck, or drag its top card into the hand; R; Enter on the deck | Tap the deck | X; A on the deck |
 | Look through the deck | Click its Look tab; Enter on it | Tap its Look tab | A on it |
 | Look through the discard pile | Click the pile; Enter on it | Tap the pile | A on it |
@@ -601,7 +598,7 @@ changes nothing in the box.
 | When | What the box shows |
 |---|---|
 | On a turn | The roll it would be, in place of the turn: "You're considering · Pick a lock · Cell Block A", **Need 8**, its bar, the chance and the sum. On stage, the card, the enemy or the room it is about. No dice, no outcome and no Roll: the turn's own buttons stay |
-| The last roll's result is still there | The same, covering the result, which is back when the pointer moves away. Pointing puts nothing away. A pointer that hasn't moved since the result came in shows nothing, so it never covers a result nobody has read |
+| What the last action came to rests in the box | The same, covering what rests, which is back when the pointer moves away. A pointer that hasn't moved since it came in shows nothing, so it never covers something nobody has read |
 | It would ask something first | One roll, when every answer comes to the same; otherwise each answer's, one under the other, up to three ("Will: need 9", "Might: need 9"), each with the box's whole width, in the stage's place too. Nothing, when an answer rolls nothing: then only the answers can say |
 | A choice is asked | The question stays, and the roll of the answer pointed at is under it |
 | A roll waits, on what would help it | The roll stays, with what would be added on its bar, hollow, and "72% now, 97% with Skillful", naming the card or the ability ("with Falo's ability"). One that leaves the chance as it is says so, and what it does instead: "Still 97% with Finesse, +1 lock". On a partner's screen a card in hand has no name: "97% with a card in hand" |
@@ -749,8 +746,12 @@ It always has the same parts, in the same places:
   without scrolling. With a partner's side of the table in it too, over the roll,
   the roll's words and sum share a line and the stage is a card at its smallest,
   so the actions still fit.
+- **What rests**, when something else is asked: a strip under the stage, set
+  apart by a line, with what the last action came to (see
+  [What rests](#what-rests)). Under a roll or a partner's side of the table it
+  is beside the stage, and scrolls with the rest.
 - **The actions**, at its bottom right, the default one (what Enter picks)
-  rightmost: Roll, Back, Pass, a choice's answers, a result's Done, End turn (with
+  rightmost: Roll, Back, Pass, a choice's answers, Continue, End turn (with
   Hold to its left). A
   choice with more answers than fit scrolls there, anchored at the bottom, so
   the default answer is always in view, and never squeezes the stage.
@@ -777,8 +778,10 @@ part-way through an automatic step. Every number in it comes from the engine
 precedence:
 
 - **A step the rules played on their own** (see
-  [The rules' own steps](#the-rules-own-steps)): what happened, with one
-  action, **Continue**, that moves on.
+  [The rules' own steps](#the-rules-own-steps)): what happened. On a step that
+  waits, the player who leads it has one action, **Continue**, and everyone else
+  sees **Waiting for Spider** where the button would be, with Spider's token. On
+  a step that passes that place is empty.
 - **The opening hands** (see [The opening hands](#the-opening-hands)): the
   question, how many cards are marked, and **Replace**.
 - **A test** (before the roll): who, what and where in small capitals, **Need
@@ -819,21 +822,15 @@ precedence:
 - **A choice about the cards in a pile** is answered in that pile's list, the
   same list a player looks through the pile in (see
   [Choosing from a pile](#choosing-from-a-pile)).
-- **The result** of a test just resolved: still **Need 8**, with **Success** or
+- **What rests on a turn that goes on** (see [What rests](#what-rests)): what the
+  acting rogue's last action came to, with the turn's own buttons, and what is
+  left of the turn to their left ("2 actions left"). A test's result is still
+  **Need 8**, with **Success** or
   **Failure** in its colour at the top right (the only two words for how a roll
   stands, before it's final as after), the dice (on stage for a basic action, small in the sum otherwise),
   the roll on the bar, the sum against the target ("5 + 2 + 2 Dexterity = 9 vs 8"), and its effect
   ("A lock is removed. Cell Block A: 3 locks left."). The map shows
-  the effect where it happens: the room's lock count changes. Its one action is
-  **Done**, a plain button with its key, quieter than Roll: it puts the result
-  away. It's the box's default action, so Enter (A on a gamepad) picks it,
-  unless the cursor is on something in the band, which Enter acts on; Done then
-  shows no key. Back reaches Done too. While the tester's turn goes on, the
-  result holds nothing up: it stays until the player puts it away or does
-  something else, End turn included, which says they have seen it. Put away, the box goes back to
-  the turn; the log keeps the result. When anything else comes next, the result
-  is a step that holds for Done first (see
-  [The rules' own steps](#the-rules-own-steps)).
+  the effect where it happens: the room's lock count changes.
 - **A turn** with nothing waiting: "Spider's turn", "2 actions left", and,
   for whoever plays that rogue, "Act on a room, a card or the deck." and **End
   turn**, with its key. While the rogue has actions left, End turn is a plain
@@ -1003,12 +1000,14 @@ holds that rogue, and the first turn begins when all are.
   settle a hand, and no time limit.
 - **What Replace does is shown**, in the rules' order: a card comes from the
   deck to each place, the marked cards go to the deck, and the deck shakes as
-  it's shuffled. The new hand is then a step that holds (see
-  [The rules' own steps](#the-rules-own-steps)): "Spider replaced 2 cards",
+  it's shuffled. The new hand then rests in the box: "Spider replaced 2 cards",
   the new cards raised and outlined among the dimmed ones that were kept, and
   the engine's line on where the others went ("The cards given up are
-  somewhere in the deck's 25 cards."). **Continue** moves on. A hand that was
-  kept has no such step.
+  somewhere in the deck's 25 cards."). A player with another hand still to
+  settle, which would take its place, is shown it as a step first, and
+  **Continue** goes on to that hand. The hands are settled all at once, so
+  nobody leads here and this waits on no other screen. A hand that was kept has
+  no such step.
 - **The strip's phase counts** those still choosing
   ("1 choosing"), and once all are ready says how it went ("2 cards replaced",
   "Hands kept").
@@ -1024,96 +1023,110 @@ holds that rogue, and the first turn begins when all are.
 ### The rules' own steps
 
 Between one decision and the next the rules often do several things on their
-own: a roll's result, a room's On Reveal, the end of the player phase, every
+own: a roll landing, the end of the player phase, every
 enemy moving and attacking, the Alarm rising, each rogue's encounter card, the
 next round's Refresh. The screen plays them one at a time, in order. While a
 step is shown, the whole screen is the game as it stood at that step: the map, the round strip (its phase lit),
 the rogues' health, the cards, and the log up to there. Nothing can be played
 until the screen has caught up, and then the "now" box shows whatever the game
-is asking.
+is asking. A card looked at meanwhile says so: "Something is still happening",
+or which phase it is.
+
+| What happens | Waits? | Who leads |
+|---|---|---|
+| An enemy moves or attacks, whatever it does | No | |
+| A card already read takes effect again (Grasping Shadows), Refresh | No | |
+| The Alarm rises, to a threshold or not | No | |
+| A roll lands | No | |
+| A rogue draws an encounter | Yes | Whoever drew it |
+| A card the Alarm brings into play (Varick at 10) | Yes | The rogue who draws the round's first encounter |
+| A rogue dies | Yes | That rogue |
+| A roll comes to something, or a room's On Reveal does | It rests, if a player is asked something next; otherwise yes | Whoever rolled, or walked in |
 
 A step **passes** by itself, once its motion has played and then about two
-seconds more (2 for enemies, 1.8 for the Alarm, 1.6 for Refresh), when all it
-does is what the game always does. That is long enough to see which phase the
-round is at and to read what it did, or why it did nothing:
+seconds more (2 for enemies, 1.8 for the Alarm, 1.6 for Refresh, 2.8 when it
+hurt someone), long enough to see which phase the round is at and to read what
+it did, or why it did nothing:
 
 - the dice of any roll, a partner's too: the step is their motion alone, and
   passes the moment that ends. The box shows the roll and its outcome, with
   nothing to press; nothing the roll did shows yet, and no card is lit to
   answer it;
-- enemies moving or attacking when none does, with why ("No enemy moves", "No
-  enemy sees a rogue to go to."; "No enemy attacks", "No enemy is in a room with
-  a rogue.");
-- the Alarm rising without reaching a threshold ("The Alarm rises to 7", with
-  what the next threshold does: "At Alarm 10: Put Varick into play in the
-  Front Office.");
-- Refresh ("Round 4 begins", "Drew a card, +1 gear"), during which the card
-  each rogue drew travels from their deck to their hand.
-
-The end of the player phase is no step at all when nothing resolves in it.
-
-A step **holds**, with no time limit, when it has something in it that a player
-couldn't have known before it happened:
-
-- a room's On Reveal did something: the room on stage, who revealed it, its On
-  Reveal as printed, and what it did ("2 locks added at Sudden Portcullis",
-  "Imperial Guard appeared at Patrol Route"). It comes right after the move,
-  before anything the room does on entering, and
-  it holds even though the mover's turn goes on: their eyes are on the map, so
-  doing something else wouldn't show they had seen it. A room with no On
-  Reveal, or whose On Reveal did nothing this time (the Front Office at Alarm
-  10), just turns over, with no step;
 - an enemy moves ("Imperial Guard moves to Passage"), one step for each enemy
-  that does. Enemies that something holds back are named in the first of these
+  that does, or none does, with why ("No enemy moves", "No enemy sees a rogue to
+  go to."). Enemies that something holds back are named in the first of these
   steps, or in the one that says no enemy moves, with why ("Imperial Guard stays
   in Trapped Hallway: Grav keeps it out of Cell Block A while hidden."), and that
   one stays a little longer to be read;
 - an enemy attacks ("Imperial Guard attacks Spider", "Spider took 1 damage
   from an enemy", "Spider has 7 of 8 health left."), one step for each attack,
-  seen on the map (see [Where it happens](#the-rules-own-steps) below);
+  seen on the map (see [Where it happens](#the-rules-own-steps) below), or none
+  does ("No enemy attacks", "No enemy is in a room with a rogue.");
+- the Alarm rises ("The Alarm rises to 7", "Next escalation at 10"). What a
+  threshold does is said nowhere until the Alarm reaches it, and the rise that
+  reaches one leaves it to the step that follows;
+- a card attached to a room takes effect at the end of the player phase: the
+  card on stage and named (Grasping Shadows), its text, and what it did
+  ("Spider took 2 damage from a danger"). With none, the end of the player phase
+  is no step at all;
+- Refresh ("Round 4 begins", "Drew a card, +1 gear"), during which the card
+  each rogue drew travels from their deck to their hand. A rogue with no card
+  left to draw took damage, which is told under it.
+
+A step **waits**, with no time limit, when it is new or has to be read, and
+nobody can act until it is over:
+
 - an encounter card has been resolved: the card on stage, its text, and what
   it did ("2 locks added at Cell Block A", "Cell Block A now has 6 locks to
-  pick."). A card that asked for a roll shows as that test's result, with
-  **Done**. If the card asks something after the roll (Hail of Arrows, then a
-  chance to Dodge), the result is held before that, and the card's own step
-  then says what came of it. Every encounter card is shown, whether or not
-  anyone could answer it: one that asks nothing still holds, after it has taken effect;
-- the Alarm reaches a threshold, with what that set off;
-- a card attached to a room took effect at the end of the player phase: the
-  card on stage and named (Grasping Shadows), its text, and what it did
-  ("Spider took 2 damage from a danger");
-- Refresh hurt someone: a rogue with no card left to draw took damage, which
-  is told under what Refresh gave;
-- the last rogue died. Whatever killed them is shown as its own step, wherever
-  in the round it happened, and only **Continue** from it brings the game
-  over;
-- a rogue this player holds replaced cards of their opening hand: the new
-  cards stand out in the hand (see [The opening hands](#the-opening-hands));
-- a test has resolved and what comes next isn't the tester's own turn going
-  on: the tester died, the same action or card asks something else (what to
-  take in Holding Cells, a window on the damage an attack back would do), or
-  it was an injury's test at the end of the turn. It shows as the test's result, with what the roll did
-  and **Done**, before the next prompt, turn or step;
-- anything else that isn't on the passing list: damage, a death, locks.
+  pick."). A card that asked for a roll shows as that test's result. If the card
+  asks something after the roll (Hail of Arrows, then a chance to Dodge), the
+  result rests beside that, and the card's own step then says what came of it.
+  Every encounter card is shown, whether or not anyone could answer it. The one
+  that doesn't wait is a card that ended with an answer its rogue picked (Encumbered,
+  "Discard which item?"): they have read it and chose what it did, so that step
+  passes by itself, for the others to see what was chosen;
+- the Alarm reached a threshold that brought a card into play, right after the
+  step in which it rose: the card on stage, the threshold's text, and where the
+  card appeared. A threshold that did nothing has no step;
+- a rogue died: their token on stage, and the objectives that settled, by
+  itself after whatever killed them. When a roll or an encounter that waits for
+  that same rogue killed them, one press covers both. The last rogue's death is
+  shown this way too, and only its **Continue** brings the game over;
+- a roll was resolved, or a room's On Reveal did something, and the game asks
+  nobody anything next (Sprained Ankle's test at the end of the round's last
+  turn), or it brought a death, or a card the Alarm brings.
 
 The engine says where each step ends and what happened in it (see
-[tech-stack.md](tech-stack.md#engine-design)); `game/steps.ts` sorts steps
-into the two kinds by what they logged, and the "now" box words them
+[tech-stack.md](tech-stack.md#engine-design)); `game/steps.ts` says which
+steps wait, who leads them and what rests, and the "now" box words them
 (`stepNow` in `view/Now.tsx`). The line that says why a step matters is the
 engine's (`stepNote`).
 
-**One control moves on**: **Continue**, at the box's bottom right, where the
-default action always is (Enter, or A on a gamepad). It moves on from a step
-that holds, and from one that is passing, so the same control skips ahead,
-but only from a step that has been seen: a press while the step's motion is
-still playing brings the motion to its end at once and, on a step that holds,
-goes no further, so a blow is always seen to land before it can be moved on
-from. Pressed again and again, it runs through the steps. Held down, it runs
-through the steps that pass and stops at each one that holds, until it is
-pressed again. It can never answer a prompt by accident: a held key only
-moves on from steps, and for a third of a second after the last step a press
-of it does nothing, so one press too many doesn't roll a test or pass a
-window. Back doesn't move on.
+**Who leads is a rogue, and whoever holds that rogue presses.** A player with
+several rogues leads for each of them, and a player with every rogue leads
+throughout. On a turn it is the acting rogue; between turns, for what belongs to
+nobody else, the first rogue in seat order still in the game, who draws the
+first encounter and takes the first turn. If the player who leads is away, the
+game waits for them, or for anyone who takes that rogue's seat.
+
+**One control moves on from a step that waits**: **Continue**, at the box's
+bottom right, where the default action always is (Enter, or A on a gamepad).
+Only its leader has it. A step that passes has no button, and no key does
+anything to it: seeing Continue always means the game is waiting for you, and
+nothing you reach for is ever gone by the time you press it. A press while the
+step's motion is still playing brings the motion to its end at once and goes no
+further, so a card is always seen to land before it can be moved on from, and a
+second press of a double click never moves on from a step nobody saw. It can
+never answer a prompt by accident either: a held key does nothing, and for a
+third of a second after the last step a press does nothing, so one press too
+many doesn't roll a test or pass a window. Back doesn't move on.
+
+**Every screen in a room is at the same step.** The leader's press moves them
+all, and so does anyone's next command: whoever made it had been through
+everything before it. A step that passes does so on each screen's own timer, at
+that player's game speed, so screens can be a moment apart until the next press
+or command brings them together. A player who joins, or comes back, is at the
+step still waiting, or at the game as it stands.
 
 **Where it happens.** The step's room has the dashed ring. The map stays where
 the player has it, whether or not that room is in view. What changed moves
@@ -1128,12 +1141,30 @@ the free area's edge, on the side the room is, shows the attacker, the rogue
 and the damage; pressing it centres the map there, as Show on map does
 (`view/AttackMarker.tsx`).
 
-**Each player at their own pace.** Acknowledging is this screen's business,
-not the game's: the game itself never waits for it. With several players in a
-room, one player's Continue holds no one else up, and what the others do
-meanwhile joins the end of what this player has yet to see, in order. Nor
-does a player backing out take anything from the others: what a partner has yet
-to read stays until they have read it, and then they see the turn as it is now.
+### What rests
+
+What an action came to never stands between a player and what they can do. When
+the game asks a player something straight after it, it **rests** in the "now"
+box, on every screen: nobody closes it or puts it away, and it is replaced by
+whatever happens next. It is what the last roll came to (its outcome and what it
+did), or what a room's On Reveal did: the room on stage, who revealed it, its On
+Reveal as printed, and what it did ("2 locks added at Sudden Portcullis",
+"Imperial Guard appeared at Patrol Route"). A room with no On Reveal, or whose
+On Reveal did nothing this time (the Front Office at Alarm 10), just turns over.
+
+- **On the acting rogue's own turn, which goes on**, it has the box, with the
+  turn's buttons and what is left of the turn under it. Spider walks into Sudden
+  Portcullis, reads that 2 locks came, and picks one: there is nothing to press
+  in between.
+- **Under something else that is asked**, it is a strip at the foot of the box:
+  the choice it led to (Holding Cells asking what to take, a chance to Dodge
+  what an attack back would do), or the next rogue's turn (Spider's Sprained
+  Ankle, tested as his turn ended, while Lydia acts). It has the line in small
+  capitals, the outcome, the roll's bar or what it is, and what it did.
+- **Something being weighed covers it** (see [Odds](#odds)), and it comes back.
+
+The engine's prompt says who is asked; `playback` (`game/steps.ts`) says what
+rests beside it.
 
 ## Motion
 
@@ -1185,7 +1216,12 @@ Five rules cover every case:
   can leave a deck with no motion planned (`game/motions.test.ts`).
 - **What stays slides**: the cards in a row and the plate between them make
   room for one arriving and close up after one leaving, and so do the tokens
-  in a room. Nothing jumps.
+  in a room, which close up only once the token that left is gone. Nothing
+  jumps.
+- **The "now" box says it once it is seen.** What a card or a room is comes up
+  as the card lands on the stage or the room has turned over; what it did comes
+  up when the last of that has moved. Until a room has turned, the box still
+  shows what it did before.
 - **A number changes when what changes it lands**: a pile's count as each card
   leaves it or lands in it, gear as the card that gave it lands, a rogue's health as the
   blow lands, a room's locks, the Alarm as the light on the phases reaches it,
@@ -1215,7 +1251,7 @@ Five rules cover every case:
 | A roll | In the box, the dice land one after the other; they fill the bar on from what the rogue brings, left to right, as the total shows; then the outcome appears; then what the roll did, or the cards that can answer it light up | How close it was, before what came of it |
 | A card changing a roll already made | The card lands; what it adds fills the bar further, to the mark if the card makes it; then the outcome changes, then what the roll did | This card made it |
 | A room's locks changing | What changed them is seen first (the roll's outcome, the card arriving); then the lock marks swell and settle at their new number | These locks went, or came |
-| An enemy defeated | It waits for the dice to land in the box and the outcome, then falls over and fades, and its row closes up | The roll did this |
+| An enemy defeated | It waits for the dice to land in the box and the outcome, then falls over and fades; once it is gone, its row closes up | The roll did this |
 | A rogue dying, an enemy discarded | The token falls, or fades | It's gone |
 
 **Pace.** The game is dense with decisions and players take their time over
@@ -1231,11 +1267,11 @@ one table (`MOTION_MS` and `REST_MS` in `game/motions.ts`), and played at the
 player's game speed (`scaled`). A step
 that passes on a timer stays for its motion and then its own time, which
 already runs while the light goes to its phase, since the box says at once what
-the phase is. A press, or
+the phase is. A press of Continue on a step that waits, or
 the next change arriving (the player's own command, a partner's), brings
 whatever is playing to its end at once, and the next change moves from there:
-nothing is lost, since the screen is already right underneath, and a player
-who knows the game is never slowed. An attack whose blow waits on a window
+nothing is lost, since the screen is already right underneath. A player who
+wants the timed steps faster has the game speed. An attack whose blow waits on a window
 (Dodge) keeps the enemy at the rogue until it lands.
 
 **Where it moves.** Cards travel over the screen. Pieces move inside the map's
@@ -1260,7 +1296,7 @@ the edge, and back out to it when it closes, and scrolls. It has no header, so
 all its height is the log's: the button right above it, held down while it's
 open, says what it is. A line that arrives while it's open
 is highlighted briefly. Back closes it too, but last: only once it has nothing
-else to close or put away (a pile's list, a menu, a result, the cursor on the
+else to close (a pile's list, a menu, the cursor on the
 band).
 
 **It doesn't stop the game.** While it's open the map, the band and the "now"
@@ -1341,7 +1377,7 @@ back closes whichever is open, last of all.
 
 **An objective settled during play** also has a line in the log ("Objective
 lost: Value of Life"), and in the "now" box among what the test or the step
-that settled it did. It never holds the game by itself. What the last rogue's
+that settled it did. It never waits for a press by itself. What the last rogue's
 end settles isn't said in the "now" box: the game-over screen, which comes
 next, lists every objective.
 
@@ -1695,8 +1731,8 @@ reopens it to choose differently.
     takes effect at once. It is the only speed control there is. It sets the
     speed of everything that moves: hovers and highlights, cards flying,
     the hand-over, a room turning over, the dice, panels opening, and how long
-    a step that passes on a timer stays on screen. A step that waits for the
-    player still waits, whatever the speed.
+    a step that passes on a timer stays on screen. A step that waits for a
+    press still waits, whatever the speed.
 - **Credits.** How AI was used, and every artist whose work ships with the
   game (icons, illustrations, fonts, sounds), with the licence. Who made the
   game is on the title screen, so it isn't repeated here. Entries live in

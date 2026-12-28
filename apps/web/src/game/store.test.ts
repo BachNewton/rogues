@@ -1,14 +1,29 @@
 import { backOut, type Command, Game, type GameState, type RogueId } from "@rogues/engine";
-import { afterEach, describe, expect, it } from "vitest";
+import type { Place } from "@rogues/server/protocol";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
-import { type GameLink, setGameLink, showCommand, showGame, useGame } from "./store.ts";
+import { stepKind } from "./steps.ts";
+import {
+  type GameLink,
+  moveOnTo,
+  setGameLink,
+  showCommand,
+  showGame,
+  showGameAt,
+  useGame,
+} from "./store.ts";
 
 /** A room's link that records what it was told, holding `seats`. */
-function fakeLink(seats: RogueId[]): GameLink & { cuts: { keep: number; n: number }[] } {
+function fakeLink(
+  seats: RogueId[],
+): GameLink & { cuts: { keep: number; n: number }[]; places: Place[] } {
   const cuts: { keep: number; n: number }[] = [];
+  const places: Place[] = [];
   return {
     cuts,
+    places,
     ready: () => true,
+    movedOn: (place) => places.push(place),
     sent() {},
     undone(game: Game, n: number) {
       cuts.push({ keep: game.commands.length, n });
@@ -111,113 +126,206 @@ describe("backing out of an action still being built up to, in the store", () =>
   });
 });
 
-describe("what a player has yet to see, when the game is rebuilt from the room's log", () => {
-  /** A command of a partner's arriving from the room. */
-  function arrive(command: Command): void {
-    const { game } = useGame.getState();
-    const from = game.state.log.length;
-    game.record = true;
-    game.submit(command);
-    showCommand(game, from);
-  }
-  const choose = (option: string): Command => ({ type: "choose", player: "spider", option });
+/** A command of someone else's arriving from the room. */
+function arrive(command: Command): void {
+  const { game } = useGame.getState();
+  const from = game.state.log.length;
+  game.record = true;
+  game.submit(command);
+  showCommand(game, from);
+}
+const choose = (player: RogueId, option: string): Command => ({ type: "choose", player, option });
 
-  /** Lydia's player still reading what Spider revealed: a guard, in the room he walked into. */
-  function reading(): void {
-    const example = findExample("Now", "step-reveal-guard");
-    if (!example) throw new Error("No example step-reveal-guard");
-    const { step: _step, ...rest } = example;
-    const { game } = runExample({ ...rest, steps: rest.steps.slice(0, -1) });
-    const move = runExample({ ...rest }).game.commands.at(-1);
-    if (!move) throw new Error("No move");
-    setGameLink(fakeLink(["lydia"]));
-    showGame(game, null);
-    arrive(move);
-    expect(useGame.getState().step).toMatchObject({ hold: true });
-  }
-  /** Rebuilt from a log of these commands, as a client does when the room's differs from its own. */
-  function rebuild(commands: readonly Command[]): void {
-    showGame(Game.replay(useGame.getState().game.setup, commands), null);
-  }
-  const attack = () => {
-    const option = useGame.getState().game.state.pending?.options.find((o) => o.kind === "attack");
-    if (!option) throw new Error("No attack");
-    return choose(option.id);
-  };
+/** The "now" box's example as it stands before its last command, through `link`; that command is returned. */
+function beforeLast(name: string, link: GameLink): Command {
+  const example = findExample("Now", name);
+  if (!example) throw new Error(`No example ${name}`);
+  const { step: _step, ...rest } = example;
+  const last = runExample(rest).game.commands.at(-1);
+  if (!last) throw new Error("No command");
+  const { game } = runExample({ ...rest, steps: rest.steps.slice(0, -1) });
+  setGameLink(link);
+  showGame(game, null);
+  return last;
+}
 
-  it("stays when a partner backs out: the reveal is still theirs to read, then the turn as it was", () => {
-    reading();
-    const { step, transition } = useGame.getState();
-    arrive(attack());
-    const { game } = useGame.getState();
-    expect(game.state.pending?.kind).toBe("test");
-    rebuild(game.commands.slice(0, -(backOut(game)?.commands ?? 0)));
-    // The same step, not shown over again.
-    expect(useGame.getState().step).toBe(step);
-    expect(useGame.getState().transition).toBe(transition);
-    useGame.getState().advance();
-    expect(useGame.getState().step).toBeNull();
-    expect(useGame.getState().state.pending?.kind).toBe("action");
-    expect(useGame.getState().held).toBeNull();
+/** What is on screen: the step's kind, or the prompt's when there is none. */
+const showing = () => {
+  const { step, state } = useGame.getState();
+  return step ? stepKind(step.events) : state.pending?.kind;
+};
+
+describe("the place every player in a room shares", () => {
+  /** The last turn of a round ending, as seen by a player holding `seats`: Spider draws first, then Lydia. */
+  function round(seats: RogueId[]) {
+    const link = fakeLink(seats);
+    arrive(beforeLast("step-encounter", link));
+    expect(showing()).toBe("noMove");
+    return link;
+  }
+  /** Runs the clock through every step that passes, and long past. */
+  const passTime = () => vi.advanceTimersByTime(600_000);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it("stays when the partner attacks again: what the roll asks waits behind it", () => {
-    reading();
-    const again = attack();
-    arrive(again);
-    const { game } = useGame.getState();
-    rebuild(game.commands.slice(0, -1));
-    arrive(again);
-    arrive(choose("roll"));
-    expect(useGame.getState().step?.events.some((e) => e.type === "revealed")).toBe(true);
+  it("goes on by itself to the first step that waits, on every screen, and no clock moves it past", () => {
+    for (const seats of [["spider"], ["lydia"], []]) {
+      round(seats);
+      passTime();
+      expect(showing()).toBe("encounter");
+      expect(useGame.getState().step).toMatchObject({ hold: true, leader: "spider" });
+    }
   });
 
-  it("keeps a roll still landing, once and not over again, when the partner backs out of what they chose next", () => {
-    reading();
-    useGame.getState().advance();
-    arrive(attack());
-    arrive(choose("roll"));
-    const { step, transition } = useGame.getState();
-    expect(step?.events.map((e) => e.type)).toEqual(["rolled"]);
-    arrive(attack());
-    const { game } = useGame.getState();
-    expect(game.state.pending?.kind).toBe("test");
-    rebuild(game.commands.slice(0, -(backOut(game)?.commands ?? 0)));
-    expect(useGame.getState().step).toBe(step);
-    expect(useGame.getState().transition).toBe(transition);
-    const seen: string[] = [];
-    while (useGame.getState().step) {
-      seen.push(...(useGame.getState().step?.events.map((e) => e.type) ?? []));
+  it("is moved by its leader's press, which the room is told of", () => {
+    const link = round(["spider"]);
+    passTime();
+    const { n } = useGame.getState().step ?? {};
+    useGame.getState().acknowledge();
+    expect(useGame.getState().step?.n).not.toBe(n);
+    // Past the enemies' two phases, the Alarm and the first encounter.
+    const command = useGame.getState().game.commands.length - 1;
+    expect(link.places).toEqual([{ n: command, step: 4 }]);
+    // The next is Lydia's to lead: Spider's player can do nothing about it.
+    passTime();
+    expect(useGame.getState().step).toMatchObject({ hold: true, leader: "lydia" });
+    useGame.getState().acknowledge();
+    expect(useGame.getState().step).toMatchObject({ hold: true, leader: "lydia" });
+    expect(link.places).toHaveLength(1);
+  });
+
+  it("isn't moved by anyone's press while it passes on a timer, so none can land on what comes next", () => {
+    const link = round(["spider", "lydia"]);
+    for (let each = useGame.getState().step; each && !each.hold; each = useGame.getState().step) {
+      useGame.getState().acknowledge();
+      expect(useGame.getState().step).toBe(each);
       useGame.getState().advance();
     }
-    expect(seen.filter((type) => type === "rolled")).toHaveLength(1);
-    expect(useGame.getState().state.pending?.kind).toBe("action");
-    expect(useGame.getState().held).toBeNull();
+    // One that comes just too late, as the step that waits appears, only settles its motion.
+    const waiting = useGame.getState().step;
+    expect(waiting?.hold).toBe(true);
+    useGame.getState().acknowledge();
+    expect(useGame.getState().step).toBe(waiting);
+    expect(link.places).toEqual([]);
   });
 
-  it("stays when a lost connection comes back, with what was missed shown as it stands behind it", () => {
-    reading();
-    const { step, game } = useGame.getState();
-    rebuild([...game.commands, attack()]);
+  it("isn't moved by anyone else's press", () => {
+    const link = round(["lydia"]);
+    passTime();
+    const waiting = useGame.getState().step;
+    useGame.getState().acknowledge();
+    expect(useGame.getState().step).toBe(waiting);
+    expect(link.places).toEqual([]);
+  });
+
+  it("moves with the leader's press as it arrives, from wherever this screen had got to, and never back", () => {
+    round(["lydia"]);
+    const command = useGame.getState().game.commands.length - 1;
+    // Still at the first step: the leader has been through more than this screen has.
+    moveOnTo({ n: command, step: 4 });
+    expect(useGame.getState().step).toMatchObject({ hold: true, leader: "lydia" });
+    const { step } = useGame.getState();
+    moveOnTo({ n: command, step: 2 });
+    moveOnTo({ n: command - 1, step: 9 });
     expect(useGame.getState().step).toBe(step);
-    useGame.getState().advance();
-    expect(useGame.getState().step).toBeNull();
-    expect(useGame.getState().state.pending?.kind).toBe("test");
-    expect(useGame.getState().transition).toBeNull();
   });
 
-  it("goes when what it tells of was undone", () => {
-    reading();
-    const { game } = useGame.getState();
-    rebuild(game.commands.slice(0, -1));
-    expect(useGame.getState().step).toBeNull();
+  it("goes past all of it with the next command, which could only be made from there", () => {
+    round(["lydia"]);
+    arrive(choose("spider", "draw"));
+    expect(showing()).toBe("action");
     expect(useGame.getState().state.log).toHaveLength(useGame.getState().game.state.log.length);
   });
 
-  it("goes with a new game", () => {
-    reading();
-    const { setup } = useGame.getState().game;
-    showGame(new Game({ ...setup, seed: setup.seed + 1 }), null);
+  it("is where a game is shown when a player joins, or comes back: at the step still waiting, or as it stands", () => {
+    round(["lydia"]);
+    const { game } = useGame.getState();
+    const command = game.commands.length - 1;
+    const rebuilt = () => Game.replay(game.setup, game.commands);
+    // Nobody has moved on yet: what passed by itself isn't gone through again.
+    showGameAt(rebuilt(), { n: command, step: 0 });
+    expect(useGame.getState().step).toMatchObject({ hold: true, leader: "spider" });
+    showGameAt(rebuilt(), { n: command, step: 4 });
+    expect(useGame.getState().step).toMatchObject({ hold: true, leader: "lydia" });
+    showGameAt(rebuilt(), { n: command, step: 5 });
+    expect(showing()).toBe("action");
+    showGameAt(rebuilt(), { n: command + 1, step: 0 });
+    expect(showing()).toBe("action");
+  });
+});
+
+describe("what rests, in the store", () => {
+  it("is there at once on every screen, and the mover's player can act: Sudden Portcullis", () => {
+    for (const seats of [["spider"], ["lydia"]]) {
+      arrive(beforeLast("rest-reveal-locks", fakeLink(seats)));
+      expect(showing()).toBe("action");
+      expect(useGame.getState().rest).not.toBeNull();
+      expect(useGame.getState().state.pending?.options.length).toBe(
+        seats.includes("spider") ? useGame.getState().game.state.pending?.options.length : 0,
+      );
+    }
+  });
+
+  it("holds up nobody's turn: an ally's Sprained Ankle, just before mine", () => {
+    arrive(beforeLast("rest-next-turn", fakeLink(["lydia"])));
+    // Only the dice land first.
+    expect(showing()).toBe("roll");
+    useGame.getState().advance();
+    expect(showing()).toBe("action");
+    expect(useGame.getState().state.activeRogue).toBe("lydia");
+    expect(useGame.getState().rest).toMatchObject({ leader: "spider" });
+  });
+
+  it("is still there after a debug change, an undo of what came next, and a game rebuilt", () => {
+    arrive(beforeLast("rest-reveal-locks", fakeLink(["spider"])));
+    const rests = () => useGame.getState().rest?.events.map((e) => e.type);
+    const told = rests();
+    useGame.getState().debug({ op: "setGear", rogue: "spider", value: 9 });
+    expect(rests()).toEqual(told);
+    useGame.getState().undo();
+    expect(rests()).toEqual(told);
+    const { game } = useGame.getState();
+    showGameAt(Game.replay(game.setup, game.commands), { n: game.commands.length, step: 0 });
+    expect(rests()).toEqual(told);
+  });
+});
+
+describe("the opening hands, each player's own", () => {
+  /** An opening whose cards to replace Spider's player has marked. */
+  function replaces(seats: RogueId[]) {
+    const link = fakeLink(seats);
+    arrive(beforeLast("step-hand-replaced", link));
+    return link;
+  }
+
+  it("rests a new hand for a player with no other to settle, and says nothing of it to the others", () => {
+    replaces(["spider"]);
     expect(useGame.getState().step).toBeNull();
+    expect(useGame.getState().rest).toMatchObject({ leader: "spider" });
+    replaces(["lydia"]);
+    expect(useGame.getState().step).toBeNull();
+    expect(useGame.getState().rest).toBeNull();
+    expect(showing()).toBe("mulligan");
+  });
+
+  it("waits for a player with another hand to settle, which moves nobody else", () => {
+    const link = replaces(["spider", "lydia"]);
+    expect(showing()).toBe("handReplaced");
+    useGame.getState().advance();
+    expect(showing()).toBe("mulligan");
+    expect(link.places).toEqual([]);
+  });
+
+  it("stays while another player settles theirs", () => {
+    replaces(["spider"]);
+    const { rest } = useGame.getState();
+    arrive(choose("lydia", "replace"));
+    expect(showing()).toBe("action");
+    expect(useGame.getState().rest).toBe(rest);
   });
 });

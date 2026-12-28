@@ -19,6 +19,7 @@ import {
   CLOSE_NO_ROOM,
   type ClientMessage,
   type GameStatus,
+  type Place,
   type Player,
   type RoomCode,
   type ServerMessage,
@@ -28,10 +29,13 @@ import { BUILD, STAMP } from "../build.ts";
 import {
   freshSetup,
   type GameLink,
+  moveOnTo,
   refreshView,
+  returnTo,
   setGameLink,
   showCommand,
   showGame,
+  showGameAt,
   useGame,
 } from "../game/store.ts";
 import { useUi } from "../ui/store.ts";
@@ -127,6 +131,20 @@ let socket: WebSocket | null = null;
 /** The room's log as far as this client has been told; null until the room answers. */
 let log: RoomLog | null = null;
 
+/**
+ * A press of this player's in a command of their own the room hasn't relayed
+ * back yet. It is said only once the room has that command: said before, it
+ * could move everyone on in whichever command beat it to that place in the log.
+ */
+let pressed: Place | null = null;
+
+/** Tells the room, and so everyone, that this player led them on to this place. */
+function sayPlace(place: Place): void {
+  if (!log) return;
+  log.place = place;
+  send({ type: "place", epoch: log.epoch, place });
+}
+
 function statusOf(game: Game): GameStatus {
   return { round: game.state.round, over: game.over };
 }
@@ -172,18 +190,21 @@ function seatsChanged(): void {
   refreshView();
 }
 
-/** Replaces the client's game with the room's, dropping any command of its own still on its way. */
+/** Replaces the client's game with the room's, at the place everyone is, dropping any command of its own still on its way. */
 function rebuild(): void {
   if (!log) return;
+  pressed = null;
   const { game, divergence } = rebuildGame({ setup: log.setup, commands: log.commands });
   useOnline.setState({ divergence: divergence?.message ?? null });
-  showGame(game, null);
+  showGameAt(game, log.place);
 }
 
-/** After the room has sent its whole log, or the rest of it: the client's game must be exactly that. */
+/** After the room has sent its whole log, or the rest of it: the client's game must be exactly that, and its screen where everyone is. */
 function caughtUp(): void {
   if (!log) return;
-  if (!matchesLog(useGame.getState().game, log)) rebuild();
+  pressed = null;
+  if (matchesLog(useGame.getState().game, log)) returnTo(log.place);
+  else rebuild();
   useOnline.setState({ connection: "online" });
 }
 
@@ -198,7 +219,7 @@ function applyRemote(game: Game, command: Command): void {
     return;
   }
   // A debug change shows at once. Anything else plays out, behind what this player has yet to see.
-  if (command.type === "debug") showGame(game, useGame.getState().lastResult);
+  if (command.type === "debug") showGame(game, useGame.getState().rest);
   else showCommand(game, from);
 }
 
@@ -224,7 +245,12 @@ function receive(message: ServerMessage): void {
       attentionArrived(message.player, message.rogue, message.on);
       return;
     case "game":
-      log = { epoch: message.epoch, setup: message.setup, commands: message.commands };
+      log = {
+        epoch: message.epoch,
+        setup: message.setup,
+        commands: message.commands,
+        place: message.place,
+      };
       caughtUp();
       return;
     case "synced":
@@ -233,7 +259,13 @@ function receive(message: ServerMessage): void {
         return;
       }
       log.commands = [...log.commands.slice(0, message.from), ...message.commands];
+      log.place = message.place;
       caughtUp();
+      return;
+    case "place":
+      if (!log || log.epoch !== message.epoch) return;
+      log.place = message.place;
+      moveOnTo(message.place);
       return;
     case "command": {
       if (!log || log.epoch !== message.epoch) return;
@@ -251,6 +283,10 @@ function receive(message: ServerMessage): void {
       log.commands.push(message.command);
       if (outcome === "rebuild") rebuild();
       else if (outcome === "apply") applyRemote(game, message.command);
+      else if (pressed?.n === message.n) {
+        sayPlace(pressed);
+        pressed = null;
+      }
       return;
     }
   }
@@ -291,7 +327,7 @@ useUi.subscribe((s, before) => {
 
 // The same thing pointed at can mean another option once the game has moved on.
 useGame.subscribe((s, before) => {
-  if (s.state !== before.state || s.lastResult !== before.lastResult) sendAttention();
+  if (s.state !== before.state || s.rest !== before.rest) sendAttention();
 });
 
 function connect(): void {
@@ -331,6 +367,10 @@ const link: GameLink = {
     const n = game.commands.length - 1;
     send({ type: "command", epoch: log.epoch, n, command, status: statusOf(game) });
   },
+  movedOn(place) {
+    if (log && place.n < log.commands.length) sayPlace(place);
+    else pressed = place;
+  },
   undone(game, n) {
     if (!log) return;
     send({ type: "undo", epoch: log.epoch, n, keep: game.commands.length, status: statusOf(game) });
@@ -356,6 +396,7 @@ export function joinOnline(room: RoomCode): void {
   const held = savedHeld(room);
   disconnect();
   log = null;
+  pressed = null;
   sentAttention = null;
   clearAttention();
   useOnline.setState({
@@ -386,6 +427,7 @@ export async function hostOnline(rogues: readonly RogueId[]): Promise<RoomCode> 
 export function leaveOnline(): void {
   disconnect();
   log = null;
+  pressed = null;
   sentAttention = null;
   clearAttention();
   useOnline.setState({

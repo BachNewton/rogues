@@ -68,6 +68,7 @@ export {
   toReplay,
 } from "./replay.ts";
 export {
+  firstRogue,
   PHASE_RULES,
   type RoundPhase,
   type RoundProgress,

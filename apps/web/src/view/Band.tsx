@@ -166,9 +166,9 @@ function cardLook(
   };
 }
 
-/** The cards a step brought into a hand: the replacements for cards given up. */
+/** The cards a step, or what rests, brought into a hand: the replacements for cards given up. */
 function drawnIn(scene: Scene): Set<Uid> {
-  const events = scene.step?.events ?? [];
+  const events = (scene.step ?? scene.rest)?.events ?? [];
   if (!events.some((e) => e.type === "handReplaced")) return new Set();
   return new Set(
     events.flatMap((e) =>

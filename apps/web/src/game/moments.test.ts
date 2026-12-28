@@ -324,11 +324,11 @@ describe("in every game", () => {
       if (game.over && game.updates.some((u) => u.event.type === "died")) {
         expect(types(found.at(-1)?.events ?? [])).toContain("died");
       }
-      // A test resolved is in one moment, and told once: in one shown, or as the result beside the turn.
-      const { steps, lastResult } = playback(game, from);
-      const shown = steps.flatMap((s) => s.events);
-      const tests = [...shown, ...(lastResult ? [{ type: "testResolved", ...lastResult }] : [])]
-        .flatMap((e) => (e.type === "testResolved" && "test" in e ? [e.test.id] : []))
+      // A test resolved is in one moment, and told once: played back, or resting.
+      const { steps, rest } = playback(game, from);
+      const tests = [...steps, ...(rest ? [rest] : [])]
+        .flatMap((s) => s.events)
+        .flatMap((e) => (e.type === "testResolved" ? [e.test.id] : []))
         .sort();
       const resolved = game.updates.flatMap(({ event: e }) =>
         e.type === "testResolved" ? [e.test.id] : [],

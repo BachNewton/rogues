@@ -15,16 +15,15 @@ import {
   optionPreviews,
   type RogueId,
 } from "@rogues/engine";
-import type { LastResult } from "./lastResult.ts";
 import { offeredTo } from "./options.ts";
-import type { StepShown } from "./steps.ts";
+import type { PlayedStep, StepShown } from "./steps.ts";
 
 /** Something for the screen to show: a step of the rules' own, or the game as it stands. */
 export interface Shown {
   /** The game as it stood then, with every rogue's options. */
   state: GameState;
   step: StepShown | null;
-  lastResult: LastResult | null;
+  rest: PlayedStep | null;
 }
 
 export interface OnScreen {
@@ -37,8 +36,12 @@ export interface OnScreen {
   state: GameState;
   /** The step of the rules' own on screen; null when the screen shows the game as it stands. */
   step: StepShown | null;
-  /** The test the last answer resolved, until it is put away. */
-  lastResult: LastResult | null;
+  /**
+   * What the last command came to (a roll's result, what a room's On Reveal
+   * did), resting beside what the game asks now, with the game as it stood
+   * then. Nobody puts it away: the next command takes its place.
+   */
+  rest: PlayedStep | null;
   /** The rogues this player holds and acts for; none while watching. Every rogue, in a game with no room. */
   seats: readonly RogueId[];
   /**
@@ -69,13 +72,13 @@ function previewsOf(game: Game): OptionPreviews {
 
 /** What the screen of a player holding these seats has of `game`, which it shows as `shown`. */
 export function onScreen(game: Game, shown: Shown, seats: readonly RogueId[]): OnScreen {
-  const { state, step, lastResult } = shown;
+  const { state, step, rest } = shown;
   // Something is held, and there is something to answer, only once the screen has caught up with the game.
   const caughtUp = step === null;
   return {
     state: offeredTo(state, seats),
     step,
-    lastResult,
+    rest,
     seats,
     held: caughtUp ? heldCosts(game) : null,
     previews: caughtUp ? previewsOf(game) : NO_PREVIEWS,

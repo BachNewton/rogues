@@ -22,6 +22,7 @@ import {
   type ClientMessage,
   type GameStatus,
   type HostRequest,
+  type Place,
   type Player,
   type RoomCode,
   type RoomSummary,
@@ -44,6 +45,8 @@ interface RoomMeta {
   setup: GameSetup;
   /** How many times the log has been rewritten (undo or back-out, new game). */
   epoch: number;
+  /** How far everyone has been moved on in what the game plays back. */
+  place: Place;
   status: GameStatus;
   created: number;
 }
@@ -79,6 +82,7 @@ export class Room extends DurableObject<Env> {
       stamp: game.stamp,
       setup: game.setup,
       epoch: 0,
+      place: { n: game.commands.length, step: 0 },
       status: game.status,
       created: now,
     };
@@ -160,6 +164,7 @@ export class Room extends DurableObject<Env> {
             epoch: meta.epoch,
             from: have,
             commands: this.commandsFrom(have),
+            place: meta.place,
           });
         } else {
           this.send(ws, this.wholeGame(meta));
@@ -212,9 +217,23 @@ export class Room extends DurableObject<Env> {
         this.sql.exec("DELETE FROM commands WHERE n >= ?", keep);
         this.length = keep;
         meta.epoch += 1;
+        // Whoever made what was cut had been moved past all that is left.
+        meta.place = { n: keep, step: 0 };
         this.saveMeta();
         this.broadcast(this.wholeGame(meta));
         await this.statusChanged(message.status);
+        return;
+      }
+      case "place": {
+        // Only ever further on, and only in the last command: a press that a command, or
+        // another press at the same step, got ahead of has nothing left to move.
+        const { n, step } = message.place;
+        if (message.epoch !== meta.epoch || n !== this.length - 1) return;
+        const passed = meta.place.n === n ? meta.place.step : 0;
+        if (!Number.isInteger(step) || step <= passed) return;
+        meta.place = { n, step };
+        this.saveMeta();
+        this.broadcast({ type: "place", epoch: meta.epoch, place: meta.place }, ws);
         return;
       }
       case "attention": {
@@ -233,6 +252,7 @@ export class Room extends DurableObject<Env> {
         this.length = 0;
         meta.setup = message.setup;
         meta.epoch += 1;
+        meta.place = { n: 0, step: 0 };
         this.saveMeta();
         this.broadcast(this.wholeGame(meta));
         await this.statusChanged(message.status);
@@ -274,7 +294,8 @@ export class Room extends DurableObject<Env> {
   }
 
   private wholeGame(meta: RoomMeta): ServerMessage {
-    return { type: "game", epoch: meta.epoch, setup: meta.setup, commands: this.commandsFrom(0) };
+    const { epoch, setup, place } = meta;
+    return { type: "game", epoch, setup, commands: this.commandsFrom(0), place };
   }
 
   /** Who a connection is: its attachment. */

@@ -1,9 +1,9 @@
 /**
- * Which steps of the rules the screen shows, and which it passes over: a
- * player acknowledges what is unexpected, not everything that happens. Where
- * each step begins and ends is `moments.test.ts`; choosing is `playback`'s.
+ * Which steps of the rules the screen shows, which it passes over, which wait
+ * and for whom, and what rests beside what is asked next. Where each step
+ * begins and ends is `moments.test.ts`; choosing is `playback`'s.
  */
-import { Game, type Prompt, stepNote } from "@rogues/engine";
+import { Game, stepNote } from "@rogues/engine";
 import { describe, expect, it } from "vitest";
 import {
   answer,
@@ -15,11 +15,20 @@ import {
   randomSource,
   type TestSetup,
 } from "../../../../packages/engine/src/testing.ts";
-import { kindOf, playback, stepHolds, stepKind, stepPace, stepTime } from "./steps.ts";
+import { kindOf, type PlayedStep, playback, stepKind } from "./steps.ts";
 
-/** The steps the screen shows of the last command, but for the dice landing, which every roll has. */
-const shown = (game: Game) =>
-  playback(game, game.state.log.length).steps.filter((s) => stepKind(s.events) !== "roll");
+/** What the last command plays back, as the store asks for it: from how long it found the log. */
+const lastPlayback = (game: Game) => playback(game, game.marks.at(-1)?.log ?? 0);
+/** The steps played back of the last command, but for the dice landing, which every roll has. */
+const played = (game: Game) =>
+  lastPlayback(game).steps.filter((s) => stepKind(s.events) !== "roll");
+/** What rests beside what the game asks next. */
+const rest = (game: Game) => lastPlayback(game).rest;
+/** All of what the last command did that is told, each once: played back, or resting. */
+const shown = (game: Game): PlayedStep[] => [...played(game), ...[rest(game) ?? []].flat()];
+/** How each step is paced: what it is, and who it waits for, or null for one that passes. */
+const paced = (steps: readonly PlayedStep[]) =>
+  steps.map((s) => [stepKind(s.events), s.hold ? s.leader : null]);
 
 describe("a roll", () => {
   /** Spider picks a lock that needs 8, with 2 Dexterity, and rolls these. */
@@ -35,18 +44,17 @@ describe("a roll", () => {
 
   it("is a step of its own, that passes with its motion, before anything it did", () => {
     const game = rolled([6, 5]);
-    const { steps, lastResult } = playback(game, 0);
+    const { steps, rest } = playback(game, 0);
     expect(steps).toHaveLength(1);
     const [step] = steps;
     if (!step) throw new Error("No step");
     expect(step.events.map((e) => e.type)).toEqual(["rolled"]);
-    expect(stepHolds(step.events)).toBe(false);
-    expect(stepTime(step.events)).toBe(0);
+    expect(step).toMatchObject({ hold: false, ms: 0 });
     // Nobody is asked anything yet, and the lock is still there.
     expect(step.state.pending).toBeNull();
     const locks = (state: typeof step.state) => state.locations.find((l) => l.cell === "B1")?.locks;
     expect(locks(game.state)).toBe((locks(step.state) ?? 0) - 1);
-    expect(lastResult?.result.success).toBe(true);
+    expect(rest?.events.at(-1)).toMatchObject({ type: "locks", cell: "B1", change: -1 });
   });
 
   it("is seen to land before a card can answer it", () => {
@@ -57,6 +65,7 @@ describe("a roll", () => {
     // Passing throws no dice.
     game.choose("spider", "pass:spider");
     expect(playback(game, 0).steps).toEqual([]);
+    expect(rest(game)).not.toBeNull();
   });
 });
 
@@ -79,42 +88,45 @@ describe("a test's result", () => {
   const told = (game: Recorded) => shown(game).map(({ events }) => events.map((e) => e.type));
   const resolved = (steps: string[][]) =>
     steps.filter((types) => types.includes("testResolved")).length;
-  it("isn't a step when the tester's own turn goes on", () => {
+  it("rests when the tester's own turn goes on, and holds nothing up", () => {
     const game = recorded();
     game.choose("spider", "pickLock:B1");
     rollDice(game, 6, 5);
     expect(pending(game)).toMatchObject({ kind: "action", players: ["spider"] });
-    expect(shown(game)).toEqual([]);
+    expect(played(game)).toEqual([]);
+    expect(rest(game)).toMatchObject({ leader: "spider" });
     // Ending the turn afterwards doesn't bring it back.
     game.choose("spider", "endTurn");
     expect(shown(game)).toEqual([]);
   });
 
-  it("isn't a step when the roll spent the last action: the turn waits for its rogue to end it", () => {
+  it("rests when the roll spent the last action: the turn waits for its rogue to end it", () => {
     const game = recorded();
     for (let i = 0; i < 3; i++) game.choose("spider", "draw");
     game.choose("spider", "pickLock:B1");
     rollDice(game, 6, 5);
     expect(pending(game).options.map((o) => o.id)).toEqual(["endTurn"]);
-    expect(shown(game)).toEqual([]);
+    expect(played(game)).toEqual([]);
+    expect(rest(game)).not.toBeNull();
     game.choose("spider", "endTurn");
     expect(pending(game).players).toEqual(["lydia"]);
     expect(shown(game)).toEqual([]);
   });
 
-  it("comes before the steps that follow the last turn of the round", () => {
+  it("waits for the tester before the steps that follow the last turn of the round", () => {
     const game = recorded({ encounters: ["heightened-security", "heightened-security"] });
     game.debug({ op: "giveInjury", rogue: "lydia", defId: "sprained-ankle" });
     endTurn(game);
     endTurn(game);
     rollDice(game, 1, 2);
+    expect(paced(played(game))[0]).toEqual(["result", "lydia"]);
     const steps = told(game);
     expect(steps[0]).toContain("testResolved");
     expect(steps[1]).toEqual(["phase", "threatStep"]);
     expect(resolved(steps)).toBe(1);
   });
 
-  it("is a step when the roll got the tester killed, the end of the game included", () => {
+  it("waits, with the death in it, when the roll got the tester killed: one press for both", () => {
     const game = recorded({ rogues: ["spider"] });
     game.debug({ op: "spawnEnemy", defId: "varick", cell: "B1" });
     game.debug({ op: "setHealth", rogue: "spider", value: 1 });
@@ -123,22 +135,24 @@ describe("a test's result", () => {
     expect(game.over).toBe(true);
     expect(told(game)).toHaveLength(1);
     expect(told(game)[0]).toEqual(expect.arrayContaining(["testResolved", "damage", "died"]));
+    expect(paced(played(game))).toEqual([["result", "spider"]]);
     expect(shown(game)[0]?.state.result).toBeNull();
   });
 
-  it("is a step before a choice the same thing asks (Holding Cells), which answering doesn't repeat", () => {
+  it("rests beside a choice the same thing asks (Holding Cells), and answering doesn't repeat it", () => {
     const game = recorded();
     game.debug({ op: "placeRogue", rogue: "spider", cell: "C1" });
     game.choose("spider", "location:deal");
     rollDice(game, 6, 6);
     expect(pending(game).message).toBe("Your end of the deal");
     expect(told(game)).toEqual([["testStarted", "rolled", "testResolved"]]);
+    expect(played(game)).toEqual([]);
     game.choose("spider", pending(game).options[0]?.id ?? "");
     expect(pending(game).kind).toBe("action");
     expect(shown(game)).toEqual([]);
   });
 
-  it("is a step before the damage window an attack back opens", () => {
+  it("rests beside the damage window an attack back opens", () => {
     const game = recorded();
     game.debug({ op: "giveCard", rogue: "spider", defId: "dodge" });
     game.debug({ op: "setGear", rogue: "spider", value: 5 });
@@ -147,11 +161,12 @@ describe("a test's result", () => {
     rollDice(game, 1, 2);
     expect(pending(game).trigger?.kind).toBe("wouldTakeDamage");
     expect(told(game)).toEqual([["testStarted", "rolled", "testResolved", "enemyAttacked"]]);
+    expect(played(game)).toEqual([]);
     game.choose("spider", "pass:spider");
     expect(shown(game)).toEqual([]);
   });
 
-  it("is no step after a move's own test, or an item's Sneak: the turn goes on", () => {
+  it("rests after a move's own test, or an item's Sneak: the turn goes on", () => {
     const game = recorded({ rogues: ["lydia", "spider"] });
     game.debug({ op: "setGear", rogue: "lydia", value: 5 });
     game.debug({ op: "setLocks", cell: "B1", locks: 0 });
@@ -161,14 +176,16 @@ describe("a test's result", () => {
     game.choose("lydia", "move:B2");
     rollDice(game, 1, 2);
     expect(pending(game).kind).toBe("action");
-    expect(resolved(told(game))).toBe(0);
+    expect(played(game)).toEqual([]);
+    expect(resolved(told(game))).toBe(1);
     game.choose("lydia", `ability:${boots}:sneak`);
     rollDice(game, 6, 6);
     expect(pending(game).kind).toBe("action");
-    expect(shown(game)).toEqual([]);
+    expect(played(game)).toEqual([]);
+    expect(resolved(told(game))).toBe(1);
   });
 
-  it("is told once in every game: in one step, or on the tester's own turn", () => {
+  it("is told once in every game", () => {
     for (let seed = 1; seed <= 12; seed++) {
       const game = new Game({ seed, rogues: ["spider", "lydia", "zara", "falo"] });
       game.record = true;
@@ -178,16 +195,12 @@ describe("a test's result", () => {
         answer(game, randomOption(game.state.pending, random), random);
         const last = game.state.log.slice(before).find((e) => e.type === "testResolved");
         if (last?.type !== "testResolved") continue;
-        const showing = told(game).filter((types) => types.includes("testResolved")).length;
-        const next: Prompt | null = game.state.pending;
-        const ownTurn = next?.kind === "action" && next.players[0] === last.test.rogue;
-        if (showing === 0) expect(ownTurn).toBe(true);
-        else expect(showing).toBe(1);
+        expect(resolved(told(game))).toBe(1);
       }
     }
   });
 
-  it("is a step after Sprained Ankle's test, at the end of the turn", () => {
+  it("rests, for everyone, as the next rogue's turn begins after Sprained Ankle's test", () => {
     const game = recorded();
     game.debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" });
     game.choose("spider", "endTurn");
@@ -195,23 +208,25 @@ describe("a test's result", () => {
     rollDice(game, 6, 5);
     expect(pending(game).players).toEqual(["lydia"]);
     expect(told(game)).toEqual([["testStarted", "rolled", "testResolved", "cardMoved"]]);
-    expect(shown(game)[0]?.state.activeRogue).toBe("spider");
+    expect(played(game)).toEqual([]);
+    expect(rest(game)).toMatchObject({ leader: "spider", state: { activeRogue: "spider" } });
   });
 });
 
-describe("the step that killed the last rogue", () => {
-  it("is shown, and holds, before the game is over", () => {
+describe("the death of the last rogue", () => {
+  it("is told, and waits for them, before the game is over", () => {
     const game = newGame({ rogues: ["spider"], encounters: ["grasping-shadows"] });
     game.record = true;
     endTurn(game);
     game.debug({ op: "setHealth", rogue: "spider", value: 1 });
     endTurn(game);
     expect(game.over).toBe(true);
-    const [step, ...rest] = shown(game);
-    expect(rest).toEqual([]);
-    expect(step?.state.result).toBeNull();
-    expect(step?.events.map((e) => e.type)).toContain("died");
-    expect(stepHolds(step?.events ?? [])).toBe(true);
+    // What did it passes, as it does every round; the death waits.
+    expect(paced(shown(game))).toEqual([
+      ["phaseEnd", null],
+      ["death", "spider"],
+    ]);
+    expect(shown(game).map((s) => s.state.result)).toEqual([null, null]);
   });
 
   it("is what an attack back did, once the window on it is passed", () => {
@@ -226,9 +241,13 @@ describe("the step that killed the last rogue", () => {
     game.choose("spider", "roll");
     game.choose("spider", "pass:spider");
     expect(game.over).toBe(true);
-    expect(shown(game).map(({ events }) => events.map((e) => e.type))).toEqual([
-      ["damage", "died", ...Array.from({ length: 5 }, () => "objectiveSettled")],
-    ]);
+    const settled = Array.from({ length: 5 }, () => "objectiveSettled");
+    expect(
+      shown(game)
+        .map(({ events }) => events.map((e) => e.type))
+        .at(-1),
+    ).toEqual(expect.arrayContaining(["died", ...settled]));
+    expect(paced(shown(game)).at(-1)?.[1]).toBe("spider");
   });
 });
 
@@ -238,9 +257,9 @@ describe("a round's end in which nothing happens", () => {
     game.record = true;
     endTurn(game);
     endTurn(game);
-    const steps = shown(game).map(({ events }) => ({
+    const steps = shown(game).map(({ events, hold, ms }) => ({
       kind: stepKind(events),
-      ms: stepHolds(events) ? null : stepTime(events),
+      ms: hold ? null : ms,
     }));
     expect(steps).toEqual([
       { kind: "noMove", ms: 2000 },
@@ -279,7 +298,7 @@ describe("a round's end with Lure in force", () => {
     ]);
     const refresh = steps.at(-1);
     expect(refresh?.events.map((e) => e.type)).toContain("roomReleased");
-    expect(refresh && stepHolds(refresh.events)).toBe(false);
+    expect(refresh?.hold).toBe(false);
     expect(steps.map((s) => s.state.holds.length)).toEqual([1, 1, 1, 1, 1, 0]);
   });
 });
@@ -302,11 +321,11 @@ describe("a room's On Reveal", () => {
     return step ? stepNote(step.state, step.events) : null;
   };
 
-  it("is a step when it did something, from the move on, though the mover's turn goes on", () => {
+  it("rests when it did something, told from the move on, while the mover's turn goes on", () => {
     const portcullis = beside("D4", "C4");
     portcullis.choose("spider", "move:C4");
     expect(told(portcullis)).toEqual([["moved", "revealed", "locks", "revealResolved"]]);
-    expect(shown(portcullis)[0]?.state.pending).toBeNull();
+    expect(played(portcullis)).toEqual([]);
     expect(pending(portcullis)).toMatchObject({ kind: "action", players: ["spider"] });
     expect(note(portcullis)).toBe("Sudden Portcullis now has 2 locks to pick.");
 
@@ -323,7 +342,7 @@ describe("a room's On Reveal", () => {
     expect(note(barracks)).toMatch(/^They attack Spider in the threat phase/);
   });
 
-  it("is a step when it moved an enemy in: Barracks, and Front Office with Varick elsewhere", () => {
+  it("is told when it moved an enemy in: Barracks, and Front Office with Varick elsewhere", () => {
     const barracks = beside("D4", "E4");
     barracks.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "A1" });
     barracks.choose("spider", "move:E4");
@@ -336,7 +355,7 @@ describe("a room's On Reveal", () => {
     expect(told(office)).toEqual([["moved", "revealed", "enemyMoved", "revealResolved"]]);
   });
 
-  it("is a step in the Front Office with the Alarm low, and none with it high", () => {
+  it("is told in the Front Office with the Alarm low, and none with it high", () => {
     const low = beside("C4", "B4");
     low.choose("spider", "move:B4");
     expect(told(low)).toEqual([["moved", "revealed", "cardMoved", "revealResolved"]]);
@@ -348,7 +367,7 @@ describe("a room's On Reveal", () => {
     expect(shown(high)).toEqual([]);
   });
 
-  it("is no step in a room without one, nor in a room already face up", () => {
+  it("is nothing to tell in a room without one, nor in a room already face up", () => {
     const hall = beside("B2", "A2");
     hall.choose("spider", "move:A2");
     expect(shown(hall)).toEqual([]);
@@ -364,7 +383,7 @@ describe("a room's On Reveal", () => {
     expect(shown(again)).toEqual([]);
   });
 
-  it("is a step for a move made by a card, and for one a roll made free", () => {
+  it("is told for a move made by a card, and for one a roll made free", () => {
     const quick = beside("D2", "C2");
     quick.debug({ op: "giveCard", rogue: "spider", defId: "quick" });
     quick.debug({ op: "setGear", rogue: "spider", value: 9 });
@@ -379,7 +398,7 @@ describe("a room's On Reveal", () => {
     lydia.debug({ op: "forceDice", values: [6, 5] });
     lydia.choose("lydia", "pickLock:C2");
     lydia.choose("lydia", "roll");
-    expect(told(lydia)).toEqual([]);
+    expect(rest(lydia)?.events.map((e) => e.type)).toContain("testResolved");
     lydia.choose("lydia", "move:C2");
     expect(told(lydia)).toEqual([["moved", "freeMove", "revealed", "cardMoved", "revealResolved"]]);
   });
@@ -393,6 +412,8 @@ describe("a rogue's opening hand", () => {
     game.choose("spider", "replace", hand.slice(0, 2));
     const [step] = shown(game);
     expect(step?.events[0]).toEqual({ type: "handReplaced", rogue: "spider", count: 2 });
+    // It is that rogue's own.
+    expect(step?.leader).toBe("spider");
     game.choose("lydia", "replace");
     expect(shown(game)).toEqual([]);
   });
@@ -420,7 +441,7 @@ describe("a spell that does its work as it is rolled", () => {
 
   it("shows that work in a step before the dice, and what they cost only after them", () => {
     const game = lanced([1, 2]);
-    const { steps, lastResult } = playback(game, 0);
+    const { steps, rest } = playback(game, 0);
     expect(steps.map(kindOf)).toEqual(["ahead", "roll"]);
     const [ahead, roll] = steps;
     if (!ahead || !roll) throw new Error("No steps");
@@ -428,10 +449,12 @@ describe("a spell that does its work as it is rolled", () => {
     expect(ahead.events.map((e) => e.type)).not.toContain("rolled");
     expect(varick(ahead.state)).toBe(2);
     expect(health(ahead.state)).toBe(7);
-    expect(stepPace(ahead).hold).toBe(false);
+    expect(ahead.hold).toBe(false);
     expect(health(roll.state)).toBe(7);
     expect(health(game.state)).toBe(6);
-    expect(lastResult?.result.success).toBe(false);
+    expect(rest?.events.find((e) => e.type === "testResolved")).toMatchObject({
+      result: { success: false },
+    });
   });
 
   it("is the same on a success, which costs nothing", () => {
@@ -439,5 +462,114 @@ describe("a spell that does its work as it is rolled", () => {
     expect(playback(game, 0).steps.map(kindOf)).toEqual(["ahead", "roll"]);
     expect(varick(game.state)).toBe(2);
     expect(health(game.state)).toBe(7);
+  });
+});
+
+describe("who the game waits for", () => {
+  /** Both turns over, with these encounters to come: Spider draws the first, Lydia the second. */
+  function round(encounters: string[], before: (game: Game) => void = () => {}) {
+    const game = newGame({ encounters });
+    before(game);
+    game.record = true;
+    endTurn(game);
+    endTurn(game);
+    return game;
+  }
+  const SECURITY = ["heightened-security", "heightened-security"];
+
+  it("waits for each encounter's drawer, and for nothing else the threat phase always does", () => {
+    const game = round(SECURITY, (g) =>
+      g.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
+    );
+    expect(paced(shown(game))).toEqual([
+      ["enemyMoved", null],
+      ["enemyAttacked", null],
+      ["enemyAttacked", null],
+      ["alarm", null],
+      ["encounter", "spider"],
+      ["encounter", "lydia"],
+      ["refresh", null],
+    ]);
+  });
+
+  it("asks which item to discard with the failed roll beside it, and asks for no press after the answer", () => {
+    const game = round(["encumbered", "heightened-security"], (g) => {
+      g.debug({ op: "setGear", rogue: "spider", value: 9 });
+      g.debug({ op: "giveCard", rogue: "spider", defId: "shiv" });
+      g.choose("spider", `play:${inHand(g, "spider", "shiv")}`);
+    });
+    game.debug({ op: "forceDice", values: [1, 2] });
+    game.choose("spider", "roll");
+    expect(pending(game)).toMatchObject({ kind: "choice", players: ["spider"] });
+    expect(played(game)).toEqual([]);
+    expect(rest(game)).toMatchObject({ leader: "spider" });
+    const [item] = pending(game).options;
+    game.choose("spider", item?.id ?? "");
+    // What was discarded passes by itself, for the others to see.
+    expect(paced(shown(game))).toEqual([
+      ["encounter", null],
+      ["encounter", "lydia"],
+      ["refresh", null],
+    ]);
+  });
+
+  it("lets the Alarm rise to a threshold on its timer, then waits on the card it brings in for whoever draws first", () => {
+    const game = round(SECURITY, (g) => g.debug({ op: "setAlarm", value: 9 }));
+    expect(paced(shown(game)).slice(2, 5)).toEqual([
+      ["alarm", null],
+      ["threshold", "spider"],
+      ["encounter", "spider"],
+    ]);
+  });
+
+  it("passes over a card already read taking effect again", () => {
+    const game = round(["grasping-shadows", "heightened-security"]);
+    expect(paced(shown(game)).filter(([, leader]) => leader)).toEqual([
+      ["encounter", "spider"],
+      ["encounter", "lydia"],
+    ]);
+    endTurn(game);
+    endTurn(game);
+    expect(paced(shown(game))[0]).toEqual(["phaseEnd", null]);
+  });
+
+  it("waits for a dead rogue's own player, after what killed them has passed", () => {
+    const game = round(SECURITY, (g) => {
+      g.debug({ op: "setHealth", rogue: "spider", value: 1 });
+      g.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    });
+    const steps = paced(shown(game));
+    const death = steps.findIndex(([kind]) => kind === "death");
+    expect(steps[death]).toEqual(["death", "spider"]);
+    expect(steps[death - 1]).toEqual(["enemyAttacked", null]);
+    // Lydia is who is left to draw.
+    expect(steps.find(([kind]) => kind === "encounter")).toEqual(["encounter", "lydia"]);
+  });
+
+  it("waits, in every game, only for a rogue in it, and tells each death once", () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const rogues = ["spider", "lydia", "zara", "falo"];
+      const game = new Game({ seed, rogues });
+      game.record = true;
+      const random = randomSource(seed);
+      for (let n = 0; n < 400 && game.state.pending; n++) {
+        const before = game.state.log.length;
+        answer(game, randomOption(game.state.pending, random), random);
+        const steps = shown(game);
+        for (const step of steps) {
+          if (step.hold) expect(rogues).toContain(step.leader);
+          else expect(step.ms).toBeGreaterThan(0);
+        }
+        // An enemy's move or attack never waits, whatever it did.
+        for (const step of steps) {
+          if (/^enemy|^no/.test(stepKind(step.events))) expect(step.hold).toBe(false);
+        }
+        const deaths = game.state.log.slice(before).filter((e) => e.type === "died");
+        const waited = steps
+          .filter((s) => s.hold && s.events.some((e) => e.type === "died"))
+          .map((s) => s.leader);
+        expect(waited).toEqual(deaths.map((e) => (e.type === "died" ? e.rogue : "")));
+      }
+    }
   });
 });

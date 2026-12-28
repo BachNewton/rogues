@@ -1092,6 +1092,52 @@ function rollsNext(game: Game, a: number, b: number): void {
   game.debug({ op: "forceDice", values: [a, b] });
 }
 
+describe("a card while the game shows something it is still doing", () => {
+  /** A game with a Shiv in Spider's hand, and an attack that rolls these. */
+  function shown(act: (game: Game) => void) {
+    const game = newGame({ encounters: ["heightened-security", "imperial-guard"] });
+    game.record = true;
+    act(game);
+    return game.updates.map(({ state }) => ({
+      phase: state.phase,
+      cards: cardStates(state, "spider"),
+    }));
+  }
+
+  it("says that, on a turn, and which phase it is after them, and never that the game is over", () => {
+    const rolling = shown((game) => {
+      game.choose("spider", "pickLock:B1");
+      game.choose("spider", "roll");
+    });
+    expect(rolling.length).toBeGreaterThan(0);
+    for (const { cards } of rolling) {
+      const card = cards.find((c) => c.status === "blocked");
+      expect(card?.plain).toBe("Something is still happening");
+      expect(card?.detail).toMatch(/once what is happening now is over\.$/);
+    }
+    const ending = shown((game) => {
+      endTurn(game);
+      endTurn(game);
+    });
+    const threat = ending.filter((u) => u.phase === "threat");
+    expect(threat.length).toBeGreaterThan(0);
+    for (const { cards } of threat) {
+      for (const card of cards) expect(card.plain).not.toBe("The game is over");
+      expect(cards.some((c) => c.plain === "Not during the threat phase")).toBe(true);
+    }
+  });
+
+  it("says the game is over once it is", () => {
+    const game = newGame({ rogues: ["spider"] });
+    game.debug({ op: "setHealth", rogue: "spider", value: 1 });
+    game.debug({ op: "spawnEnemy", defId: "varick", cell: "B1" });
+    game.choose("spider", "endTurn");
+    expect(game.over).toBe(true);
+    const cards = cardStates(game.state, "spider");
+    for (const card of cards) expect(card.plain).toBe("The game is over");
+  });
+});
+
 describe("Crowbar", () => {
   it("exhausts to pick a lock with Might added, has no uses, and readies at Refresh", () => {
     const game = newGame({ rogues: ["spider"], encounters: ["heightened-security"] });
