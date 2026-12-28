@@ -21,8 +21,8 @@ import {
   type RogueState,
   type Uid,
 } from "@rogues/engine";
-import type { Attention } from "@rogues/server/protocol";
 import { reasonLine, statesByCard } from "../game/cardStatus.ts";
+import type { Pointed } from "../game/describe.ts";
 import { type HeldItem, heldItem } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { oddsOf } from "../game/odds.ts";
@@ -228,7 +228,7 @@ export function bandData(scene: Scene, rogue: RogueState | null): BandData {
 
 /** What the pointer or the focus coming onto a thing in the band does, and Enter on one reached with Tab; none in isolation. */
 export type BandEvents = (
-  target: Attention["target"],
+  target: Pointed,
 ) => Pick<
   React.ButtonHTMLAttributes<HTMLButtonElement>,
   "onPointerEnter" | "onPointerLeave" | "onFocus" | "onBlur" | "onKeyDown"

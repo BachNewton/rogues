@@ -2,7 +2,6 @@
 import type { GameState, Option } from "@rogues/engine";
 import { describe, expect, it } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
-import { attentionOf } from "../net/attention.ts";
 import type { Scene } from "../view/scene.ts";
 import { type Taken, targetsOf } from "./acting.ts";
 import { type WeighingUi, weighedOption } from "./weighing.ts";
@@ -105,31 +104,5 @@ describe("the option being weighed", () => {
     expect(targets.map((t) => t.place.at)).toEqual(["table", "discard"]);
     expect(at(s, { taken })?.kind).toBe("play");
     expect(at(s, { taken: { ...taken, over: targets[1]?.key ?? null } })).toBeNull();
-  });
-});
-
-describe("what the other players hear", () => {
-  it("is what the player is on, with the option they are weighing there", () => {
-    const s = scene("turn");
-    const on = (ui: Partial<WeighingUi>) =>
-      attentionOf({ ...RESTING, pointing: "pointer", ...ui }, s)?.on;
-    const lock = { kind: "action", rogue: "spider", action: "pickLock" } as const;
-    const [target] = targetsOf(s, lock);
-    if (!target) throw new Error("No lock to pick");
-    const taken: Taken = { source: lock, targets: [target], how: "drag", over: target.key };
-    expect(on({ taken })).toEqual({
-      target: { kind: "location", cell: "B1" },
-      how: "drag",
-      option: "pickLock:B1",
-    });
-  });
-
-  it("is an answer's button too, which is nothing on the table", () => {
-    const s = scene("choice-odds");
-    const on = attentionOf(
-      { ...RESTING, pointing: "pointer", shownRogue: "zara", over: "choice:will" },
-      s,
-    )?.on;
-    expect(on).toEqual({ target: { kind: "answer" }, how: "point", option: "choice:will" });
   });
 });

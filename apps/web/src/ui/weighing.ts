@@ -1,9 +1,8 @@
 /**
  * What the player is weighing: the option a click, or a confirm, would choose
  * where their pointer or cursor is now. The "now" box shows what it would
- * roll before they commit (`view/proposal.ts`). The other players see only what
- * they are on, marked where it is (`net/attention.ts`). Pointing commits to
- * nothing.
+ * roll before they commit (`view/proposal.ts`). It is theirs alone: the other
+ * players see none of it. Pointing commits to nothing.
  */
 import type { GameState, Option, RogueId, Uid } from "@rogues/engine";
 import { roomPointedAt, viewedRogue } from "../game/describe.ts";

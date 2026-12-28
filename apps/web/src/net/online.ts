@@ -458,16 +458,21 @@ function receive(message: ServerMessage): void {
   }
 }
 
-/** What this player last told the room they're on. */
+/** What this player last told the room they're holding something over. */
 let sentAttention: ReturnType<typeof attentionOf> = null;
 
-/** Tells the others in the room what this player is on now, if it changed: never on a timer, only on a change, and never to an empty room. */
+/** Tells the others in the room what this player is holding something over now, if it changed: never on a timer, only on a change, and never to an empty room. */
 function sendAttention(): void {
   const { connection, players } = useOnline.getState();
   if (!log || socket?.readyState !== WebSocket.OPEN || connection !== "online") return;
   if (players.length < 2) return;
   const now = attentionOf(useUi.getState(), useGame.getState());
   if (sameAttention(now, sentAttention)) return;
+  // Holding nothing over anything, as before: there is nothing to tell.
+  if (!now?.on && !sentAttention?.on) {
+    sentAttention = now;
+    return;
+  }
   // Moving to another rogue, or to none: the one before is on nothing now.
   if (sentAttention && sentAttention.rogue !== now?.rogue && sentAttention.on)
     send({ type: "attention", rogue: sentAttention.rogue, on: null });
@@ -476,22 +481,7 @@ function sendAttention(): void {
 }
 
 useUi.subscribe((s, before) => {
-  if (
-    s.hover !== before.hover ||
-    s.over !== before.over ||
-    s.pointing !== before.pointing ||
-    s.menuIndex !== before.menuIndex ||
-    s.taken !== before.taken ||
-    s.cursor !== before.cursor ||
-    s.cursorVisible !== before.cursorVisible ||
-    s.shownRogue !== before.shownRogue
-  )
-    sendAttention();
-});
-
-// The same thing pointed at can mean another option once the game has moved on.
-useGame.subscribe((s, before) => {
-  if (s.state !== before.state || s.rest !== before.rest) sendAttention();
+  if (s.taken !== before.taken || s.shownRogue !== before.shownRogue) sendAttention();
 });
 
 function connect(): void {

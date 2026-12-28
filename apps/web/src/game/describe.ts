@@ -14,7 +14,6 @@ import {
   type TestTerm,
   type Uid,
 } from "@rogues/engine";
-import type { Attention } from "@rogues/server/protocol";
 
 export function cardDef(state: GameState, uid: Uid): CardDef {
   const card = state.cards[uid];
@@ -163,8 +162,17 @@ export function viewedRogue(state: GameState, { held, picked, last }: Viewer): R
   );
 }
 
+/** What a pointer or a cursor can be on: a card (in hand or in play), a room, an enemy in a room, the rogue's ability, one of their piles, or an answer that is nothing on the table (a button of the "now" box). */
+export type Pointed =
+  | { kind: "card"; card: Uid }
+  | { kind: "location"; cell: CellId }
+  | { kind: "enemy"; enemy: Uid }
+  | { kind: "ability" }
+  | { kind: "pile"; pile: "deck" | "discard" }
+  | { kind: "answer" };
+
 /** The room something pointed at is in, or is itself; null for what is in none. An enemy is found where it stands now. */
-export function roomPointedAt(state: GameState, target: Attention["target"]): CellId | null {
+export function roomPointedAt(state: GameState, target: Pointed): CellId | null {
   if (target.kind === "location") return target.cell;
   if (target.kind !== "enemy") return null;
   return state.enemies.find((e) => e.uid === target.enemy)?.location ?? null;

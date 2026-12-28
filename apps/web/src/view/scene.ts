@@ -52,7 +52,7 @@ export interface Scene extends OnScreen {
   /** The option this player is weighing: what a click would choose where they point (`ui/weighing.ts`). */
   weighing?: Option | null;
   /**
-   * What the other players are on, by rogue (`net/attention.ts`): only while
+   * What the other players are holding something over, by rogue (`net/attention.ts`): only while
    * the screen has caught up with the game, since it is about the game as it
    * stands. None when it isn't known.
    */

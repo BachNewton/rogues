@@ -432,11 +432,13 @@ zoom.
   than seven share a room, identical enemies (same card, same damage, same marks) share one
   token with a count at its bottom-right corner; past that, the pieces spread
   evenly across the room and touch. No piece ever leaves the room.
-- **Another player's attention** is a ring round the room they're on, in their
-  rogue's colour, with that rogue's token standing on it, above the room. It
-  never gets in the way: it covers no room, lets the pointer through and has no
-  card. Who plays the rogue is on the rogue's own card. The same holds wherever
-  a partner looks, and none of it catches the pointer or opens a card.
+- **What a partner holds over a room** is a ring round it, in their rogue's
+  colour, with that rogue's token standing on it, above the room: a card, a
+  basic action or their piece that they have picked up and brought over the
+  room or an enemy in it. It never gets in the way: it covers no room, lets the
+  pointer through and has no card. Who plays the rogue is on the rogue's own
+  card. Where a partner's pointer merely is shows nothing, and is never sent to
+  the others.
 - **An attached card** (Grasping Shadows) is a danger to anyone in the room: a
   haze in its colour creeps in from the room's edges and its icon sits in a
   column under the padlock, one per copy. Hovering an icon shows its card; its
@@ -636,8 +638,9 @@ game has changed, and a short linger (`NowPanel.tsx`) carries it across the gap
 from one card to the next. The thing's details card opens beside it as ever,
 clear of the box, and says nothing of odds.
 
-**What a partner weighs is theirs.** The box never shows it: only the room or the
-card they are on is marked, where it is (`net/attention.ts`).
+**What a partner weighs is theirs.** Neither the box nor the map shows it, and
+it never leaves their screen. Only a room or an enemy they hold something over
+is marked, where it is (`net/attention.ts`).
 
 **The box's own buttons say only the answer**: Will and Might, Roll, Pass.
 Pointing at one, or moving to it with the keyboard, shows its roll in the row
@@ -2049,6 +2052,12 @@ support: wanted later, not a priority now.
   One per player, moved by placing another, and kept until its owner moves or
   clears it, so the board never fills with them. Showing a card from one's own
   hand this way is a question for the designer, since hands are hidden.
+
+- **A warning before leaving a guarded room.** A rogue who isn't hidden is
+  attacked by each enemy in the room they leave, and nothing on screen says so
+  before they go. Picking up the rogue's piece could show it where the eye
+  already is: on the enemies that would strike, as the forecast of an attack
+  does in the threat phase.
 
 - **Diegetic controls.** Pass, End turn, Hold and Roll are buttons. Each could become
   an object in the game's world instead:

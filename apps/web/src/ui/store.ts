@@ -1,7 +1,8 @@
 /** UI-only state: the camera at rest, menus, cursor, panels and the input device in use. Never part of the game. */
 import type { CellId, RogueId, Uid } from "@rogues/engine";
-import type { Attention, RoomSummary } from "@rogues/server/protocol";
+import type { RoomSummary } from "@rogues/server/protocol";
 import { create } from "zustand";
+import type { Pointed } from "../game/describe.ts";
 import type { BuildComparison } from "../report/format.ts";
 import type { Bounds, Camera } from "../view/geometry.ts";
 import type { Taken } from "./acting.ts";
@@ -115,9 +116,9 @@ export interface UiStore {
   /**
    * What the pointer rests on: a card, a room, an enemy, the rogue's ability
    * or a pile. The "now" box shows what clicking it would roll
-   * (`ui/weighing.ts`), and the other players see it too (`net/attention.ts`).
+   * (`ui/weighing.ts`). It never leaves this screen.
    */
-  hover: Attention["target"] | null;
+  hover: Pointed | null;
   /**
    * The option the pointer is on, where it is on the option itself: a room's
    * own action, an answer's button, End turn. Its id; null for none.
@@ -176,8 +177,8 @@ export interface UiStore {
   setTaken(taken: Taken | null, by?: "pointer" | "cursor"): void;
   setEnding(ending: boolean): void;
   /** The pointer came onto something (`hover`), or left it: leaving clears it only if it's still what's hovered. */
-  setHover(hover: Attention["target"] | null): void;
-  leaveHover(hover: Attention["target"]): void;
+  setHover(hover: Pointed | null): void;
+  leaveHover(hover: Pointed): void;
   /** The pointer came onto an option itself, or left it (null). */
   setOver(option: string | null): void;
   toggleDetailMode(): void;

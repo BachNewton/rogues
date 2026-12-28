@@ -683,7 +683,7 @@ const WATCHING: NonNullable<Example["online"]> = {
   players: [{ name: "Alex", seats: ["spider"] }],
 };
 
-/** The partner who plays Spider is on this. */
+/** The partner who plays Spider is holding something over this. */
 const spiderOn = (on: Attention): Scene["attention"] => ({ spider: { player: "a", on } });
 
 const ROOM: Example[] = [
@@ -1148,7 +1148,8 @@ const ROOM: Example[] = [
   },
   {
     name: "two-watchers",
-    about: "Two partners on one room: Spider's player, whose turn it is, and Zara's",
+    about:
+      "Two partners holding something over one room: Spider's player, whose turn it is, and Zara's",
     setup: quiet({ rogues: ["spider", "lydia", "zara"] }),
     steps: [],
     cell: "B1",
@@ -1160,8 +1161,8 @@ const ROOM: Example[] = [
       ],
     },
     attention: {
-      ...spiderOn({ target: { kind: "location", cell: "B1" }, how: "drag" }),
-      zara: { player: "b", on: { target: { kind: "location", cell: "B1" }, how: "point" } },
+      ...spiderOn({ kind: "location", cell: "B1" }),
+      zara: { player: "b", on: { kind: "location", cell: "B1" } },
     },
   },
   {

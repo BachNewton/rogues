@@ -152,27 +152,13 @@ export interface RoomSummary {
 }
 
 /**
- * What a player is on, for the rogue on their screen: what their pointer or
- * cursor rests on, a menu they have open, or where they're dragging a card. It
- * lets the others follow what they're weighing before they commit. It is sent
- * only when it changes, relayed to everyone else in the room, and never
- * stored, ordered or replayed: it is no part of the game.
+ * What a player is holding something over, for the rogue on their screen: the
+ * room, or the enemy in one, under a card, a basic action or their piece that
+ * they have picked up. Where their pointer or cursor merely is never leaves
+ * their own screen. It is sent only when it changes, relayed to everyone else
+ * in the room, and never stored, ordered or replayed: it is no part of the game.
  */
-export interface Attention {
-  /** The thing: a card (in hand or in play), a room, an enemy in a room, their own ability, or one of their piles, an answer's button. */
-  target:
-    | { kind: "card"; card: Uid }
-    | { kind: "location"; cell: CellId }
-    | { kind: "enemy"; enemy: Uid }
-    | { kind: "ability" }
-    | { kind: "pile"; pile: "deck" | "discard" }
-    /** An answer that is nothing on the table: a button of the "now" box. */
-    | { kind: "answer" };
-  /** Pointing at it (hover, focus, the cursor), or having picked it up. */
-  how: "point" | "drag";
-  /** The id of the option they'd choose by clicking there, of the prompt that waits; absent for none. */
-  option?: string;
-}
+export type Attention = { kind: "location"; cell: CellId } | { kind: "enemy"; enemy: Uid };
 
 /** The answer to POST /api/rooms, which makes a room for a new campaign. */
 export interface HostResponse {

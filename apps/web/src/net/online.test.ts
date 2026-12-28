@@ -12,7 +12,7 @@ import { STAMP } from "../build.ts";
 import { findExample, runExample } from "../dev/examples.ts";
 import { useGame } from "../game/store.ts";
 import { dispatch } from "../input/intents.ts";
-import { commit, targetsOf } from "../ui/acting.ts";
+import { commit, type Taken, type Target, targetsOf } from "../ui/acting.ts";
 import { pressRogue, tableOf, takeRogue } from "../ui/lobby.ts";
 import { leaveGame, newCampaign, openCampaign } from "../ui/rooms.ts";
 import { useUi } from "../ui/store.ts";
@@ -409,23 +409,53 @@ describe("what a player is on", () => {
       .sent.map((data) => JSON.parse(data) as ClientMessage)
       .filter((message) => message.type === "attention");
 
+  /** Pick lock, picked up and held over a room. */
+  const heldOver = (cell: string): Taken => {
+    const place = { at: "cell", cell } as const;
+    const target = { key: cell, place, option: { id: `pickLock:${cell}` }, answer: null };
+    return {
+      source: { kind: "action", rogue: "spider", action: "pickLock" },
+      targets: [target as Target],
+      how: "drag",
+      over: cell,
+    };
+  };
+
   it("is sent only while someone else is in the room, who is told it as they arrive", () => {
     inRoom();
     holdSeats(["spider"]);
     hears({ type: "presence", players: [me], you: "me" });
-    useUi.setState({ shownRogue: "spider" });
-    useUi.getState().setHover({ kind: "location", cell: "B1" });
+    useUi.setState({ shownRogue: "spider", taken: heldOver("B1") });
     expect(attention()).toEqual([]);
 
     const sarah: Player = { ...me, id: "sarah", name: "Sarah", seats: ["lydia"] };
     hears({ type: "presence", players: [me, sarah], you: "me" });
-    const on = { target: { kind: "location", cell: "B1" }, how: "point" };
+    const on = { kind: "location", cell: "B1" };
     expect(attention()).toEqual([{ type: "attention", rogue: "spider", on }]);
 
     // Alone again: nothing more is sent.
     hears({ type: "presence", players: [me], you: "me" });
-    useUi.getState().setHover({ kind: "location", cell: "B2" });
+    useUi.setState({ taken: heldOver("B2") });
     expect(attention()).toHaveLength(1);
+  });
+
+  it("says nothing of where the pointer or the cursor is", () => {
+    useUi.setState({ taken: null });
+    inRoom();
+    holdSeats(["spider"]);
+    const sarah: Player = { ...me, id: "sarah", name: "Sarah", seats: ["lydia"] };
+    hears({ type: "presence", players: [me, sarah], you: "me" });
+    useUi.setState({ shownRogue: "spider" });
+    useUi.getState().setHover({ kind: "location", cell: "B1" });
+    useUi.getState().setHover({ kind: "card", card: 3 });
+    useUi.setState({
+      cursor: { zone: "map", cell: "B2" },
+      cursorVisible: true,
+      pointing: "cursor",
+    });
+    // Picked up and over nothing yet: still nothing to say.
+    useUi.setState({ taken: { ...heldOver("B1"), over: null } });
+    expect(attention()).toEqual([]);
   });
 });
 

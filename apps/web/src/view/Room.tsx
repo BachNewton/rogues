@@ -156,8 +156,9 @@ export interface RoomData {
   /** What's being resolved happens here. */
   spot: boolean;
   /**
-   * The other players on this room or an enemy in it (`net/attention.ts`),
-   * each a ring with their rogue's token: strong for a rogue the game is on.
+   * The other players holding something over this room or an enemy in it
+   * (`net/attention.ts`), each a ring with their rogue's token: strong for a
+   * rogue the game is on.
    */
   watchers: { who: RogueBadge; strong: boolean }[];
 }
@@ -327,7 +328,7 @@ function watchersOf({ state, attention }: Scene, cell: CellId): RoomData["watche
   if (!attention) return [];
   const on = roguesToMove(state);
   return state.rogues.flatMap((r) => {
-    const target = attention[r.id]?.on.target;
+    const target = attention[r.id]?.on;
     if (!target || roomPointedAt(state, target) !== cell) return [];
     return [{ who: rogueBadge(r), strong: on.includes(r.id) }];
   });
@@ -388,7 +389,7 @@ function label(room: RoomData): string {
     ...room.attachments.map((a) => `${a.count > 1 ? `${a.count} × ${a.name}` : a.name}: ${a.text}`),
     ...room.notes.map((n) => `${n.name}: ${n.text}`),
     ...room.pieces.map(pieceName),
-    ...room.watchers.map((w) => `${w.who.name} is looking here`),
+    ...room.watchers.map((w) => `${w.who.name} is aiming here`),
   ].join(", ");
 }
 

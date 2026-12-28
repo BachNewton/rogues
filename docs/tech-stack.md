@@ -90,7 +90,7 @@ How the digital prototype is built. The rules it implements are in
     each press of a leader's that moves everyone on. A new round writes the
     campaign's row, beside the list's entry. An undo or a back-out is a row for
     each command it drops and one for the campaign's.
-  - *Attention* (what each player is pointing at, passed on to the others) is
+  - *Attention* (the room or enemy a player holds something over, passed on to the others) is
     1/20 of a request each time it changes, and stores nothing. A player alone
     in a room sends none.
   - *Rows read* are two each time a room wakes, one or two for each change to

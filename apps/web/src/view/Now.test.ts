@@ -642,14 +642,7 @@ describe("something being weighed", () => {
 
   it("is only its own player's: a partner's screen is as it was", () => {
     const attention = {
-      spider: {
-        player: "a",
-        on: {
-          target: { kind: "location" as const, cell: "B1" as const },
-          how: "drag" as const,
-          option: "pickLock:B1",
-        },
-      },
+      spider: { player: "a", on: { kind: "location" as const, cell: "B1" as const } },
     };
     expect(shown("turn", { ...AS_LYDIA, attention })).toBeNull();
   });

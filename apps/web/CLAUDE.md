@@ -104,6 +104,11 @@ How it works is in "Online play" in
   build's engine fingerprint (`STAMP` in `build.ts`), and a client with another
   one shows it as outdated. The campaign outlives it: the scenario starts over
   from the lobby.
+- **A player's pointer is their own.** The others are told what a player has
+  done and what the game asks of them, never what they are thinking about:
+  where their pointer or cursor is, the card they are reading, the option they
+  weigh. The one thing shared before they commit is the room or enemy that
+  something they have picked up is held over (`net/attention.ts`).
 - **Good faith about hidden information.** Players only look at what the UI
   shows: they don't open the console or read network traffic. Clients may hold
   the whole game; the UI must show each player only what they should see.
