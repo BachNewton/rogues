@@ -113,9 +113,6 @@ const unseen = () =>
 /** The clock goes on, and what waits for an animation to end hears of it. */
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-/** Rendering dozens of a game's changes takes seconds on a busy machine: past the default limit, a timeout here leaves the page as it was and fails every test after it. */
-const WHOLE_GAME_MS = 30_000;
-
 describe("the motion layer, over a game played through its rounds", () => {
   /** Plays on, a different kind of thing each time, showing every step; `shown` after each change on screen. */
   async function playOn(changes: number, shown: () => Promise<void>): Promise<void> {
@@ -136,46 +133,38 @@ describe("the motion layer, over a game played through its rounds", () => {
     }
   }
 
-  it(
-    "leaves nothing hidden and no copy behind when it is cut short",
-    async () => {
-      const moved = new Set<string>();
-      await playOn(60, async () => {
-        for (const beat of useGame.getState().transition?.plan.beats ?? [])
-          for (const m of beat.motions) moved.add(m.kind);
-        await wait(200);
-        act(() => useGame.setState({ transition: null }));
-        expect(flying()).toEqual([]);
-        expect(unseen()).toEqual([]);
-      });
-      expect([...moved]).toEqual(
-        expect.arrayContaining([
-          "card",
-          "carry",
-          "turn",
-          "enter",
-          "leave",
-          "strike",
-          "tally",
-          "phase",
-        ]),
-      );
-    },
-    WHOLE_GAME_MS,
-  );
+  it("leaves nothing hidden and no copy behind when it is cut short", async () => {
+    const moved = new Set<string>();
+    await playOn(60, async () => {
+      for (const beat of useGame.getState().transition?.plan.beats ?? [])
+        for (const m of beat.motions) moved.add(m.kind);
+      await wait(200);
+      act(() => useGame.setState({ transition: null }));
+      expect(flying()).toEqual([]);
+      expect(unseen()).toEqual([]);
+    });
+    expect([...moved]).toEqual(
+      expect.arrayContaining([
+        "card",
+        "carry",
+        "turn",
+        "enter",
+        "leave",
+        "strike",
+        "tally",
+        "phase",
+      ]),
+    );
+  });
 
-  it(
-    "nor when it runs to its end",
-    async () => {
-      await playOn(40, async () => {
-        // A step that passes by itself goes on to the next, until one waits for the player.
-        await wait(30_000);
-        expect(flying()).toEqual([]);
-        expect(unseen()).toEqual([]);
-      });
-    },
-    WHOLE_GAME_MS,
-  );
+  it("nor when it runs to its end", async () => {
+    await playOn(40, async () => {
+      // A step that passes by itself goes on to the next, until one waits for the player.
+      await wait(30_000);
+      expect(flying()).toEqual([]);
+      expect(unseen()).toEqual([]);
+    });
+  });
 });
 
 describe("a room's locks, changed as it turns over", () => {

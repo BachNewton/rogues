@@ -16,7 +16,6 @@ import {
   announceName,
   endOutdated,
   finishScenario,
-  holdSeats,
   reconnect,
   setName,
   useOnline,
@@ -38,7 +37,6 @@ import { DebugPanelView } from "./DebugPanel.tsx";
 import { DetailsLayer } from "./Details.tsx";
 import { GameOverView, gameOverData } from "./GameOver.tsx";
 import { RoomNoticeView } from "./OnlineBanner.tsx";
-import { PlayersActions, PlayersView, playersData } from "./OnlineMenu.tsx";
 import { ProfileView } from "./Profile.tsx";
 import { ReportBannerView } from "./ReportBanner.tsx";
 import {
@@ -85,50 +83,6 @@ function ReportScreen({ frame }: { frame: SystemMenuFrame }) {
   );
 }
 
-function PlayersScreen({ frame }: { frame: SystemMenuFrame }) {
-  const rogues = useGame((s) => s.state.rogues);
-  const room = useOnline((s) => s.room);
-  const connection = useOnline((s) => s.connection);
-  const name = useOnline((s) => s.name);
-  const seats = useOnline((s) => s.seats);
-  const chosen = useOnline((s) => s.chosen);
-  const players = useOnline((s) => s.players);
-  const me = useOnline((s) => s.me);
-  const device = useUi((s) => s.device);
-  const [copied, setCopied] = useState(false);
-  // The room hears a new name when the field is left, or the screen is.
-  useEffect(() => announceName, []);
-  const data = playersData(rogues, { room, connection, name, seats, chosen, players, me });
-  return (
-    <SystemMenuView
-      {...frame}
-      actions={
-        data.connection === "online" ? (
-          <PlayersActions
-            players={data}
-            hint={keyHint("confirm", device)}
-            onSpectate={() => holdSeats([])}
-            onHoldAll={() => holdSeats(rogues.map((r) => r.id))}
-          />
-        ) : undefined
-      }
-    >
-      <PlayersView
-        players={data}
-        copied={copied}
-        onCopy={() => {
-          void navigator.clipboard?.writeText(location.href).then(() => setCopied(true));
-        }}
-        onName={setName}
-        onNameDone={announceName}
-        onToggle={(id) =>
-          holdSeats(seats.includes(id) ? seats.filter((s) => s !== id) : [...seats, id])
-        }
-      />
-    </SystemMenuView>
-  );
-}
-
 /** The player's settings, in the game menu and on the title screen. */
 function Settings() {
   const index = useUi((s) => s.systemIndex);
@@ -141,7 +95,8 @@ export function SystemMenu() {
   const device = useUi((s) => s.device);
   const index = useUi((s) => s.systemIndex);
   const cursorVisible = useUi((s) => s.cursorVisible);
-  if (!view) return null;
+  // Players and seats is a screen of its own (`LobbyScreen.tsx`).
+  if (!view || view === "players") return null;
   const focused = cursorVisible ? index : null;
   const setIndex = (i: number) => useUi.getState().setSystemIndex(i);
   const frame: SystemMenuFrame = {
@@ -165,8 +120,6 @@ export function SystemMenu() {
     >
       {view === "report" ? (
         <ReportScreen frame={frame} />
-      ) : view === "players" ? (
-        <PlayersScreen frame={frame} />
       ) : (
         <SystemMenuView {...frame}>
           {view === "settings" ? (

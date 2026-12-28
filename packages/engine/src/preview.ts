@@ -84,8 +84,10 @@ export interface TestTerm {
 /** Where a test in progress stands, as the rules count it. */
 export interface TestStatus {
   target: number;
-  /** Everything added to the dice, in order: stats, then boosts, then the round's bonuses. */
+  /** Everything added to the dice, in the order it is told: stats, boosts, the round's bonuses, then what was added after the roll. */
   terms: TestTerm[];
+  /** The running total: after the dice (0 before the roll), then after each of the terms. The last is `total`. */
+  totals: number[];
   /** The sum of the terms. */
   modifier: number;
   /** Dice plus modifier; the modifier alone before the roll. */
@@ -105,6 +107,7 @@ export function testStatus(state: GameState, test: SkillTest): TestStatus {
   return {
     target: test.target,
     terms,
+    totals: runningTotals(test.dice, terms),
     modifier,
     total: testTotal(state, rogue, test),
     chance: result ? (result.success ? 1 : 0) : successChance(modifier, test.target),
@@ -112,7 +115,14 @@ export function testStatus(state: GameState, test: SkillTest): TestStatus {
   };
 }
 
-/** Everything a test adds to its dice, in order: stats, then boosts, then the round's bonuses. */
+/** The total after the dice, then after each term. */
+function runningTotals(dice: SkillTest["dice"], terms: readonly TestTerm[]): number[] {
+  const totals = [dice ? dice[0] + dice[1] : 0];
+  for (const { value } of terms) totals.push((totals.at(-1) ?? 0) + value);
+  return totals;
+}
+
+/** Everything a test adds to its dice, in the order it is told (`TestStatus.terms`). */
 function termsOf(
   state: GameState,
   test: SkillTest,
@@ -148,7 +158,7 @@ function termsOf(
   for (const { card, amount } of roundBonuses) {
     terms.push({ kind: "round", label: cardName(state, card), value: amount, card });
   }
-  return terms;
+  return [...terms.filter((t) => !t.afterRoll), ...terms.filter((t) => t.afterRoll)];
 }
 
 /** How many of a test's boosts it had when its dice landed; all of them before that. */
@@ -170,6 +180,15 @@ export function resolvedTestTerms(
   result: TestResult,
 ): TestTerm[] {
   return termsOf(state, test, result.roundBonuses);
+}
+
+/** A resolved test's running total, as `TestStatus.totals`: after the dice, then after each of its `resolvedTestTerms`. */
+export function resolvedTestTotals(
+  state: GameState,
+  test: SkillTest,
+  result: TestResult,
+): number[] {
+  return runningTotals(result.dice, resolvedTestTerms(state, test, result));
 }
 
 const STAT_NAMES: Record<Stat, string> = {

@@ -115,7 +115,7 @@ function lobby(its: Partial<LobbyData>): LobbyData {
     tales: [],
     rogues: allRogueDefs().map((r) => r.id),
     areas,
-    full: taken >= 4,
+    closed: taken >= 4,
     ready: taken > 0,
     note: null,
     lifted: null,

@@ -30,9 +30,9 @@ export function gameOverData(state: GameState): GameOverData | null {
 }
 
 /**
- * The scenario is over: what came of it, and the one way on. The first player
- * to press it takes everyone back to the campaign's lobby together, where the
- * storybook is open at what they did.
+ * The scenario is over: what came of it, and the one way on. It takes only the
+ * player who presses it to the campaign's lobby, where the storybook has what
+ * they did; everyone else reads on until they press it too.
  */
 export function GameOverView({ over, onLobby }: { over: GameOverData; onLobby?: () => void }) {
   return (

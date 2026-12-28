@@ -164,14 +164,13 @@ export function CreditsView() {
   );
 }
 
-export type SystemScreen = Exclude<SystemView, null>;
+export type SystemScreen = Exclude<SystemView, "players" | null>;
 
 const TITLES: Record<SystemScreen, string> = {
   menu: "Menu",
   settings: "Settings",
   report: "Report a bug or give feedback",
   credits: "Credits",
-  players: "Players and seats",
 };
 
 /** What every screen of the menu shares: which it is, and its header's controls. */

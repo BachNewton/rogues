@@ -34,8 +34,6 @@ import type { Scene } from "./scene.ts";
 export const LOW_HEALTH = 2;
 /** Barlo's card: what his mark on a rogue who brings him along shows. */
 const BARLO = "barlo";
-/** Players' names show beside the rogue's while they fit in this many characters; past it, a count. */
-const NAMES_FIT = 10;
 
 export interface PartyMember extends RogueBadge {
   status: RogueState["status"];
@@ -355,7 +353,6 @@ export function FrameView({
 }) {
   const label = describe(m);
   const out = m.status !== "active";
-  const names = m.players.join(", ");
   const seat = out || !crowded(m);
   return (
     <button
@@ -380,8 +377,12 @@ export function FrameView({
         {seat && m.you && <span className="r-frame-you">You</span>}
         {seat &&
           m.players.length > 0 &&
-          (m.players.length === 1 && names.length <= NAMES_FIT ? (
-            <span className="r-frame-player">{names}</span>
+          (m.players.length === 1 ? (
+            // The name wraps out of sight, whole, when the row has no room for it.
+            <span className="r-frame-player">
+              <Glyph name="player" />
+              <span>{m.players[0]}</span>
+            </span>
           ) : (
             <span className="r-frame-players">
               <Glyph name="player" />

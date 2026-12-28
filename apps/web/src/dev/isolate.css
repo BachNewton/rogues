@@ -133,13 +133,14 @@
 .r-isolate-subject > .r-sidepanel {
   height: 696px;
 }
-/* The title screen and the lobby are the whole window, as in the game. */
-.r-isolate-frame:is([data-component="Title"], [data-component="Lobby"]) {
+/* The title screen, the lobby and Players and seats are the whole window, as in the game. */
+.r-isolate-frame:is([data-component="Title"], [data-component="Lobby"], [data-component="Seats"]) {
   position: absolute;
   inset: 0;
   padding: 0;
 }
-.r-isolate-frame:is([data-component="Title"], [data-component="Lobby"]) > .r-isolate-subject {
+.r-isolate-frame:is([data-component="Title"], [data-component="Lobby"], [data-component="Seats"])
+  > .r-isolate-subject {
   position: static;
 }
 /* The studio's lockup, large. */

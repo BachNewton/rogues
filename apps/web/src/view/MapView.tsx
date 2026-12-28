@@ -190,6 +190,8 @@ export function MapView() {
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
+    // The mouse's other buttons are the browser's: its menu can take the release, which would leave the map being dragged.
+    if (e.button !== 0) return;
     useUi.getState().setDevice(e.pointerType === "touch" ? "touch" : "mouse");
     const d = drag.current;
     d.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -231,7 +233,7 @@ export function MapView() {
 
   const onPointerUp = (e: React.PointerEvent) => {
     const d = drag.current;
-    d.pointers.delete(e.pointerId);
+    if (!d.pointers.delete(e.pointerId)) return;
     if (d.pointers.size < 2) d.pinch = null;
     if (d.pointers.size > 0) return;
     releaseCamera();

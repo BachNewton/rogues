@@ -1,6 +1,6 @@
 /**
- * What an option would do to a roll, in few words. Its odds, for a button of
- * the "now" box and for screen readers: its chance, the chance it changes from
+ * What an option would do to a roll, in few words. Its odds, for the "now" box
+ * and for screen readers: its chance, the chance it changes from
  * and to, or, once the dice are down, how the roll would come out. Every
  * number is the engine's (`optionPreviews`); this only words them.
  */
@@ -8,9 +8,7 @@ import type { Option, OptionPreview, SuccessGains, TestStatus } from "@rogues/en
 import { counted, percent } from "./describe.ts";
 
 export interface Odds {
-  /** A chance ("72%", "58–83%", "72% → 97%"), or how a roll already made would come out: it makes it, or it doesn't. */
-  tone: "chance" | "success" | "failure";
-  /** The figure, and what else it adds to a success: "72% → 83%, +1 lock". For an option that changes nothing, that it doesn't: "Still 97%". */
+  /** The chance ("72%", "58–83%", "72% → 97%"), or how a roll already made would come out ("Succeeds"), and what else it adds to a success: "72% → 83%, +1 lock". For an option that changes nothing, that it doesn't: "Still 97%". */
   text: string;
   /** For a roll that still fails, but for less: the damage it deals now and then, "2 → 1". */
   damage: string | null;
@@ -51,7 +49,6 @@ function chanceOdds(tests: TestPreview[]): Odds | null {
   );
   const gains = tests.map((t) => extras(t.gains)).find(Boolean);
   return {
-    tone: "chance",
     text:
       now === null
         ? then
@@ -73,7 +70,6 @@ function outcomeOdds({ now, chosen }: Extract<OptionPreview, { kind: "outcome" }
   const total = `${result.total} against ${target}`;
   if (result.success) {
     return {
-      tone: "success",
       text: "Succeeds",
       damage: null,
       label: `Would succeed: ${total}`,
@@ -81,7 +77,6 @@ function outcomeOdds({ now, chosen }: Extract<OptionPreview, { kind: "outcome" }
   }
   const less = chosen.damage !== now.damage;
   return {
-    tone: "failure",
     text: less ? "Fails" : "Still fails",
     damage: less ? `${now.damage} → ${chosen.damage}` : null,
     label: `Would still fail: ${total}${less ? `, for ${chosen.damage} damage, not ${now.damage}` : ""}`,

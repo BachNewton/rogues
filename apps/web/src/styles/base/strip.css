@@ -171,13 +171,28 @@
   font-weight: 700;
   line-height: 16px;
 }
-/* A friend's name gives way first when its row is crowded: it is on the rogue's card. */
+/*
+ * A friend's icon and name. The name gives way first when its row is crowded:
+ * with no room for all of it, it wraps to a second line that is out of sight,
+ * and the icon stands for it, as it does for several. It is on the rogue's card.
+ */
 .r-frame-player {
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: 0 1000 auto;
+  min-width: 1em;
+  height: 20px;
   overflow: hidden;
-  text-overflow: ellipsis;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 2px;
   font-size: 11.5px;
+  line-height: 20px;
+  color: var(--r-muted);
+}
+.r-frame-player > * {
+  flex: none;
+}
+.r-frame-player > .r-glyph {
+  height: 20px;
 }
 .r-frame-head > :not(.r-frame-player, .r-frame-marks) {
   flex: none;
@@ -190,6 +205,7 @@
   color: var(--r-muted);
 }
 /* A seat nobody holds: no one can act for that rogue, so it reads as a warning. */
+/* Nobody holds the rogue: in their frame, and beside their name in the "now" box. */
 .r-frame-open {
   padding: 0 5px;
   border-radius: 4px;
@@ -416,8 +432,6 @@
   font-size: 13px;
 }
 .r-phase > .r-step-note {
-  overflow: hidden;
-  text-overflow: ellipsis;
   font-size: 11.5px;
 }
 /* An arrow's head at each phase's end: the round goes this way. */

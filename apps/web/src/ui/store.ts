@@ -149,7 +149,7 @@ export interface UiStore {
    * they are before they start or join anything.
    */
   profile: { next: TitleItemId | null } | null;
-  /** In the lobby, the rogue the player has picked up with a click, and not yet put down. */
+  /** In the lobby or on Players and seats, the rogue the player has picked up with a click, and not yet put down. */
   lifted: RogueId | null;
   /** A line shown in the game menu, such as why a report didn't load. */
   systemNotice: string | null;

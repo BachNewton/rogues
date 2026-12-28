@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { showGame, useGame } from "../game/store.ts";
 import { finishScenario, useOnline } from "../net/online.ts";
+import { pressRogue } from "../ui/lobby.ts";
 import { SETTINGS, type Setting } from "../ui/settings.ts";
 import { titleItems, useUi } from "../ui/store.ts";
 import { REPORT_INDEX, systemItems } from "../ui/systemMenu.ts";
@@ -51,7 +52,11 @@ describe("a result resting on the turn", () => {
   it("holds nothing up: an action can be picked up at once", () => {
     expect(useGame.getState().rest).not.toBeNull();
     dispatch({ type: "act", action: "pickLock" });
-    expect(useUi.getState().taken?.source).toEqual({ kind: "action", action: "pickLock" });
+    expect(useUi.getState().taken?.source).toEqual({
+      kind: "action",
+      rogue: "spider",
+      action: "pickLock",
+    });
     expect(useGame.getState().rest).not.toBeNull();
   });
 
@@ -277,7 +282,7 @@ describe("acting with the keyboard", () => {
     expect(taken()).toBeNull();
     dispatch({ type: "act", action: "pickLock" });
     dispatch({ type: "act", action: "sneak" });
-    expect(taken()?.source).toEqual({ kind: "action", action: "sneak" });
+    expect(taken()?.source).toEqual({ kind: "action", rogue: "spider", action: "sneak" });
     dispatch({ type: "hand", delta: 1 });
     expect(taken()).toBeNull();
   });
@@ -565,7 +570,7 @@ describe("the end of the scenario", () => {
   });
 });
 
-describe("choosing seats", () => {
+describe("players and seats", () => {
   const room = {
     room: "K7QM",
     connection: "online",
@@ -593,25 +598,32 @@ describe("choosing seats", () => {
     useUi.setState({ system: null });
   });
 
-  it("confirm holds every rogue of a game nobody has taken one in, and stays on the seats", () => {
-    at({ players: [other([])] });
+  const now = () => [useUi.getState().system, useOnline.getState().seats];
+
+  it("confirm goes to the game, holding what the player holds", () => {
+    at({ seats: ["lydia"], chosen: true });
     // Start, still held down, isn't an answer.
     dispatch({ type: "confirm", held: true });
-    expect(useOnline.getState().chosen).toBe(false);
+    expect(now()).toEqual(["players", ["lydia"]]);
     dispatch({ type: "confirm" });
-    expect(useOnline.getState()).toMatchObject({ seats: ["spider", "lydia"], chosen: true });
-    expect(useUi.getState().system).toBe("players");
+    expect(now()).toEqual([null, ["lydia"]]);
   });
 
-  it("confirm takes nothing once someone holds a rogue, this player has chosen, or the room isn't reached", () => {
-    for (const online of [
-      { players: [other(["lydia"])] },
-      { chosen: true },
-      { connection: "connecting" },
-    ] as const) {
-      at({ ...online, players: [...("players" in online ? online.players : [])] });
-      dispatch({ type: "confirm" });
-      expect(useOnline.getState().seats).toEqual([]);
+  it("going with no rogue takes none, and is choosing to watch", () => {
+    at({ players: [other([])] });
+    dispatch({ type: "confirm" });
+    expect(now()).toEqual([null, []]);
+    expect(useOnline.getState().chosen).toBe(true);
+  });
+
+  it("back and Esc put down the rogue picked up before they go to the game", () => {
+    for (const type of ["back", "systemMenu"] as const) {
+      at({ players: [other([])] });
+      pressRogue("lydia");
+      dispatch({ type });
+      expect([...now(), useUi.getState().lifted]).toEqual(["players", [], null]);
+      dispatch({ type });
+      expect(now()).toEqual([null, []]);
     }
   });
 });

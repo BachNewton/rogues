@@ -2,7 +2,9 @@
 import type { Uid } from "@rogues/engine";
 import { describe, expect, it } from "vitest";
 import { type ComponentName, EXAMPLES, findExample, runExample } from "../dev/examples.ts";
+import { rowData } from "../view/Band.tsx";
 import { nowData } from "../view/Now.tsx";
+import { pilesData } from "../view/Pile.tsx";
 import { spotOf } from "../view/Room.tsx";
 import type { Scene } from "../view/scene.ts";
 import {
@@ -15,6 +17,7 @@ import {
   targetsOf,
   turnDone,
 } from "./acting.ts";
+import { BASIC_ACTIONS } from "./basicActions.ts";
 
 function scene(component: ComponentName, name: string, drop = 0): Scene {
   const example = findExample(component, name);
@@ -46,13 +49,15 @@ describe("where a thing goes", () => {
 
   it("is what a basic action is done to: an enemy, a lock's room, the rogue's own room to sneak", () => {
     const guard = s.state.enemies[0]?.uid;
-    expect(places(s, { kind: "action", action: "attack" })).toEqual([
+    expect(places(s, { kind: "action", rogue: "spider", action: "attack" })).toEqual([
       { at: "enemy", enemy: guard },
     ]);
     const here = s.state.rogues[0]?.location;
-    expect(places(s, { kind: "action", action: "sneak" })).toEqual([{ at: "cell", cell: here }]);
+    expect(places(s, { kind: "action", rogue: "spider", action: "sneak" })).toEqual([
+      { at: "cell", cell: here },
+    ]);
     const locks = s.state.pending?.options.filter((o) => o.kind === "pickLock");
-    expect(places(s, { kind: "action", action: "pickLock" })).toEqual(
+    expect(places(s, { kind: "action", rogue: "spider", action: "pickLock" })).toEqual(
       locks?.map((o) => ({ at: "cell", cell: o.cell })),
     );
   });
@@ -63,7 +68,7 @@ describe("where a thing goes", () => {
     expect(places(s, { kind: "rogue", rogue: "spider" })).toEqual(
       moves?.map((o) => ({ at: "cell", cell: o.cell })),
     );
-    expect(places(s, { kind: "deck" })).toEqual([{ at: "hand" }]);
+    expect(places(s, { kind: "deck", rogue: "spider" })).toEqual([{ at: "hand" }]);
   });
 
   it("is each room or enemy a card asks which of, with that answer", () => {
@@ -73,6 +78,13 @@ describe("where a thing goes", () => {
       [{ at: "cell", cell: "C1" }, "C1"],
       [{ at: "cell", cell: "C2" }, "C2"],
     ]);
+  });
+
+  it("is nowhere for the deck and the actions of a rogue whose turn it isn't", () => {
+    expect(s.seats).toContain("lydia");
+    expect(places(s, { kind: "deck", rogue: "lydia" })).toEqual([]);
+    for (const action of BASIC_ACTIONS)
+      expect(places(s, { kind: "action", rogue: "lydia", action })).toEqual([]);
   });
 
   it("is nowhere for a partner's piece, or for a card off its rogue's turn", () => {
@@ -94,7 +106,7 @@ describe("a second click", () => {
 
   it("does nothing where there are several places", () => {
     const two = scene("Room", "choice-odds", 1);
-    const lock = picked(two, { kind: "action", action: "pickLock" });
+    const lock = picked(two, { kind: "action", rogue: "spider", action: "pickLock" });
     expect(lock.targets).toHaveLength(2);
     expect(onlyTarget(lock)).toBeNull();
   });
@@ -103,7 +115,7 @@ describe("a second click", () => {
 describe("the places a held thing can go", () => {
   it("are lit, and the one it is over more so", () => {
     const s = scene("Room", "choice-odds", 1);
-    const taken = picked(s, { kind: "action", action: "pickLock" });
+    const taken = picked(s, { kind: "action", rogue: "spider", action: "pickLock" });
     const at = (t: Taken, cell: string) => aimAt(t, (p) => p.at === "cell" && p.cell === cell);
     expect([at(taken, "C1"), at(taken, "C2"), at(taken, "B1")]).toEqual(["can", "can", null]);
     const over = { ...taken, over: taken.targets[1]?.key ?? null };
@@ -129,7 +141,15 @@ describe("what is marked while a thing is held", () => {
       expect(marked(picked(s, card(s, "hidden-cache"), how))).toEqual(["map"]);
   });
 
-  it("is never the discard pile, until the card is over it", () => {
+  it("is the discard pile for a card that can only be scrapped", () => {
+    const s = scene("Band", "scrap-over");
+    const shiv = picked(s, card(s, "shiv"));
+    expect(shiv.targets.map((t) => t.place.at)).toEqual(["discard"]);
+    expect(marked(shiv)).toEqual(["discard"]);
+    expect(onlyTarget(shiv)).toBeNull();
+  });
+
+  it("is never the discard pile for a card with another place to go, until it is over it", () => {
     const s = scene("Band", "full-turn");
     const item = picked(s, card(s, "lockpicks"), "drag");
     expect(marked(item)).toEqual(["table"]);
@@ -162,6 +182,23 @@ describe("what stops a thing", () => {
     expect(targetsOf(s, piece)).toEqual([]);
     expect(stopsOf(s, piece).length).toBeGreaterThan(0);
     expect(canTake(s, piece)).toBe(true);
+  });
+});
+
+describe("the deck and the actions in the band", () => {
+  it("are dimmed exactly while they can't be picked up", () => {
+    const seen = new Set<boolean>();
+    for (const example of Object.values(EXAMPLES).flat()) {
+      const { scene: s } = runExample({ ...example, ui: {} });
+      for (const rogue of s.state.rogues.filter((r) => r.status === "active")) {
+        const deck = canTake(s, { kind: "deck", rogue: rogue.id });
+        expect(pilesData(s, rogue).deck.draw !== null, example.name).toBe(deck);
+        for (const { action, ready } of rowData(s, rogue).actions)
+          expect(ready, example.name).toBe(canTake(s, { kind: "action", rogue: rogue.id, action }));
+        seen.add(deck);
+      }
+    }
+    expect(seen.size).toBe(2);
   });
 });
 

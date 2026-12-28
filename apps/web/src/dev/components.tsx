@@ -3,7 +3,7 @@
  * scene. Each entry renders the view alone, with no store and no callbacks.
  */
 
-import type { Player, RoomSummary } from "@rogues/server/protocol";
+import type { RoomSummary } from "@rogues/server/protocol";
 import { type ReactNode, useLayoutEffect, useState } from "react";
 import { rogueById, viewedRogue } from "../game/describe.ts";
 import { keyHint } from "../input/keys.ts";
@@ -20,12 +20,11 @@ import { GhostView, ghostData, labelOver } from "../view/Ghost.tsx";
 import { CELL_H, CELL_W } from "../view/geometry.ts";
 import { DetailsCard } from "../view/kit.tsx";
 import { LeftView } from "../view/Left.tsx";
-import { LobbyView } from "../view/Lobby.tsx";
+import { LobbyView, SeatsView } from "../view/Lobby.tsx";
 import { LogButton, LogPanelView, logData } from "../view/Log.tsx";
 import { NowView, nowData } from "../view/Now.tsx";
 import { ObjectivesButton, ObjectivesPanelView, objectivesData } from "../view/Objectives.tsx";
 import { RoomNoticeView } from "../view/OnlineBanner.tsx";
-import { PlayersActions, PlayersView, playersData } from "../view/OnlineMenu.tsx";
 import { PilesView, PileViewerView, pilesData, pileViewerData } from "../view/Pile.tsx";
 import { ProfileView } from "../view/Profile.tsx";
 import { ReportBannerView } from "../view/ReportBanner.tsx";
@@ -145,34 +144,6 @@ function gameMenu(scene: Scene, example: Example): ReactNode {
   const screen = muted ? "settings" : (example.screen as SystemScreen);
   const online = example.online;
   const frame = { screen, hint: keyHint("systemMenu", scene.ui.device) };
-  if (screen === "players") {
-    const players = playersData(scene.state.rogues, {
-      room: "K7QM",
-      connection: "online",
-      name: "Sam",
-      seats: online?.seats ?? [],
-      chosen: !online?.choosing,
-      me: "me",
-      players: (online?.players ?? []).map(
-        (p, i): Player => ({
-          id: String(i),
-          who: String(i),
-          name: p.name,
-          seats: [...p.seats],
-          chosen: true,
-          build: "",
-        }),
-      ),
-    });
-    return (
-      <SystemMenuView
-        {...frame}
-        actions={<PlayersActions players={players} hint={keyHint("confirm", scene.ui.device)} />}
-      >
-        <PlayersView players={players} copied={false} />
-      </SystemMenuView>
-    );
-  }
   if (screen === "report") {
     return (
       <SystemMenuView {...frame} actions={<ReportFormActions draft={REPORT_DRAFT} />}>
@@ -399,7 +370,7 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     },
   },
   GameMenu: {
-    about: "The game menu (Esc) and its screens: Players and seats, Settings, Credits, a report",
+    about: "The game menu (Esc) and its screens: Settings, Credits, a report",
     viewport: { width: 720, height: 640 },
     problem: (_, example) => screenProblem(example, GAME_MENU_SCREENS),
     render: gameMenu,
@@ -468,6 +439,29 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
         />
       );
     },
+  },
+  Seats: {
+    about: "Players and seats: who holds which rogue of the scenario being played",
+    viewport: { width: 1280, height: 720 },
+    problem: (_, { online }) => (online ? null : "The game has no room"),
+    render: ({ state, ui }, { online, lifted = null }) => (
+      <SeatsView
+        seats={{
+          code: "K7QM",
+          copied: false,
+          rogues: state.rogues.map((r) => r.id),
+          areas: [
+            { id: "me", you: true, name: ME.name, seats: online?.seats ?? [] },
+            ...(online?.players ?? []).map((p) => ({ ...p, id: p.name, you: false })),
+          ],
+          closed: false,
+          lifted,
+          dragged: null,
+          hint: keyHint("confirm", ui.device),
+        }}
+        profile={<ProfileView profile={{ name: ME.name, open: false, asking: false }} />}
+      />
+    ),
   },
   Debug: {
     about: "The debug panel (~)",

@@ -60,7 +60,7 @@ Options after a capture are that capture's; before the first, every capture's:
 Several captures go in one command, and come out numbered in that order:
 
 ```
-pnpm shot Now/choice-odds --caption "The choice alone: each answer shows its own chance." \
+pnpm shot Now/choice-odds --caption "The choice alone: a button for each answer." \
   game:Band/odds-boosts --drop 1 --do "carry button:Pick lock over room:B1" --caption "In the game: holding an action over a room shows its roll in the box."
 ```
 

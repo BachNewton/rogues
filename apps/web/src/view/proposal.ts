@@ -1,8 +1,8 @@
 /**
  * What the "now" box shows while the player points at something that rolls, or
  * that would change the roll that waits (`ui/weighing.ts`): the roll it would
- * be, before anyone commits to it. This is the only place outside the box's
- * own buttons where odds are shown. What a partner points at is theirs.
+ * be, before anyone commits to it. This is the only place odds are shown. What
+ * a partner points at is theirs.
  */
 import {
   getCardDef,
@@ -100,8 +100,12 @@ export function withProposal(scene: Scene, now: NowData | null): NowData | null 
   const { state, step, weighing } = scene;
   const preview = weighing && !step ? previewOf(scene, weighing) : null;
   if (!weighing || !preview) return now;
-  // A choice's answers stay where they are while one is weighed: it may be the one under the pointer.
-  const buttons = now?.showing === "choice" ? now.buttons : [];
+  // The buttons stay where they are while an answer is weighed: it may be the one under the pointer.
+  const own = now?.buttons.some(
+    ({ action: a }) =>
+      a.kind === "entry" && a.entry.kind === "option" && a.entry.option.id === weighing.id,
+  );
+  const buttons = now && (own || now.showing === "choice") ? now.buttons : [];
   const spoken = oddsOf(preview)?.label ?? null;
 
   // The roll on screen stays, with what this would make of it.

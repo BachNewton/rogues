@@ -100,17 +100,6 @@
   cursor: pointer;
   touch-action: none;
 }
-.r-setting-ends {
-  grid-column: 1 / -1;
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  color: var(--r-muted);
-}
-.r-setting-note {
-  grid-column: 1 / -1;
-  font-size: 12.5px;
-}
 .r-textarea,
 .r-input {
   font: inherit;

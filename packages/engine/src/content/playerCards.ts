@@ -1,5 +1,5 @@
 /** Player cards: the five classes, the neutral cards, and Jailbreak's rewards. */
-import type { CardContext, Explanation, PlayerCardDef } from "../defs.ts";
+import type { CardContext, Explanation, ItemAbility, PlayerCardDef } from "../defs.ts";
 import {
   addRoundTestBonus,
   canMove,
@@ -141,6 +141,7 @@ function weaponTargets(ctx: CardContext): Uid[] {
 
 /** An item that attacks an enemy as an action, spending a use. */
 function weaponAttack(
+  costText: string,
   options: (ctx: CardContext, enemy: Uid) => AttackOptions,
 ): NonNullable<PlayerCardDef["abilities"]> {
   return [
@@ -149,6 +150,7 @@ function weaponAttack(
       label: "Attack",
       timing: "action",
       spendUse: true,
+      costText,
       canUse: (ctx) => weaponTargets(ctx).length > 0,
       whyNot: (ctx) => {
         const { name, ranged } = playerDefOf(ctx.state, ctx.uid);
@@ -168,7 +170,7 @@ function weaponAttack(
 /** An item that picks a lock as an action, spending a use or exhausting. */
 function lockTool(
   options: AttemptOptions & { extraLocks?: number },
-  cost: { spendUse: true } | { exhaust: true } = { spendUse: true },
+  cost: Pick<ItemAbility, "exhaust" | "spendUse" | "costText">,
 ): NonNullable<PlayerCardDef["abilities"]> {
   return [
     {
@@ -441,8 +443,11 @@ const BRUTE: PlayerCardDef[] = [
     cardClass: "brute",
     cost: 3,
     uses: null,
-    text: "As an action, exhaust Crowbar: Pick a lock, adding your Might value to the attempt.",
-    abilities: lockTool({ extraStats: ["might"], label: "Crowbar" }, { exhaust: true }),
+    text: "Pick a lock, adding your Might value to the attempt.",
+    abilities: lockTool(
+      { extraStats: ["might"], label: "Crowbar" },
+      { exhaust: true, costText: "As an action, exhaust Crowbar: " },
+    ),
   },
   {
     category: "player",
@@ -453,8 +458,12 @@ const BRUTE: PlayerCardDef[] = [
     cardClass: "brute",
     cost: 3,
     uses: 3,
-    text: "As an action, spend a charge: Attack an enemy with +1 Might and deal +1 damage.",
-    abilities: weaponAttack(() => ({ bonus: 1, bonusDamage: 1, label: "Rusty Sword" })),
+    text: "Attack an enemy with +1 Might and deal +1 damage.",
+    abilities: weaponAttack("As an action, spend a charge: ", () => ({
+      bonus: 1,
+      bonusDamage: 1,
+      label: "Rusty Sword",
+    })),
   },
 ];
 
@@ -542,9 +551,9 @@ const BURGLAR: PlayerCardDef[] = [
     cardClass: "burglar",
     cost: 2,
     uses: 4,
-    text: "Ranged. As an action, spend a use: Attack with Dexterity instead of Might. If you are hidden and succeed, this attack does not reveal you.",
+    text: "Attack with Dexterity instead of Might. If you are hidden and succeed, this attack does not reveal you.",
     ranged: true,
-    abilities: weaponAttack(() => ({
+    abilities: weaponAttack("As an action, spend a use: ", () => ({
       stat: "dexterity",
       staysHidden: true,
       label: "Hand Crossbow",
@@ -559,13 +568,14 @@ const BURGLAR: PlayerCardDef[] = [
     cardClass: "burglar",
     cost: 3,
     uses: null,
-    text: "Exhaust Silent Boots: Sneak without spending an action. Use this only if you have moved this turn.",
+    text: "Sneak without spending an action. Use this only if you have moved this turn.",
     abilities: [
       {
         id: "sneak",
         label: "Sneak",
         timing: "free",
         exhaust: true,
+        costText: "Exhaust Silent Boots: ",
         canUse: (ctx) => ctx.rogue.movedThisTurn && sneakTarget(ctx.state, ctx.rogue) !== null,
         whyNot(ctx) {
           if (!ctx.rogue.movedThisTurn) {
@@ -591,9 +601,12 @@ const BURGLAR: PlayerCardDef[] = [
     cardClass: "burglar",
     cost: 3,
     uses: 3,
-    text: "As an action spend a charge: Attempt to pick a lock. If you succeed, remove an additional lock. Use only when Unseen.",
+    text: "Attempt to pick a lock. If you succeed, remove an additional lock. Use only when Unseen.",
     onlyUnseen: true,
-    abilities: lockTool({ extraLocks: 1, label: "Sonoscope" }),
+    abilities: lockTool(
+      { extraLocks: 1, label: "Sonoscope" },
+      { spendUse: true, costText: "As an action spend a charge: " },
+    ),
   },
 ];
 
@@ -765,13 +778,14 @@ const GRIFTER: PlayerCardDef[] = [
     cardClass: "grifter",
     cost: 3,
     uses: 3,
-    text: "As an action, spend a use: Sneak, adding your Will to the total.",
+    text: "Sneak, adding your Will to the total.",
     abilities: [
       {
         id: "sneak",
         label: "Sneak",
         timing: "action",
         spendUse: true,
+        costText: "As an action, spend a use: ",
         canUse: (ctx) => sneakTarget(ctx.state, ctx.rogue) !== null,
         whyNot: (ctx) => cantSneak(ctx.state, ctx.rogue, "Stolen Uniform", "lets"),
         *resolve(ctx) {
@@ -958,7 +972,7 @@ const MAGE: PlayerCardDef[] = [
     cardClass: "mage",
     cost: 3,
     uses: 4,
-    text: "Spend a use and exhaust: You get +2 on a test on a Spell card.",
+    text: "You get +2 on a test on a Spell card.",
     abilities: [
       {
         id: "focus",
@@ -966,6 +980,7 @@ const MAGE: PlayerCardDef[] = [
         timing: "beforeTest",
         exhaust: true,
         spendUse: true,
+        costText: "Spend a use and exhaust: ",
         waitsFor: "your test on a Spell, before the roll",
         canUse: (ctx, trigger) => isSpellTest(ctx, ownTest(ctx, trigger)),
         whyNot: (ctx, trigger) =>
@@ -997,8 +1012,8 @@ const NEUTRAL: PlayerCardDef[] = [
     cardClass: "neutral",
     cost: 1,
     uses: 4,
-    text: "As an action spend a use: Attack with +2 Might.",
-    abilities: weaponAttack(() => ({ bonus: 2, label: "Shiv" })),
+    text: "Attack with +2 Might.",
+    abilities: weaponAttack("As an action spend a use: ", () => ({ bonus: 2, label: "Shiv" })),
   },
   {
     category: "player",
@@ -1009,8 +1024,11 @@ const NEUTRAL: PlayerCardDef[] = [
     cardClass: "neutral",
     cost: 2,
     uses: 4,
-    text: "As an action spend a charge: Pick locks with +2 Dexterity.",
-    abilities: lockTool({ bonus: 2, label: "Lockpicks" }),
+    text: "Pick locks with +2 Dexterity.",
+    abilities: lockTool(
+      { bonus: 2, label: "Lockpicks" },
+      { spendUse: true, costText: "As an action spend a charge: " },
+    ),
   },
   {
     category: "player",
@@ -1021,7 +1039,7 @@ const NEUTRAL: PlayerCardDef[] = [
     cardClass: "neutral",
     cost: 1,
     uses: 3,
-    text: "Spend a use and exhaust: You get +2 to a Will test or +1 to another test.",
+    text: "You get +2 to a Will test or +1 to another test.",
     abilities: [
       {
         id: "luck",
@@ -1029,6 +1047,7 @@ const NEUTRAL: PlayerCardDef[] = [
         timing: "beforeTest",
         exhaust: true,
         spendUse: true,
+        costText: "Spend a use and exhaust: ",
         waitsFor: "your test, before the roll",
         canUse: (ctx, trigger) => ownTest(ctx, trigger) !== null,
         whyNot: (ctx, trigger) => notOwnTest(ctx, trigger, "Good Luck Charm"),
@@ -1135,6 +1154,9 @@ function firstAidTargets(ctx: CardContext): RogueState[] {
 
 // ── Jailbreak rewards (not in the starting decks) ─────────────────────────────
 
+/** What Barlo asks for each lock he picks. */
+const BARLO_GEAR = 1;
+
 const REWARDS: PlayerCardDef[] = [
   {
     category: "player",
@@ -1145,23 +1167,18 @@ const REWARDS: PlayerCardDef[] = [
     cardClass: "neutral",
     cost: 2,
     uses: null,
-    text: "Exhaust and spend 1 gear: Pick locks without spending an action. Your base Dexterity is +2 for this attempt.",
+    text: "Pick locks without spending an action. Your base Dexterity is +2 for this attempt.",
     abilities: [
       {
         id: "pick",
-        label: "Pick a lock (1 gear)",
+        label: `Pick a lock (${BARLO_GEAR} gear)`,
         timing: "free",
         exhaust: true,
-        canUse: (ctx) => ctx.rogue.gear >= 1 && lockTargets(ctx.state, ctx.rogue).length > 0,
-        whyNot: (ctx) =>
-          ctx.rogue.gear < 1
-            ? {
-                plain: "Needs 1 gear",
-                detail: `Barlo's lock pick costs 1 gear, and ${nameOf(ctx.rogue)} has ${ctx.rogue.gear}.`,
-              }
-            : noLockToPick(ctx.state, ctx.rogue, "Barlo"),
+        gear: BARLO_GEAR,
+        costText: `Exhaust and spend ${BARLO_GEAR} gear: `,
+        canUse: (ctx) => lockTargets(ctx.state, ctx.rogue).length > 0,
+        whyNot: (ctx) => noLockToPick(ctx.state, ctx.rogue, "Barlo"),
         *resolve(ctx) {
-          loseGear(ctx.state, ctx.rogue, 1);
           const cell = yield* chooseCell(
             ctx,
             lockTargets(ctx.state, ctx.rogue),
@@ -1185,8 +1202,8 @@ const REWARDS: PlayerCardDef[] = [
     cardClass: "neutral",
     cost: 1,
     uses: null,
-    text: "Action: Attack with +2 Might. Against a Shadow, this attack gets an additional +2 Might and deals +1 damage.",
-    abilities: weaponAttack((ctx, enemy) => {
+    text: "Attack with +2 Might. Against a Shadow, this attack gets an additional +2 Might and deals +1 damage.",
+    abilities: weaponAttack("Action: ", (ctx, enemy) => {
       const shadow = enemyDef(getEnemy(ctx.state, enemy)).traits.includes("Shadow");
       return { bonus: shadow ? 4 : 2, bonusDamage: shadow ? 1 : 0, label: "Varick's Silver Sword" };
     }),

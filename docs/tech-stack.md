@@ -274,7 +274,10 @@ front.
   terms added to the dice (each stat, each boost, each card's bonus for the
   round from `state.roundTestBonuses`), their sum,
   the total, the odds before the roll and the outcome after it. A term added
-  once the dice were down is marked (`afterRoll`). The client shows these numbers; it never adds them up itself.
+  once the dice were down is marked (`afterRoll`) and comes last, so the terms
+  are in the order they are told, and `totals` is the running total: after the
+  dice, then after each term. `resolvedTestTerms` and `resolvedTestTotals` say
+  the same of a test the log has resolved. The client shows these numbers; it never adds them up itself.
 - **What an option would do to a roll.** `optionPreviews(game)`
   (`optionPreview.ts`) answers, for any option of the pending prompt, what
   choosing it leads to: a test waiting for its roll, with where it stands now if
@@ -479,7 +482,11 @@ front.
 - **Cards are data plus hooks.** Each card is a record with name, class, type,
   cost, uses and display text, plus behaviour written in TypeScript against a small
   effect API (`gainGear`, `removeLocks`, `attemptPickLock`, …). Most of the numbers
-  the designer tweaks live in the data.
+  the designer tweaks live in the data. What an item's ability costs (an action,
+  a use, exhausting it, gear) is data too, and the engine charges it from there.
+  The printed words for that cost (`costText`) are kept apart from the card's
+  rules (`text`), so a UI can say the cost its own way; `cardText(def)` and
+  `locationText(def)` give the whole text as printed.
 - **Debug changes are commands too.** Forcing dice, setting the Alarm, placing a
   rogue, giving a card or spawning an enemy are recorded in the command log like
   any other command, so a debugged game still replays. Tests and the playtest debug
@@ -700,8 +707,19 @@ move from one device to another, and find it exactly as it was.
   rogues, who played, and the objectives done). While a scenario is being
   played it also keeps that game's setup and command log. `start`, from the
   lobby, begins one for everyone; `finish`, from its end, adds it to those
-  finished and has everyone back in the lobby. Two players who press at once
+  finished and puts the room back in its lobby. Two players who press at once
   are a race like any other, and the first wins.
+- **Each player goes back from the end of a scenario on their own.** The first
+  to press Back to the lobby sends `finish`. The room then stores, in one write,
+  the finished scenario, its storybook open at that page, and that it is playing
+  nothing, and tells everyone how its lobby stands. The client of whoever
+  pressed goes there. Any other whose game is over stays on the Game Over panel,
+  keeping what it hears of the lobby, and its player's own press only changes
+  their screen: the room is sent nothing, so a scenario is written down once
+  however many leave the panel (`staying` in `net/online.ts`). The room doesn't
+  know who is still reading. To it everyone is in the lobby, so a `start` goes to
+  them all and takes each into the scenario, and a page that reloads comes to
+  the lobby.
 - **Nobody hosts.** Everyone in a room can do all there is to do there, so a
   campaign needs none of its players in particular to go on.
 - **The room's code is in the address,** as its `room` parameter

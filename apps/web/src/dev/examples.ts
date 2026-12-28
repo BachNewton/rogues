@@ -57,8 +57,6 @@ export interface Example {
   online?: {
     seats: RogueId[];
     players: ScenePlayer[];
-    /** This player has yet to choose their seats. */
-    choosing?: true;
   };
   /**
    * Shows a step the rules played on their own during the last command, as the
@@ -73,6 +71,8 @@ export interface Example {
    * which of its screens or cases to show. Its component says what each is.
    */
   screen?: string;
+  /** For Players and seats: the rogue picked up with a click. */
+  lifted?: RogueId;
   /** For a details card: the key of the thing it is about (`view/detailsKey.ts`). */
   details?: (state: GameState) => string;
   /** What the other players are on, by the rogue they hold. */
@@ -663,6 +663,20 @@ const WARDED: Step[] = [
 /** Grav has made 5 gear with Transmutation, and its test waits for the end of the turn. */
 const TRANSMUTED: Step[] = [play("grav", "transmutation")];
 
+/** Zara tries to convince Barlo in his cell, and is asked with which stat. */
+const CONVINCE_BARLO: Step[] = [
+  debug({ op: "placeRogue", rogue: "zara", cell: "A1" }),
+  debug({ op: "reveal", cell: "A1" }),
+  choose("zara", "location:convince"),
+];
+
+/** A guard's attack at the end of the round kills Spider. */
+const SPIDER_KILLED: Step[] = [
+  debug({ op: "setHealth", rogue: "spider", value: 1 }),
+  debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
+  ...endRound(["spider", "lydia"]),
+];
+
 /** The room of a player who holds Lydia, and watches a partner play Spider. */
 const WATCHING: NonNullable<Example["online"]> = {
   seats: ["lydia"],
@@ -1047,7 +1061,7 @@ const ROOM: Example[] = [
     about: "Attack is picked up: the guard here is what it goes on",
     setup: quiet(),
     steps: FULL_TURN,
-    taken: takesUp({ kind: "action", action: "attack" }, "click"),
+    taken: takesUp({ kind: "action", rogue: "spider", action: "attack" }, "click"),
     cell: "B2",
   },
   {
@@ -1229,7 +1243,7 @@ const PROPOSALS: Example[] = [
     about: "Pick lock dragged over the room Spider is in: the roll it would be",
     setup: quiet(),
     steps: [],
-    taken: takesUp({ kind: "action", action: "pickLock" }, "drag", "B1"),
+    taken: takesUp({ kind: "action", rogue: "spider", action: "pickLock" }, "drag", "B1"),
   },
   {
     name: "propose-over-result",
@@ -1250,7 +1264,7 @@ const PROPOSALS: Example[] = [
     about: "Sneak held up by a click, with one place to go: the roll to become hidden",
     setup: quiet({ rogues: ["lydia", "spider"] }),
     steps: BOOTS_MOVED,
-    taken: takesUp({ kind: "action", action: "sneak" }, "click"),
+    taken: takesUp({ kind: "action", rogue: "lydia", action: "sneak" }, "click"),
   },
   {
     name: "propose-boots",
@@ -1793,6 +1807,22 @@ const NOW: Example[] = [
     online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
   },
   {
+    name: "step-no-player",
+    about: "The same once Spider's player has gone: it waits for him, and nobody holds him",
+    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    steps: [...endRound(["spider", "lydia"])],
+    step: "encounter",
+    online: { seats: ["lydia"], players: [] },
+  },
+  {
+    name: "step-death-no-player",
+    about: "Spider died, and his player has gone: the game waits for someone to take his seat",
+    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    steps: SPIDER_KILLED,
+    step: "death",
+    online: { seats: ["lydia"], players: [{ name: "Alex", seats: [] }] },
+  },
+  {
     name: "step-threshold-test",
     about: "Whisper failed Knock and the Alarm reached 10: what that set off, told after the roll",
     setup: quiet({ rogues: ["whisper", "spider"] }),
@@ -1819,11 +1849,7 @@ const NOW: Example[] = [
     name: "step-death",
     about: "A guard's attack killed Spider: told by itself, and waits for his player",
     setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
-    steps: [
-      debug({ op: "setHealth", rogue: "spider", value: 1 }),
-      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
-      ...endRound(["spider", "lydia"]),
-    ],
+    steps: SPIDER_KILLED,
     step: "death",
   },
   {
@@ -1902,6 +1928,13 @@ const NOW: Example[] = [
     setup: quiet(),
     steps: BOOSTS_LIT,
     online: WATCHING,
+  },
+  {
+    name: "test-no-player",
+    about: "Spider's roll waits, and nobody holds him",
+    setup: quiet(),
+    steps: [choose("spider", "pickLock:B1")],
+    online: { seats: ["lydia"], players: [] },
   },
   {
     name: "test-room-own",
@@ -2054,17 +2087,23 @@ const NOW: Example[] = [
   },
   {
     name: "choice-odds",
-    about: "Convince Barlo with Will or Might: each answer's odds are on its button",
+    about: "Convince Barlo with Will or Might: a button for each",
     setup: quiet({ rogues: ["zara", "spider"] }),
-    steps: [
-      debug({ op: "placeRogue", rogue: "zara", cell: "A1" }),
-      debug({ op: "reveal", cell: "A1" }),
-      choose("zara", "location:convince"),
-    ],
+    steps: CONVINCE_BARLO,
+  },
+  {
+    name: "choice-odds-pointed",
+    about: "The same, pointing at Might: its roll is in the box, over the same buttons",
+    setup: quiet({ rogues: ["zara", "spider"] }),
+    steps: CONVINCE_BARLO,
+    ui: { menuIndex: 1 },
+    pointing: ({ pending }) => ({
+      over: pending?.options.find((o) => o.label === "Might")?.id ?? null,
+    }),
   },
   {
     name: "pass-odds",
-    about: "Raise the Alarm drawn, with Not Today in hand: Pass says what the card's test would be",
+    about: "Raise the Alarm drawn, with Not Today in hand: Pass leads to the card's test",
     setup: quiet({ encounters: ["raise-the-alarm", "heightened-security"] }),
     steps: [
       ...give("spider", "not-today"),
@@ -2468,7 +2507,7 @@ const BAND: Example[] = [
     about: "Sneak held up by a click: a second click does it",
     setup: quiet(),
     steps: FULL_TURN,
-    taken: takesUp({ kind: "action", action: "sneak" }, "click"),
+    taken: takesUp({ kind: "action", rogue: "spider", action: "sneak" }, "click"),
   },
   {
     name: "ending",
@@ -2489,7 +2528,7 @@ const BAND: Example[] = [
     about: "Spider drags the deck's top card into his hand, to draw it",
     setup: quiet(),
     steps: [],
-    taken: takesUp({ kind: "deck" }, "drag", "hand"),
+    taken: takesUp({ kind: "deck", rogue: "spider" }, "drag", "hand"),
   },
   {
     name: "drag-item",
@@ -3699,38 +3738,6 @@ const GAME_MENU: Example[] = [
     ui: { device: "keyboard", cursorVisible: true, menuIndex: 1 },
   },
   {
-    name: "seats-new",
-    about: "Seat select in a game just made, alone in it: Hold all is the default",
-    setup: quiet(),
-    steps: [],
-    screen: "players",
-    online: { seats: [], players: [], choosing: true },
-  },
-  {
-    name: "seats-joined",
-    about: "Seat select once a second player has joined and taken Lydia: no default",
-    setup: quiet(),
-    steps: [],
-    screen: "players",
-    online: { seats: [], players: [{ name: "Sarah", seats: ["lydia"] }], choosing: true },
-  },
-  {
-    name: "players",
-    about: "Players and seats: holding Spider, Sarah plays Lydia",
-    setup: quiet(),
-    steps: [],
-    screen: "players",
-    online: IN_A_ROOM,
-  },
-  {
-    name: "players-four",
-    about: "Players and seats with four rogues, Whisper and Grav among them",
-    setup: quiet({ rogues: ["whisper", "grav", "falo", "lydia"] }),
-    steps: [],
-    screen: "players",
-    online: { seats: ["whisper", "grav"], players: [{ name: "Sarah", seats: ["falo"] }] },
-  },
-  {
     name: "settings",
     about: "Settings: the sound, and Mute",
     setup: quiet(),
@@ -3921,6 +3928,54 @@ const LOBBY: Example[] = [
   },
 ];
 
+const SEATS: Example[] = [
+  {
+    name: "alone",
+    about: "Alone in the scenario, holding both its rogues",
+    setup: quiet(),
+    steps: [],
+    online: { seats: ["spider", "lydia"], players: [] },
+  },
+  {
+    name: "partner",
+    about: "Holding Spider, and Sarah holds Lydia",
+    setup: quiet(),
+    steps: [],
+    online: IN_A_ROOM,
+  },
+  {
+    name: "open",
+    about: "Holding Spider, with Sarah there holding none: Lydia is in the pool",
+    setup: quiet(),
+    steps: [],
+    online: { seats: ["spider"], players: [{ name: "Sarah", seats: [] }] },
+  },
+  {
+    name: "joined",
+    about: "Just come to a scenario Sarah plays with both rogues: none is left to take",
+    setup: quiet(),
+    steps: [],
+    online: { seats: [], players: [{ name: "Sarah", seats: ["spider", "lydia"] }] },
+  },
+  {
+    name: "lifted",
+    about: "Four rogues, and Falo, whom nobody holds, picked up with a click",
+    setup: quiet({ rogues: ["whisper", "grav", "falo", "lydia"] }),
+    steps: [],
+    online: { seats: ["whisper"], players: [{ name: "Sarah", seats: ["grav", "lydia"] }] },
+    lifted: "falo",
+  },
+  {
+    name: "shared",
+    about:
+      "Lydia taken by two players at once: they are in both areas, and only the player's own is picked up",
+    setup: quiet(),
+    steps: [],
+    online: { seats: ["spider", "lydia"], players: [{ name: "Sarah", seats: ["lydia"] }] },
+    lifted: "lydia",
+  },
+];
+
 const DEBUG: Example[] = [{ name: "open", about: "The debug panel", setup: quiet(), steps: [] }];
 
 const ROOM_NOTICE: Example[] = [
@@ -3986,6 +4041,7 @@ export const EXAMPLES = {
   GameMenu: GAME_MENU,
   Title: TITLE,
   Lobby: LOBBY,
+  Seats: SEATS,
   Debug: DEBUG,
   RoomNotice: ROOM_NOTICE,
   ReportNotice: REPORT_NOTICE,

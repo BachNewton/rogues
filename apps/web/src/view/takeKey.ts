@@ -12,12 +12,11 @@ export const takeKey = {
       case "card":
         return `card:${source.card}`;
       case "action":
-        return `action:${source.action}`;
+        return `action:${source.rogue}:${source.action}`;
       case "ability":
       case "rogue":
-        return `${source.kind}:${source.rogue}`;
       case "deck":
-        return "deck:";
+        return `${source.kind}:${source.rogue}`;
     }
   },
   /** What an element is part of that can be picked up; null for anything else. */
@@ -30,13 +29,14 @@ export const takeKey = {
     switch (kind) {
       case "card":
         return { kind, card: Number(id) as Uid };
-      case "action":
-        return { kind, action: id as BasicAction };
+      case "action": {
+        const [rogue = "", action] = id.split(":");
+        return { kind, rogue, action: action as BasicAction };
+      }
       case "ability":
       case "rogue":
-        return { kind, rogue: id };
       case "deck":
-        return { kind };
+        return { kind, rogue: id };
       default:
         return null;
     }

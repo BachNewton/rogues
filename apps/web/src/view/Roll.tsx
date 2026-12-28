@@ -10,13 +10,7 @@
 import type { CSSProperties } from "react";
 import { percent } from "../game/describe.ts";
 import { anchor } from "../game/motions.ts";
-import {
-  scaleEnd,
-  type TestNumbersData,
-  termName,
-  totalSoFar,
-  type Weighed,
-} from "../game/roll.ts";
+import { scaleEnd, type TestNumbersData, termName, type Weighed } from "../game/roll.ts";
 import type { RollMoment } from "../game/rollPlay.ts";
 import { Dice } from "./Dice.tsx";
 
@@ -86,7 +80,7 @@ export function RollView({
   crowded: boolean;
 }) {
   const { dice, terms, target, weighed, success } = numbers;
-  const total = totalSoFar(numbers, at.added);
+  const total = numbers.totals[at.added] ?? numbers.total;
   const lines = terms.length + (weighed ? 1 : 0);
   const line = Math.min(LINE.most, (crowded ? LINE.beside : LINE.all) / Math.max(1, lines));
   return (

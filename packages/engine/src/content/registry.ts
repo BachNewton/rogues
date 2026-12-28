@@ -1,5 +1,5 @@
 /** Looks up content definitions by id. */
-import type { CardDef, LocationDef, RogueDef, ScenarioDef } from "../defs.ts";
+import type { CardDef, LocationDef, PlayerCardDef, RogueDef, ScenarioDef } from "../defs.ts";
 import { ENCOUNTER_CARDS } from "./encounterCards.ts";
 import { JAILBREAK } from "./jailbreak.ts";
 import { LOCATIONS } from "./locations.ts";
@@ -57,12 +57,22 @@ export function onRevealText(def: LocationDef): string | null {
 }
 
 /**
+ * What a player card says, whole, as printed: its Ranged keyword, what its
+ * ability costs, then its rules.
+ */
+export function cardText({ ranged, abilities, text }: PlayerCardDef): string {
+  return `${ranged ? "Ranged. " : ""}${abilities?.[0]?.costText ?? ""}${text}`;
+}
+
+/**
  * What a location says to a player: its On Reveal, then its other rules, as
  * printed. Every place that shows a location's text shows this. Its setup line
  * is left out: it says how to lay out a physical board.
  */
 export function locationText(def: LocationDef): string {
-  return [onRevealText(def), def.text].filter(Boolean).join(" ");
+  return [onRevealText(def), `${def.actions?.[0]?.costText ?? ""}${def.text}`]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export function allLocationDefs(): LocationDef[] {

@@ -26,8 +26,9 @@ const OWN_BUTTONS: Record<string, string> = {
   "r-pile-look": "the Look tab on the deck (Pile.tsx)",
   "r-attack-marker":
     "the marker at the map's edge pointing to an attack out of view, which shows it (AttackMarker.tsx)",
-  "r-pick": "a rogue's card in the lobby, which is picked up (Lobby.tsx)",
-  "r-put": "the place in the lobby a rogue picked up is put down (Lobby.tsx)",
+  "r-pick": "a rogue's card in the lobby or on Players and seats, which is picked up (Lobby.tsx)",
+  "r-put":
+    "the place in the lobby or on Players and seats a rogue picked up is put down (Lobby.tsx)",
   "r-book-closed": "the storybook, closed, which opens it (Storybook.tsx)",
 };
 

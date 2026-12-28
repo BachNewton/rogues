@@ -164,12 +164,7 @@ export function useTaking(): void {
       swallow = false;
       chosen = null;
       const { taken, ending, setDevice } = useUi.getState();
-      if (e.button === 2 && taken) {
-        press = null;
-        putDown();
-        stop(e);
-        return;
-      }
+      // The other buttons are the browser's.
       if (e.button !== 0 || !(e.target instanceof Element)) return;
       pointerAt.x = e.clientX;
       pointerAt.y = e.clientY;
@@ -258,23 +253,18 @@ export function useTaking(): void {
       stop(e);
       if (target) commit(target);
     };
-    const menu = (e: Event) => {
-      if (e.target instanceof Element && e.target.closest(".r-map, .r-band")) e.preventDefault();
-    };
 
     window.addEventListener("pointerdown", down, true);
     window.addEventListener("pointermove", move, true);
     window.addEventListener("pointerup", up, true);
     window.addEventListener("pointercancel", cancel, true);
     window.addEventListener("click", click, true);
-    window.addEventListener("contextmenu", menu, true);
     return () => {
       window.removeEventListener("pointerdown", down, true);
       window.removeEventListener("pointermove", move, true);
       window.removeEventListener("pointerup", up, true);
       window.removeEventListener("pointercancel", cancel, true);
       window.removeEventListener("click", click, true);
-      window.removeEventListener("contextmenu", menu, true);
     };
   }, []);
 }

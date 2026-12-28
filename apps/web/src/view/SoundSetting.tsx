@@ -46,13 +46,6 @@ export function SoundSettingView({
         aria-valuetext={label}
         onChange={(e) => onVolume?.(Number(e.target.value))}
       />
-      <span className="r-setting-ends" aria-hidden="true">
-        <span>Quieter</span>
-        <span>Louder</span>
-      </span>
-      <span className="r-muted r-setting-note">
-        How loud the game is for you. Nobody else's changes.
-      </span>
     </div>
   );
 }

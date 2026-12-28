@@ -2,8 +2,16 @@
  * A campaign's lobby: a table of 1280 × 720, scaled as one to fit the window
  * (`LobbyScreen.tsx` sets --r-fit). The pool of rogues is along the top, a row of
  * the players' areas under it, the closed book in the left corner and Start in
- * the right. And the player's name, which the title screen's corner has too.
+ * the right. A scenario's Players and seats is the same table, over the game, with
+ * the way to the game in Start's corner. And the player's name, which the title
+ * screen's corner has too.
  */
+/* Players and seats, with its details card and the room's notice: over everything of the game's. */
+.r-seats {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+}
 .r-lobby {
   position: absolute;
   inset: 0;
@@ -170,8 +178,8 @@
 .r-pick[aria-disabled="true"] {
   cursor: default;
 }
-/* No more can be taken: those left are only to look at. */
-.r-pool[data-full="true"] > .r-pick {
+/* None can be taken now: those left are only to look at. */
+.r-pool[data-closed="true"] > .r-pick {
   opacity: 0.45;
 }
 /* Picked up with a click: it waits, raised, to be put down. */

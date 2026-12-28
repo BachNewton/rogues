@@ -124,7 +124,11 @@
 .r-pile[data-cursor="true"] > .r-pile-tip {
   display: block;
 }
-/* While a card the rogue can scrap is dragged, the discard pile says what that does, and is ringed once the card is over it. */
+/* While a card the rogue can scrap is held, the discard pile says what that does. It is where a card that can only be scrapped goes, and is ringed once any is over it. */
+.r-pile[data-pile="discard"][data-aim="can"] {
+  outline: 3px dashed var(--r-aim);
+  outline-offset: -3px;
+}
 .r-pile[data-pile="discard"][data-aim="over"] {
   outline: 3px solid var(--r-lit);
   outline-offset: -3px;
@@ -133,10 +137,6 @@
   right: auto;
   left: 0;
   display: block;
-}
-/* The card over it covers it: the card carries the words (.r-ghost-label). */
-.r-pile[data-pile="discard"][data-aim="over"] > .r-pile-tip {
-  display: none;
 }
 .r-deck > .r-pile-look {
   box-sizing: border-box;

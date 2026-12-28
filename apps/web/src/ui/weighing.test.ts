@@ -84,7 +84,7 @@ describe("the option being weighed", () => {
     if (!example) throw new Error("No example");
     // Before the card that asks which: two locked rooms in reach.
     const s = runExample({ ...example, steps: example.steps.slice(0, -1) }).scene;
-    const lock = { kind: "action", action: "pickLock" } as const;
+    const lock = { kind: "action", rogue: "spider", action: "pickLock" } as const;
     const targets = targetsOf(s, lock);
     const taken: Taken = { source: lock, targets, how: "click", over: null };
     expect(targets.map((t) => t.place)).toEqual([
@@ -113,7 +113,7 @@ describe("what the other players hear", () => {
     const s = scene("turn");
     const on = (ui: Partial<WeighingUi>) =>
       attentionOf({ ...RESTING, pointing: "pointer", ...ui }, s)?.on;
-    const lock = { kind: "action", action: "pickLock" } as const;
+    const lock = { kind: "action", rogue: "spider", action: "pickLock" } as const;
     const [target] = targetsOf(s, lock);
     if (!target) throw new Error("No lock to pick");
     const taken: Taken = { source: lock, targets: [target], how: "drag", over: target.key };

@@ -261,7 +261,7 @@ describe("a campaign's lobby", () => {
     ]);
   });
 
-  it("has everyone back when a scenario is over, with what came of it on its page", async () => {
+  it("is where the room is once a player goes back from a scenario that is over, with what came of it on its page", async () => {
     const { the, code, alex, sarah, say, quiet, list, at } = await two();
     await start(the, code, alex);
     await say(sarah, { type: "seats", name: "Sarah", seats: ["lydia"] });
@@ -305,6 +305,29 @@ describe("a campaign's lobby", () => {
     });
     const woken = new Room(stateOf(at(code).state), {} as Env);
     expect(woken).toMatchObject({ length: 1, last: endOf(1) });
+  });
+
+  it("writes a scenario down once, and starts the next for whoever hasn't gone back too", async () => {
+    const { the, code, alex, sarah, say, quiet, types, connect } = await two();
+    await start(the, code, alex);
+    await say(sarah, { type: "seats", name: "Sarah", seats: ["lydia"] });
+    await say(alex, command(0, 1, { round: 6, done: ["escape"] }));
+    await say(alex, { type: "finish", epoch: 1, after: endOf(1) });
+    // Sarah reads on, saying nothing. A page that loads now is told of the lobby.
+    const late = await connect(code);
+    await say(late, HELLO);
+    expect(late.sent[1]).toMatchObject({ type: "lobby", tales: [{ done: ["escape"] }] });
+    quiet();
+    await start(the, code, alex, "now", 2);
+    expect(types(sarah)).toEqual(["game", "presence"]);
+    const { players } = sarah.sent[1] as Extract<ServerMessage, { type: "presence" }>;
+    expect(players.find((p) => p.name === "Sarah")).toMatchObject({ seats: ["lydia"] });
+    // Her own way back comes too late to end the one that has begun.
+    await say(sarah, { type: "finish", epoch: 1, after: endOf(1) });
+    expect(sarah.sent.at(-1)).toMatchObject({ type: "refused", epoch: 3 });
+    await say(alex, command(0, 3, { round: 2, done: [] }));
+    await say(alex, { type: "finish", epoch: 3, after: endOf(1) });
+    expect(alex.sent.at(-1)).toMatchObject({ type: "lobby", tales: [{}, {}] });
   });
 
   it("keeps the players and the tales when a scenario begun on another version is ended", async () => {

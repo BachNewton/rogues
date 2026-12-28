@@ -5,6 +5,7 @@
  */
 
 import { notUnseen } from "./content/explain.ts";
+import { cardText } from "./content/registry.ts";
 import type { Blocker, Explanation, FastPlay, ItemAbility, PlayerCardDef } from "./defs.ts";
 import { playCost } from "./engine/effects.ts";
 import { canAfford, canPlay } from "./engine/play.ts";
@@ -196,7 +197,7 @@ function handCardState(state: GameState, rogue: RogueState, uid: Uid): CardState
         def,
         "played",
         (def.fast ? def.fast.whyNot?.(ctx, null) : def.action?.whyNot?.(ctx)) ??
-          genericWhy(def.name, def.text),
+          genericWhy(def.name, cardText(def)),
       );
   }
   return { ...found.status, uid, zone: "hand", ...word(state, rogue, def, found) };
@@ -240,6 +241,9 @@ function abilityState(
     rogue,
     (o) => o.kind === "ability" && o.card === item.uid && o.ability === ability.id,
   );
+  const need = ability.gear ?? 0;
+  const gear =
+    rogue.gear >= need ? null : blocked({ kind: "notEnoughGear", need, have: rogue.gear });
   let found: Found;
   if (ready.length > 0) {
     found = { status: { status: "ready", options: ready } };
@@ -255,17 +259,18 @@ function abilityState(
       ability.waitsFor,
       (t) => !ability.canUse || ability.canUse(ctx, t),
       ability.whyNot ? (t) => ability.whyNot?.(ctx, t) as Explanation : undefined,
-      null,
+      gear,
     );
   } else {
     found =
       turnBlock(state, rogue, ability.timing === "action" ? "action" : "nothing") ??
+      gear ??
       unmet(
         state,
         rogue,
         def,
         "used",
-        ability.whyNot?.(ctx, null) ?? genericWhy(`${def.name}: ${ability.label}`, def.text),
+        ability.whyNot?.(ctx, null) ?? genericWhy(`${def.name}: ${ability.label}`, cardText(def)),
       );
   }
   return {
@@ -352,10 +357,11 @@ function wordBlocked(
         detail: `${name} takes one of the turn's actions, and ${who} has none left.`,
       };
     case "notEnoughGear": {
-      const discount = def.cost - reason.need;
+      // Only playing a card can be discounted: an ability costs what it says.
+      const discount = played === "played" ? def.cost - reason.need : 0;
       return {
         plain: `Needs ${reason.need} gear`,
-        detail: `${name} costs ${reason.need} gear${discount > 0 ? ` (${def.cost}, less ${discount})` : ""}, and ${who} has ${reason.have}.`,
+        detail: `${name} costs ${reason.need} gear${played === "used" ? " to use" : ""}${discount > 0 ? ` (${def.cost}, less ${discount})` : ""}, and ${who} has ${reason.have}.`,
       };
     }
     case "exhausted":
@@ -394,6 +400,6 @@ function wordBlocked(
       };
     case "conditionNotMet":
     case "stopped":
-      return why ?? genericWhy(name, def.text);
+      return why ?? genericWhy(name, cardText(def));
   }
 }

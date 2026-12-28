@@ -6,7 +6,6 @@ import { roundProgress } from "./round.ts";
 import { endTurn, newGame, optionIds, pending, rogue } from "./testing.ts";
 import type { GameEvent } from "./types.ts";
 import { HIDDEN_CARD, viewFor } from "./view.ts";
-import { stepNote } from "./why.ts";
 
 /** What a rogue's hand holds, by def id. */
 function handOf(game: Game, id: string): string[] {
@@ -193,9 +192,6 @@ describe("the opening hands", () => {
     const last = game.updates.at(-1);
     expect(last?.event.type).toBe("shuffled");
     expect(last?.state.pending).toBeNull();
-    expect(stepNote(last?.state ?? game.state, events)).toBe(
-      "The cards given up are somewhere in the deck's 25 cards.",
-    );
     // A hand that was kept has nothing more to it, and the first turn follows.
     game.choose("lydia", "replace");
     expect(game.updates.map((u) => u.event)).toEqual([

@@ -33,11 +33,12 @@ export type Source =
   | { kind: "card"; card: Uid }
   /** A rogue's own ability, among their cards in play (Falo's). */
   | { kind: "ability"; rogue: RogueId }
-  | { kind: "action"; action: BasicAction }
+  /** One of a rogue's basic actions. */
+  | { kind: "action"; rogue: RogueId; action: BasicAction }
   /** The acting rogue's piece, to move them. */
   | { kind: "rogue"; rogue: RogueId }
-  /** The deck's top card, face down, to draw it. */
-  | { kind: "deck" };
+  /** The top card of a rogue's deck, face down, to draw it. */
+  | { kind: "deck"; rogue: RogueId };
 
 /** Where a thing can go. */
 export type Place =
@@ -113,7 +114,11 @@ function against({ enemy, cell }: { enemy?: Uid | null; cell?: CellId | null }):
   return cell ? { cell } : {};
 }
 
-/** Every place a thing can go now; none when it can't be picked up. */
+/**
+ * Every place a thing can go now; none when it can't be picked up. A thing is
+ * its rogue's: another rogue's turn gives it nowhere to go. The band dims a
+ * deck or an action by this too, so one that is dimmed can't act.
+ */
 export function targetsOf(game: ActingGame, source: Source): Target[] {
   const { state } = game;
   const prompt = state.pending;
@@ -129,15 +134,15 @@ export function targetsOf(game: ActingGame, source: Source): Target[] {
     case "ability":
       return target(sheetOption(state, source.rogue), played(state));
     case "deck":
-      return target(drawOption(prompt, prompt.players[0]), { at: "hand" });
+      return target(drawOption(prompt, source.rogue), { at: "hand" });
     case "rogue":
       return prompt.options
         .filter((o) => o.kind === "move" && o.player === source.rogue)
         .flatMap((o) => target(o, onMap(o)));
     case "action": {
-      const here = state.rogues.find((r) => r.id === prompt.players[0])?.location;
+      const here = state.rogues.find((r) => r.id === source.rogue)?.location;
       return prompt.options
-        .filter((o) => o.kind === source.action)
+        .filter((o) => o.kind === source.action && o.player === source.rogue)
         .flatMap((o) => target(o, onMap(o) ?? (here ? { at: "cell", cell: here } : null)));
     }
   }
@@ -147,7 +152,7 @@ export function targetsOf(game: ActingGame, source: Source): Target[] {
 export function stopsOf({ state }: Pick<ActingGame, "state">, source: Source): ActionStop[] {
   const rogue = state.pending?.kind === "action" ? state.pending.players[0] : undefined;
   if (rogue === undefined || (source.kind !== "rogue" && source.kind !== "action")) return [];
-  if (source.kind === "rogue" && source.rogue !== rogue) return [];
+  if (source.rogue !== rogue) return [];
   const action = source.kind === "rogue" ? "move" : source.action;
   return actionStops(state, rogue).filter((s) => s.action === action);
 }
@@ -184,8 +189,9 @@ export function aimAt(taken: Taken | null, is: (place: Place) => boolean): Aim {
   const at = taken?.targets.filter((t) => is(t.place)) ?? [];
   if (at.length === 0) return null;
   if (at.some((t) => t.key === taken?.over)) return "over";
-  // Scrapping is never what a thing is for: the pile says what it gives, and is marked only once the card is over it.
-  return at.some(({ place }) => place.at !== "discard") ? "can" : null;
+  // Scrapping isn't what a card that has another place to go is for: the pile says what it gives, and is marked only once the card is over it.
+  const scrapOnly = taken?.targets.every(({ place }) => place.at === "discard");
+  return scrapOnly || at.some(({ place }) => place.at !== "discard") ? "can" : null;
 }
 
 /** Whether a rogue's turn can end with nothing lost: no actions left, or nothing left to do with them. */

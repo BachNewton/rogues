@@ -72,11 +72,15 @@ export interface OnlineStore {
    * once a failure is known. "online" only means no failure is known yet.
    */
   connection: Connection;
-  /** Where the room is, as far as it has said: its lobby, or playing a scenario; null until it has said. */
+  /**
+   * Where this player is: the lobby, or a scenario; null until the room has said.
+   * It is where the room is, but for a player still reading how a scenario ended
+   * once someone else has gone back to the lobby from it.
+   */
   at: "lobby" | "game" | null;
   /** The lobby's storybook, as everyone sees it. */
   book: Book;
-  /** The scenarios the campaign has finished, oldest first, as of when it was last in its lobby. */
+  /** The scenarios the campaign has finished, oldest first, as of when the room was last in its lobby. */
   tales: Tale[];
   /** The name this player goes by, kept on the device for every room; "" until they give one. */
   name: string;
@@ -152,6 +156,10 @@ let lobbyEpoch = 0;
  * anew: it takes back those nobody else holds, once it knows who does.
  */
 let returning: RogueId[] = [];
+/** The room is in its lobby, and this player is still on the panel that says how the scenario ended. */
+let staying = false;
+/** This player asked for the lobby, and the room hasn't said yet that it is there. */
+let goingBack = false;
 /** Connecting to end a scenario this version can't play, rather than to stay away from it. */
 let ending = false;
 
@@ -306,6 +314,7 @@ function shutOut(playing: number): void {
 function caughtUp(now: RoomLog, whole: boolean): void {
   log = now;
   pressed = null;
+  goingBack = false;
   const { divergence } = useOnline.getState();
   let plays = true;
   if (divergence === null && lastId(useGame.getState().game) === now.last) returnTo(now.place);
@@ -345,20 +354,28 @@ function receive(message: ServerMessage): void {
       }
       ending = false;
       return;
-    case "lobby":
+    case "lobby": {
+      const { game } = useGame.getState();
+      const over = useOnline.getState().at === "game" && game.state.result !== null;
+      // Going back is each player's own: whoever hasn't asked to stays on how it ended.
+      staying = over && !goingBack;
+      goingBack = false;
       log = null;
       pressed = null;
       sentAttention = null;
       clearAttention();
       lobbyEpoch = message.epoch;
       useOnline.setState({
-        at: "lobby",
+        ...(!staying && { at: "lobby" }),
         connection: "online",
         book: message.book,
         tales: message.tales,
         divergence: null,
       });
+      // Whoever went back had been through every step: nobody's press is still to come.
+      if (staying) moveOnTo({ n: game.commands.length, step: 0 });
       return;
+    }
     case "presence": {
       const { players, you } = message;
       const back = useOnline.getState().chosen ? [] : takenBack(players, you);
@@ -375,6 +392,8 @@ function receive(message: ServerMessage): void {
       attentionArrived(message.player, message.rogue, message.on);
       return;
     case "game": {
+      // The next scenario takes everyone in it from the lobby, whoever was still reading about the last included.
+      if (staying) backToLobby();
       if (message.stamp !== STAMP) {
         if (reloaded(message.stamp)) shutOut(Math.max(0, useOnline.getState().players.length - 1));
         return;
@@ -427,6 +446,7 @@ function receive(message: ServerMessage): void {
       // A lost race is corrected by the time this comes, from what won it. Anything
       // left is a disagreement nothing else would have shown.
       const { epoch, last, id } = message;
+      if (id === null) goingBack = false;
       if (!log) {
         if (useOnline.getState().at === "lobby" && epoch !== lobbyEpoch) askForGame();
         return;
@@ -560,6 +580,8 @@ export function joinOnline(room: RoomCode): void {
   const held = savedHeld(room);
   returning = held ? [] : (rememberedCampaigns().find((c) => c.code === room)?.seats ?? []);
   ending = false;
+  staying = false;
+  goingBack = false;
   disconnect();
   log = null;
   pressed = null;
@@ -608,9 +630,24 @@ export function startScenario(scenario: string, rogues: readonly RogueId[]): voi
   send({ type: "start", epoch: lobbyEpoch, stamp: STAMP, setup, id, status: statusOf(game) });
 }
 
-/** Takes everyone back to the lobby from a scenario that is over. */
+/** From the end of a scenario to the lobby, where the room already is. */
+function backToLobby(): void {
+  staying = false;
+  useOnline.setState({ at: "lobby" });
+}
+
+/**
+ * Takes this player back to the lobby from a scenario that is over. The first
+ * to go takes the room there, which writes the scenario down; the others stay
+ * on how it ended until they go too.
+ */
 export function finishScenario(): void {
+  if (staying) {
+    backToLobby();
+    return;
+  }
   if (!log || !link.ready()) return;
+  goingBack = true;
   send({ type: "finish", epoch: log.epoch, after: lastId(useGame.getState().game) });
 }
 
@@ -618,12 +655,15 @@ export function finishScenario(): void {
 export function endOutdated(): void {
   if (!useOnline.getState().outdated) return;
   ending = true;
+  goingBack = true;
   useOnline.setState({ outdated: null });
   connect();
 }
 
 /** Leaves the room, for the title screen. The campaign stays in its room. */
 export function leaveOnline(): void {
+  staying = false;
+  goingBack = false;
   disconnect();
   log = null;
   pressed = null;

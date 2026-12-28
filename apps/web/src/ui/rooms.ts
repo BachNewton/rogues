@@ -105,9 +105,9 @@ useOnline.subscribe((now, before) => {
       );
     return;
   }
-  // A scenario began, or it's over and everyone is back in the lobby: nothing of the one screen is left on the other.
+  // A scenario began, or it's over and this player is back in the lobby: nothing of the one screen is left on the other.
   if (now.at !== before.at && now.at !== null && before.at !== null) clearScreen();
-  // Someone who comes to a scenario under way without a rogue starts on the seats, to take theirs or watch.
+  // Someone who comes to a scenario under way without a rogue starts on Players and seats, to take theirs or watch.
   const there = now.at === "game" && now.me !== null;
   const wasThere = before.at === "game" && before.me !== null;
   if (there && !wasThere && !now.chosen) useUi.getState().setSystem("players");

@@ -84,10 +84,6 @@ function rulesText(def: CardDef): string {
   return def.text.replace(/^Injury — Put [^.]+ into play\. /, "");
 }
 
-/** The words a card's printed ability opens with to say what using it costs. */
-const COST_WORDS =
-  /^(?:Action: |As an action[,:]? (?:(?:spend|exhaust) [^:.]{0,40}: )?|(?:spend|exhaust) [^:.]{0,40}: )/i;
-
 /** What using a card in play costs, in short: "Action, 1 use". Null for a card with nothing to use, or a use that costs nothing. */
 export function costToUse({ abilities, uses }: PlayerCardDef): string | null {
   const [ability] = abilities ?? [];
@@ -96,29 +92,24 @@ export function costToUse({ abilities, uses }: PlayerCardDef): string | null {
     ability.timing === "action" && "Action",
     ability.spendUse && uses !== null && "1 use",
     ability.exhaust && "Exhaust",
+    ability.gear && `${ability.gear} gear`,
   ].filter(Boolean);
   return cost.join(", ") || null;
 }
 
-/** An ability's printed words as its card says them, with what it costs said in short, `cost`, before them. */
-export function abilityWords(
-  text: string,
-  cost: string | null,
-): { cost: string | null; does: string } {
-  const opening = cost === null ? undefined : COST_WORDS.exec(text)?.[0];
-  if (!opening) return { cost: null, does: text };
-  // Gear an ability asks for is only in its words: the engine's data has no field for it.
-  const gear = /spend (\d+ gear)/i.exec(opening)?.[1];
-  const rest = text.slice(opening.length);
-  return {
-    cost: gear ? `${cost}, ${gear}` : cost,
-    does: rest.charAt(0).toUpperCase() + rest.slice(1),
-  };
+/** One paragraph of a card's rules. */
+interface Rule {
+  /** What using it costs, in short, which it opens with. */
+  cost?: string | null;
+  text: string;
 }
 
+/** What an ability does, said after what it costs: a sentence of its own. */
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /** One paragraph of a card's rules: what it costs in bold, and any limit on it in small type under it. */
-function Ability({ text, asks }: { text: string; asks: string | null }) {
-  const { cost, does } = abilityWords(text, asks);
+function Ability({ cost, text }: Rule) {
+  const does = cost ? sentence(text) : text;
   const lead = /^(On Reveal:|Ranged\.|Hunter, Retaliate\.)/.exec(does)?.[0] ?? "";
   const limit = /\([^)]*limit[^)]*\)$/i.exec(does)?.[0] ?? "";
   return (
@@ -183,20 +174,17 @@ interface Face {
   has: { glyph: GlyphName; text?: string; word?: string } | null;
   /** An enemy's or a rogue's numbers, by name, on a full card. */
   stats: { glyph: GlyphName; label: string; value: string | number; hurt?: boolean }[];
-  /** What using its ability costs, in short, which its rules open with. */
-  asks: string | null;
   /** Its rules, a paragraph each. */
-  rules: string[];
+  rules: Rule[];
 }
 
-const PLAIN: Pick<Face, "sub" | "cost" | "fast" | "defense" | "has" | "stats" | "asks"> = {
+const PLAIN: Pick<Face, "sub" | "cost" | "fast" | "defense" | "has" | "stats"> = {
   sub: null,
   cost: null,
   fast: false,
   defense: null,
   has: null,
   stats: [],
-  asks: null,
 };
 
 const PLAYER_TYPES = { event: "Event", item: "Item", ally: "Ally" } as const;
@@ -221,7 +209,7 @@ function cardFace(def: CardDef, inPlay: boolean, enemy: EnemyVitals | undefined)
         { glyph: "attack", label: "Damage", value: def.damage },
         ...(health ? [{ glyph: "damage" as const, label: "Health", value: health, hurt }] : []),
       ],
-      rules: [def.text],
+      rules: [{ text: def.text }],
     };
   }
   if (def.category === "danger") {
@@ -231,10 +219,9 @@ function cardFace(def: CardDef, inPlay: boolean, enemy: EnemyVitals | undefined)
       type: "Danger",
       sub: def.subtype,
       has: /test/i.test(def.text) ? { glyph: "test", word: "Test" } : null,
-      rules: [rulesText(def)],
+      rules: [{ text: rulesText(def) }],
     };
   }
-  const text = rulesText(def);
   return {
     ...base,
     kind: def.type,
@@ -244,9 +231,11 @@ function cardFace(def: CardDef, inPlay: boolean, enemy: EnemyVitals | undefined)
     // One in play is paid for, and what it takes to use is in its rules.
     cost: inPlay ? null : def.cost,
     fast: !inPlay && def.fast !== undefined,
-    asks: costToUse(def),
     // What it does, then its keyword.
-    rules: def.ranged ? [text.replace(/^Ranged\. /, ""), "Ranged."] : [text],
+    rules: [
+      { cost: costToUse(def), text: rulesText(def) },
+      ...(def.ranged ? [{ text: "Ranged." }] : []),
+    ],
   };
 }
 
@@ -278,8 +267,10 @@ function roomFace(def: LocationDef, now: RoomNow | undefined): Face {
       text: String(locks.count),
       ...(locks.perRogue ? { word: "each" } : {}),
     },
-    asks: def.actions?.length ? "Action" : null,
-    rules: [onRevealText(def) ?? "", def.text],
+    rules: [
+      { text: onRevealText(def) ?? "" },
+      { cost: def.actions?.length ? "Action" : null, text: def.text },
+    ],
   };
 }
 
@@ -306,7 +297,7 @@ function rogueFace(rogue: RogueId): Face {
       ...STATS.map((stat) => ({ glyph: stat, label: STAT_NAMES[stat], value: def.stats[stat] })),
       { glyph: "damage", label: "Health", value: health },
     ],
-    rules: [def.ability],
+    rules: [{ text: def.ability }],
   };
 }
 
@@ -409,7 +400,7 @@ function Layout({
   const { has } = face;
   // A mini has room for a name, not for a title ("Varick, the Prison Warden").
   const name = full ? face.name : (face.name.split(", ")[0] ?? face.name);
-  const rules = face.rules.filter(Boolean);
+  const rules = face.rules.filter((r) => r.text);
   const inPlay = item?.uid !== undefined ? anchor.uses(item.uid) : undefined;
   return (
     <span
@@ -468,8 +459,8 @@ function Layout({
         {full && stopped !== null && <span className="r-face-stopped">{stopped}</span>}
         {full && rules.length > 0 && (
           <span className="r-face-rules">
-            {rules.map((text) => (
-              <Ability key={text} text={text} asks={face.asks} />
+            {rules.map((rule) => (
+              <Ability key={rule.text} {...rule} />
             ))}
           </span>
         )}

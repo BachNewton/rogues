@@ -13,7 +13,7 @@ import { findExample, runExample } from "../dev/examples.ts";
 import { useGame } from "../game/store.ts";
 import { dispatch } from "../input/intents.ts";
 import { commit, targetsOf } from "../ui/acting.ts";
-import { pressRogue, takeRogue } from "../ui/lobby.ts";
+import { pressRogue, tableOf, takeRogue } from "../ui/lobby.ts";
 import { leaveGame, newCampaign, openCampaign } from "../ui/rooms.ts";
 import { useUi } from "../ui/store.ts";
 import { finishScenario, holdSeats, reconnect, useOnline } from "./online.ts";
@@ -185,23 +185,176 @@ describe("the lobby", () => {
     expect(at()).toEqual([null, []]);
   });
 
+  it("a rogue someone else takes is no longer in hand, nor there to take", () => {
+    inLobby([]);
+    pressRogue("zara");
+    present(["zara"]);
+    expect(useUi.getState().lifted).toBeNull();
+    pressRogue("zara");
+    takeRogue("zara");
+    expect(useUi.getState().lifted).toBeNull();
+    expect(useOnline.getState().seats).toEqual([]);
+  });
+
+  it("a rogue two take at once is held by both, and each can give them back", () => {
+    inLobby([]);
+    takeRogue("zara");
+    present(["zara"]);
+    expect(tableOf(useOnline.getState()).map((a) => a.seats)).toEqual([["zara"], ["zara"]]);
+    pressRogue("zara");
+    pressRogue("zara");
+    expect(tableOf(useOnline.getState()).map((a) => a.seats)).toEqual([[], ["zara"]]);
+  });
+
+  it("offers no rogue while the room can't say who holds them", () => {
+    inLobby(["zara"]);
+    latest().onclose?.({ code: 1006 });
+    takeRogue("zara");
+    takeRogue("falo");
+    expect(useOnline.getState().seats).toEqual([]);
+  });
+
   it("has room for four rogues, whoever takes them", () => {
     inLobby(["spider", "lydia"], ["zara"]);
     takeRogue("falo");
     takeRogue("grav");
     expect(useOnline.getState().seats).toEqual(["falo"]);
   });
+});
 
-  it("is where everyone goes from a scenario that is over", () => {
-    inRoom();
+describe("the end of a scenario", () => {
+  const tale = { scenario: "jailbreak", at: 0, rogues: ["spider"], people: [], done: [] };
+  const book = { page: "jailbreak", open: true };
+  const roomGoesBack = () => hears({ type: "lobby", epoch: 1, book, tales: [tale] });
+  const escaped = findExample("GameOver", "escaped");
+  if (!escaped) throw new Error("No example of the end");
+  const { setup, commands } = toReplay(runExample(escaped).game);
+  const place = { n: commands.length, step: 0 };
+  const finishes = () => heard().filter((m) => m.type === "finish");
+  const at = () => useOnline.getState().at;
+
+  /** In the room K7QM as Spider, with its scenario over but for its last `less` commands. */
+  function ended(less = 0): void {
+    openCampaign("K7QM");
+    says(STAMP);
+    const so = commands.slice(0, commands.length - less);
+    hears({ type: "game", epoch: 0, stamp: STAMP, setup, commands: so, place });
+    holdSeats(["spider"]);
+    present(["lydia"]);
+  }
+
+  it("goes back to the lobby for the first player who asks, once the room is there", () => {
+    ended();
     finishScenario();
-    const [after] = logIds(useGame.getState().game);
-    expect(heard().at(-1)).toEqual({ type: "finish", epoch: 0, after });
-    const tale = { scenario: "jailbreak", at: 0, rogues: ["spider"], people: [], done: [] };
-    const book = { page: "jailbreak", open: true };
-    hears({ type: "lobby", epoch: 1, book, tales: [tale] });
-    expect(useOnline.getState()).toMatchObject({ at: "lobby", tales: [tale] });
+    expect(finishes()).toEqual([
+      { type: "finish", epoch: 0, after: logIds({ setup, commands }).at(-1) },
+    ]);
+    expect(at()).toBe("game");
+    roomGoesBack();
+    expect(useOnline.getState()).toMatchObject({ at: "lobby", tales: [tale], seats: ["spider"] });
     expect(useUi.getState().system).toBeNull();
+  });
+
+  it("stays on screen for everyone else, whatever happens in the lobby, until they ask too", () => {
+    ended();
+    roomGoesBack();
+    expect(at()).toBe("game");
+    expect(useGame.getState().state.result).not.toBeNull();
+    hears({ type: "lobby", epoch: 1, book: { page: "next", open: true }, tales: [tale] });
+    expect(at()).toBe("game");
+    finishScenario();
+    // The scenario is written down already: there is nothing to tell the room.
+    expect(finishes()).toEqual([]);
+    expect(useOnline.getState()).toMatchObject({
+      at: "lobby",
+      book: { page: "next" },
+      tales: [tale],
+    });
+    // In the lobby like anyone else.
+    roomGoesBack();
+    expect(at()).toBe("lobby");
+  });
+
+  it("takes back both of two who ask at once", () => {
+    ended();
+    finishScenario();
+    // Another's was first.
+    roomGoesBack();
+    hears({ type: "refused", epoch: 1, last: null, id: null });
+    expect(at()).toBe("lobby");
+    expect(said().filter((type) => type === "hello")).toHaveLength(1);
+  });
+
+  it("isn't left for an ask that came to nothing", () => {
+    ended();
+    finishScenario();
+    // An undo of someone's was first, and then the scenario ended again.
+    hears({ type: "refused", epoch: 0, last: "another", id: null });
+    hears({ type: "game", epoch: 0, stamp: STAMP, setup, commands, place });
+    roomGoesBack();
+    expect(at()).toBe("game");
+  });
+
+  it("is left for the next scenario by whoever is still on it", () => {
+    ended();
+    useUi.setState({ leftPanel: "log", viewRogue: "spider" });
+    roomGoesBack();
+    const next = { ...setup, seed: 9 };
+    hears({
+      type: "game",
+      epoch: 2,
+      stamp: STAMP,
+      setup: next,
+      commands: [],
+      place: { n: 0, step: 0 },
+    });
+    expect(useOnline.getState()).toMatchObject({ at: "game", seats: ["spider"], chosen: true });
+    expect(useGame.getState().game.setup).toEqual(next);
+    expect(useGame.getState().state.result).toBeNull();
+    expect(useUi.getState().viewRogue).toBeNull();
+    // It is played like any other.
+    useGame.getState().debug({ op: "setAlarm", value: 3 });
+    expect(heard().at(-1)).toMatchObject({ type: "command", epoch: 2 });
+  });
+
+  it("is still there after the connection dropped and came back", () => {
+    ended();
+    roomGoesBack();
+    latest().onclose?.({ code: 1006 });
+    reconnect();
+    says(null);
+    roomGoesBack();
+    expect(useOnline.getState()).toMatchObject({ at: "game", connection: "online" });
+  });
+
+  it("isn't gone back to by a page that reloads: it lands in the lobby, where the room is", () => {
+    ended();
+    roomGoesBack();
+    leaveGame();
+    openCampaign("K7QM");
+    says(null);
+    roomGoesBack();
+    expect(at()).toBe("lobby");
+  });
+
+  it("goes past the steps still on screen when someone who has seen them all goes back", () => {
+    ended(1);
+    const last = commands.at(-1) as Command;
+    const { epoch, id } = {
+      epoch: 0,
+      id: commandId(logIds({ setup, commands: commands.slice(0, -1) }).at(-1) as string, last),
+    };
+    hears({ type: "command", epoch, id, command: last });
+    roomGoesBack();
+    expect(useGame.getState()).toMatchObject({ step: null });
+    expect(useGame.getState().state.result).not.toBeNull();
+    expect(at()).toBe("game");
+  });
+
+  it("has everyone still in play go to the lobby with the room", () => {
+    inRoom();
+    roomGoesBack();
+    expect(at()).toBe("lobby");
   });
 });
 
@@ -232,6 +385,13 @@ describe("coming back to a campaign", () => {
     present(["lydia"]);
     expect(useOnline.getState()).toMatchObject({ seats: [], chosen: false });
     expect(useUi.getState().system).toBe("players");
+    // They take the one nobody has, not the one someone does, and go to the game when they say.
+    takeRogue("lydia");
+    takeRogue("spider");
+    expect(useOnline.getState()).toMatchObject({ seats: ["spider"], chosen: true });
+    expect(useUi.getState().system).toBe("players");
+    dispatch({ type: "confirm" });
+    expect(useUi.getState().system).toBeNull();
   });
 });
 

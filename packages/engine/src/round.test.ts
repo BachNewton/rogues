@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { getLocationDef, getScenario, locationText } from "./content/registry.ts";
+import { getLocationDef, locationText } from "./content/registry.ts";
 import type { Game } from "./game.ts";
 import { firstRogue, roundOutlook, roundProgress } from "./round.ts";
 import { enemyForecast } from "./sight.ts";
 import { endTurn, inHand, newGame, pending } from "./testing.ts";
 import type { GameEvent } from "./types.ts";
-import { stepNote, turnLeft, wouldSettle } from "./why.ts";
+import { turnLeft, wouldSettle } from "./why.ts";
 
 describe("roundProgress", () => {
   it("has Refresh done and the rest to come during the turns", () => {
@@ -178,69 +178,6 @@ describe("turnLeft", () => {
   });
 });
 
-describe("stepNote", () => {
-  /**
-   * Its line for what the last command did from one event, the `nth` of its
-   * type (from 0), to the first of another after it.
-   */
-  function note(
-    game: Game,
-    [first, last]: [GameEvent["type"], GameEvent["type"]],
-    nth = 0,
-  ): string | null {
-    const { updates } = game;
-    const start = updates.flatMap((u, i) => (u.event.type === first ? [i] : []))[nth];
-    if (start === undefined) throw new Error(`No ${first} ${nth}`);
-    const end = updates.findIndex((u, i) => i >= start && u.event.type === last);
-    const update = updates[end];
-    if (!update) throw new Error(`No ${last} after ${first} ${nth}`);
-    return stepNote(
-      update.state,
-      updates.slice(start, end + 1).map((u) => u.event),
-    );
-  }
-
-  it("says why each thing the threat phase does matters, as the game stood just after it", () => {
-    const game = newGame({ encounters: ["heightened-security", "imperial-guard"] });
-    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" });
-    game.record = true;
-    endTurn(game);
-    endTurn(game);
-    // Nothing was asked all the way into round 2: one command played the whole threat phase.
-    expect(game.state.round).toBe(2);
-    expect(note(game, ["enemyMoved", "enemyMoved"])).toBe(
-      "In the threat phase it attacks every rogue in its room who isn't hidden, for 1 damage each.",
-    );
-    expect(note(game, ["enemyAttacked", "damage"])).toBe("Spider has 7 of 8 health left.");
-    expect(note(game, ["encounterDrawn", "encounterResolved"])).toBe(
-      "Cell Block A now has 6 locks to pick.",
-    );
-    expect(note(game, ["encounterDrawn", "encounterResolved"], 1)).toBe(
-      "It attacks Spider and Lydia in the threat phase unless each is hidden or gone by then.",
-    );
-  });
-
-  it("says when the Alarm next escalates, and never what any threshold will do", () => {
-    const { alarmThresholds } = getScenario("jailbreak");
-    for (let from = 0; from < 20; from++) {
-      const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
-      for (const { level } of alarmThresholds) {
-        if (level <= from) game.state.alarmThresholdsReached.push(level);
-      }
-      game.debug({ op: "setAlarm", value: from });
-      const { text, short } = roundOutlook(game.state).alarm;
-      expect([text, short]).toEqual([`It rises to ${from + 1}.`, `Rises to ${from + 1}`]);
-      game.record = true;
-      endTurn(game);
-      endTurn(game);
-      const next = alarmThresholds.find((t) => t.level > from);
-      // The rise that reaches one says nothing: what it did is told next.
-      const said = next?.level === from + 1 ? null : `Next escalation at ${next?.level}`;
-      expect(note(game, ["alarm", "alarm"]), `from ${from}`).toBe(said);
-    }
-  });
-});
-
 describe("locationText", () => {
   it("is a room's On Reveal and its rules, without what a tabletop player sets up", () => {
     const text = (id: string) => locationText(getLocationDef(id));
@@ -269,6 +206,15 @@ describe("roundOutlook", () => {
       "Rises to 1",
       "2 cards",
     ]);
+  });
+
+  it("says how high the Alarm goes, and never what a threshold it reaches will do", () => {
+    const game = newGame();
+    for (let from = 0; from < 20; from++) {
+      game.debug({ op: "setAlarm", value: from });
+      const { text, short } = roundOutlook(game.state).alarm;
+      expect([text, short]).toEqual([`It rises to ${from + 1}.`, `Rises to ${from + 1}`]);
+    }
   });
 
   it("names a card that acts at the end of the player phase, while a rogue is in its room", () => {

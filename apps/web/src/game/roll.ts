@@ -6,6 +6,7 @@
 import {
   type GameState,
   resolvedTestTerms,
+  resolvedTestTotals,
   type SkillTest,
   type TestResult,
   type TestTerm,
@@ -25,8 +26,10 @@ export interface Weighed {
 /** A test's numbers. */
 export interface TestNumbersData {
   target: number;
-  /** What is added to the dice, one by one, in the order it goes onto the total: what came after them last. */
+  /** What is added to the dice, one by one, in the order it goes onto the total. */
   terms: readonly TestTerm[];
+  /** The running total: after the dice, then after each of the terms. */
+  totals: readonly number[];
   dice: [number, number] | null;
   /** The chance to succeed, before the dice. */
   chance: number;
@@ -45,6 +48,7 @@ export function scaleEnd({ target, total }: Pick<TestNumbersData, "target" | "to
 export interface Standing {
   target: number;
   terms: TestTerm[];
+  totals: number[];
   total: number;
   chance: number;
   result: TestResult | null;
@@ -52,11 +56,12 @@ export interface Standing {
 
 /** A roll's numbers from where it stands. */
 export function rollNumbers(status: Standing): TestNumbersData {
-  const { target, terms, total, chance, result } = status;
+  const { target, terms, totals, total, chance, result } = status;
   const dice = result?.dice ?? null;
   return {
     target,
-    terms: [...terms.filter((t) => !t.afterRoll), ...terms.filter((t) => t.afterRoll)],
+    terms,
+    totals,
     dice,
     chance,
     total,
@@ -78,15 +83,11 @@ export function testNumbers(
   const status = testStatus(state, test);
   if (!final) return rollNumbers(status);
   const terms = resolvedTestTerms(state, test, final);
-  return rollNumbers({ ...status, terms, total: final.total, result: final });
+  const totals = resolvedTestTotals(state, test, final);
+  return rollNumbers({ ...status, terms, totals, total: final.total, result: final });
 }
 
 /** What a term is called beside its number: "Dexterity", "Might (Crowbar)" for a stat a card lends. */
 export function termName({ label, lentBy }: TestTerm): string {
   return lentBy ? `${label} (${lentBy})` : label;
-}
-
-/** The total with the dice and the first `added` terms on it: the engine's, less what is still to come. */
-export function totalSoFar({ total, terms }: TestNumbersData, added: number): number {
-  return terms.slice(added).reduce((sum, t) => sum - t.value, total);
 }

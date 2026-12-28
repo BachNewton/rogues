@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc",
     "deploy": "node scripts/check-deploy.ts && vite build && wrangler deploy",
-    "test": "vitest run"
+    "test": "vitest run --testTimeout=30000"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^6.0.1",

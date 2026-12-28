@@ -1,31 +1,40 @@
 /**
- * The lobby, drawn from the stores, and dragging a rogue between the pool and
- * the player's own area. The view is `Lobby.tsx`; what each press does is in
- * `ui/lobby.ts`.
+ * The lobby, and a scenario's Players and seats, drawn from the stores, and
+ * dragging a rogue between the pool and the player's own area. The views are in
+ * `Lobby.tsx`; what each press does is in `ui/lobby.ts`.
  */
 import { MAX_ROGUES, type RogueId } from "@rogues/engine";
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
+import { useGame } from "../game/store.ts";
 import { keyHint } from "../input/keys.ts";
-import { useOnline } from "../net/online.ts";
+import { announceName, useOnline } from "../net/online.ts";
 import {
   allRogues,
+  canMove,
   chooseScenario,
   giveBack,
   notReady,
   openBook,
+  poolOpen,
   pressRogue,
   startChosen,
   tableOf,
   takeRogue,
-  teamHasRoom,
   teamOf,
+  toGame,
   turnPage,
 } from "../ui/lobby.ts";
 import { leaveGame } from "../ui/rooms.ts";
 import { useUi } from "../ui/store.ts";
 import { pageIndex, STORYBOOK } from "../ui/storybook.ts";
 import { Details, OnlineBanner, ProfileCorner } from "./Connected.tsx";
-import { type LobbyData, LobbyView, type LobbyZone, type RogueEvents } from "./Lobby.tsx";
+import {
+  LobbyView,
+  type LobbyZone,
+  type RogueEvents,
+  type RoguesData,
+  SeatsView,
+} from "./Lobby.tsx";
 
 /** How far the pointer moves before a press is a drag, in pixels. */
 const DRAG_PX = 6;
@@ -62,26 +71,35 @@ function zoneAt(mine: boolean, x: number, y: number): LobbyZone | null {
   return y > pool.bottom ? "area" : null;
 }
 
-export function LobbyScreen() {
+/**
+ * The table as the stores have it: who holds what, the rogue the player has in
+ * hand, and what presses and drags on a rogue do.
+ */
+function useTable() {
   const online = useOnline();
   const lifted = useUi((s) => s.lifted);
   const device = useUi((s) => s.device);
   const [copied, setCopied] = useState(false);
-  const [dragged, setDragged] = useState<LobbyData["dragged"]>(null);
+  const [drag, setDrag] = useState<RoguesData["dragged"]>(null);
   const press = useRef<{ rogue: RogueId; mine: boolean; x: number; y: number } | null>(null);
   /** The press just ended was a drag, so the click that follows it is nothing. */
   const wasDrag = useRef(false);
   const fit = useFit();
 
-  const { players, book, connection } = online;
-  const team = teamOf(players);
-  const why = notReady(team, book);
-  const areas = tableOf(online);
-
   const release = () => {
     press.current = null;
-    setDragged(null);
+    setDrag(null);
   };
+  // Someone else may take the rogue being dragged. Their card leaves the pool, and
+  // the pointer's events with it, so the drag has to be ended here.
+  const lost = drag !== null && !canMove(drag.rogue, online);
+  useEffect(() => {
+    if (!lost) return;
+    press.current = null;
+    wasDrag.current = false;
+    setDrag(null);
+  }, [lost]);
+
   const rogueEvents: RogueEvents = (rogue) => ({
     onClick() {
       if (wasDrag.current) wasDrag.current = false;
@@ -91,8 +109,9 @@ export function LobbyScreen() {
       wasDrag.current = false;
       if (e.button !== 0) return;
       useUi.getState().setDevice(e.pointerType === "touch" ? "touch" : "mouse");
+      if (!canMove(rogue, online)) return;
       const mine = online.seats.includes(rogue);
-      if (mine || teamHasRoom()) press.current = { rogue, mine, x: e.clientX, y: e.clientY };
+      press.current = { rogue, mine, x: e.clientX, y: e.clientY };
     },
     onPointerMove(e) {
       const p = press.current;
@@ -104,7 +123,7 @@ export function LobbyScreen() {
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
       }
       const { clientX: x, clientY: y } = e;
-      setDragged({ rogue: p.rogue, x, y, over: zoneAt(p.mine, x, y) });
+      setDrag({ rogue: p.rogue, x, y, over: zoneAt(p.mine, x, y) });
     },
     onPointerUp(e) {
       const p = press.current;
@@ -117,42 +136,72 @@ export function LobbyScreen() {
     onPointerCancel: release,
   });
 
+  return {
+    online,
+    data: {
+      code: online.room ?? "",
+      copied,
+      areas: tableOf(online),
+      closed: !poolOpen(online),
+      lifted,
+      dragged: lost ? null : drag,
+      hint: keyHint("confirm", device),
+    },
+    props: {
+      profile: <ProfileCorner />,
+      fit,
+      rogueEvents,
+      onLeave: leaveGame,
+      onCopy() {
+        void navigator.clipboard?.writeText(location.href).then(() => setCopied(true));
+      },
+      onPutDown() {
+        if (lifted) pressRogue(lifted);
+      },
+    },
+  };
+}
+
+export function LobbyScreen() {
+  const { online, data, props } = useTable();
+  const { players, book, connection, tales } = online;
+  const why = notReady(teamOf(players), book);
   return (
     <>
       <LobbyView
+        {...props}
         lobby={{
-          code: online.room ?? "",
-          copied,
+          ...data,
           pages: STORYBOOK,
           page: pageIndex(book.page),
           bookOpen: book.open,
-          tales: online.tales,
+          tales,
           rogues: allRogues(),
-          areas,
-          full: teamOf(areas).length >= MAX_ROGUES,
           ready: connection === "online" && why === null,
           note: why === "many" ? `${MAX_ROGUES} rogues at most` : null,
-          lifted,
-          dragged,
-          hint: keyHint("confirm", device),
-        }}
-        profile={<ProfileCorner />}
-        fit={fit}
-        rogueEvents={rogueEvents}
-        onLeave={leaveGame}
-        onCopy={() => {
-          void navigator.clipboard?.writeText(location.href).then(() => setCopied(true));
         }}
         onTurn={turnPage}
         onChoose={chooseScenario}
         onOpenBook={openBook}
-        onPutDown={() => {
-          if (lifted) pressRogue(lifted);
-        }}
         onStart={startChosen}
       />
       <Details wide />
       <OnlineBanner />
     </>
+  );
+}
+
+/** Players and seats, over the scenario being played. */
+export function SeatsScreen() {
+  const { data, props } = useTable();
+  const rogues = useGame((s) => s.state.rogues);
+  // The room hears a new name even when the screen goes with the profile still open.
+  useEffect(() => announceName, []);
+  return (
+    <div className="r-seats">
+      <SeatsView {...props} seats={{ ...data, rogues: rogues.map((r) => r.id) }} onPlay={toGame} />
+      <Details wide />
+      <OnlineBanner />
+    </div>
   );
 }

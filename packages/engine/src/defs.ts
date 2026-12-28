@@ -131,8 +131,12 @@ export interface ItemAbility {
   label: string;
   /** "action" costs an action; "free" is offered alongside actions; a trigger kind is offered in that window. */
   timing: "action" | "free" | TriggerKind;
+  /** What using it costs, beside the action its timing says: `useAbility` charges these. */
   exhaust?: boolean;
   spendUse?: boolean;
+  gear?: number;
+  /** How the card prints that cost, up to where what it does begins: "As an action, spend a use: ". */
+  costText: string;
   /** For an ability used in a window: what it waits for, as FastPlay.waitsFor. */
   waitsFor?: string;
   canUse?(ctx: ItemContext, trigger: Trigger | null): boolean;
@@ -150,6 +154,10 @@ export interface PlayerCardDef {
   cardClass: CardClass;
   cost: number;
   uses: number | null;
+  /**
+   * Its rules, as printed, but for what its data says apart: Ranged, and what
+   * its ability costs. `cardText` puts those before them.
+   */
   text: string;
   /** Its attack reaches enemies at connected locations too: the Ranged keyword. */
   ranged?: boolean;
@@ -213,6 +221,8 @@ export interface LocationContext {
 export interface LocationAction {
   id: string;
   label: string;
+  /** How the card prints that it costs an action, up to where what it does begins: "As an action, ". */
+  costText: string;
   limit: "rogueRound" | "rogueGame" | "groupGame" | null;
   canUse?(ctx: LocationContext): boolean;
   resolve(ctx: LocationContext): Gen;
@@ -227,7 +237,7 @@ export interface LocationDef {
   defense: number | null;
   /** Locks printed on the card: a count, per rogue when perRogue. */
   locks: { count: number; perRogue: boolean } | null;
-  /** Its rules and actions, as printed; `locationText` puts its On Reveal before them, for a player to read. */
+  /** Its rules, as printed, but for its On Reveal and what its action costs: `locationText` puts those before them, for a player to read. */
   text: string;
   /** What the card tells a tabletop player to set up ("Rogues start here."). The engine does it, so no player is shown it. */
   setupText?: string;

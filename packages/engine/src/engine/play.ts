@@ -1,7 +1,7 @@
 /** Playing cards from hand and using cards in play. */
 import type { ItemAbility, ItemContext } from "../defs.ts";
 import type { EffectSource, GameState, InPlayCard, RogueState, Trigger, Uid } from "../types.ts";
-import { discardFromPlay, playCost, toDiscard } from "./effects.ts";
+import { discardFromPlay, loseGear, playCost, toDiscard } from "./effects.ts";
 import type { Gen } from "./prompt.ts";
 import { isUnseen, log, playerDefOf } from "./state.ts";
 import { handOf, inPlayOf, moveCard } from "./zones.ts";
@@ -100,12 +100,13 @@ export function canUseAbility(
   if (ability.exhaust && item.exhausted) return false;
   // A card without uses (usesLeft null) never runs out: Varick's Silver Sword.
   if (ability.spendUse && item.usesLeft !== null && item.usesLeft <= 0) return false;
+  if (rogue.gear < (ability.gear ?? 0)) return false;
   if (playerDefOf(state, item.uid).onlyUnseen && !isUnseen(state, rogue)) return false;
   const ctx: ItemContext = { state, rogue, uid: item.uid, item };
   return ability.canUse ? ability.canUse(ctx, trigger) : true;
 }
 
-/** Uses an item's ability: exhausts it and spends a use as the ability says, then resolves it. */
+/** Uses an item's ability: exhausts it and spends a use and gear as the ability says, then resolves it. */
 export function* useAbility(
   state: GameState,
   rogue: RogueState,
@@ -119,6 +120,7 @@ export function* useAbility(
   if (ability.exhaust) item.exhausted = true;
   if (ability.spendUse && item.usesLeft !== null) item.usesLeft--;
   log(state, { type: "ability", rogue: rogue.id, card: uid, ability: abilityId });
+  if (ability.gear) loseGear(state, rogue, ability.gear);
   yield* resolvingEffect(
     state,
     { kind: "card", card: uid },

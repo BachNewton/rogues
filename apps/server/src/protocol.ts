@@ -3,7 +3,11 @@
  * is one room, a campaign one player plays alone included, for as long as it
  * lasts: the same code and the same address, evening after evening.
  *
- * A room is either in its lobby, between scenarios, or playing one. In the
+ * A room is either in its lobby, between scenarios, or playing one. When one is
+ * over, the first player to go back takes the room to its lobby, and the
+ * scenario is written down then, once. The others' clients keep showing how it
+ * ended until each goes back too, which the room isn't told: to it they are in
+ * the lobby, and the next scenario to start is theirs as well. In the
  * lobby it keeps the storybook the next scenario is chosen from and what came
  * of those played before; who holds which rogue is on their connections, as it
  * is in play. Anyone in the room may do anything there is to do in it: nobody
@@ -230,9 +234,10 @@ export type ClientMessage =
       status: GameStatus;
     }
   /**
-   * The scenario is done with, and everyone goes back to the lobby: it's over,
-   * or was begun on another version, whose client sends this before a hello
-   * (with the id the room's stamp message gave).
+   * The scenario is done with, and the room goes back to its lobby: it's over,
+   * and this is the first player to leave it, or it was begun on another
+   * version, whose client sends this before a hello (with the id the room's
+   * stamp message gave).
    */
   | { type: "finish"; epoch: number; after: string | null }
   /** Replace the scenario being played, whose log ends with `after`, with a fresh start of it. `id` is the new setup's. */

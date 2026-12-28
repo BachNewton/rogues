@@ -29,7 +29,9 @@ function box(name: string, more: Partial<Example> = {}): { data: NowData; html: 
 }
 
 /** The game as Lydia's player sees it, with Spider's a partner. */
-const AS_LYDIA = { online: { seats: ["lydia"], players: [] } } satisfies Partial<Example>;
+const AS_LYDIA = {
+  online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
+} satisfies Partial<Example>;
 
 const buttons = (html: string): string[] => html.match(/<button[^>]*>.*?<\/button>/g) ?? [];
 const kinds = (data: NowData | null) => data?.buttons.map((b) => b.kind);
@@ -179,6 +181,11 @@ describe("a partner's roll", () => {
     expect(data).toMatchObject({ who: mine.who, test: mine.test, buttons: [], waitingFor: null });
   });
 
+  it("says when nobody holds them", () => {
+    const { data } = box("test-no-player");
+    expect(data).toMatchObject({ waitingFor: { name: "Spider" }, vacant: true, buttons: [] });
+  });
+
   it("lists what they could still add from what they have in play, and nothing of their hand", () => {
     const { data, html } = box("test-partner");
     expect(data.helps).toEqual([{ label: "Good Luck Charm", value: "+1", odds: "72% → 83%" }]);
@@ -258,6 +265,31 @@ describe("a step that waits", () => {
       waitingFor: { name: "Spider" },
     });
     expect(threshold.html).toContain("Waiting for");
+  });
+
+  it("says when nobody holds the rogue it waits for, though it is their moment, and still has nothing to press", () => {
+    for (const name of ["step-no-player", "step-death-no-player"]) {
+      const { data, html } = box(name);
+      expect(data, name).toMatchObject({
+        who: { name: "Spider" },
+        waitingFor: { name: "Spider" },
+        vacant: true,
+        buttons: [],
+      });
+      expect(words(html), name).toMatch(/Waiting for S Spider No player/);
+    }
+    const threshold = box("step-threshold-waiting-for", {
+      online: { seats: ["lydia"], players: [] },
+    });
+    expect(threshold.data).toMatchObject({ waitingFor: { name: "Spider" }, vacant: true });
+    // Someone holds him, or it isn't known who is there: nothing is said of his seat.
+    expect(box("step-threshold-waiting-for").html).not.toContain("No player");
+    const unknown = { ...sceneOf("step-no-player"), online: null };
+    expect(nowData(unknown)).toMatchObject({ waitingFor: null, vacant: false });
+    // Whoever takes his seat has Continue.
+    const taken = box("step-no-player", { online: { seats: ["lydia", "spider"], players: [] } });
+    expect(taken.data).toMatchObject({ waitingFor: null });
+    expect(labels(taken.data)).toEqual(["Continue"]);
   });
 
   it("is an Alarm threshold's with its level, its text and the card it brought in, whatever reached it", () => {
@@ -525,6 +557,29 @@ describe("something being weighed", () => {
       expect(data.buttons).toEqual(asked.buttons);
     }
     expect(labels(asked)).toEqual(["Will", "Might", "Back"]);
+  });
+
+  it("shows the roll that Pass leads to, and leaves Pass there to be pressed", () => {
+    const asked = box("pass-odds").data;
+    const { data } = box("pass-odds", {
+      pointing: ({ pending }) => ({
+        over: pending?.options.find((o) => o.kind === "pass")?.id ?? null,
+      }),
+    });
+    expect(data).toMatchObject({ showing: "weighed", test: { chance: expect.closeTo(0.08, 2) } });
+    expect(data.buttons).toEqual(asked.buttons);
+    expect(labels(data)).toEqual(["Pass"]);
+  });
+
+  it("is the same with the keyboard's cursor on an answer", () => {
+    const { scene } = runExample({
+      ...example("choice-odds"),
+      ui: { cursorVisible: true, device: "keyboard", menuIndex: 1 },
+    });
+    expect(nowData(scene)).toMatchObject({
+      showing: "weighed",
+      test: { target: 9, chance: expect.closeTo(0.58, 2) },
+    });
   });
 
   it("says what else a card adds to a success, beside the chance it leaves", () => {

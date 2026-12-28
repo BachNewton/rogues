@@ -1,4 +1,4 @@
-/* A campaign's room: its notice, and who plays which rogue. */
+/* A campaign's room: its code and its notice. */
 
 /* Only when something is known to be wrong. Top centre, under the round strip. */
 .r-online-banner {
@@ -24,16 +24,6 @@
   font-weight: bold;
   letter-spacing: 0.1em;
 }
-/* A gap between rows, so two selected rows side by side read as two. */
-.r-online-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.r-online-list .r-option-side {
-  white-space: normal;
-  text-align: right;
-}
 /* A scenario begun on an older version has nothing under it but its notice, in the middle of the window. */
 .r-online-closed {
   position: absolute;
@@ -55,11 +45,4 @@
 .r-online-delete {
   width: min(360px, calc(100vw - 32px));
   font-size: 14px;
-}
-/* Who plays which rogue: the room's code with its invite link, then a toggle per rogue. */
-.r-seat-room {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
 }

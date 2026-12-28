@@ -68,9 +68,9 @@ describe("what this player is on", () => {
       how: "drag",
     });
     // An action or a piece is nothing on the others' screens until it is aimed at something.
-    const [lock] = targetsOf(scene, { kind: "action", action: "pickLock" });
+    const [lock] = targetsOf(scene, { kind: "action", rogue: "spider", action: "pickLock" });
     if (!lock) throw new Error("No lock to pick");
-    const picking = { kind: "action", action: "pickLock" } as const;
+    const picking = { kind: "action", rogue: "spider", action: "pickLock" } as const;
     expect(on(held(picking))?.how).toBe("point");
     expect(on(held(picking, lock))).toEqual({
       target: { kind: "location", cell: lock.option.cell },
@@ -79,7 +79,12 @@ describe("what this player is on", () => {
   });
 
   it("is the deck while its top card is dragged, never which card that is", () => {
-    const taken = { source: { kind: "deck" }, targets: [], how: "drag", over: null } as const;
+    const taken = {
+      source: { kind: "deck", rogue: "spider" },
+      targets: [],
+      how: "drag",
+      over: null,
+    } as const;
     expect(on({ taken: { ...taken, targets: [] } })).toEqual({
       target: { kind: "pile", pile: "deck" },
       how: "drag",

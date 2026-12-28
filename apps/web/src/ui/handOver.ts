@@ -38,8 +38,9 @@ function settle(): void {
   if (to === from) return;
   useUi.setState({
     shownRogue: to,
-    // A pile's list is of the rogue who was on screen.
+    // A pile's list is of the rogue who was on screen, and so is what was picked up.
     pileOpen: null,
+    taken: null,
     handOver:
       from && to
         ? { from, to, why: reason(state, to, ui.viewRogue), n: (ui.handOver?.n ?? 0) + 1 }

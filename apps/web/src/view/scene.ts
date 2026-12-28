@@ -87,6 +87,15 @@ export function viewerOf({ seats, ui }: Pick<Scene, "seats" | "ui">): Viewer {
   return { held: seats, picked: ui.viewRogue, last: ui.shownRogue };
 }
 
+/** Whether nobody in the room holds a rogue: no one can act for them until someone takes the seat. False when who is there isn't known. */
+export function nobodyHolds({ seats, online }: Pick<Scene, "seats" | "online">, rogue: RogueId) {
+  return (
+    online !== null &&
+    !seats.includes(rogue) &&
+    !online.players.some((p) => p.seats.includes(rogue))
+  );
+}
+
 /** The UI as a page load starts it: nothing open, mouse, no cursor ring. */
 export const RESTING_UI: SceneUi = {
   menu: null,

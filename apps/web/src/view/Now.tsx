@@ -39,7 +39,7 @@ import { figures } from "../game/figures.ts";
 import { isHeld, mayBackOut } from "../game/held.ts";
 import { resultIn } from "../game/lastResult.ts";
 import { anchor } from "../game/motions.ts";
-import { extras, type Odds, oddsOf, testsOf } from "../game/odds.ts";
+import { extras, oddsOf, testsOf } from "../game/odds.ts";
 import { type TestNumbersData, testNumbers } from "../game/roll.ts";
 import { type RollMoment, rolled, UNROLLED } from "../game/rollPlay.ts";
 import { leads, type PlayedStep, restsOnTurn, type StepShown, stepKind } from "../game/steps.ts";
@@ -48,11 +48,10 @@ import type { Aim } from "../ui/acting.ts";
 import { answersOnMap, marksFor, type PanelEntry, panelEntries } from "../ui/menuModel.ts";
 import { CardFace, type ItemMarks, itemMarks } from "./Card.tsx";
 import { ActionRow, Button } from "./kit.tsx";
-import { OddsMark } from "./Odds.tsx";
 import { addedBy, type ProposedRoll, withProposal } from "./proposal.ts";
 import { ownColour, type RogueBadge, RogueName, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import { RollView } from "./Roll.tsx";
-import { type Scene, viewerOf } from "./scene.ts";
+import { nobodyHolds, type Scene, viewerOf } from "./scene.ts";
 
 // ── Data ─────────────────────────────────────────────────────────────────────
 
@@ -78,8 +77,6 @@ export interface NowButton {
   hint: string | null;
   /** Its words; for another rogue's hand, what follows their name ("can respond"); null for a rogue an answer picks. */
   label: string | null;
-  /** What its answer would do to a roll: odds are shown on this box's own buttons, and nowhere outside it. */
-  odds?: Odds | null;
   /** The rogue an answer picks, or whose hand it shows. */
   who: RogueBadge | null;
   /** Another rogue's hand ("Lydia can respond"), rather than an answer. */
@@ -128,8 +125,10 @@ export interface NowData {
   /** What a partner could still add to the roll that waits. */
   helps: Help[];
   buttons: NowButton[];
-  /** The rogue whose player everyone waits for, when that isn't whose moment it is. */
+  /** The rogue whose player everyone waits for, when that isn't whose moment it is, or they have no player. */
   waitingFor: RogueBadge | null;
+  /** Nobody holds that rogue: the game waits until someone takes their seat. */
+  vacant: boolean;
   /** What this player is weighing would roll, in one line, for screen readers. */
   spoken: string | null;
 }
@@ -149,6 +148,7 @@ export const NOTHING: Omit<NowData, "showing" | "label"> = {
   helps: [],
   buttons: [],
   waitingFor: null,
+  vacant: false,
   spoken: null,
 };
 
@@ -271,7 +271,6 @@ function entryButtons(scene: Scene, viewed: string | null): NowButton[] {
                 : entry.option.rogue
                   ? null
                   : optionLabel(entry.option, ui.marked),
-            odds: entry.kind === "option" ? oddsOf(scene.previews(entry.option)) : null,
             who: entryRogue(state, entry),
             view: entry.kind === "view",
             action: { kind: "entry", entry },
@@ -314,6 +313,16 @@ function helpsFor(scene: Scene, test: SkillTest): Help[] {
   });
 }
 
+/** Who the box, about `who`, says everyone waits for: nobody when it is about them already, unless they have no player. */
+function waitFor(
+  scene: Scene,
+  rogue: string,
+  who: string | undefined,
+): Pick<NowData, "waitingFor" | "vacant"> {
+  const vacant = nobodyHolds(scene, rogue);
+  return { waitingFor: vacant || rogue !== who ? badge(scene.state, rogue) : null, vacant };
+}
+
 /** A window, test or choice waiting for an answer. */
 function promptNow(scene: Scene, prompt: Prompt): NowData {
   const { state, seats } = scene;
@@ -333,7 +342,7 @@ function promptNow(scene: Scene, prompt: Prompt): NowData {
       ...entryButtons(scene, viewed?.id ?? null),
       ...(mayBackOut(scene.held, seats) ? [backButton(scene)] : []),
     ],
-    waitingFor: !mine && asked !== undefined && asked !== who ? badge(state, asked) : null,
+    ...(!mine && asked !== undefined && waitFor(scene, asked, who)),
   };
   if (prompt.kind === "choice") {
     return {
@@ -386,8 +395,9 @@ function moveOn(scene: Scene): NowButton {
 /**
  * A step the rules played on their own, shown before the game moves on. On one
  * that waits, the player who leads it has one action, which moves everyone on,
- * and anyone else is told who they wait for. One that passes, and has nothing
- * to say that the map or a card doesn't show, has no box.
+ * and anyone else is told who they wait for, and when that rogue has no player.
+ * One that passes, and has nothing to say that the map or a card doesn't show,
+ * has no box.
  */
 function stepNow(scene: Scene, step: StepShown): NowData | null {
   const told = stepTold(scene.state, step);
@@ -399,7 +409,7 @@ function stepNow(scene: Scene, step: StepShown): NowData | null {
     ...shown,
     showing: "step",
     buttons: leading ? [moveOn(scene)] : [],
-    waitingFor: leading || leader?.id === shown.who?.id ? null : leader,
+    ...(!leading && leader && waitFor(scene, leader.id, shown.who?.id)),
   };
 }
 
@@ -628,7 +638,6 @@ function Buttons({
           ) : (
             b.label
           )}
-          <OddsMark odds={b.odds ?? null} />
         </Button>
       ))}
     </ActionRow>
@@ -670,7 +679,7 @@ export function NowView({
     </span>
   );
   if (!data) return <div className="r-now-place">{spoken}</div>;
-  const { test, card, buttons, showing, says, helps, waitingFor } = data;
+  const { test, card, buttons, showing, says, helps, waitingFor, vacant } = data;
   const moment = test && ((test.dice && (at ?? rolled(test.terms.length))) || UNROLLED);
   const foot = buttons.length > 0 && (
     <Buttons buttons={buttons} onHover={onHover} onPress={onPress} />
@@ -728,6 +737,7 @@ export function NowView({
           {waitingFor && (
             <div className="r-now-waiting">
               Waiting for <RogueName who={waitingFor} />
+              {vacant && <span className="r-frame-open">No player</span>}
             </div>
           )}
           {foot}

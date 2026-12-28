@@ -1801,6 +1801,12 @@ describe("Barlo, once convinced", () => {
     const { game, uid } = joined();
     game.debug({ op: "setGear", rogue: "spider", value: 0 });
     expect(optionIds(game, "spider")).not.toContain(`ability:${uid}:pick`);
+    expect(cardState(game, "spider", "barlo")).toMatchObject({
+      status: "blocked",
+      reason: { kind: "notEnoughGear", need: 1, have: 0 },
+      plain: "Needs 1 gear",
+      detail: "Barlo, Old Thief costs 1 gear to use, and Spider has 0.",
+    });
   });
 });
 
@@ -3054,7 +3060,7 @@ describe("stopped by something in play", () => {
     game.debug({ op: "setGear", rogue: "spider", value: 0 });
     expect(reasonOf(game, "spider", "knock")).toBe("notEnoughGear");
     expect(cardState(game, "spider", "barlo")).toMatchObject({
-      reason: { kind: "conditionNotMet" },
+      reason: { kind: "notEnoughGear" },
       plain: "Needs 1 gear",
     });
     const item = (defId: string) => {

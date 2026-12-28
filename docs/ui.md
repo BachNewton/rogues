@@ -286,14 +286,16 @@ outline that says **In play**, which is where an item goes.
   left. Its top card is drawn by dragging it into the hand, or by clicking the
   deck twice; hovered or focused, it says what that costs
   ("Draw · 1 action"). When Draw isn't offered (a test, a window, another
-  rogue's turn) it rests dimmed, and pressing or dragging it does nothing.
+  rogue's turn) it rests dimmed, and pressing or dragging it does nothing, nor
+  does its key.
 - **Look**, a tab beside the deck and not on it, opens the list of the cards
   left in the deck, sorted by name, with a line saying that the order they
   will be drawn in is hidden. A rogue's deck is theirs to look through: a
   player watching a rogue they don't hold has no Look tab.
 - **The discard pile**, at the left end, shows how many cards are in it;
-  pressing it opens its list, newest first. It's also where a card from hand
-  is scrapped: dropped on it (see [Acting](#acting)).
+  pressing it opens its list, newest first, unless a card that can be
+  scrapped is held up: the press scraps it then. It's also where a card from hand
+  is scrapped: put on it (see [Acting](#acting)).
 
 One viewer lists either pile, over the map's free area: whose pile it is, how
 many cards, how they're sorted, and each card in full. A choice about
@@ -484,7 +486,7 @@ device that was used last.
 | Pan | Drag, or hold WASD | One-finger drag | Right stick |
 | Zoom | Wheel, + and − | Pinch | Triggers |
 | Play a card, use an item, add a boost | Drag it where it goes, or click it and then its target, or click it again when there is only one; Enter on it, twice | — | A on it, twice |
-| Scrap a card from hand | Drag it onto the discard pile | Drag it onto the discard pile | — |
+| Scrap a card from hand | Drag it onto the discard pile, or click it and then the pile; Enter on it, the arrow keys to the pile, then Enter | Drag it onto the discard pile | — |
 | Mark a card of the opening hand, or unmark it | Click it; Enter on it | Tap it | A on it |
 | Replace the cards marked, or keep the hand | The Replace button (Enter while no card is under the cursor) | Replace button | A on the Replace button |
 | Roll a test | Enter, whatever is focused, or the Roll button | Roll button | A, or the Roll button |
@@ -502,7 +504,7 @@ device that was used last.
 | Debug menu | `~` | Long press on the menu button | Select + Start |
 
 The mouse plays with its left button alone. The right button is the
-browser's: no part of the game answers it, and giving it a use is a decision
+browser's, and opens its menu: no part of the game answers it, and giving it a use is a decision
 for the whole game, not one control.
 
 Each action has one control on screen, and a key or button that reaches it:
@@ -511,7 +513,11 @@ the deck draws, and R and X press it; the basic actions are in the band, and 1,
 is beside it until the rogue does something, and H and L3 press it; the log's button
 opens and closes it, and L and Y press it; the objectives' summary does the
 same for them, and O presses it. A key whose control isn't offered
-now does nothing: R during a test, Space during a window.
+now does nothing: R during a test, Space during a window. The band's controls
+are the rogue on screen's, and so are their keys: a player who holds two rogues
+and has brought up the one whose turn it isn't sees that rogue's deck, actions
+and End turn dimmed, and neither a click nor a key acts for the other. To act,
+they switch back.
 
 The cursor steps along the band as one row (Q and E, LB and RB), round and
 round. From the map it steps onto the hand first: its first card going right,
@@ -598,8 +604,9 @@ whatever comes and goes.
 
 ## Odds
 
-**Odds are shown in the "now" box and nowhere else.** Nothing on the map, on a
-card has a chance on it. To explore, a player points: while the
+**Odds are shown in one place: the roll's own row in the "now" box.** Nothing
+on the map, on a card or on a button, the box's own included, has a chance on
+it. To explore, a player points: while the
 pointer, or the keyboard's cursor, is on something a click would choose, the box
 shows the roll that would come of it, before anything is committed to. Moving
 away brings back what the box showed.
@@ -632,9 +639,11 @@ clear of the box, and says nothing of odds.
 **What a partner weighs is theirs.** The box never shows it: only the room or the
 card they are on is marked, where it is (`net/attention.ts`).
 
-**The box's own buttons keep their odds** (`view/Odds.tsx`), since they are in
-it: Will and Might, Pass when passing leads to a roll. Pointing at End turn shows
-the roll an injury asks for as the turn ends.
+**The box's own buttons say only the answer**: Will and Might, Roll, Pass.
+Pointing at one, or moving to it with the keyboard, shows its roll in the row
+over it, Pass included when passing leads to a roll, and the buttons stay where
+they are. Pointing at End turn shows the roll an injury asks for as the turn
+ends.
 
 **A proposal never tells what a player couldn't know.** Moving into a face-down
 room, or anything that draws a card, has none. The rolls are the engine's
@@ -667,9 +676,9 @@ where each can go comes from the engine's options.
 
 - **A dashed edge says "it goes here", and nothing else has one while a thing is
   held.** So there is one, unless there really is a choice: a room for each it
-  can move to. The ring of the room a roll happens in goes meanwhile. The
-  discard pile only says what scrapping gives, and gets its ring once the card
-  is over it.
+  can move to. The ring of the room a roll happens in goes meanwhile. While the
+  card has anywhere else to go, the discard pile only says what scrapping gives,
+  and gets its ring once the card is over it.
 - **Dragged**, it goes with the pointer, the places it can go are lit, and
   letting go over one does it: dragging a thing onto its target is the
   confirmation. Let go anywhere else, it springs back.
@@ -677,20 +686,27 @@ where each can go comes from the engine's options.
   A click on one of them does it. When there is only one thing it can do, a
   second click on the thing itself does it too, never for the rogue's piece,
   whose room is always chosen on the map. A click anywhere else on the map, or on
-  another thing that can be picked up, Backspace or Esc puts it back. No words say what to press: the thing stands up with a lit
+  another thing that can be picked up, Backspace or Esc puts it back, and so does
+  bringing another rogue on screen. No words say what to press: the thing stands up with a lit
   edge, and the place it goes has a dashed one.
 - **With the keyboard**, Enter on a thing is a click on it. The arrow keys aim at
   the places in turn, those on the map by where they lie, and Enter does it.
 - **Nothing is chosen until it is put down.** Until then the "now" box shows what
   it would roll (see [Odds](#odds)). A card that asks which room or enemy is
   answered by where it is put, and asks nothing more.
-- **Scrapping** has no key and no button: it is the one place that never counts
-  as the only one, so a second click never scraps. While a card that can be
-  scrapped is held, the pile says what that does, "Scrap · +2 gear · 1 action";
-  over the pile, the card covers it, and carries those words beside it. Drawing
+- **Scrapping** is putting a card on the discard pile, dragged there or held up
+  and then the pile clicked, which scraps it and doesn't open the pile's list.
+  It has no button and no key of its own, and it is the one place that never
+  counts as the only one, so a second click on the card never scraps it. While a
+  card that can be scrapped is held, the pile says what that does,
+  "Scrap · +2 gear · 1 action"; one dragged over the pile covers it, and carries
+  those words beside it. Drawing
   is worded the same way, "Draw · 1 action".
-- **A card that can't be used refuses**: clicked, or dragged when it can't be
-  scrapped either, it gives a small shake and shows its reason beside it for a
+- **A card that can't be played but can be scrapped** is picked up like any
+  other, and the discard pile has the dashed edge, as the one place it can go.
+  Why it can't be played stays beside the card while it is pointed at.
+- **A card that can't be used at all refuses**: clicked or dragged, it gives a
+  small shake and shows its reason beside it for a
   moment ("Needs 2 gear", "Waits for an attack"), and nothing else happens. The
   rogue's piece can still be picked up when something keeps it where it is: the
   rooms next door are chained then, which is the answer.
@@ -772,7 +788,10 @@ precedence:
 - **A step the rules played on their own** (see
   [The rules' own steps](#the-rules-own-steps)). On a step that waits, the player
   who leads it has one action, **Continue**. Anyone else has nothing to press, and
-  sees **Waiting for Spider** only when the box isn't already Spider's.
+  sees **Waiting for Spider** only when the box isn't already Spider's. When
+  nobody holds Spider, everyone sees it whoever's the box is, with **No player**
+  after his name, marked as on [his frame](#a-rogues-frame). So does a roll, a
+  window or a choice that is his to answer.
 - **The opening hands** (see [The opening hands](#the-opening-hands)).
 - **A test**, with **Roll** and its key. The cards that can boost it are the ones
   that aren't dimmed, in hand and in play, a rogue's own ability among them. The
@@ -1051,7 +1070,8 @@ several rogues leads for each of them, and a player with every rogue leads
 throughout. On a turn it is the acting rogue; between turns, for what belongs to
 nobody else, the first rogue in seat order still in the game, who draws the
 first encounter and takes the first turn. If the player who leads is away, the
-game waits for them, or for anyone who takes that rogue's seat.
+game waits for them, or for anyone who takes that rogue's seat, and the box says
+that the rogue has no player.
 
 **One control moves on from a step that waits**: **Continue**, at the box's
 bottom right, where the default action always is (Enter, or A on a gamepad).
@@ -1509,8 +1529,9 @@ dies or escapes keeps their frame, faded, so nothing in it ever moves.
 Each frame (`view/Party.tsx`) shows:
 
 - the rogue's token and name, then who plays them: **You** on a seat the
-  player holds, and the name of anyone else who holds it (a count, with the
-  names on the rogue's card, when several do or the name is long). Seats are shared,
+  player holds, and an icon with the name of anyone else who holds it (the icon
+  alone when the row has no room for the whole name, and a count when several
+  do, with the names on the rogue's card). Seats are shared,
   so a frame can show both: a rogue the player holds that a friend has taken
   too. On a seat nobody holds, **No player**, in the danger colour: no one can
   act for that rogue until someone takes the seat. A player alone in a game,
@@ -1672,8 +1693,8 @@ lands there too ("The campaign K7QM was deleted").
 
 A player back in a campaign holds the rogues they last held there, but for any
 someone else has taken since. One who arrives in the middle of a scenario with
-none starts on **Players and seats**, and closing it is how they go into the
-game.
+none starts on [Players and seats](#players-and-seats), and goes into the game
+from there.
 
 ## The lobby
 
@@ -1715,6 +1736,11 @@ row of **areas**, one for each player, the player's own first and named "You".
   **Giving one back** is the same, from the area to the pool.
 - **In an area a rogue is a mini**, and their full card is their details card. The place they left in the pool stays empty, so
   none of the others move.
+- **Only a rogue nobody holds can be taken.** One that someone else takes while
+  the player has them in hand, dragged or picked up, leaves the hand for that
+  player's area. When two players take the same one at the same moment, both hold
+  them: they are in both areas, and each gives back their own. While the room
+  can't be reached, the pool dims and nothing can be taken from it.
 - **Any player holds any number of rogues**, and there are four at most
   between them. With four taken the pool dims, and no more can be picked up.
 - **A player who holds none** has an empty area, with a dashed edge, and in the
@@ -1726,6 +1752,27 @@ everyone, with every rogue that is taken. It is dimmed until one is. The order
 the rogues are held in, player by player, is their seat order, which decides
 nothing: the players choose the order they act in as they play, by holding.
 
+### Players and seats
+
+In a scenario, who holds which rogue is changed on the lobby's own table
+(`SeatsView` in `view/Lobby.tsx`), which covers the game. It opens from the
+[game menu](#game-menu), and by itself for a player who arrives with no rogue.
+The pool has the rogues of this scenario only, and they are taken and given back
+as in the lobby, by anyone at any time. There is no storybook and no limit of
+four: the scenario and its team are settled.
+
+**To the game**, in Start's corner and on Enter, goes to the scenario with the
+rogues the player holds, one, several or none. The screen stays until then, so a
+player can take several. Esc and Backspace first put down a rogue that is picked
+up, and then go to the game too.
+
+A player acts for every rogue they hold, and only for those: the map, the
+cards, the deck and the "now" box offer nothing else. On a turn, test or
+window of a rogue they don't hold, the "now" box shows what's happening with
+nothing to press. A player who holds none watches whoever is acting, with no
+actions. When several players hold the same rogue, or one player's several
+devices do, whoever acts for them first, acts.
+
 ## Game menu
 
 Esc (Select on a gamepad, or the strip's menu button on a touch screen) opens the game menu over
@@ -1733,43 +1780,23 @@ everything, and the same key closes it. It opens even while a prompt is waiting
 for an answer: the prompt stays pending underneath, unchanged. While the menu
 is open, nothing else reaches the game: no map, band or "now" box. Up and
 down move through its items and confirm picks one. Its header (the title, the
-report button and Close) never scrolls, nor a screen's footer (Save report,
-Spectate and Hold all): only the content between them does, and never sideways. Its screens are a series of
+report button and Close) never scrolls, nor a screen's footer (Save report): only the content between them does, and never sideways. Its screens are a series of
 decisions, not a stack: back (Esc, Backspace, B), the header's **Close** and
 clicking outside all close the whole menu from any screen, and the player
 reopens it to choose differently.
 
-- **Players and seats.** The room's code, with **Copy invite link** (the room's
-  address), and the player's name, kept on the device for every campaign and
-  optional. Then a toggle per rogue, with everyone who holds it ("You", "You,
-  Sarah", "Alex", "No player"): pressing one takes that seat or lets it go. The
-  menu stays open, so a player can take several. **Hold all** takes every
-  rogue, and **Spectate** lets them all go, to watch. For a player who has yet
-  to choose in a game where nobody holds a rogue, Hold all is the screen's main
-  button, and Enter presses it (A on a gamepad); otherwise the screen has no
-  default. Anyone can change what they hold at any time. Whoever else is
-  watching or still choosing is listed under the rogues.
-
-  Seats are shared: several players, or one player's several devices, can hold
-  the same rogue, and whoever acts for them first, acts. Taking a seat takes it
-  from nobody, so a player whose friend has taken Lydia still holds her too,
-  until they let go of her here.
-
-  A player acts for every rogue they hold, and only for those: the map, the
-  cards, the deck and the "now" box offer nothing else. On a turn, test or
-  window of a rogue they don't hold, the "now" box shows what's happening with
-  nothing to press. A player who holds none watches whoever is acting, with no
-  actions.
+- **Players and seats** leaves the menu for [the table](#players-and-seats)
+  where rogues are taken and given back, with the room's code, its invite link
+  and the player's name.
 - **Settings.** The player's own settings, kept on the device, like the player's
   name, and never sent to the room, so each player has the game their own way.
   It's here above Credits, and on the title screen beside it. The settings are
   listed in `SETTINGS` (`apps/web/src/ui/settings.ts`), one under another: each
-  has its name and its value on a line, its control under them, and a line on
-  what it does. Up and down step through them, and left and right change the one
+  has its name and its value on a line and its control under them, and nothing
+  that explains it. Up and down step through them, and left and right change the one
   highlighted.
   - **Sound**: a slider for the volume, from 0% to 100% in tens, with its value
-    beside its name and **Quieter** and **Louder** at its ends, and **Mute**
-    beside the value. It starts on, at 70%. Dragging or left and right change it,
+    beside its name and **Mute** beside the value. It starts on, at 70%. Dragging or left and right change it,
     and each change plays a sound at the new volume; confirm mutes and unmutes
     while it's highlighted. Muting keeps the volume ("Muted" shows in its place),
     and changing the volume unmutes. See [Sound](#sound).
@@ -1822,10 +1849,13 @@ been seen, a panel in the centre says how it went
 (`view/GameOver.tsx`): who escaped and who died, each objective, as a row like
 those in [the objectives' panel](#the-objectives) without where it stands in
 words, any XP found along the way, and the total. Its one action is **Back to
-the lobby**, at its bottom right as its main button and on Enter. The first
-player to press it takes everyone back together. There the storybook is open at
-the scenario they played, with what came of it on its page, and each player
-still holds the rogues they had.
+the lobby**, at its bottom right as its main button and on Enter. It takes back
+only the player who presses it: the others stay on the panel until they press it
+too. In the lobby the storybook opens at the scenario they played, with what
+came of it on its page. Everyone in the room is there with the rogues they had,
+whoever is still on the panel included, and anyone in the lobby can start the
+next scenario, which brings everyone into it, from the panel too. A player who
+reloads the page once someone has gone back comes to the lobby.
 
 ## Debug menu
 
@@ -1862,8 +1892,8 @@ each view:
   only marks (the objectives' summary): then its name and its key are on a
   details card, which the kit gives it.
 - **`MenuItem`**: a row of a list (the game menu, a rogue's
-  menu, the seats, the list of campaigns): its words at the left, and at the
-  right what it is set to, who holds it, or its key. One that can't be used now
+  menu, the list of campaigns): its words at the left, and at the
+  right what it is set to, or its key. One that can't be used now
   stays where it is, dimmed, as a button does. One can have a second action on
   a long press (deleting a campaign).
 - **`DetailsCard`**: more about a thing in the game, shown while it's hovered,
@@ -1899,7 +1929,7 @@ it always looks and behaves the same. A name for screen readers is an
 
 A thing the player acts on is not a button in this sense, and is drawn by its
 own component: a card, a basic action, a room, a rogue's frame, the touch screen's menu button, a pile and
-its Look tab, the marker of an attack out of view, a rogue's card in the lobby and
+its Look tab, the marker of an attack out of view, a rogue's card on the lobby's table and
 the place it is put down, the closed storybook. A test (`view/kit.test.ts`) fails when a view writes
 a `<button>` or the `r-button` class by hand outside the kit, except for those,
 which it names, or brings back a header, footer or button class of its own. It

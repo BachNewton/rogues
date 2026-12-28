@@ -1,37 +1,28 @@
 /** A roll's numbers as the box counts them out: the dice, then each thing added. */
 import type { TestTerm } from "@rogues/engine";
 import { describe, expect, it } from "vitest";
-import { rollNumbers, scaleEnd, termName, totalSoFar } from "./roll.ts";
+import { rollNumbers, scaleEnd, termName } from "./roll.ts";
 
 const dexterity: TestTerm = { kind: "stat", label: "Dexterity", value: 2, stat: "dexterity" };
-const rescue: TestTerm = {
-  kind: "boost",
-  label: "All According to Plan",
-  value: 2,
-  afterRoll: true,
-};
 const skillful: TestTerm = { kind: "boost", label: "Skillful", value: 3 };
 
-const numbers = (terms: TestTerm[], dice: [number, number] | null, target = 8) => {
-  const total = terms.reduce((sum, t) => sum + t.value, dice ? dice[0] + dice[1] : 0);
-  const success = total >= target;
-  const result = dice && { dice, total, target, success, margin: total - target, roundBonuses: [] };
-  return rollNumbers({ target, terms, total, chance: 0.72, result });
-};
-
 describe("a roll's numbers", () => {
-  it("are counted out from the dice, one thing added at a time, to the engine's total", () => {
-    const roll = numbers([dexterity, skillful], [2, 3]);
-    expect([0, 1, 2].map((added) => totalSoFar(roll, added))).toEqual([5, 7, 10]);
-    expect(roll.success).toBe(true);
-  });
+  const status = { target: 8, terms: [dexterity, skillful], total: 10, chance: 0.72 };
 
-  it("have what came after the dice last, wherever the engine lists it", () => {
-    expect(numbers([rescue, dexterity], [2, 2]).terms).toEqual([dexterity, rescue]);
+  it("are the engine's, with the outcome once there are dice", () => {
+    const result = { total: 10, target: 8, success: true, margin: 2, roundBonuses: [] };
+    const totals = [5, 7, 10];
+    expect(rollNumbers({ ...status, totals, result: { ...result, dice: [2, 3] } })).toMatchObject({
+      terms: [dexterity, skillful],
+      totals,
+      dice: [2, 3],
+      success: true,
+    });
   });
 
   it("have no outcome before the dice", () => {
-    expect(numbers([dexterity], null).success).toBeNull();
+    const { dice, success } = rollNumbers({ ...status, totals: [0, 2, 5], result: null });
+    expect([dice, success]).toEqual([null, null]);
   });
 });
 

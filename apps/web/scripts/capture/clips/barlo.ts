@@ -11,7 +11,7 @@ export default clip({
     d.caption("Pointing at the room's action shows both rolls in the box, one under the other.");
     await d.hover("css:.r-room-action[data-ready='true']");
     await d.hold(4000);
-    d.caption("She clicks it. The box asks which, and each button has its own chance.");
+    d.caption("She clicks it. The box asks which, with a button for each.");
     await d.click("css:.r-room-action[data-ready='true']");
     await d.away();
     await d.hold(3200);

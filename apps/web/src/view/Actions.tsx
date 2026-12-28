@@ -6,8 +6,8 @@
  *
  * A pure view of `actionsData`.
  */
-import { actionStops, type RogueState } from "@rogues/engine";
-import { sameSource } from "../ui/acting.ts";
+import { actionStops, type RogueId, type RogueState } from "@rogues/engine";
+import { sameSource, targetsOf } from "../ui/acting.ts";
 import { BASIC_ACTIONS, type BasicAction } from "../ui/basicActions.ts";
 import type { BandEvents } from "./Band.tsx";
 import { Chains } from "./Chains.tsx";
@@ -23,6 +23,8 @@ export const ACTION_NAMES: Record<BasicAction, { name: string; glyph: GlyphName 
 };
 
 export interface ActionData {
+  /** Whose it is: the rogue on screen's. */
+  rogue: RogueId;
   action: BasicAction;
   ready: boolean;
   /** What in the game stops it, everywhere it could be done; null when nothing does. */
@@ -46,11 +48,12 @@ export function actionsData(scene: Scene, rogue: RogueState): ActionData[] {
   const { state, ui } = scene;
   const acting = state.pending?.kind === "action" && state.pending.players[0] === rogue.id;
   return BASIC_ACTIONS.map((action) => {
-    const source = { kind: "action", action } as const;
-    const taken = acting && ui.taken && sameSource(ui.taken.source, source) ? ui.taken.how : null;
+    const source = { kind: "action", rogue: rogue.id, action } as const;
+    const taken = ui.taken && sameSource(ui.taken.source, source) ? ui.taken.how : null;
     return {
+      rogue: rogue.id,
       action,
-      ready: acting && (state.pending?.options.some((o) => o.kind === action) ?? false),
+      ready: targetsOf(scene, source).length > 0,
       stopped: acting ? actionStopped(scene, action) : null,
       selected: taken === "click",
       lifted: taken === "drag",
@@ -93,7 +96,7 @@ export function ActionsView({
           type="button"
           key={a.action}
           className="r-act"
-          data-take={takeKey.key({ kind: "action", action: a.action })}
+          data-take={takeKey.key({ kind: "action", rogue: a.rogue, action: a.action })}
           data-details={detailsKey.action(a.action)}
           data-ready={a.ready}
           data-stopped={a.stopped !== null}

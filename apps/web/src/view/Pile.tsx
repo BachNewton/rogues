@@ -10,8 +10,8 @@
  *   what it costs) while it's hovered or focused; otherwise pressing it does
  *   nothing. A Look tab beside it, not on it, lists the cards left in it.
  * - The discard pile shows how many cards are in it; pressing it lists them.
- *   While a card the rogue can scrap is dragged, it's where that card can go,
- *   and it says what dropping it there does: "Scrap · +2 gear · 1 action".
+ *   While a card the rogue can scrap is held, it's where that card can go,
+ *   and it says what putting it there does: "Scrap · +2 gear · 1 action".
  *
  * What's in a pile comes from the engine (`deckContents`, `discardPile`): a
  * deck's cards are never listed in the order they will be drawn in, and a card
@@ -34,8 +34,7 @@ import { counted } from "../game/describe.ts";
 import { shownDiscard } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { costOf } from "../game/odds.ts";
-import { drawOption } from "../game/options.ts";
-import { type Aim, aimAt } from "../ui/acting.ts";
+import { type Aim, aimAt, sameSource, targetsOf } from "../ui/acting.ts";
 import { canMark, choiceFor, markOption, pileChoice } from "../ui/menuModel.ts";
 import type { PileName } from "../ui/store.ts";
 import type { BandEvents } from "./Band.tsx";
@@ -60,6 +59,8 @@ export interface PilesData {
     aim: Aim;
     /** What putting the card picked up here does: "Scrap · +2 gear · 1 action". Null unless it can go here. */
     scrap: string | null;
+    /** A card dragged over it covers it, and carries those words (`Ghost.tsx`). */
+    covered: boolean;
   };
   deck: {
     count: number;
@@ -79,11 +80,10 @@ export interface PilesData {
 export function pilesData(scene: Scene, rogue: RogueState | null): PilesData {
   const { state, ui, seats } = scene;
   const at = ui.cursorVisible ? ui.cursor : null;
-  // Offered to this player, for the rogue on screen: the deck is theirs to draw from.
-  const offered = drawOption(state.pending, rogue?.id);
-  const draw = offered && seats.includes(offered.player) ? offered : null;
+  const top = rogue && ({ kind: "deck", rogue: rogue.id } as const);
+  const draw = (top && targetsOf(scene, top)[0]?.option) ?? null;
   const scrap = ui.taken?.targets.find((t) => t.place.at === "discard") ?? null;
-  const taken = ui.taken?.source.kind === "deck" ? ui.taken.how : null;
+  const taken = top && ui.taken && sameSource(ui.taken.source, top) ? ui.taken.how : null;
   const choice = pileChoice(state);
   const asked = (pile: PileName) => choice?.pile === pile && ui.pileOpen !== pile;
   return {
@@ -94,6 +94,7 @@ export function pilesData(scene: Scene, rogue: RogueState | null): PilesData {
       cursor: at?.zone === "pile" && at.pile === "discard",
       asked: asked("discard"),
       aim: aimAt(ui.taken, (p) => p.at === "discard"),
+      covered: scrap !== null && ui.taken?.how === "drag" && ui.taken.over === scrap.key,
       scrap: scrap ? `Scrap · +${SCRAP_GEAR} gear · ${costOf(scrap.option)}` : null,
     },
     deck: {
@@ -147,7 +148,7 @@ export function PilesView({
           {discard.count}
         </span>
         <span className="r-pile-name">Discard</span>
-        {discard.scrap && (
+        {discard.scrap && !discard.covered && (
           <span className="r-pile-tip" data-transient="">
             {discard.scrap}
           </span>
@@ -178,7 +179,7 @@ export function PilesView({
           data-ready={deck.draw !== null}
           aria-disabled={deck.draw === null}
           aria-label={`${whose}deck: ${counted(deck.count, "card")}${deck.draw ? `. ${deck.draw}` : ""}`}
-          data-take={takeKey.key({ kind: "deck" })}
+          data-take={owner && takeKey.key({ kind: "deck", rogue: owner })}
           data-selected={deck.selected}
           data-lifted={deck.lifted}
           onPointerEnter={over("deck")?.onPointerEnter}

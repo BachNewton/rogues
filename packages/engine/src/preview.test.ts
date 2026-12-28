@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolvedTestTerms, successChance, testStatus } from "./preview.ts";
+import { resolvedTestTerms, resolvedTestTotals, successChance, testStatus } from "./preview.ts";
 import { endTurn, inHand, newGame, onlyAnswer, pending, roll } from "./testing.ts";
 
 describe("successChance", () => {
@@ -217,5 +217,44 @@ describe("resolvedTestTerms", () => {
         ["All According to Plan", true],
       ]);
     }
+  });
+});
+
+describe("a test's running total", () => {
+  /** Spider's lock pick, with a Masterstroke this round and a card played once the dice were down. */
+  const rescued = () => {
+    const game = newGame();
+    game.debug({ op: "setGear", rogue: "spider", value: 9 });
+    for (const defId of ["masterstroke", "all-according-to-plan"]) {
+      game.debug({ op: "giveCard", rogue: "spider", defId });
+    }
+    game.choose("spider", `play:${inHand(game, "spider", "masterstroke")}`);
+    game.debug({ op: "forceDice", values: [1, 2] });
+    game.choose("spider", "pickLock:B1");
+    return game;
+  };
+
+  it("is after the dice and after each term, in the order they are told", () => {
+    const game = rescued();
+    const before = pending(game).trigger;
+    if (before?.kind !== "beforeTest") throw new Error("no test waiting");
+    expect(testStatus(game.state, before.test)).toMatchObject({ totals: [0, 2, 4], total: 4 });
+    roll(game);
+    const after = pending(game).trigger;
+    if (after?.kind !== "afterRoll") throw new Error("nothing to answer the roll");
+    expect(testStatus(game.state, after.test)).toMatchObject({ totals: [3, 5, 7], total: 7 });
+    game.choose("spider", `play:${inHand(game, "spider", "all-according-to-plan")}`);
+    const resolved = game.state.log.findLast((e) => e.type === "testResolved");
+    if (resolved?.type !== "testResolved") throw new Error("no test resolved");
+    const { test, result } = resolved;
+    // The round's bonus was on the total before the card that came after the dice.
+    expect(resolvedTestTerms(game.state, test, result).map((t) => t.label)).toEqual([
+      "Dexterity",
+      "Masterstroke",
+      "All According to Plan",
+    ]);
+    expect(resolvedTestTotals(game.state, test, result)).toEqual([3, 5, 7, 9]);
+    expect(testStatus(game.state, test).totals).toEqual([3, 5, 7, 9]);
+    expect(result.total).toBe(9);
   });
 });

@@ -1,11 +1,11 @@
-/** How an option's roll and its odds are worded, and that odds are shown nowhere but in the "now" box. */
+/** How an option's roll and its odds are worded, and that odds are shown nowhere but in the "now" box's own row. */
 import type { Option } from "@rogues/engine";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { BandView, bandData } from "../view/Band.tsx";
-import { nowData } from "../view/Now.tsx";
+import { NowView, nowData } from "../view/Now.tsx";
 import { Room, roomData } from "../view/Room.tsx";
 import { viewerOf } from "../view/scene.ts";
 import { viewedRogue } from "./describe.ts";
@@ -66,7 +66,7 @@ describe("the odds of something that asks first", () => {
   });
 });
 
-describe("outside the now box", () => {
+describe("outside the now box's row", () => {
   it("no odds show: on a room, an enemy, a room's own action, a card or a basic action", () => {
     const rooms = ["choice-odds", "choice-odds-here", "choice-odds-enemies", "own-action-odds"];
     const html = [
@@ -83,10 +83,7 @@ describe("outside the now box", () => {
         return renderToStaticMarkup(createElement(BandView, { band }));
       }),
     ];
-    for (const drawn of html) {
-      expect(drawn).not.toContain("r-odds-mark");
-      expect(drawn).not.toMatch(/\d%[^;"]*</);
-    }
+    for (const drawn of html) expect(drawn).not.toMatch(/\d%[^;"]*</);
   });
 
   it("a room or an enemy that answers says its roll to a screen reader", () => {
@@ -98,16 +95,18 @@ describe("outside the now box", () => {
 });
 
 describe("the now box's own buttons", () => {
-  it("have the odds of what they answer, Pass included, and none for one that changes nothing", () => {
-    const now = (name: string) =>
-      nowData(scene("Now", name))?.buttons.map((b) => [b.label, b.odds?.text ?? null]);
-    expect(now("choice-odds")).toEqual([
-      ["Will", "42%"],
-      ["Might", "58%"],
-      ["Back", null],
-    ]);
-    expect(now("pass-odds")).toEqual([["Pass", "8%"]]);
-    expect(now("after-roll")?.[0]).toEqual(["Pass", null]);
-    expect(now("test")?.[0]).toEqual(["Roll", null]);
+  const drawn = (name: string) => {
+    const s = scene("Now", name);
+    const html = renderToStaticMarkup(createElement(NowView, { data: nowData(s) }));
+    const buttons = html.match(/<button[^>]*>.*?<\/button>/g) ?? [];
+    return { html, buttons: buttons.map((b) => b.replace(/<kbd.*?<\/kbd>|<[^>]*>/g, "")) };
+  };
+
+  it("say only the answer, pointed at or not", () => {
+    for (const name of ["choice-odds", "choice-odds-pointed", "pass-odds", "test"])
+      expect(drawn(name).buttons.join(), name).not.toMatch(/\d/);
+    expect(drawn("choice-odds").html).not.toContain("%");
+    // The chance of the one pointed at is in the row, once.
+    expect(drawn("choice-odds-pointed").html.match(/58%/g)).toHaveLength(1);
   });
 });

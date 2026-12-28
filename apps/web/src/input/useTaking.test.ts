@@ -9,6 +9,7 @@ import { anchor } from "../game/motions.ts";
 import { showGame, useGame } from "../game/store.ts";
 import { useUi } from "../ui/store.ts";
 import "../ui/sync.ts";
+import "../ui/handOver.ts";
 import { Hud } from "../view/Hud.tsx";
 import { MapView } from "../view/MapView.tsx";
 import { dispatch } from "./intents.ts";
@@ -61,6 +62,8 @@ function show(name: string, { drop = 0, changes = [] as DebugChange[], component
     viewport: { width: 1280, height: 720 },
     taken: null,
     ending: false,
+    viewRogue: null,
+    shownRogue: null,
     menu: null,
     pileOpen: null,
     leftPanel: null,
@@ -80,7 +83,7 @@ function find(selector: string): Element {
   return el;
 }
 const room = (cell: string) => find(`.r-room[data-motion="${anchor.room(cell as "B1")}"]`);
-const action = (name: string) => find(`[data-take="action:${name}"]`);
+const action = (name: string) => find(`[data-take="action:spider:${name}"]`);
 const token = () => find('[data-take="rogue:spider"]');
 const spiders = (state: GameState) => state.rogues.find((r) => r.id === "spider");
 function card(defId: string): Element {
@@ -211,6 +214,137 @@ describe("a card played anywhere on the map", () => {
     click(card("hidden-cache"));
     click(find('.r-room-action[data-ready="true"]'));
     expect(last()).toMatchObject({ option: "location:take" });
+  });
+});
+
+describe("scrapping", () => {
+  const discard = () => find('.r-pile[data-pile="discard"]');
+
+  it("is done by a click on the pile while a card is held up, which doesn't open its list", () => {
+    show("turn");
+    click(card("lockpicks"));
+    expect(discard().hasAttribute("data-aim")).toBe(false);
+    click(discard());
+    expect(last()).toMatchObject({ option: expect.stringMatching(/^scrap:/) });
+    expect(useUi.getState().pileOpen).toBeNull();
+    // With nothing held, the same click opens it.
+    click(discard());
+    expect(useUi.getState().pileOpen).toBe("discard");
+  });
+
+  it("is done by a drag onto the pile", () => {
+    show("turn");
+    down(card("lockpicks"), { x: 5, y: 605 });
+    move(discard());
+    move(discard());
+    expect(discard().getAttribute("data-aim")).toBe("over");
+    up(discard());
+    expect(last()).toMatchObject({ option: expect.stringMatching(/^scrap:/) });
+  });
+
+  it("is what a card that can't be played is picked up for, with the pile lit", () => {
+    show("turn", { changes: [{ op: "setGear", rogue: "spider", value: 0 }] });
+    const before = commands().length;
+    const shiv = card("shiv");
+    expect(shiv.getAttribute("data-state")).toBe("blocked");
+    click(shiv);
+    expect(shiv.getAttribute("data-selected")).toBe("true");
+    expect(shiv.getAttribute("aria-description")).toBe("Needs 1 gear");
+    expect(discard().getAttribute("data-aim")).toBe("can");
+    expect(useUi.getState().refusal).toBeNull();
+    // A second click puts it back, and never scraps.
+    click(shiv);
+    expect(taken()).toBeNull();
+    expect(commands()).toHaveLength(before);
+    click(shiv);
+    click(discard());
+    expect(last()).toMatchObject({ option: expect.stringMatching(/^scrap:/) });
+  });
+});
+
+describe("the rogue on screen, on another's turn", () => {
+  /** Brings a rogue on screen, once the one before has slid away. */
+  const view = (rogue: string) => {
+    act(() => useUi.getState().setViewRogue(rogue));
+    act(() => useUi.setState({ handOver: null }));
+  };
+
+  it("does nothing by their dimmed deck and actions, with a click, a drag or a key", () => {
+    show("turn", { changes: TWO_LOCKS });
+    view("lydia");
+    const before = commands().length;
+    const deck = find('.r-pile[data-pile="deck"]');
+    const actions = [...document.querySelectorAll(".r-act")];
+    expect(actions).toHaveLength(3);
+    for (const el of [deck, ...actions]) {
+      expect(el.getAttribute("data-ready")).toBe("false");
+      click(el);
+      expect(taken()).toBeNull();
+      click(el);
+      drag(el, room("B2"));
+      down(el, { x: 5, y: 605 });
+      move(find(".r-hand"));
+      up(find(".r-hand"));
+      expect(taken()).toBeNull();
+    }
+    for (const intent of [
+      { type: "draw" },
+      { type: "act", action: "attack" },
+      { type: "act", action: "pickLock" },
+      { type: "act", action: "sneak" },
+      { type: "endTurn" },
+      { type: "holdTurn" },
+    ] as const) {
+      act(() => dispatch(intent));
+      act(() => dispatch(intent));
+      expect(taken()).toBeNull();
+      expect(useUi.getState().ending).toBe(false);
+    }
+    expect(commands()).toHaveLength(before);
+    view("spider");
+    act(() => dispatch({ type: "draw" }));
+    act(() => dispatch({ type: "draw" }));
+    expect(last()).toMatchObject({ player: "spider", option: "draw" });
+  });
+
+  it("takes the place of whoever was there, and what was picked up is put back", () => {
+    show("turn", { changes: TWO_LOCKS });
+    click(action("pickLock"));
+    expect(taken()).not.toBeNull();
+    view("lydia");
+    expect(taken()).toBeNull();
+  });
+});
+
+describe("the right button", () => {
+  it("is the browser's: its menu opens, and what is held stays held", () => {
+    show("turn", { changes: TWO_LOCKS });
+    click(action("pickLock"));
+    const held = taken();
+    for (const el of [find(".r-map"), room("B2"), action("pickLock"), card("shiv")]) {
+      const init = { bubbles: true, cancelable: true, button: 2, clientX: 5, clientY: 5 };
+      const events = [
+        new PointerEvent("pointerdown", { ...init, pointerId: 1, pointerType: "mouse" }),
+        new PointerEvent("pointerup", { ...init, pointerId: 1, pointerType: "mouse" }),
+        new MouseEvent("contextmenu", init),
+      ];
+      for (const e of events) {
+        act(() => void el.dispatchEvent(e));
+        expect(e.defaultPrevented).toBe(false);
+      }
+      expect(taken()?.source).toEqual(held?.source);
+    }
+  });
+
+  it("doesn't start dragging the map", () => {
+    show("turn");
+    const map = find(".r-map");
+    const init = { bubbles: true, pointerId: 1, pointerType: "mouse" } as const;
+    const start = { ...init, button: 2, clientX: 5, clientY: 5 };
+    act(() => void map.dispatchEvent(new PointerEvent("pointerdown", start)));
+    // The browser's menu can take the release: the page never hears of it.
+    move(map, { x: 300, y: 300 });
+    expect(map.getAttribute("data-dragging")).not.toBe("true");
   });
 });
 

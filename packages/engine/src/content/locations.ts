@@ -71,11 +71,12 @@ const ROOMS: LocationDef[] = [
     defense: 8,
     locks: { count: 2, perRogue: true },
     setupText: "Rogues start here.",
-    text: "As an action, draw a card and gain 1 gear. (Limit once each per round.)",
+    text: "draw a card and gain 1 gear. (Limit once each per round.)",
     actions: [
       {
         id: "scrounge",
         label: "Draw a card and gain 1 gear",
+        costText: "As an action, ",
         limit: "rogueRound",
         *resolve({ state, rogue }) {
           yield* drawCards(state, rogue, 1);
@@ -103,11 +104,12 @@ const ROOMS: LocationDef[] = [
     side: "front",
     defense: null,
     locks: null,
-    text: "As an action, test 9 Will or Might to convince Barlo to come with you.",
+    text: "test 9 Will or Might to convince Barlo to come with you.",
     actions: [
       {
         id: "convince",
         label: "Convince Barlo to come with you",
+        costText: "As an action, ",
         limit: null,
         canUse: ({ state }) => !state.rogues.some((r) => r.withBarlo),
         *resolve({ state, rogue }) {
@@ -138,11 +140,12 @@ const ROOMS: LocationDef[] = [
     side: "front",
     defense: null,
     locks: null,
-    text: "As an action, choose one: gain 4 gear, or search your deck for an item card and draw it. (Limit once each per game.)",
+    text: "choose one: gain 4 gear, or search your deck for an item card and draw it. (Limit once each per game.)",
     actions: [
       {
         id: "take",
         label: "Gain 4 gear or draw an item",
+        costText: "As an action, ",
         limit: "rogueGame",
         *resolve({ state, rogue }) {
           const items = rogue.deck.filter((uid) => {
@@ -193,7 +196,7 @@ const ROOMS: LocationDef[] = [
     defense: null,
     locks: null,
     revealText: "Two Imperial Guards appear here.",
-    text: "As an action: While you are Hidden or there are no guards here, gain 3 gear and 1 XP. (Group limit once per game.)",
+    text: "While you are Hidden or there are no guards here, gain 3 gear and 1 XP. (Group limit once per game.)",
     // The scenario sets aside two guards for it, outside the encounter deck.
     *onReveal({ state, cell }) {
       for (let i = 0; i < 2; i++) spawnFromSetAside(state, "imperial-guard", cell);
@@ -202,6 +205,7 @@ const ROOMS: LocationDef[] = [
       {
         id: "raid",
         label: "Raid the barracks: gain 3 gear and 1 XP",
+        costText: "As an action: ",
         limit: "groupGame",
         canUse: ({ state, rogue, cell }) =>
           rogue.hidden || !enemiesAt(state, cell).some((e) => e.defId === "imperial-guard"),

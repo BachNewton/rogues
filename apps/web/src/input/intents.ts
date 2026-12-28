@@ -9,12 +9,12 @@ import { mayBackOut } from "../game/held.ts";
 import { cellOptions } from "../game/options.ts";
 import { PLAYBACK_GUARD_MS } from "../game/steps.ts";
 import { sincePlayback, useGame } from "../game/store.ts";
-import { endOutdated, finishScenario, holdSeats, useOnline } from "../net/online.ts";
+import { endOutdated, finishScenario, useOnline } from "../net/online.ts";
 import { aimedTarget, aimNext, commit, putDown, take } from "../ui/acting.ts";
 import type { BasicAction } from "../ui/basicActions.ts";
 import { focusCamera, panCamera, zoomCamera } from "../ui/camera.ts";
 import { freeArea } from "../ui/freeArea.ts";
-import { chooseScenario, startChosen, turnPage } from "../ui/lobby.ts";
+import { chooseScenario, startChosen, toGame, turnPage } from "../ui/lobby.ts";
 import {
   bandRing,
   cardUnder,
@@ -38,7 +38,6 @@ import {
 import { runTitleItem, stepTitle } from "../ui/title.ts";
 import { answerOption, press, pressEndTurn, pressHold } from "../view/cardActions.ts";
 import { areaCentre, cellCenter, cellInDirection } from "../view/geometry.ts";
-import { unclaimed } from "../view/OnlineMenu.tsx";
 import { rogueMenuActions, rogueMenuData } from "../view/RogueMenu.tsx";
 import { viewerOf } from "../view/scene.ts";
 import { useSettledObjectives } from "../view/settledObjectives.ts";
@@ -47,7 +46,7 @@ export type Direction = "up" | "down" | "left" | "right";
 
 export type Intent =
   | { type: "move"; dir: Direction }
-  /** `held`: the key or button is being held down, which only runs through the steps on screen. */
+  /** `held`: the key is being held down, which confirms nothing: a decision takes a press of its own. */
   | { type: "confirm"; held?: boolean }
   | { type: "back" }
   /** Pans the map by a distance in screen pixels; a held key or stick sends one a frame. */
@@ -103,14 +102,6 @@ function dispatchSystem(intent: Intent): void {
   }
   if (ui.system === "settings") {
     dispatchSettings(intent);
-    return;
-  }
-  // The seats of a game nobody has taken one in yet: confirm takes them all. A held key was meant for Start.
-  if (ui.system === "players") {
-    const online = useOnline.getState();
-    if (intent.type !== "confirm" || intent.held) return;
-    if (online.connection === "online" && unclaimed(online))
-      holdSeats(useGame.getState().state.rogues.map((r) => r.id));
     return;
   }
   if (ui.system !== "menu") return;
@@ -180,6 +171,20 @@ function dispatchLobby(intent: Intent): void {
   }
 }
 
+/**
+ * A scenario's Players and seats: confirm goes to the game. Back and Esc close
+ * the profile or put down the rogue that's picked up, as in the lobby, and with
+ * neither go to the game too. A held key was meant for Start.
+ */
+function dispatchSeats(intent: Intent): void {
+  const ui = useUi.getState();
+  if (intent.type === "back" || intent.type === "systemMenu") {
+    if (ui.profile) ui.setProfile(null);
+    else if (ui.lifted) ui.setLifted(null);
+    else toGame();
+  } else if (intent.type === "confirm" && !intent.held && !ui.profile) toGame();
+}
+
 export function dispatch(intent: Intent): void {
   const ui = useUi.getState();
   const { state, seats, source } = useGame.getState();
@@ -212,6 +217,10 @@ export function dispatch(intent: Intent): void {
       !(intent.type === "endTurn" || intent.type === "pan" || intent.type === "zoom")
     )
       ui.setEnding(false);
+  }
+  if (ui.system === "players") {
+    dispatchSeats(intent);
+    return;
   }
   if (intent.type === "systemMenu") {
     if (ui.system) ui.setSystem(null);
@@ -295,13 +304,14 @@ export function dispatch(intent: Intent): void {
     }
     if (intent.type === "hand" || intent.type === "rogue") putDown();
   }
+  // The band's keys press the controls of the rogue on screen: dimmed on another's turn, they do nothing.
+  const viewed = viewedRogue(state, viewerOf({ seats, ui }));
   if (intent.type === "act") {
-    if (state.pending?.kind === "action")
-      press({ kind: "action", action: intent.action }, "cursor");
+    if (viewed && state.pending?.kind === "action")
+      press({ kind: "action", rogue: viewed.id, action: intent.action }, "cursor");
     return;
   }
 
-  const viewed = viewedRogue(state, viewerOf({ seats, ui }));
   const cursor = ui.cursor;
   const cardAt = cardUnder(cursor, viewed);
   const sheet = viewed ? sheetOption(state, viewed.id) : null;
@@ -408,7 +418,7 @@ export function dispatch(intent: Intent): void {
     return;
   }
   if (intent.type === "draw") {
-    press({ kind: "deck" }, "cursor");
+    if (viewed) press({ kind: "deck", rogue: viewed.id }, "cursor");
     return;
   }
 
@@ -442,13 +452,14 @@ export function dispatch(intent: Intent): void {
       press({ kind: "card", card: cardAt }, "cursor");
       return;
     }
-    if (cursor.zone === "action") {
-      press({ kind: "action", action: cursor.action }, "cursor");
+    if (viewed && cursor.zone === "action") {
+      press({ kind: "action", rogue: viewed.id, action: cursor.action }, "cursor");
       return;
     }
     if (onRing && confirmPile(cursor)) return;
     // The deck's top card is picked up, when the engine offers a draw; otherwise pressing it does nothing.
-    if (onRing && cursor.zone === "pile") press({ kind: "deck" }, "cursor");
+    if (viewed && onRing && cursor.zone === "pile")
+      press({ kind: "deck", rogue: viewed.id }, "cursor");
     if (cursor.zone === "map") confirmRoom(cursor.cell);
     return;
   }
