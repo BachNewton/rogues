@@ -68,6 +68,12 @@
   --r-odds-bg: #f2f4f7;
   --r-odds-ink: #141920;
   --r-meter-off: #10141a;
+  /* An objective's card: its edge, the light on its face, its board and the sticker's rim. */
+  --r-settled-edge: #a8935a;
+  --r-settled-light: #39414e;
+  --r-settled-board: #e2d6ba;
+  --r-settled-fibre: rgba(120, 98, 62, 0.28);
+  --r-settled-sticker-edge: #fbfaf4;
   /* A roll's bar: what the rogue brings, locked in; and what the dice gave, a die's own ivory. */
   --r-roll-mine: #2f6fe4;
   --r-roll-mine-ghost: rgba(47, 111, 228, 0.3);
@@ -610,4 +616,48 @@
 }
 .r-app .r-step-slot:has(> .r-frame[data-up-next="true"])::before {
   background: var(--r-fg);
+}
+
+/* ── An objective achieved or lost, as its card ───────────────────────── */
+
+.r-app .r-settled-card {
+  border-radius: 12px;
+  border: var(--r-card-edge) solid var(--r-settled-edge);
+  background: radial-gradient(
+    circle at 50% 50%,
+    var(--r-settled-light),
+    var(--r-card-art-base) 78%
+  );
+  color: var(--r-card-ink);
+}
+.r-app .r-settled-kind,
+.r-app .r-settled-reward small {
+  color: var(--r-card-ink-soft);
+}
+.r-app .r-settled-glyph {
+  color: var(--r-card-icon);
+}
+/* It lies over the table, whole or in halves. */
+.r-app .r-settled-half,
+.r-app .r-settled-held > .r-settled-card {
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.6));
+}
+/* What a rip bares under the print: the board, in fibres. */
+.r-app .r-settled-board {
+  background:
+    repeating-linear-gradient(
+      97deg,
+      transparent 0 2px,
+      var(--r-settled-fibre) 2px 3px,
+      transparent 3px 5px
+    ),
+    var(--r-settled-board);
+}
+/* Printed on white, and cut a little outside the print. */
+.r-app .r-settled-sticker {
+  border-radius: 50%;
+  border: 5px solid var(--r-settled-sticker-edge);
+  background: var(--r-success);
+  color: var(--r-on-outcome);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }

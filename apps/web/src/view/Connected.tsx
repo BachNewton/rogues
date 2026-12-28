@@ -51,6 +51,7 @@ import {
   type SystemMenuFrame,
   SystemMenuView,
 } from "./SystemMenu.tsx";
+import { useSettledObjectives } from "./settledObjectives.ts";
 import { TeamPickerView, teamChoice } from "./TeamPicker.tsx";
 import { JoinPanelView } from "./TitleScreen.tsx";
 import { useScene } from "./useScene.ts";
@@ -190,8 +191,10 @@ export function SystemMenu() {
 
 export function GameOver() {
   const state = useGame((s) => s.state);
+  // The objectives settled last are seen to be, then listed.
+  const settling = useSettledObjectives((s) => s.playing);
   const over = gameOverData(state);
-  if (!over) return null;
+  if (!over || settling) return null;
   return (
     <div className="r-over">
       <GameOverView over={over} onLeave={leaveGame} />

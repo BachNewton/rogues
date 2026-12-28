@@ -38,6 +38,7 @@ import { ReportBannerView } from "../view/ReportBanner.tsx";
 import { RogueMenuView, rogueMenuData } from "../view/RogueMenu.tsx";
 import { Room, roomData } from "../view/Room.tsx";
 import { RoundView, roundData } from "../view/Round.tsx";
+import { SettledCard } from "../view/SettledCard.tsx";
 import {
   CreditsView,
   MenuListView,
@@ -343,6 +344,18 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     viewport: { width: 720, height: 600 },
     problem: () => null,
     render: topLeft,
+  },
+  SettledCard: {
+    about: "An objective's card, as it is shown the moment the objective is achieved or lost",
+    viewport: { width: 720, height: 520 },
+    problem: ({ state }, example) =>
+      objectivesData(state).all.some((o) => o.id === example.screen && o.standing !== "open")
+        ? null
+        : "No such objective settled",
+    render: ({ state }, example) => {
+      const objective = objectivesData(state).all.find((o) => o.id === example.screen);
+      return objective && <SettledCard objective={objective} />;
+    },
   },
   Band: {
     about: "The band: the piles, the rogue's cards in play and their hand, each card in its state",

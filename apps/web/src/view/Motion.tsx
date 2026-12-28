@@ -23,6 +23,9 @@ import { onSettleMotion, type Transition, useGame } from "../game/store.ts";
 import { cameraNow } from "../ui/camera.ts";
 import { scaled } from "../ui/settings.ts";
 import { CardFace } from "./Card.tsx";
+import { objectivesData } from "./Objectives.tsx";
+import { SettledCard } from "./SettledCard.tsx";
+import { clearSettled, hurrySettled, playSettled } from "./settledObjectives.ts";
 
 /** Where a thing is: on the screen, or in the map's world, which the camera moves. */
 interface Box {
@@ -191,6 +194,7 @@ function cardCopy(el: HTMLElement): HTMLElement {
 /** The anchors whose old look a plan needs. */
 function looksNeeded(plan: Plan): Set<string> {
   const names = new Set(plan.holds.map((h) => h.anchor));
+  for (const { objective } of plan.settled ?? []) names.add(anchor.objective(objective));
   for (const beat of plan.beats) {
     for (const m of beat.motions) {
       if (m.kind === "card") names.add(`card:${m.card}`);
@@ -296,6 +300,7 @@ function settle(): void {
   running.copies.clear();
   for (const el of running.hidden.keys()) el.style.visibility = "";
   running.hidden.clear();
+  hurrySettled();
 }
 
 /** A box's centre, and the move from one box to another, in the space they share. */
@@ -1206,6 +1211,9 @@ function play(transition: Transition): void {
     });
   }
   slideTheRest(plan, p);
+  if (plan.settled) {
+    playSettled(plan.settled, (id) => firstOf(was.seen, anchor.objective(id))?.look ?? null);
+  }
   plan.beats.forEach((beat, i) => {
     for (const m of beat.motions) {
       const at = (starts[i] ?? 0) + (m.kind === "card" ? (m.after ?? 0) : 0);
@@ -1235,7 +1243,10 @@ useGame.subscribe((s, prev) => {
   settle();
   before = null;
   const t = s.transition;
-  if (!t || t.plan.beats.length === 0 || typeof document === "undefined") return;
+  // The screen cuts to a game undone or rebuilt: an objective settled in the last may be open in it.
+  if (!t) clearSettled();
+  if (!t || (t.plan.beats.length === 0 && !t.plan.settled) || typeof document === "undefined")
+    return;
   const seen = scan();
   for (const name of looksNeeded(t.plan)) {
     for (const at of seen.get(name) ?? []) {
@@ -1250,31 +1261,45 @@ onSettleMotion(settle);
  * Mounted once, after the map and the HUD: plays each transition once the
  * screen shows its new state. It draws, out of sight, the face of each card the
  * plan moves, since one that comes from a deck or lies in a pile is shown
- * nowhere to copy it from (`faceIn`).
+ * nowhere to copy it from (`faceIn`), and the card of each objective it settles.
  */
 export function MotionLayer() {
   const transition = useGame((s) => s.transition);
-  const cards = useGame((s) => s.state.cards);
+  const state = useGame((s) => s.state);
+  const { cards } = state;
   useLayoutEffect(() => {
     if (transition) play(transition);
   }, [transition]);
+  useLayoutEffect(() => clearSettled, []);
+  const settled = transition?.plan.settled ?? [];
+  const objectives = settled.length > 0 ? objectivesData(state).all : [];
   const moving = new Set(
     transition?.plan.beats.flatMap((b) =>
       b.motions.flatMap((m) => (m.kind === "card" ? [m.card] : [])),
     ),
   );
   return (
-    <div className="r-motion-faces" aria-hidden="true">
-      {[...moving].map((uid) => {
-        const defId = cards[uid]?.defId;
-        return (
-          defId && (
-            <span key={uid} data-face={uid}>
-              <CardFace defId={defId} size="hand" />
+    <>
+      <div className="r-motion-faces" aria-hidden="true">
+        {[...moving].map((uid) => {
+          const defId = cards[uid]?.defId;
+          return (
+            defId && (
+              <span key={uid} data-face={uid}>
+                <CardFace defId={defId} size="hand" />
+              </span>
+            )
+          );
+        })}
+        {objectives
+          .filter((o) => settled.some((s) => s.objective === o.id))
+          .map((o) => (
+            <span key={o.id} data-settled={o.id}>
+              <SettledCard objective={o} />
             </span>
-          )
-        );
-      })}
-    </div>
+          ))}
+      </div>
+      <div className="r-settled" aria-hidden="true" />
+    </>
   );
 }
