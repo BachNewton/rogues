@@ -1423,8 +1423,11 @@ game-over screen lists every objective.
 
 Every card in the game, in hand, in play, revealed, in a pile's list or on a
 details card, or in the lobby, is drawn in one of two layouts (`CardFace`, with
-`RoomFace` for a room and `RogueFace` for a rogue, in `view/Card.tsx`), at one size each. Nothing else shows a card but its
-art alone, as a picture beside a line of text (`CardThumb`).
+`RoomFace` for a room and `RogueFace` for a rogue, in `view/Card.tsx`), at one
+size each. Its art alone can stand as a picture beside a line of text
+(`CardThumb`). The one exception is an objective's card, which has a look of its
+own: nobody holds or reads it, and it shows only for the moment the objective is
+achieved or lost.
 
 - **Mini**, wherever a card is a thing on the table: 98 × 138 in a window 720px
   tall, growing with it to 126 × 176. Its size is always whole, even pixels, so
