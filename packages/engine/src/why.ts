@@ -321,13 +321,9 @@ export function stepNote(state: GameState, events: readonly GameEvent[]): string
     const locks = getLocation(state, locked.cell).locks;
     return `${placeName(state, locked.cell)} now has ${locks} lock${locks === 1 ? "" : "s"} to pick.`;
   }
-  // Enemies that appeared, and those a room's On Reveal moved into it.
-  const revealed = last("revealed") !== undefined;
+  // Enemies that appeared.
   const arrived = new Set(
-    events.flatMap((e) => {
-      if (e.type === "cardMoved" && e.to.kind === "enemies") return [e.card];
-      return revealed && e.type === "enemyMoved" ? [e.enemy] : [];
-    }),
+    events.flatMap((e) => (e.type === "cardMoved" && e.to.kind === "enemies" ? [e.card] : [])),
   );
   const newest = [...arrived].at(-1);
   if (newest !== undefined) {

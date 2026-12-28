@@ -257,7 +257,12 @@ describe("what rests on a turn that goes on", () => {
 describe("what rests under something else", () => {
   it("is under the choice it led to, or the next rogue's turn, which has the box", () => {
     for (const [name, showing, title, kicker] of [
-      ["rest-before-choice", "choice", "Your end of the deal", "Holding Cells"],
+      [
+        "rest-before-choice",
+        "choice",
+        "Spare Imperial Guard? (Doesn't count as a kill.)",
+        "Chokehold",
+      ],
       ["rest-next-turn", "turn", "4 actions left", "Sprained Ankle"],
     ] as const) {
       const { data, html } = box(name);
@@ -270,11 +275,6 @@ describe("what rests under something else", () => {
         name,
       ).not.toContain("Continue");
     }
-  });
-
-  it("gives way to the choice that follows, with no trace of the result", () => {
-    const { data } = box("choice-deck");
-    expect(data).toMatchObject({ showing: "choice", title: "Your end of the deal" });
   });
 });
 
@@ -345,6 +345,20 @@ describe("a step that waits", () => {
   });
 });
 
+describe("the Alarm reaching 20, as a step", () => {
+  it("has the Alarm on stage, what it says and whom it killed", () => {
+    const { data } = box("step-alarm-all-killed");
+    expect(data).toMatchObject({
+      kicker: ["Threat", "Alarm 20"],
+      title: "Alarm 20",
+      stage: { kind: "glyph", glyph: "alarm", big: "20" },
+      summary: "All remaining rogues are killed.",
+    });
+    expect(data.effects).toEqual(expect.arrayContaining(["Spider died", "Lydia died"]));
+    expect(data.buttons.map((b) => b.label)).toEqual(["Continue"]);
+  });
+});
+
 describe("a part of the round that hurt someone, as a step", () => {
   it("names the card that did it, with its text and what it did, at the end of the player phase", () => {
     const { data } = box("step-phase-end");
@@ -393,15 +407,18 @@ describe("a room's On Reveal, resting", () => {
       [
         "rest-reveal-guards",
         "Barracks",
-        "On Reveal: Move all Imperial Guards to this location. If there are none, search the encounter deck and discard pile for two to play here.",
+        "On Reveal: Two Imperial Guards appear here.",
         ["Imperial Guard appeared at Barracks ×2"],
         /^They attack Spider/,
       ],
       [
         "rest-reveal-varick",
         "Front Office",
-        "On Reveal: If Alarm is 9 or lower, put Varick into play here. If he is already in play at another location, move him here.",
-        ["Varick, the Prison Warden appeared at Front Office"],
+        "On Reveal: Imperial Guards have Hunter for the rest of the scenario. If Varick has not appeared yet, he appears here.",
+        [
+          "Every Imperial Guard is now a Hunter",
+          "Varick, the Prison Warden appeared at Front Office",
+        ],
         /^It attacks Spider/,
       ],
     ] as const) {
@@ -550,6 +567,7 @@ describe("backing out of an action still being built up to", () => {
       "choice",
       "choice-buttons",
       "choice-pile",
+      "choice-deck",
     ]) {
       const { data } = box(name);
       expect(data.showing, name).toBe("choice");
@@ -563,7 +581,7 @@ describe("backing out of an action still being built up to", () => {
   });
 
   it("isn't offered on a choice that something revealed, or the rules, led to", () => {
-    for (const name of ["choice-one-card", "choice-deck"]) {
+    for (const name of ["choice-one-card", "rest-before-choice"]) {
       expect(
         box(name).data.buttons.filter((b) => b.kind === "back"),
         name,

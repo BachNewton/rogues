@@ -1,8 +1,8 @@
 /*
  * The title screen, on the card back's lattice inside a fine frame: the name and
- * the two choices at the left, the mark large at the right, and who made the game
- * along the foot, corner to corner. Beside the team or the list of games, the
- * brand is centred and small above it.
+ * the choices at the left, the mark large at the right or a list of campaigns in
+ * its place, the player's name in the top right corner, and who made the game
+ * along the foot, corner to corner.
  */
 
 .r-title {
@@ -17,7 +17,7 @@
   background-color: var(--r-bg);
   /* The lattice fades out from behind the mark, so that is lit and the edges are dark. */
   background-image:
-    radial-gradient(ellipse at 50% 40%, transparent 0 26%, var(--r-bg) 80%),
+    radial-gradient(ellipse at 74% 46%, transparent 0 20%, var(--r-bg) 62%),
     repeating-linear-gradient(54.5deg, var(--r-brand-line) 0 1.5px, transparent 1.5px 24.4px),
     repeating-linear-gradient(-54.5deg, var(--r-brand-line) 0 1.5px, transparent 1.5px 24.4px);
 }
@@ -29,35 +29,38 @@
   border-radius: 10px;
   pointer-events: none;
 }
-/* The brand, and the team or the list of games under it, in the middle of what the credits leave. */
-.r-title-centre {
+/* The brand and the choices, in the middle of the height the credits leave. */
+.r-title-column {
   position: relative;
   margin: auto 0;
+  align-self: flex-start;
+  margin-left: max(24px, 7vw);
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: 18px;
 }
-.r-title-brand {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-}
 .r-title-mark {
-  flex: none;
-  width: 64px;
-  height: 64px;
+  position: absolute;
+  top: 46%;
+  left: 74%;
+  width: min(440px, 38vw, 62vh);
+  translate: -50% -50%;
   filter: drop-shadow(0 0 26px var(--r-brand-glow));
 }
 .r-title-name {
   margin: 4px 0 0;
   font-weight: normal;
 }
-/* The wordmark, a drawing of type: font-size is the size of that type, and the box is 0.82 of it high. */
+/*
+ * The wordmark, a drawing of type: font-size is the size of that type, and the
+ * box is 0.82 of it high. The R stands off its box: that is taken back, so it
+ * lines up with the lines under it, as the choices do.
+ */
 .r-title-wordmark {
   display: block;
-  font-size: 52px;
+  margin-left: -7px;
+  font-size: min(176px, 17vw);
   height: 0.82em;
 }
 .r-title-rule {
@@ -70,50 +73,15 @@
   font-size: 19px;
   color: var(--r-muted);
 }
-/* The rule and the line are the first screen's alone. */
-.r-title:not([data-view="menu"]) :is(.r-title-rule, .r-title-line) {
-  display: none;
-}
-/* The first screen: the brand and the choices in a column at the left, the mark large at the right, lit from behind. */
-.r-title[data-view="menu"] {
-  background-image:
-    radial-gradient(ellipse at 74% 46%, transparent 0 20%, var(--r-bg) 62%),
-    repeating-linear-gradient(54.5deg, var(--r-brand-line) 0 1.5px, transparent 1.5px 24.4px),
-    repeating-linear-gradient(-54.5deg, var(--r-brand-line) 0 1.5px, transparent 1.5px 24.4px);
-}
-.r-title[data-view="menu"] > .r-title-centre {
-  position: static;
-  align-self: flex-start;
-  margin-left: max(24px, 7vw);
-  align-items: flex-start;
-  gap: 40px;
-}
-.r-title[data-view="menu"] .r-title-brand {
-  align-items: flex-start;
-  gap: 18px;
-}
-.r-title[data-view="menu"] .r-title-mark {
-  position: absolute;
-  top: 46%;
-  left: 74%;
-  width: min(440px, 38vw, 62vh);
-  height: auto;
-  translate: -50% -50%;
-}
-.r-title[data-view="menu"] .r-title-wordmark {
-  font-size: min(176px, 17vw);
-  /* The R stands off its box: take that back, so it lines up with the lines under it, as the choices do. */
-  margin-left: -7px;
-}
 .r-title-menu {
   width: min(300px, calc(100vw - 64px));
-  margin-left: -6px;
+  margin: 22px 0 0 -6px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
 }
-/* What just happened, such as the game being deleted, under the choices. */
+/* What just happened, such as the campaign being deleted, under the choices. */
 .r-title-menu > .r-menu-empty {
   text-align: center;
   color: var(--r-fg);
@@ -126,171 +94,94 @@
   border: var(--r-panel-border);
   border-radius: var(--r-panel-radius);
 }
-/* The list of games, sized as the game menu is, so it reads the same here as any menu's list. */
-.r-title-panel {
-  width: min(460px, calc(100vw - 64px));
-  max-height: max(240px, calc(100vh - 308px));
-  font-size: 14px;
+.r-title-corner {
+  position: absolute;
+  z-index: 3;
+  right: 40px;
+  top: 38px;
 }
-.r-title-panel > .r-sheet-body {
-  padding: 6px 0 8px;
+/* A list of campaigns, in the mark's place, from under the player's name to over the credits. */
+.r-title-list {
+  position: absolute;
+  left: 52%;
+  right: max(40px, 7vw);
+  top: 96px;
+  bottom: 112px;
+  max-width: 620px;
 }
-/*
- * Choosing the team: a tile per rogue, three to a row (two in a narrower
- * window, one above another on a phone), then Start at the bottom right. The
- * tiles scroll when the window is too short for them.
- */
-.r-title[data-view="team"] {
-  padding-top: 34px;
-}
-/* The mark stands beside the name here, which leaves the height to the tiles. */
-.r-title[data-view="team"] .r-title-brand {
-  flex-direction: row;
-}
-.r-title[data-view="team"] .r-title-mark {
-  width: 48px;
-  height: 48px;
-}
-.r-team {
-  width: min(1040px, calc(100vw - 64px));
-  max-height: max(320px, calc(100vh - 204px));
-  font-size: 14px;
-}
-.r-team-rogues {
-  padding: 10px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-/* Three side by side need about 900px. */
-@media (max-width: 900px) {
-  .r-team-rogues {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 560px) {
-  .r-team-rogues {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-/* A rogue's tile: the whole tile is the toggle. */
-.r-team-rogue {
-  position: relative;
-  padding: 10px 14px 12px;
+.r-campaigns {
+  height: 100%;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 5px;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  background: none;
+  align-items: stretch;
+  gap: 8px;
+}
+.r-campaigns > .r-button {
+  flex: none;
+  align-self: flex-end;
+  /* In line with the rows, which stop short of their scrollbar. */
+  margin-right: 24px;
+}
+/* It scrolls in place, fading out where there's more; the first and the last clear the fade. */
+.r-campaigns-rows {
+  flex: 0 1 auto;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 14px 8px 28px 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--r-link) transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  mask-image: linear-gradient(transparent, black 14px calc(100% - 28px), transparent);
+}
+/* A campaign: who plays and when they last did, then how far they are and with which rogues. */
+.r-campaign {
+  flex: none;
+  min-height: 72px;
+  background: var(--r-panel-bg);
   border: var(--r-panel-border);
   border-radius: var(--r-panel-radius);
-  cursor: pointer;
 }
-.r-team-rogue:hover {
-  background: var(--r-hover);
-}
-/* Chosen: a ring in the focus colour on the selected background, and the tick filled in. */
-.r-team-rogue[data-picked="true"] {
-  background: var(--r-selected);
-  box-shadow: inset 0 0 0 2px var(--r-focus);
-}
-/* The team is full: only those in it can still be pressed to any effect. */
-.r-team-rogue[aria-disabled="true"] {
-  opacity: 0.5;
-  cursor: default;
-}
-.r-team-rogue[data-focused="true"],
-.r-team-rogue:focus-visible {
-  outline: 3px solid var(--r-focus);
-  outline-offset: -3px;
-}
-.r-team-check {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 22px;
-  height: 22px;
-  box-sizing: border-box;
-  border: 2px solid var(--r-link);
-  border-radius: 50%;
+.r-campaign > .r-option-main {
+  flex: 1;
   display: grid;
-  place-items: center;
-  font-size: 13px;
-  color: transparent;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 14px;
 }
-.r-team-rogue[data-picked="true"] .r-team-check {
-  border-color: var(--r-focus);
-  background: var(--r-focus);
-  color: var(--r-on-focus);
-}
-/* The token, with the name and title over the classes beside it. */
-.r-team-head {
-  align-self: stretch;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-content: center;
-  column-gap: 12px;
-  row-gap: 5px;
-}
-/* Clear of the tick. */
-.r-team-who {
-  align-self: end;
-  padding-right: 28px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 8px;
-}
-.r-team-head > .r-rogue-token {
-  grid-row: 1 / 3;
-}
-.r-team-name {
-  font-family: var(--r-font-heading);
-  font-size: 18px;
+.r-campaign-who {
+  font-size: 16px;
   font-weight: 600;
-  line-height: 1.1;
 }
-.r-team-title {
-  font-size: 12.5px;
+.r-campaign-when {
+  justify-self: end;
+  font-size: 14px;
+}
+.r-campaign-far {
+  font-size: 14px;
   color: var(--r-muted);
 }
-/* The classes, with health at the end of their line. */
-.r-team-classes {
-  align-self: stretch;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
-.r-team-class {
-  padding: 1px 7px;
-  border-radius: 4px;
-  font-size: 11.5px;
-  background: var(--r-k);
-  color: var(--r-on);
-}
-.r-team-health {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  color: var(--r-danger);
-}
-.r-team-health > span {
-  font-size: 14px;
+.r-campaign-far b {
+  font-weight: 600;
   color: var(--r-fg);
 }
-.r-team-rogue > .r-stats {
-  align-self: stretch;
-  margin: 2px 0;
+.r-campaign-rogues {
+  justify-self: end;
+  display: flex;
 }
-.r-team-ability {
-  font-size: 13px;
-  line-height: 1.4;
+.r-campaign-rogues > .r-rogue-token {
+  width: 24px;
+  height: 24px;
+  font-size: 11.5px;
+}
+.r-campaign-rogues > .r-rogue-token + .r-rogue-token {
+  margin-left: -6px;
+}
+/* One that can't be joined is faded. */
+.r-campaign[aria-disabled="true"] > .r-option-main {
+  opacity: 0.6;
 }
 /* Who made the game, along the foot: the studio's lockup in the left corner, and the people in the right, each role in small capitals over the name. */
 .r-title-credits {

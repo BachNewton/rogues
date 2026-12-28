@@ -15,6 +15,8 @@ export const detailsKey = {
   action: (action: BasicAction) => `action:${action}`,
   /** A room: the card it is, with what is true of it now. */
   room: (cell: CellId) => `room:${cell}`,
+  /** A rogue as they are before any game, to be picked for one. */
+  pick: (rogue: RogueId) => `pick:${rogue}`,
   /** A token in a room: an enemy (its card) or a rogue (theirs). */
   piece: (cell: CellId, piece: string) => `piece:${cell}:${piece}`,
   /** What keeps pieces in a room, or out of it: the card that does, or the rogue. */

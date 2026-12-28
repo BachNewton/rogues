@@ -1,7 +1,8 @@
 /** Scenario 1: Jailbreak. */
 import type { ScenarioDef } from "../defs.ts";
+import { killRogue } from "../engine/effects.ts";
 import { enemyHealth, spawnFromSetAside } from "../engine/enemies.ts";
-import { isOver, rogueDef } from "../engine/state.ts";
+import { activeRogues, isOver, rogueDef } from "../engine/state.ts";
 import type { GameState } from "../types.ts";
 
 export const JAILBREAK: ScenarioDef = {
@@ -69,8 +70,15 @@ export const JAILBREAK: ScenarioDef = {
     ["encumbered", 2],
     ["sprained-ankle", 2],
   ],
-  // Varick, and an Imperial Guard for each Patrol Route to bring in.
-  setAside: ["varick", "imperial-guard", "imperial-guard"],
+  // Varick, an Imperial Guard for each Patrol Route to bring in, the Barracks' two, and Barlo.
+  setAside: [
+    "varick",
+    "imperial-guard",
+    "imperial-guard",
+    "imperial-guard",
+    "imperial-guard",
+    "barlo",
+  ],
   alarmThresholds: [
     {
       level: 10,
@@ -80,7 +88,13 @@ export const JAILBREAK: ScenarioDef = {
         if (office) spawnFromSetAside(state, "varick", office.cell);
       },
     },
-    { level: 20, text: null },
+    {
+      level: 20,
+      text: "All remaining rogues are killed.",
+      *effect(state) {
+        for (const rogue of activeRogues(state)) killRogue(state, rogue);
+      },
+    },
   ],
   objectives: [
     {

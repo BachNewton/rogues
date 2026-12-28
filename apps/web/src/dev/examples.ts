@@ -69,7 +69,7 @@ export interface Example {
   /** Starts at the opening hands, for the steps to settle. Unset, every rogue has kept theirs and the first turn has begun. */
   opening?: boolean;
   /**
-   * For a view around the game (the game menu, the title screen, a notice):
+   * For a view around the game (the game menu, the title screen, the lobby, a notice):
    * which of its screens or cases to show. Its component says what each is.
    */
   screen?: string;
@@ -465,12 +465,20 @@ const CHOKEHOLD_WAITING: Step[] = [
   onlyAnswer,
 ];
 
-/** Holding Cells' deal succeeded: what Spider takes is still to choose. */
-const DEAL_MADE: Step[] = [
+/** Holding Cells asks Spider: gear, or an item from the deck. */
+const GEAR_OR_ITEM: Step[] = [
   debug({ op: "placeRogue", rogue: "spider", cell: "C1" }),
   debug({ op: "reveal", cell: "C1" }),
+  choose("spider", "location:take"),
+];
+
+/** Spider talks Barlo into coming along. */
+const BARLO_JOINS: Step[] = [
+  debug({ op: "placeRogue", rogue: "spider", cell: "A1" }),
+  debug({ op: "reveal", cell: "A1" }),
   debug({ op: "forceDice", values: [6, 6] }),
-  choose("spider", "location:deal"),
+  choose("spider", "location:convince"),
+  choose("spider", "choice:will"),
   roll,
 ];
 
@@ -729,7 +737,7 @@ const ROOM: Example[] = [
   },
   {
     name: "four-locks",
-    about: "Four locks: the Cell Block Gate",
+    about: "Four locks, on a room with a rule of its own: the Cell Block Gate",
     setup: quiet(),
     steps: [],
     cell: "D2",
@@ -1175,7 +1183,7 @@ function onCard(rogue: RogueId, defId: string) {
   };
 }
 
-/** The pointer on an option itself: a menu's row, an answer's button. */
+/** The pointer on an option itself: an answer's button. */
 const onOption = (id: string) => () => ({ over: id });
 
 /** The nth enemy on the map, under the pointer. */
@@ -1348,7 +1356,7 @@ const PROPOSALS: Example[] = [
     steps: [
       ...give("spider", "sleight-of-hand"),
       debug({ op: "setGear", rogue: "spider", value: 5 }),
-      debug({ op: "placeRogue", rogue: "spider", cell: "B4" }),
+      debug({ op: "placeRogue", rogue: "spider", cell: "A1" }),
       ...endRound(["spider", "lydia"]),
       debug({ op: "forceDice", values: [1, 2] }),
       roll,
@@ -1681,6 +1689,17 @@ const NOW: Example[] = [
     step: "threshold",
   },
   {
+    name: "step-alarm-all-killed",
+    about: "The Alarm reached 20, which killed both rogues: waits for the first of them",
+    setup: quiet({ encounters: ["heightened-security", "heightened-security"] }),
+    // Past 10 first, so that Varick is in play already.
+    steps: [9, 19].flatMap((value) => [
+      debug({ op: "setAlarm", value }),
+      ...endRound(["spider", "lydia"]),
+    ]),
+    step: "threshold",
+  },
+  {
     name: "step-encounter",
     about:
       "Heightened Security, which asks nothing, with what it did: waits for Spider, who drew it",
@@ -1710,21 +1729,35 @@ const NOW: Example[] = [
   },
   {
     name: "rest-reveal-guards",
-    about: "Barracks revealed: the two guards it called up, resting while Spider goes on",
+    about: "Barracks revealed: the two guards that appeared, resting while Spider goes on",
     setup: quiet(),
     steps: intoRoom("D4", "E4"),
   },
   {
     name: "rest-reveal-varick",
-    about: "Front Office revealed with the Alarm low: Varick arrives, and Spider goes on",
+    about: "Front Office revealed: guards are Hunters now, Varick arrives, and Spider goes on",
     setup: quiet(),
     steps: intoRoom("C4", "B4"),
   },
   {
-    name: "rest-before-choice",
-    about: "Holding Cells' deal succeeded: its result rests under what it asks Spider to take",
+    name: "rest-reveal-hunters",
+    about:
+      "Front Office revealed once Varick has appeared: guards are Hunters now, and that is all",
     setup: quiet(),
-    steps: DEAL_MADE,
+    steps: [debug({ op: "spawnEnemy", defId: "varick", cell: "A1" }), ...intoRoom("C4", "B4")],
+  },
+  {
+    name: "test-barlo",
+    about:
+      "Barlo picks a lock for Spider, who brings him along: 1 gear and no action, and he exhausts",
+    setup: quiet(),
+    steps: [...BARLO_JOINS, use("spider", "barlo"), choose("spider", "choice:A1")],
+  },
+  {
+    name: "rest-before-choice",
+    about: "Chokehold defeated the guard: its result rests under whether Spider spares it",
+    setup: quiet(),
+    steps: [...CHOKEHOLD_WAITING, debug({ op: "forceDice", values: [6, 6] }), roll],
   },
   {
     name: "step-result-killed",
@@ -2214,9 +2247,9 @@ const NOW: Example[] = [
   },
   {
     name: "choice-deck",
-    about: "Holding Cells: 5 gear on a button, or an item picked in the deck's list",
+    about: "Holding Cells: 4 gear on a button, or an item picked in the deck's list",
     setup: quiet(),
-    steps: DEAL_MADE,
+    steps: GEAR_OR_ITEM,
   },
   {
     name: "choice-focused",
@@ -2673,7 +2706,7 @@ const BAND: Example[] = [
     steps: [
       ...give("spider", "all-according-to-plan", "sleight-of-hand"),
       debug({ op: "setGear", rogue: "spider", value: 5 }),
-      debug({ op: "placeRogue", rogue: "spider", cell: "B4" }),
+      debug({ op: "placeRogue", rogue: "spider", cell: "A1" }),
       ...endRound(["spider", "lydia"]),
       debug({ op: "forceDice", values: [1, 2] }),
       roll,
@@ -2804,7 +2837,7 @@ const PILE_VIEWER: Example[] = [
     name: "choice-deck",
     about: "Holding Cells' item is picked in the deck's list: only the items are lit",
     setup: quiet(),
-    steps: DEAL_MADE,
+    steps: GEAR_OR_ITEM,
     ui: { pileOpen: "deck" },
   },
   {
@@ -2892,16 +2925,6 @@ const LOG: Example[] = [
     steps: [choose("spider", "endTurn"), choose("lydia", "endTurn")],
     ui: { leftPanel: "log" },
   },
-];
-
-/** Spider talks Barlo into coming along. */
-const BARLO_JOINS: Step[] = [
-  debug({ op: "placeRogue", rogue: "spider", cell: "A1" }),
-  debug({ op: "reveal", cell: "A1" }),
-  debug({ op: "forceDice", values: [6, 6] }),
-  choose("spider", "location:convince"),
-  choose("spider", "choice:will"),
-  roll,
 ];
 
 /** Spider, beside the exit with the way open, walks out. */
@@ -3420,8 +3443,18 @@ const DETAILS: Example[] = [
     rogue: "spider",
   },
   {
+    name: "guard-hunts",
+    about: "A guard two rooms from Spider, who has revealed the Front Office: a Hunter, on its way",
+    setup: quiet(),
+    steps: [
+      debug({ op: "reveal", cell: "D4" }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "D4" }),
+      ...intoRoom("C4", "B4"),
+    ],
+  },
+  {
     name: "with-barlo",
-    about: "Spider travelling with Barlo",
+    about: "Spider travelling with Barlo, whose card is among what is in play",
     setup: quiet(),
     steps: [
       debug({ op: "placeRogue", rogue: "spider", cell: "A1" }),
@@ -3720,7 +3753,7 @@ const GAME_MENU: Example[] = [
 const TITLE: Example[] = [
   {
     name: "menu",
-    about: "The brand and its two choices",
+    about: "The brand and its choices",
     setup: quiet(),
     steps: [],
     screen: "menu",
@@ -3733,46 +3766,134 @@ const TITLE: Example[] = [
     screen: "studio",
   },
   {
-    name: "team",
-    about: "The team picker, with Spider and Whisper chosen",
+    name: "first",
+    about: "A first visit: no name yet",
     setup: quiet(),
     steps: [],
-    screen: "team",
+    screen: "first",
   },
   {
-    name: "join",
-    about: "The list of games to join",
+    name: "name",
+    about: "Asked for a name, after pressing New campaign without one",
     setup: quiet(),
     steps: [],
-    screen: "join",
-  },
-  {
-    name: "join-outdated",
-    about: "The list with games to join and two out-of-date ones, one with Tom still in it",
-    setup: quiet(),
-    steps: [],
-    screen: "outdated",
-  },
-  {
-    name: "join-held",
-    about: "The first game being held down, more than half-way to asking whether to delete it",
-    setup: quiet(),
-    steps: [],
-    screen: "held",
+    screen: "name",
   },
   {
     name: "delete",
-    about: "Asking before deleting a game, with Alex and Sarah in it",
+    about: "Asking before deleting a campaign",
     setup: quiet(),
     steps: [],
     screen: "delete",
   },
   {
     name: "deleted",
-    about: "Back on the title screen after the game was deleted",
+    about: "Back on the title screen after a campaign was deleted",
     setup: quiet(),
     steps: [],
     screen: "deleted",
+  },
+  {
+    name: "join",
+    about:
+      "The campaigns to join: those someone is in, one of them on an older version, then this player's own",
+    setup: quiet(),
+    steps: [],
+    screen: "join",
+  },
+  {
+    name: "join-many",
+    about: "Thirty campaigns: the list scrolls in its place",
+    setup: quiet(),
+    steps: [],
+    screen: "join-many",
+  },
+  {
+    name: "join-held",
+    about: "The first campaign held down, more than half-way to asking whether to delete it",
+    setup: quiet(),
+    steps: [],
+    screen: "join-held",
+  },
+  {
+    name: "join-none",
+    about: "Nobody is in a campaign",
+    setup: quiet(),
+    steps: [],
+    screen: "join-none",
+  },
+];
+
+const LOBBY: Example[] = [
+  {
+    name: "book",
+    about: "A new campaign: the storybook open at the first scenario",
+    setup: quiet(),
+    steps: [],
+    screen: "book",
+  },
+  {
+    name: "turning",
+    about: "The page part-way through turning to the next",
+    setup: quiet(),
+    steps: [],
+    screen: "turning",
+  },
+  {
+    name: "page-to-come",
+    about: "A page with no scenario yet, which can't be chosen",
+    setup: quiet(),
+    steps: [],
+    screen: "page-to-come",
+  },
+  {
+    name: "book-played",
+    about: "Back from Jailbreak: its page says who played it and what they managed",
+    setup: quiet(),
+    steps: [],
+    screen: "book-played",
+  },
+  {
+    name: "pool",
+    about: "A scenario chosen: the book closed in its corner, and every rogue in the pool",
+    setup: quiet(),
+    steps: [],
+    screen: "pool",
+  },
+  {
+    name: "dragging",
+    about: "Whisper dragged over the player's own area",
+    setup: quiet(),
+    steps: [],
+    screen: "dragging",
+  },
+  {
+    name: "lifted",
+    about: "Whisper picked up with a click, and the area they can go to lit",
+    setup: quiet(),
+    steps: [],
+    screen: "lifted",
+  },
+  {
+    name: "putting-back",
+    about: "Lydia picked up from the player's own area, and their place in the pool lit",
+    setup: quiet(),
+    steps: [],
+    screen: "putting-back",
+  },
+  {
+    name: "full",
+    about: "Four rogues taken, three of them Sarah's: the pool dims",
+    setup: quiet(),
+    steps: [],
+    screen: "full",
+  },
+  {
+    name: "crowd",
+    about: "Eight players, most of them holding no rogue",
+    setup: quiet(),
+    steps: [],
+    screen: "crowd",
   },
 ];
 
@@ -3802,10 +3923,17 @@ const ROOM_NOTICE: Example[] = [
   },
   {
     name: "outdated",
-    about: "A game started on an older version, opened by its address",
+    about: "A scenario begun on an older version, with nobody else playing it",
     setup: quiet(),
     steps: [],
     screen: "outdated",
+  },
+  {
+    name: "outdated-playing",
+    about: "A scenario begun on an older version, which others are still playing",
+    setup: quiet(),
+    steps: [],
+    screen: "outdated-playing",
   },
 ];
 
@@ -3833,6 +3961,7 @@ export const EXAMPLES = {
   GameOver: GAME_OVER,
   GameMenu: GAME_MENU,
   Title: TITLE,
+  Lobby: LOBBY,
   Debug: DEBUG,
   RoomNotice: ROOM_NOTICE,
   ReportNotice: REPORT_NOTICE,

@@ -1,19 +1,29 @@
 /**
  * The views around the game, drawn from the stores: the game menu and its
  * screens, the game-over dialog, the debug panel, the room's and a report's
- * notices, and the title screen's team picker and list
- * of games. Each view is pure, in its own file, so it can be shown alone; these
+ * notices, and the title screen's lists of campaigns and the player's name.
+ * Each view is pure, in its own file, so it can be shown alone; these
  * thin wrappers read the stores and answer through them.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import type { RoomSummary } from "@rogues/server/protocol";
+import { useCallback, useEffect, useState } from "react";
 import { BUILD, buildLabel, STAMP } from "../build.ts";
 import { useGame } from "../game/store.ts";
 import { keyHint } from "../input/keys.ts";
 import { deleteRoom, listRooms } from "../net/api.ts";
-import { announceName, holdSeats, reconnect, setName, useOnline } from "../net/online.ts";
+import { deviceId, forgetCampaign, rememberedCampaigns } from "../net/device.ts";
+import {
+  announceName,
+  endOutdated,
+  finishScenario,
+  holdSeats,
+  reconnect,
+  setName,
+  useOnline,
+} from "../net/online.ts";
 import { buildReport, downloadReport } from "../report/report.ts";
 import { onCameraMove } from "../ui/camera.ts";
-import { joinGame, leaveGame } from "../ui/rooms.ts";
+import { leaveGame, openCampaign } from "../ui/rooms.ts";
 import { useSettings } from "../ui/settings.ts";
 import { useUi } from "../ui/store.ts";
 import {
@@ -23,20 +33,14 @@ import {
   runSystemItem,
   systemItems,
 } from "../ui/systemMenu.ts";
-import { startTeam, teamChoices, toggleTeamRogue } from "../ui/team.ts";
+import { closeProfile } from "../ui/title.ts";
+import { CampaignListView, DeleteCampaignView } from "./Campaigns.tsx";
 import { DebugPanelView } from "./DebugPanel.tsx";
 import { DetailsLayer } from "./Details.tsx";
 import { GameOverView, gameOverData } from "./GameOver.tsx";
 import { RoomNoticeView } from "./OnlineBanner.tsx";
-import {
-  DeleteGameView,
-  JoinListActions,
-  JoinListView,
-  joinListNote,
-  PlayersActions,
-  PlayersView,
-  playersData,
-} from "./OnlineMenu.tsx";
+import { PlayersActions, PlayersView, playersData } from "./OnlineMenu.tsx";
+import { ProfileView } from "./Profile.tsx";
 import { ReportBannerView } from "./ReportBanner.tsx";
 import {
   CreditsView,
@@ -48,8 +52,6 @@ import {
   SystemMenuView,
 } from "./SystemMenu.tsx";
 import { useSettledObjectives } from "./settledObjectives.ts";
-import { TeamPickerView, teamChoice } from "./TeamPicker.tsx";
-import { JoinPanelView } from "./TitleScreen.tsx";
 import { useScene } from "./useScene.ts";
 
 // ── The game menu ────────────────────────────────────────────────────────────
@@ -193,7 +195,7 @@ export function GameOver() {
   if (!over || settling) return null;
   return (
     <div className="r-over">
-      <GameOverView over={over} onLeave={leaveGame} />
+      <GameOverView over={over} onLobby={finishScenario} />
     </div>
   );
 }
@@ -245,14 +247,16 @@ export function OnlineBanner() {
   return <RoomNoticeView notice={{ offline, divergence, otherBuild }} onReconnect={reconnect} />;
 }
 
-/** In place of an out-of-date game, opened by its address: the notice that says so, and the way back. */
+/** In place of a scenario begun on an older version: the notice that says so, and the ways on. */
 export function OutdatedGame() {
-  const room = useOnline((s) => s.room) ?? "";
+  const outdated = useOnline((s) => s.outdated);
+  if (!outdated) return null;
   return (
     <div className="r-online-closed">
       <RoomNoticeView
-        notice={{ outdated: room, offline: false, divergence: null, otherBuild: false }}
+        notice={{ outdated, offline: false, divergence: null, otherBuild: false }}
         onLeave={leaveGame}
+        onRestart={endOutdated}
       />
     </div>
   );
@@ -267,103 +271,98 @@ export function ReportBanner() {
   );
 }
 
-// ── The title screen's panels ────────────────────────────────────────────────
+// ── The title screen, and the player's name ──────────────────────────────────
 
-export function TeamPicker() {
-  const team = useUi((s) => s.team);
-  const index = useUi((s) => s.titleIndex);
-  const notice = useUi((s) => s.titleNotice);
-  const cursorVisible = useUi((s) => s.cursorVisible);
-  const rogues = useMemo(() => teamChoices().map(teamChoice), []);
+/** The player's name in the corner. The room hears a new one when the profile closes. */
+export function ProfileCorner() {
+  const name = useOnline((s) => s.name);
+  const profile = useUi((s) => s.profile);
+  useEffect(() => {
+    if (!profile) announceName();
+  }, [profile]);
   return (
-    <TeamPickerView
-      rogues={rogues}
-      team={team}
-      focused={cursorVisible ? index : null}
-      notice={notice}
-      onToggle={toggleTeamRogue}
-      onStart={startTeam}
-      onBack={() => useUi.getState().setTitle("menu")}
-      onHover={(i) => useUi.getState().setTitleIndex(i)}
+    <ProfileView
+      profile={{ name, open: profile !== null, asking: profile?.next != null }}
+      onToggle={() => useUi.getState().setProfile(profile ? null : { next: null })}
+      onName={setName}
+      onDone={closeProfile}
     />
   );
 }
 
-/**
- * The list of games, in its panel under the title: the unfinished ones, those
- * someone is in first, then those played recently. Deleting one asks first, in
- * a dialog over it.
- */
-export function JoinGames() {
-  const [rooms, setRooms] = useState<Awaited<ReturnType<typeof listRooms>> | null>(null);
-  const [updated, setUpdated] = useState<number | null>(null);
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** The list of campaigns to join, where the title screen's mark is. Holding one of the player's own down asks to delete it. */
+export function Campaigns() {
+  const [rooms, setRooms] = useState<RoomSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const deleting = useUi((s) => s.deleting);
-  // Refresh empties the list while it loads, so each press visibly does something.
+  const name = useOnline((s) => s.name);
+  const deleted = useUi((s) => s.deleted);
+  // The list is empty while it loads, so each press of Refresh visibly does something.
   const refresh = useCallback(() => {
     setError(null);
     setRooms(null);
-    listRooms().then(
-      (list) => {
-        setRooms(list);
-        setUpdated(Date.now());
+    const codes = rememberedCampaigns().map((c) => c.code);
+    listRooms(codes).then(
+      (found) => {
+        // One that has been deleted is no longer remembered.
+        for (const code of codes) if (!found.some((r) => r.code === code)) forgetCampaign(code);
+        setRooms(found);
       },
-      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+      (e: unknown) => setError(errorText(e)),
     );
   }, []);
-  useEffect(refresh, [refresh]);
-  const closeDelete = () => useUi.getState().setDeleting(null);
-  // The list is empty until the game is gone, then loads again, under why it isn't gone if it failed.
-  const remove = async (code: string) => {
-    closeDelete();
-    setError(null);
-    setRooms(null);
-    const failed = await deleteRoom(code).then(
-      () => null,
-      (e: unknown) => (e instanceof Error ? e.message : String(e)),
-    );
-    refresh();
-    setError(failed);
-  };
-  const list = { rooms, updated, error, stamp: STAMP, now: Date.now() };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loaded again once one has been deleted
+  useEffect(refresh, [refresh, deleted]);
+  const me = { who: deviceId(), name };
+  const mine = rememberedCampaigns().map((c) => c.code);
   return (
-    <>
-      <JoinPanelView
-        note={joinListNote(list)}
-        actions={<JoinListActions onRefresh={refresh} />}
-        onBack={() => useUi.getState().setTitle("menu")}
-      >
-        <JoinListView
-          list={list}
-          onJoin={joinGame}
-          onDelete={(room) => useUi.getState().setDeleting(room)}
-        />
-      </JoinPanelView>
-      {deleting && (
-        // biome-ignore lint/a11y/noStaticElementInteractions: the backdrop; Esc closes the dialog through the global keyboard handler
-        // biome-ignore lint/a11y/useKeyWithClickEvents: Esc closes the dialog through the global keyboard handler
-        <div
-          className="r-system-layer"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) closeDelete();
-          }}
-        >
-          <DeleteGameView
-            room={deleting}
-            onDelete={() => void remove(deleting.code)}
-            onClose={closeDelete}
-          />
-        </div>
-      )}
-    </>
+    <CampaignListView
+      list={{ rooms, mine, error, stamp: STAMP, now: Date.now(), me }}
+      onOpen={openCampaign}
+      onDelete={(room) => useUi.getState().setDeleting(room)}
+      onRefresh={refresh}
+    />
+  );
+}
+
+/** Asks before deleting a campaign, over the title screen. */
+export function DeletingCampaign() {
+  const room = useUi((s) => s.deleting);
+  const name = useOnline((s) => s.name);
+  if (!room) return null;
+  const close = () => useUi.getState().setDeleting(null);
+  const remove = async () => {
+    close();
+    const failed = await deleteRoom(room.code).then(() => null, errorText);
+    if (failed === null) forgetCampaign(room.code);
+    useUi.setState((s) => ({ deleted: s.deleted + 1, titleNotice: failed }));
+  };
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the backdrop; Esc closes the dialog through the global keyboard handler
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Esc closes the dialog through the global keyboard handler
+    <div
+      className="r-system-layer"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <DeleteCampaignView
+        room={room}
+        me={{ who: deviceId(), name }}
+        onDelete={() => void remove()}
+        onClose={close}
+      />
+    </div>
   );
 }
 
 // ── Details ──────────────────────────────────────────────────────────────────
 
-/** The one details card on screen (`DetailsLayer`), put away when the map moves. */
-export function Details() {
+/** The one details card on screen (`DetailsLayer`), put away when the map moves; `wide` when it has the whole window. */
+export function Details({ wide = false }: { wide?: boolean }) {
   const scene = useScene();
-  const viewport = useUi((s) => s.viewport);
-  return <DetailsLayer scene={scene} viewport={viewport} onMove={onCameraMove} />;
+  const map = useUi((s) => s.viewport);
+  const viewport = wide ? { width: innerWidth, height: innerHeight } : map;
+  return <DetailsLayer scene={scene} viewport={viewport} wide={wide} onMove={onCameraMove} />;
 }

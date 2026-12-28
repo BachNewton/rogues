@@ -6,6 +6,7 @@ import { useOnline } from "../net/online.ts";
 import { useSettings } from "../ui/settings.ts";
 import { useUi } from "../ui/store.ts";
 import { REPORT_INDEX, systemItems } from "../ui/systemMenu.ts";
+import { closeProfile } from "../ui/title.ts";
 import { dispatch } from "./intents.ts";
 
 // The online link, which the game menu's items reach, listens for the browser's network events as it loads.
@@ -542,19 +543,27 @@ describe("choosing seats", () => {
   const room = {
     room: "K7QM",
     connection: "online",
+    at: "game",
     seats: [],
     chosen: false,
     players: [],
     me: "me",
   } as const;
-  const other = (seats: string[]) => ({ id: "b", name: "Sarah", seats, chosen: true, build: "" });
+  const other = (seats: string[]) => ({
+    id: "b",
+    who: "b",
+    name: "Sarah",
+    seats,
+    chosen: true,
+    build: "",
+  });
   const at = (online: Partial<ReturnType<typeof useOnline.getState>>) => {
     show("turn");
     useOnline.setState({ ...room, seats: [], players: [], ...online });
     useUi.setState({ system: "players" });
   };
   afterEach(() => {
-    useOnline.setState({ room: null, connection: "offline", seats: [], chosen: false });
+    useOnline.setState({ room: null, at: null, connection: "offline", seats: [], chosen: false });
     useUi.setState({ system: null });
   });
 
@@ -581,63 +590,34 @@ describe("choosing seats", () => {
   });
 });
 
-describe("choosing the team", () => {
+describe("the title screen", () => {
   beforeEach(() => {
     useGame.setState({ source: "none" });
-    useUi.setState({ title: "team", team: [], titleIndex: 0, teamTile: 0, cursorVisible: true });
+    useOnline.setState({ room: null, name: "Sam" });
+    useUi.setState({ title: "menu", titleIndex: 0, profile: null, cursorVisible: true });
   });
 
-  it("adds the rogue under the cursor, in the order chosen, and takes them out again", () => {
-    dispatch({ type: "confirm" });
-    dispatch({ type: "move", dir: "right" });
-    dispatch({ type: "move", dir: "right" });
-    dispatch({ type: "confirm" });
-    expect(useUi.getState().team).toEqual(["spider", "zara"]);
-    dispatch({ type: "move", dir: "left" });
-    dispatch({ type: "move", dir: "left" });
-    dispatch({ type: "confirm" });
-    expect(useUi.getState().team).toEqual(["zara"]);
-  });
-
-  it("goes down a row at a time to Start, and back up from the rogue it left", () => {
-    const at = () => useUi.getState().titleIndex;
-    dispatch({ type: "move", dir: "left" });
-    expect(at()).toBe(5);
-    dispatch({ type: "move", dir: "up" });
-    expect(at()).toBe(2);
-    dispatch({ type: "move", dir: "up" });
-    expect(at()).toBe(2);
+  it("opens the list of campaigns, and goes back to the choices", () => {
     dispatch({ type: "move", dir: "down" });
-    expect(at()).toBe(5);
-    dispatch({ type: "move", dir: "down" });
-    expect(at()).toBe(6);
-    dispatch({ type: "move", dir: "right" });
-    expect(at()).toBe(6);
-    dispatch({ type: "move", dir: "up" });
-    expect(at()).toBe(5);
-  });
-
-  it("takes no fifth rogue, says why, and takes one again once there is room", () => {
-    const { getState } = useUi;
-    useUi.setState({ team: ["spider", "lydia", "zara", "falo"], titleIndex: 4 });
     dispatch({ type: "confirm" });
-    expect(getState().team).toEqual(["spider", "lydia", "zara", "falo"]);
-    expect(getState().titleNotice).toMatch(/^Four rogues at most/);
-    useUi.setState({ titleIndex: 0 });
-    dispatch({ type: "confirm" });
-    expect(getState().titleNotice).toBeNull();
-    useUi.setState({ titleIndex: 4 });
-    dispatch({ type: "confirm" });
-    expect(getState().team).toEqual(["lydia", "zara", "falo", "whisper"]);
-  });
-
-  it("doesn't start with no rogue chosen, and back returns to the title's choices", () => {
-    useUi.setState({ titleIndex: 6 });
-    dispatch({ type: "confirm" });
-    expect(useUi.getState().title).toBe("team");
-    expect(useUi.getState().titleNotice).toBeNull();
+    expect(useUi.getState().title).toBe("join");
     dispatch({ type: "back" });
     expect(useUi.getState().title).toBe("menu");
+    dispatch({ type: "move", dir: "down" });
+    expect(useUi.getState().titleIndex).toBe(0);
+  });
+
+  it("asks a player with no name for one, then goes on to what they pressed", () => {
+    useOnline.setState({ name: "" });
+    useUi.setState({ titleIndex: 1 });
+    dispatch({ type: "confirm" });
+    expect(useUi.getState()).toMatchObject({ title: "menu", profile: { next: "join" } });
+    closeProfile();
+    expect(useUi.getState()).toMatchObject({ title: "menu", profile: null });
+    dispatch({ type: "confirm" });
+    useOnline.setState({ name: "Sam" });
+    closeProfile();
+    expect(useUi.getState()).toMatchObject({ title: "join", profile: null });
   });
 });
 

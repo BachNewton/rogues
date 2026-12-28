@@ -31,6 +31,7 @@ const ENEMIES: EnemyDef[] = [
     awareness: 8,
     damage: 1,
     health: () => 2,
+    hunter: (state) => state.hunters.includes("imperial-guard"),
     text: "",
   },
   {

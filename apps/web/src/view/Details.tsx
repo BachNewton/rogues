@@ -32,6 +32,7 @@ import {
   type LocationDef,
   listed,
   PHASE_RULES,
+  type RogueId,
   type RogueNote,
   rogueNotes,
   roomNotes,
@@ -60,6 +61,7 @@ import { ObjectiveCardView, type ObjectiveData, objectivesData } from "./Objecti
 import { gearWords, NOTE_GLYPH, partyData, turnWords } from "./Party.tsx";
 import type { Box } from "./placing.ts";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
+import { RogueCard } from "./RogueCard.tsx";
 import { type RogueDetails, RogueDetailsView, rogueDetails } from "./RogueMenu.tsx";
 import { roomData } from "./Room.tsx";
 import { PHASE_GLYPHS } from "./Round.tsx";
@@ -70,7 +72,6 @@ export interface RogueCardData extends RogueDetails {
   health: { now: number; max: number } | null;
   /** Their gear in words, with what of it is held. */
   gear: string;
-  withBarlo: boolean;
   /** Where their turn stands; null once they're out of the game. */
   turn: { glyph: GlyphName; text: string } | null;
   /** Who plays them, in words, when that tells rogues apart: "you and Sam". */
@@ -78,7 +79,7 @@ export interface RogueCardData extends RogueDetails {
   hidden: boolean;
   /** What is true of them for now, in the engine's words. */
   notes: RogueNote[];
-  /** Their items in play: what each is, its uses left and whether it's exhausted. */
+  /** Their items and allies in play: what each is, its uses left and whether it's exhausted. */
   items: {
     uid: Uid;
     name: string;
@@ -132,6 +133,8 @@ export type DetailsData =
       hint: string | null;
     }
   | { kind: "rogue"; rogue: RogueCardData }
+  /** A rogue in the lobby, where no game has them yet. */
+  | { kind: "pick"; id: RogueId }
   | { kind: "objective"; objective: ObjectiveData }
   | { kind: "phase"; phase: PhaseData }
   /** A partner's pile or hand. */
@@ -163,7 +166,6 @@ function rogueCard(scene: Scene, id: string): DetailsData | null {
       ...rogueDetails(state, r),
       health: r.status === "active" ? { now: r.health, max: r.maxHealth } : null,
       gear: gearWords(m),
-      withBarlo: r.withBarlo,
       turn: turnWords(m),
       playedBy: players.length > 0 ? listed(players) : null,
       hidden: r.status === "active" && r.hidden,
@@ -274,6 +276,8 @@ export function detailsData(scene: Scene, key: string): DetailsData | null {
       return roomCard(scene, a);
     case "action":
       return actionCard(scene, a);
+    case "pick":
+      return { kind: "pick", id: a };
     case "piece": {
       const piece = roomData(scene, a).pieces.find((p) => p.key === rest);
       if (!piece) return null;
@@ -326,13 +330,6 @@ export function RogueCardView({ rogue }: { rogue: RogueCardData }) {
           )}
           <Glyph name="gear" />
           {rogue.gear}
-          {rogue.withBarlo && (
-            <>
-              <span className="r-details-sep" />
-              <Glyph name="ally" />
-              With Barlo
-            </>
-          )}
         </span>
         {rogue.turn && (
           <span className="r-details-line">
@@ -478,6 +475,8 @@ export function DetailsView({ data }: { data: DetailsData }) {
         </SmallCard>
       );
     }
+    case "pick":
+      return <RogueCard rogue={data.id} size="full" />;
     case "objective":
       return <ObjectiveCardView objective={data.objective} />;
     case "phase": {
@@ -580,10 +579,13 @@ function underCursor(): DetailsOn | null {
 export function DetailsLayer({
   scene,
   viewport,
+  wide = false,
   onMove,
 }: {
   scene: Scene;
   viewport: Bounds;
+  /** No game is on screen, so a card may go anywhere in the window. */
+  wide?: boolean;
   /** Subscribes to the map starting to move, which puts the card away; returns the unsubscribe. */
   onMove?: (fn: () => void) => () => void;
 }) {
@@ -742,7 +744,7 @@ export function DetailsLayer({
     <DetailsCard
       at={shown.at}
       // A dialog is over the whole HUD, so its card has the whole window.
-      within={shown.dialog ? { x: 0, y: 0, ...viewport } : freeArea(viewport)}
+      within={shown.dialog || wide ? { x: 0, y: 0, ...viewport } : freeArea(viewport)}
       overDialog={shown.dialog}
       avoid={shown.avoid}
       note={detailsNote(data)}

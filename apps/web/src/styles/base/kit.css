@@ -257,7 +257,7 @@
   clip-path: inset(0);
   transition: clip-path var(--r-hold-fill) linear;
 }
-/* A notice in a list, such as the list of games' "Loading games…". */
+/* A notice in a list, such as the list of campaigns' "Loading…". */
 .r-menu-empty {
   padding: 10px 12px;
   color: var(--r-muted);

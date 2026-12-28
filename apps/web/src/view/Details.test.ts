@@ -45,6 +45,17 @@ describe("an enemy's card", () => {
     expect(facts?.keywords.map((k) => k.name)).toEqual(["Hunter", "Retaliate"]);
   });
 
+  it("says a guard is a Hunter once the Front Office is revealed", () => {
+    const scene = sceneOf("guard-hunts");
+    const piece = roomData(scene, "D4").pieces.find((p) => p.kind === "enemy");
+    expect(detailsData(scene, detailsKey.piece("D4", piece?.key ?? ""))).toMatchObject({
+      facts: {
+        keywords: [{ name: "Hunter" }],
+        forecast: "Moves to Sudden Portcullis, toward Spider.",
+      },
+    });
+  });
+
   it("has the marks on its token agree with it and with the round strip: a move, an attack, or both", () => {
     for (const [example, cell, marks] of [
       ["enemy-moves", "B2", { moves: "left", attacks: true }],

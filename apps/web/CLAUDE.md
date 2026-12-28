@@ -77,16 +77,19 @@ How it works is in "Online play" in
 [docs/tech-stack.md](../../docs/tech-stack.md). The room's own rules are in
 [apps/server/CLAUDE.md](../server/CLAUDE.md).
 
-- **Every game is in a room.** There is no local game: one player holding every
-  rogue is how a game is played alone. The room's code is the `room` parameter
-  of the address; with none, the page is the title screen. Nothing is kept on
-  the device but the player's name (localStorage) and, per tab, the seats it
-  held in each room (sessionStorage). A game with no room exists only for dev
-  tools and tests (`/?report=`, `/?render=`): it's detached, and its viewer
-  holds every rogue.
-- **A game is played only on the engine that made it:** a room carries its
-  build's engine fingerprint (`STAMP` in `build.ts`), and a client with
-  another one shows it as outdated.
+- **Every campaign is in a room,** which is in its lobby or playing a scenario.
+  There is no local game: one player holding every rogue is how it's played
+  alone. Nobody hosts: everyone in a room can do all there is to do there. The
+  room's code is the `room` parameter of the address; with none, the page is
+  the title screen. The device keeps the player's name, a random id for them,
+  and the campaigns they've played with the rogues they held (`net/device.ts`,
+  localStorage); each tab keeps the seats it held in each room
+  (sessionStorage). A game with no room exists only for dev tools and tests
+  (`/?report=`, `/?render=`): it's detached, and its viewer holds every rogue.
+- **A scenario is played only on the engine that began it:** it carries its
+  build's engine fingerprint (`STAMP` in `build.ts`), and a client with another
+  one shows it as outdated. The campaign outlives it: the scenario starts over
+  from the lobby.
 - **Good faith about hidden information.** Players only look at what the UI
   shows: they don't open the console or read network traffic. Clients may hold
   the whole game; the UI must show each player only what they should see.

@@ -8,7 +8,9 @@ import {
   answer,
   endTurn,
   exitBotChoice,
+  inHand,
   newGame,
+  onlyAnswer,
   pending,
   randomOption,
   randomSource,
@@ -27,6 +29,17 @@ function recorded(setup: TestSetup = {}): Game {
 function rollDice(game: Game, a: number, b: number): void {
   game.debug({ op: "forceDice", values: [a, b] });
   game.choose(pending(game).players[0] as string, "roll");
+}
+
+/** Spider defeats a guard with Chokehold, which asks whether to spare it. */
+function chokes(game: Game): void {
+  game.debug({ op: "setGear", rogue: "spider", value: 5 });
+  game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+  game.debug({ op: "giveCard", rogue: "spider", defId: "chokehold" });
+  game.choose("spider", `play:${inHand(game, "spider", "chokehold")}`);
+  onlyAnswer(game);
+  rollDice(game, 6, 6);
+  expect(pending(game).message).toMatch(/^Spare Imperial Guard/);
 }
 
 /** Discards every card left in Spider's deck, so his next draw deals him damage. */
@@ -101,11 +114,10 @@ describe("a test on a turn", () => {
 
   it("ends before what the same action goes on to ask, and isn't in what the answer does", () => {
     const game = recorded();
-    game.debug({ op: "placeRogue", rogue: "spider", cell: "C1" });
-    game.choose("spider", "location:deal");
-    rollDice(game, 6, 6);
-    expect(pending(game).message).toBe("Your end of the deal");
-    expect(told(game)).toEqual([["test", ["testStarted", "rolled", "testResolved"]]]);
+    chokes(game);
+    expect(told(game)).toEqual([
+      ["test", ["testStarted", "rolled", "testResolved", "enemyDamaged"]],
+    ]);
     game.choose("spider", pending(game).options[0]?.id ?? "");
     expect(pending(game).kind).toBe("action");
     expect(moments(game)).toEqual([]);

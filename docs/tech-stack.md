@@ -27,12 +27,12 @@ How the digital prototype is built. The rules it implements are in
 | Runtime / packages | **Node 24**, **pnpm** workspaces |
 | Rules engine | Our own pure-TypeScript package, with no UI or network code |
 | Client | **React** + **Vite**, styled in two layers, layout and the look (see [ui.md](ui.md#styles)) |
-| Client state | **Zustand**: one store for the game (the engine Game, which lives in its room and is never saved on the device), one for UI state (menus, cursor, the rogue on screen, the map's camera at rest; while the map moves its camera lives in a controller outside React, `ui/camera.ts`, see [ui.md](ui.md#screen-layout)), one for the room (its code, the seats this tab holds, who's connected) |
+| Client state | **Zustand**: one store for the game (the engine Game, which lives in its room and is never saved on the device), one for UI state (menus, cursor, the rogue on screen, the map's camera at rest; while the map moves its camera lives in a controller outside React, `ui/camera.ts`, see [ui.md](ui.md#screen-layout)), one for the room (its code, how its lobby stands, the seats this tab holds, who's connected) |
 | Tests | **Vitest** for the engine; **Playwright** for a few end-to-end smoke tests once the UI exists |
 | Lint / format | **Biome** |
 | Screenshots and recordings | **playwright-core** driving its own headless Chromium, and **ffmpeg** (see [Screenshots and recordings](#screenshots-and-recordings)) |
 | Hosting | **Cloudflare Workers** static assets on the Free plan, at a `workers.dev` address, with a preview URL per branch |
-| Rooms | **Cloudflare Durable Objects** (SQLite-backed, the kind the Free plan allows): one object per game and one for the list of games, WebSockets with hibernation. The room orders and stores commands; every client runs the engine (see [Online play](#online-play)) |
+| Rooms | **Cloudflare Durable Objects** (SQLite-backed, the kind the Free plan allows): one object per campaign and one for the list of them, WebSockets with hibernation. The room orders and stores commands; every client runs the engine (see [Online play](#online-play)) |
 | Source and CI | **GitHub** public repo; **GitHub Actions** for tests and deploys |
 | Desktop (much later) | **Electron** wrapping the same web build |
 
@@ -64,32 +64,37 @@ How the digital prototype is built. The rules it implements are in
   makes requests fail for the rest of the day; it never produces a bill. Upgrading
   to Workers Paid is the one step that would put money at risk, so it is never part
   of this project.
-- **Daily limits are per account, and shared with the account's other project.**
-  They reset at 00:00 UTC. The ones that matter (checked December 2026): Worker
-  requests (100,000 a day, 10 ms of CPU each), Durable Object requests (100,000 a
-  day; each incoming WebSocket message counts as 1/20 of one, outgoing messages are
-  free), Durable Object compute (13,000 GB-s a day), and SQLite rows written
-  (100,000 a day) and read (5 million a day), with 5 GB of storage in all. Static
-  files never reach the Worker, so serving the client costs almost nothing, and
-  the title screen costs nothing at all.
-- **Every game is a room, so every game spends from those limits,** a game one
-  person plays alone included. Rows written run out first:
-  - *Making a game* is one Worker request, three Durable Object requests (a code
-    from the list, the room, its listing) and three rows.
-  - *Being in it* is two requests to connect, and one request and one row each
+- **Daily limits are per account, and shared with the account's other
+  project.** They reset at 00:00 UTC. The ones that matter (checked December
+  2026): Worker requests (100,000 a day, 10 ms of CPU each), Durable Object
+  requests (100,000 a day; each incoming WebSocket message counts as 1/20 of
+  one, outgoing messages are free), Durable Object compute (13,000 GB-s a day),
+  and SQLite rows written (100,000 a day) and read (5 million a day), with 5 GB
+  of storage in all. Static files never reach the Worker, so serving the client
+  costs almost nothing, and the title screen costs nothing until the list of
+  campaigns is opened: two requests, and a row read for each campaign on it.
+- **Every campaign is a room, so every one spends from those limits,** one that a
+  single person plays alone included. Rows written run out first:
+  - *Making a campaign* is one Worker request, three Durable Object requests (a
+    code from the list, the room, its listing) and three rows.
+  - *Being in it* is two requests to connect, and one request and two rows each
     time the list's entry changes: someone joins, leaves or changes seats, a
-    round starts, the game ends.
+    round starts, a scenario starts or ends.
+  - *The lobby* is one row and 1/20 of a request each time someone turns the
+    storybook's page, opens or closes it, and a row to start a scenario and to
+    end one. Picking rogues costs only the list's entry. A session's lobby
+    comes to some 20 to 30 rows.
   - *Playing* is one row and 1/20 of a request per command. An idle room is
     hibernated and costs no compute.
 
-  A whole game of 500 commands comes to about 530 rows and 50 requests, so about
-  190 whole games a day fit, however many people play each. A visitor who makes a
-  game and leaves at once costs about 5 rows. A day that runs out stops new
-  commands until 00:00 UTC; games already played stay in their rooms. A room
-  stays until a player deletes its game: a game is about 50 KB, so 5 GB holds
-  some 100,000 of them. Deleting one is one Worker request and two Durable
-  Object requests. The
-  two projects can only starve each other at real public-launch traffic.
+  A whole scenario of 500 commands comes to about 570 rows and 60 requests with
+  its lobby, so about 175 of them a day fit, however many people play each. A
+  day that runs out stops new commands until 00:00 UTC; campaigns stay in their
+  rooms. A finished scenario's commands are left where they are, since deleting
+  a row costs as much as writing it. A room stays until a player deletes its
+  campaign: a scenario is about 50 KB, so 5 GB holds some 100,000 of them.
+  Deleting a campaign is one Worker request and two Durable Object requests.
+  The two projects can only starve each other at real public-launch traffic.
 - **No custom domain.** The game lives at a free `workers.dev` address; a domain
   costs a yearly fee.
 - **CI is free.** GitHub Actions on a public repo has no minute limit on
@@ -114,7 +119,7 @@ rogues/
     engine/         rules engine + all game content, pure TS, no DOM
   apps/
     web/            Vite + React client; wrangler.jsonc deploys it with the server
-    server/         Worker + Durable Objects for online play (rooms, the list of games)
+    server/         Worker + Durable Objects for online play (rooms, the list of campaigns)
 ```
 
 Content (cards, locations, the scenario) lives inside the engine package, because
@@ -403,9 +408,8 @@ front.
   its room, and what keeps it there: `keptBy(state, piece)` (`engine/leaving.ts`).
   Beside it is the check for a room an enemy can't enter (Grav, while hidden), and
   `heldEnemies(state, events)` (`sight.ts`) names the enemies either one held back.
-  Every movement consults it: the Move options, a card's move, the threat phase's
-  plan (so `enemyForecast` says why an enemy stays) and a location that calls enemies
-  in. A card keeps pieces in a room with `holdRoom`, which lasts until the round
+  Every movement consults it: the Move options, a card's move and the threat phase's
+  plan (so `enemyForecast` says why an enemy stays). A card keeps pieces in a room with `holdRoom`, which lasts until the round
   ends. In words, for the client: `rogueNotes(state, rogue)` (with a free move
   waiting), `roomNotes(state, cell)` and `cantMoveTo(state, cell)` (`why.ts`).
 - **Unseen** is one definition, `isUnseen(state, rogue)` (`engine/state.ts`). A
@@ -644,31 +648,50 @@ of it reaches a build or the Worker.
 
 ## Online play
 
-Every game is played in a room, a game one person plays alone included: there is
-no game that lives only in a browser. The title screen makes a game or lists the
-games to join; nobody types a room code. A game stays in its room, so players
-can leave and come back, or move from one device to another, and find it exactly
-as it was.
+The game is played as a campaign, and a campaign lives in a room, one that a
+single person plays alone included: there is no game that lives only in a
+browser. The title screen makes a campaign, or lists those to join; nobody
+types a room code. It stays in its room, so players can leave and come back, or
+move from one device to another, and find it exactly as it was.
 
+- **A room is in its lobby, or playing a scenario.** It keeps the campaign: the
+  page its storybook is at, and each scenario finished (when, with which
+  rogues, who played, and the objectives done). While a scenario is being
+  played it also keeps that game's setup and command log. `start`, from the
+  lobby, begins one for everyone; `finish`, from its end, adds it to those
+  finished and has everyone back in the lobby. Two players who press at once
+  are a race like any other, and the first wins.
+- **Nobody hosts.** Everyone in a room can do all there is to do there, so a
+  campaign needs none of its players in particular to go on.
 - **The room's code is in the address,** as its `room` parameter
   (`/?room=K7QM`), so a reload returns to the room and the address is the invite
-  (`ui/rooms.ts`). The address is all that says which game a browser is in:
-  with no room in it, the page opens on the title screen. An address naming a
-  room that doesn't exist returns there too, and says so, and so does everyone in
-  a game when it's deleted.
-- **The room orders, the clients run the game.** A room (`apps/server/src/room.ts`)
-  is a Durable Object named by a four-character code. It stores the game's setup
-  and its command log in SQLite and relays each new command to every connection.
-  It never runs the engine: Workers Free allows 10 ms of CPU per request, and
-  replaying a whole game costs a few milliseconds. Every client runs the engine on
-  the log itself, so checking that a command is legal happens on the client that
-  makes it.
-- **What travels.** On connecting, a client hears the room's stamp (see Versions
-  below). If it is the client's own, the client says how much of the log it has, and
-  the room sends the rest (or the whole game, about 10 KB, to a client that has
-  none), with the place everyone is at. After that each message is one command of
-  about 50 bytes, or a press that moves everyone on, which is smaller. The
-  protocol is in `apps/server/src/protocol.ts`.
+  (`ui/rooms.ts`). With no room in it, the page opens on the title screen. An
+  address naming a room that doesn't exist returns there too, and says so, and
+  so does everyone in a campaign when it's deleted.
+- **What a device keeps** (`net/device.ts`, in localStorage). There are no
+  accounts. A device has the player's name, a random id that says it is them
+  whatever name they go by, and the campaigns they have held a rogue in, with
+  the rogues they last held in each. Those are listed to join whether or not
+  anyone is in them, and the rooms themselves say how each stands. Clearing the
+  browser's data forgets it: the campaigns are still at their addresses. The
+  same person on another device is told apart by the id, and taken for one in a
+  list by the name.
+- **The room orders, the clients run the game.** A room
+  (`apps/server/src/room.ts`) is a Durable Object named by a four-character
+  code. It stores the campaign, and the setup and command log of the scenario
+  being played, in SQLite and relays each new command to every connection. It
+  never runs the engine: Workers Free allows 10 ms of CPU per request, and
+  replaying a whole game costs a few milliseconds. Every client runs the engine
+  on the log itself, so checking that a command is legal happens on the client
+  that makes it.
+- **What travels.** On connecting, a client hears the room's stamp (see
+  Versions below), or that it is in its lobby, and says hello. In the lobby the
+  room answers with how the lobby stands, about a kilobyte at most. In a
+  scenario whose stamp is the client's own, the client says how much of the log
+  it has, and the room sends the rest (or the whole game, about 10 KB, to a
+  client that has none), with the place everyone is at. After that each message
+  is one command of about 50 bytes, or a press that moves everyone on, which is
+  smaller. The protocol is in `apps/server/src/protocol.ts`.
 - **Every change is applied at once.** A player's command is applied to their own game
   the moment they make it, then sent. Dice come from the RNG in the state, so even
   a roll shows its real result before the room confirms it. Other players'
@@ -713,7 +736,7 @@ as it was.
   at once.
 - **Races.** Each command carries `n`, the length of the log it was made against,
   and `epoch`, which counts rewrites of the log (an undo, backing out of
-  an action, a new game). The room
+  an action, a restart, a scenario begun or finished). The room
   accepts a command only when both still match, so the first to arrive wins and a
   late one is dropped. The client whose command lost sees the winning command
   arrive in its place and rebuilds its game from the room's log, with no message:
@@ -739,16 +762,18 @@ as it was.
   on a tablet and a laptop holds their rogues on both, and the game takes
   whichever acts first. A player who means to leave a rogue to a friend lets go
   of it themselves. A rogue nobody holds has nobody to act for them, and their
-  step in the round strip says so. Everyone starts with none, a game's maker
-  included, and others see them as choosing a seat until they
-  take one or choose to watch (`chosen` in the protocol).
+  step in the round strip says so. In the lobby a rogue is taken once: the
+  screen offers only those nobody has, and four at most. Two who take the same
+  one at the same moment both hold them. Someone who comes to a scenario under
+  way with no seats is seen as choosing one until they take one or choose to
+  watch (`chosen` in the protocol).
 - **A tab keeps its seats.** A tab remembers what it held in each room for its
   own session (sessionStorage, by room code) and holds it again on connecting,
-  after a reload or a dropped connection. The same address opened anywhere else
-  starts with none.
-- **Names.** Players name themselves (the one thing kept in localStorage, for
-  every game), and the room passes names and seats on, so everyone sees who
-  plays whom. A name is optional: a player without one is "Someone".
+  after a reload or a dropped connection. A tab that comes to the room anew
+  takes back what the device last held there, but for rogues someone else has
+  now, and those there is no room for.
+- **Names.** Players name themselves, and the room passes names and seats on, so
+  everyone sees who plays whom. A player without a name is "Someone".
 - **A player acts for the rogues they hold.** The game state the UI gets offers
   only those rogues' options (`snapshot` in `game/store.ts`, from the link's
   `seats` in `net/online.ts`), so the map, the cards, the deck, the "now" box
@@ -759,43 +784,47 @@ as it was.
   acting. One place decides it and notices when it changes from one rogue to
   another (`ui/handOver.ts`); a view presents that hand-over
   (`view/HandOver.tsx`, see [ui.md](ui.md#the-hand-over)).
-- **The list of games.** One Durable Object (`apps/server/src/lobby.ts`) hands out
-  room codes from a counter, scrambled so they don't look sequential, and keeps a
-  summary of each room: its stamp, rogues, round, who's in it (names and seats) and
-  when it was last played. Rooms update it only when that summary would change. It
-  lists unfinished games: those someone is in first, then those played in the
-  last 14 days. Since every game is a room, two rules keep the games people play
-  alone from burying the ones to join: games someone is in come first, and a
-  game nobody is in is listed only once a command has been played in it, so a
-  game made and left at once never shows.
-- **Deleting a game.** Anyone can delete any game from the list
+- **The list of campaigns.** One Durable Object (`apps/server/src/lobby.ts`)
+  hands out room codes from a counter, scrambled so they don't look sequential,
+  and keeps a summary of each room: its scenario, stamp, round and rogues, who
+  has played in it, who's in it and when it was last played. Rooms update it
+  only when that summary would change. A device asks for it with
+  the codes of the campaigns it remembers (`GET /api/rooms?codes=`), and hears
+  of the ones someone is in now, then the rest of its own. A campaign that is
+  asleep is never listed for a device that doesn't know it.
+- **Deleting a campaign.** Any of its players can delete it from the list
   (`DELETE /api/rooms/<code>`). The room drops everything it stored and closes
   every connection with a code of its own, which sends those players to the title
   screen; then the list drops the room. Its code names no room from then on. A
   room is listed once, when it's made, and only updates that entry afterwards, so
-  an update still on its way when a game is deleted can't list it again.
+  an update still on its way when a campaign is deleted can't list it again. A
+  device that remembers it forgets it the next time it asks.
 - **Good faith.** Players only look at what the UI shows them: they don't open the
   console or read network traffic. So clients hold the whole game, seed and decks
   included, which is what lets them apply their own commands at once. The UI is
   responsible for showing each seat only what it should see.
 - **Versions.** A recorded game is only sure to replay on the engine that
-  recorded it, so a game is played only on that engine. Every build carries a
-  fingerprint of the engine's source, worked out by `apps/web/scripts/engineStamp.ts`
-  from the files under `packages/engine/src` that ship (not its tests). A room
-  keeps the fingerprint of the build that made it as its **stamp**, an opaque
-  string the server stores and passes on without reading. The list of games
-  carries it, and a room says it first on every connection. Each client compares
-  it with its own (`STAMP` in `apps/web/src/build.ts`, the one place that says what
-  a stamp is): a game with another stamp, or none, is out of date, and can be
-  deleted but not joined. A deploy that leaves the engine alone leaves every game
-  playable; one that changes any of it outdates them all, even if a given game
-  would still have replayed. A tab already playing keeps its game until it
-  reloads. Each connection also reports its build's commit, and a notice warns
-  when players are on different builds. A log that the engine refuses all the same
-  stops where it diverged, and the notice says so. Nothing reads data in an older
-  build's shape.
+  recorded it, so a scenario is played only on that engine. Every build carries
+  a fingerprint of the engine's source, worked out by
+  `apps/web/scripts/engineStamp.ts` from the files under `packages/engine/src`
+  that ship (not its tests). A room keeps the fingerprint of the build that
+  began its scenario as that scenario's **stamp**, an opaque string the server
+  stores and passes on without reading. The list of campaigns carries it, and a
+  room says it first on every connection. Each client compares it with its own
+  (`STAMP` in `apps/web/src/build.ts`, the one place that says what a stamp
+  is). A client with another stamp reloads its page once, in case it is the one
+  that's behind; if they still differ, the scenario is out of date. It can't be
+  played, but the campaign can: the scenario is ended with nothing written of
+  it, and begun again from the lobby. A client offers that only while nobody is
+  playing it. A lobby has no stamp, so a deploy never costs a campaign more
+  than the scenario being played, and one that leaves the engine alone costs
+  nothing. A tab already playing keeps its game until it reloads. Each
+  connection also reports its build's commit, and a notice warns when players
+  are on different builds. A log that the engine refuses all the same stops
+  where it diverged, and the notice says so. Nothing reads data in an older
+  build's shape: when how campaigns are stored changes, the old ones are gone.
 - **Undo and debug commands** work for everyone in the room: they're playtesting
-  tools. Undo, backing out of an action and a new game (with the same rogues, in
+  tools. Undo, backing out of an action and a restart (with the same rogues, in
   the same seats) rewrite the room's log, and every client takes the new one. Undo
   and backing out are one message, which cuts the log back to a length: undo
   drops one command, backing out the few the engine says. A command that
@@ -804,13 +833,14 @@ as it was.
 
 `pnpm dev` runs the Worker and its Durable Objects locally with Wrangler
 (`vite.config.ts`), and Vite sends `/api` to it. Rooms persist in
-`apps/web/.wrangler/state` between runs. The fingerprint there is of the engine's
-files as they are on disk, committed or not, and an edit to one reloads the page
-with the new fingerprint: the local games made before the edit are out of date,
-as after a deploy, and undoing the edit makes them playable again. To keep a game
-at hand while changing the engine, save it as a bug report and open it with
-`/?report=`, which replays it as far as the new engine agrees. `pnpm run deploy` builds the client and
-deploys it with the Worker in one step (`apps/web/wrangler.jsonc`).
+`apps/web/.wrangler/state` between runs. The fingerprint there is of the
+engine's files as they are on disk, committed or not, and an edit to one
+reloads the page with the new fingerprint: the local scenarios begun before the
+edit are out of date, as after a deploy, and undoing the edit makes them
+playable again. To keep a game at hand while changing the engine, save it as a
+bug report and open it with `/?report=`, which replays it as far as the new
+engine agrees. `pnpm run deploy` builds the client and deploys it with the
+Worker in one step (`apps/web/wrangler.jsonc`).
 
 ## Milestones
 
@@ -823,7 +853,7 @@ deploys it with the Worker in one step (`apps/web/wrangler.jsonc`).
    [game documentation's wireframe](../design/material/rules/rogues-game-documentation.md).
    A debug panel (set the Alarm, draw a specific card, reveal the map) speeds up
    playtesting. Done when the designer can play Jailbreak from a URL.
-4. **Rooms.** Every game in a room, made or joined from the title screen, with no
-   accounts and no codes to type. One player holding every rogue, or up to four
-   sharing them.
-5. **Later:** campaign progression and XP spending, more scenarios, desktop builds.
+4. **Rooms.** Every campaign in a room, made or joined from the title
+   screen, with a lobby between scenarios, no accounts and no codes to type.
+   One player holding every rogue, or up to four sharing them.
+5. **Later:** XP spending and what else a campaign carries on, more scenarios, desktop builds.

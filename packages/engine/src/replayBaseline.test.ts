@@ -14,12 +14,9 @@ import { describe, expect, it } from "vitest";
 import { Game } from "./game.ts";
 import {
   answer,
-  endTurn,
   exitBotChoice,
   fingerprint,
   newGame,
-  optionIds,
-  passWindows,
   pending,
   randomOption,
   randomSource,
@@ -118,66 +115,14 @@ describe("replay baseline: debug commands", () => {
   });
 });
 
-/** The searches the bots rarely reach, played by hand. */
+/** The search the bots rarely reach, played by hand. */
 describe("replay baseline: searches", () => {
-  const defIds = (game: Game, pile: number[]) => pile.map((uid) => game.state.cards[uid]?.defId);
-
-  it("Barracks takes its guards from the encounter deck and the discard pile", () => {
-    const game = newGame({
-      encounters: [
-        "heightened-security",
-        "heightened-security",
-        "raise-the-alarm",
-        "raise-the-alarm",
-        "raise-the-alarm",
-      ],
-    });
-    const states: string[] = [];
-    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
-    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
-    // The rogues kill both guards, so two of the three are in the discard pile.
-    for (let step = 0; step < 40 && game.state.enemies.length > 0; step++) {
-      passWindows(game);
-      const player = game.state.activeRogue as string;
-      const attack = optionIds(game, player).find((id) => id.startsWith("attack:"));
-      if (!attack) {
-        endTurn(game);
-        continue;
-      }
-      game.debug({ op: "forceDice", values: [6, 6] });
-      game.choose(player, attack);
-      passWindows(game);
-      states.push(stateFingerprint(game.state));
-    }
-    const guards = (pile: number[]) =>
-      defIds(game, pile).filter((id) => id === "imperial-guard").length;
-    expect(guards(game.state.encounterDeck)).toBe(1);
-    expect(guards(game.state.encounterDiscard)).toBe(2);
-
-    // Whoever is up may have spent their last action on the second guard.
-    if (optionIds(game).length === 1) endTurn(game);
-    const player = game.state.activeRogue as string;
-    game.debug({ op: "placeRogue", rogue: player, cell: "D4" });
-    game.debug({ op: "reveal", cell: "D4" });
-    game.choose(player, "move:E4");
-    states.push(stateFingerprint(game.state));
-    expect(game.state.enemies.map((e) => [e.defId, e.location])).toEqual([
-      ["imperial-guard", "E4"],
-      ["imperial-guard", "E4"],
-    ]);
-    expect(guards(game.state.encounterDeck)).toBe(0);
-    expect(guards(game.state.encounterDiscard)).toBe(1);
-    expect({ commands: game.commands.length, states }).toMatchSnapshot();
-  });
-
-  it("Holding Cells' deal takes an item from the deck and shuffles it", () => {
+  it("Holding Cells takes an item from the deck and shuffles it", () => {
     const game = newGame();
     const states: string[] = [];
     game.debug({ op: "placeRogue", rogue: "spider", cell: "C1" });
     game.debug({ op: "reveal", cell: "C1" });
-    game.debug({ op: "forceDice", values: [6, 6] });
-    game.choose("spider", "location:deal");
-    passWindows(game);
+    game.choose("spider", "location:take");
     states.push(stateFingerprint(game.state));
     const take = pending(game).options.find((o) => o.label.startsWith("Take "));
     if (!take) throw new Error("no item to take");

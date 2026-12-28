@@ -356,9 +356,9 @@ function randomSeed(): number {
   return Math.floor(Math.random() * 2 ** 31);
 }
 
-/** A new game's setup: these rogues, in seat order, on a random seed unless one is given. */
-export function freshSetup(rogues: readonly RogueId[], seed = randomSeed()): GameSetup {
-  return { seed, rogues: [...rogues] };
+/** A new game's setup: a scenario with these rogues, in seat order, on a random seed. */
+export function freshSetup(rogues: readonly RogueId[], scenario: string): GameSetup {
+  return { seed: randomSeed(), scenario, rogues: [...rogues] };
 }
 
 export const useGame = create<GameStore>((set, get) => {
@@ -373,7 +373,7 @@ export const useGame = create<GameStore>((set, get) => {
     showGame(kept, rest);
   };
   // Stands in until a room's game arrives; the title screen shows none of it.
-  const initial = new Game(freshSetup([allRogueDefs()[0]?.id ?? ""]));
+  const initial = new Game({ seed: 1, rogues: [allRogueDefs()[0]?.id ?? ""] });
   const shown: Queued = { state: initial.snapshot(), step: null, rest: null, cut: true };
   queue = [shown];
   return {
@@ -430,9 +430,9 @@ export const useGame = create<GameStore>((set, get) => {
       const out = mayBackOut(held, seats) ? backOut(game) : null;
       if (out) cut(out.commands);
     },
-    newGame(seed) {
+    newGame(seed = randomSeed()) {
       if (!link.ready()) return;
-      const fresh = new Game(freshSetup(get().game.setup.rogues, seed));
+      const fresh = new Game({ ...get().game.setup, seed });
       link.replaced(fresh, get().game.commands.length);
       showGame(fresh, null);
     },

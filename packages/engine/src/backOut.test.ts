@@ -215,11 +215,11 @@ describe("backing out of a test", () => {
     game.debug({ op: "reveal", cell: "C1" });
     const before = game.snapshot();
 
-    game.choose("spider", "location:deal");
+    game.choose("spider", "location:take");
 
-    const back = backsOutTo(game, before, "spider", 1);
+    const back = backsOutTo(game, before, "spider", 1, "choice");
     expect(rogue(back, "spider").usedThisGame).toEqual([]);
-    expect(back.state.pending?.options.map((o) => o.id)).toContain("location:deal");
+    expect(back.state.pending?.options.map((o) => o.id)).toContain("location:take");
   });
 
   it("an item's Sneak (Stolen Uniform): the action and the use come back", () => {
@@ -384,15 +384,29 @@ describe("no backing out of", () => {
     isFinal(move);
   });
 
-  it("a choice after a roll (Holding Cells' deal)", () => {
+  it("Holding Cells, once the gear or an item is taken", () => {
+    for (const kind of ["gear", "item"]) {
+      const game = newGame();
+      game.debug({ op: "placeRogue", rogue: "spider", cell: "C1" });
+      game.choose("spider", "location:take");
+      const answer = pending(game).options.find((o) => (o.value === "gear") === (kind === "gear"));
+      game.choose("spider", answer?.id ?? "");
+      expect(pending(game).kind).toBe("action");
+      isFinal(game);
+    }
+  });
+
+  it("a choice after a roll (Chokehold's, whether to spare the enemy)", () => {
     const game = newGame();
-    game.debug({ op: "placeRogue", rogue: "spider", cell: "C1" });
-    game.debug({ op: "reveal", cell: "C1" });
+    game.debug({ op: "setGear", rogue: "spider", value: 5 });
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    game.debug({ op: "giveCard", rogue: "spider", defId: "chokehold" });
     game.debug({ op: "forceDice", values: [6, 6] });
-    game.choose("spider", "location:deal");
+    game.choose("spider", `play:${inHand(game, "spider", "chokehold")}`);
+    onlyAnswer(game);
     roll(game);
     passWindows(game);
-    expect(pending(game).message).toBe("Your end of the deal");
+    expect(pending(game).message).toMatch(/^Spare Imperial Guard/);
     isFinal(game);
   });
 

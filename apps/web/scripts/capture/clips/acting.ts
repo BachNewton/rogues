@@ -8,7 +8,9 @@ export default clip({
     more: [{ op: "forceDice", values: [5, 5] }],
   },
   async play(d) {
-    d.caption("Spider's turn. The card pointed at grows where it is, and the others move aside.");
+    d.caption(
+      "Spider's turn. The card pointed at is there to read at once, and the others move aside.",
+    );
     await d.hold(1800);
     await d.hover("hand:Crowbar", { after: 1100 });
     await d.hover("hand:Shiv", { after: 1100 });

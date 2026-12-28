@@ -1,5 +1,5 @@
 /** Plain-language lines for the engine's event log. Null for events not worth a line. */
-import { type GameEvent, type GameState, getScenario } from "@rogues/engine";
+import { type GameEvent, type GameState, getCardDef, getScenario } from "@rogues/engine";
 import { cardDef, counted, placeName, rogueName } from "./describe.ts";
 
 export function describeEvent(state: GameState, e: GameEvent): string | null {
@@ -92,6 +92,8 @@ export function describeEvent(state: GameState, e: GameEvent): string | null {
       return `${card(e.enemy)} was ${e.killed ? "killed" : "defeated"}`;
     case "enemyDiscarded":
       return `${card(e.enemy)} was sent away`;
+    case "gainedHunter":
+      return `Every ${getCardDef(e.defId).name} is now a Hunter`;
     case "barloJoined":
       return `Barlo joined ${who(e.rogue)}`;
     case "xp":

@@ -249,9 +249,12 @@ describe("locationText", () => {
   it("is a room's On Reveal and its rules, without what a tabletop player sets up", () => {
     const text = (id: string) => locationText(getLocationDef(id));
     expect(text("sudden-portcullis")).toBe("On Reveal: Place 1P locks on this location.");
-    expect(text("barracks")).toMatch(/^On Reveal: Move all Imperial Guards .* As an action: /);
+    expect(text("barracks")).toMatch(
+      /^On Reveal: Two Imperial Guards appear here\. As an action: /,
+    );
     expect(text("cell-block-a")).toMatch(/^As an action, draw a card/);
-    expect(text("cell-block-gate")).toBe("");
+    expect(text("cell-block-gate")).toMatch(/^When you end your turn here/);
+    expect(text("prison-cell")).toBe("");
   });
 });
 
