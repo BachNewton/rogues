@@ -49,6 +49,17 @@ export class FakeState {
         return { toArray: () => rows, one: () => rows[0] };
       },
     },
+    transactionSync: <T>(change: () => T): T => {
+      this.db.exec("BEGIN");
+      try {
+        const done = change();
+        this.db.exec("COMMIT");
+        return done;
+      } catch (e) {
+        this.db.exec("ROLLBACK");
+        throw e;
+      }
+    },
     deleteAll: async () => {
       this.db.close();
       this.db = new DatabaseSync(":memory:");

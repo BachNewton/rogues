@@ -14,6 +14,7 @@
  */
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { SPEED_STYLE } from "../game/speed.ts";
 import "../styles/index.ts";
 import { COMPONENTS } from "./components.tsx";
 import { type ComponentName, EXAMPLES, findExample, runExample } from "./examples.ts";
@@ -108,7 +109,7 @@ function Page() {
   const example = params.get("example");
   const caption = component && example ? params.get("caption") : null;
   return (
-    <div className="r-app">
+    <div className="r-app" style={SPEED_STYLE}>
       {caption && (
         <div className="r-isolate-caption">
           <span className="r-isolate-caption-tag">Note</span>

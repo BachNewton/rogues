@@ -24,7 +24,6 @@ import {
 import { buildReport, downloadReport } from "../report/report.ts";
 import { onCameraMove } from "../ui/camera.ts";
 import { leaveGame, openCampaign } from "../ui/rooms.ts";
-import { useSettings } from "../ui/settings.ts";
 import { useUi } from "../ui/store.ts";
 import {
   clientAtOpen,
@@ -52,6 +51,7 @@ import {
   SystemMenuView,
 } from "./SystemMenu.tsx";
 import { useSettledObjectives } from "./settledObjectives.ts";
+import { TitlePanelView } from "./TitleScreen.tsx";
 import { useScene } from "./useScene.ts";
 
 // ── The game menu ────────────────────────────────────────────────────────────
@@ -129,12 +129,18 @@ function PlayersScreen({ frame }: { frame: SystemMenuFrame }) {
   );
 }
 
+/** The player's settings, in the game menu and on the title screen. */
+function Settings() {
+  const index = useUi((s) => s.systemIndex);
+  const cursorVisible = useUi((s) => s.cursorVisible);
+  return <SettingsView focused={cursorVisible ? index : null} />;
+}
+
 export function SystemMenu() {
   const view = useUi((s) => s.system);
   const device = useUi((s) => s.device);
   const index = useUi((s) => s.systemIndex);
   const cursorVisible = useUi((s) => s.cursorVisible);
-  const speed = useSettings((s) => s.gameSpeed);
   if (!view) return null;
   const focused = cursorVisible ? index : null;
   const setIndex = (i: number) => useUi.getState().setSystemIndex(i);
@@ -164,11 +170,7 @@ export function SystemMenu() {
       ) : (
         <SystemMenuView {...frame}>
           {view === "settings" ? (
-            <SettingsView
-              speed={speed}
-              focused={focused}
-              onSpeed={(s) => useSettings.getState().setGameSpeed(s)}
-            />
+            <Settings />
           ) : view === "credits" ? (
             <CreditsView />
           ) : (
@@ -287,6 +289,20 @@ export function ProfileCorner() {
       onName={setName}
       onDone={closeProfile}
     />
+  );
+}
+
+/** The settings or the credits, where the title screen's mark is. */
+export function TitlePanel({ view }: { view: "settings" | "credits" }) {
+  const device = useUi((s) => s.device);
+  return (
+    <TitlePanelView
+      view={view}
+      hint={keyHint("systemMenu", device)}
+      onClose={() => useUi.getState().setTitle("menu")}
+    >
+      {view === "settings" ? <Settings /> : <CreditsView />}
+    </TitlePanelView>
   );
 }
 

@@ -2,8 +2,12 @@
  * One campaign: a Durable Object named by its room code. It stores the
  * storybook, the scenarios finished, and the setup and command log of the one
  * being played, in SQLite. It puts the commands players send in order, and
- * relays each one to every connection. It never runs the engine (see
+ * relays each one to every connection. It takes a change to the log only from a
+ * client that made it on the log as it is. It never runs the engine (see
  * `protocol.ts`).
+ *
+ * Everything is stored before the room's own copy of it changes, so a write that
+ * fails leaves the room as it was.
  *
  * The room also passes on who plays which rogue. It never decides it: seats are
  * shared, so any number of connections may hold the same rogue, and the room
@@ -45,6 +49,8 @@ interface RoomGame {
   /** The stamp of the client that began it, passed on to every client that connects. */
   stamp: string;
   setup: GameSetup;
+  /** The setup's id, which the log's first command comes after. */
+  root: string;
   /** How far everyone has been moved on in what the game plays back. */
   place: Place;
   status: GameStatus;
@@ -83,6 +89,8 @@ export class Room extends DurableObject<Env> {
   private campaign: Campaign | null;
   /** How many commands the log of the scenario being played holds. */
   private length: number;
+  /** The id that log ends with: its last command's, or its setup's; null in the lobby. */
+  private last: string | null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -91,24 +99,25 @@ export class Room extends DurableObject<Env> {
       "CREATE TABLE IF NOT EXISTS campaign (id INTEGER PRIMARY KEY, value TEXT NOT NULL)",
     );
     this.sql.exec(
-      "CREATE TABLE IF NOT EXISTS commands (n INTEGER PRIMARY KEY, command TEXT NOT NULL, at INTEGER NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS log (n INTEGER PRIMARY KEY, id TEXT NOT NULL, command TEXT NOT NULL, at INTEGER NOT NULL)",
     );
     const row = this.sql
       .exec<{ value: string }>("SELECT value FROM campaign WHERE id = 0")
       .toArray()[0];
     this.campaign = row ? (JSON.parse(row.value) as Campaign) : null;
-    this.length = this.sql
-      .exec<{ count: number }>(
-        "SELECT COUNT(*) AS count FROM commands WHERE n >= ?",
-        this.campaign?.from ?? 0,
-      )
-      .one().count;
+    // From the last command's place: counting them would read a row for each.
+    const last = this.sql
+      .exec<{ n: number; id: string }>("SELECT n, id FROM log ORDER BY n DESC LIMIT 1")
+      .toArray()[0];
+    this.length = last ? last.n + 1 - (this.campaign?.from ?? 0) : 0;
+    const root = this.campaign?.game?.root ?? null;
+    this.last = last && this.length > 0 ? last.id : root;
   }
 
   /** Makes the room for a new campaign, in its lobby. Called once, by the Worker. */
   async create(code: RoomCode): Promise<void> {
     if (this.campaign) throw new Error(`Room ${code} already exists`);
-    this.campaign = {
+    const campaign: Campaign = {
       code,
       epoch: 0,
       from: 0,
@@ -117,8 +126,8 @@ export class Room extends DurableObject<Env> {
       game: null,
       last: Date.now(),
     };
-    this.save();
-    await this.env.LOBBY.getByName("lobby").add(this.summary(this.campaign));
+    this.store(campaign);
+    await this.env.LOBBY.getByName("lobby").add(this.summary(campaign));
   }
 
   /**
@@ -129,6 +138,7 @@ export class Room extends DurableObject<Env> {
   async delete(): Promise<void> {
     this.campaign = null;
     this.length = 0;
+    this.last = null;
     await this.ctx.storage.deleteAll();
     for (const ws of this.sockets()) {
       try {
@@ -163,6 +173,7 @@ export class Room extends DurableObject<Env> {
       type: "stamp",
       stamp: game?.stamp ?? null,
       epoch,
+      last: this.last,
       playing: this.players().length,
     });
     return new Response(null, { status: 101, webSocket: client });
@@ -188,10 +199,15 @@ export class Room extends DurableObject<Env> {
           chosen: message.chosen === true,
           build: String(message.build ?? ""),
         });
-        const { have } = message;
+        const { have, last } = message;
         if (!game) {
           this.send(ws, this.lobby(campaign));
-        } else if (message.epoch === campaign.epoch && have !== null && have <= this.length) {
+        } else if (
+          message.epoch === campaign.epoch &&
+          have !== null &&
+          last !== null &&
+          last === this.idAt(campaign, game, have)
+        ) {
           this.send(ws, {
             type: "synced",
             epoch: campaign.epoch,
@@ -227,23 +243,25 @@ export class Room extends DurableObject<Env> {
         // Only in the lobby: one that a start got ahead of has nothing left to turn.
         if (game) return;
         const { page, open } = message.book;
-        campaign.book = { page: typeof page === "string" ? page : null, open: open !== false };
-        this.save();
-        this.broadcast(this.lobby(campaign));
+        const book = { page: typeof page === "string" ? page : null, open: open !== false };
+        this.broadcast(this.lobby(this.store({ ...campaign, book })));
         return;
       }
       case "start": {
         // Two players may press Start at once: the first begins the scenario, for both.
-        if (game || message.epoch !== campaign.epoch) return;
-        this.newLog(campaign);
-        campaign.last = Date.now();
-        campaign.game = {
+        if (game || message.epoch !== campaign.epoch) {
+          this.refuse(ws, campaign, message.id);
+          return;
+        }
+        const begun: RoomGame = {
           stamp: String(message.stamp),
           setup: message.setup,
+          root: String(message.id),
           place: { n: 0, step: 0 },
           status: message.status,
           people: [],
         };
+        const next = this.newLog({ ...campaign, last: Date.now(), game: begun });
         // Whoever holds none of its rogues is watching it.
         for (const socket of this.sockets()) {
           const player = this.player(socket);
@@ -253,72 +271,81 @@ export class Room extends DurableObject<Env> {
             this.joined(socket),
           );
         }
-        this.save();
-        this.broadcast(this.wholeGame(campaign, campaign.game));
+        this.broadcast(this.wholeGame(next, begun));
         await this.presenceChanged();
         return;
       }
       case "finish": {
-        if (!game || message.epoch !== campaign.epoch) return;
+        if (!game || !this.follows(campaign, message)) {
+          this.refuse(ws, campaign, null);
+          return;
+        }
         const { done } = game.status;
         const scenario = game.setup.scenario ?? null;
         const now = Date.now();
-        if (done && scenario) {
-          const { people } = game;
-          campaign.tales.push({ scenario, at: now, rogues: game.setup.rogues, people, done });
-        }
-        this.newLog(campaign);
-        campaign.game = null;
-        campaign.last = now;
-        // At the page of the scenario just played, where what came of it is written.
-        campaign.book = { page: scenario, open: true };
-        this.save();
-        this.broadcast(this.lobby(campaign));
+        const { people, setup } = game;
+        const tale = done && scenario && { scenario, at: now, rogues: setup.rogues, people, done };
+        const next = this.newLog({
+          ...campaign,
+          tales: tale ? [...campaign.tales, tale] : campaign.tales,
+          game: null,
+          last: now,
+          // At the page of the scenario just played, where what came of it is written.
+          book: { page: scenario, open: true },
+        });
+        this.broadcast(this.lobby(next));
         await this.publish();
         return;
       }
       case "command": {
-        // A command made against a log that has since moved on lost the race: drop it.
-        // Its sender learns what won from the commands it receives.
-        if (!game || message.epoch !== campaign.epoch || message.n !== this.length) return;
+        // One made on anything but the log as it is lost a race, or was made on top
+        // of one that did: its sender learns what won from the commands it receives.
+        if (!game || !this.follows(campaign, message)) {
+          this.refuse(ws, campaign, message.id);
+          return;
+        }
+        const { id, command } = message;
         this.sql.exec(
-          "INSERT INTO commands (n, command, at) VALUES (?, ?, ?)",
-          campaign.from + message.n,
-          JSON.stringify(message.command),
+          "INSERT INTO log (n, id, command, at) VALUES (?, ?, ?, ?)",
+          campaign.from + this.length,
+          id,
+          JSON.stringify(command),
           Date.now(),
         );
         this.length += 1;
-        this.broadcast({
-          type: "command",
-          epoch: campaign.epoch,
-          n: message.n,
-          command: message.command,
-        });
-        await this.statusChanged(game, message.status);
+        this.last = id;
+        this.broadcast({ type: "command", epoch: campaign.epoch, id, command });
+        await this.statusChanged(message.status);
         return;
       }
       case "undo": {
         const { keep } = message;
-        if (!game || message.epoch !== campaign.epoch || message.n !== this.length) return;
+        if (!game || !this.follows(campaign, message)) {
+          this.refuse(ws, campaign, message.id);
+          return;
+        }
         if (!Number.isInteger(keep) || keep < 0 || keep >= this.length) return;
-        this.cut(campaign, keep);
         // Whoever made what was cut had been moved past all that is left.
-        game.place = { n: keep, step: 0 };
-        this.save();
-        this.broadcast(this.wholeGame(campaign, game));
-        await this.statusChanged(game, message.status);
+        const kept: RoomGame = { ...game, place: { n: keep, step: 0 } };
+        const next = this.cut({ ...campaign, game: kept }, kept, keep);
+        this.broadcast(this.wholeGame(next, kept));
+        await this.statusChanged(message.status);
         return;
       }
       case "place": {
         // Only ever further on, and only in the last command: a press that a command, or
         // another press at the same step, got ahead of has nothing left to move.
         const { n, step } = message.place;
-        if (!game || message.epoch !== campaign.epoch || n !== this.length - 1) return;
+        if (!game || !this.follows(campaign, message)) {
+          this.refuse(ws, campaign, null);
+          return;
+        }
+        if (n !== this.length - 1) return;
         const passed = game.place.n === n ? game.place.step : 0;
         if (!Number.isInteger(step) || step <= passed) return;
-        game.place = { n, step };
-        this.save();
-        this.broadcast({ type: "place", epoch: campaign.epoch, place: game.place }, ws);
+        const place = { n, step };
+        this.store({ ...campaign, game: { ...game, place } });
+        this.broadcast({ type: "place", epoch: campaign.epoch, place }, ws);
         return;
       }
       case "attention": {
@@ -332,13 +359,14 @@ export class Room extends DurableObject<Env> {
         return;
       }
       case "newGame": {
-        if (!game || message.epoch !== campaign.epoch || message.n !== this.length) return;
-        this.newLog(campaign);
-        game.setup = message.setup;
-        game.place = { n: 0, step: 0 };
-        this.save();
-        this.broadcast(this.wholeGame(campaign, game));
-        await this.statusChanged(game, message.status);
+        if (!game || !this.follows(campaign, message)) {
+          this.refuse(ws, campaign, message.id);
+          return;
+        }
+        const { setup, id } = message;
+        const fresh: RoomGame = { ...game, setup, root: String(id), place: { n: 0, step: 0 } };
+        this.broadcast(this.wholeGame(this.newLog({ ...campaign, game: fresh }), fresh));
+        await this.statusChanged(message.status);
         return;
       }
     }
@@ -362,34 +390,63 @@ export class Room extends DurableObject<Env> {
     await this.presenceChanged(ws);
   }
 
-  private save(): void {
+  /** The one way the room's record changes: stored, and only then the room's own. */
+  private store(campaign: Campaign): Campaign {
     this.sql.exec(
       "INSERT INTO campaign (id, value) VALUES (0, ?) ON CONFLICT (id) DO UPDATE SET value = excluded.value",
-      JSON.stringify(this.campaign),
+      JSON.stringify(campaign),
     );
+    this.campaign = campaign;
+    return campaign;
   }
 
-  /** Cuts the log back to its first `keep` commands, so nothing made against it before counts any more. */
-  private cut(campaign: Campaign, keep: number): void {
-    this.sql.exec("DELETE FROM commands WHERE n >= ?", campaign.from + keep);
+  /** Whether a change was made on the log as it is: the one test for everything that changes it. */
+  private follows({ epoch }: Campaign, made: { epoch: number; after: string | null }): boolean {
+    return made.epoch === epoch && made.after === this.last;
+  }
+
+  /** Tells a client that a change of its was dropped, and what the log ends with. */
+  private refuse(ws: WebSocket, { epoch }: Campaign, id: string | null): void {
+    this.send(ws, { type: "refused", epoch, last: this.last, id });
+  }
+
+  /** The id the log's first `n` commands end with; null when it doesn't have so many. */
+  private idAt({ from }: Campaign, { root }: RoomGame, n: number): string | null {
+    if (n === this.length) return this.last;
+    if (n === 0) return root;
+    const row = this.sql
+      .exec<{ id: string }>("SELECT id FROM log WHERE n = ? AND n >= ?", from + n - 1, from)
+      .toArray()[0];
+    return row?.id ?? null;
+  }
+
+  /** Stores the campaign with its log cut back to its first `keep` commands, so nothing made on it before counts any more. */
+  private cut(campaign: Campaign, game: RoomGame, keep: number): Campaign {
+    const last = this.idAt(campaign, game, keep);
+    const next = { ...campaign, epoch: campaign.epoch + 1 };
+    // Both or neither: a log cut short under the old epoch would be one no client has.
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec("DELETE FROM log WHERE n >= ?", campaign.from + keep);
+      this.store(next);
+    });
     this.length = keep;
-    campaign.epoch += 1;
+    this.last = last;
+    return next;
   }
 
-  /** Starts an empty log, after the one there was. */
-  private newLog(campaign: Campaign): void {
-    campaign.from += this.length;
+  /** Stores the campaign with an empty log, after the one there was. */
+  private newLog(campaign: Campaign): Campaign {
+    const { epoch, from, game } = campaign;
+    const next = this.store({ ...campaign, epoch: epoch + 1, from: from + this.length });
     this.length = 0;
-    campaign.epoch += 1;
+    this.last = game?.root ?? null;
+    return next;
   }
 
   /** The log's commands from its `have`th on. */
   private commandsFrom({ from }: Campaign, have: number): Command[] {
     return this.sql
-      .exec<{ command: string }>(
-        "SELECT command FROM commands WHERE n >= ? ORDER BY n",
-        from + have,
-      )
+      .exec<{ command: string }>("SELECT command FROM log WHERE n >= ? ORDER BY n", from + have)
       .toArray()
       .map((row) => JSON.parse(row.command) as Command);
   }
@@ -465,23 +522,23 @@ export class Room extends DurableObject<Env> {
 
   /** Writes down everyone holding a rogue in the scenario being played, under the name they go by now. */
   private takePart(): void {
-    const game = this.campaign?.game;
-    if (!game) return;
-    const before = JSON.stringify(game.people);
+    const { campaign } = this;
+    if (!campaign?.game) return;
+    const people = new Map(campaign.game.people.map((p) => [p.who, p]));
     for (const { who, name, seats } of this.players()) {
-      if (who === "") continue;
-      const known = game.people.find((p) => p.who === who);
-      if (known) known.name = name;
-      else if (seats.length > 0) game.people.push({ who, name });
+      if (who !== "" && (people.has(who) || seats.length > 0)) people.set(who, { who, name });
     }
-    if (JSON.stringify(game.people) !== before) this.save();
+    const game = { ...campaign.game, people: [...people.values()] };
+    if (JSON.stringify(game.people) !== JSON.stringify(campaign.game.people))
+      this.store({ ...campaign, game });
   }
 
   /** Records what the client reported about the scenario, and lists it if the list would show a change. */
-  private async statusChanged(game: RoomGame, status: GameStatus): Promise<void> {
-    if (JSON.stringify(game.status) === JSON.stringify(status)) return;
-    game.status = status;
-    this.save();
+  private async statusChanged(status: GameStatus): Promise<void> {
+    const { campaign } = this;
+    if (!campaign?.game) return;
+    if (JSON.stringify(campaign.game.status) === JSON.stringify(status)) return;
+    this.store({ ...campaign, game: { ...campaign.game, status } });
     await this.publish();
   }
 
@@ -496,9 +553,10 @@ export class Room extends DurableObject<Env> {
     const players = this.players(leaving);
     const picked = [...new Set(players.flatMap((p) => p.seats))];
     const last = tales.at(-1);
+    // The last command is the latest: a finished scenario's stay, so looking through them all would read ever more rows.
     const played = this.sql
-      .exec<{ at: number | null }>("SELECT MAX(at) AS at FROM commands")
-      .one().at;
+      .exec<{ at: number }>("SELECT at FROM log ORDER BY n DESC LIMIT 1")
+      .toArray()[0]?.at;
     // Each person once, under the name they last went by.
     const people = new Map(
       [...tales, ...(game ? [game] : [])].flatMap((t) => t.people).map((p) => [p.who, p]),

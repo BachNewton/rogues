@@ -93,6 +93,12 @@ describe("a row of the list", () => {
     expect(row(true, {})).toContain("Today");
   });
 
+  it("is there for a campaign with a rogue this version doesn't have", () => {
+    expect(row(true, { rogues: ["spider", "renamed"] })).toContain(
+      'aria-label="Spider and renamed"',
+    );
+  });
+
   it("can't be pressed when others play it on another version, unless it's the player's own", () => {
     expect(shut(row(false, { stamp: "older", players: [sarah] }))).toBe(true);
     expect(shut(row(true, { stamp: "older", players: [sarah] }))).toBe(false);

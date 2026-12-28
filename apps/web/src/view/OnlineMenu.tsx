@@ -1,21 +1,14 @@
 /** Who plays which rogue in the scenario being played: the Players and seats screen. Pure views. */
-import { getRogueDef, type RogueId, type RogueState } from "@rogues/engine";
+import type { RogueId, RogueState } from "@rogues/engine";
 import type { Player } from "@rogues/server/protocol";
+import { rogueCalled } from "../game/describe.ts";
 import { Button, MenuItem } from "./kit.tsx";
 import { nameOf } from "./People.ts";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 
-function rogueName(defId: string): string {
-  try {
-    return getRogueDef(defId).name;
-  } catch {
-    return defId;
-  }
-}
-
 /** "Spider & Lydia", "Spider, Lydia, Zara & Falo". */
 function team(rogues: readonly string[]): string {
-  const names = rogues.map(rogueName);
+  const names = rogues.map(rogueCalled);
   return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} & ${names.at(-1)}`;
 }
 
@@ -87,7 +80,7 @@ export function playersData(
       return {
         id: r.id,
         badge: rogueBadge(r),
-        name: rogueName(r.defId),
+        name: rogueCalled(r.defId),
         mine,
         who: holders.length > 0 ? holders.join(", ") : "No player",
       };

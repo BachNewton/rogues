@@ -36,15 +36,14 @@ import { SettledCard } from "../view/SettledCard.tsx";
 import {
   CreditsView,
   MenuListView,
+  menuItems,
   ReportFormActions,
   ReportFormView,
-  SettingsView,
-  SYSTEM_ITEMS,
   SystemMenuView,
   type SystemScreen,
 } from "../view/SystemMenu.tsx";
 import { type Scene, viewerOf } from "../view/scene.ts";
-import { TitleScreenView } from "../view/TitleScreen.tsx";
+import { TitlePanelView, TitleScreenView } from "../view/TitleScreen.tsx";
 import { takeKey } from "../view/takeKey.ts";
 import { LOBBIES, MANY, ME, MINE, NOW, OWN, STAMP, TO_JOIN } from "./campaigns.ts";
 import type { ComponentName, Example } from "./examples.ts";
@@ -86,12 +85,13 @@ const REPORT: LoadedReport = {
   context: "seed 1 · mouse · 1280 × 720",
 };
 
-const GAME_MENU_SCREENS = ["menu", "players", "settings", "credits", "report"];
-/** The title screen's cases: the player's name, the list open if one is, and what is asked over it. The studio's lockup is shown alone. */
+const GAME_MENU_SCREENS = ["menu", "players", "credits", "report"];
+/** The title screen's cases: the player's name, what is open in the mark's place, and what is asked over it. The studio's lockup is shown alone. */
 const TITLE_SCREENS: Record<
   string,
   {
     list?: RoomSummary[];
+    credits?: true;
     /** The player has no name yet. */
     first?: true;
     asking?: true;
@@ -108,6 +108,7 @@ const TITLE_SCREENS: Record<
   "join-many": { list: MANY },
   "join-held": { list: MINE, heldAt: 0.6 },
   "join-none": { list: [] },
+  credits: { credits: true },
   delete: { list: MINE, deleting: MINE[0] as RoomSummary },
 };
 const NOTICES = ["offline", "builds", "everything", "outdated", "outdated-playing"];
@@ -165,13 +166,11 @@ function gameMenu(scene: Scene, example: Example): ReactNode {
   }
   return (
     <SystemMenuView {...frame}>
-      {screen === "settings" ? (
-        <SettingsView speed={1.5} focused={cursorAt(scene)} />
-      ) : screen === "credits" ? (
+      {screen === "credits" ? (
         <CreditsView />
       ) : (
         <MenuListView
-          items={online ? SYSTEM_ITEMS : SYSTEM_ITEMS.filter((i) => i.id !== "players")}
+          items={online ? menuItems() : menuItems().filter((i) => i.id !== "players")}
           focused={cursorAt(scene)}
         />
       )}
@@ -382,14 +381,14 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     },
   },
   GameMenu: {
-    about: "The game menu (Esc) and its screens: Players and seats, Settings, Credits, a report",
+    about: "The game menu (Esc) and its screens: Players and seats, Credits, a report",
     viewport: { width: 720, height: 640 },
     problem: (_, example) => screenProblem(example, GAME_MENU_SCREENS),
     render: gameMenu,
   },
   Title: {
     about:
-      "The title screen: its choices, the player's name, the list of campaigns and deleting one",
+      "The title screen: its choices, the player's name, the list of campaigns and deleting one, and the credits",
     viewport: { width: 1280, height: 720 },
     problem: (_, example) => screenProblem(example, [...Object.keys(TITLE_SCREENS), "studio"]),
     render: (scene, example) => {
@@ -401,19 +400,25 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
         );
       const screen = TITLE_SCREENS[example.screen ?? ""];
       if (!screen) return null;
-      const { list, first = false, asking = false, deleting } = screen;
+      const { list, credits, first = false, asking = false, deleting } = screen;
       return (
         <TitleScreenView
-          view={list ? "join" : "menu"}
+          view={list ? "join" : credits ? "credits" : "menu"}
           focused={cursorAt(scene)}
           notice={screen.notice ?? null}
           profile={<ProfileView profile={{ name: first ? "" : ME.name, open: asking, asking }} />}
-          list={
-            list && (
+          open={
+            list ? (
               <CampaignListView
                 list={{ rooms: list, mine: OWN, error: null, stamp: STAMP, now: NOW, me: ME }}
                 heldAt={screen.heldAt}
               />
+            ) : (
+              credits && (
+                <TitlePanelView view="credits" hint={keyHint("systemMenu", scene.ui.device)}>
+                  <CreditsView />
+                </TitlePanelView>
+              )
             )
           }
           dialog={

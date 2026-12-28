@@ -63,8 +63,6 @@ export interface ButtonProps {
   attention?: boolean | undefined;
   /** Where its part of the UI places it. */
   className?: string;
-  /** What it is among its row's buttons, for its part's stylesheet. */
-  name?: string;
   /** Says whether what it opens is open (the log's button). */
   expanded?: boolean;
   children?: ReactNode;
@@ -85,7 +83,6 @@ export function Button({
   pressed,
   attention = false,
   className,
-  name,
   expanded,
   children,
   onPress,
@@ -98,7 +95,6 @@ export function Button({
       type="button"
       className={className ? `r-button ${className}` : "r-button"}
       data-kind={kind}
-      data-name={name}
       data-icon={icon !== undefined}
       data-focused={focused}
       data-attention={attention}

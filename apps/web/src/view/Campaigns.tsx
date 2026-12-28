@@ -4,8 +4,9 @@
  * last played, then the scenario and how far into it they are, with which
  * rogues. Pure views.
  */
-import { getRogueDef, listed, type RogueId } from "@rogues/engine";
+import { listed, type RogueId } from "@rogues/engine";
 import type { RoomCode, RoomSummary } from "@rogues/server/protocol";
+import { rogueCalled } from "../game/describe.ts";
 import { scenarioName } from "../ui/storybook.ts";
 import { Button, MenuItem, Panel } from "./kit.tsx";
 import { nameOf, playedBy } from "./People.ts";
@@ -96,20 +97,15 @@ function Row({
 }
 
 function Tokens({ rogues }: { rogues: readonly RogueId[] }) {
-  const names = rogues.map((id) => getRogueDef(id).name);
+  const names = rogues.map(rogueCalled);
   if (names.length === 0) return <span />;
   return (
     <span className="r-campaign-rogues" role="img" aria-label={listed(names)}>
       {rogues.map((id) => (
-        <RogueToken key={id} who={getToken(id)} size="thumb" />
+        <RogueToken key={id} who={{ defId: id, name: rogueCalled(id) }} size="thumb" />
       ))}
     </span>
   );
-}
-
-function getToken(id: RogueId): { defId: string; name: string } {
-  const def = getRogueDef(id);
-  return { defId: def.id, name: def.name };
 }
 
 export function CampaignListView({

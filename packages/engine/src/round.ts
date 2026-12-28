@@ -135,6 +135,9 @@ function moveOutlook(state: GameState): StepOutlook {
     };
   }
   const plans = state.enemies.filter((e) => stillToMove(state, e)).map((e) => planMove(state, e));
+  if (plans.length === 0) {
+    return { count, short: "None left to move", text: "No enemy has a move left this round." };
+  }
   const why = (reason: string) => plans.every((p) => p.kind === "stays" && p.why === reason);
   if (why("attacks")) {
     return { count, short: "All stay to attack", text: "Every enemy has a rogue in its own room." };

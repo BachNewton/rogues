@@ -6,6 +6,7 @@ import type { BuildComparison } from "../report/format.ts";
 import type { Bounds, Camera } from "../view/geometry.ts";
 import type { Taken } from "./acting.ts";
 import type { BasicAction } from "./basicActions.ts";
+import { offersSettings } from "./settings.ts";
 
 export type Device = "mouse" | "touch" | "keyboard" | "gamepad";
 /** The menu open: a rogue's, under their frame in the round strip. */
@@ -30,12 +31,15 @@ export type Cursor =
   | { zone: "look" };
 /** The game menu (Esc): its list of items, or a screen inside it. */
 export type SystemView = "menu" | "settings" | "report" | "credits" | "players" | null;
-/** The title screen: its choices alone, or with the list of campaigns to join open beside them. */
-export type TitleView = "menu" | "join";
-/** What the title screen offers to do. */
-export type TitleItemId = "new" | "join";
+/** The title screen: its choices alone, or with what one of them opens beside them: the campaigns to join, the settings or the credits. */
+export type TitleView = "menu" | "join" | "settings" | "credits";
+/** What the title screen can offer to do. */
+export type TitleItemId = "new" | "join" | "settings" | "credits";
 /** Its choices, in order. */
-export const TITLE_ITEMS: readonly TitleItemId[] = ["new", "join"];
+/** What it offers now, in order. */
+export function titleItems(): TitleItemId[] {
+  return offersSettings() ? ["new", "join", "settings", "credits"] : ["new", "join", "credits"];
+}
 
 /**
  * The rogue on screen just changed from one rogue to another, and the screen
@@ -260,7 +264,7 @@ export const useUi = create<UiStore>((set) => ({
   setSystem: (system) => set({ system, systemIndex: 0, systemNotice: null }),
   setSystemIndex: (systemIndex) => set({ systemIndex }),
   setSystemNotice: (systemNotice) => set({ systemNotice }),
-  setTitle: (title) => set({ title, titleNotice: null, deleting: null }),
+  setTitle: (title) => set({ title, titleNotice: null, deleting: null, systemIndex: 0 }),
   setTitleIndex: (titleIndex) => set({ titleIndex }),
   setTitleNotice: (titleNotice) => set({ titleNotice }),
   setDeleting: (deleting) => set({ deleting }),

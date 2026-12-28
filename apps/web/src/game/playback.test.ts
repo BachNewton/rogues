@@ -3,7 +3,7 @@
  * and for whom, and what rests beside what is asked next. Where each step
  * begins and ends is `moments.test.ts`; choosing is `playback`'s.
  */
-import { Game, stepNote } from "@rogues/engine";
+import { Game } from "@rogues/engine";
 import { describe, expect, it } from "vitest";
 import {
   answer,
@@ -253,12 +253,10 @@ describe("the death of the last rogue", () => {
     game.choose("spider", "pass:spider");
     expect(game.over).toBe(true);
     const settled = Array.from({ length: 5 }, () => "objectiveSettled");
-    expect(
-      shown(game)
-        .map(({ events }) => events.map((e) => e.type))
-        .at(-1),
-    ).toEqual(expect.arrayContaining(["died", ...settled]));
-    expect(paced(shown(game)).at(-1)?.[1]).toBe("spider");
+    expect(shown(game).map(({ events }) => events.map((e) => e.type))).toEqual([
+      ["damage", "died", ...settled],
+    ]);
+    expect(paced(shown(game))).toEqual([["death", "spider"]]);
   });
 });
 
@@ -327,10 +325,6 @@ describe("a room's On Reveal", () => {
   }
   type Recorded = ReturnType<typeof beside>;
   const told = (game: Recorded) => shown(game).map(({ events }) => events.map((e) => e.type));
-  const note = (game: Recorded) => {
-    const [step] = shown(game);
-    return step ? stepNote(step.state, step.events) : null;
-  };
 
   it("rests when it did something, told from the move on, while the mover's turn goes on", () => {
     const portcullis = beside("D4", "C4");
@@ -338,19 +332,16 @@ describe("a room's On Reveal", () => {
     expect(told(portcullis)).toEqual([["moved", "revealed", "locks", "revealResolved"]]);
     expect(played(portcullis)).toEqual([]);
     expect(pending(portcullis)).toMatchObject({ kind: "action", players: ["spider"] });
-    expect(note(portcullis)).toBe("Sudden Portcullis now has 2 locks to pick.");
 
     const patrol = beside("D2", "C2");
     patrol.choose("spider", "move:C2");
     expect(told(patrol)).toEqual([["moved", "revealed", "cardMoved", "revealResolved"]]);
-    expect(note(patrol)).toMatch(/^It attacks Spider in the threat phase/);
 
     const barracks = beside("D4", "E4");
     barracks.choose("spider", "move:E4");
     expect(told(barracks)).toEqual([
       ["moved", "revealed", "cardMoved", "cardMoved", "revealResolved"],
     ]);
-    expect(note(barracks)).toMatch(/^They attack Spider in the threat phase/);
   });
 
   it("is told in the Front Office, whether or not Varick has appeared", () => {
@@ -591,6 +582,88 @@ describe("who the game waits for", () => {
   });
 });
 
+describe("an Alarm threshold reached outside the alarm phase", () => {
+  /** Whisper fails Knock with the Alarm at `value`. */
+  function knocked(value: number): Game {
+    const game = newGame({ rogues: ["whisper", "spider"], decks: { whisper: ["knock"] } });
+    game.record = true;
+    game.debug({ op: "setAlarm", value });
+    if (value > 10) game.state.alarmThresholdsReached.push(10);
+    game.choose("whisper", `play:${inHand(game, "whisper", "knock")}`);
+    if (pending(game).kind === "choice") onlyAnswer(game);
+    game.debug({ op: "forceDice", values: [1, 2] });
+    game.choose("whisper", "roll");
+    return game;
+  }
+  const alarm = (step: PlayedStep | undefined) => step?.events.map((e) => e.type);
+
+  it("waits in a step of its own, after the result, which passes: one press for both", () => {
+    const game = knocked(9);
+    expect(pending(game)).toMatchObject({ kind: "action", players: ["whisper"] });
+    expect(paced(played(game)).slice(-2)).toEqual([
+      ["result", null],
+      ["threshold", "whisper"],
+    ]);
+    const [result, threshold] = played(game).slice(-2);
+    expect(alarm(result)?.at(-1)).toBe("alarm");
+    expect(alarm(threshold)?.[0]).toBe("alarmThreshold");
+    // Varick isn't there until the step that says why he is.
+    const varick = (step: PlayedStep | undefined) =>
+      step?.state.enemies.some((e) => e.defId === "varick");
+    expect([varick(result), varick(threshold)]).toEqual([false, true]);
+    expect(rest(game)).toBeNull();
+  });
+
+  it("is no step when the Alarm stops short of it: the result rests", () => {
+    const game = knocked(8);
+    expect(stepKind(rest(game)?.events ?? [])).toBe("result");
+    expect(paced(played(game)).filter(([, leader]) => leader)).toEqual([]);
+  });
+
+  it("is told before the deaths it brings, at Alarm 20", () => {
+    const game = knocked(19);
+    expect(game.over).toBe(true);
+    expect(paced(shown(game)).slice(-3)).toEqual([
+      ["result", null],
+      ["threshold", "whisper"],
+      ["death", "spider"],
+    ]);
+  });
+
+  it("is told right after the attack that raised it, before the next enemy's", () => {
+    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    game.record = true;
+    game.debug({ op: "setAlarm", value: 9 });
+    game.debug({ op: "spawnEnemy", defId: "imperial-official", cell: "B1" });
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    endTurn(game);
+    endTurn(game);
+    const steps = paced(shown(game));
+    const at = steps.findIndex(([kind]) => kind === "threshold");
+    expect(steps.slice(at - 1, at + 2)).toEqual([
+      ["enemyAttacked", null],
+      ["threshold", "spider"],
+      ["enemyAttacked", null],
+    ]);
+    expect(steps.filter(([kind]) => kind === "threshold")).toHaveLength(1);
+  });
+
+  it("waits for whoever drew the encounter that raised it, after that encounter's own step", () => {
+    const game = newGame({ encounters: ["heightened-security", "raise-the-alarm"] });
+    game.record = true;
+    game.debug({ op: "setAlarm", value: 8 });
+    endTurn(game);
+    endTurn(game);
+    game.debug({ op: "forceDice", values: [1, 2] });
+    game.choose("lydia", "roll");
+    expect(paced(shown(game))).toEqual([
+      ["result", "lydia"],
+      ["threshold", "lydia"],
+      ["refresh", null],
+    ]);
+  });
+});
+
 describe("an attack on a rogue leaving a room", () => {
   /** Spider moves out of an open Cell Block A with these enemies in it. */
   function leaves(enemies: string[], change: (game: Game) => void = () => {}): Game {
@@ -632,7 +705,11 @@ describe("an attack on a rogue leaving a room", () => {
 
   it("waits for whoever is leaving on what the Alarm it raised set off", () => {
     const at = (value: number) =>
-      leaves(["imperial-official"], (g) => g.debug({ op: "setAlarm", value }));
+      leaves(["imperial-official"], (g) => {
+        g.debug({ op: "setAlarm", value });
+        // The first threshold was passed on the way up.
+        if (value > 10) g.state.alarmThresholdsReached.push(10);
+      });
     expect(paced(shown(at(9)))).toEqual([
       ["enemyAttacked", null],
       ["threshold", "spider"],

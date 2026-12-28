@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DebugChange } from "./engine/debug.ts";
 import { Game } from "./game.ts";
-import { type OptionPreview, optionPreviews } from "./optionPreview.ts";
+import { type OptionPreview, optionAsks, optionPreviews } from "./optionPreview.ts";
 import { successChance } from "./preview.ts";
 import {
   answer,
@@ -43,6 +43,8 @@ function option(g: Game, id: string): Option {
   }
   return found;
 }
+/** The events that bring out something random or hidden. */
+const REVEALS: GameEvent["type"][] = ["rolled", "shuffled", "revealed", "encounterDrawn"];
 const preview = (g: Game, id: string) => optionPreviews(g)(option(g, id));
 
 /** Plays an item, and gives the id of its one ability offered. */
@@ -322,9 +324,58 @@ describe("what a preview never tells", () => {
   });
 });
 
-describe("in every game", () => {
-  const REVEALS: GameEvent["type"][] = ["rolled", "shuffled", "revealed", "encounterDrawn"];
+describe("optionAsks", () => {
+  const asks = (g: Game, id: string) => optionAsks(g)(option(g, id));
 
+  it("gives the answers a card will offer, and changes nothing", () => {
+    const g = game({}, give("quick"), gear(), { op: "setLocks", cell: "B1", locks: 0 });
+    g.debug({ op: "placeRogue", rogue: "spider", cell: "B2" });
+    g.debug({ op: "setLocks", cell: "B2", locks: 0 });
+    const id = `play:${inHand(g, "spider", "quick")}`;
+    const before = stateFingerprint(g.state);
+    const ahead = optionAsks(g);
+    const quick = option(g, id);
+    const answers = ahead(quick);
+    expect(answers.map((o) => o.cell).sort()).toEqual(["A2", "B1", "C2"]);
+    expect(stateFingerprint(g.state)).toBe(before);
+    g.choose("spider", id);
+    expect(pending(g).options).toEqual(answers);
+    // What the game does next leaves a prompt's answers as they were.
+    expect(ahead(quick)).toBe(answers);
+  });
+
+  it("gives none for an option that asks nothing, or starts a roll", () => {
+    const g = game({}, guard(), { op: "setLocks", cell: "B1", locks: 0 });
+    for (const id of ["draw", "hold", "sneak", "move:B2", "endTurn"])
+      expect(asks(g, id)).toEqual([]);
+    g.choose("spider", "sneak");
+    expect(asks(g, "roll")).toEqual([]);
+  });
+
+  it("agrees with what is then asked, and is behind no reveal, in whole games", () => {
+    let told = 0;
+    for (let seed = 1; seed <= 3; seed++) {
+      const g = new Game({ seed, rogues: ["spider", "lydia", "whisper"] });
+      const random = randomSource(seed);
+      for (let n = 0; n < 120 && g.state.pending; n++) {
+        const chosen = randomOption(pending(g), random);
+        const answers = optionAsks(g)(chosen);
+        const from = g.state.log.length;
+        answer(g, chosen, random);
+        const revealed = g.state.log.slice(from).some((e) => REVEALS.includes(e.type));
+        const asked = g.state.pending?.kind === "choice" && !revealed;
+        if (answers.length > 0) {
+          told++;
+          expect(revealed).toBe(false);
+          expect(g.state.pending?.options).toEqual(answers);
+        } else if (asked && !chosen.pick) throw new Error(`${chosen.id} asks something untold`);
+      }
+    }
+    expect(told).toBeGreaterThan(0);
+  }, 30_000);
+});
+
+describe("in every game", () => {
   it("a preview is what choosing the option then does, changes nothing, and is behind no reveal", () => {
     for (let seed = 1; seed <= 6; seed++) {
       const g = new Game({ seed, rogues: ["spider", "lydia", "zara", "falo"] });

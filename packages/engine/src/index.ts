@@ -63,7 +63,9 @@ export {
 export { type Provoked, provokedBy } from "./provoked.ts";
 export { nextInt, nextRandom, type RandomState, rollD6 } from "./random.ts";
 export {
+  commandId,
   type Divergence,
+  logIds,
   parseReplay,
   type Rebuilt,
   type Replay,
@@ -97,13 +99,9 @@ export { STATS } from "./types.ts";
 export { HIDDEN_CARD, seesMove, seesZone, viewFor } from "./view.ts";
 export {
   cantMoveTo,
-  enemyNote,
   listed,
-  priceNote,
-  promptNote,
   type RogueNote,
   type RoomNote,
-  resultNote,
   rogueNotes,
   roomNotes,
   stepNote,

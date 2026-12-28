@@ -229,7 +229,7 @@ Two copies of each; six are drawn and placed face down in the six Hallway cells.
 | Passage | Defense | Text |
 |---|---|---|
 | Empty Hall | 8 | You can't be hidden here. |
-| Patrol Route | 8 | **On Reveal:** Put an **Imperial Guard** into play at this location. *(Our wording; see Set-aside enemies.)* |
+| Patrol Route | 8 | **On Reveal:** An **Imperial Guard** appears here. |
 | Trapped Hallway | 8 | When a player enters this location, test 8 **Agility**. If you fail, raise the Alarm level and this location loses this ability. |
 | Sudden Portcullis | 8 | **On Reveal:** Place 1P locks on this location. |
 

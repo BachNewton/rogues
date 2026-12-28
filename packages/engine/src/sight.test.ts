@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "./game.ts";
 import { enemyForecast, enemyKeywords, enemySight, enemyVitals } from "./sight.ts";
-import { endTurn, newGame, pending, roll, stateFingerprint } from "./testing.ts";
+import { endTurn, inHand, newGame, pending, roll, stateFingerprint } from "./testing.ts";
 import type { RogueId } from "./types.ts";
 
 /** Puts an enemy at a cell, and returns its uid. */
@@ -236,6 +236,59 @@ describe("enemyForecast", () => {
     expect(at("alarm")).toEqual([[null, []]]);
     expect(game.state.round).toBe(2);
     expect(enemyForecast(game.state, guard).attacks).toEqual(["spider", "lydia"]);
+  });
+
+  it("leaves out a rogue the attacks before its own would kill", () => {
+    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    game.debug({ op: "setHealth", rogue: "spider", value: 1 });
+    place(game, "lydia", "D2");
+    const first = spawn(game, "imperial-guard", "B1");
+    const stays = spawn(game, "imperial-guard", "B1");
+    const enters = spawn(game, "imperial-guard", "B2");
+    const late = "The attacks before its own would kill Spider.";
+    expect(enemyForecast(game.state, first).attacks).toEqual(["spider"]);
+    expect(enemyForecast(game.state, stays)).toEqual({
+      why: "attacks",
+      to: null,
+      attacks: [],
+      text: `Stays. ${late}`,
+    });
+    expect(enemyForecast(game.state, enters)).toEqual({
+      why: "enters",
+      to: "B1",
+      attacks: [],
+      text: `Moves to Cell Block A. ${late}`,
+    });
+    game.record = true;
+    endTurn(game);
+    endTurn(game);
+    // From the blow on, before its damage is dealt, nobody else has him to attack.
+    const blow = game.updates.find((u) => u.event.type === "enemyAttacked");
+    if (!blow) throw new Error("no attack");
+    for (const uid of [first, stays, enters])
+      expect(enemyForecast(blow.state, uid).attacks).toEqual([]);
+    expect(
+      game.state.log.flatMap((e) => (e.type === "enemyAttacked" ? [[e.enemy, e.rogue]] : [])),
+    ).toEqual([[first, "spider"]]);
+  });
+
+  it("counts an attack that waits on Dodge as landing", () => {
+    const game = newGame();
+    game.debug({ op: "giveCard", rogue: "spider", defId: "dodge" });
+    game.debug({ op: "setGear", rogue: "spider", value: 5 });
+    game.debug({ op: "setHealth", rogue: "spider", value: 1 });
+    place(game, "lydia", "D2");
+    spawn(game, "imperial-guard", "B1");
+    const second = spawn(game, "imperial-guard", "B1");
+    endTurn(game);
+    endTurn(game);
+    expect(pending(game).trigger?.kind).toBe("wouldTakeDamage");
+    expect(enemyForecast(game.state, second).attacks).toEqual([]);
+    game.choose("spider", `play:${inHand(game, "spider", "dodge")}`);
+    // Dodged: he is there for the second.
+    expect(
+      game.state.log.flatMap((e) => (e.type === "enemyAttacked" ? [e.enemy] : [])).at(-1),
+    ).toBe(second);
   });
 
   it("gives a Hunter nobody to hunt while every rogue is hidden", () => {

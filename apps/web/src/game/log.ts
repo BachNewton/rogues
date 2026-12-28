@@ -6,15 +6,7 @@
  * one count made here is of lines that repeat.
  */
 import { type GameEvent, type GameState, type RogueId, resolvedTestTerms } from "@rogues/engine";
-import {
-  cardDef,
-  counted,
-  location,
-  PHASE_NAMES,
-  placeName,
-  rogueName,
-  termsText,
-} from "./describe.ts";
+import { cardDef, PHASE_NAMES, placeName, rogueName, termsText } from "./describe.ts";
 import { describeEvent } from "./events.ts";
 
 export interface LogLine {
@@ -123,39 +115,6 @@ function lineFor(
   }
   const text = describeEvent(state, e);
   return text === null ? null : { text };
-}
-
-/**
- * What a run of events did, a line each, for the "now" box: what a resolved
- * test or a step the rules played led to. "A lock is removed. Front Office: 1
- * lock left.", "Lydia discarded Finesse". Worded as the log words them.
- * What the last rogue's end settled is left out: the game-over screen, which
- * comes next, lists every objective.
- */
-export function effectLines(state: GameState, events: readonly GameEvent[]): string[] {
-  const ended = state.rogues.every((r) => r.status !== "active");
-  const lines = events.flatMap((e, i) => {
-    if (e.type === "objectiveSettled" && ended) return [];
-    if (e.type === "locks" && e.change < 0) {
-      const removed = -e.change;
-      const left = location(state, e.cell).locks;
-      const where = placeName(state, e.cell);
-      const what = removed === 1 ? "A lock is removed" : `${removed} locks are removed`;
-      const rest = left === 0 ? "no locks left" : `${counted(left, "lock")} left`;
-      return [`${what}. ${where}: ${rest}.`];
-    }
-    const line = lineFor(state, e, events[i - 1]);
-    // A test has its own place in the box: its sum and its outcome.
-    return line && !line.test ? [line.text] : [];
-  });
-  // The same thing twice running (two guards called to one room) is one line, counted, as in the log.
-  const tallied: { text: string; times: number }[] = [];
-  for (const text of lines) {
-    const last = tallied.at(-1);
-    if (last?.text === text) last.times += 1;
-    else tallied.push({ text, times: 1 });
-  }
-  return tallied.map(({ text, times }) => (times > 1 ? `${text} ×${times}` : text));
 }
 
 /**

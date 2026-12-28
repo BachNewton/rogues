@@ -51,10 +51,7 @@
   transition: opacity calc(160 * var(--r-ms));
 }
 .r-roll-term > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
-  line-height: 1.35;
 }
 .r-roll-term > b {
   font-family: var(--r-font-heading);

@@ -413,10 +413,6 @@ export type GameEvent =
   | { type: "roomHeld"; hold: RoomHold }
   /** Nothing keeps pieces in a room any more: a new round started. */
   | { type: "roomReleased"; cell: CellId }
-  /**
-   * The bonus every test gets this round changed, to `bonus`: raised by
-   * Masterstroke, and back to 0 when the next round starts.
-   */
   /** A card gave the round a bonus, or the round that had some is over: those in force now. */
   | { type: "roundTestBonus"; bonuses: RoundBonus[] }
   | { type: "testStarted"; test: SkillTest }

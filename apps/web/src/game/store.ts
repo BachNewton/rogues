@@ -38,11 +38,11 @@ import {
 } from "@rogues/engine";
 import type { Place } from "@rogues/server/protocol";
 import { create } from "zustand";
-import { scaled } from "../ui/settings.ts";
 import { mayBackOut } from "./held.ts";
 import { leadMs, type Plan, plan, planBack, planMs } from "./motions.ts";
 import { type OnScreen, onScreen, type Shown } from "./onScreen.ts";
 import { phaseNow } from "./round.ts";
+import { scaled } from "./speed.ts";
 import { leads, ownStep, type Playback, type PlayedStep, playback, stepShown } from "./steps.ts";
 
 /** What the screen shows (`OnScreen`), and what changes it. */
@@ -99,10 +99,10 @@ export interface GameLink {
   movedOn(place: Place): void;
   /** `command` was just applied to `game`. */
   sent(game: Game, command: Command): void;
-  /** A log of `n` was just cut back to `game`'s commands: by an undo, or backing out of an action. */
-  undone(game: Game, n: number): void;
-  /** A log of `n` was just replaced by the new `game`. */
-  replaced(game: Game, n: number): void;
+  /** `was` was just cut back to `game`: by an undo, or backing out of an action. */
+  undone(game: Game, was: Game): void;
+  /** `was` was just replaced by the new `game`. */
+  replaced(game: Game, was: Game): void;
   /** Leaves the room for good, as `loadReplay` does. */
   leave(): void;
   /** The rogues of `state` this player acts for. */
@@ -258,7 +258,8 @@ export function showGameAt(game: Game, place: Place): void {
   }
   show(game, [
     ...queued(steps, n, [])
-      .slice(waiting)
+      // By its place among all the steps: those only one player is shown aren't in the queue.
+      .filter(({ next }) => next && next.step > waiting)
       .map((shown, i) => ({ ...shown, cut: i === 0 })),
     { state: game.snapshot(), step: null, rest, cut: false },
   ]);
@@ -367,7 +368,7 @@ export const useGame = create<GameStore>((set, get) => {
     const { game } = get();
     if (count <= 0 || count > game.commands.length) return;
     const kept = Game.replay(game.setup, game.commands.slice(0, -count));
-    link.undone(kept, game.commands.length);
+    link.undone(kept, game);
     // Whoever made the command that was dropped had been moved past everything before it.
     const rest = playback(kept, kept.marks.at(-1)?.log ?? 0).rest;
     showGame(kept, rest);
@@ -433,7 +434,7 @@ export const useGame = create<GameStore>((set, get) => {
     newGame(seed = randomSeed()) {
       if (!link.ready()) return;
       const fresh = new Game({ ...get().game.setup, seed });
-      link.replaced(fresh, get().game.commands.length);
+      link.replaced(fresh, get().game);
       showGame(fresh, null);
     },
     loadReplay(replay) {

@@ -80,7 +80,6 @@ export function PlateView({
   return (
     <section
       className="r-plate"
-      data-motion={anchor.plate(m.id)}
       data-low={m.health <= LOW_HEALTH}
       data-acting={acting}
       aria-label={`${m.name}: ${m.health} of ${m.maxHealth} health, ${gearWords(m)}${
@@ -114,12 +113,11 @@ export function PlateView({
       </div>
       <div className="r-plate-foot" data-asking={plate.asking}>
         {plate.hold && (
-          <Button name="hold" says="Hold" hint={plate.hints.hold} onPress={onHold}>
+          <Button says="Hold" hint={plate.hints.hold} onPress={onHold}>
             Hold
           </Button>
         )}
         <Button
-          name="endTurn"
           says={plate.asking ? undefined : "End turn"}
           hint={plate.hints.end}
           kind={plate.done ? "primary" : "plain"}

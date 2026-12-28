@@ -103,27 +103,22 @@
   bottom: 30px;
   font-size: 16px;
 }
-.r-book-turn {
+.r-book-turn.r-button {
   position: absolute;
   top: 50%;
   translate: 0 -50%;
   width: 48px;
   height: 96px;
   padding: 0;
-  display: grid;
-  place-items: center;
-  border: 0;
-  background: none;
-  cursor: pointer;
 }
-.r-book-turn > .r-glyph {
+.r-book-turn.r-button > .r-glyph {
   width: 44px;
   height: 44px;
 }
-.r-book-turn[data-side="left"] {
+.r-book-before {
   left: -56px;
 }
-.r-book-turn[data-side="right"] {
+.r-book-next {
   right: -56px;
 }
 

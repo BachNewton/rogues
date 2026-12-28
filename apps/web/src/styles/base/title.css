@@ -1,7 +1,7 @@
 /*
  * The title screen, on the card back's lattice inside a fine frame: the name and
- * the choices at the left, the mark large at the right or a list of campaigns in
- * its place, the player's name in the top right corner, and who made the game
+ * the choices at the left, the mark large at the right or what a choice opens
+ * in its place, the player's name in the top right corner, and who made the game
  * along the foot, corner to corner.
  */
 
@@ -94,20 +94,41 @@
   border: var(--r-panel-border);
   border-radius: var(--r-panel-radius);
 }
+/* What isn't a way into a campaign: on a line under those, sharing its width, with no box. */
+.r-title-quiet {
+  display: flex;
+}
+.r-title-quiet > .r-title-quiet-option {
+  flex: 1;
+  justify-content: center;
+  font-size: 14px;
+  color: var(--r-muted);
+}
+.r-title-quiet > .r-title-quiet-option:is(:hover, [data-focused="true"], [data-selected="true"]) {
+  color: var(--r-fg);
+}
 .r-title-corner {
   position: absolute;
   z-index: 3;
   right: 40px;
   top: 38px;
 }
-/* A list of campaigns, in the mark's place, from under the player's name to over the credits. */
-.r-title-list {
+/* The list of campaigns, the settings or the credits, in the mark's place, from under the player's name to over the credits. */
+.r-title-open {
   position: absolute;
   left: 52%;
   right: max(40px, 7vw);
   top: 96px;
   bottom: 112px;
   max-width: 620px;
+}
+/* As tall as what it holds, up to the place's height. */
+.r-title-panel {
+  max-height: 100%;
+  font-size: 14px;
+}
+.r-title-panel > .r-sheet-body {
+  padding: 6px 0 8px;
 }
 .r-campaigns {
   height: 100%;

@@ -137,7 +137,7 @@ export function LobbyView({
   const row = areas.filter((a, i) => i < AREAS_MAX || a.seats.length > 0);
   const watching = areas.filter((a) => !row.includes(a)).map(nameOf);
   return (
-    <main className="r-lobby" data-book={bookOpen} style={{ "--r-fit": fit } as CSSProperties}>
+    <main className="r-lobby" style={{ "--r-fit": fit } as CSSProperties}>
       <div className="r-lobby-table">
         <header className="r-lobby-top">
           <Button onPress={onLeave}>Leave</Button>
@@ -220,9 +220,6 @@ export function LobbyView({
                         events={area.you ? rogueEvents : undefined}
                       />
                     ))}
-                    {area.you && area.seats.length === 0 && (
-                      <span className="r-area-hint">Drag rogues here</span>
-                    )}
                     {area.you && goes === "area" && lifted !== null && (
                       <button
                         type="button"

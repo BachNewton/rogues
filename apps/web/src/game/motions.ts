@@ -40,8 +40,6 @@ export const anchor = {
   discard: (rogue: RogueId) => `discard:${rogue}`,
   hand: (rogue: RogueId) => `hand:${rogue}`,
   inPlay: (rogue: RogueId) => `inplay:${rogue}`,
-  /** The rogue's plate in the band, between their cards in play and their hand. */
-  plate: (rogue: RogueId) => `plate:${rogue}`,
   gear: (rogue: RogueId) => `gear:${rogue}`,
   /** The acting rogue's row of pips, one per action. */
   actions: (rogue: RogueId) => `actions:${rogue}`,
@@ -89,7 +87,7 @@ export const anchor = {
 
 /**
  * How long each kind of motion takes, in milliseconds as designed: played at
- * the player's game speed (`scaled`). A beat lasts as long as its longest
+ * the game's speed (`scaled`). A beat lasts as long as its longest
  * motion.
  *
  * The game is dense with decisions, and a player takes their time over each:

@@ -245,7 +245,7 @@ const PASSAGES: LocationDef[] = [
     side: "front",
     defense: 8,
     locks: null,
-    revealText: "Put an Imperial Guard into play at this location.",
+    revealText: "An Imperial Guard appears here.",
     text: "",
     // The scenario sets aside a guard for each Patrol Route, outside the encounter deck.
     *onReveal({ state, cell }) {

@@ -15,6 +15,6 @@ export default clip({
     d.caption("Across to a card near the end, past others on the way.");
     await d.hover("hand:Hand Crossbow", { act: true, after: 550 });
     d.caption("Off the hand: it closes up.");
-    await d.hover("css:.r-now", { act: true, after: 550 });
+    await d.hover("room:B1", { act: true, after: 550 });
   },
 });

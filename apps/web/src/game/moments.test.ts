@@ -278,7 +278,51 @@ describe("attacks on a rogue leaving a room", () => {
     game.choose("spider", "move:B2");
     expect(told(game).slice(0, 2)).toEqual([
       ["leaving", ["enemyAttacked", "alarm"]],
-      ["round", ["alarmThreshold", "cardMoved"]],
+      ["threshold", ["alarmThreshold", "cardMoved"]],
+    ]);
+  });
+});
+
+describe("an Alarm threshold", () => {
+  const TEST = ["testStarted", "rolled", "testResolved"];
+
+  /** Raise the Alarm drawn at Alarm 9 and failed. */
+  function raised(before: (game: Game) => void = () => {}): Game {
+    const game = recorded({ encounters: ["raise-the-alarm", "heightened-security"] });
+    // One goes up by itself first, in the alarm step.
+    game.debug({ op: "setAlarm", value: 8 });
+    before(game);
+    endTurn(game);
+    endTurn(game);
+    rollDice(game, 1, 2);
+    return game;
+  }
+
+  it("reached by a failed test is apart from it, with what was left of what raised the Alarm", () => {
+    const game = recorded();
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "B1" });
+    game.debug({ op: "setLocks", cell: "B1", locks: 0 });
+    game.debug({ op: "setAlarm", value: 9 });
+    game.choose("spider", "move:B2");
+    rollDice(game, 1, 2);
+    expect(told(game)).toEqual([
+      ["test", [...TEST, "alarm"]],
+      ["threshold", ["alarmThreshold", "cardMoved", "abilityLost"]],
+    ]);
+  });
+
+  it("reached by an encounter is apart from the encounter, told from its draw", () => {
+    expect(told(raised()).slice(0, 2)).toEqual([
+      ["round", ["threatStep", "encounterDrawn", "cardMoved", ...TEST, "alarm"]],
+      ["threshold", ["alarmThreshold", "cardMoved", "cardMoved", "encounterResolved"]],
+    ]);
+  });
+
+  it("that did nothing is part of what reached it", () => {
+    const game = raised((g) => g.debug({ op: "spawnEnemy", defId: "varick", cell: "A1" }));
+    expect(told(game)[0]?.[1]).toEqual([
+      ...["threatStep", "encounterDrawn", "cardMoved", ...TEST],
+      ...["alarm", "alarmThreshold", "cardMoved", "encounterResolved"],
     ]);
   });
 });

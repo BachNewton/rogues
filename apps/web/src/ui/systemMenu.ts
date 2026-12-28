@@ -3,7 +3,7 @@
 import { useOnline } from "../net/online.ts";
 import type { ClientContext } from "../report/format.ts";
 import { captureClient } from "../report/report.ts";
-import { SYSTEM_ITEMS, type SystemItem } from "../view/SystemMenu.tsx";
+import { menuItems, type SystemItem } from "../view/SystemMenu.tsx";
 import { leaveGame } from "./rooms.ts";
 import { useUi } from "./store.ts";
 
@@ -11,8 +11,8 @@ export type { SystemItem, SystemItemId } from "../view/SystemMenu.tsx";
 
 /** What the menu lists now. A game with no room has no players, and nothing to leave. */
 export function systemItems(): readonly SystemItem[] {
-  if (useOnline.getState().room) return SYSTEM_ITEMS;
-  return SYSTEM_ITEMS.filter((item) => item.id === "settings" || item.id === "credits");
+  if (useOnline.getState().room) return menuItems();
+  return menuItems().filter((item) => item.id === "settings" || item.id === "credits");
 }
 
 /**
@@ -25,8 +25,6 @@ export const REPORT_INDEX = -1;
 export function openReport(): void {
   useUi.getState().setSystem("report");
 }
-
-export { SETTINGS } from "./settings.ts";
 
 let openedOver: ClientContext | null = null;
 

@@ -21,6 +21,13 @@ export function drawDice(canvas: HTMLCanvasElement, dice: readonly [number, numb
   const px = (name: string) => Number.parseFloat(css.getPropertyValue(name)) || 0;
   const [die, gap] = [px("--die"), px("--die-gap")];
   const from = { x: px("--throw-x"), y: px("--throw-y") };
+  const colour = (name: string) => css.getPropertyValue(`--r-die-${name}`).trim();
+  const colours = {
+    lit: colour("lit"),
+    shade: colour("shade"),
+    pip: colour("pip"),
+    shadow: colour("shadow"),
+  };
   const w = ROOM.left + die * 2 + gap + ROOM.right;
   const h = ROOM.top + die + ROOM.bottom;
   // Never coarser than two pixels to one: the dice turn, and their edges must not crawl.
@@ -44,9 +51,9 @@ export function drawDice(canvas: HTMLCanvasElement, dice: readonly [number, numb
     const x = p.x + ROOM.left + die / 2 + n * (die + gap);
     return [{ ...p, x, y: p.y + ROOM.top + die / 2 }];
   });
-  for (const p of thrown) drawShadow(g, p, die);
+  for (const p of thrown) drawShadow(g, p, die, colours);
   // The higher one is nearer.
-  for (const p of thrown.sort((a, b) => a.h - b.h)) drawDie(g, p);
+  for (const p of thrown.sort((a, b) => a.h - b.h)) drawDie(g, p, colours);
 }
 
 /** `thrown`: false while they are still in the hand, so the canvas waits empty. */

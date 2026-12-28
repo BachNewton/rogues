@@ -2,16 +2,22 @@
  * Keeping this client's game in step with its room's log (see
  * `@rogues/server/protocol`). The client's game is the room's log plus any
  * commands of its own the room hasn't relayed back yet; these functions decide
- * what each message from the room does to it.
+ * what each message from the room does to it. Both are compared by the ids of
+ * their commands, each of which stands for everything before it too.
  */
-import type { Command, GameSetup } from "@rogues/engine";
+import { type Command, commandId, type GameSetup, logIds } from "@rogues/engine";
 import type { Place } from "@rogues/server/protocol";
+
+/** A game as its setup and commands. */
+type Log = Parameters<typeof logIds>[0];
 
 /** The game as the room holds it: everything this client has been told. */
 export interface RoomLog {
   epoch: number;
   setup: GameSetup;
   commands: Command[];
+  /** The id the commands end with. */
+  last: string;
   /** How far everyone has been moved on in what it plays back. */
   place: Place;
 }
@@ -22,45 +28,38 @@ export type CommandOutcome =
   | "keep"
   /** Another player's command: apply it. */
   | "apply"
-  /** It beat a command of the client's own to that place in the log: rebuild from the log. */
+  /** It beat a change of the client's own to that place in the log: rebuild from the log. */
   | "rebuild"
-  /** It isn't the next command the client expects: ask the room for the whole game. */
+  /** It doesn't follow the log the client was told of: ask the room for the whole game. */
   | "resync";
 
-export function sameCommand(a: Command | undefined, b: Command | undefined): boolean {
-  return a !== undefined && b !== undefined && JSON.stringify(a) === JSON.stringify(b);
+/** The id a log ends with. */
+export function lastId(log: Log): string {
+  return logIds(log).at(-1) as string;
 }
 
 /**
- * Whether the client's game is exactly the room's: the answer to a hello, an
- * undo or a back-out, or a new game, after which none of the client's own commands are still
- * on their way.
- */
-export function matchesLog(
-  local: { setup: GameSetup; commands: readonly Command[] },
-  log: Pick<RoomLog, "setup" | "commands">,
-): boolean {
-  return (
-    JSON.stringify(local.setup) === JSON.stringify(log.setup) &&
-    local.commands.length === log.commands.length &&
-    local.commands.every((command, i) => sameCommand(command, log.commands[i]))
-  );
-}
-
-/**
- * What command `n` does to a client whose game has `local` commands, of which
- * the first `confirmed` came from the room. A client with fewer than that has
- * cut its game (an undo, backing out of an action) and is waiting for the room to
- * do the same: a command reaching the room first means the cut lost the race.
+ * What a command with this `id` does to a client that has been told of `log`,
+ * and whose game is `local`. A game that doesn't hold all of `log` has been cut
+ * or started over, and is waiting for the room to do the same: a command
+ * reaching the room first means that lost the race.
  */
 export function commandOutcome(
-  local: readonly Command[],
-  confirmed: number,
-  n: number,
+  local: Log,
+  log: Pick<RoomLog, "commands" | "last">,
+  id: string,
   command: Command,
 ): CommandOutcome {
-  if (n !== confirmed) return "resync";
-  if (local.length < confirmed) return "rebuild";
-  if (local.length > n) return sameCommand(local[n], command) ? "keep" : "rebuild";
-  return "apply";
+  if (commandId(log.last, command) !== id) return "resync";
+  const ids = logIds(local);
+  const n = log.commands.length;
+  if (ids[n] !== log.last) return "rebuild";
+  if (local.commands.length === n) return "apply";
+  return ids[n + 1] === id ? "keep" : "rebuild";
+}
+
+/** Whether a client's game still shows a change of its own, ending with this `id`, that the room refused. */
+export function showsRefused(local: Log, log: Pick<RoomLog, "last">, id: string): boolean {
+  const ids = logIds(local);
+  return ids.includes(id) && ids.at(-1) !== log.last;
 }

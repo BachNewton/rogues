@@ -9,6 +9,7 @@
  */
 import { useEffect } from "react";
 import { anchor } from "../game/motions.ts";
+import { scaled } from "../game/speed.ts";
 import { useGame } from "../game/store.ts";
 import {
   canTake,
@@ -20,7 +21,6 @@ import {
   type Target,
   take,
 } from "../ui/acting.ts";
-import { scaled } from "../ui/settings.ts";
 import { useUi } from "../ui/store.ts";
 import { press as pressThing } from "../view/cardActions.ts";
 import { takeKey } from "../view/takeKey.ts";
@@ -58,28 +58,38 @@ function elementOf(place: Place): Element | null {
 
 /** The smallest thing first, where several are under the pointer. */
 const NEAREST: Place["at"][] = ["enemy", "discard", "table", "hand", "cell", "now", "map"];
-const IN_BAND: ReadonlySet<Place["at"]> = new Set(["table", "discard", "hand"]);
+/** The part of the screen each place is in: a place counts only while the pointer is on that part itself, not on something lying over it. */
+const PART: Record<Place["at"], ".r-map" | ".r-band" | ".r-now"> = {
+  enemy: ".r-map",
+  cell: ".r-map",
+  map: ".r-map",
+  table: ".r-band",
+  discard: ".r-band",
+  hand: ".r-band",
+  now: ".r-now",
+};
 
 /** The target under a point on screen, if one is. */
 function targetAt({ targets, how }: Taken, x: number, y: number): Target | null {
   const under = document.elementFromPoint(x, y);
-  if (!under || under.closest(".r-strip, .r-left")) return null;
-  // The box covers whatever of the map is behind it.
-  const inBox = under.closest(".r-now") !== null;
-  const inBand = under.closest(".r-band") !== null;
+  if (!under) return null;
+  // A click on a button in the box or over the map is that button's; a room is a button too, but is a place itself.
+  const onButton = how === "click" && under.closest("button:not(.r-room)") !== null;
+  const onRoomAction =
+    how === "click" && under.closest('.r-room-action[data-ready="true"]') !== null;
   const sorted = targets.toSorted(
     (a, b) => NEAREST.indexOf(a.place.at) - NEAREST.indexOf(b.place.at),
   );
   for (const t of sorted) {
     const { at } = t.place;
-    if (inBand !== IN_BAND.has(at)) continue;
-    if (at === "now" || at === "map") {
-      // A press on a button there is that button's.
-      const onButton = how === "click" && under.closest("button") !== null;
-      if ((inBox || at === "map") && !onButton) return t;
+    const part = PART[at];
+    if (!under.closest(part) || (onButton && part !== ".r-band")) continue;
+    if (at === "now") return t;
+    if (at === "map") {
+      if (!onRoomAction) return t;
       continue;
     }
-    const r = inBox ? null : elementOf(t.place)?.getBoundingClientRect();
+    const r = elementOf(t.place)?.getBoundingClientRect();
     const pad = at === "enemy" ? ENEMY_PAD : 0;
     if (r && x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad)
       return t;
@@ -108,9 +118,28 @@ function springBack(source: Source): void {
   );
 }
 
+/** A press of the button, until it is let go. */
+interface Press {
+  source: Source | null;
+  target: Target | null;
+  x: number;
+  y: number;
+  /** What was asked when it began. */
+  asked: string;
+  /** What it needs to stay picked up: what it is dragging, or what it is putting on its target. */
+  held: Source | null;
+}
+
+const askedNow = () => JSON.stringify(useGame.getState().state.pending);
+
+/** Whether a press still means what it did: what it holds is still held, or, holding nothing, the game still asks the same. */
+function stands({ held, asked }: Press): boolean {
+  return held ? useUi.getState().taken?.source === held : askedNow() === asked;
+}
+
 export function useTaking(): void {
   useEffect(() => {
-    let press: { source: Source | null; target: Target | null; x: number; y: number } | null = null;
+    let press: Press | null = null;
     /** The click that follows a press dealt with here says nothing more. */
     let swallow = false;
     /** The place pressed and let go on: its click does it, once the map has heard the press end. Done any sooner, what was pressed can be gone from the page before then, and the map goes on being dragged. */
@@ -122,6 +151,13 @@ export function useTaking(): void {
     const over = (taken: Taken, x: number, y: number) => {
       const at = targetAt(taken, x, y)?.key ?? null;
       if (at !== taken.over) useUi.getState().setTaken({ ...taken, over: at });
+    };
+
+    /** A press that no longer stands does nothing more, its click included, until the button is pressed again. */
+    const dropStale = () => {
+      if (!press || stands(press)) return;
+      press = null;
+      swallow = true;
     };
 
     const down = (e: PointerEvent) => {
@@ -139,13 +175,16 @@ export function useTaking(): void {
       pointerAt.y = e.clientY;
       if (ending && !e.target.closest(".r-plate-foot")) useUi.getState().setEnding(false);
       const at = taken && targetAt(taken, e.clientX, e.clientY);
-      const thing = takeKey.source(e.target);
+      const found = takeKey.source(e.target);
+      // A piece that can't be picked up now is part of its room, which may be an answer.
+      const thing = found?.kind === "rogue" && !canTake(useGame.getState(), found) ? null : found;
       // In the band a press is on the thing itself; on the map, on the place around it.
-      const target = at && !(thing && IN_BAND.has(at.place.at)) ? at : null;
+      const target = at && !(thing && PART[at.place.at] === ".r-band") ? at : null;
       const source = target ? null : thing;
       if (!source && !target) return;
       setDevice(e.pointerType === "touch" ? "touch" : "mouse");
-      press = { source, target, x: e.clientX, y: e.clientY };
+      const held = target ? (taken?.source ?? null) : null;
+      press = { source, target, x: e.clientX, y: e.clientY, asked: askedNow(), held };
       // A press on a place can still turn out to be the map being dragged.
       if (source) {
         swallow = true;
@@ -156,6 +195,7 @@ export function useTaking(): void {
     const move = (e: PointerEvent) => {
       pointerAt.x = e.clientX;
       pointerAt.y = e.clientY;
+      dropStale();
       const { taken } = useUi.getState();
       if (taken?.how === "drag" && press) {
         over(taken, e.clientX, e.clientY);
@@ -171,6 +211,7 @@ export function useTaking(): void {
         stop(e);
         if (canTake(useGame.getState(), source)) {
           take(source, "drag", "pointer");
+          press.held = source;
           return;
         }
         // Only what has somewhere to go can be dragged: any other card does what a press on it does.
@@ -182,6 +223,7 @@ export function useTaking(): void {
     };
 
     const up = (e: PointerEvent) => {
+      dropStale();
       if (!press) return;
       const { source, target } = press;
       press = null;

@@ -20,7 +20,6 @@ import {
   type RogueId,
   turnLeft,
   type Uid,
-  zoneOf,
 } from "@rogues/engine";
 import type { OnScreen } from "../game/onScreen.ts";
 import { drawOption, scrapOption } from "../game/options.ts";
@@ -229,11 +228,4 @@ export function aimNext(delta: 1 | -1): void {
   const n = taken.targets.length;
   const next = taken.targets[at < 0 ? (delta > 0 ? 0 : n - 1) : (at + delta + n) % n];
   setTaken({ ...taken, over: next?.key ?? null }, "cursor");
-}
-
-/** Whether a card is still where it was picked up: one that has gone can't be held. */
-export function stillThere({ state }: Pick<ActingGame, "state">, source: Source): boolean {
-  if (source.kind !== "card") return true;
-  const zone = zoneOf(state, source.card).kind;
-  return zone === "hand" || zone === "inPlay";
 }

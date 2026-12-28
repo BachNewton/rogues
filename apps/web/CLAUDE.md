@@ -34,9 +34,11 @@ The React client. Paths here are in `src/`.
   of its own. **No tooltips:** nothing sets a `title`, and `kit.test.ts` fails
   on any. What a thing would say on hover is on its details card; a name for
   screen readers is its `aria-label`.
-- **Odds are shown only in the "now" box**, as a preview of the option the
-  player is pointing at (`ui/weighing.ts`, `view/proposal.ts`): never put a
-  chance on a card, a room or an enemy, which say at most what is rolled.
+- **Odds are shown in one place**: the roll's own row in the "now" box, as a
+  preview of the option the player is pointing at (`ui/weighing.ts`,
+  `view/proposal.ts`). Never put a chance anywhere else: not on a button, the
+  box's own included, nor on a card, a room or an enemy, which say at most what
+  is rolled.
 - **The game is played with a keyboard and mouse, together.** A player at a
   computer always has both, so the two are one way to play and neither has to
   be complete by itself. Controllers and phones aren't supported for now: both
@@ -66,8 +68,11 @@ The React client. Paths here are in `src/`.
   `view/Pile.tsx`). The objectives and the
   log are one press away: their controls at the top left, under the round,
   open them in one place down the left side, one at a time (`view/Left.tsx`).
-  What is happening now, and why, is said in the "now" box, which one function
-  fills from a scene (`nowData`); nothing pops up over the map to say it.
+  What is happening now is shown in the "now" box, which one function fills
+  from a scene (`nowData`). Nothing else comes up over the map to say it, with
+  two exceptions that are moments, not messages: a card just played, held up
+  while its effect happens, and an objective's card when it is achieved or
+  lost.
 - **Everything that moves because the game changed moves in one layer**
   (`view/Motion.tsx`), planned from the events between what the screen showed
   and what it shows now (`game/motions.ts`): the player's own click, a
@@ -105,10 +110,11 @@ How it works is in "Online play" in
 - **A player acts only for the rogues they hold.** A seat is a rogue. Seats
   are shared and permissive: a player holds any number, several players or
   devices can hold the same one, and the room never decides who holds what. It
-  passes on who sits where and takes whichever command arrives first. The game
-  store's state offers only the options of the rogues the player holds (`seats`
-  beside it), and the screen shows the hand of one of them. Build new controls
-  from that state, so they follow the seats without knowing about them.
+  passes on who sits where and takes the first command to arrive that was made
+  on the log as it is. The game store's state offers only the options of the
+  rogues the player holds (`seats` beside it), and the screen shows the hand of
+  one of them. Build new controls from that state, so they follow the seats
+  without knowing about them.
 - **The rogue on screen is decided in one place** (`ui/handOver.ts`, by
   `viewedRogue`), and a change from one rogue to another is a hand-over that a
   view presents (`view/HandOver.tsx`). Never switch the hand on screen any
@@ -119,8 +125,11 @@ How it works is in "Online play" in
   timing to settle. With no heartbeat, nothing claims a connection: only a known
   failure (the connection closed, a send failed) shows, as offline, until an
   event reconnects it (network back, tab shown, the player's Reconnect).
-- Every change applies locally at once; a command that loses a race is
-  corrected silently from the room's log.
+- Every change applies locally at once, and says the id of the command it was
+  made after. One that loses a race is dropped with everything made on top of
+  it, and corrected silently from the room's log. A client whose game isn't the
+  room's in any other way gets the whole game, and takes no input until it has
+  it.
 - **The game goes at the pace of its leader.** What the rules do on their own is
   shown a step at a time: a step with nothing new passes on a timer, and one to
   take in waits for the rogue who leads it, whose holder's one press moves every

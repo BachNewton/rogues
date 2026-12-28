@@ -3,14 +3,14 @@
  * waits underneath. Pure views: the frame, `SystemMenuView`, and each of its
  * screens. `Connected.tsx` draws them from the stores.
  */
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { AI_USE, ART } from "../credits.ts";
-import { SETTINGS, SPEED, speedLabel } from "../ui/settings.ts";
+import { offersSettings, SETTINGS } from "../ui/settings.ts";
 import type { ReportKind, SystemView } from "../ui/store.ts";
 import { Button, MenuItem, Panel } from "./kit.tsx";
 
-/** Everything the menu can list, in its order; a game with no room lists only Settings and Credits (`systemItems`). */
-export const SYSTEM_ITEMS = [
+/** Everything the menu can list, in its order. */
+const SYSTEM_ITEMS = [
   { id: "players", label: "Players and seats" },
   { id: "settings", label: "Settings" },
   { id: "credits", label: "Credits" },
@@ -19,6 +19,11 @@ export const SYSTEM_ITEMS = [
 
 export type SystemItem = (typeof SYSTEM_ITEMS)[number];
 export type SystemItemId = SystemItem["id"];
+
+/** What the menu lists in a room; a game with no room lists fewer (`systemItems`). */
+export function menuItems(): SystemItem[] {
+  return SYSTEM_ITEMS.filter((item) => item.id !== "settings" || offersSettings());
+}
 
 /** What the header's bug button is called: on its details card and for screen readers. */
 const REPORT_LABEL = "Report a bug or give feedback";
@@ -57,68 +62,17 @@ export function MenuListView({
   );
 }
 
-/**
- * Game speed: the one slider for how fast the game goes, animation and pacing
- * together, with its value as the player reads it. Dragging changes it; so do
- * left and right while it's highlighted.
- */
-function GameSpeed({
-  speed,
-  focused,
-  onSpeed,
-}: {
-  speed: number;
-  focused: boolean;
-  onSpeed?: ((speed: number) => void) | undefined;
-}) {
-  return (
-    <div className="r-setting" data-focused={focused}>
-      <label className="r-setting-name" htmlFor="setting-game-speed">
-        Game speed
-      </label>
-      <span className="r-setting-value">{speedLabel(speed)}</span>
-      <input
-        id="setting-game-speed"
-        className="r-slider"
-        type="range"
-        min={SPEED.min}
-        max={SPEED.max}
-        step={SPEED.step}
-        value={speed}
-        aria-valuetext={speedLabel(speed)}
-        onChange={(e) => onSpeed?.(Number(e.target.value))}
-        // The arrow keys reach it as intents, like every other control: not twice.
-        onKeyDown={(e) => {
-          if (e.key.startsWith("Arrow")) e.preventDefault();
-        }}
-      />
-      <span className="r-setting-ends" aria-hidden="true">
-        <span>Slower</span>
-        <span>Faster</span>
-      </span>
-      <span className="r-muted r-setting-note">
-        How fast the game goes: its animation, and the steps that pass by themselves. A step that
-        waits for you still waits.
-      </span>
-    </div>
-  );
-}
-
 /** The player's settings, one under another. */
 export function SettingsView({
-  speed,
   focused,
-  onSpeed,
 }: {
-  speed: number;
   /** The setting the keyboard or gamepad cursor is on; null when hidden. */
   focused: number | null;
-  onSpeed?: (speed: number) => void;
 }) {
   return (
     <div className="r-system-form r-settings">
-      {SETTINGS.map((id, i) => (
-        <GameSpeed key={id} speed={speed} focused={focused === i} onSpeed={onSpeed} />
+      {SETTINGS.map((setting, i) => (
+        <Fragment key={setting.id}>{setting.row(focused === i)}</Fragment>
       ))}
     </div>
   );

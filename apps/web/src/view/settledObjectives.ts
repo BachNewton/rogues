@@ -9,8 +9,8 @@
  */
 import { create } from "zustand";
 import { anchor, SETTLED_MS, type Settled, settledMs, settledTimes } from "../game/motions.ts";
+import { scaled } from "../game/speed.ts";
 import { freeArea } from "../ui/freeArea.ts";
-import { scaled } from "../ui/settings.ts";
 
 /** Whether any card is on screen or about to be: the game-over screen comes after them. */
 export const useSettledObjectives = create<{ playing: boolean }>(() => ({ playing: false }));

@@ -105,19 +105,25 @@ export function playback(game: Game, from: number): Playback {
   const last = played.at(-1);
   const goesOn = last !== undefined && pending !== null && mayRest(last);
   const rests = goesOn && restsOnTurn(game.state, last);
-  // Before anything else that is asked (a choice, the next rogue's turn), a roll's result has its own moment, and passes.
-  if (goesOn && !rests && stepKind(last.events) === "result") last.hold = false;
+  // Before anything else that is asked (a choice, the next rogue's turn), it has its own moment, and passes.
+  if (goesOn && !rests) last.hold = false;
+  // So does a roll that brought the Alarm to a threshold: what that set off is
+  // what waits. An encounter's is the one step its card has, and waits too.
+  played.forEach((step, i) => {
+    const next = played[i + 1];
+    if (!next || stepKind(next.events) !== "threshold") return;
+    if (mayRest(step) && !has(step.events, "encounterDrawn")) step.hold = false;
+  });
   // The dice are thrown at a player's press, so the roll comes before everything else the command did.
   return {
-    steps: [...rolls, ...(rests || (goesOn && last.hold) ? played.slice(0, -1) : played)],
+    steps: [...rolls, ...(rests ? played.slice(0, -1) : played)],
     rest: rests ? last : null,
   };
 }
 
 /**
  * Whether the screens show a moment, or pass over it: a hand that was kept, a
- * room that only turned over, an Alarm threshold that set nothing off, the end
- * of a player phase in which nothing happened.
+ * room that only turned over, the end of a player phase in which nothing happened.
  */
 function isNews({ kind, events }: Moment): boolean {
   switch (kind) {
@@ -127,10 +133,10 @@ function isNews({ kind, events }: Moment): boolean {
       return events.at(-2)?.type !== "revealed";
     case "test":
     case "leaving":
+    case "threshold":
       return true;
     case "round":
       if (events.every((e) => e.type === "phase" && e.phase === "endOfPlayerPhase")) return false;
-      if (events.every((e) => e.type === "alarmThreshold")) return false;
       return !events.some((e) => e.type === "handReplaced" && e.count === 0);
   }
 }
@@ -193,17 +199,12 @@ function waits(events: readonly GameEvent[], chosen: boolean): boolean {
 
 /**
  * Whether a step rests beside what the game asks next, rather than waiting: a
- * roll's result, and what a room's On Reveal did. Not one with something in it
- * that always waits: a death, or a card the Alarm brought into play.
+ * roll's result, and what a room's On Reveal did. Not one with a death in it,
+ * which always waits.
  */
 function mayRest({ events }: PlayedStep): boolean {
   const kind = stepKind(events);
-  if (kind !== "result" && kind !== "reveal") return false;
-  const alarm = events.findIndex((e) => e.type === "alarmThreshold");
-  const brought =
-    alarm >= 0 &&
-    events.slice(alarm).some((e) => e.type === "cardMoved" && e.to.kind === "enemies");
-  return !brought && !has(events, "died");
+  return (kind === "result" || kind === "reveal") && !has(events, "died");
 }
 
 /**
@@ -215,7 +216,8 @@ function leaderOf(state: GameState, events: readonly GameEvent[]): RogueId | nul
   const kind = stepKind(events);
   const about = events.findLast(
     (e) =>
-      (kind === "encounter" && e.type === "encounterResolved") ||
+      // A threshold that an encounter reached ends with that encounter.
+      ((kind === "encounter" || kind === "threshold") && e.type === "encounterResolved") ||
       (kind === "handReplaced" && e.type === "handReplaced") ||
       (kind === "death" && e.type === "died"),
   );
@@ -269,6 +271,8 @@ export function stepKind(events: readonly GameEvent[]): StepKind {
   if (events.at(-1)?.type === "rolled") return "roll";
   // A death told by itself, after what caused it.
   if (events[0]?.type === "died") return "death";
+  // What a threshold set off, with what was left of whatever raised the Alarm to it.
+  if (events[0]?.type === "alarmThreshold") return "threshold";
   if (has(events, "handReplaced")) return "handReplaced";
   // First of what can happen in a move: a reveal can bring enemies in.
   if (has(events, "revealed")) return "reveal";
@@ -276,8 +280,6 @@ export function stepKind(events: readonly GameEvent[]): StepKind {
   if (has(events, "encounterResolved")) return "encounter";
   if (has(events, "enemyAttacked")) return "enemyAttacked";
   if (has(events, "enemyMoved")) return "enemyMoved";
-  // What a threshold set off comes after the Alarm's own rise.
-  if (events[0]?.type === "alarmThreshold") return "threshold";
   if (has(events, "alarm")) return "alarm";
   if (has(events, "roundStarted")) return "refresh";
   if (events.some((e) => e.type === "phase" && e.phase === "endOfPlayerPhase")) return "phaseEnd";
@@ -333,6 +335,10 @@ export function stepTime(state: GameState, events: readonly GameEvent[]): number
 export function stepCell(state: GameState, events: readonly GameEvent[]): CellId | null {
   const revealed = events.find((e) => e.type === "revealed");
   if (revealed?.type === "revealed") return revealed.cell;
+  if (stepKind(events) === "threshold") {
+    const brought = events.find((e) => e.type === "cardMoved" && e.to.kind === "enemies");
+    return brought?.type === "cardMoved" && brought.to.kind === "enemies" ? brought.to.cell : null;
+  }
   const where = (rogue: string) => state.rogues.find((r) => r.id === rogue)?.location ?? null;
   for (const e of events.toReversed()) {
     if (e.type === "enemyMoved") return e.to;

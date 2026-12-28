@@ -6,7 +6,7 @@ import { roundProgress } from "./round.ts";
 import { endTurn, newGame, optionIds, pending, rogue } from "./testing.ts";
 import type { GameEvent } from "./types.ts";
 import { HIDDEN_CARD, viewFor } from "./view.ts";
-import { promptNote, stepNote } from "./why.ts";
+import { stepNote } from "./why.ts";
 
 /** What a rogue's hand holds, by def id. */
 function handOf(game: Game, id: string): string[] {
@@ -35,7 +35,6 @@ describe("the opening hands", () => {
       "waiting",
       "waiting",
     ]);
-    expect(promptNote(game.state)).toMatch(/^Replacements are drawn before/);
   });
 
   it("replace the cards named: their replacements are drawn first, then they are shuffled into the deck", () => {

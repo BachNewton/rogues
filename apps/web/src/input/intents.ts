@@ -26,22 +26,22 @@ import {
 } from "../ui/menuModel.ts";
 import { runRogueAction } from "../ui/rogueActions.ts";
 import { leaveGame } from "../ui/rooms.ts";
-import { useSettings } from "../ui/settings.ts";
-import { type Cursor, TITLE_ITEMS, useUi } from "../ui/store.ts";
+import { SETTINGS } from "../ui/settings.ts";
+import { type Cursor, titleItems, useUi } from "../ui/store.ts";
 import {
   openReport,
   openSystemMenu,
   REPORT_INDEX,
   runSystemItem,
-  SETTINGS,
   systemItems,
 } from "../ui/systemMenu.ts";
-import { runTitleItem } from "../ui/title.ts";
+import { runTitleItem, stepTitle } from "../ui/title.ts";
 import { answerOption, press, pressEndTurn, pressHold } from "../view/cardActions.ts";
 import { areaCentre, cellCenter, cellInDirection } from "../view/geometry.ts";
 import { unclaimed } from "../view/OnlineMenu.tsx";
 import { rogueMenuActions, rogueMenuData } from "../view/RogueMenu.tsx";
 import { viewerOf } from "../view/scene.ts";
+import { useSettledObjectives } from "../view/settledObjectives.ts";
 
 export type Direction = "up" | "down" | "left" | "right";
 
@@ -73,6 +73,19 @@ export type Intent =
   /** Opens the game menu, or closes it if it's open, whatever else is on screen. */
   | { type: "systemMenu" };
 
+/** Settings, in the game menu or on the title screen: up and down step through them, left and right change the one highlighted. */
+function dispatchSettings(intent: Intent): void {
+  if (intent.type !== "move") return;
+  const ui = useUi.getState();
+  if (intent.dir === "up" || intent.dir === "down") {
+    const step = intent.dir === "up" ? -1 : 1;
+    ui.setSystemIndex((ui.systemIndex + step + SETTINGS.length) % SETTINGS.length);
+  } else {
+    SETTINGS[ui.systemIndex]?.step(intent.dir === "left" ? -1 : 1);
+  }
+  useUi.setState({ cursorVisible: true });
+}
+
 /**
  * The game menu sits over everything: while it's open, no intent reaches the game.
  * Back closes it from any screen: its screens are decisions, not a stack to step
@@ -84,16 +97,8 @@ function dispatchSystem(intent: Intent): void {
     ui.setSystem(null);
     return;
   }
-  // Settings: up and down step through the settings, left and right change the one highlighted.
   if (ui.system === "settings") {
-    if (intent.type !== "move") return;
-    if (intent.dir === "up" || intent.dir === "down") {
-      const step = intent.dir === "up" ? -1 : 1;
-      ui.setSystemIndex((ui.systemIndex + step + SETTINGS.length) % SETTINGS.length);
-    } else if (SETTINGS[ui.systemIndex] === "gameSpeed") {
-      useSettings.getState().stepGameSpeed(intent.dir === "left" ? -1 : 1);
-    }
-    useUi.setState({ cursorVisible: true });
+    dispatchSettings(intent);
     return;
   }
   // The seats of a game nobody has taken one in yet: confirm takes them all. A held key was meant for Start.
@@ -124,7 +129,7 @@ function dispatchSystem(intent: Intent): void {
   }
 }
 
-/** The title screen: no game is on screen, so no intent reaches one. Back and Esc close whatever is open over the choices: the question whether to delete a campaign, the profile, or the list. */
+/** The title screen: no game is on screen, so no intent reaches one. Back and Esc close whatever is open over the choices: the question whether to delete a campaign, the profile, or what is open beside them. While the settings are, the keys are theirs. */
 function dispatchTitle(intent: Intent): void {
   const ui = useUi.getState();
   if (intent.type === "back" || intent.type === "systemMenu") {
@@ -134,14 +139,16 @@ function dispatchTitle(intent: Intent): void {
     return;
   }
   if (ui.deleting || ui.profile) return;
-  const items = TITLE_ITEMS;
-  if (intent.type === "move" && (intent.dir === "up" || intent.dir === "down")) {
-    const step = intent.dir === "up" ? -1 : 1;
-    ui.setTitleIndex((ui.titleIndex + step + items.length) % items.length);
+  if (ui.title === "settings") {
+    dispatchSettings(intent);
+    return;
+  }
+  if (intent.type === "move") {
+    stepTitle(intent.dir);
     return;
   }
   if (intent.type === "confirm" && !intent.held) {
-    const item = items[ui.titleIndex];
+    const item = titleItems()[ui.titleIndex];
     if (item) runTitleItem(item);
   }
 }
@@ -256,7 +263,9 @@ export function dispatch(intent: Intent): void {
   };
   if (state.result) {
     if (intent.type === "back") closeLeft();
-    else if (intent.type === "confirm") finishScenario();
+    // Back to the lobby is the game-over dialog's, which comes after the settled objectives' cards.
+    else if (intent.type === "confirm" && !useSettledObjectives.getState().playing)
+      finishScenario();
     return;
   }
 

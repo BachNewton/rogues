@@ -4,6 +4,7 @@ import type {
   EnemyState,
   GameEvent,
   GameState,
+  RogueId,
   RogueState,
   ThreatStep,
   Uid,
@@ -216,7 +217,7 @@ export function stillToMove(state: GameState, enemy: EnemyState): boolean {
   );
 }
 
-/** The rogues an enemy still has to attack this round, if it is at `cell` when enemies attack. */
+/** The rogues an enemy still has to attack this round, if it is at `cell` when enemies attack and they all live to see it. */
 export function stillToAttack(state: GameState, enemy: EnemyState, cell: CellId): RogueState[] {
   const step = threatStepNow(state);
   if (step === "alarm" || step === "encounters") return [];
@@ -227,6 +228,42 @@ export function stillToAttack(state: GameState, enemy: EnemyState, cell: CellId)
         )
       : [];
   return visibleRogues(state).filter((r) => r.location === cell && !attacked.includes(r.id));
+}
+
+/** The damage of the attack being resolved, on its rogue, who may still answer it; null when none is. */
+function blowUnderWay(state: GameState): { rogue: RogueId; damage: number } | null {
+  if (threatStepNow(state) !== "attack") return null;
+  const events = thisStep(state);
+  const at = events.findLastIndex((e) => e.type === "enemyAttacked");
+  const attack = events[at];
+  if (attack?.type !== "enemyAttacked") return null;
+  const settled = events
+    .slice(at)
+    .some((e) => (e.type === "damage" || e.type === "damagePrevented") && e.rogue === attack.rogue);
+  const enemy = state.enemies.find((e) => e.uid === attack.enemy);
+  return settled || !enemy ? null : { rogue: attack.rogue, damage: enemyDef(enemy).damage };
+}
+
+/**
+ * The attacks still to come this round if nothing changes before them, in the
+ * order `enemiesMoveAndAttack` makes them, each enemy attacking where its move
+ * leaves it. Every one is taken to land, so a rogue the ones before have killed
+ * is attacked no more. What an Alarm threshold does is left out: nobody is told
+ * that before the Alarm reaches it.
+ */
+export function attacksToCome(state: GameState): { enemy: Uid; rogue: RogueId }[] {
+  const health = new Map(state.rogues.map((r) => [r.id, r.health]));
+  const hurt = (rogue: RogueId, damage: number) =>
+    health.set(rogue, (health.get(rogue) ?? 0) - damage);
+  const blow = blowUnderWay(state);
+  if (blow) hurt(blow.rogue, blow.damage);
+  return state.enemies.flatMap((enemy) => {
+    const plan = stillToMove(state, enemy) ? planMove(state, enemy) : null;
+    const cell = plan && plan.kind !== "stays" ? plan.to : enemy.location;
+    const alive = stillToAttack(state, enemy, cell).filter((r) => (health.get(r.id) ?? 0) > 0);
+    for (const { id } of alive) hurt(id, enemyDef(enemy).damage);
+    return alive.map(({ id }) => ({ enemy: enemy.uid, rogue: id }));
+  });
 }
 
 /** Moves an enemy as the threat phase does. */

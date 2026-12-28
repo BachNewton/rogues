@@ -613,7 +613,6 @@ function Buttons({
         <Button
           key={b.key}
           kind={b.primary ? "primary" : "plain"}
-          name={b.kind}
           hint={b.hint}
           focused={b.focused}
           onPointerEnter={() => b.index >= 0 && onHover?.(b)}

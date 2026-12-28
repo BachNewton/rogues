@@ -25,7 +25,20 @@ const buttons = (html: string) =>
     lit: attributes.includes('data-kind="primary"'),
   }));
 
+describe("the plate", () => {
+  it("marks the action and the gear held for what is being built up to", () => {
+    const { html } = plate("Now", "test-held");
+    expect(html).toContain("5 gear, 1 held, 4 of 4 actions left, 1 held");
+    expect(html).toContain('<span class="r-held">−1</span>');
+  });
+});
+
 describe("the plate's foot", () => {
+  it("has each button's key on it", () => {
+    const keys = [...plate("Now", "turn-hold").html.matchAll(/<span class="r-key">(.*?)</g)];
+    expect(keys.map(([, key]) => key)).toEqual(["H", "Space"]);
+  });
+
   it("has Hold beside End turn until the turn is taken", () => {
     expect(buttons(plate("Now", "turn-hold").html)).toEqual([
       { says: "Hold", off: false, lit: false },
