@@ -788,8 +788,9 @@ from Cell Block A, which has 4.", "A success deals 1 damage to Imperial Guard,
 which has 2 health left.", and that a failure lets an enemy that strikes back
 do so); damage about to land ("It would leave Spider with 7 of 8 health."); an enemy
 just drawn ("It appears in Cell Block A, with Spider and Lydia."); and a turn
-with an enemy in the acting rogue's room ("Imperial Guard is here, and attacks
-in the threat phase unless Spider is hidden or gone by then."), while there is
+with an enemy in the acting rogue's room ("Imperial Guard is here. It attacks if
+Spider leaves, and in the threat phase unless Spider is hidden or gone by
+then."), while there is
 still something the rogue can do. Where it has none, the line is left out. An enemy's card that
 has no text of its own says what an enemy does (`enemyNote`).
 
@@ -1050,12 +1051,12 @@ or which phase it is.
 
 | What happens | Waits? | Who leads |
 |---|---|---|
-| An enemy moves or attacks, whatever it does | No | |
+| An enemy moves or attacks, in the threat phase or as a rogue leaves its room, whatever it does | No | |
 | A card already read takes effect again (Grasping Shadows), Refresh | No | |
 | The Alarm rises, to a threshold or not | No | |
 | A roll lands | No | |
 | A rogue draws an encounter | Yes | Whoever drew it |
-| The Alarm reaches a threshold that does something (Varick at 10) | Yes | The rogue who draws the round's first encounter |
+| The Alarm reaches a threshold that does something (Varick at 10) | Yes | The rogue who draws the round's first encounter, or whose leaving the room raised it |
 | A rogue dies | Yes | That rogue |
 | A roll comes to something, or a room's On Reveal does | It rests, if a player is asked something next; otherwise yes | Whoever rolled, or walked in |
 
@@ -1078,6 +1079,10 @@ it did, or why it did nothing:
   from an enemy", "Spider has 7 of 8 health left."), one step for each attack,
   seen on the map (see [Where it happens](#the-rules-own-steps) below), or none
   does ("No enemy attacks", "No enemy is in a room with a rogue.");
+- an enemy attacks a rogue who moves out of its room, on that rogue's turn: one
+  step for each attack, with the rogue still in the room they are leaving, and
+  then the move. It passes like any attack, since the player chose to leave. If
+  it kills them, that is told next and waits for them, and there is no move;
 - the Alarm rises ("The Alarm rises to 7", "Next escalation at 10"). What a
   threshold does is said nowhere until the Alarm reaches it, and the rise that
   reaches one leaves it to the step that follows;

@@ -124,6 +124,7 @@ function isNews({ kind, events }: Moment): boolean {
       // logged between `revealed` and `revealResolved`, which ends the moment.
       return events.at(-2)?.type !== "revealed";
     case "test":
+    case "leaving":
       return true;
     case "round":
       if (events.every((e) => e.type === "phase" && e.phase === "endOfPlayerPhase")) return false;

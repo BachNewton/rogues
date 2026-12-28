@@ -3,6 +3,7 @@ import type { GameSetup } from "./engine/setup.ts";
 import { distancesFrom, getLocation } from "./engine/state.ts";
 import { allZones, cardsIn, deckOf, ENCOUNTER_DECK, SET_ASIDE, zoneOf } from "./engine/zones.ts";
 import { Game } from "./game.ts";
+import { provokedBy } from "./provoked.ts";
 import { nextRandom } from "./random.ts";
 import type { GameState, Option, Prompt, RogueId, Uid, Zone } from "./types.ts";
 
@@ -285,7 +286,8 @@ export function randomSource(seed: number): () => number {
 /**
  * A simple bot: plays every reaction and boost, rolls once it has none left, says
  * yes to every question, attacks enemies in its way, picks the locks between it
- * and the exit, and moves toward it. It never holds a turn.
+ * and the exit, and moves toward it, unless leaving would kill it. It never
+ * holds a turn.
  */
 export function exitBotChoice(game: Game, prompt: Prompt): Option {
   const options = prompt.options;
@@ -304,7 +306,7 @@ export function exitBotChoice(game: Game, prompt: Prompt): Option {
   const here = rogue?.location ?? "";
   const closer = (o: Option) => dist(o.cell) < dist(here);
   return (
-    first((o) => o.kind === "move" && closer(o)) ??
+    first((o) => o.kind === "move" && closer(o) && !provokedBy(state, o)?.kills) ??
     first((o) => o.kind === "pickLock" && o.cell === here) ??
     first((o) => o.kind === "pickLock" && closer(o)) ??
     first((o) => o.kind === "attack") ??

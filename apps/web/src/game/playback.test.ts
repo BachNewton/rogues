@@ -588,3 +588,59 @@ describe("who the game waits for", () => {
     }
   });
 });
+
+describe("an attack on a rogue leaving a room", () => {
+  /** Spider moves out of an open Cell Block A with these enemies in it. */
+  function leaves(enemies: string[], change: (game: Game) => void = () => {}): Game {
+    const game = newGame();
+    game.record = true;
+    game.debug({ op: "setLocks", cell: "B1", locks: 0 });
+    for (const defId of enemies) game.debug({ op: "spawnEnemy", defId, cell: "B1" });
+    change(game);
+    game.choose("spider", "move:B2");
+    return game;
+  }
+
+  it("passes on its timer, like one in the threat phase: the player chose to leave", () => {
+    const game = leaves(["imperial-guard", "imperial-official"]);
+    expect(paced(shown(game))).toEqual([
+      ["enemyAttacked", null],
+      ["enemyAttacked", null],
+    ]);
+    expect(shown(game).every((s) => s.ms > 0)).toBe(true);
+  });
+
+  it("shows nothing for a hidden rogue", () => {
+    const game = leaves(["imperial-guard"], (g) => {
+      const [spider] = g.state.rogues;
+      if (spider) spider.hidden = true;
+    });
+    expect(shown(game)).toEqual([]);
+  });
+
+  it("waits for the rogue it killed, once it has passed", () => {
+    const game = leaves(["imperial-guard"], (g) =>
+      g.debug({ op: "setHealth", rogue: "spider", value: 1 }),
+    );
+    expect(paced(shown(game))).toEqual([
+      ["enemyAttacked", null],
+      ["death", "spider"],
+    ]);
+  });
+
+  it("waits for whoever is leaving on what the Alarm it raised set off", () => {
+    const at = (value: number) =>
+      leaves(["imperial-official"], (g) => g.debug({ op: "setAlarm", value }));
+    expect(paced(shown(at(9)))).toEqual([
+      ["enemyAttacked", null],
+      ["threshold", "spider"],
+    ]);
+    const over = at(19);
+    expect(over.over).toBe(true);
+    expect(paced(shown(over))).toEqual([
+      ["enemyAttacked", null],
+      ["threshold", "spider"],
+      ["death", "lydia"],
+    ]);
+  });
+});

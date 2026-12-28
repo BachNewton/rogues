@@ -1038,13 +1038,13 @@ describe("They Went That Way", () => {
       expect(rogue(game, "falo").hidden).toBe(false);
     });
 
-    it("frees the rogue from Varick's pin, and ends when they move", () => {
+    it("frees the rogue from Varick's pin, and lasts when they move", () => {
       const { game, varick } = withVarick();
       expect(optionIds(game, "falo")).not.toContain("move:B2");
       outwit(game, "falo", varick);
       expect(optionIds(game, "falo")).toContain("move:B2");
       game.choose("falo", "move:B2");
-      expect(rogue(game, "falo").hidden).toBe(false);
+      expect(rogue(game, "falo")).toMatchObject({ location: "B2", hidden: true });
     });
 
     it("ends when they attack, whichever enemy they attack", () => {
@@ -1427,7 +1427,7 @@ describe("Empty Hall", () => {
 
   it("says a rogue there can only be gone by the threat phase", () => {
     expect(promptNote(inHall().state)).toBe(
-      "Imperial Guard is here, and attacks in the threat phase unless Spider is gone by then.",
+      "Imperial Guard is here. It attacks if Spider leaves, and in the threat phase unless Spider is gone by then.",
     );
   });
 });
@@ -1525,7 +1525,7 @@ describe("Lure", () => {
     ]);
     // Nobody is told to be gone by the threat phase who can't leave.
     expect(promptNote(game.state)).toBe(
-      "Imperial Guard is here, and attacks in the threat phase unless Spider is hidden by then.",
+      "Imperial Guard is here. It attacks in the threat phase unless Spider is hidden by then.",
     );
     rollsNext(game, 6, 6);
     game.choose("spider", "sneak");
@@ -3414,14 +3414,16 @@ describe("Grav: a room closed while hidden", () => {
     expect(rogue(game, "spider").health).toBe(8);
   });
 
-  it("is open again once Grav isn't hidden", () => {
+  it("goes with Grav, who stays hidden: the room left is open again, and the one entered is closed", () => {
     const game = warded();
     const guard = enemyAt(game, "imperial-guard", "B2");
     game.choose("grav", "move:B2");
     passWindows(game);
-    expect(rogue(game, "grav").hidden).toBe(false);
-    expect(roomNotes(game.state, "B2")).toEqual([]);
-    expect(enemyForecast(game.state, guard).why).toBe("attacks");
+    expect(rogue(game, "grav").hidden).toBe(true);
+    expect(roomNotes(game.state, "B1")).toEqual([]);
+    expect(roomNotes(game.state, "B2")).toHaveLength(1);
+    // It sees Spider next door, and can't get out to them.
+    expect(enemyForecast(game.state, guard).why).toBe("kept");
   });
 
   it("lets a unique enemy in and out", () => {

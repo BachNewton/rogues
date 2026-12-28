@@ -185,12 +185,11 @@ function turnNote(state: GameState, rogue: RogueState): string | null {
     const keeper = keptBy(state, { rogue });
     if (keeper?.by === "enemy") return keptText(state, rogue, keeper);
     const [only] = here;
-    if (only && here.length === 1) {
-      return `${enemyDef(only).name} is here, and attacks in the threat phase${unless(state, rogue, `${name} is`)}.`;
-    }
-    if (here.length > 1) {
-      return `${here.length} enemies are here, and attack in the threat phase${unless(state, rogue, `${name} is`)}.`;
-    }
+    // Leaving draws their attacks too, unless something keeps the rogue here.
+    const canLeave = !keeper && getLocation(state, rogue.location).locks === 0;
+    const when = `${canLeave ? `if ${name} leaves, and ` : ""}in the threat phase${unless(state, rogue, `${name} is`)}`;
+    if (only && here.length === 1) return `${enemyDef(only).name} is here. It attacks ${when}.`;
+    if (here.length > 1) return `${here.length} enemies are here. They attack ${when}.`;
   }
   return owed;
 }

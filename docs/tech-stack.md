@@ -314,10 +314,13 @@ front.
   state at its end. Its `ROUND` table says how each part of the round divides:
   each rogue's opening hand, Refresh, the end of the player phase, each enemy's
   move and each attack (or one for a step in which nothing moves or attacks),
-  the Alarm, each encounter. A turn has no moments but the tests and reveals in
-  it, which are moments wherever they happen: a reveal from the move into the
-  room to `revealResolved`, and a test from its start to all it did, unless it
-  is told as part of something larger, such as the encounter that asked for it.
+  the Alarm, each encounter. A turn has no moments but the tests, the reveals and
+  the attacks on a rogue leaving a room in it, which are moments wherever they
+  happen: a reveal from the move into the room to `revealResolved`, a test from
+  its start to all it did, unless it is told as part of something larger, such
+  as the encounter that asked for it, and each attack (`leaving` on its
+  `enemyAttacked`) up to the next one or the move, with an Alarm threshold it
+  reached told apart.
   What a Spell does as it is rolled is shown as a step of its own ahead of the
   dice (`ahead`, in `game/steps.ts`): the game store plays it, then the roll.
   A moment ends only where the rules have finished something, so its state is
@@ -412,6 +415,15 @@ front.
   plan (so `enemyForecast` says why an enemy stays). A card keeps pieces in a room with `holdRoom`, which lasts until the round
   ends. In words, for the client: `rogueNotes(state, rogue)` (with a free move
   waiting), `roomNotes(state, cell)` and `cantMoveTo(state, cell)` (`why.ts`).
+- **Moving, and what leaving provokes.** Every move a rogue makes is `moveRogue`
+  (`engine/moving.ts`): the opportunity attacks of the room they leave, then the
+  move and what arriving sets off. A card whose move draws none passes
+  `unopposed`. `provokedBy(state, option)` (`provoked.ts`) says what an option of
+  the pending prompt would bring on: the enemies that attack, in order, the
+  damage, how far the Alarm rises, whether it would kill the rogue, and all of
+  it in words; null for an option that provokes nothing. It reads the enemies
+  from the same place as `moveRogue`, and doesn't say what an Alarm threshold
+  would do, which players don't know.
 - **Unseen** is one definition, `isUnseen(state, rogue)` (`engine/state.ts`). A
   card with `onlyUnseen` can't be played or used otherwise, and its state says
   why. `cardKeywords(def)` (`keywords.ts`) spells out a player card's keywords.

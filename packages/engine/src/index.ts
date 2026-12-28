@@ -61,6 +61,7 @@ export {
   testStatus,
   turnState,
 } from "./preview.ts";
+export { type Provoked, provokedBy } from "./provoked.ts";
 export { nextInt, nextRandom, type RandomState, rollD6 } from "./random.ts";
 export {
   type Divergence,

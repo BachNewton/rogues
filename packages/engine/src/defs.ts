@@ -177,8 +177,8 @@ export interface EnemyDef {
   canMove?(state: GameState): boolean;
   /** Beside `canMove`: why it can't move now, in a sentence. */
   whyStill?(state: GameState): string;
-  /** Extra effect each time it attacks a rogue. */
-  onAttack?(state: GameState, enemy: EnemyState): Gen;
+  /** How far each attack it makes on a rogue raises the Alarm. */
+  attackRaisesAlarm?: number;
   text: string;
 }
 

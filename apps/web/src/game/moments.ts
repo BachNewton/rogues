@@ -13,7 +13,7 @@
  *
  * To make moments finer or coarser, change `ROUND`, which says how each part
  * of the round divides, or `endsHere`, for what is a moment wherever it
- * happens: a test and a reveal.
+ * happens: a test, a reveal and an attack on a rogue who leaves.
  */
 import type { Game, GameEvent, GameState, ThreatStep } from "@rogues/engine";
 
@@ -21,9 +21,11 @@ export interface Moment {
   /**
    * "test" is a test and what came of it, where that isn't told as part of
    * something larger. "reveal" is a room turned over, from the move into it.
-   * "round" is what the round itself does, as `ROUND` divides it.
+   * "leaving" is one enemy's attack on a rogue moving out of its room.
+   * "round" is what the round itself does, as `ROUND` divides it, and what an
+   * Alarm threshold reached by such an attack set off.
    */
-  kind: "round" | "reveal" | "test";
+  kind: "round" | "reveal" | "test" | "leaving";
   /** The game as it stood when it ended, with nobody asked. */
   state: GameState;
   /** What was logged in it, which may have begun before the command. */
@@ -105,6 +107,9 @@ function stops(game: Game): Map<number, Stop> {
 const has = (events: readonly GameEvent[], type: EventType | undefined) =>
   events.some((e) => e.type === type);
 
+/** Whether an event is an enemy's attack on a rogue moving out of its room. */
+const onLeaving = (e: GameEvent) => e.type === "enemyAttacked" && e.leaving === true;
+
 /** Whether the event at `at` is a move into a room that then turned over. */
 function movesToReveal(log: readonly GameEvent[], at: number): boolean {
   if (log[at]?.type !== "moved") return false;
@@ -124,6 +129,12 @@ function endsHere(
   const next = log[at];
   if (!next || stop === "free" || next.type === "turnStarted" || partBegun(next)) return true;
   if (last === "revealResolved" || movesToReveal(log, at)) return true;
+  // Each attack on the way out is over before the next one, and before the move
+  // itself. An Alarm threshold it reached is told apart from it.
+  if (events.some(onLeaving) && next.type === "alarmThreshold") return true;
+  if (events.some(onLeaving) || (!division && events[0]?.type === "alarmThreshold")) {
+    if (onLeaving(next) || next.type === "moved") return true;
+  }
   // A test's outcome is known before anything else is asked, and before another test.
   if (has(events, "testResolved") && (stop || next.type === "testStarted")) return true;
   if (division?.upTo) return last === division.upTo;
@@ -149,10 +160,16 @@ function finished(
   return !!next && (next.type === division.each || next.type === division.apart);
 }
 
-/** What `events` are a moment of, and which of them are in it; null for none. */
-function momentIn(events: GameEvent[], whole: boolean): Omit<Moment, "state"> | null {
+/** What `events` are a moment of, and which of them are in it; null for none. `waiting`: the rules have stopped in the middle of them, to ask something. */
+function momentIn(
+  events: GameEvent[],
+  whole: boolean,
+  waiting: boolean,
+): Omit<Moment, "state"> | null {
   if (events.at(-1)?.type === "revealResolved") return { kind: "reveal", events };
-  if (whole) return { kind: "round", events };
+  const attack = events.findIndex(onLeaving);
+  if (attack >= 0) return waiting ? null : { kind: "leaving", events: events.slice(attack) };
+  if (whole || events[0]?.type === "alarmThreshold") return { kind: "round", events };
   const resolved = events.findLast((e) => e.type === "testResolved");
   if (resolved?.type !== "testResolved") return null;
   const { id } = resolved.test;
@@ -184,7 +201,11 @@ export function moments(game: Game): Moment[] {
     const events = log.slice(start, at);
     const stop = asked.get(at);
     if (!endsHere(log, at, events, division, stop)) continue;
-    const moment = momentIn(events, finished(events, log[at], division, stop));
+    const moment = momentIn(
+      events,
+      finished(events, log[at], division, stop),
+      at === log.length && stop === "midway",
+    );
     const update = game.updates[at - 1 - before];
     if (moment && update) found.push({ ...moment, state: update.state });
     start = at;
