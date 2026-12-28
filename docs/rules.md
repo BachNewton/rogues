@@ -80,7 +80,7 @@ settled one way or the other. In Jailbreak:
 - Objectives count even when no rogue escapes: if every rogue dies, Value of Life
   and Value of Justice still give their XP, and so does what the Barracks gave.
 - Barlo is lost with the rogue he is with: when that rogue dies, nobody else can
-  take him along. ([Issue #18](https://github.com/BachNewton/rogues/issues/18))
+  take him along.
 
 ## Round structure
 
