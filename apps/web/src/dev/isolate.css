@@ -26,6 +26,10 @@
   justify-content: center;
   overflow: hidden;
 }
+/* The width the game gives an objective's card alone on the map. */
+.r-isolate-frame[data-component="SettledCard"] {
+  --w: 200px;
+}
 /* Room for a card's details card, above a card in the band. */
 .r-isolate-frame[data-details="above"] {
   padding-top: 380px;

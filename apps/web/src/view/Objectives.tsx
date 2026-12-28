@@ -7,6 +7,7 @@
  * word and number about it, is the engine's (`missionScore`).
  */
 import { type GameState, missionScore, type ObjectiveStatus, type Standing } from "@rogues/engine";
+import { anchor } from "../game/motions.ts";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
 import { Button, Panel } from "./kit.tsx";
@@ -92,6 +93,7 @@ function ObjectiveMark({
       className="r-objective-mark"
       data-standing={standing}
       data-details={details ? detailsKey.objective(objective.id) : undefined}
+      data-motion={details ? anchor.objective(objective.id) : undefined}
       role="img"
       aria-label={STANDING_NAMES[standing]}
     >

@@ -5,10 +5,12 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
-import { anchor } from "../game/motions.ts";
+import { anchor, settledMs, settledTimes } from "../game/motions.ts";
 import { showCommand, showGame, useGame } from "../game/store.ts";
+import { cameraNow } from "../ui/camera.ts";
 import { scaled } from "../ui/settings.ts";
 import { useUi } from "../ui/store.ts";
+import { GameOver } from "./Connected.tsx";
 import { Hud } from "./Hud.tsx";
 import { MapView } from "./MapView.tsx";
 import { MotionLayer } from "./Motion.tsx";
@@ -78,6 +80,7 @@ function onScreen(component: string, name: string, drop = 0) {
     root?.render([
       createElement(MapView, { key: "map" }),
       createElement(Hud, { key: "hud" }),
+      createElement(GameOver, { key: "over" }),
       createElement(MotionLayer, { key: "motion" }),
     ]),
   );
@@ -193,6 +196,129 @@ describe("one enemy of several sharing a token", () => {
     expect(guards().toSorted()).toEqual(["2", "3"]);
     await wait(10_000);
     expect(guards()).toEqual(["4", "2"]);
+  });
+});
+
+describe("an objective settled", () => {
+  const cards = () => [...document.querySelectorAll(".r-settled-held")];
+  const mark = (id: string) => {
+    const el = document.querySelector<HTMLElement>(`[data-motion="objective:${id}"]`);
+    if (!el) throw new Error(`No mark for ${id}`);
+    return el;
+  };
+  /** How long until the cards of the change on screen start, as played. */
+  const until = () =>
+    scaled(Math.max(...(useGame.getState().transition?.plan.settled ?? []).map((s) => s.at)));
+  const move = (rogue: string): Command => ({ type: "choose", player: rogue, option: "move:A4" });
+
+  /** Spider kills a human enemy: the dice are a step of their own, then the screen shows what they did. */
+  async function killsHuman() {
+    const screen = onScreen("Now", "result-objective-lost", 1);
+    screen.does({ type: "choose", player: "spider", option: "roll" });
+    for (let i = 0; i < 500 && !useGame.getState().transition?.plan.settled; i++) await wait(10);
+    return screen;
+  }
+
+  it("is seen as its card, and its mark changes as the card is dealt with", async () => {
+    await killsHuman();
+    await wait(until() - 20);
+    expect(cards()).toHaveLength(0);
+    expect(mark("value-of-life").style.visibility).toBe("hidden");
+    await wait(40);
+    expect(cards()).toHaveLength(1);
+    const { done, gone } = settledTimes("lost", 1);
+    await wait(scaled(done) - 60);
+    expect(mark("value-of-life").style.visibility).toBe("hidden");
+    await wait(80);
+    expect(mark("value-of-life").style.visibility).toBe("");
+    await wait(scaled(gone - done));
+    expect(document.querySelector(".r-settled")?.childElementCount).toBe(0);
+  });
+
+  it("starts at once when the player moves on, and isn't cut short by it", async () => {
+    const { does } = await killsHuman();
+    await wait(100);
+    expect(cards()).toHaveLength(0);
+    does({ type: "choose", player: "spider", option: "endTurn" });
+    expect(cards()).toHaveLength(1);
+    does({ type: "choose", player: "lydia", option: "draw" });
+    expect(cards()).toHaveLength(1);
+    await wait(scaled(settledTimes("lost", 1).gone) + 20);
+    expect(cards()).toHaveLength(0);
+  });
+
+  it("waits for one still on screen, its mark unchanged until its turn", async () => {
+    const { does } = await killsHuman();
+    await wait(until() + 20);
+    for (const change of [
+      { op: "placeRogue", rogue: "spider", cell: "B4" },
+      { op: "reveal", cell: "B4" },
+      { op: "setLocks", cell: "B4", locks: 0 },
+      { op: "setLocks", cell: "A4", locks: 0 },
+    ] as const)
+      does({ type: "debug", change });
+    does(move("spider"));
+    expect(cards()).toHaveLength(1);
+    await wait(scaled(settledTimes("lost", 1).gone));
+    expect(cards()).toHaveLength(1);
+    expect(cards()[0]?.textContent).toContain("Escape");
+    expect(mark("escape").style.visibility).toBe("hidden");
+    await wait(10_000);
+    expect(cards()).toHaveLength(0);
+    expect(mark("escape").style.visibility).toBe("");
+  });
+
+  it("goes at once when the game on screen is undone", async () => {
+    await killsHuman();
+    await wait(until() + 20);
+    act(() => useGame.setState({ transition: null }));
+    expect(document.querySelector(".r-settled")?.childElementCount).toBe(0);
+    expect(mark("value-of-life").style.visibility).toBe("");
+  });
+
+  it("with the game's end is seen before the game-over screen", async () => {
+    const { does } = onScreen("GameOver", "escaped", 1);
+    does(move("lydia"));
+    const settled = useGame.getState().transition?.plan.settled ?? [];
+    expect(settled.length).toBeGreaterThan(1);
+    const over = () => document.querySelector(".r-over");
+    expect(over()).toBeNull();
+    await wait(until() + 20);
+    expect(cards()).toHaveLength(settled.length);
+    await wait(scaled(settledMs(settled)) - 60);
+    expect(over()).toBeNull();
+    await wait(80);
+    expect(over()).not.toBeNull();
+    expect(cards()).toHaveLength(0);
+  });
+});
+
+describe("a piece dragged to where it goes", () => {
+  it("sets off from where it was let go, whole, not from the shade in its room", async () => {
+    const { does } = onScreen("GameOver", "escaped", 2);
+    const middle = (el: Element | null) => {
+      const box = el?.getBoundingClientRect() ?? new DOMRect();
+      return box.left + box.width / 2;
+    };
+    act(() =>
+      useUi.getState().setTaken({
+        source: { kind: "rogue", rogue: "spider" },
+        targets: [],
+        how: "drag",
+        over: null,
+      }),
+    );
+    const letGo = middle(document.querySelector(".r-ghost > :first-child"));
+    expect(letGo).not.toBe(middle(document.querySelector('.r-piece[data-taken="drag"]')));
+    does({ type: "choose", player: "spider", option: "move:A4" });
+    const copy = flying().find((el) => el.classList.contains("r-piece")) as HTMLElement;
+    const world = document.querySelector(".r-world")?.getBoundingClientRect().left ?? 0;
+    const zoom = cameraNow()?.zoom ?? 1;
+    const { left, width, opacity } = copy.style;
+    const at = world + (Number.parseFloat(left) + Number.parseFloat(width) / 2) * zoom;
+    expect(at).toBeCloseTo(letGo);
+    expect(opacity).toBe("1");
+    act(() => useUi.getState().setTaken(null));
   });
 });
 

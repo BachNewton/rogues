@@ -32,6 +32,9 @@ import { onSettleMotion, type Transition, useGame } from "../game/store.ts";
 import { cameraNow } from "../ui/camera.ts";
 import { scaled } from "../ui/settings.ts";
 import { CardFace, CardThumb } from "./Card.tsx";
+import { objectivesData } from "./Objectives.tsx";
+import { SettledCard } from "./SettledCard.tsx";
+import { clearSettled, hurrySettled, playSettled } from "./settledObjectives.ts";
 
 /** Where a thing is: on the screen, or in the map's world, which the camera moves. */
 interface Box {
@@ -103,13 +106,28 @@ function boxOf(el: HTMLElement): Box | null {
   return { x: r.left, y: r.top, w: r.width, h: r.height, world: false };
 }
 
+/** Where a piece being dragged is: at the pointer, where its token is drawn, and as large as it is in its room. */
+function draggedBox(piece: HTMLElement, home: Box): Box {
+  const token = document.querySelector<HTMLElement>('.r-ghost[data-kind="rogue"] > :first-child');
+  if (!token || !home.world) return home;
+  const at = token.getBoundingClientRect();
+  const from = piece.getBoundingClientRect();
+  const zoom = from.width / home.w || 1;
+  return {
+    ...home,
+    x: home.x + (at.left + at.right - from.left - from.right) / 2 / zoom,
+    y: home.y + (at.top + at.bottom - from.top - from.bottom) / 2 / zoom,
+  };
+}
+
 /** Every anchored thing on screen, by what it is, in the page's order but for a copy being dragged, which comes first. */
 function scan(): Seens {
   const found: Seens = new Map();
   for (const el of document.querySelectorAll<HTMLElement>("[data-motion]")) {
     const names = (el.dataset.motion ?? "").split(" ");
-    const box = boxOf(el);
-    if (!box) continue;
+    const home = boxOf(el);
+    if (!home) continue;
+    const box = el.dataset.taken === "drag" ? draggedBox(el, home) : home;
     const room = names[0]?.startsWith("piece:") ? roomOf(el) : undefined;
     const seen: Seen = { el, box, names, room };
     for (const name of names) {
@@ -180,6 +198,9 @@ function copyOf(el: HTMLElement): HTMLElement {
       node.removeAttribute(attr);
     }
   }
+  // A piece being dragged is itself at the pointer, not the shade it leaves in its room.
+  if (el.dataset.taken === "drag") copy.style.opacity = "1";
+  delete copy.dataset.taken;
   copy.setAttribute("aria-hidden", "true");
   copy.removeAttribute("tabindex");
   copy.style.fontSize = getComputedStyle(el).fontSize;
@@ -210,6 +231,7 @@ function cardCopy(el: HTMLElement): HTMLElement {
 /** The anchors whose old look a plan needs. */
 function looksNeeded(plan: Plan): Set<string> {
   const names = new Set(plan.holds.map((h) => h.anchor));
+  for (const { objective } of plan.settled ?? []) names.add(anchor.objective(objective));
   for (const beat of plan.beats) {
     for (const m of beat.motions) {
       if (m.kind === "card") names.add(`card:${m.card}`);
@@ -315,6 +337,7 @@ function settle(): void {
   running.copies.clear();
   for (const el of running.hidden.keys()) el.style.visibility = "";
   running.hidden.clear();
+  hurrySettled();
 }
 
 /** A box's centre, and the move from one box to another, in the space they share. */
@@ -1341,6 +1364,9 @@ function play(transition: Transition): void {
     });
   }
   slideTheRest(plan, p);
+  if (plan.settled) {
+    playSettled(plan.settled, (id) => firstOf(was.seen, anchor.objective(id))?.look ?? null);
+  }
   plan.beats.forEach((beat, i) => {
     for (const m of beat.motions) {
       const at = (starts[i] ?? 0) + (m.kind === "card" ? (m.after ?? 0) : 0);
@@ -1370,7 +1396,10 @@ useGame.subscribe((s, prev) => {
   settle();
   before = null;
   const t = s.transition;
-  if (!t || t.plan.beats.length === 0 || typeof document === "undefined") return;
+  // The screen cuts to a game undone or rebuilt: an objective settled in the last may be open in it.
+  if (!t) clearSettled();
+  if (!t || (t.plan.beats.length === 0 && !t.plan.settled) || typeof document === "undefined")
+    return;
   const seen = scan();
   for (const name of looksNeeded(t.plan)) {
     for (const at of seen.get(name) ?? []) {
@@ -1385,33 +1414,47 @@ onSettleMotion(settle);
  * Mounted once, after the map and the HUD: plays each transition once the
  * screen shows its new state. It draws, out of sight, the face of each card the
  * plan moves, since one that comes from a deck or lies in a pile is shown
- * nowhere to copy it from (`faceIn`).
+ * nowhere to copy it from (`faceIn`), and the card of each objective it settles.
  */
 export function MotionLayer() {
   const transition = useGame((s) => s.transition);
-  const cards = useGame((s) => s.state.cards);
+  const state = useGame((s) => s.state);
+  const { cards } = state;
   useLayoutEffect(() => {
     if (transition) play(transition);
   }, [transition]);
+  useLayoutEffect(() => clearSettled, []);
+  const settled = transition?.plan.settled ?? [];
+  const objectives = settled.length > 0 ? objectivesData(state).all : [];
   const moving = new Set(
     transition?.plan.beats.flatMap((b) =>
       b.motions.flatMap((m) => (m.kind === "card" ? [m.card] : [])),
     ),
   );
   return (
-    <div className="r-motion-faces" aria-hidden="true">
-      {[...moving].map((uid) => {
-        const defId = cards[uid]?.defId;
-        return (
-          defId && (
-            <span key={uid} data-face={uid}>
-              <CardFace defId={defId} size="mini" />
-              <CardFace defId={defId} size="full" />
-              <CardThumb defId={defId} />
+    <>
+      <div className="r-motion-faces" aria-hidden="true">
+        {[...moving].map((uid) => {
+          const defId = cards[uid]?.defId;
+          return (
+            defId && (
+              <span key={uid} data-face={uid}>
+                <CardFace defId={defId} size="mini" />
+                <CardFace defId={defId} size="full" />
+                <CardThumb defId={defId} />
+              </span>
+            )
+          );
+        })}
+        {objectives
+          .filter((o) => settled.some((s) => s.objective === o.id))
+          .map((o) => (
+            <span key={o.id} data-settled={o.id}>
+              <SettledCard objective={o} />
             </span>
-          )
-        );
-      })}
-    </div>
+          ))}
+      </div>
+      <div className="r-settled" aria-hidden="true" />
+    </>
   );
 }

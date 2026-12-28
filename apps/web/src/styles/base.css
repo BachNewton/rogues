@@ -24,6 +24,7 @@
 @import "./base/menu.css";
 @import "./base/details.css";
 @import "./base/motion.css";
+@import "./base/settled.css";
 @import "./base/sidepanel.css";
 @import "./base/game-over.css";
 @import "./base/system.css";

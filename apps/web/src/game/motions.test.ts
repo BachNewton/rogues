@@ -24,6 +24,9 @@ import {
   planBack,
   planMs,
   REST_MS,
+  SETTLED_MS,
+  settledMs,
+  settledTimes,
 } from "./motions.ts";
 
 function recorded(setup: TestSetup = {}): Game {
@@ -521,6 +524,52 @@ describe("the round's phases", () => {
     expect(kinds(p)).toEqual([["carry"], ["phase"]]);
     expect(leadMs(p)).toBe(0);
     expect(p.holds).toContainEqual({ anchor: anchor.phases, beat: 1, at: "start" });
+  });
+});
+
+describe("an objective settled", () => {
+  /** Spider kills an Imperial Official, a human enemy. */
+  function humanKilled(): Plan {
+    const game = recorded();
+    game.debug({ op: "spawnEnemy", defId: "imperial-official", cell: "B1" });
+    game.debug({ op: "forceDice", values: [6, 6] });
+    const attack = pending(game).options.find((o) => o.kind === "attack");
+    if (!attack) throw new Error("No attack");
+    game.choose("spider", attack.id);
+    return planned(game, () => game.choose("spider", "roll"));
+  }
+
+  it("shows its card once what settled it has been seen, and nothing waits for the card", () => {
+    const p = humanKilled();
+    const fall = p.beats.find((b) => b.motions.some((m) => m.kind === "leave"));
+    if (!fall) throw new Error("The enemy doesn't fall");
+    expect(p.settled).toEqual([
+      { objective: "value-of-life", standing: "lost", at: fall.at + fall.ms },
+    ]);
+    expect(planMs(p)).toBe(Math.max(...p.beats.map((b) => b.at + b.ms)));
+  });
+
+  it("is in no plan when nothing was settled", () => {
+    const game = recorded();
+    expect(planned(game, () => game.choose("spider", "draw")).settled).toBeUndefined();
+  });
+
+  it("leaves its card still long enough to read, and longer for each more beside it", () => {
+    for (const standing of ["done", "lost"] as const) {
+      const [one, four] = [settledTimes(standing, 1), settledTimes(standing, 4)];
+      expect(one.act - SETTLED_MS.out).toBe(SETTLED_MS.read);
+      expect(four.act - one.act).toBe(3 * SETTLED_MS.readMore);
+      expect([one.act, one.done, one.tossed, one.gone]).toEqual(
+        [one.act, one.done, one.tossed, one.gone].toSorted((a, b) => a - b),
+      );
+    }
+  });
+
+  it("is over once the last of the cards is gone", () => {
+    const [done, lost] = [{ standing: "done" }, { standing: "lost" }] as const;
+    expect(settledMs([done])).toBe(settledTimes("done", 1).gone);
+    expect(settledMs([done, lost, done])).toBe(settledTimes("done", 3).gone + 2 * SETTLED_MS.next);
+    expect(settledMs([])).toBe(0);
   });
 });
 
