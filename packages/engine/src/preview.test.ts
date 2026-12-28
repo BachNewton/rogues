@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resolvedTestTerms, rollVerdict, successChance, testStatus } from "./preview.ts";
-import { inHand, newGame, onlyAnswer, pending, roll } from "./testing.ts";
+import { endTurn, inHand, newGame, onlyAnswer, pending, roll } from "./testing.ts";
 
 describe("successChance", () => {
   it("counts double 1s as failure and double 6s as success", () => {
@@ -16,7 +16,10 @@ describe("successChance", () => {
 
 describe("rollVerdict", () => {
   const verdict = (a: number, b: number, margin: number) =>
-    rollVerdict({ dice: [a, b], margin, total: 8 + margin, success: margin >= 0 }, 8);
+    rollVerdict(
+      { dice: [a, b], margin, total: 8 + margin, success: margin >= 0, roundBonuses: [] },
+      8,
+    );
 
   it("says how far past the target a roll got, or how far short it stopped", () => {
     expect(verdict(2, 2, -2)).toBe("2 short of 8");
@@ -163,14 +166,54 @@ describe("resolvedTestTerms", () => {
     ];
     expect(resolved.result.total).toBe(10);
     expect(resolvedTestTerms(game.state, resolved.test, resolved.result)).toEqual(expected);
-    // A round bonus that comes later belongs to later tests, not to this one.
-    game.state.roundTestBonus = 2;
+    // A round's bonus that comes later belongs to later tests, not to this one.
+    game.debug({ op: "giveCard", rogue: "spider", defId: "masterstroke" });
+    game.debug({ op: "setGear", rogue: "spider", value: 9 });
+    game.choose("spider", `play:${inHand(game, "spider", "masterstroke")}`);
+    expect(game.state.roundTestBonuses).toHaveLength(1);
     expect(resolvedTestTerms(game.state, resolved.test, resolved.result)).toEqual(expected);
-    // One that applied when it resolved is what its total leaves over.
-    const boosted = { ...resolved.result, total: resolved.result.total + 2 };
-    expect(resolvedTestTerms(game.state, resolved.test, boosted)).toEqual([
-      ...expected,
-      { kind: "round", label: "Round bonus", value: 2 },
+  });
+
+  it("names each card that gave the round a bonus, once the round is over too", () => {
+    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    game.debug({ op: "setGear", rogue: "spider", value: 9 });
+    const cards = [1, 2].map(() => {
+      game.debug({ op: "giveCard", rogue: "spider", defId: "masterstroke" });
+      const card = inHand(game, "spider", "masterstroke");
+      game.choose("spider", `play:${card}`);
+      return card;
+    });
+    game.debug({ op: "forceDice", values: [3, 4] });
+    game.choose("spider", "pickLock:B1");
+    const expected = [
+      { kind: "stat", label: "Dexterity", value: 2, stat: "dexterity" },
+      ...cards.map((card) => ({ kind: "round", label: "Masterstroke", value: 2, card })),
+    ];
+    const { trigger } = pending(game);
+    if (trigger?.kind !== "beforeTest") throw new Error("no test waiting");
+    expect(testStatus(game.state, trigger.test).terms).toEqual(expected);
+    roll(game);
+    endTurn(game);
+    endTurn(game);
+    expect(game.state.roundTestBonuses).toEqual([]);
+    const resolved = game.state.log.find((e) => e.type === "testResolved");
+    if (resolved?.type !== "testResolved") throw new Error("no test resolved");
+    expect(resolved.result.total).toBe(13);
+    expect(resolvedTestTerms(game.state, resolved.test, resolved.result)).toEqual(expected);
+  });
+
+  it("says which card adds a second stat", () => {
+    const game = newGame();
+    game.debug({ op: "setGear", rogue: "spider", value: 9 });
+    const crowbar = inHand(game, "spider", "crowbar");
+    game.choose("spider", `play:${crowbar}`);
+    game.choose("spider", `ability:${crowbar}:pick`);
+    onlyAnswer(game);
+    const { trigger } = pending(game);
+    if (trigger?.kind !== "beforeTest") throw new Error("no test waiting");
+    expect(testStatus(game.state, trigger.test).terms).toEqual([
+      { kind: "stat", label: "Dexterity", value: 2, stat: "dexterity" },
+      { kind: "stat", label: "Might", value: 3, stat: "might", lentBy: "Crowbar", card: crowbar },
     ]);
   });
 

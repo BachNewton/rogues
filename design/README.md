@@ -10,7 +10,7 @@ changed, but any format works.
 | Folder | What it holds | Where the engineer answers |
 |---|---|---|
 | [material/](material/) | The game as designed: what the digital version is built from | [docs/rules.md](../docs/rules.md), [docs/content.md](../docs/content.md) and the code |
-| [feedback/](feedback/) | One file per playtest round: bugs, change requests, answers to questions | The matching [docs/iterations-N.md](../docs/iterations-1.md) |
+| [feedback/](feedback/) | One file per playtest round: bugs, change requests, answers to questions | The code and the same docs: what was built shows in the game |
 | [ideas/](ideas/) | Designs that aren't ready to build: scenarios, rogues, mechanics, notes | Nowhere yet; the engineer reads it to see what's coming |
 
 ### material/
@@ -35,9 +35,9 @@ If you change which file is current, say so in your feedback file.
 
 Each round of playtesting gets a file: `iterations-1.md`, `iterations-2.md`, and
 so on. Write bugs and requests as you find them, and answer the engineer's
-questions here. The engineer works through the file in the matching
-`docs/iterations-N.md`, recording for each item what you meant, why the game did
-what it did, and what was done about it.
+questions here. The engineer works through the file one item at a time and
+builds what comes of it, so the answer is the game itself, with `docs/rules.md`
+and `docs/content.md` brought in line.
 
 The engineer's questions for you are GitHub issues in `BachNewton/rogues`, assigned
 to you with the `question` label; the docs link each one beside the rule it's about.

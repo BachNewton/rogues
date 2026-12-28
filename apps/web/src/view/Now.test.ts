@@ -681,7 +681,7 @@ describe("something being weighed", () => {
     expect(rolls("propose-uniform")).toEqual([
       "Stolen Uniform",
       "stolen-uniform",
-      "+ 2 Agility + 2 Will",
+      "+ 2 Agility + 2 Will (Stolen Uniform)",
     ]);
     expect(rolls("propose-crossbow")).toEqual(["Hand Crossbow", "hand-crossbow", "+ 3 Dexterity"]);
     expect(box("propose-lure").data).toMatchObject({ showing: "turn", title: "4 actions left" });
@@ -694,7 +694,7 @@ describe("something being weighed", () => {
       showing: "choice",
       title: "Attack which enemy?",
       stage: { kind: "card", defId: "shiv" },
-      proposal: { rolls: [{ head: "Need 12", numbers: { words: "58% chance to succeed" } }] },
+      proposal: { rolls: [{ head: "Need 10", numbers: { words: "83% chance to succeed" } }] },
     });
     expect(data.kicker[0]).toBe("You're considering");
     expect(data.buttons.map((b) => b.kind)).toEqual(["back"]);

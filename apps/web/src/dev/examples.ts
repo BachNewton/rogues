@@ -375,6 +375,14 @@ function quiet(
 
 const FOUR = ["spider", "lydia", "zara", "falo"];
 
+/** Varick in the Trapped Hallway, with Spider in one room next to his and Lydia in another. */
+const HUNTED_EQUALLY: Step[] = [
+  debug({ op: "reveal", cell: "A2" }),
+  debug({ op: "reveal", cell: "B2" }),
+  debug({ op: "placeRogue", rogue: "lydia", cell: "A2" }),
+  debug({ op: "spawnEnemy", defId: "varick", cell: "B2" }),
+];
+
 /** Every enemy in Jailbreak: the encounter deck's seven, and Varick. */
 const EVERY_ENEMY = [
   "imperial-guard",
@@ -762,7 +770,7 @@ const ROOM: Example[] = [
   },
   {
     name: "enemy-moves",
-    about: "A guard next door sees the rogues in Cell Block A: it will move there",
+    about: "A guard next door sees the rogues in Cell Block A: it will move there and attack them",
     setup: quiet(),
     steps: [
       debug({ op: "reveal", cell: "B2" }),
@@ -771,9 +779,26 @@ const ROOM: Example[] = [
     cell: "B2",
   },
   {
+    name: "enemy-hunts",
+    about: "Varick two rooms from the rogues: he will move toward them, and attack nobody yet",
+    setup: quiet(),
+    steps: [
+      debug({ op: "reveal", cell: "C2" }),
+      debug({ op: "spawnEnemy", defId: "varick", cell: "C2" }),
+    ],
+    cell: "C2",
+  },
+  {
+    name: "enemy-hunts-either",
+    about: "Varick between two rogues equally near: he will go to the one he picked, and attack",
+    setup: quiet(),
+    steps: HUNTED_EQUALLY,
+    cell: "B2",
+  },
+  {
     name: "enemies-move",
     about:
-      "Four enemies in the Trapped Hallway see rogues in three rooms around it: each may move to any of them",
+      "Four enemies in the Trapped Hallway see rogues in three rooms around it: each will go to one of them and attack",
     setup: quiet({ rogues: FOUR }),
     steps: [
       debug({ op: "reveal", cell: "B2" }),
@@ -1805,6 +1830,27 @@ const NOW: Example[] = [
       play("spider", "good-luck-charm"),
       choose("spider", "pickLock:B1"),
       play("spider", "skillful"),
+    ],
+  },
+  {
+    name: "test-round-bonus",
+    about: "Two Masterstrokes played this round: the sum names each",
+    setup: quiet(),
+    steps: [
+      debug({ op: "setGear", rogue: "spider", value: 10 }),
+      ...[1, 2].flatMap(() => [...give("spider", "masterstroke"), play("spider", "masterstroke")]),
+      choose("spider", "pickLock:B1"),
+    ],
+  },
+  {
+    name: "test-lent-stat",
+    about: "A lock pick with the Crowbar: the sum says whose Might it adds",
+    setup: quiet(),
+    steps: [
+      debug({ op: "setGear", rogue: "spider", value: 10 }),
+      play("spider", "crowbar"),
+      use("spider", "crowbar"),
+      onlyAnswer,
     ],
   },
   {
@@ -3272,12 +3318,18 @@ const DETAILS: Example[] = [
   },
   {
     name: "enemy-hunts-either",
-    about: "Varick between two rogues equally near: which he goes to isn't known",
+    about: "Varick between two rogues equally near: whom he goes to and attacks",
+    setup: quiet(),
+    steps: HUNTED_EQUALLY,
+    cell: "B2",
+  },
+  {
+    name: "enemy-moves",
+    about: "A guard next door to both rogues: where it goes, and whom it attacks there",
     setup: quiet(),
     steps: [
-      debug({ op: "placeRogue", rogue: "spider", cell: "A2" }),
-      debug({ op: "placeRogue", rogue: "lydia", cell: "C2" }),
-      debug({ op: "spawnEnemy", defId: "varick", cell: "B2" }),
+      debug({ op: "reveal", cell: "B2" }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
     ],
     cell: "B2",
   },

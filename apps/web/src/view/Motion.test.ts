@@ -122,7 +122,7 @@ describe("the motion layer, over a game played through its rounds", () => {
 
   it("leaves nothing hidden and no copy behind when it is cut short", async () => {
     const moved = new Set<string>();
-    await playOn(40, async () => {
+    await playOn(60, async () => {
       for (const beat of useGame.getState().transition?.plan.beats ?? [])
         for (const m of beat.motions) moved.add(m.kind);
       await wait(200);

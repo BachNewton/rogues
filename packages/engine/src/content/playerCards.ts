@@ -1,6 +1,7 @@
 /** Player cards: the five classes, the neutral cards, and Jailbreak's rewards. */
 import type { CardContext, Explanation, PlayerCardDef } from "../defs.ts";
 import {
+  addRoundTestBonus,
   canMove,
   dealDamage,
   discardFromDeck,
@@ -15,7 +16,6 @@ import {
   nearbyLockedCells,
   raiseAlarm,
   removeLocks,
-  setRoundTestBonus,
 } from "../engine/effects.ts";
 import { canBeMoved, damageEnemy, discardEnemy, moveEnemyTo } from "../engine/enemies.ts";
 import { holdRoom, keptBy } from "../engine/leaving.ts";
@@ -222,7 +222,7 @@ const MASTERMIND: PlayerCardDef[] = [
     text: "Action. Rogues get +2 to all of their skill tests this round.",
     action: {
       *resolve(ctx) {
-        setRoundTestBonus(ctx.state, ctx.state.roundTestBonus + 2);
+        addRoundTestBonus(ctx.state, ctx.uid, 2);
       },
     },
   },
@@ -776,6 +776,7 @@ const GRIFTER: PlayerCardDef[] = [
           yield* attemptSneak(ctx.state, ctx.rogue, {
             extraStats: ["will"],
             label: "Stolen Uniform",
+            source: ctx.uid,
           });
         },
       },

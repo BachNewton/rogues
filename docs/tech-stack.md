@@ -241,9 +241,13 @@ front.
   tester rolls. The window after the roll is an ordinary reaction window.
 - **Tests explain themselves.** A test records where it happens (`cell`, and
   `enemy` for an attack) and where its bonuses came from (`boosts`: the card that
-  started it, each boost added before or after the roll, a rogue's own ability).
+  started it, each boost added before or after the roll, a rogue's own ability;
+  `lentBy`: the card that adds a second stat). Every term names its source: a
+  bonus none accounts for throws. A result records the round's bonuses it
+  counted (`roundBonuses`), so a test can be told again after the round.
   `testStatus(state, test)` (`preview.ts`) turns that into what a UI shows: the
-  terms added to the dice (each stat, each boost, the round bonus), their sum,
+  terms added to the dice (each stat, each boost, each card's bonus for the
+  round from `state.roundTestBonuses`), their sum,
   the total, the odds before the roll and the outcome after it. A term added
   once the dice were down is marked (`afterRoll`), and `rollVerdict` words how a
   roll came out ("2 short of 8"). The client shows these numbers; it never adds them up itself.
@@ -381,19 +385,24 @@ front.
   phase. They are worded in the engine, as card states are.
 - **Who sees whom.** Plain facts per enemy (`sight.ts`), for a card or a token
   to show. `enemySight(state, enemy)` gives the rogues it can see, in its room
-  and in connected ones: those who aren't hidden. `enemyMove(state, enemy)` says whether it moves when enemies
-  next do, as things stand, why, toward which rogues, and to which room: `to`
-  is null when that will be picked at random, and `rooms` then lists where it
-  might go. `enemyKeywords(state, enemy)` spells out the keywords it has now.
+  and in connected ones: those who aren't hidden. `enemyForecast(state, enemy)` says what it still
+  does this round, as things stand: the room it moves to (`to`, null when it
+  stays), why, and every rogue it attacks where it ends (`attacks`). The marks
+  on its token, its details card and the round strip's counts (`roundOutlook`)
+  all read it, so they agree. `enemyKeywords(state, enemy)` spells out the keywords it has now.
   They never draw on the RNG or change the state: the threat phase and
-  `enemyMove` read one rule, `planMove` (`engine/enemies.ts`), and only the
-  threat phase makes its random picks.
+  `enemyForecast` read one rule, `planMove` (`engine/enemies.ts`).
+- **Ties in enemy movement** are settled ahead. Each enemy carries `favours`:
+  every rogue and every room, each in a random order. `planMove` takes whichever
+  of those that tie comes first, so an enemy's move is a pure function of the
+  state. The orders are rolled with the game's RNG as the enemy comes into play
+  and again as each round starts.
 - **Who can't leave, or come in.** One check says whether a piece, rogue or enemy, can leave
   its room, and what keeps it there: `keptBy(state, piece)` (`engine/leaving.ts`).
   Beside it is the check for a room an enemy can't enter (Grav, while hidden), and
   `heldEnemies(state, events)` (`sight.ts`) names the enemies either one held back.
   Every movement consults it: the Move options, a card's move, the threat phase's
-  plan (so `enemyMove` says why an enemy stays) and a location that calls enemies
+  plan (so `enemyForecast` says why an enemy stays) and a location that calls enemies
   in. A card keeps pieces in a room with `holdRoom`, which lasts until the round
   ends. In words, for the client: `rogueNotes(state, rogue)` (with a free move
   waiting), `roomNotes(state, cell)` and `cantMoveTo(state, cell)` (`why.ts`).

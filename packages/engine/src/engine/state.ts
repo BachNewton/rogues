@@ -12,6 +12,7 @@ import { nextInt } from "../random.ts";
 import type {
   CellId,
   EnemyState,
+  Favours,
   GameEvent,
   GameState,
   LocationState,
@@ -138,6 +139,15 @@ export function isOver(state: GameState): boolean {
 }
 
 // ── Enemies ───────────────────────────────────────────────────────────────────
+
+/** Rolls which way an enemy's ties go, for the round. */
+export function rollFavours(state: GameState): Favours {
+  const rogues = state.rogues.map((r) => r.id);
+  const rooms = state.locations.map((l) => l.cell);
+  shuffle(state, rogues);
+  shuffle(state, rooms);
+  return { rogues, rooms };
+}
 
 export function enemiesAt(state: GameState, cell: CellId): EnemyState[] {
   return state.enemies.filter((e) => e.location === cell);

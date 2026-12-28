@@ -6,7 +6,7 @@
  */
 import { getCardDef } from "../content/registry.ts";
 import type { CardInstance, GameState, RogueId, Uid, Zone } from "../types.ts";
-import { getLocation, getRogue, log, shuffle } from "./state.ts";
+import { getLocation, getRogue, log, rollFavours, shuffle } from "./state.ts";
 
 export const deckOf = (rogue: RogueId): Zone => ({ kind: "deck", rogue });
 export const handOf = (rogue: RogueId): Zone => ({ kind: "hand", rogue });
@@ -159,7 +159,13 @@ function put(state: GameState, uid: Uid, to: Zone): void {
   }
   if (to.kind === "enemies") {
     getLocation(state, to.cell); // fail fast on a cell with no location
-    state.enemies.push({ uid, defId: card.defId, location: to.cell, damage: 0 });
+    state.enemies.push({
+      uid,
+      defId: card.defId,
+      location: to.cell,
+      damage: 0,
+      favours: rollFavours(state),
+    });
     return;
   }
   (pileOf(state, to) as Uid[]).push(uid);

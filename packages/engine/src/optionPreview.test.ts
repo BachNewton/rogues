@@ -108,11 +108,11 @@ describe("a roll an option starts", () => {
   it("differs with the answer, which has its own once the choice is asked", () => {
     const g = game({}, gear(), give("shiv"), guard(), guard("B1", "shadow-servitor"));
     const attack = item(g, "shiv");
-    expect(told(preview(g, attack))).toEqual(["8 vs +5", "12 vs +5"]);
+    expect(told(preview(g, attack))).toEqual(["8 vs +5", "10 vs +5"]);
     g.choose("spider", attack);
     expect(pending(g).options.map((o) => told(optionPreviews(g)(o)))).toEqual([
       "8 vs +5",
-      "12 vs +5",
+      "10 vs +5",
     ]);
   });
 

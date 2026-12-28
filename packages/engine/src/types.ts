@@ -119,6 +119,19 @@ export interface EnemyState {
   defId: string;
   location: CellId;
   damage: number;
+  /** Which way its ties go this round. Rolled as it comes into play and as each round starts. */
+  favours: Favours;
+}
+
+/**
+ * How an enemy settles ties when it moves: whoever, or whichever room, comes
+ * first here of those that tie. Both lists are in random order.
+ */
+export interface Favours {
+  /** Every rogue of the game. */
+  rogues: RogueId[];
+  /** Every room of the map. */
+  rooms: CellId[];
 }
 
 export interface LocationState {
@@ -149,10 +162,12 @@ export interface RoomHold {
 export interface SkillTest {
   id: number;
   rogue: RogueId;
-  /** Main stat, plus any further stats a card adds to the attempt. */
+  /** Main stat, plus any further stats a card adds to the attempt (`lentBy`). */
   stats: Stat[];
+  /** The card that adds the further stats (Crowbar); null when there are none. */
+  lentBy: Uid | null;
   target: number;
-  /** Bonuses from cards, items and abilities; the round bonus is added separately. */
+  /** Bonuses from cards, items and abilities, each in `boosts`; the round's are added separately. */
   bonus: number;
   dice: [number, number] | null;
   kind: "pickLock" | "attack" | "sneak" | "other";
@@ -213,6 +228,14 @@ export interface TestResult {
   /** total - target. Negative on a failure. */
   margin: number;
   dice: [number, number];
+  /** The round's bonuses the total counts. */
+  roundBonuses: RoundBonus[];
+}
+
+/** What one card adds to every skill test for the rest of the round (Masterstroke). */
+export interface RoundBonus {
+  card: Uid;
+  amount: number;
 }
 
 export type Trigger =
@@ -394,7 +417,8 @@ export type GameEvent =
    * The bonus every test gets this round changed, to `bonus`: raised by
    * Masterstroke, and back to 0 when the next round starts.
    */
-  | { type: "roundTestBonus"; bonus: number }
+  /** A card gave the round a bonus, or the round that had some is over: those in force now. */
+  | { type: "roundTestBonus"; bonuses: RoundBonus[] }
   | { type: "testStarted"; test: SkillTest }
   | { type: "rolled"; test: SkillTest }
   | { type: "testResolved"; test: SkillTest; result: TestResult }
@@ -505,8 +529,8 @@ export interface GameState {
   alarmThresholdsReached: number[];
   /** The rooms pieces can't leave this round, and who can't (Lure). */
   holds: RoomHold[];
-  /** Bonus to every skill test this round (Masterstroke). */
-  roundTestBonus: number;
+  /** Bonuses to every skill test this round, one per card that gave one (Masterstroke). */
+  roundTestBonuses: RoundBonus[];
   humansKilled: number;
   /** Enemies defeated this game, in order. */
   defeated: Uid[];

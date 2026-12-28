@@ -89,9 +89,11 @@ export function counted(n: number, one: string): string {
   return `${n} ${plural(n, one)}`;
 }
 
-/** What a test adds to its dice, as a sum reads: "+ 3 Dexterity + 1 Good Luck Charm". */
+/** What a test adds to its dice, as a sum reads: "+ 3 Dexterity + 1 Good Luck Charm", "+ 3 Might (Crowbar)" for a stat a card adds. */
 export function termsText(terms: TestTerm[]): string {
-  return terms.map((t) => `${signed(t.value)} ${t.label}`).join(" ");
+  return terms
+    .map((t) => `${signed(t.value)} ${t.label}${t.lentBy ? ` (${t.lentBy})` : ""}`)
+    .join(" ");
 }
 
 export function percent(chance: number): string {

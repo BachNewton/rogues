@@ -121,11 +121,21 @@ export function* raiseAlarm(state: GameState, amount = 1): Gen {
   }
 }
 
-/** Sets the bonus every test gets for the rest of the round. */
-export function setRoundTestBonus(state: GameState, bonus: number): void {
-  if (state.roundTestBonus === bonus) return;
-  state.roundTestBonus = bonus;
-  log(state, { type: "roundTestBonus", bonus });
+/** A card adds to every test for the rest of the round, on top of what others already add. */
+export function addRoundTestBonus(state: GameState, card: Uid, amount: number): void {
+  state.roundTestBonuses.push({ card, amount });
+  logRoundTestBonuses(state);
+}
+
+/** Ends the bonuses of the round that is over. */
+export function endRoundTestBonuses(state: GameState): void {
+  if (state.roundTestBonuses.length === 0) return;
+  state.roundTestBonuses = [];
+  logRoundTestBonuses(state);
+}
+
+function logRoundTestBonuses(state: GameState): void {
+  log(state, { type: "roundTestBonus", bonuses: [...state.roundTestBonuses] });
 }
 
 // ── Hiding ────────────────────────────────────────────────────────────────────

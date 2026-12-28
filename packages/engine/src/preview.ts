@@ -5,12 +5,20 @@
  * to a roll is `optionPreview.ts`.
  */
 import { evaluate, testTotal } from "./engine/skillTest.ts";
-import { defOf, getLocation, getRogue, locationDefense, rogueDef } from "./engine/state.ts";
+import {
+  cardName,
+  defOf,
+  getLocation,
+  getRogue,
+  locationDefense,
+  rogueDef,
+} from "./engine/state.ts";
 import type {
   GameState,
   InPlayCard,
   RogueId,
   RogueTurn,
+  RoundBonus,
   SkillTest,
   Stat,
   TestResult,
@@ -67,15 +75,18 @@ export function injuriesOf(state: GameState, rogue: RogueId): InPlayCard[] {
   });
 }
 
-/** One number a test adds to its dice. */
+/** One number a test adds to its dice, named for where it came from. */
 export interface TestTerm {
+  /** The tester's stat, something added to this test, or something added to every test this round. */
   kind: "stat" | "boost" | "round";
-  /** "Dexterity", a boost's card name, or "Round bonus". */
+  /** "Dexterity", or the name of the card or ability that gave it: "Masterstroke", "Falo's ability". */
   label: string;
   value: number;
   /** For a stat. */
   stat?: Stat;
-  /** For a boost from a card. */
+  /** For a stat a card adds to the attempt: that card's name (Crowbar, for its Might). */
+  lentBy?: string;
+  /** The card it came from; unset for the test's own stat and for a rogue's ability. */
   card?: Uid;
   /** For a boost added once the dice were down. */
   afterRoll?: true;
@@ -84,7 +95,7 @@ export interface TestTerm {
 /** Where a test in progress stands, as the rules count it. */
 export interface TestStatus {
   target: number;
-  /** Everything added to the dice, in order: stats, then boosts, then the round bonus. */
+  /** Everything added to the dice, in order: stats, then boosts, then the round's bonuses. */
   terms: TestTerm[];
   /** The sum of the terms. */
   modifier: number;
@@ -99,7 +110,7 @@ export interface TestStatus {
 /** Where a test in progress stands: what it adds up to, its odds, and its outcome once rolled. */
 export function testStatus(state: GameState, test: SkillTest): TestStatus {
   const rogue = getRogue(state, test.rogue);
-  const terms = termsOf(state, test, state.roundTestBonus);
+  const terms = termsOf(state, test, state.roundTestBonuses);
   const modifier = terms.reduce((sum, t) => sum + t.value, 0);
   const result = test.dice ? evaluate(state, rogue, test) : null;
   return {
@@ -112,16 +123,23 @@ export function testStatus(state: GameState, test: SkillTest): TestStatus {
   };
 }
 
-/** Everything a test adds to its dice, in order: stats, then boosts, then the round bonus. */
-function termsOf(state: GameState, test: SkillTest, roundBonus: number): TestTerm[] {
+/** Everything a test adds to its dice, in order: stats, then boosts, then the round's bonuses. */
+function termsOf(
+  state: GameState,
+  test: SkillTest,
+  roundBonuses: readonly RoundBonus[],
+): TestTerm[] {
   const { stats } = rogueDef(getRogue(state, test.rogue));
-  const terms: TestTerm[] = test.stats.map((stat) => ({
+  const terms: TestTerm[] = test.stats.map((stat, i) => ({
     kind: "stat",
     label: STAT_NAMES[stat],
     value: stats[stat],
     stat,
+    // The first is the test's own; a card adds the rest.
+    ...(i > 0 && test.lentBy !== null
+      ? { lentBy: cardName(state, test.lentBy), card: test.lentBy }
+      : {}),
   }));
-  // Boosts that add to the total; any bonus no boost accounts for is shown as one more term.
   let counted = 0;
   const before = boostsBeforeRoll(state, test);
   for (const [i, boost] of test.boosts.entries()) {
@@ -135,9 +153,12 @@ function termsOf(state: GameState, test: SkillTest, roundBonus: number): TestTer
       ...(i >= before ? { afterRoll: true as const } : {}),
     });
   }
-  if (test.bonus !== counted)
-    terms.push({ kind: "boost", label: "Bonus", value: test.bonus - counted });
-  if (roundBonus !== 0) terms.push({ kind: "round", label: "Round bonus", value: roundBonus });
+  if (test.bonus !== counted) {
+    throw new Error(`${test.label}: +${test.bonus}, of which its boosts name only ${counted}`);
+  }
+  for (const { card, amount } of roundBonuses) {
+    terms.push({ kind: "round", label: cardName(state, card), value: amount, card });
+  }
   return terms;
 }
 
@@ -151,18 +172,15 @@ function boostsBeforeRoll(state: GameState, test: SkillTest): number {
 /**
  * What a test that has resolved added to its dice, from what the log recorded
  * of it (a `testResolved` event's test and result), for telling it again
- * later. The round bonus is the one that applied then, which is what the
- * recorded total leaves over: the state's own has since moved on.
+ * later. The round's bonuses are those the result counted: the state's own
+ * have since moved on.
  */
 export function resolvedTestTerms(
   state: GameState,
   test: SkillTest,
   result: TestResult,
 ): TestTerm[] {
-  const stats = rogueDef(getRogue(state, test.rogue)).stats;
-  const fromStats = test.stats.reduce((sum, stat) => sum + stats[stat], 0);
-  const roundBonus = result.total - result.dice[0] - result.dice[1] - fromStats - test.bonus;
-  return termsOf(state, test, roundBonus);
+  return termsOf(state, test, result.roundBonuses);
 }
 
 const STAT_NAMES: Record<Stat, string> = {

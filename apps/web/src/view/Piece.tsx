@@ -10,9 +10,9 @@
  *
  * An enemy: its card's icon on a square, a unique one's edged gold; its
  * health likewise, never red, as its full health can be low; a red sword
- * badge at the top right when it will attack, and a badge at the top left when it
- * will move, with an arrow pointing the way it goes (footprints when the room
- * it goes to will be picked at random). Every mark stays inside or on the
+ * badge at the top right when it will attack, where it is or where it moves to,
+ * and a badge at the top left when it will move, with an arrow pointing the way
+ * it goes. Every mark stays inside or on the
  * token's own outline, so neighbours never cover each other.
  *
  * A pure view of a `RoomPiece` (`Room.tsx`).
@@ -21,7 +21,6 @@ import type { Option } from "@rogues/engine";
 import { anchor } from "../game/motions.ts";
 import { cardIcon } from "./cardArt.ts";
 import { Glyph } from "./Glyph.tsx";
-import type { Side } from "./geometry.ts";
 import { ActionPips, LOW_HEALTH } from "./Party.tsx";
 import { ownColour } from "./RogueBadge.tsx";
 import type { EnemyPiece, RoguePiece, RoomPiece } from "./Room.tsx";
@@ -47,20 +46,6 @@ function Plate({ health, max, low }: { health: number; max: number; low: boolean
         // biome-ignore lint/suspicious/noArrayIndexKey: pips are positional
         <span key={i} className="r-piece-pip" data-on={i < health} />
       ))}
-    </span>
-  );
-}
-
-/** An enemy's move to come: an arrow the way it goes, or footprints when the room will be picked at random. */
-function MoveMark({ sides }: { sides: Side[] }) {
-  const [side] = sides;
-  return (
-    <span
-      className="r-piece-mark"
-      data-mark="move"
-      data-side={sides.length === 1 ? side : undefined}
-    >
-      <Glyph name={sides.length === 1 ? "toward" : "move"} />
     </span>
   );
 }
@@ -154,7 +139,11 @@ function EnemyInRoom({
           <Glyph name="attack" />
         </span>
       )}
-      {p.moves && <MoveMark sides={p.moves} />}
+      {p.moves && (
+        <span className="r-piece-mark" data-mark="move" data-side={p.moves}>
+          <Glyph name="toward" />
+        </span>
+      )}
       {p.uids.length > 1 && (
         <span className="r-piece-count" data-piece-count="">
           {p.uids.length}

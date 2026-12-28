@@ -547,7 +547,7 @@ describe("who the game waits for", () => {
   });
 
   it("waits, in every game, only for a rogue in it, and tells each death once", () => {
-    for (let seed = 1; seed <= 12; seed++) {
+    for (let seed = 1; seed <= 40; seed++) {
       const rogues = ["spider", "lydia", "zara", "falo"];
       const game = new Game({ seed, rogues });
       game.record = true;

@@ -10,16 +10,16 @@
  * and what is fixed (stats, ability, rules, Defense, Awareness and Damage). A
  * thing that is no card (an objective, a phase of the round, a partner's pile, a
  * button that is only an icon) has a small one. A card also says what follows from the game as
- * it stands and no mark shows: whom an enemy sees and what it does next. Those
- * are the engine's answers (`enemySight`, `enemyMove`). `DetailsView` draws only
+ * it stands and no mark shows: whom an enemy sees and what it does this round. Those
+ * are the engine's answers (`enemySight`, `enemyForecast`). `DetailsView` draws only
  * its props, which `detailsData` derives from a scene; `DetailsLayer` reads no
  * store either, only the page, so the isolation route can draw it beside a view.
  */
 import {
   cardKeywords,
   type EnemyVitals,
+  enemyForecast,
   enemyKeywords,
-  enemyMove,
   enemySight,
   type GameState,
   getCardDef,
@@ -83,8 +83,8 @@ export interface RogueCardData extends RogueDetails {
 export interface EnemyFacts {
   /** The rogues it can see, by name, in its room and next to it. */
   sees: string[];
-  /** What it does when enemies next move, in the engine's words. */
-  move: string;
+  /** Whether it moves and whom it attacks this round, in the engine's words. */
+  forecast: string;
   keywords: Keyword[];
 }
 
@@ -112,7 +112,7 @@ function enemyFacts(state: GameState, uid: Uid): EnemyFacts | null {
   const { here, near } = enemySight(state, uid);
   return {
     sees: [...here, ...near].map((id) => getRogueDef(id).name),
-    move: enemyMove(state, uid).text,
+    forecast: enemyForecast(state, uid).text,
     keywords: enemyKeywords(state, uid),
   };
 }
@@ -328,7 +328,7 @@ export function EnemyFactsView({ facts }: { facts: EnemyFacts }) {
         {facts.sees.length > 0 ? listed(facts.sees) : "no rogue in its room or next to it"}
       </span>
       <span>
-        <strong>Threat phase.</strong> {facts.move}
+        <strong>Threat phase.</strong> {facts.forecast}
       </span>
       <KeywordLines keywords={facts.keywords} />
     </div>

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getLocationDef, getScenario, locationText } from "./content/registry.ts";
 import type { Game } from "./game.ts";
 import { roundOutlook, roundProgress } from "./round.ts";
-import { enemyMove } from "./sight.ts";
+import { enemyForecast } from "./sight.ts";
 import { endTurn, inHand, newGame, pending } from "./testing.ts";
 import type { GameEvent } from "./types.ts";
 import { enemyNote, promptNote, stepNote, turnLeft } from "./why.ts";
@@ -315,7 +315,7 @@ describe("roundOutlook", () => {
     game.debug({ op: "placeRogue", rogue: "lydia", cell: "D3" });
     const guard = game.state.enemies[0];
     if (!guard) throw new Error("no guard");
-    expect(enemyMove(game.state, guard.uid)).toMatchObject({ moves: false, why: "kept" });
+    expect(enemyForecast(game.state, guard.uid)).toMatchObject({ to: null, why: "kept" });
     expect(shorts(game).slice(1, 3)).toEqual(["None can move", "No one beside them"]);
     expect(roundOutlook(game.state).move.text).toBe(
       "Lure keeps every enemy where it is until the round ends.",

@@ -101,7 +101,7 @@ export function playback(game: Game, from: number): Playback {
   const chose = game.marks.at(-1)?.prompt === "choice";
   const played = withDeaths(game, moments(game).filter(isNews)).flatMap(({ state, events }) => {
     const since = events.slice(Math.max(0, from - (state.log.length - events.length)));
-    return paced(state, events, chose && !has(since, "encounterDrawn"));
+    return paced(state, events, since, chose && !has(since, "encounterDrawn"));
   });
   const last = played.at(-1);
   const rests = last !== undefined && pending !== null && mayRest(last);
@@ -149,15 +149,21 @@ function withDeaths(game: Game, found: readonly Moment[]): Pick<PlayedStep, "sta
 
 /**
  * A moment as the steps that tell it: itself, then a step for each death in it
- * that its own leader doesn't already take in with it. `chosen`: it ended with
- * an answer its rogue picked.
+ * that its own leader doesn't already take in with it. `since` is what of it the
+ * last command did: a death before that, in a moment that stopped to ask
+ * something, was told then. `chosen`: it ended with an answer its rogue picked.
  */
-function paced(state: GameState, events: GameEvent[], chosen: boolean): PlayedStep[] {
+function paced(
+  state: GameState,
+  events: GameEvent[],
+  since: readonly GameEvent[],
+  chosen: boolean,
+): PlayedStep[] {
   const leader = leaderOf(state, events);
   const hold = waits(events, chosen);
   const step: PlayedStep = { state, events, leader, hold, ms: stepTime(state, events) };
   const deaths = events.flatMap((e, i): PlayedStep[] => {
-    if (e.type !== "died" || (hold && e.rogue === leader)) return [];
+    if (e.type !== "died" || !since.includes(e) || (hold && e.rogue === leader)) return [];
     const after = events.slice(i + 1);
     const settled = after.findIndex((next) => next.type !== "objectiveSettled");
     const told = [e, ...after.slice(0, settled < 0 ? after.length : settled)];

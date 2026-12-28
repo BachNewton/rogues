@@ -54,7 +54,7 @@ const ENEMIES: EnemyDef[] = [
     name: "Shadow Servitor",
     traits: ["Shadow"],
     unique: false,
-    defense: 12,
+    defense: 10,
     awareness: 8,
     damage: 2,
     health: () => 4,

@@ -324,12 +324,12 @@ describe("roundTestBonus", () => {
       "roundTestBonus",
     ]);
     expect(only(game, "roundTestBonus")).toMatchObject({
-      event: { bonus: 2 },
-      state: { roundTestBonus: 2 },
+      event: { bonuses: [{ amount: 2 }] },
+      state: { roundTestBonuses: [{ amount: 2 }] },
     });
     const bonus = (updates: Update[]) => updates.filter((u) => u.event.type === "roundTestBonus");
     expect(bonus(toNextRound(game))).toMatchObject([
-      { event: { bonus: 0 }, state: { roundTestBonus: 0, phase: "refresh", round: 2 } },
+      { event: { bonuses: [] }, state: { roundTestBonuses: [], phase: "refresh", round: 2 } },
     ]);
     expect(bonus(toNextRound(game))).toEqual([]);
   });
@@ -447,12 +447,12 @@ function zonePiece(zone: Zone): string {
 }
 
 /** The pieces an event says changed. */
-function accountsFor(e: GameEvent, rogues: readonly string[]): string[] {
+function accountsFor(e: GameEvent, rogues: readonly string[], state: GameState): string[] {
   // A turn is over when the next one, or the next phase, begins.
   const turns = rogues.map((id) => `${id}.turn`);
   switch (e.type) {
     case "roundStarted":
-      return ["round", ...turns];
+      return ["round", ...turns, ...state.enemies.map((x) => `enemy ${x.uid}.favours`)];
     case "phase":
       return ["phase", "activeRogue", ...turns];
     case "turnStarted":
@@ -498,7 +498,7 @@ function accountsFor(e: GameEvent, rogues: readonly string[]): string[] {
     case "roomReleased":
       return ["holds"];
     case "roundTestBonus":
-      return ["roundTestBonus"];
+      return ["roundTestBonuses"];
     case "damage":
     case "healed":
       return [`${e.rogue}.health`];
@@ -553,7 +553,7 @@ describe.each(TEAMS.map((team) => [team.join(" + "), team] as const))(
             const at = `${bot} bot, seed ${seed}, command ${game.commands.length}`;
             for (const { event, state } of game.updates) {
               const now = pieces(state);
-              const said = accountsFor(event, team);
+              const said = accountsFor(event, team, state);
               const unsaid = changes(last, now).filter((path) => !said.includes(path));
               expect(unsaid, `${at}: changed at ${event.type}`).toEqual([]);
               last = now;
