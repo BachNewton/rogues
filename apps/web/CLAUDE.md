@@ -6,19 +6,22 @@ The React client. Paths here are in `src/`.
   options, test odds, a test's running total) comes from the engine. Add an
   engine helper (as in the engine's `preview.ts`) rather than computing a rule
   here.
-- **One way to commit to each action: the intuitive one.** Never add a second
-  control for the same action as a fallback. An action that belongs to a card,
-  a room or an enemy is done on that thing, so a card's play or a choice's
-  answer that picks a card is never also a button. Buttons are for decisions
-  with nothing to click (Roll, Pass, End turn, "Yes") and for picking a rogue
-  (their token and name). Each input device reaches that one control its own
-  way.
+- **One way to commit to each action: the intuitive one.** A card, a basic
+  action (Attack, Pick lock, Sneak) or the rogue's piece is put on what it's
+  for: dragged there, or clicked and then the target clicked. A choice's answer
+  that picks a card is given on the card. Never add a second control for the
+  same action as a fallback. Buttons are for a room's own action, on that room,
+  for decisions with nothing to click (Roll, Pass, End turn, "Yes") and for
+  picking a rogue (their token and name). Each input device reaches that one
+  control its own way.
+- **A card is drawn in one of two layouts, mini or full, and no other**
+  (`view/Card.tsx`): a new kind of card fills in the same layout's places.
 - **Dialogs, menus and buttons come from the kit** (`view/kit.tsx`): a
   `Panel`'s header holds its title and, at the right, Close or Back with its
   key; only its body scrolls; its footer's actions are right-aligned with the
   default rightmost and the only primary. Never write a `<button>` or
   `r-button` by hand: `kit.test.ts` names the things that are clickable on
-  their own (cards, rooms, piles) and fails on anything else.
+  their own (cards, basic actions, rooms, piles) and fails on anything else.
 - **More about a thing is on its details card** (`DetailsCard` in
   `view/kit.tsx`): put `data-details` on the thing (`view/detailsKey.ts`) and
   the one layer shows its card and places it. Never give a view a hover card
@@ -27,8 +30,7 @@ The React client. Paths here are in `src/`.
   screen readers is its `aria-label`.
 - **Odds are shown only in the "now" box**, as a preview of the option the
   player is pointing at (`ui/weighing.ts`, `view/proposal.ts`): never put a
-  chance on a card, a room, an enemy or a menu's row, which say at most what
-  is rolled.
+  chance on a card, a room or an enemy, which say at most what is rolled.
 - **The game is played with a keyboard and mouse, together.** A player at a
   computer always has both, so the two are one way to play and neither has to
   be complete by itself. Controllers and phones aren't supported for now: both
@@ -54,7 +56,8 @@ The React client. Paths here are in `src/`.
 - **The screen has three fixed HUD regions**: the round strip across the top
   (`view/Round.tsx`), the "now" box in the column at the right
   (`view/Now.tsx`), and the band along the bottom with the rogue on screen's
-  piles and cards (`view/Band.tsx`, `view/Pile.tsx`). The objectives and the
+  piles, cards, basic actions and plate, which has End turn (`view/Band.tsx`,
+  `view/Pile.tsx`). The objectives and the
   log are one press away: their controls at the top left, under the round,
   open them in one place down the left side, one at a time (`view/Left.tsx`).
   What is happening now, and why, is said in the "now" box, which one function

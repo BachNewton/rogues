@@ -50,7 +50,7 @@ import { freeArea } from "../ui/freeArea.ts";
 import { ACTION_NAMES, actionStopped } from "./Actions.tsx";
 import { againData } from "./Again.tsx";
 import { stoppedWords } from "./Band.tsx";
-import { CardFace, type ItemMarks, itemMarks, RoomFace } from "./Card.tsx";
+import { CardFace, type ItemMarks, itemMarks, RogueFace, RoomFace } from "./Card.tsx";
 import { cardNote } from "./cardNote.ts";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
@@ -61,7 +61,6 @@ import { ObjectiveCardView, type ObjectiveData, objectivesData } from "./Objecti
 import { gearWords, NOTE_GLYPH, partyData, turnWords } from "./Party.tsx";
 import type { Box } from "./placing.ts";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
-import { RogueCard } from "./RogueCard.tsx";
 import { type RogueDetails, RogueDetailsView, rogueDetails } from "./RogueMenu.tsx";
 import { roomData } from "./Room.tsx";
 import { PHASE_GLYPHS } from "./Round.tsx";
@@ -476,7 +475,7 @@ export function DetailsView({ data }: { data: DetailsData }) {
       );
     }
     case "pick":
-      return <RogueCard rogue={data.id} size="full" />;
+      return <RogueFace rogue={data.id} size="full" />;
     case "objective":
       return <ObjectiveCardView objective={data.objective} />;
     case "phase": {
