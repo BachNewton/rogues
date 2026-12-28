@@ -1,0 +1,70 @@
+/* An objective achieved or lost, as its card (view/SettledCard.tsx), on a layer over the whole game and never in the pointer's way (view/settledObjectives.ts). */
+.r-settled {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  overflow: hidden;
+  pointer-events: none;
+}
+.r-settled-half,
+.r-settled-slice,
+.r-settled-board {
+  position: absolute;
+  inset: 0;
+}
+.r-settled-card {
+  position: relative;
+  width: var(--w);
+  aspect-ratio: 5 / 7;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(var(--w) * 0.07) calc(var(--w) * 0.06);
+  text-align: center;
+  line-height: 1.2;
+}
+.r-settled-held .r-settled-card {
+  position: absolute;
+  inset: 0;
+}
+.r-settled-kind {
+  font-size: calc(var(--w) * 0.066);
+}
+.r-settled-name {
+  font-size: calc(var(--w) * 0.11);
+  font-weight: 700;
+}
+.r-settled-glyph {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+.r-settled-glyph > .r-glyph {
+  width: calc(var(--w) * 0.46);
+  height: calc(var(--w) * 0.46);
+}
+.r-settled-reward {
+  font-size: calc(var(--w) * 0.1);
+  font-weight: 700;
+}
+.r-settled-reward small {
+  display: block;
+  font-size: calc(var(--w) * 0.062);
+  font-weight: 500;
+}
+/* Slapped on the card's lower right, over its edge, as the tick is on its mark. */
+.r-settled-sticker {
+  position: absolute;
+  right: -5%;
+  bottom: 13%;
+  width: calc(var(--w) * 0.48);
+  height: calc(var(--w) * 0.48);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+}
+.r-settled-sticker > .r-glyph {
+  width: 62%;
+  height: 62%;
+}

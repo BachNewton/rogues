@@ -78,6 +78,8 @@ export const anchor = {
   /** The round strip's phases: the track they are joined into, and each of them. */
   phases: "phases",
   phase: (id: RoundPhase) => `phase:${id}`,
+  /** An objective's mark in the summary. */
+  objective: (id: string) => `objective:${id}`,
   /** The Alarm, in the strip. */
   alarm: "alarm",
   /** The round strip's count of the enemies that will attack. */
@@ -143,6 +145,46 @@ export const REST_MS = 180;
  * as designed: close enough to read as one act, far enough apart to count.
  */
 export const APART_MS = 340;
+
+/**
+ * An objective achieved or lost, as its card, in milliseconds as designed: it
+ * is whipped out and read, then a sticker is slapped on it or it is ripped in
+ * two, and it is tossed aside. Only the reading takes its time.
+ */
+export const SETTLED_MS = {
+  out: 270,
+  /** To read one card, and what each more beside it adds. */
+  read: 1200,
+  readMore: 500,
+  slap: 90,
+  /** The sticker seen on it. */
+  stuck: 480,
+  rip: 180,
+  /** The halves seen apart. */
+  apart: 190,
+  toss: 350,
+  /** How long after one card the next is dealt with. */
+  next: 110,
+} as const;
+
+/** When each thing happens to a card, from when it is whipped out, with `count` of them on screen. */
+export function settledTimes(standing: Settled["standing"], count: number) {
+  const { out, read, readMore, slap, stuck, rip, apart, toss } = SETTLED_MS;
+  /** Read by now: the sticker comes down on it, or the rip starts. */
+  const act = out + read + readMore * (count - 1);
+  /** The sticker is on, or the card is in two. */
+  const done = act + (standing === "done" ? slap : rip);
+  const tossed = done + (standing === "done" ? stuck : apart);
+  return { act, done, tossed, gone: tossed + toss };
+}
+
+/** How long the cards of objectives settled together take, one just after another. */
+export function settledMs(cards: readonly Pick<Settled, "standing">[]): number {
+  return Math.max(
+    0,
+    ...cards.map((c, i) => i * SETTLED_MS.next + settledTimes(c.standing, cards.length).gone),
+  );
+}
 
 export type Motion =
   /**
@@ -226,9 +268,21 @@ export interface Hold {
   blank?: true;
 }
 
+/**
+ * An objective achieved or lost, shown as its card over whatever the screen
+ * goes on to. It is no beat: nothing waits for it, a press doesn't cut it
+ * short, and it starts once what settled it has been seen (`at`, as designed).
+ */
+export interface Settled {
+  objective: string;
+  standing: "done" | "lost";
+  at: number;
+}
+
 export interface Plan {
   beats: Beat[];
   holds: Hold[];
+  settled?: Settled[];
 }
 
 /** Where a card in a zone shows when it doesn't show itself: its pile, the place it lies in, the "now" box. */
@@ -435,6 +489,8 @@ export function plan(
     for (const motion of tallies(spent, true)) add(motion, SPEND);
   }
 
+  /** The objectives settled, each with the beat that shows what settled it. */
+  const settled: (Omit<Settled, "at"> & { beat: number })[] = [];
   /** The event with which the round came to the phase it is in now. */
   const turning =
     phase.was && phase.now && phase.was !== phase.now
@@ -450,6 +506,9 @@ export function plan(
       hold(anchor.phases, beat, "start");
     }
     switch (e.type) {
+      case "objectiveSettled":
+        settled.push({ objective: e.objective, standing: e.standing, beat: last() });
+        break;
       case "cardMoved":
       case "cardCreated": {
         const from: Zone | null = e.type === "cardMoved" ? e.from : null;
@@ -626,5 +685,13 @@ export function plan(
       spent !== null && prev === beats[0] && beat.motions.every((m) => m.kind === "dice");
     beat.at = together ? prev.at : prev.at + prev.ms + (lunge || outcome ? 0 : REST_MS);
   });
-  return { beats, holds };
+  if (settled.length === 0) return { beats, holds };
+  return {
+    beats,
+    holds,
+    settled: settled.map(({ beat, ...card }) => {
+      const cause = beats[beat];
+      return { ...card, at: cause ? cause.at + cause.ms : 0 };
+    }),
+  };
 }

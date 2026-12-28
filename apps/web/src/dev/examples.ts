@@ -3434,6 +3434,31 @@ const GAME_OVER: Example[] = [
   },
 ];
 
+/** An objective's card as it is read: `screen` names the objective. */
+const SETTLED_CARD: Example[] = [
+  {
+    name: "achieved",
+    about: "Escape's card with its sticker on, once Spider escaped",
+    setup: quiet(),
+    steps: SPIDER_ESCAPES,
+    screen: "escape",
+  },
+  {
+    name: "lost",
+    about: "Value of Life's card as it is read, before it is ripped in two",
+    setup: quiet(),
+    steps: HUMAN_KILLED,
+    screen: "value-of-life",
+  },
+  {
+    name: "lost-with-card",
+    about: "The card of an objective that also earns a card: Value of Justice, lost as all escape",
+    setup: quiet(),
+    steps: ESCAPE,
+    screen: "value-of-justice",
+  },
+];
+
 const IN_A_ROOM = { seats: ["spider"], players: [{ name: "Sarah", seats: ["lydia"] }] };
 
 const GAME_MENU: Example[] = [
@@ -3683,6 +3708,7 @@ export const EXAMPLES = {
   Now: NOW,
   Log: LOG,
   Objectives: OBJECTIVES,
+  SettledCard: SETTLED_CARD,
   Band: BAND,
   Piles: PILES,
   PileViewer: PILE_VIEWER,

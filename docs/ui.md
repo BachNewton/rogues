@@ -1260,6 +1260,8 @@ Five rules cover every case:
 | A room's locks changing | What changed them is seen first (the roll's outcome, the card arriving); then the lock marks swell and settle at their new number | These locks went, or came |
 | An enemy defeated | It waits for the dice to land in the box and the outcome, then falls over and fades; once it is gone, its row closes up | The roll did this |
 | A rogue dying, an enemy discarded | The token falls, or fades | It's gone |
+| An objective achieved | Its card is whipped out of the summary to the middle of the map and stays to be read; a sticker with a tick is slapped on it, knocking it askew, and it is tossed off to the side. Its mark is done as the sticker lands | You did it, for good |
+| An objective lost | Its card is whipped out and stays to be read; it is ripped in two in one pull, the board's fibres showing along the tear, and the halves are tossed aside. Its mark is lost as the card comes in two | That one is gone, for good |
 
 **Pace.** The game is dense with decisions and players take their time over
 each, so nothing that shows the game changing hurries: each motion lasts long
@@ -1280,6 +1282,16 @@ whatever is playing to its end at once, and the next change moves from there:
 nothing is lost, since the screen is already right underneath. A player who
 wants the timed steps faster has the game speed. An attack whose blow waits on a window
 (Dodge) keeps the enemy at the rogue until it lands.
+
+An objective's card is the one motion a press doesn't end, since it is easily
+missed: it plays over whatever the screen goes on to, with nothing to
+acknowledge. It starts once what settled the objective has been seen, or at
+once if the player moves on first, and takes no pointer, so play goes on under
+it. Handling it is quick; reading it is what takes the time, a little over a
+second for one card and half a second more for each beside it (`SETTLED_MS`). Several
+settled together come out side by side, in the scenario's order, and are dealt with one just after
+another; those settled while others are on screen wait for them
+(`view/settledObjectives.ts`). A game undone or rebuilt takes them away.
 
 **Where it moves.** Cards travel over the screen. Pieces move inside the map's
 own layer, in world coordinates, so the camera stays the player's: a motion in
@@ -1384,9 +1396,12 @@ back closes whichever is open, last of all.
 
 **An objective settled during play** also has a line in the log ("Objective
 lost: Value of Life"), and in the "now" box among what the test or the step
-that settled it did. It never waits for a press by itself. What the last rogue's
-end settles isn't said in the "now" box: the game-over screen, which comes
-next, lists every objective.
+that settled it did, and its card is shown over the map: stickered when it is
+achieved, ripped in two when it is lost (see [Motion](#motion)). The card has
+the objective's glyph, its name and what it's worth (`view/SettledCard.tsx`).
+It never waits for a press by itself. What the last rogue's
+end settles isn't said in the "now" box: its cards are shown, and then the
+game-over screen lists every objective.
 
 ## Card art
 
@@ -1779,7 +1794,8 @@ screen**, is its main button; Enter, Backspace and Esc do the same.
 
 ## Game over
 
-When the game ends, a panel in the centre says how it went
+When the game ends, and the cards of [the objectives it settled](#motion) have
+been seen, a panel in the centre says how it went
 (`view/GameOver.tsx`): who escaped and who died, each objective, as a row like
 those in [the objectives' panel](#the-objectives) without where it stands in
 words, any XP found along the way, and the total. Its one action is **Title screen**,
