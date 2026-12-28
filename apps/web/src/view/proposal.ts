@@ -175,7 +175,7 @@ export function withProposal(scene: Scene, now: NowData): NowData {
   const name = (was: TestStatus, chosen: TestStatus) => addedBy(scene, option, who, was, chosen);
 
   // The roll on screen stays, with what this would make of it on its bar.
-  if (now.test && now.showing !== "result") {
+  if (now.test && now.showing !== "rest") {
     if (tests?.every((t) => t.now)) return { ...now, test: boosted(now.test, tests, name), spoken };
     const outcome = outcomeOf(preview);
     const test = outcome && rescued(now.test, outcome, name);

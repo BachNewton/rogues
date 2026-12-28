@@ -60,7 +60,7 @@ export interface Scene extends OnScreen {
 
 /** The scene of what a screen has of its game, with the UI and what is known of the others in its room. */
 export function sceneOf(
-  { state, step, lastResult, seats, held, previews, others }: OnScreen,
+  { state, step, rest, seats, held, previews, others }: OnScreen,
   ui: SceneUi,
   online: Scene["online"],
   attention: Scene["attention"],
@@ -68,7 +68,7 @@ export function sceneOf(
   return {
     state,
     step,
-    lastResult,
+    rest,
     seats,
     held,
     previews,

@@ -313,7 +313,8 @@ front.
   whole, and it may have begun before a prompt it asked on the way. All of it is
   read from the game alone (the log, the prompts its commands answered, the
   updates), so a game rebuilt from its commands divides the same way.
-  `playback` (`game/steps.ts`) chooses which moments are shown (see
+  `playback` (`game/steps.ts`) chooses which moments are shown, which of those
+  wait and who leads each, and which one rests beside what is asked next (see
   [Online play](#online-play)), and `stepNote(state, events)` (`why.ts`) says
   why one matters.
 - **Motion: how the screen moves from one state to the next.** The game store
@@ -326,14 +327,17 @@ front.
   anchored thing is just before the store's state changes (`data-motion` on
   whatever shows it), and plays the plan over the new state once it is drawn.
   Own input, a partner's command and a step all reach the screen that way, so
-  they all move the same way; a cut (`showNow`: a game rebuilt, an undo, a
-  debug change) has no transition. What an action held (`heldCosts`) is planned
+  they all move the same way; a cut (`showGame`: a game rebuilt, an undo, a
+  debug change) has no transition. The "now" box is held the same way as
+  everything else: its parts keep their old look until a room has turned, a
+  card's name is blank until it lands, and what something did is blank until
+  the last beat ends. What an action held (`heldCosts`) is planned
   from what the screen held before and holds now, since no event says that a cost
   became final: `plan` spends it, and `planBack` gives it back when the game
   shown is the one on screen backed out of, whoever backed out. A passing step's timer includes its motion
   (all but the light going to its phase, `leadMs`),
-  and the store's `acknowledge` moves on from a step only once its motion has
-  ended. How it looks is in [ui.md](ui.md#motion).
+  and the store's `acknowledge` moves on from a step that waits only once its
+  motion has ended. How it looks is in [ui.md](ui.md#motion).
 - **Objectives.** A scenario's `objectives` (`content/jailbreak.ts`) are data
   (id, name, what it takes, XP, the card it also earns) and one hook,
   `check(state)`, which says where it stands: `done`, `open` or `lost`, and its
@@ -521,7 +525,7 @@ other opens the URL and takes a screenshot. The `bug-report` skill
 Each part of the HUD (a room, the round strip, the "now" box, the log, the
 objectives, the band, the piles, a pile's list, a rogue's menu) is a pure view in `apps/web/src/view/`:
 it draws only its props, which a function beside it derives from a *scene* (the
-game state, the last result, and UI state such as the cursor or an open menu).
+game state, the step on screen or what rests, and UI state such as the cursor or an open menu).
 The live game builds the scene from its stores; a thin wrapper passes the
 callbacks.
 
@@ -642,35 +646,51 @@ as it was.
 - **What travels.** On connecting, a client hears the room's stamp (see Versions
   below). If it is the client's own, the client says how much of the log it has, and
   the room sends the rest (or the whole game, about 10 KB, to a client that has
-  none). After that each message is one command of about 50 bytes. The protocol
-  is in `apps/server/src/protocol.ts`.
+  none), with the place everyone is at. After that each message is one command of
+  about 50 bytes, or a press that moves everyone on, which is smaller. The
+  protocol is in `apps/server/src/protocol.ts`.
 - **Every change is applied at once.** A player's command is applied to their own game
   the moment they make it, then sent. Dice come from the RNG in the state, so even
   a roll shows its real result before the room confirms it. Other players'
   commands are applied as they arrive, so everyone sees every step: each boost, pass, move
   and roll.
-- **The screen plays the rules' own steps at each player's pace.** A command
+- **The screens in a room play the rules' own steps together.** A command
   that makes the rules do things of their own (the threat phase, a Refresh, a
   test's result before the next question) is applied to the game at once, like
   any other, with its updates recorded. `playback` (`game/steps.ts`) takes the
   moments they divide into and picks the ones worth showing as steps: not a room
-  that only turned over, a hand that was kept, or a test whose tester's turn
-  goes on, since its result stays beside the turn. The game store then shows
-  those steps one at a time, a roll's dice always first, some passing on a timer and some held until this
-  player acknowledges them (`game/store.ts`). A moment passed over never enters
-  the queue, so it costs no time and no press. The store's `state` is what the
-  screen shows, which can be behind `game`, the game as it stands. Acknowledging
-  never leaves the device, so one player holds nobody else up; commands that
-  arrive meanwhile are applied to the game and their steps join the end of the
-  queue. Each change presented brings its motion (see Motion above): a step
-  that passes stays for its motion and then its own time, and the player's
-  press moves on from a step only once its motion has ended, settling it if it
-  hasn't. A step that is one player's news only (a rogue's new opening hand, for
-  whoever holds that rogue) is shown to them alone (`stepIsFor`). A game
-  rebuilt from the room's log (someone backed out or undid, a lost connection
-  came back) shows as it stands, with nothing new played back, but behind what
-  this player has yet to see: `showNow` keeps each step waiting whose commands
-  the rebuilt game still has. A new game and a debug change show at once.
+  that only turned over, a hand that was kept, or a roll or a reveal that is
+  followed by something a player is asked, which rests beside it. The game store
+  then shows those steps one at a time, a roll's dice always first, some passing
+  on a timer and some held until the player who leads them presses
+  (`game/store.ts`). Each step names its leader, a rogue, so whoever holds that
+  rogue leads. A moment passed over never enters the queue, so it costs no time
+  and no press. The store's `state` is what the screen shows, which can be behind
+  `game`, the game as it stands. A command that arrives meanwhile is applied to
+  the game, and the screen goes past the steps before it: whoever made it had
+  seen them through. Each change presented brings its motion (see Motion above): a step
+  that passes stays for its motion and then its own time, and takes no press; the
+  leader's press moves on from one that waits only once its motion has ended,
+  settling it if it hasn't. A step that is one player's news only (a rogue's new opening hand, for
+  whoever holds that rogue) is shown to them alone (`ownStep`), and nobody leads
+  it.
+- **The room keeps the place everyone is at.** A `Place` is a command's index and
+  how many of its steps everyone has been moved past; every client divides a
+  command into the same steps, so the two numbers mean the same on all of them.
+  A leader's press moves their own screen at once and goes to the room, which
+  stores it beside the log and passes it on, and each client moves on to it
+  (`moveOnTo`). The room takes a place only for the current `epoch` and the log's
+  last command, and only further on than the one it has, so a press that a
+  command, an undo or another holder's press overtook does nothing. A press in a
+  command the room hasn't relayed back yet is said once it has. The room never
+  works out a step, who leads it, or whether anyone is waited for. Only the last
+  command can have steps still to see. A client that joins or
+  reloads, or whose game is rebuilt from the log (someone backed out or undid, a
+  lost connection came back), is shown the step still waiting at that place, or
+  else the game as it stands, with no timed step played again (`showGameAt`,
+  `returnTo`). Nothing times out: a step waits as long as its leader takes, or
+  until someone else takes that rogue's seat. A new game and a debug change show
+  at once.
 - **Races.** Each command carries `n`, the length of the log it was made against,
   and `epoch`, which counts rewrites of the log (an undo, backing out of
   an action, a new game). The room

@@ -21,7 +21,7 @@ export function useScene(): Scene {
       (s): OnScreen => ({
         state: s.state,
         step: s.step,
-        lastResult: s.lastResult,
+        rest: s.rest,
         seats: s.seats,
         held: s.held,
         previews: s.previews,

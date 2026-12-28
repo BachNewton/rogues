@@ -1,8 +1,8 @@
 /**
  * The "now" box: the one fixed place, at the bottom of the column on the right,
  * that always says what is happening now and why. A test waiting for its roll, a
- * reaction window with what opened it on stage, a choice, the result of the
- * test just resolved; and when nothing is being resolved, whose turn it is and
+ * reaction window with what opened it on stage, a choice, a step of the rules'
+ * own; and when nothing is being resolved, whose turn it is and
  * how many actions they have left. It is never empty, and never changes size.
  *
  * A pure view: it draws only its props, which `nowData` derives from a scene,
@@ -14,8 +14,8 @@
  * Responses are played from the cards themselves, which light up where they
  * are; the box offers only the decisions with no object: Roll, Pass, a
  * choice's answers that aren't cards (a card answer is chosen on the card),
- * Done, which puts a result away, End turn and Hold. They are always at its bottom
- * right, the default rightmost.
+ * Continue, for the player who leads a step that waits, End turn and Hold. They are always
+ * at its bottom right, the default rightmost.
  */
 import {
   type CardState,
@@ -64,7 +64,7 @@ import { type Odds, oddsOf } from "../game/odds.ts";
 import { generalOptions } from "../game/options.ts";
 import { type TestNumbersData, testNumbers } from "../game/roll.ts";
 import { refreshNote } from "../game/round.ts";
-import { type StepShown, stepKind } from "../game/steps.ts";
+import { leads, type PlayedStep, restsOnTurn, type StepShown, stepKind } from "../game/steps.ts";
 import { keyHint } from "../input/keys.ts";
 import {
   answersOnMap,
@@ -112,10 +112,9 @@ export interface BoostRow {
 /** What pressing one of the box's buttons does. */
 export type NowAction =
   | { kind: "entry"; entry: PanelEntry }
-  | { kind: "done" }
   /** Backs out of the action the player is building up to. */
   | { kind: "back" }
-  /** Moves on from a step the rules played on their own: the player has taken it in. */
+  /** Moves everyone on from a step that waits, for the player who leads it. */
   | { kind: "continue" }
   | { kind: "endTurn" }
   /** Holds the turn, passing it to the next rogue. */
@@ -123,9 +122,9 @@ export type NowAction =
 
 export interface NowButton {
   key: string;
-  /** Its place among what the keyboard steps through (`panelEntries`), which also has the answers on the map; -1 for Done, End turn and Hold. */
+  /** Its place among what the keyboard steps through (`panelEntries`), which also has the answers on the map; -1 for Continue, End turn and Hold. */
   index: number;
-  /** The option's kind, "view" for another rogue's hand, "done", "endTurn" or "hold". */
+  /** The option's kind, "view" for another rogue's hand, "continue", "endTurn" or "hold". */
   kind: string;
   /** Roll, End turn, and an answer with the cards marked (Replace, Shuffle back): the box's main button. */
   primary: boolean;
@@ -164,9 +163,19 @@ export type StagePiece =
   | { kind: "dice"; dice: [number, number] | null; rollKey: string }
   | { kind: "glyph"; glyph: GlyphName; big: string | null; danger: boolean };
 
+/** What the last command came to, resting under what the game asks now. */
+export interface RestData {
+  kicker: string[];
+  /** What it was; null for a roll, which its bar tells. */
+  title: string | null;
+  test: TestNumbersData | null;
+  effects: string[];
+  why: string | null;
+}
+
 export interface NowData {
-  /** What it shows: a turn with nothing waiting, a test, its result, a window, a choice, the opening hands, a step the rules played on their own, or a game that isn't waiting on anyone. */
-  showing: "turn" | "test" | "result" | "window" | "choice" | "opening" | "step" | "idle";
+  /** What it shows: a turn with nothing waiting, what rests on a turn that goes on, a test, a window, a choice, the opening hands, a step the rules played on their own, or a game that isn't waiting on anyone. */
+  showing: "turn" | "rest" | "test" | "window" | "choice" | "opening" | "step" | "idle";
   /** Its name for screen readers. */
   label: string;
   stage: StagePiece;
@@ -189,6 +198,12 @@ export interface NowData {
   /** How to answer, when the answer is something to click elsewhere. */
   hint: string | null;
   buttons: NowButton[];
+  /** What is left of the turn, beside its buttons, while what rests on it has the rest of the box. */
+  left?: string | null;
+  /** The rogue whose player everyone waits for, on a step that waits for someone else. */
+  waitingFor?: RogueBadge | null;
+  /** What the last command came to, under what is asked now. */
+  rest?: RestData | null;
   /** The side of the table of each partner the game is on (`Table.tsx`); none when it's on this player alone. */
   table?: TableSeat[];
   /** What the one partner the game is on is reading, in place of the text beside the stage. */
@@ -567,15 +582,14 @@ function promptNow(scene: Scene, prompt: Prompt): NowData {
   return { ...shared, showing: "window", ...windowHead(state, prompt) };
 }
 
-/** The result of a test that has resolved, until it's put away. */
-function resultNow(scene: Scene, result: LastResult): NowData {
-  const { state, ui } = scene;
+/** What something that happened says, with nothing to press: a step's, or what rests. */
+type Told = Omit<NowData, "showing" | "buttons">;
+
+/** A test that has resolved: how it came out, and what it did. */
+function resultTold(state: GameState, result: LastResult): Told {
   const numbers = testNumbers(state, result.test, result.result);
-  // With a menu open, or the cursor on something in the band, confirm acts on that instead.
-  const onBand = ui.cursor.zone !== "map" || ui.menu !== null;
   return {
     ...NOTHING,
-    showing: "result",
     label: "Result",
     stage: testStage(state, result.test, result.result.dice),
     kicker: testKicker(state, result.test),
@@ -583,20 +597,6 @@ function resultNow(scene: Scene, result: LastResult): NowData {
     test: numbers,
     effects: effectLines(state, result.effects).slice(0, 3),
     why: resultNote(result.test, result.result),
-    buttons: [
-      {
-        key: "done",
-        index: -1,
-        kind: "done",
-        primary: false,
-        focused: ui.cursorVisible && !onBand,
-        hint: onBand ? null : keyHint("confirm", ui.device),
-        label: "Done",
-        who: null,
-        view: false,
-        action: { kind: "done" },
-      },
-    ],
   };
 }
 
@@ -684,8 +684,8 @@ function idleNow({ state }: Scene): NowData {
   };
 }
 
-/** The button that moves on from a step: the box's default action while one is shown, whether it holds or is passing. */
-function moveOn(scene: Scene, label: string): NowButton {
+/** The button that moves everyone on from a step that waits: its leader's default action. */
+function moveOn(scene: Scene): NowButton {
   const { ui } = scene;
   return {
     key: "continue",
@@ -694,7 +694,7 @@ function moveOn(scene: Scene, label: string): NowButton {
     primary: false,
     focused: ui.cursorVisible,
     hint: keyHint("confirm", ui.device),
-    label,
+    label: "Continue",
     who: null,
     view: false,
     action: { kind: "continue" },
@@ -725,12 +725,24 @@ function rollHead(
 }
 
 /**
- * A step the rules played on their own, shown before the game moves on: what
- * happened, from the events it logged, with the game as it stood then. It has
- * one action, which moves on to the next; a step that tells the player
- * something new waits for it, and the rest pass by themselves.
+ * A step the rules played on their own, shown before the game moves on. On one
+ * that waits, the player who leads it has one action, which moves everyone on,
+ * and anyone else is told who they wait for. On one that passes nobody has
+ * anything to press, so it is plain that it goes on by itself.
  */
 function stepNow(scene: Scene, step: StepShown): NowData {
+  const leading = leads(step, scene.seats);
+  return {
+    ...stepTold(scene, step),
+    showing: "step",
+    buttons: step.hold && leading ? [moveOn(scene)] : [],
+    waitingFor:
+      step.hold && !leading && step.leader ? rogueBadge(rogueById(scene.state, step.leader)) : null,
+  };
+}
+
+/** What happened in a step, from the events it logged, with the game as it stood then. */
+function stepTold(scene: Scene, step: Pick<StepShown, "events" | "ahead">): Told {
   const { state } = scene;
   const events = step.events;
   const who = (id: string) => rogueName(state, id);
@@ -744,38 +756,30 @@ function stepNow(scene: Scene, step: StepShown): NowData {
   };
   const base = {
     ...NOTHING,
-    showing: "step" as const,
     stage: round,
     why: stepNote(state, events),
-    buttons: [moveOn(scene, "Continue")],
   };
-  // What a Spell does, with its roll still to come: nothing to press, as while the dice land.
+  // What a Spell does, with its roll still to come.
   if (step.ahead) {
     return {
       ...base,
       ...rollHead(scene, step.ahead),
       effects: effectLines(state, events),
       why: null,
-      buttons: [],
     };
   }
   switch (stepKind(events)) {
     case "roll": {
       const rolled = events.find((e) => e.type === "rolled");
       if (rolled?.type !== "rolled") break;
-      // The dice, and nothing to press: the step is their landing, and passes with it.
-      return { ...base, ...rollHead(scene, rolled.test), why: null, buttons: [] };
+      // The step is the dice's landing, and passes with it.
+      return { ...base, ...rollHead(scene, rolled.test), why: null };
     }
     case "result": {
       const result = resultIn(events);
       if (!result) break;
-      // The test's outcome, as a result is shown, with Done as what moves on.
-      return {
-        ...resultNow(scene, result),
-        showing: "step",
-        why: resultNote(result.test, result.result) ?? stepNote(state, events),
-        buttons: [{ ...moveOn(scene, "Done"), kind: "done" }],
-      };
+      const told = resultTold(state, result);
+      return { ...told, why: told.why ?? stepNote(state, events) };
     }
     case "reveal": {
       const revealed = events.find((e) => e.type === "revealed");
@@ -838,26 +842,52 @@ function stepNow(scene: Scene, step: StepShown): NowData {
       };
     }
     case "alarm": {
-      const reached = events.findLast((e) => e.type === "alarmThreshold");
       const title = `The Alarm rises to ${state.alarm}`;
-      const text =
-        reached?.type === "alarmThreshold"
-          ? getScenario(state.scenario).alarmThresholds.find((t) => t.level === reached.level)?.text
-          : null;
       return {
         ...base,
         label: title,
-        stage: {
-          kind: "glyph",
-          glyph: "alarm",
-          big: String(state.alarm),
-          danger: reached !== undefined,
-        },
+        stage: { kind: "glyph", glyph: "alarm", big: String(state.alarm), danger: false },
         kicker: ["Threat", "Alarm"],
         title,
+      };
+    }
+    case "threshold": {
+      const reached = events[0];
+      if (reached?.type !== "alarmThreshold") break;
+      const text = getScenario(state.scenario).alarmThresholds.find(
+        (t) => t.level === reached.level,
+      )?.text;
+      // The card it brought into play, or failing that the Alarm.
+      const brought = events.find((e) => e.type === "cardMoved" && e.to.kind === "enemies");
+      const card = brought?.type === "cardMoved" ? brought.card : null;
+      const title = card === null ? `Alarm ${reached.level}` : cardName(state, card);
+      return {
+        ...base,
+        label: title,
+        stage:
+          card === null
+            ? { kind: "glyph", glyph: "alarm", big: String(state.alarm), danger: true }
+            : cardPiece(state, card),
+        kicker: ["Threat", `Alarm ${reached.level}`],
+        title,
         summary: text ?? null,
-        // What the threshold set off, when it set something off.
-        effects: reached ? after(reached) : [],
+        effects: after(reached),
+      };
+    }
+    case "death": {
+      const died = events.findLast((e) => e.type === "died");
+      if (died?.type !== "died") break;
+      const title = `${who(died.rogue)} died`;
+      return {
+        ...base,
+        label: title,
+        stage: roguePiece(state, died.rogue),
+        kicker: [PHASE_NAMES[state.phase] ?? state.phase],
+        title,
+        effects: effectLines(
+          state,
+          events.filter((e) => e !== died),
+        ),
       };
     }
     case "handReplaced": {
@@ -933,20 +963,44 @@ function stepNow(scene: Scene, step: StepShown): NowData {
   return { ...base, label: phase, kicker: [phase], title: first ?? phase, effects: rest };
 }
 
+/** What rests on the acting rogue's own turn, which goes on: it has the box, with the turn's own buttons and what is left of it. */
+function restNow(scene: Scene, prompt: Prompt, rest: PlayedStep): NowData {
+  const { label, stage, kicker, title, summary, test, boosts, effects, why, hint } = stepTold(
+    { ...scene, state: rest.state },
+    rest,
+  );
+  const turn = turnNow(scene, prompt);
+  const told = { label, stage, kicker, title, summary, test, boosts, effects, why, hint };
+  return { ...turn, ...told, showing: "rest", left: turn.title };
+}
+
+/** What rests under something else: another's turn, or a question it led to. */
+function restData(scene: Scene, rest: PlayedStep): RestData {
+  const told = stepTold({ ...scene, state: rest.state }, rest);
+  const { kicker, title, test, effects, why } = told;
+  return { kicker, title: test ? null : title, test, effects, why };
+}
+
 /**
  * What the "now" box shows for a scene. The one function that fills it: a
  * step the rules played on their own comes first, while one is being shown;
- * then a prompt waiting for an answer, a result not yet put away, the turn,
- * and a game that is waiting on no one. Something being weighed shows in it for
- * as long as it is pointed at.
+ * then a prompt waiting for an answer, the turn, and a game that is waiting on
+ * no one. What the last command came to rests with it. Something being weighed
+ * shows in it for as long as it is pointed at.
  */
 export function nowData(scene: Scene): NowData {
   const now = resolvingNow(scene);
   const data = withProposal(scene, now);
   const table = tableData(scene);
   if (table.length === 0) return data;
-  const reading = data.showing === "turn" && !data.proposal ? readingData(scene, table) : null;
-  return { ...data, table, reading, stage: reading ? readingStage(reading) : data.stage };
+  const prompt = scene.state.pending;
+  const turn = prompt?.kind === "action" && !scene.step && !data.proposal;
+  const reading = turn ? readingData(scene, table) : null;
+  // A partner reading something is what is happening on their turn: it covers what rests.
+  if (turn && reading) {
+    return { ...turnNow(scene, prompt), table, reading, stage: readingStage(reading) };
+  }
+  return { ...data, table, reading: null };
 }
 
 /** What a partner is reading, on the stage. It comes and goes as they look around, so nothing opens for it, wherever this player's pointer is. */
@@ -956,13 +1010,13 @@ function readingStage({ defId, name }: Reading): StagePiece {
 
 /** What is being resolved now, or whose turn it is. */
 function resolvingNow(scene: Scene): NowData {
-  const { state, step, lastResult } = scene;
+  const { state, step, rest } = scene;
   if (step) return stepNow(scene, step);
   const prompt = state.pending;
-  if (prompt && prompt.kind !== "action") return promptNow(scene, prompt);
-  if (lastResult && !state.result) return resultNow(scene, lastResult);
-  if (prompt) return turnNow(scene, prompt);
-  return idleNow(scene);
+  if (!prompt) return idleNow(scene);
+  if (rest && restsOnTurn(state, rest)) return restNow(scene, prompt, rest);
+  const now = prompt.kind === "action" ? turnNow(scene, prompt) : promptNow(scene, prompt);
+  return rest ? { ...now, rest: restData(scene, rest) } : now;
 }
 
 // ── Pieces ───────────────────────────────────────────────────────────────────
@@ -1173,6 +1227,47 @@ function Stage({ piece }: { piece: StagePiece }) {
   }
 }
 
+/** What the last command came to, once something else is asked: small, and to be read at leisure. */
+function Rest({ rest: { kicker, title, test, effects, why } }: { rest: RestData }) {
+  return (
+    <div className="r-now-rest" data-motion={anchor.nowRest}>
+      <div className="r-now-rest-head">
+        <div className="r-now-kicker">
+          {kicker.map((part, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the parts are positional, and two can read the same
+            <span key={i}>{part}</span>
+          ))}
+        </div>
+        {test?.outcome && (
+          <span className="r-now-outcome" data-success={test.outcome.success}>
+            {test.outcome.success ? "Success" : "Failure"}
+          </span>
+        )}
+      </div>
+      {title && <div className="r-now-rest-title">{title}</div>}
+      {test && (
+        <>
+          <RollBar numbers={test} live={false} />
+          <span className="r-roll-words">{test.words}</span>
+        </>
+      )}
+      {effects.length > 0 && (
+        <div className="r-now-effects" data-motion={anchor.nowDid}>
+          {effects.map((line, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the lines are in order, and two can read the same
+            <div key={i}>{line}</div>
+          ))}
+        </div>
+      )}
+      {why && (
+        <div className="r-now-why" data-motion={anchor.nowDid}>
+          {why}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Buttons({
   buttons,
   onHover,
@@ -1238,6 +1333,12 @@ export function NowView({
   onPress?: (action: NowAction) => void;
 }) {
   const several = (data.proposal?.rolls.length ?? 0) > 1;
+  // Under a roll or a partner's side of the table there is only room for it beside the stage, where it scrolls.
+  const rest = data.rest && !data.proposal ? <Rest rest={data.rest} /> : null;
+  const beside = data.test !== null || (data.table?.length ?? 0) > 0;
+  // What a step did, or what rests, is said once it has been seen to happen; a turn's or a prompt's own lines are there at once.
+  const told = data.showing === "step" || data.showing === "rest";
+  const said = told ? `${anchor.rollSaid} ${anchor.nowDid}` : anchor.rollSaid;
   return (
     <section
       className="r-now r-panel"
@@ -1247,7 +1348,7 @@ export function NowView({
       data-over={drop === "over"}
       aria-label={data.label}
     >
-      <div className="r-now-head" data-test={data.test !== null}>
+      <div className="r-now-head" data-test={data.test !== null} data-motion={anchor.nowHead}>
         {/* Always there, so what's under it never moves. */}
         <div className="r-now-kicker">
           {data.kicker.map((part, i) => (
@@ -1255,12 +1356,14 @@ export function NowView({
             <span key={i}>{part}</span>
           ))}
         </div>
-        <div className="r-now-title">{data.title}</div>
+        <div className="r-now-title" data-motion={anchor.nowText}>
+          {data.title}
+        </div>
         {data.test?.outcome && <Outcome success={data.test.outcome.success} />}
       </div>
       {data.table && data.table.length > 0 && <TableView table={data.table} />}
       {data.test && (
-        <div className="r-now-roll">
+        <div className="r-now-roll" data-motion={anchor.nowRoll}>
           <RollBar numbers={data.test} />
           <RollWords numbers={data.test} />
           <TestSum test={data.test} diceOnStage={data.stage.kind === "dice"} />
@@ -1273,7 +1376,7 @@ export function NowView({
           <Proposal {...data.proposal} />
         </div>
       ) : (
-        <div className="r-now-main">
+        <div className="r-now-main" data-motion={anchor.nowMain}>
           <div className="r-now-stage" data-motion={anchor.stage}>
             <Stage piece={data.stage} />
           </div>
@@ -1283,10 +1386,14 @@ export function NowView({
             </div>
           ) : (
             <div className="r-now-scroll">
-              {!data.test && data.summary && <span className="r-now-summary">{data.summary}</span>}
+              {!data.test && data.summary && (
+                <span className="r-now-summary" data-motion={anchor.nowText}>
+                  {data.summary}
+                </span>
+              )}
               <Boosts boosts={data.boosts} />
               {data.effects.length > 0 && (
-                <div className="r-now-effects" data-motion={anchor.rollSaid}>
+                <div className="r-now-effects" data-motion={said}>
                   {data.effects.map((line, i) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: the lines are in order, and two can read the same
                     <div key={i}>{line}</div>
@@ -1294,7 +1401,7 @@ export function NowView({
                 </div>
               )}
               {data.why && (
-                <div className="r-now-why" data-motion={anchor.rollSaid}>
+                <div className="r-now-why" data-motion={said}>
                   {data.why}
                 </div>
               )}
@@ -1305,13 +1412,27 @@ export function NowView({
               )}
               {/* Last: it's there to refer to, and the card on stage shows it too. */}
               {data.test && data.summary && <div className="r-now-text">{data.summary}</div>}
+              {beside && rest}
             </div>
           )}
         </div>
       )}
-      {data.buttons.length > 0 && (
+      {!beside && rest}
+      {data.waitingFor && (
+        <div className="r-now-waiting">
+          Waiting for <RogueName who={data.waitingFor} />
+        </div>
+      )}
+      {(data.buttons.length > 0 || data.left) && (
         <div className="r-now-foot">
-          <Buttons buttons={data.buttons} onHover={onHover} onPress={onPress} />
+          {data.left && (
+            <span className="r-now-left" data-motion={anchor.nowDid}>
+              {data.left}
+            </span>
+          )}
+          {data.buttons.length > 0 && (
+            <Buttons buttons={data.buttons} onHover={onHover} onPress={onPress} />
+          )}
         </div>
       )}
       <span className="r-spoken" aria-live="polite">

@@ -75,10 +75,13 @@ export class Game {
     this.resume(undefined);
   }
 
-  /** Rebuilds a game from its setup and commands. */
+  /** Rebuilds a game from its setup and commands, with the last one's updates kept. */
   static replay(setup: GameSetup, commands: readonly Command[]): Game {
     const game = new Game(setup);
-    for (const command of commands) game.submit(command);
+    for (const [index, command] of commands.entries()) {
+      game.record = index === commands.length - 1;
+      game.submit(command);
+    }
     return game;
   }
 

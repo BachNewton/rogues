@@ -10,10 +10,14 @@
  * When a command makes the rules play steps of their own (enemies moving, the
  * Alarm, encounter cards), the screen plays them back one at a time
  * (`game/steps.ts`): each is the state as it stood at that step, with nobody
- * asked, and it either passes on a timer or holds until this player
- * acknowledges it (`advance`). The game itself is never held: `game` is always
- * the game as it stands, and what other players do meanwhile queues behind the
- * steps this player hasn't seen yet.
+ * asked, and it either passes on a timer or waits for the one player who leads
+ * it (`acknowledge`). The game itself is never held: `game` is always the game
+ * as it stands.
+ *
+ * Every player in a room is at the same place in those steps. A leader's press
+ * moves this screen and goes to the others through the link (`movedOn`), and
+ * theirs arrives the same way (`moveOnTo`). A command does too: only a player
+ * who has been moved past everything before it could have made it.
  */
 import {
   allRogueDefs,
@@ -32,21 +36,16 @@ import {
   toReplay,
   type Uid,
 } from "@rogues/engine";
+import type { Place } from "@rogues/server/protocol";
 import { create } from "zustand";
-import { sameCommand } from "../net/sync.ts";
 import { scaled } from "../ui/settings.ts";
 import { mayBackOut } from "./held.ts";
-import type { LastResult } from "./lastResult.ts";
 import { leadMs, type Plan, plan, planBack, planMs } from "./motions.ts";
 import { type OnScreen, onScreen, type Shown } from "./onScreen.ts";
 import { phaseNow } from "./round.ts";
-import { playback, stepIsFor, stepShown } from "./steps.ts";
+import { leads, ownStep, type Playback, type PlayedStep, playback, stepShown } from "./steps.ts";
 
-/**
- * What the screen shows (`OnScreen`), and what changes it. `lastResult` is the
- * last test the latest answer resolved, kept until the next answer or until
- * the player dismisses it. Debug changes keep it; undo and a new game clear it.
- */
+/** What the screen shows (`OnScreen`), and what changes it. */
 export interface GameStore extends OnScreen {
   game: Game;
   /**
@@ -59,18 +58,16 @@ export interface GameStore extends OnScreen {
   source: "none" | "room" | "replay";
   /** Set when a command was refused; cleared by the next change. */
   error: string | null;
-  /** Puts away the last test's result (its Done): the "now" box goes back to the turn, and the log keeps it. While the motion that leads to it plays, a press only settles that, as on a step that holds. */
-  dismissResult(): void;
   /** Moves on from the step on screen to the next: what its timer does. */
   advance(): void;
   /**
-   * The player's press of the control that moves on (`held`: a held key
-   * repeating). It moves on from a step only once the step has been seen: a
-   * press while its motion plays settles the motion and, on a step that holds,
-   * goes no further; a held key runs through steps that pass, and stops at one
-   * that holds.
+   * The player's press of the control that moves on from a step that waits. It
+   * does nothing unless this player leads the step; then it moves everyone on,
+   * but only once the step has been seen: a press while its motion plays just
+   * settles the motion. A step on a timer takes no press at all, or one that
+   * came as the timer ran out would land on whatever is next.
    */
-  acknowledge(held: boolean): void;
+  acknowledge(): void;
   /** Answers the prompt. `cards` is for an option answered with cards: the ones this answer names. */
   choose(option: Option, cards?: readonly Uid[]): void;
   debug(change: DebugChange): void;
@@ -98,6 +95,8 @@ export interface GameStore extends OnScreen {
 export interface GameLink {
   /** Whether a change can be made now: false while offline or catching up. */
   ready(): boolean;
+  /** This player, leading, just moved everyone on to `place`. */
+  movedOn(place: Place): void;
   /** `command` was just applied to `game`. */
   sent(game: Game, command: Command): void;
   /** A log of `n` was just cut back to `game`'s commands: by an undo, or backing out of an action. */
@@ -113,6 +112,7 @@ export interface GameLink {
 /** No room: changes go nowhere, and the viewer plays every rogue. */
 const DETACHED: GameLink = {
   ready: () => true,
+  movedOn() {},
   sent() {},
   undone() {},
   replaced() {},
@@ -133,6 +133,8 @@ interface Queued extends Shown {
   cut: boolean;
   /** What an action that was backed out of had held, and gives back now. */
   back?: HeldCosts | null;
+  /** For a step: where the game is once it has been moved on from. Null for a step only this player is shown, which nobody else moves. */
+  next?: Place | null;
 }
 
 /** How the screen moves to what it shows now; `n` counts them, so each is played once. */
@@ -211,65 +213,130 @@ function backedOut(game: Game): HeldCosts | null {
   return back && game.state.log.length === held.since ? held : null;
 }
 
-/**
- * Shows the game as it stands, with nothing new played back. `lastResult` is a
- * result to keep on screen with it, if there is one. What this player
- * has yet to see comes first, as far as it happened in `game` too: when someone
- * backs out or undoes, or the room fills in what a lost connection missed, only
- * what `game` no longer has goes. A debug change shows at once.
- */
-export function showGame(game: Game, lastResult: LastResult | null): void {
-  const { game: was } = useGame.getState();
-  const back = backedOut(game);
-  const shared = was === game ? 0 : sharedCommands(was, game);
-  const upTo = was.marks[shared]?.log ?? was.state.log.length;
-  const unseen =
-    shared === 0 ? [] : queue.filter(({ step, state }) => step && state.log.length <= upTo);
+/** Puts these on screen, in place of whatever was there or waiting. */
+function show(game: Game, shown: Queued[]): void {
   const head = queue[0];
-  // Behind steps still to be seen, only commands this client never had are jumped over.
-  const cut = unseen.length === 0 || game.commands.length > shared;
-  queue = [...unseen, { state: game.snapshot(), step: null, lastResult, cut, back }];
+  queue = shown;
   useGame.setState({ game });
   if (queue[0] !== head) present();
 }
 
-/** How many commands two games have in common, from the start. */
-function sharedCommands(a: Game, b: Game): number {
-  if (JSON.stringify(a.setup) !== JSON.stringify(b.setup)) return 0;
-  const differs = a.commands.findIndex((command, i) => !sameCommand(command, b.commands[i]));
-  return differs < 0 ? a.commands.length : differs;
+/**
+ * Shows the game as it stands, with nothing played back and `rest` beside what
+ * it asks: a new game, a debug change.
+ */
+export function showGame(game: Game, rest: PlayedStep | null): void {
+  const back = backedOut(game);
+  show(game, [{ state: game.snapshot(), step: null, rest, cut: true, back }]);
+}
+
+/**
+ * Command `n`'s steps, and which of them the players at `place` are waiting on:
+ * the first that waits for its leader and hasn't been moved on from, or -1.
+ * Only the last command can have one. A debug change plays nothing back.
+ */
+function waitingAt(game: Game, place: Place): Playback & { n: number; waiting: number } {
+  const n = game.commands.length - 1;
+  if (game.commands[n]?.type === "debug") return { n, steps: [], rest: null, waiting: -1 };
+  const { steps, rest } = playback(game, game.marks[n]?.log ?? 0);
+  const passed = place.n > n ? steps.length : place.n === n ? place.step : 0;
+  const waiting = steps.findIndex((s, i) => i >= passed && s.hold && !ownStep(s.events));
+  return { n, steps, rest, waiting };
+}
+
+/**
+ * Shows a game rebuilt from its commands, at the place its players are: at the
+ * step still waiting for its leader, if there is one, else as it stands, with
+ * what its last command came to beside it. Either is a cut: nothing on the
+ * screen before leads up to it.
+ */
+export function showGameAt(game: Game, place: Place): void {
+  const { n, steps, rest, waiting } = waitingAt(game, place);
+  if (waiting < 0) {
+    showGame(game, rest);
+    return;
+  }
+  show(game, [
+    ...queued(steps, n, [])
+      .slice(waiting)
+      .map((shown, i) => ({ ...shown, cut: i === 0 })),
+    { state: game.snapshot(), step: null, rest, cut: false },
+  ]);
+}
+
+/**
+ * Everyone is at `place`, as the room has it after this screen lost touch: goes
+ * on to it if behind, and back to the step still waiting if ahead of it, since
+ * a press of this player's that never reached the room moved nobody else.
+ */
+export function returnTo(place: Place): void {
+  const { game } = useGame.getState();
+  const { n, waiting } = waitingAt(game, place);
+  const at = queue.find((shown) => shown.next)?.next;
+  const ahead = waiting >= 0 && (!at || at.n > n || at.step > waiting + 1);
+  if (ahead) showGameAt(game, place);
+  else moveOnTo(place);
+}
+
+/** Command `n`'s steps, as they wait to be shown; `kept` are those of them only this player is shown that wait for them. */
+function queued(steps: readonly PlayedStep[], n: number, kept: readonly PlayedStep[]): Queued[] {
+  return steps.flatMap((each, i): Queued[] => {
+    const own = ownStep(each.events) !== null;
+    if (own && !kept.includes(each)) return [];
+    const next = own ? null : { n, step: i + 1 };
+    return [
+      { state: each.state, step: stepShown(++stepsShown, each), rest: null, cut: false, next },
+    ];
+  });
 }
 
 /**
  * Shows what a command just did to `game`, whose log had `from` events before
  * it: each step worth showing (`playback`), in order, then the game as it
- * stands. They join the end of the queue, so nothing already waiting is
- * skipped.
+ * stands with what it came to beside it. Whoever made it had been moved past
+ * everything before it, so every screen goes to it at once.
+ *
+ * The opening hands are settled all at once, each player their own, with nobody
+ * leading: a rogue's new hand is shown to whoever holds them. It rests, unless
+ * they have another hand to settle, which would take its place: then it waits
+ * for them alone.
  */
 export function showCommand(game: Game, from: number): void {
   const seats = link.seats(game.state);
-  const { steps: played, lastResult } = playback(game, from);
-  const steps = played.flatMap((each): Queued[] =>
-    stepIsFor(each.events, seats)
-      ? [
-          {
-            state: each.state,
-            step: stepShown(++stepsShown, each),
-            lastResult: null,
-            cut: false,
-          },
-        ]
-      : [],
-  );
+  const { steps, rest } = playback(game, from);
+  const opening = game.marks.at(-1)?.prompt === "mulligan";
+  const hand = steps.find((s) => seats.includes(ownStep(s.events) ?? "")) ?? null;
+  const { pending } = game.state;
+  const another =
+    pending?.kind === "mulligan" && pending.options.some((o) => seats.includes(o.player));
+  const mine = opening ? queue.filter((shown) => shown.step && !shown.next) : [];
+  const resting = opening ? (queue.at(-1)?.rest ?? null) : null;
+  show(game, [
+    ...mine,
+    ...queued(steps, game.commands.length - 1, hand && another ? [hand] : []),
+    {
+      state: game.snapshot(),
+      step: null,
+      rest: rest ?? (hand && !another ? hand : resting),
+      cut: false,
+    },
+  ]);
+}
+
+/** Everyone is at `place`: goes there, if this screen is behind it. */
+export function moveOnTo(place: Place): void {
+  const passed = ({ next }: Queued) =>
+    next && (next.n < place.n || (next.n === place.n && next.step <= place.step));
+  moveOn(queue.filter((shown) => !shown.step || !passed(shown)));
+}
+
+/** Leaves the step on screen for what is left of the queue. */
+function moveOn(left: Queued[]): void {
   const head = queue[0];
-  // What was the game as it stood is now behind it: only the steps still to be seen stay.
-  queue = [
-    ...queue.filter((shown) => shown.step !== null),
-    ...steps,
-    { state: game.snapshot(), step: null, lastResult, cut: false },
-  ];
-  useGame.setState({ game });
-  if (queue[0] !== head) present();
+  queue = left;
+  if (queue[0] === head) return;
+  if (!queue[0]?.step) playbackEnded = Date.now();
+  present();
 }
 
 /** Recomputes what the screen offers, after the seats this player holds changed. */
@@ -301,11 +368,13 @@ export const useGame = create<GameStore>((set, get) => {
     if (count <= 0 || count > game.commands.length) return;
     const kept = Game.replay(game.setup, game.commands.slice(0, -count));
     link.undone(kept, game.commands.length);
-    showGame(kept, null);
+    // Whoever made the command that was dropped had been moved past everything before it.
+    const rest = playback(kept, kept.marks.at(-1)?.log ?? 0).rest;
+    showGame(kept, rest);
   };
   // Stands in until a room's game arrives; the title screen shows none of it.
   const initial = new Game(freshSetup([allRogueDefs()[0]?.id ?? ""]));
-  const shown: Queued = { state: initial.snapshot(), step: null, lastResult: null, cut: true };
+  const shown: Queued = { state: initial.snapshot(), step: null, rest: null, cut: true };
   queue = [shown];
   return {
     ...screenOf(initial, shown),
@@ -332,38 +401,24 @@ export const useGame = create<GameStore>((set, get) => {
       try {
         game.debug(change);
         link.sent(game, game.commands.at(-1) as Command);
-        showGame(game, get().lastResult);
+        showGame(game, get().rest);
       } catch (e) {
         set({ error: e instanceof Error ? e.message : String(e) });
       }
     },
-    dismissResult() {
-      if (!get().lastResult) return;
+    advance() {
+      // The last entry is the game as it stands: there is nothing to move on to from there.
+      if (queue.length > 1 && queue[0]?.step) moveOn(queue.slice(1));
+    },
+    acknowledge() {
+      const { step, next } = queue[0] ?? {};
+      if (!step?.hold || !leads(step, get().seats) || !link.ready()) return;
       if (Date.now() < motionUntil) {
         motionUntil = 0;
         settleMotion();
         return;
       }
-      const head = queue[0];
-      if (head) head.lastResult = null;
-      set({ lastResult: null });
-    },
-    advance() {
-      // The last entry is the game as it stands: there is nothing to move on to from there.
-      if (queue.length < 2 || !queue[0]?.step) return;
-      queue = queue.slice(1);
-      if (!queue[0]?.step) playbackEnded = Date.now();
-      present();
-    },
-    acknowledge(held) {
-      const step = queue[0]?.step;
-      if (!step) return;
-      if (Date.now() < motionUntil) {
-        motionUntil = 0;
-        settleMotion();
-        if (step.hold) return;
-      }
-      if (held && step.hold) return;
+      if (next) link.movedOn(next);
       get().advance();
     },
     undo() {
@@ -385,7 +440,7 @@ export const useGame = create<GameStore>((set, get) => {
       link.leave();
       link = DETACHED;
       const { game, applied, divergence } = rebuildGame(replay);
-      showGame(game, null);
+      showGameAt(game, { n: game.commands.length, step: 0 });
       set({ source: "replay" });
       return { applied, divergence };
     },

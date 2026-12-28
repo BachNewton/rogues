@@ -66,6 +66,15 @@ export const anchor = {
   outcome: "roll:outcome",
   /** and what is said of it: how it came out, what it did, why it matters, how to answer it. */
   rollSaid: "roll:said",
+  /** The "now" box's parts: what this is, across its top; a roll under that; the stage and what is beside it; and what rests. */
+  nowHead: "now:head",
+  nowRoll: "now:roll",
+  nowMain: "now:main",
+  nowRest: "now:rest",
+  /** In them, its title and the text of what is being resolved, */
+  nowText: "now:text",
+  /** and what that did. */
+  nowDid: "now:did",
   /** The round strip's phases: the track they are joined into, and each of them. */
   phases: "phases",
   phase: (id: RoundPhase) => `phase:${id}`,
@@ -289,6 +298,9 @@ export function leadMs(plan: Plan | null): number {
   return first?.motions.every((m) => m.kind === "phase") ? first.ms : 0;
 }
 
+/** The parts of the "now" box that change together as a new thing comes into it; its buttons aren't among them. */
+const NOW_PARTS = [anchor.nowHead, anchor.nowRoll, anchor.nowMain, anchor.nowRest] as const;
+
 /** The beat in which what was held is spent. */
 const SPEND = "spend";
 
@@ -336,6 +348,9 @@ export function planBack(held: HeldCosts): Plan {
  * `phase` is the round's phase the strip showed as happening, and the one it
  * shows now: the light goes there where the log says the round did, so before
  * what the new phase does.
+ *
+ * The "now" box follows the same order: it says what a card or a room is once
+ * that has turned up, and what came of it once all of it has been seen.
  */
 export function plan(
   events: readonly GameEvent[],
@@ -395,6 +410,14 @@ export function plan(
     holds.push({ anchor: anchor.rollSaid, beat: outcome, at: "end", blank: true });
   };
 
+  /** The "now" box goes on showing what it did until something new has turned up. */
+  const holdNow = (beat: number) => {
+    // A card leaving its stage is on its way already: the box is empty until then.
+    const blank = spent !== null && spent.cards.length > 0;
+    for (const name of NOW_PARTS)
+      holds.push({ anchor: name, beat, at: "end", ...(blank && { blank }) });
+  };
+
   const spent = held.was && held.was.since !== held.now?.since ? held.was : null;
   if (spent) {
     for (const card of spent.cards) {
@@ -418,6 +441,8 @@ export function plan(
       ? events.findLast((e) => e.type === "phase" || e.type === "threatStep")
       : undefined;
 
+  /** An Alarm threshold was just reached: what comes into play next is its doing. */
+  let threshold = false;
   for (const e of events) {
     if (e === turning && phase.was && phase.now) {
       const wraps = phase.now === "refresh";
@@ -435,6 +460,9 @@ export function plan(
           const beat = add({ kind: "enter", piece }, "enter");
           hold(piece, beat, "start");
           hold(anchor.enemies, beat, "start");
+          // On its own, or it is told by the card or the room that reached the threshold.
+          if (threshold && events[0]?.type === "alarmThreshold") holdNow(beat);
+          threshold = false;
           if (from) hold(pileOf(from), beat, "start");
           break;
         }
@@ -478,6 +506,9 @@ export function plan(
         const each = from.kind === "encounterDeck" ? `:${e.card}` : "";
         const beat = add(motion, `card:${from.kind}>${to.kind}${each}`);
         cards.set(e.card, { motion, beat });
+        if (from.kind === "encounterDeck") {
+          holds.push({ anchor: anchor.nowText, beat, at: "end", blank: true });
+        }
         hold(pileOf(from), beat, "start", motion.after);
         if (!stays) hold(pileOf(to), beat, "end");
         break;
@@ -497,7 +528,9 @@ export function plan(
       case "revealed": {
         const room = anchor.room(e.cell);
         // Face down until it turns: the rogue walks into the unknown.
-        hold(room, add({ kind: "turn", room }, "turn"), "start");
+        const beat = add({ kind: "turn", room }, "turn");
+        hold(room, beat, "start");
+        holdNow(beat);
         break;
       }
       case "enemyAttacked":
@@ -559,6 +592,9 @@ export function plan(
       case "alarm":
         hold(anchor.alarm, last(), "end");
         break;
+      case "alarmThreshold":
+        threshold = true;
+        break;
       case "died":
       case "escaped": {
         const piece = anchor.rogue(e.rogue);
@@ -575,6 +611,9 @@ export function plan(
   if (trigger?.kind === "afterRoll") reroll(trigger.test);
   if (strike && trigger?.kind === "wouldTakeDamage" && trigger.source === "enemy") {
     strike.held = true;
+  }
+  if (beats.some((beat) => beat.motions.some((m) => m.kind !== "phase"))) {
+    holds.push({ anchor: anchor.nowDid, beat: last(), at: "end", blank: true });
   }
   // Each beat starts as the one before lands, after a rest where there is one.
   beats.forEach((beat, i) => {

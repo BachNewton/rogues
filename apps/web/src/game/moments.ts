@@ -43,13 +43,15 @@ type Part =
   | "over";
 
 /**
- * How a part of the round divides into moments. With neither field the part is
+ * How a part of the round divides into moments. With no field the part is
  * one moment. What the part begins with (`phase`, `threatStep`) belongs to its
  * first moment.
  */
 interface Division {
   /** Each of these begins a moment of its own. A part with none of them is one moment. */
   each?: EventType;
+  /** Each of these begins a moment of its own, apart from what the part began with. */
+  apart?: EventType;
   /** Each of these ends a moment. What comes after the last isn't one. */
   upTo?: EventType;
 }
@@ -62,7 +64,7 @@ const ROUND: Record<Part, Division | null> = {
   endOfPlayerPhase: {},
   move: { each: "enemyMoved" },
   attack: { each: "enemyAttacked" },
-  alarm: {},
+  alarm: { apart: "alarmThreshold" },
   encounters: { upTo: "encounterResolved" },
   over: null,
 };
@@ -125,6 +127,7 @@ function endsHere(
   // A test's outcome is known before anything else is asked, and before another test.
   if (has(events, "testResolved") && (stop || next.type === "testStarted")) return true;
   if (division?.upTo) return last === division.upTo;
+  if (next.type === division?.apart) return true;
   return next.type === division?.each && has(events, division.each);
 }
 
@@ -142,7 +145,8 @@ function finished(
   if (division.upTo) return events.at(-1)?.type === division.upTo;
   // Otherwise a part that is one moment never got to its end if the game ended in it.
   if (over) return has(events, division.each);
-  return stop === "free" || partBegun(next) !== null || (!!next && next.type === division.each);
+  if (stop === "free" || partBegun(next) !== null) return true;
+  return !!next && (next.type === division.each || next.type === division.apart);
 }
 
 /** What `events` are a moment of, and which of them are in it; null for none. */

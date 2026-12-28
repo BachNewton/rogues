@@ -5,12 +5,15 @@
  * what each message from the room does to it.
  */
 import type { Command, GameSetup } from "@rogues/engine";
+import type { Place } from "@rogues/server/protocol";
 
 /** The game as the room holds it: everything this client has been told. */
 export interface RoomLog {
   epoch: number;
   setup: GameSetup;
   commands: Command[];
+  /** How far everyone has been moved on in what it plays back. */
+  place: Place;
 }
 
 /** What a relayed command does to the client's game. */
@@ -35,7 +38,7 @@ export function sameCommand(a: Command | undefined, b: Command | undefined): boo
  */
 export function matchesLog(
   local: { setup: GameSetup; commands: readonly Command[] },
-  log: RoomLog,
+  log: Pick<RoomLog, "setup" | "commands">,
 ): boolean {
   return (
     JSON.stringify(local.setup) === JSON.stringify(log.setup) &&

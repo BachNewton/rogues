@@ -12,6 +12,12 @@
  * command only when both still match: the first command to arrive wins, and a
  * client whose command lost corrects itself from the commands it receives.
  *
+ * The rules play steps of their own between commands, which every screen shows
+ * at the same place, moved on by the press of the one player who leads each
+ * step. The room keeps that place and passes each press on, so a client that
+ * joins or reloads is where everyone else is. It never works out the steps, who
+ * leads them, or whether anyone is waited for: the clients' engines do.
+ *
  * The room also passes on who plays each rogue. Seats are shared: a player may
  * hold several rogues, and several players (or one player's several devices)
  * may hold the same one. The room doesn't decide who holds what. It accepts
@@ -32,6 +38,17 @@ export const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 export function isRoomCode(value: string): boolean {
   return /^[A-HJ-NP-Z2-9]{4}$/.test(value);
+}
+
+/**
+ * How far everyone has been moved on in what the game plays back: past the
+ * first `step` steps of command `n`, and past everything before that command.
+ * One that names an older command than the log's last says nobody has been moved
+ * on in that last one yet. Every client counts the same steps.
+ */
+export interface Place {
+  n: number;
+  step: number;
 }
 
 /** What a client reports about the game after its own change, for the list of games. */
@@ -143,6 +160,8 @@ export type ClientMessage =
   | { type: "undo"; epoch: number; n: number; keep: number; status: GameStatus }
   /** Replace the room's game with a new one, made against a log of `n` commands. */
   | { type: "newGame"; epoch: number; n: number; setup: GameSetup; status: GameStatus }
+  /** The player, leading, moved everyone on to this place in the log's last command. */
+  | { type: "place"; epoch: number; place: Place }
   /** What the player is on now, for `rogue`; null when nothing. Relayed to the others, never stored. */
   | { type: "attention"; rogue: RogueId; on: Attention | null };
 
@@ -151,11 +170,13 @@ export type ServerMessage =
   /** The first message on every connection: the room's stamp, for the client to compare with its own. */
   | { type: "stamp"; stamp: string }
   /** The whole game: after a hello that can't be answered with a tail, an undo or a back-out, or a new game. */
-  | { type: "game"; epoch: number; setup: GameSetup; commands: Command[] }
+  | { type: "game"; epoch: number; setup: GameSetup; commands: Command[]; place: Place }
   /** The answer to a hello: the commands from `from` on, all the client is missing. */
-  | { type: "synced"; epoch: number; from: number; commands: Command[] }
+  | { type: "synced"; epoch: number; from: number; commands: Command[]; place: Place }
   /** A command just accepted, at place `n` in the log; sent to everyone, its sender included. */
   | { type: "command"; epoch: number; n: number; command: Command }
+  /** Another player, leading, moved everyone on to this place. */
+  | { type: "place"; epoch: number; place: Place }
   /** Who is in the room and what each holds; `you` is the id of the connection it is sent to. */
   | { type: "presence"; players: Player[]; you: string }
   /** What another player is on now, for one of their rogues; null when nothing. */

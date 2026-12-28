@@ -73,7 +73,9 @@ function AlarmView({ alarm }: { alarm: AlarmData }) {
           <Glyph name="alarm" />
           Alarm {alarm.level}
         </span>
-        {alarm.next !== null && <span className="r-step-note">Next at {alarm.next}</span>}
+        {alarm.next !== null && (
+          <span className="r-step-note">Next escalation at {alarm.next}</span>
+        )}
       </span>
       <span className="r-meter" aria-hidden="true">
         {Array.from({ length }, (_, n) => n).map((i) => (

@@ -35,9 +35,9 @@ useGame.subscribe((now, before) => {
     useUi.setState({ over: null });
 });
 
-// A roll's result just came in: it shows until the player points at something anew.
+// Something just came to rest (a roll's result, what a room did): it shows until the player points at something anew.
 useGame.subscribe((now, before) => {
-  if (now.lastResult && now.lastResult !== before.lastResult) useUi.setState({ pointing: null });
+  if (now.rest && now.rest !== before.rest) useUi.setState({ pointing: null });
 });
 
 useGame.subscribe((now, before) => {

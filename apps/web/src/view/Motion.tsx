@@ -38,6 +38,8 @@ interface Seen {
   box: Box;
   /** The anchors of everything it stands for: several for a token identical enemies share. */
   names: string[];
+  /** The room it was in, for a piece: by the time a piece that went is played, it is off the page. */
+  room?: string | undefined;
   /** A copy of how it looked just before the change, for what the plan needs. */
   look?: HTMLElement;
 }
@@ -96,10 +98,12 @@ function scan(): Seens {
     const names = (el.dataset.motion ?? "").split(" ");
     const box = boxOf(el);
     if (!box) continue;
+    const room = names[0]?.startsWith("piece:") ? roomOf(el) : undefined;
+    const seen: Seen = { el, box, names, room };
     for (const name of names) {
       const list = found.get(name) ?? [];
-      if (el.dataset.drag !== undefined) list.unshift({ el, box, names });
-      else list.push({ el, box, names });
+      if (el.dataset.drag !== undefined) list.unshift(seen);
+      else list.push(seen);
       found.set(name, list);
     }
   }
@@ -1079,9 +1083,23 @@ function moved(plan: Plan): Set<string> {
 /** What slides when it stays but moves: cards and the plate in a row, tokens in a room. */
 const SLIDES = ["card:", "piece:", "plate:"];
 
-/** What stayed but moved, slides from where it was to where it is: cards making room in a row, tokens in a room. */
+/** The room an element is in, by its anchor; undefined for anything not in one. */
+function roomOf(el: HTMLElement | undefined): string | undefined {
+  return el?.closest<HTMLElement>("[data-motion^='room:']")?.dataset.motion;
+}
+
+/** What stayed but moved, slides from where it was to where it is: cards making room in a row, tokens in a room, which close up only once a token that went is gone. */
 function slideTheRest(plan: Plan, p: Played): void {
   const skip = moved(plan);
+  /** When the last piece to go from each room is gone. */
+  const gone = new Map<string | undefined, number>();
+  for (const beat of plan.beats) {
+    for (const m of beat.motions) {
+      if (m.kind !== "leave") continue;
+      const room = firstOf(p.before.seen, m.piece)?.room;
+      gone.set(room, Math.max(gone.get(room) ?? 0, beat.at + beat.ms));
+    }
+  }
   /** What has slid already: a token several enemies share slides once, from where one of them was. */
   const slid = new Set<HTMLElement>();
   for (const [name, now] of p.after) {
@@ -1102,7 +1120,10 @@ function slideTheRest(plan: Plan, p: Played): void {
           [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }],
           {
             duration: scaled(name.startsWith("piece:") ? MOTION_MS.enter : MOTION_MS.card),
+            delay: scaled(name.startsWith("piece:") ? (gone.get(roomOf(is.el)) ?? 0) : 0),
             easing: EASE,
+            // Until its turn comes it stays where it was.
+            fill: "backwards",
             composite: "add",
           },
         );
@@ -1114,7 +1135,7 @@ function slideTheRest(plan: Plan, p: Played): void {
 /** When the room a held part of it is in has turned over, for one a plan turns: until then its back shows how the part was. 0 for anything else. */
 function turned(plan: Plan, el: HTMLElement | undefined): number {
   if (!el?.dataset.motion?.startsWith("locks:")) return 0;
-  const room = el.closest<HTMLElement>("[data-motion^='room:']")?.dataset.motion;
+  const room = roomOf(el);
   const beat = plan.beats.find((b) => b.motions.some((m) => m.kind === "turn" && m.room === room));
   return beat ? beat.at + beat.ms : 0;
 }

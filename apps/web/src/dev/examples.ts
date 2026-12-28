@@ -20,9 +20,15 @@ import {
   type RogueId,
 } from "@rogues/engine";
 import type { Attention } from "@rogues/server/protocol";
-import type { LastResult } from "../game/lastResult.ts";
 import { onScreen, type Shown } from "../game/onScreen.ts";
-import { kindOf, playback, type StepKind, stepIsFor, stepShown } from "../game/steps.ts";
+import {
+  kindOf,
+  ownStep,
+  type PlayedStep,
+  playback,
+  type StepKind,
+  stepShown,
+} from "../game/steps.ts";
 import { dropZonesFor } from "../ui/menuModel.ts";
 import type { DropZone, UiStore } from "../ui/store.ts";
 import { weighedOption } from "../ui/weighing.ts";
@@ -82,7 +88,7 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
   const game = new Game(example.setup);
   if (!example.opening) game.keepHands();
   game.record = true;
-  let lastResult: LastResult | null = null;
+  let rest: PlayedStep | null = null;
   let from = 0;
   example.steps.forEach((step, i) => {
     from = game.state.log.length;
@@ -94,21 +100,24 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
       const message = e instanceof Error ? e.message : String(e);
       throw new Error(`Step ${i + 1} of ${example.name}: ${message}`);
     }
-    // As the game store does: an answer sets the result it resolved; a debug change keeps it.
-    if (command.type === "choose") ({ lastResult } = playback(game, from));
+    // As the game store does: what an answer came to rests beside what is asked next; a debug change keeps it.
+    if (command.type === "choose") ({ rest } = playback(game, from));
   });
   const { online, attention, step: kind } = example;
   const seats = online?.seats ?? game.state.rogues.map((r) => r.id);
   // The step asked for, of those the screen shows this player of the last command.
-  const played = playback(game, from).steps.filter((p) => stepIsFor(p.events, seats));
+  const played = playback(game, from).steps.filter((p) => {
+    const own = ownStep(p.events);
+    return own === null || seats.includes(own);
+  });
   const at = kind ? played.find((p) => kindOf(p) === kind) : undefined;
   if (kind && !at) {
     const kinds = played.map((p) => kindOf(p)).join(", ");
     throw new Error(`${example.name}: the last command played no "${kind}" step (${kinds})`);
   }
   const shown: Shown = at
-    ? { state: at.state, step: stepShown(1, at), lastResult: null }
-    : { state: game.snapshot(), step: null, lastResult };
+    ? { state: at.state, step: stepShown(1, at), rest: null }
+    : { state: game.snapshot(), step: null, rest };
   const { state } = shown;
   const ui = typeof example.ui === "function" ? example.ui(state) : example.ui;
   const scene = sceneOf(
@@ -1430,7 +1439,8 @@ const NOW: Example[] = [
   },
   {
     name: "step-hand-replaced",
-    about: "A step that holds: Spider's two replacements are in, the cards given up shuffled away",
+    about:
+      "Spider's two replacements are in: waits for his player, who has Lydia's hand still to settle",
     setup: quiet(),
     steps: [replace("spider", "shiv", "hidden-cache")],
     opening: true,
@@ -1545,7 +1555,7 @@ const NOW: Example[] = [
   },
   {
     name: "step-enemy-moves",
-    about: "A step the rules played: a guard moves into the rogues' room, and holds for Continue",
+    about: "A step that passes on a timer: a guard moves into the rogues' room",
     setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
     steps: [
       debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
@@ -1555,7 +1565,7 @@ const NOW: Example[] = [
   },
   {
     name: "step-enemy-attacks",
-    about: "A step the rules played: the guard attacks Spider, with what it left him",
+    about: "A step that passes on a timer: the guard attacks Spider, with what it left him",
     setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
     steps: [
       debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
@@ -1565,71 +1575,67 @@ const NOW: Example[] = [
   },
   {
     name: "step-alarm",
-    about: "A step that passes on a timer: the Alarm rises, crossing no threshold",
+    about: "A step that passes on a timer: the Alarm rises",
     setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
     steps: [...endRound(["spider", "lydia"])],
     step: "alarm",
   },
   {
     name: "step-alarm-threshold",
-    about: "A step that holds: the Alarm reaches 10, and Varick arrives",
+    about: "The Alarm reached 10, and Varick arrives: waits for whoever draws first",
     setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
     steps: [debug({ op: "setAlarm", value: 9 }), ...endRound(["spider", "lydia"])],
-    step: "alarm",
+    step: "threshold",
   },
   {
     name: "step-encounter",
     about:
-      "A step the rules played: Heightened Security, which asks nothing, shown with what it did",
+      "Heightened Security, which asks nothing, with what it did: waits for Spider, who drew it",
     setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
     steps: [...endRound(["spider", "lydia"])],
     step: "encounter",
   },
   {
     name: "step-encounter-result",
-    about: "A step the rules played: Hail of Arrows resolved, its test's outcome held for Done",
+    about: "Hail of Arrows resolved, its test's outcome: waits for Spider, who rolled it",
     setup: quiet({ encounters: ["hail-of-arrows", "heightened-security"] }),
     steps: [...endRound(["spider", "lydia"]), debug({ op: "forceDice", values: [1, 2] }), roll],
     step: "result",
   },
   {
-    name: "step-reveal-locks",
-    about: "Sudden Portcullis revealed: its On Reveal and the locks it added, held for Continue",
+    name: "rest-reveal-locks",
+    about:
+      "Sudden Portcullis revealed: its On Reveal and the locks it added rest while Spider goes on",
     setup: quiet(),
     steps: intoRoom("D4", "C4"),
-    step: "reveal",
   },
   {
-    name: "step-reveal-guard",
-    about: "Patrol Route revealed: the guard it brought in",
+    name: "rest-reveal-guard",
+    about: "Patrol Route revealed: the guard it brought in, resting while Spider goes on",
     setup: quiet(),
     steps: intoRoom("D2", "C2"),
-    step: "reveal",
   },
   {
-    name: "step-reveal-guards",
-    about: "Barracks revealed: the two guards it called up",
+    name: "rest-reveal-guards",
+    about: "Barracks revealed: the two guards it called up, resting while Spider goes on",
     setup: quiet(),
     steps: intoRoom("D4", "E4"),
-    step: "reveal",
   },
   {
-    name: "step-reveal-varick",
-    about: "Front Office revealed with the Alarm low: Varick arrives",
+    name: "rest-reveal-varick",
+    about: "Front Office revealed with the Alarm low: Varick arrives, and Spider goes on",
     setup: quiet(),
     steps: intoRoom("C4", "B4"),
-    step: "reveal",
   },
   {
-    name: "step-result-before-choice",
-    about: "Holding Cells' deal succeeded: its result held for Done, before it asks what to take",
+    name: "rest-before-choice",
+    about: "Holding Cells' deal succeeded: its result rests under what it asks Spider to take",
     setup: quiet(),
     steps: DEAL_MADE,
-    step: "result",
   },
   {
     name: "step-result-killed",
-    about: "A failed attack that got Spider killed: its result held for Done, before Lydia's turn",
+    about: "A failed attack that got Spider killed: waits for Spider's player, before Lydia's turn",
     setup: quiet(),
     steps: [
       debug({ op: "spawnEnemy", defId: "varick", cell: "B1" }),
@@ -1647,8 +1653,8 @@ const NOW: Example[] = [
     steps: HUMAN_KILLED,
   },
   {
-    name: "step-result-injury",
-    about: "Sprained Ankle's test at the end of Spider's turn: its result held for Done",
+    name: "rest-next-turn",
+    about: "Sprained Ankle's test at the end of Spider's turn: its result rests while Lydia acts",
     setup: quiet(),
     steps: [
       debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" }),
@@ -1656,7 +1662,6 @@ const NOW: Example[] = [
       debug({ op: "forceDice", values: [6, 5] }),
       roll,
     ],
-    step: "result",
   },
   {
     name: "step-deck-lost",
@@ -1675,7 +1680,7 @@ const NOW: Example[] = [
   },
   {
     name: "step-encounter-after-result",
-    about: "Hail of Arrows once its result has been shown and Dodge passed: the damage it did",
+    about: "Hail of Arrows once Dodge has been passed: the damage it did, waiting for Spider",
     setup: quiet({ encounters: ["hail-of-arrows", "heightened-security"] }),
     steps: [
       ...give("spider", "dodge"),
@@ -1686,6 +1691,40 @@ const NOW: Example[] = [
       pass("spider"),
     ],
     step: "encounter",
+  },
+  {
+    name: "step-waiting-for",
+    about: "Spider drew Heightened Security, as Lydia's player sees it: who everyone waits for",
+    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    steps: [...endRound(["spider", "lydia"])],
+    step: "encounter",
+    online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
+  },
+  {
+    name: "step-threshold-waiting-for",
+    about: "The Alarm brought Varick in, as Lydia's player sees it: Spider draws first",
+    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    steps: [debug({ op: "setAlarm", value: 9 }), ...endRound(["spider", "lydia"])],
+    step: "threshold",
+    online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
+  },
+  {
+    name: "step-death",
+    about: "A guard's attack killed Spider: told by itself, and waits for his player",
+    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    steps: [
+      debug({ op: "setHealth", rogue: "spider", value: 1 }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
+      ...endRound(["spider", "lydia"]),
+    ],
+    step: "death",
+  },
+  {
+    name: "rest-partner-turn",
+    about: "Sudden Portcullis on Lydia's screen: the same information rests while Spider goes on",
+    setup: quiet(),
+    steps: intoRoom("D4", "C4"),
+    online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
   },
   {
     name: "step-refresh",
@@ -1812,15 +1851,14 @@ const NOW: Example[] = [
   },
   {
     name: "result-keyboard",
-    about: "A result with the keyboard: Done highlighted, the default action, with its key",
+    about: "A result resting on Spider's turn, with the keyboard: the turn's own buttons under it",
     setup: quiet(),
     steps: [debug({ op: "forceDice", values: [6, 5] }), choose("spider", "pickLock:B1"), roll],
     ui: { cursorVisible: true, device: "keyboard" },
   },
   {
     name: "result-cursor-on-card",
-    about:
-      "A result while the cursor is on a card in hand: Enter acts on the card, so Done has no key",
+    about: "The same with the cursor on a card in hand, which Enter acts on",
     setup: quiet(),
     steps: [debug({ op: "forceDice", values: [6, 5] }), choose("spider", "pickLock:B1"), roll],
     ui: (state) => ({ ...cursorOnHand("spider", "crowbar")(state), device: "keyboard" }),
@@ -3123,6 +3161,13 @@ const DETAILS: Example[] = [
     setup: quiet(),
     steps: [debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "D3" })],
     details: () => "phase:attack",
+  },
+  {
+    name: "phase-alarm",
+    about: "The Alarm at 9, about to reach a threshold: it says how high, never what that sets off",
+    setup: quiet(),
+    steps: [debug({ op: "setAlarm", value: 9 })],
+    details: () => "phase:alarm",
   },
   {
     name: "healthy",

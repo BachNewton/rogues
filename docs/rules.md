@@ -378,6 +378,7 @@ In Jailbreak:
 The Alarm starts at 0 and rises by 1 each threat phase, plus whatever cards add.
 Scenarios set thresholds, each with an event. A threshold's event happens once,
 the first time the Alarm reaches or passes it, even when one rise jumps over it.
+The players know at which levels something will happen, but not what until it does.
 
 Jailbreak's **Alarm 10** puts Varick into play in the Front Office, even while it's
 still face down, and doesn't reveal it: only a rogue entering reveals a location.

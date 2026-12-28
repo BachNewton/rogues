@@ -600,3 +600,65 @@
 .r-reading-side {
   white-space: nowrap;
 }
+
+/*
+ * What the last command came to, under what is asked now: a strip across the
+ * box, set apart by a line, with nothing to press. Under a roll or a partner's
+ * side of the table it is beside the stage instead, and scrolls with the rest.
+ */
+.r-now-rest {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--r-link) transparent;
+  box-sizing: border-box;
+  padding-top: 8px;
+  border-top: 1px solid var(--r-link);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.r-now-scroll > .r-now-rest {
+  flex: none;
+}
+.r-now-rest-head {
+  position: relative;
+  flex: none;
+  min-height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.r-now-rest .r-now-outcome {
+  position: static;
+  flex: none;
+  font-size: 11px;
+  line-height: 18px;
+}
+.r-now-rest-title {
+  font-family: var(--r-font-heading);
+  font-size: 13px;
+  font-weight: 700;
+}
+/* Who everyone waits for, where the button would be. */
+.r-now-waiting {
+  flex: none;
+  min-height: var(--r-button-h);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  color: var(--r-muted);
+}
+/* What is left of the turn, level with its buttons. */
+.r-now-foot:has(> .r-now-left) {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.r-now-left {
+  font-family: var(--r-font-heading);
+  font-weight: 700;
+}
