@@ -1422,8 +1422,8 @@ game-over screen lists every objective.
 ## Card layouts
 
 Every card in the game, in hand, in play, revealed, in a pile's list or on a
-details card, is drawn in one of two layouts (`CardFace`, and `RoomFace` for a
-room, in `view/Card.tsx`), at one size each. Nothing else shows a card but its
+details card, or in the lobby, is drawn in one of two layouts (`CardFace`, with
+`RoomFace` for a room and `RogueFace` for a rogue, in `view/Card.tsx`), at one size each. Nothing else shows a card but its
 art alone, as a picture beside a line of text (`CardThumb`).
 
 - **Mini**, wherever a card is a thing on the table: 98 × 138 in a window 720px
@@ -1441,15 +1441,16 @@ Both have the same parts in the same places:
   why the card can't be played.
 - **Defense** is a shield on the top right corner of an enemy or a room.
 - **The art** is the top of the card, and **the title** is under it.
-- **The type line** is an icon and a word: Item, Event, Ally, Enemy, Danger or
-  Room; full adds the subtype ("Item · Weapon"). At its right is the one more
-  thing that matters about the card: an enemy's health, a room's locks, a die
+- **The type line** is an icon and a word: Item, Event, Ally, Enemy, Danger, Room
+  or Rogue; full adds the subtype ("Item · Weapon"). At its right is the one more
+  thing that matters about the card: an enemy's or a rogue's health, a room's locks, a die
   for a danger that is tested against, a circular arrow for an exhausted item.
 - **Fast** is a yellow bolt on the left edge. That a card costs an action is
   what every card does, so nothing says it.
-- **The class** is the colour of its edge, and has no word.
+- **The class** is the colour of its edge, and has no word. A rogue has two, half
+  the edge each, and their full card names them.
 - **An enemy's** full card has its Awareness, Damage and Health, with their
-  names; **an item's** starts each ability with what it costs, in bold ("Action,
+  names; **a rogue's** has their four stats and health; **an item's** starts each ability with what it costs, in bold ("Action,
   1 use:").
 
 ## Card art
@@ -1743,17 +1744,15 @@ on it opens it again.
 
 **The rogues** are cards, handled as cards are anywhere in the game. The six
 are in a row along the top, the **pool**, each a full card with all there is to
-choose by: their name and title, token, two classes, health, four stats and
-ability, all from the engine's content. A card is flat and dark, and its edge
-is half in the colour of each class (`view/RogueCard.tsx`). Under the pool is a
+choose by: their token, name and title, two classes, four stats, health and
+ability, all from the engine's content. Under the pool is a
 row of **areas**, one for each player, the player's own first and named "You".
 
 - **Taking a rogue** is dragging their card down from the pool to the player's
   own area. Or a click picks it up: it rises, and where it can go lights up; a
   second click, on it or on the place, puts it there, and Esc puts it back.
   **Giving one back** is the same, from the area to the pool.
-- **In an area a rogue is a small card**: name, token and health. Their full
-  card is their details card. The place they left in the pool stays empty, so
+- **In an area a rogue is a mini**, and their full card is their details card. The place they left in the pool stays empty, so
   none of the others move.
 - **Any player holds any number of rogues**, and there are four at most
   between them. With four taken the pool dims, and no more can be picked up.

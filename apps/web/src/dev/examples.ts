@@ -3359,6 +3359,13 @@ const DETAILS: Example[] = [
     details: () => detailsKey.room("B2"),
   },
   {
+    name: "pick",
+    about: "A rogue taken in the lobby: the full card of their mini",
+    setup: quiet(),
+    steps: [],
+    details: () => detailsKey.pick("whisper"),
+  },
+  {
     name: "action",
     about: "A basic action: what it rolls against, and its key",
     setup: quiet(),

@@ -14,10 +14,10 @@ import type { RogueId } from "@rogues/engine";
 import type { Tale } from "@rogues/server/protocol";
 import type { CSSProperties, ReactNode, PointerEvent as ReactPointerEvent } from "react";
 import type { StoryPage } from "../ui/storybook.ts";
+import { type CardSize, RogueFace } from "./Card.tsx";
 import { detailsKey } from "./detailsKey.ts";
 import { Button } from "./kit.tsx";
 import { nameOf } from "./People.ts";
-import { RogueCard } from "./RogueCard.tsx";
 import { ClosedBook, StorybookView } from "./Storybook.tsx";
 
 /** The most areas in the row: anyone more who holds no rogue is named under it. */
@@ -76,7 +76,7 @@ function Rogue({
   events,
 }: {
   rogue: RogueId;
-  size: "full" | "mini";
+  size: CardSize;
   lobby: LobbyData;
   disabled?: boolean;
   events?: RogueEvents | undefined;
@@ -92,7 +92,7 @@ function Rogue({
       data-details={size === "mini" && !busy ? detailsKey.pick(rogue) : undefined}
       {...events?.(rogue)}
     >
-      <RogueCard rogue={rogue} size={size} />
+      <RogueFace rogue={rogue} size={size} />
     </button>
   );
 }
@@ -250,7 +250,7 @@ export function LobbyView({
       </div>
       {dragged && (
         <div className="r-pick-ghost" style={{ left: dragged.x, top: dragged.y }}>
-          <RogueCard rogue={dragged.rogue} size="mini" />
+          <RogueFace rogue={dragged.rogue} size="mini" />
         </div>
       )}
     </main>
