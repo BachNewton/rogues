@@ -1240,8 +1240,8 @@ only heard, since the screen says it all.
 | A card drawn, from a rogue's deck or the encounter deck | As it leaves the deck; several from one deck one after another, each at a slightly different pitch | A card sliding |
 | An item put into play | As it lands | A belt handled |
 | Locks coming off | As the room's marks change: once for each lock, one after another | A key turning in a lock |
-| A rogue moving | As their token sets off | Four quiet footsteps |
-| A roll | As the first die lands on the table | Two dice landing on a wooden table and settling |
+| A rogue moving | As their token sets off, the last step as it arrives | Four quiet footsteps |
+| A roll | Each time a die lands on the table, and quiet as they lie still | Two dice landing on a wooden table and settling |
 | The Alarm rising | As its number changes, once however far it rises | One chime of a church bell in the distance: time passing, outside the dungeon |
 | The Alarm reaching a threshold | As the threshold is shown, in place of the chime when the two are shown together | The same bell striking the hour, each stroke fainter |
 | A rogue taking damage | As the blow lands | A blade striking leather, and the splatter after it |
@@ -1251,7 +1251,7 @@ only heard, since the screen says it all.
 | An enemy hurt by Blood Lance | The spell, then the lance, which strikes 1.2 s after the spell began | Magic swelling and crackling, a short silence, then a whoosh and a heavy strike |
 | An attack with a sword or the Hand Crossbow missing | With the roll's result | The swing or the shot alone |
 | An enemy hit, with anything else, bare hands and Chokehold included | As the blow lands; a miss makes no sound | A heavy punch |
-| An enemy killed | After the blow, as its token falls | A body falling, in one heavy thud |
+| An enemy killed | After the blow, as its token hits the ground | A body falling, in one heavy thud |
 | An objective achieved | As the sticker lands on its card | A stamp brought down on paper |
 | An objective lost | As its card is ripped | Paper torn in one pull |
 | The game over, and someone escaped | With the game-over panel | Church bells: one quick run of six down the scale, then three struck together in a major chord |

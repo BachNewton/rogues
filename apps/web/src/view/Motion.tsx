@@ -35,6 +35,7 @@ import {
   planMs,
 } from "../game/motions.ts";
 import { ROLL_MS, type RollMoment, rollAt, rolled, rollTimes } from "../game/rollPlay.ts";
+import { FALL_LANDS_MS, LOCK_CLICK_MS } from "../game/sounds.ts";
 import { onSettleMotion, type Transition, useGame } from "../game/store.ts";
 import { cameraNow } from "../ui/camera.ts";
 import { scaled } from "../ui/settings.ts";
@@ -907,20 +908,31 @@ function playLeave(m: Extract<Motion, { kind: "leave" }>, p: Played): void {
   if (!copy) return;
   // One of a stack goes alone.
   setCount(copy, 1);
+  /** How far through it is down. */
+  const lands = FALL_LANDS_MS / MOTION_MS.leave;
   animate(
     copy,
     m.fall
       ? [
-          { transform: "none", opacity: 1, filter: "none" },
-          { transform: "translateY(2px) rotate(-12deg)", opacity: 1, offset: 0.25 },
+          { transform: "none", opacity: 1, filter: "none", easing: "ease-out" },
+          { transform: "translateY(2px) rotate(-12deg)", offset: lands * 0.4, easing: "ease-in" },
+          // Down as the thud is heard, then lying there as it goes.
+          { transform: "translateY(10px) rotate(84deg) scale(0.9)", offset: lands },
+          { transform: "translateY(8px) rotate(75deg) scale(0.9)", offset: lands + 0.09 },
           {
-            transform: "translateY(10px) rotate(80deg) scale(0.8)",
+            transform: "translateY(10px) rotate(80deg) scale(0.9)",
+            opacity: 1,
+            filter: "grayscale(1)",
+            offset: lands + 0.18,
+          },
+          {
+            transform: "translateY(10px) rotate(80deg) scale(0.9)",
             opacity: 0,
             filter: "grayscale(1)",
           },
         ]
       : [{ opacity: 1 }, { opacity: 0 }],
-    { duration: scaled(MOTION_MS.leave), easing: "ease-in" },
+    { duration: scaled(MOTION_MS.leave), easing: m.fall ? "linear" : "ease-in" },
   ).finished.then(
     () => drop(copy),
     () => drop(copy),
@@ -1181,7 +1193,7 @@ function playLocks(m: Extract<Motion, { kind: "locks" }>, p: Played): void {
   animate(
     is.el.querySelector("[data-locks]") ?? is.el,
     [{ transform: "scale(1.5)" }, { transform: "none" }],
-    { duration: scaled(MOTION_MS.locks), easing: "ease-out" },
+    { duration: scaled(MOTION_MS.locks), delay: scaled(LOCK_CLICK_MS), easing: "ease-out" },
   );
 }
 

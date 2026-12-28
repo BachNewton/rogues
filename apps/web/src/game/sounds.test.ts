@@ -12,6 +12,7 @@ import { CARD_FIRST_MS, DECK_MS, MOTION_MS, plan } from "./motions.ts";
 import { ROLL_MS } from "./rollPlay.ts";
 import {
   DICE_TOUCH_MS,
+  EQUIP_LEAD_MS,
   FALL_AFTER_MS,
   LOCK_APART_MS,
   type SoundName,
@@ -67,7 +68,7 @@ describe("a card", () => {
     const game = recorded();
     game.debug({ op: "setGear", rogue: "spider", value: 10 });
     const sounds = heard(game, () => play(game, "crowbar"));
-    expect(sounds.cues).toEqual([{ sound: "equip", at: MOTION_MS.card, pitch: 0 }]);
+    expect(sounds.cues).toEqual([{ sound: "equip", at: MOTION_MS.card - EQUIP_LEAD_MS, pitch: 0 }]);
   });
 
   it("pulled from the encounter deck is heard as it comes out from behind the last", () => {
@@ -254,17 +255,23 @@ describe("an enemy", () => {
 });
 
 describe("a roll", () => {
-  it("is heard as the first die lands, and its second hit as the second does", () => {
+  it("is heard as each die lands, every time it bounces", () => {
     const start = { x: 200, y: 200 };
-    /** When a die is first down on the table. */
+    /** Each time a die comes down on the table. */
     const lands = (die: number) => {
-      for (let ms = 100; ms < ROLL_MS.throw; ms++)
-        if (pose(3, die, ms / ROLL_MS.throw, 40, start).h < 0.02) return ms + die * ROLL_MS.second;
-      return Number.NaN;
+      const height = (ms: number) => pose(3, die, ms / ROLL_MS.throw, 40, start).h;
+      const times = Array.from({ length: ROLL_MS.throw - 1 }, (_, i) => i + 1);
+      const down = times.filter(
+        (ms) => height(ms) <= height(ms - 1) && height(ms) < 0.005 && height(ms - 1) >= 0.005,
+      );
+      return down.map((ms) => ms + die * ROLL_MS.second);
     };
-    // Where the recording has its two hits.
-    expect(Math.abs(DICE_TOUCH_MS + 12 - lands(0))).toBeLessThan(20);
-    expect(Math.abs(DICE_TOUCH_MS + 135 - lands(1))).toBeLessThan(20);
+    /** Where the recording has its hits, from its start. */
+    const hits = [14, 140, 280, 410, 540].map((ms) => DICE_TOUCH_MS + ms);
+    const landings = [...lands(0), ...lands(1)];
+    expect(landings).toHaveLength(6);
+    for (const at of landings)
+      expect(Math.min(...hits.map((hit) => Math.abs(hit - at)))).toBeLessThan(25);
   });
 });
 

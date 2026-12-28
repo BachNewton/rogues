@@ -45,10 +45,13 @@ Clips
 draw            casino/card-slide-8
 equip           rpg/beltHandle1
 lock            key, from 0.27 s to 0.62 s
-move            steps, whole, in stereo at 128 kbit/s, only made louder (10.5 dB)
-dice            dice, from the first hit at 0.46 s; it breaks off with the dice
-                still rolling, so four of its own quieter taps follow, each
-                sooner and fainter, and a little room, in stereo at 128 kbit/s
+move            steps, made louder (10.5 dB), the gaps between its four steps cut
+                from 0.29 s to 0.24 s so that the last falls as the rogue
+                arrives, in stereo at 128 kbit/s
+dice            dice, from the first hit at 0.46 s, its bounces moved to where
+                the dice on screen have theirs, then three of its quieter taps
+                as they come to rest, and a little room, in stereo at
+                128 kbit/s
 alarm           bell, made distant (its highs above 2.6 kHz softened, a 2 s echo
                 added, faded out by 5 s), in stereo
 threshold       the alarm clip four times, 1.7 s apart, each fainter, in stereo

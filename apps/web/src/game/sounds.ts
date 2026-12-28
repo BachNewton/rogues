@@ -55,8 +55,17 @@ export const LOCK_APART_MS = 380;
 /** How long after the blow that killed it is heard an enemy's body is heard falling, as designed. */
 export const FALL_AFTER_MS = 330;
 
+/** When the body hits the ground, from the blow: into its recording, that is the thud. The token is down with it. */
+export const FALL_LANDS_MS = FALL_AFTER_MS + 40;
+
 /** How long after a roll's dice are thrown their sound starts, as designed: the first is heard as it lands (`view/diceThrow.ts`), and the second is in the same recording. */
 export const DICE_TOUCH_MS = 390;
+
+/** Into its recording, how long a lock's click comes: its marks change with it. */
+export const LOCK_CLICK_MS = 90;
+
+/** How long before an item's card stops its sound starts: the card slows into its place, so it looks landed about 110 ms before it stops, and the recording takes 100 ms to be heard. */
+export const EQUIP_LEAD_MS = 210;
 
 /** Cards drawn one after another differ a little, so several don't sound like one repeated. */
 const DRAW_PITCHES = [0, 1, -1, 0.5] as const;
@@ -113,7 +122,8 @@ export function soundsOf(events: readonly GameEvent[], plan: Plan, after: GameSt
           add("draw", at, DRAW_PITCHES[drawn.n % DRAW_PITCHES.length]);
           drawn.n++;
         }
-        if (m.to?.startsWith("inplay:") && isItem(after, m.card)) add("equip", at + MOTION_MS.card);
+        if (m.to?.startsWith("inplay:") && isItem(after, m.card))
+          add("equip", at + MOTION_MS.card - EQUIP_LEAD_MS);
         return;
       }
       case "carry":
