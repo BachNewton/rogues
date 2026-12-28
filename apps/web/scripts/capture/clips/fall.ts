@@ -17,8 +17,7 @@ export default clip({
   async play(d) {
     d.caption("Spider attacks the Imperial Official, at the end of the row. It has 1 health left.");
     await d.hold(1500);
-    await d.click("room:B1");
-    await d.click("option:Attack Imperial Official", { after: 600 });
+    await d.drag("button:Attack", "enemy #3", { after: 600 });
     d.caption("It falls, all the way. Only then do the other two close up.");
     await d.click("button:Roll", { after: 4200 });
   },

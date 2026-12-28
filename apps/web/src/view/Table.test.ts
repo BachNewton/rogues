@@ -29,15 +29,8 @@ describe("what a partner is reading", () => {
     expect(reading("partner-enemy")?.rows.at(-1)).toEqual({ label: "Health", side: "2 of 2" });
   });
 
-  it("is a room's menu they have open: what it offers them", () => {
-    const menu = reading("partner-menu");
-    expect(menu).toMatchObject({ defId: null, name: "Cell Block A" });
-    expect(menu?.rows.map((r) => r.label)).toContain("Attack Varick, the Prison Warden");
-  });
-
   it("is nothing for a card in their hand", () => {
     expect(reading("partner-card")).toBeNull();
-    expect(reading("partner-card-menu")).toBeNull();
   });
 });
 
@@ -55,11 +48,9 @@ describe("a partner's side of the table", () => {
     expect(seats("test-held-not-yours").map((s) => s.asked)).toEqual([true]);
   });
 
-  it("lifts the back of the card they point at, and marks one whose menu is open", () => {
-    const marks = (name: string) => seats(name)[0]?.hand.map((c) => [c.lifted, c.menu]);
-    const rest = [false, false];
-    expect(marks("partner-card")?.slice(0, 3)).toEqual([rest, [true, false], rest]);
-    expect(marks("partner-card-menu")?.slice(0, 3)).toEqual([rest, [true, true], rest]);
+  it("lifts the back of the card they point at", () => {
+    const lifted = seats("partner-card")[0]?.hand.map((c) => c.lifted);
+    expect(lifted?.slice(0, 3)).toEqual([false, true, false]);
   });
 });
 

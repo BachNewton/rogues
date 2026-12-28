@@ -26,7 +26,6 @@ export const TARGETS: Record<string, string> = {
   deck: "the deck of the rogue on screen (deck:<id> for one rogue's)",
   discard: "their discard pile",
   "button:<name>": "a button by its name: Roll, End turn, Open the log",
-  "option:<name>": "an option of the open menu",
   "motion:<anchor>": "anything by its data-motion anchor, as motion:locks:B1",
   "details:<key>": "anything by its data-details key, as details:rogue:spider",
   "text:<text>": "anything showing this text",
@@ -69,8 +68,6 @@ export function locate(page: Page, target: Target): Locator {
       case "button":
         // Rooms, cards and piles are buttons too, and have kinds of their own.
         return page.getByRole("button", { name: value }).and(page.locator(":not([data-motion])"));
-      case "option":
-        return page.getByRole("menu").getByRole("button", { name: value });
       case "motion":
         return page.locator(attr("data-motion", "~=", value));
       case "details":
@@ -117,8 +114,16 @@ export interface Director {
   /** Presses a thing and keeps it down for this many milliseconds of the game's time, then lets go. */
   press(target: Target, ms: number, wait?: Wait): Promise<void>;
   /** Rests the pointer on a thing, as a player does to see its details card. */
-  hover(target: Target, wait?: Wait): Promise<void>;
+  hover(
+    target: Target,
+    wait?: Wait & {
+      /** What the pointer coming onto it does is what the clip is about: slow motion shows it, as it does a press. */
+      act?: boolean;
+    },
+  ): Promise<void>;
   drag(from: Target, to: Target, wait?: Wait): Promise<void>;
+  /** Drags a thing over another and doesn't let go: how the place it could go looks. */
+  carry(from: Target, to: Target, wait?: Wait): Promise<void>;
   /** Presses a key, named as Playwright names them: `o`, `Enter`, `Escape`, `Space`. */
   key(key: string, wait?: Wait): Promise<void>;
   /** Moves the pointer off whatever it is on, to the nearest clear spot of the map. */
@@ -301,7 +306,8 @@ export async function direct(stage: Stage, { glide }: { glide: boolean }): Promi
       await wait(after);
       await note(`press ${name(target)} for ${ms} ms`);
     },
-    async hover(target, { after = 500 } = {}) {
+    async hover(target, { after = 500, act = false } = {}) {
+      if (act) track.acts.push(now());
       await reach(target);
       await wait(after);
       await note(`hover ${name(target)}`);
@@ -317,6 +323,14 @@ export async function direct(stage: Stage, { glide }: { glide: boolean }): Promi
       await page.mouse.up();
       await wait(after);
       await note(`drag ${name(from)} to ${name(to)}`);
+    },
+    async carry(from, to, { after = 500 } = {}) {
+      await reach(from);
+      await page.mouse.down();
+      await moveTo({ x: at.x, y: at.y - 20 });
+      await moveTo(await centre(to));
+      await wait(after);
+      await note(`carry ${name(from)} over ${name(to)}`);
     },
     async key(key, { after = 600 } = {}) {
       track.acts.push(now());
@@ -362,9 +376,12 @@ export async function playSteps(director: Director, steps: string[]): Promise<vo
     else if (verb === "drag" && rest.includes(" to ")) {
       const [from = "", to = ""] = rest.split(" to ");
       await director.drag(from, to);
+    } else if (verb === "carry" && rest.includes(" over ")) {
+      const [from = "", to = ""] = rest.split(" over ");
+      await director.carry(from, to);
     } else {
       throw new Error(
-        `"${step}" isn't a step. The steps: click <target>, hover <target>, drag <target> to <target>, key <key>, away, hold <ms>, until <target>`,
+        `"${step}" isn't a step. The steps: click <target>, hover <target>, drag <target> to <target>, carry <target> over <target>, key <key>, away, hold <ms>, until <target>`,
       );
     }
   }

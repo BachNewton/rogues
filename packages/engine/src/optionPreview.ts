@@ -75,6 +75,25 @@ export function optionPreviews(game: Game): OptionPreviews {
   };
 }
 
+/**
+ * What an option asks next: the answers it will offer, before anything else
+ * happens. None for one that asks nothing, or whose question can't be told of
+ * beforehand (something random or hidden comes out first).
+ */
+export type OptionAsks = (option: Option) => readonly Option[];
+
+/** What the options of a game's pending prompt ask. What the game does afterwards doesn't change it. */
+export function optionAsks(game: Game): OptionAsks {
+  const known = new Map<string, readonly Option[]>();
+  const at = new LookAhead(game.setup, [...game.commands]);
+  return (option) => {
+    const key = `${option.player}:${option.id}`;
+    const answers = known.get(key) ?? at.asks(option);
+    known.set(key, answers);
+    return answers;
+  };
+}
+
 /** What each of these always leads to: dice, or a card off a face-down deck. */
 const ALWAYS_REVEALS: ReadonlySet<Option["kind"]> = new Set(["roll", "draw"]);
 
@@ -113,6 +132,16 @@ class LookAhead {
     if (ALWAYS_REVEALS.has(option.kind) || option.pick) return null;
     const { game, base } = this.fork();
     return this.follow(game, base, [option], !base.choosing);
+  }
+
+  asks(option: Option): readonly Option[] {
+    if (ALWAYS_REVEALS.has(option.kind) || option.pick) return [];
+    const { game, base } = this.fork();
+    if (!offers(game, option)) return [];
+    game.choose(option.player, option.id);
+    const { pending, rng, log } = game.state;
+    const asked = pending?.kind === "choice" && rng === base.rng;
+    return asked && !log.slice(base.log).some(reveals) ? pending.options : [];
   }
 
   /** A copy of the game at the prompt. */

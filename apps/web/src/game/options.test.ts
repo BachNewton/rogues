@@ -1,13 +1,6 @@
 import { Game } from "@rogues/engine";
 import { describe, expect, it } from "vitest";
-import {
-  activeCells,
-  cardOptions,
-  cellOptions,
-  drawOption,
-  generalOptions,
-  scrapOption,
-} from "./options.ts";
+import { cellOptions, drawOption, generalOptions, scrapOption } from "./options.ts";
 
 function start() {
   const game = new Game({
@@ -39,13 +32,11 @@ describe("option grouping", () => {
     expect(cellOptions(game.state, prompt, "B1").map((o) => o.id)).toContain("pickLock:B1");
     expect(cellOptions(game.state, prompt, "B2").map((o) => o.id)).toEqual(["pickLock:B2"]);
     expect(generalOptions(prompt).map((o) => o.id)).toEqual(["draw", "hold", "endTurn"]);
-    expect(activeCells(game.state, prompt)).toEqual(new Set(["B1", "B2"]));
   });
 
-  it("keeps scrapping apart from a card's uses: it's dropping the card on the discard pile", () => {
+  it("finds the option that scraps a card, which is dropping it on the discard pile", () => {
     const game = start();
     const uid = game.state.rogues[0]?.hand[0] as number;
-    expect(cardOptions(game.state.pending, uid).map((o) => o.kind)).not.toContain("scrap");
     expect(scrapOption(game.state.pending, uid)?.id).toBe(`scrap:${uid}`);
   });
 

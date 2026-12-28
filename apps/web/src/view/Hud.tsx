@@ -3,24 +3,22 @@
  * objectives and the log under it at the left (`LeftColumn.tsx`), the "now" box
  * in the column at the right, and the band along the bottom with the rogue on
  * screen's piles and cards. Each part is a pure view (`Round.tsx`, `Now.tsx`,
- * `Band.tsx`, `Pile.tsx`) drawn from the stores here, with what pressing,
- * dragging and dropping does.
+ * `Band.tsx`, `Pile.tsx`) drawn from the stores here.
  */
 
-import type { RogueId, RogueState, Uid } from "@rogues/engine";
-import type { Attention } from "@rogues/server/protocol";
-import { useEffect, useRef, useState } from "react";
+import type { RogueId, RogueState } from "@rogues/engine";
+import { useEffect, useRef } from "react";
 import { viewedRogue } from "../game/describe.ts";
-import { drawOption } from "../game/options.ts";
-import { useGame } from "../game/store.ts";
 import { dispatch } from "../input/intents.ts";
 import { keyHint } from "../input/keys.ts";
-import { dropZonesFor, pileAnswersHeld, sheetOption } from "../ui/menuModel.ts";
+import { pointerAt } from "../input/useTaking.ts";
+import { pileAnswersHeld } from "../ui/menuModel.ts";
 import { runRogueAction } from "../ui/rogueActions.ts";
 import { scaled } from "../ui/settings.ts";
-import { type DropZone, useUi } from "../ui/store.ts";
-import { BandView, bandData, type CardEvents } from "./Band.tsx";
-import { activateCard, dropCard } from "./cardActions.ts";
+import { useUi } from "../ui/store.ts";
+import { type BandEvents, BandView, bandData } from "./Band.tsx";
+import { activateCard, press, pressEndTurn, pressHold } from "./cardActions.ts";
+import { GhostView, ghostData, labelOver, useTrail } from "./Ghost.tsx";
 import {
   type HandOverData,
   HandOverView,
@@ -34,48 +32,11 @@ import { PileViewerView, pileViewerData } from "./Pile.tsx";
 import { RogueMenuView, rogueMenuActions, rogueMenuData } from "./RogueMenu.tsx";
 import { RoundView, roundData } from "./Round.tsx";
 import { type Scene, viewerOf } from "./scene.ts";
+import { takeKey } from "./takeKey.ts";
 import { useScene, useWeighing } from "./useScene.ts";
 
 /** How long a refused card shows its reason. */
 const REFUSAL_MS = 1800;
-/** How far a press moves before it's a drag. */
-const DRAG_PX = 10;
-/** How long a dragged card takes to go back to where it was picked up. */
-const SNAP_MS = 160;
-
-/**
- * A card let go where it can't go goes back where it was picked up: a copy of
- * it travels back from where it was let go. Feedback on the drag, not a change
- * in the game, so it is the drag's own.
- */
-function snapBack(el: Element | null | undefined, home: { x: number; y: number }): void {
-  const at = el?.getBoundingClientRect();
-  const app = document.querySelector(".r-app");
-  if (!el || !at || !app || at.width === 0) return;
-  const copy = el.cloneNode(true) as HTMLElement;
-  copy.setAttribute("aria-hidden", "true");
-  copy.classList.add("r-flying");
-  Object.assign(copy.style, {
-    position: "fixed",
-    left: `${at.left}px`,
-    top: `${at.top}px`,
-    width: `${at.width}px`,
-    height: `${at.height}px`,
-    margin: "0",
-  });
-  app.appendChild(copy);
-  const dx = home.x - (at.left + at.width / 2);
-  const dy = home.y - (at.top + at.height / 2);
-  copy
-    .animate([{ transform: "rotate(-3deg)" }, { transform: `translate(${dx}px, ${dy}px)` }], {
-      duration: scaled(SNAP_MS),
-      easing: "ease-out",
-    })
-    .finished.then(
-      () => copy.remove(),
-      () => copy.remove(),
-    );
-}
 
 /**
  * Shakes a refused card's face, and clears the refusal once it has been read.
@@ -104,29 +65,23 @@ function useRefusal(): void {
   }, [refusal]);
 }
 
-/** The pointer resting on a card, or the focus reaching it: it's what the player is weighing. */
-function hoverEvents(uid: Uid) {
-  const on = () => useUi.getState().setHover({ kind: "card", card: uid });
-  const off = () => useUi.getState().leaveHover({ kind: "card", card: uid });
-  return { onPointerEnter: on, onPointerLeave: off, onFocus: on, onBlur: off };
-}
-
-/** The pointer on the ability or a pile. */
-function onBandHover(target: Attention["target"], on: boolean): void {
-  if (on) useUi.getState().setHover(target);
-  else useUi.getState().leaveHover(target);
-}
-
-/** Clicking and Enter on a card in play. */
-const inPlayEvents: CardEvents = (uid) => ({
-  ...hoverEvents(uid),
-  onClick: () => activateCard(uid),
-  onKeyDown: (e) => {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    activateCard(uid);
-  },
-});
+/** The pointer resting on a thing in the band, or the focus reaching it: it's what the player is weighing. Enter presses it. */
+const bandEvents: BandEvents = (target) => {
+  const on = () => useUi.getState().setHover(target);
+  const off = () => useUi.getState().leaveHover(target);
+  return {
+    onPointerEnter: on,
+    onPointerLeave: off,
+    onFocus: on,
+    onBlur: off,
+    onKeyDown: (e) => {
+      const source = e.key === "Enter" ? takeKey.source(e.currentTarget) : null;
+      if (!source) return;
+      e.preventDefault();
+      if (!e.repeat) press(source, "cursor");
+    },
+  };
+};
 
 /** A rogue's menu, under their frame in the round strip: switching to them (one the player holds) and finding them on the map. */
 function RogueMenu({
@@ -180,39 +135,7 @@ function Round({ scene, viewed }: { scene: Scene; viewed: RogueId | null }) {
   );
 }
 
-/** What on screen each place a card can be dropped is. */
-const DROP_SELECTOR: Record<DropZone, string> = {
-  table: ".r-inplay",
-  play: ".r-map, .r-now",
-  discard: '.r-pile[data-pile="discard"]',
-  hand: ".r-hand",
-};
-
-/** Which of the places a card can go the point is over, if any. */
-function overDrop(zones: readonly DropZone[], x: number, y: number): DropZone | null {
-  const target = document.elementFromPoint(x, y);
-  return zones.find((zone) => target?.closest(DROP_SELECTOR[zone]) != null) ?? null;
-}
-
-interface Press {
-  /** The card pressed; null: the deck. */
-  uid: Uid | null;
-  el: HTMLElement;
-  x: number;
-  y: number;
-  dragging: boolean;
-  /** Set once the press has done something (a refusal), so letting go does nothing more. */
-  done: boolean;
-}
-
-/**
- * The band. Clicking a card acts on it (`activateCard`). A card in hand can
- * also be dragged to where it goes: a ready item across the divider to the
- * cards in play, anything else ready onto the map or the "now" box, and a card
- * the rogue can scrap onto the discard pile; those places light up while it's
- * dragged. The deck draws, pressed or with its top card dragged into the
- * hand; the discard pile and the deck's Look tab open a pile's list.
- */
+/** The band. What is picked up from it, and where it goes, is `input/useTaking.ts`'s. */
 function Band({
   scene,
   rogue,
@@ -222,145 +145,34 @@ function Band({
   rogue: RogueState | null;
   handOver: HandOverData | null;
 }) {
-  const [ghost, setGhost] = useState<{ uid: Uid | null; x: number; y: number } | null>(null);
   const weighing = useWeighing(scene);
-  const press = useRef<Press | null>(null);
-  // The click that ends a drag of the deck's top card isn't a press of the deck.
-  const deckDragged = useRef(false);
-  const draw = () => {
-    const game = useGame.getState();
-    const option = drawOption(game.state.pending, rogue?.id);
-    if (option) game.choose(option);
-  };
-
-  const release = () => {
-    press.current = null;
-    setGhost(null);
-    useUi.getState().setDragging(null);
-  };
-
-  const onPointerDown = (uid: Uid | null) => (e: React.PointerEvent<HTMLElement>) => {
-    if (e.button !== 0) return;
-    deckDragged.current = false;
-    useUi.getState().setDevice(e.pointerType === "touch" ? "touch" : "mouse");
-    press.current = {
-      uid,
-      el: e.currentTarget,
-      x: e.clientX,
-      y: e.clientY,
-      dragging: false,
-      done: false,
-    };
-  };
-  const onPointerMove = (e: React.PointerEvent) => {
-    const p = press.current;
-    if (!p || p.done) return;
-    if (!p.dragging && Math.hypot(e.clientX - p.x, e.clientY - p.y) > DRAG_PX) {
-      const state = useGame.getState().state;
-      const zones: DropZone[] =
-        p.uid !== null
-          ? dropZonesFor(state, p.uid)
-          : drawOption(state.pending, rogue?.id)
-            ? ["hand"]
-            : [];
-      if (zones.length === 0) {
-        // Only a card that has somewhere to go can be picked up: any other
-        // refuses; the deck, when it can't be drawn from, stays put.
-        p.done = true;
-        if (p.uid !== null) activateCard(p.uid);
-        return;
-      }
-      p.dragging = true;
-      p.el.setPointerCapture(e.pointerId);
-      useUi.getState().setDragging({ uid: p.uid, zones, over: null });
-    }
-    if (p.dragging) {
-      setGhost({ uid: p.uid, x: e.clientX, y: e.clientY });
-      const dragging = useUi.getState().dragging;
-      if (dragging) {
-        const over = overDrop(dragging.zones, e.clientX, e.clientY);
-        if (over !== dragging.over) useUi.getState().setDragging({ ...dragging, over });
-      }
-    }
-  };
-  const onPointerUp = (e: React.PointerEvent) => {
-    const p = press.current;
-    const zones = useUi.getState().dragging?.zones ?? [];
-    const ghostEl = document.querySelector(".r-ghost");
-    if (!p || p.done) {
-      release();
-      return;
-    }
-    if (!p.dragging) {
-      release();
-      // The deck answers its own click.
-      if (p.uid !== null) activateCard(p.uid);
-      return;
-    }
-    const zone = overDrop(zones, e.clientX, e.clientY);
-    if (p.uid === null) {
-      deckDragged.current = true;
-      // The ghost is still on screen as the change is made: the card goes from where it was let go.
-      if (zone === "hand") {
-        release();
-        draw();
-        return;
-      }
-    } else if (zone) {
-      release();
-      dropCard(p.uid, zone);
-      return;
-    }
-    // Dropped where it can't go: it snaps back to where it came from.
-    const home = p.el.getBoundingClientRect();
-    snapBack(ghostEl?.querySelector(".r-face, .r-ghost-back"), {
-      x: home.left + home.width / 2,
-      y: home.top + home.height / 2,
-    });
-    release();
-  };
-
-  const handEvents: CardEvents = (uid) => ({
-    ...hoverEvents(uid),
-    onPointerDown: onPointerDown(uid),
-    onPointerMove,
-    onPointerUp,
-    onPointerCancel: release,
-    onKeyDown: (e) => {
-      if (e.key !== "Enter") return;
-      e.preventDefault();
-      activateCard(uid);
-    },
-  });
-
+  const band = bandData({ ...scene, weighing }, rogue);
   return (
-    <BandView
-      band={bandData({ ...scene, weighing }, rogue, ghost)}
-      slide={rogue ? slideOf(scene, rogue.id) : undefined}
-      leaving={handOver && <LeavingRowView data={handOver} />}
-      handEvents={handEvents}
-      inPlayEvents={inPlayEvents}
-      onUseAbility={() => {
-        const option = rogue && sheetOption(useGame.getState().state, rogue.id);
-        if (option) useGame.getState().choose(option);
-      }}
-      deckEvents={{
-        onPointerDown: onPointerDown(null),
-        onPointerMove,
-        onPointerUp,
-        onPointerCancel: release,
-      }}
-      onDraw={() => {
-        if (deckDragged.current) {
-          deckDragged.current = false;
-          return;
-        }
-        draw();
-      }}
-      onPile={(pile) => useUi.getState().togglePile(pile)}
-      onHover={onBandHover}
-    />
+    <>
+      <BandView
+        band={band}
+        slide={rogue ? slideOf(scene, rogue.id) : undefined}
+        leaving={handOver && <LeavingRowView data={handOver} />}
+        events={bandEvents}
+        onPile={(pile) => useUi.getState().togglePile(pile)}
+        onEnd={pressEndTurn}
+        onHold={pressHold}
+        onOverEnd={(on) => {
+          const end = scene.state.pending?.options.find((o) => o.kind === "endTurn");
+          useUi.getState().setOver(on ? (end?.id ?? null) : null);
+        }}
+      />
+      <Ghost scene={scene} label={labelOver(band.piles, scene.ui.taken)} />
+    </>
   );
+}
+
+/** What is being dragged, following the pointer. */
+function Ghost({ scene, label }: { scene: Scene; label: string | null }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const ghost = ghostData(scene, label);
+  useTrail(ref, ghost?.from ?? null, pointerAt);
+  return ghost && <GhostView ghost={ghost} ref={ref} />;
 }
 
 /**

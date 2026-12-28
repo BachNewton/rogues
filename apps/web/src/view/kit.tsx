@@ -52,7 +52,7 @@ export interface ButtonProps {
   /** Its name for screen readers, for an icon-only button or one whose words aren't its name. */
   label?: string;
   /** The name its details card gives, for a button that shows marks rather than words or one icon (the objectives' summary). */
-  says?: string;
+  says?: string | undefined;
   /** The keyboard's or gamepad's cursor is on it. */
   focused?: boolean | undefined;
   /** It can't be used now: it stays in its place, dimmed, and a press does nothing. */

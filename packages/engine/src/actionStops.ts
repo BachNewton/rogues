@@ -56,3 +56,12 @@ export function actionStops(state: GameState, rogueId: RogueId): ActionStop[] {
   }
   return stops;
 }
+
+/** What each basic action is, for a player who asks. */
+export const ACTION_RULES: Record<"attack" | "pickLock" | "sneak", string> = {
+  attack: "Might test against the Defense of an enemy in your room. Success deals 1 damage.",
+  pickLock:
+    "Dexterity test against the Defense of your room or one next to it. Success removes a lock.",
+  sneak:
+    "Agility test against the highest Awareness among enemies in your room and next to it. Success hides you.",
+};

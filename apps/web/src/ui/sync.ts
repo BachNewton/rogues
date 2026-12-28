@@ -3,7 +3,8 @@
  * their room (the cursor, never the camera, which only the player moves); a new or changed prompt clears the picked
  * hand, and a window, test or choice starts with its first button focused and
  * the cursor off the cards, so a stray confirm can't play a card it didn't mean to.
- * What the pointer was on is forgotten once it has gone from under it.
+ * What the pointer was on is forgotten once it has gone from under it, and
+ * what was picked up is put down.
  */
 import { type Prompt, zoneOf } from "@rogues/engine";
 import { useGame } from "../game/store.ts";
@@ -44,6 +45,8 @@ useGame.subscribe((now, before) => {
   const prompt = now.state.pending;
   if (promptKey(prompt) === promptKey(before.state.pending)) return;
   const ui = useUi.getState();
+  // What was picked up went to a place the last prompt offered.
+  if (ui.taken || ui.ending) useUi.setState({ taken: null, ending: false });
   if (ui.viewRogue !== null) useUi.setState({ viewRogue: null });
   if (!prompt || prompt.kind === "action") return;
   const cell = now.state.rogues.find((r) => r.id === prompt.players[0])?.location;

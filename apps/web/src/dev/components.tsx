@@ -16,12 +16,12 @@ import { DebugPanelView } from "../view/DebugPanel.tsx";
 import { DetailsLayer, DetailsView, detailsData, detailsNote } from "../view/Details.tsx";
 import { detailsKey } from "../view/detailsKey.ts";
 import { GameOverView, gameOverData } from "../view/GameOver.tsx";
+import { GhostView, ghostData, labelOver } from "../view/Ghost.tsx";
 import { CELL_H, CELL_W } from "../view/geometry.ts";
 import { DetailsCard } from "../view/kit.tsx";
 import { LeftView } from "../view/Left.tsx";
 import { LobbyView } from "../view/Lobby.tsx";
 import { LogButton, LogPanelView, logData } from "../view/Log.tsx";
-import { ContextMenuView, contextMenuData } from "../view/Menus.tsx";
 import { NowView, nowData } from "../view/Now.tsx";
 import { ObjectivesButton, ObjectivesPanelView, objectivesData } from "../view/Objectives.tsx";
 import { RoomNoticeView } from "../view/OnlineBanner.tsx";
@@ -45,6 +45,7 @@ import {
 } from "../view/SystemMenu.tsx";
 import { type Scene, viewerOf } from "../view/scene.ts";
 import { TitleScreenView } from "../view/TitleScreen.tsx";
+import { takeKey } from "../view/takeKey.ts";
 import { LOBBIES, MANY, ME, MINE, NOW, OWN, STAMP, TO_JOIN } from "./campaigns.ts";
 import type { ComponentName, Example } from "./examples.ts";
 
@@ -179,28 +180,35 @@ function gameMenu(scene: Scene, example: Example): ReactNode {
 }
 
 /**
- * The band, with the card being dragged (an example's `dragging`) drawn where
- * the pointer would be: over the place it's over, or just above where it came
- * from (its place in hand, or the deck).
+ * The band, with what is being dragged (an example's `taken`) drawn where the
+ * pointer would be: over the place it's over, or just above where it came from.
  */
 function IsolatedBand({ scene, example }: { scene: Scene; example: Example }) {
-  const drag = scene.ui.dragging;
+  const { taken } = scene.ui;
+  const band = bandData(scene, subject(scene, example));
+  const ghost = ghostData(scene, labelOver(band.piles, taken));
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   useLayoutEffect(() => {
-    if (!drag) return;
-    const over =
-      drag.over === "discard"
+    if (taken?.how !== "drag") return;
+    const over = taken.targets.find((t) => t.key === taken.over)?.place.at;
+    const place =
+      over === "discard"
         ? '.r-pile[data-pile="discard"]'
-        : drag.over === "hand"
+        : over === "hand"
           ? ".r-hand"
-          : null;
-    const from =
-      drag.uid === null ? '.r-pile[data-pile="deck"]' : `.r-hand .r-card[data-uid="${drag.uid}"]`;
-    const box = document.querySelector(over ?? from)?.getBoundingClientRect();
-    if (box) setAt({ x: box.left + box.width / 2, y: box.top + (over ? box.height / 2 : -40) });
-  }, [drag]);
-  const ghost = drag && at ? { uid: drag.uid, ...at } : null;
-  return <BandView band={bandData(scene, subject(scene, example), ghost)} />;
+          : over === "table"
+            ? ".r-inplay"
+            : null;
+    const from = `[data-take="${CSS.escape(takeKey.key(taken.source))}"]`;
+    const box = document.querySelector(place ?? from)?.getBoundingClientRect();
+    if (box) setAt({ x: box.left + box.width / 2 + 11, y: place ? box.bottom - 16 : box.top - 40 });
+  }, [taken]);
+  return (
+    <>
+      <BandView band={band} />
+      {ghost && at && <GhostView ghost={ghost} at={at} />}
+    </>
+  );
 }
 
 /** The top left of the map: the objectives' summary, the log's button under it, and the panel that is open. */
@@ -432,15 +440,6 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
           profile={<ProfileView profile={{ name: ME.name, open: false, asking: false }} />}
         />
       );
-    },
-  },
-  ContextMenu: {
-    about: "A room's menu or a card's: what it is, and what can be done with it now",
-    viewport: { width: 720, height: 640 },
-    problem: (scene) => (contextMenuData(scene) ? null : "No room's or card's menu is open"),
-    render: (scene) => {
-      const menu = contextMenuData(scene);
-      return menu && <ContextMenuView menu={menu} focused={cursorAt(scene)} />;
     },
   },
   Debug: {

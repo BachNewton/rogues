@@ -4,13 +4,12 @@ import type { Attention, RoomSummary } from "@rogues/server/protocol";
 import { create } from "zustand";
 import type { BuildComparison } from "../report/format.ts";
 import type { Bounds, Camera } from "../view/geometry.ts";
+import type { Taken } from "./acting.ts";
+import type { BasicAction } from "./basicActions.ts";
 
 export type Device = "mouse" | "touch" | "keyboard" | "gamepad";
-export type Menu =
-  | { kind: "cell"; cell: CellId }
-  | { kind: "card"; uid: Uid }
-  | { kind: "rogue"; rogue: RogueId }
-  | null;
+/** The menu open: a rogue's, under their frame in the round strip. */
+export type Menu = { kind: "rogue"; rogue: RogueId } | null;
 /** What opens down the left side of the map, one at a time. */
 export type LeftPanelName = "log" | "objectives";
 /** A rogue's pile of cards, at either end of the band. */
@@ -19,21 +18,16 @@ export type PileName = "discard" | "deck";
  * Where the keyboard and gamepad cursor is: a map cell, or something in the
  * band along the bottom: a card in hand, a card in play (`table`), the rogue's
  * own ability among their cards in play (`sheet`, when it can be used), a
- * pile, or the deck's Look tab.
+ * basic action, a pile, or the deck's Look tab.
  */
 export type Cursor =
   | { zone: "map"; cell: CellId }
   | { zone: "hand"; index: number }
   | { zone: "table"; index: number }
   | { zone: "sheet" }
+  | { zone: "action"; action: BasicAction }
   | { zone: "pile"; pile: PileName }
   | { zone: "look" };
-/**
- * Where a dragged card can be dropped: among the cards in play (an item it
- * puts into play), on the map or the "now" box (anything else it plays), on
- * the discard pile (scrapping it), or in the hand (the deck's top card, drawn).
- */
-export type DropZone = "table" | "play" | "discard" | "hand";
 /** The game menu (Esc): its list of items, or a screen inside it. */
 export type SystemView = "menu" | "settings" | "report" | "credits" | "players" | null;
 /** The title screen: its choices alone, or with the list of campaigns to join open beside them. */
@@ -110,11 +104,10 @@ export interface UiStore {
   marked: Uid[];
   /** A card that just refused to be played, with the reason it showed. */
   refusal: { uid: Uid; text: string; at: number } | null;
-  /**
-   * The card being dragged (null: the deck's top card, face down), the places
-   * it can go, and the one it's over now, if any.
-   */
-  dragging: { uid: Uid | null; zones: DropZone[]; over: DropZone | null } | null;
+  /** What the player has picked up to act with, on the pointer or held up; null: nothing. */
+  taken: Taken | null;
+  /** End turn was pressed with actions still to take, and is asking to be pressed again. */
+  ending: boolean;
   /**
    * What the pointer rests on: a card, a room, an enemy, the rogue's ability
    * or a pile. The "now" box shows what clicking it would roll
@@ -122,8 +115,8 @@ export interface UiStore {
    */
   hover: Attention["target"] | null;
   /**
-   * The option the pointer is on, where it is on the option itself: a menu's
-   * row, a room's own action, an answer's button. Its id; null for none.
+   * The option the pointer is on, where it is on the option itself: a room's
+   * own action, an answer's button, End turn. Its id; null for none.
    */
   over: string | null;
   /**
@@ -175,7 +168,9 @@ export interface UiStore {
   toggleMark(uid: Uid): void;
   clearMarks(): void;
   refuse(uid: Uid, text: string): void;
-  setDragging(dragging: UiStore["dragging"]): void;
+  /** Picks something up, changes what it is over, or puts it down (null). `by` is what the player did it with. */
+  setTaken(taken: Taken | null, by?: "pointer" | "cursor"): void;
+  setEnding(ending: boolean): void;
   /** The pointer came onto something (`hover`), or left it: leaving clears it only if it's still what's hovered. */
   setHover(hover: Attention["target"] | null): void;
   leaveHover(hover: Attention["target"]): void;
@@ -213,7 +208,8 @@ export const useUi = create<UiStore>((set) => ({
   handOver: null,
   marked: [],
   refusal: null,
-  dragging: null,
+  taken: null,
+  ending: false,
   hover: null,
   over: null,
   pointing: null,
@@ -253,7 +249,9 @@ export const useUi = create<UiStore>((set) => ({
     })),
   clearMarks: () => set((s) => (s.marked.length === 0 ? s : { marked: [] })),
   refuse: (uid, text) => set({ refusal: { uid, text, at: Date.now() } }),
-  setDragging: (dragging) => set(dragging ? { dragging, pointing: "pointer" } : { dragging }),
+  setTaken: (taken, by = "pointer") =>
+    set(taken ? { taken, ending: false, pointing: by } : { taken }),
+  setEnding: (ending) => set({ ending }),
   setHover: (hover) => set(hover ? { hover, pointing: "pointer" } : { hover }),
   leaveHover: (hover) =>
     set((s) => (JSON.stringify(s.hover) === JSON.stringify(hover) ? { hover: null } : s)),

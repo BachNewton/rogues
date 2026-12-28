@@ -1,6 +1,6 @@
 /**
- * What each player is on: the card their pointer rests on, a room whose menu
- * they have open, a card they're dragging. A player's own is worked out from
+ * What each player is on: the card their pointer rests on, a room they're
+ * aiming at, a card they've picked up. A player's own is worked out from
  * the UI (`attentionOf`) and sent to the room when it changes; everyone
  * else's arrives from the room. None of it is part of the game: it is never
  * stored, ordered or replayed, and a player who joins late sees nothing until
@@ -49,8 +49,24 @@ export function clearAttention(): void {
 }
 
 /**
- * What this player is on, for the rogue on their screen: a menu open, then a
- * card being dragged, then what the pointer rests on, then the keyboard or
+ * What the player has picked up, as the others see it: the card itself, or,
+ * for a basic action or their piece, the thing they are aiming it at. The
+ * deck's top card is face down: others see the deck.
+ */
+function takenOn({ taken }: Pick<WeighingUi, "taken">): Attention["target"] | null {
+  if (!taken) return null;
+  const { source } = taken;
+  if (source.kind === "card") return { kind: "card", card: source.card };
+  if (source.kind === "deck") return { kind: "pile", pile: "deck" };
+  if (source.kind === "ability") return { kind: "ability" };
+  const place = taken.targets.find((t) => t.key === taken.over)?.place;
+  if (place?.at === "enemy") return { kind: "enemy", enemy: place.enemy };
+  return place?.at === "cell" ? { kind: "location", cell: place.cell } : null;
+}
+
+/**
+ * What this player is on, for the rogue on their screen: what they have picked
+ * up, then what the pointer rests on, then the keyboard or
  * gamepad cursor; and with it the option they are weighing there. Null when they hold no rogue on screen, or are on nothing.
  */
 export function attentionOf(
@@ -62,17 +78,8 @@ export function attentionOf(
   if (!rogue || !seats.includes(rogue)) return null;
   const me = state.rogues.find((r) => r.id === rogue);
   const on = ((): Attention | null => {
-    if (ui.menu?.kind === "cell")
-      return { target: { kind: "location", cell: ui.menu.cell }, how: "menu" };
-    if (ui.menu?.kind === "card")
-      return { target: { kind: "card", card: ui.menu.uid }, how: "menu" };
-    if (ui.dragging) {
-      // The deck's top card is dragged face down: others see the deck, not a card.
-      const { uid } = ui.dragging;
-      const target: Attention["target"] =
-        uid === null ? { kind: "pile", pile: "deck" } : { kind: "card", card: uid };
-      return { target, how: "drag" };
-    }
+    const taken = takenOn(ui);
+    if (taken) return { target: taken, how: "drag" };
     if (ui.hover) return { target: ui.hover, how: "point" };
     if (!ui.cursorVisible) return null;
     const c = ui.cursor;
@@ -86,6 +93,7 @@ export function attentionOf(
       return card ? { target: { kind: "card", card }, how: "point" } : null;
     }
     if (c.zone === "sheet") return { target: { kind: "ability" }, how: "point" };
+    if (c.zone === "action") return null;
     if (c.zone === "pile") return { target: { kind: "pile", pile: c.pile }, how: "point" };
     return { target: { kind: "pile", pile: "deck" }, how: "point" };
   })();

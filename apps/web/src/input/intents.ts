@@ -6,10 +6,12 @@ import type { CellId } from "@rogues/engine";
 import { stateOfCard } from "../game/cardStatus.ts";
 import { canView, viewedRogue } from "../game/describe.ts";
 import { mayBackOut } from "../game/held.ts";
-import { generalOptions } from "../game/options.ts";
+import { cellOptions } from "../game/options.ts";
 import { PLAYBACK_GUARD_MS } from "../game/steps.ts";
 import { sincePlayback, useGame } from "../game/store.ts";
 import { endOutdated, finishScenario, holdSeats, useOnline } from "../net/online.ts";
+import { aimedTarget, aimNext, commit, putDown, take } from "../ui/acting.ts";
+import type { BasicAction } from "../ui/basicActions.ts";
 import { focusCamera, panCamera, zoomCamera } from "../ui/camera.ts";
 import { freeArea } from "../ui/freeArea.ts";
 import { chooseScenario, startChosen, turnPage } from "../ui/lobby.ts";
@@ -17,7 +19,6 @@ import {
   bandRing,
   cardUnder,
   isModal,
-  openOptions,
   panelEntries,
   pileAnswersHeld,
   sameCursor,
@@ -36,7 +37,7 @@ import {
   systemItems,
 } from "../ui/systemMenu.ts";
 import { runTitleItem } from "../ui/title.ts";
-import { activateCard, answerOption } from "../view/cardActions.ts";
+import { answerOption, press, pressEndTurn, pressHold } from "../view/cardActions.ts";
 import { areaCentre, cellCenter, cellInDirection } from "../view/geometry.ts";
 import { unclaimed } from "../view/OnlineMenu.tsx";
 import { rogueMenuActions, rogueMenuData } from "../view/RogueMenu.tsx";
@@ -53,10 +54,13 @@ export type Intent =
   | { type: "pan"; dx: number; dy: number }
   /** Zooms the map by a factor, about the middle of the screen. */
   | { type: "zoom"; factor: number }
-  /** Steps the cursor along the band: the piles, the cards in play and in hand, the Look tab. */
+  /** Steps the cursor along the band: the piles, the cards in play, the basic actions, the hand, the Look tab. */
   | { type: "hand"; delta: number }
   /** Brings the next or previous rogue the player holds on screen, in seat order. */
   | { type: "rogue"; delta: number }
+  /** Picks up one of the basic actions, to put it on what it is done to; picked up already, it does the one thing it can. */
+  | { type: "act"; action: BasicAction }
+  /** Ends the turn; with actions left to take, it has to be pressed twice. */
   | { type: "endTurn" }
   /** Holds the turn: it passes to the next rogue, and comes back later in the round. */
   | { type: "holdTurn" }
@@ -186,6 +190,18 @@ export function dispatch(intent: Intent): void {
   }
   // The room hasn't said yet where it is: there is nothing on screen to act on.
   if (room && at === null) return;
+  // What is picked up, or End turn asking to be pressed again, is what Esc and back put away first.
+  if (!ui.system && (ui.taken || ui.ending)) {
+    if (intent.type === "back" || intent.type === "systemMenu") {
+      useUi.setState({ taken: null, ending: false });
+      return;
+    }
+    if (
+      ui.ending &&
+      !(intent.type === "endTurn" || intent.type === "pan" || intent.type === "zoom")
+    )
+      ui.setEnding(false);
+  }
   if (intent.type === "systemMenu") {
     if (ui.system) ui.setSystem(null);
     else openSystemMenu();
@@ -253,6 +269,25 @@ export function dispatch(intent: Intent): void {
     return;
   }
 
+  // Something is held up: the arrows step through where it can go, and confirm puts it there.
+  if (ui.taken) {
+    if (intent.type === "move") {
+      aimToward(intent.dir);
+      return;
+    }
+    if (intent.type === "confirm") {
+      const target = aimedTarget(ui.taken);
+      if (target) commit(target);
+      return;
+    }
+    if (intent.type === "hand" || intent.type === "rogue") putDown();
+  }
+  if (intent.type === "act") {
+    if (state.pending?.kind === "action")
+      press({ kind: "action", action: intent.action }, "cursor");
+    return;
+  }
+
   const viewed = viewedRogue(state, viewerOf({ seats, ui }));
   const cursor = ui.cursor;
   const cardAt = cardUnder(cursor, viewed);
@@ -261,7 +296,7 @@ export function dispatch(intent: Intent): void {
   const onRing = ring.some((at) => sameCursor(at, cursor));
 
   // A rogue's menu can be open whatever is waiting: back closes it, and the
-  // arrows and Enter (d-pad and A) work its buttons, as in a room's menu.
+  // arrows and Enter (d-pad and A) work its buttons.
   if (ui.menu?.kind === "rogue") {
     const rogue = ui.menu.rogue;
     if (intent.type === "back") {
@@ -321,7 +356,7 @@ export function dispatch(intent: Intent): void {
     }
     if (intent.type === "confirm") {
       if (cursor.zone === "sheet" && sheet) {
-        useGame.getState().choose(sheet);
+        press({ kind: "ability", rogue: sheet.player }, "cursor");
         return;
       }
       // A pile's list can be opened whatever is waiting: it only shows things.
@@ -331,7 +366,7 @@ export function dispatch(intent: Intent): void {
       // unless it's a lit card or another rogue's hand chosen in the "now" box.
       const roll = state.pending?.options.find((o) => o.kind === "roll");
       if (cardAt !== null && (!roll || stateOfCard(state, cardAt)?.status === "ready")) {
-        activateCard(cardAt);
+        press({ kind: "card", card: cardAt }, "cursor");
         return;
       }
       const focused = entries[ui.menuIndex];
@@ -351,47 +386,16 @@ export function dispatch(intent: Intent): void {
     return;
   }
 
-  // An open location or card menu takes the input first.
-  const options = openOptions(state, ui.menu);
-  if (ui.menu) {
-    if (
-      intent.type === "move" &&
-      (intent.dir === "up" || intent.dir === "down") &&
-      options.length > 0
-    ) {
-      const step = intent.dir === "up" ? -1 : 1;
-      ui.setMenuIndex((ui.menuIndex + step + options.length) % options.length);
-      useUi.setState({ cursorVisible: true });
-      return;
-    }
-    if (intent.type === "confirm") {
-      const option = options[ui.menuIndex];
-      if (option) {
-        ui.closeMenu();
-        useGame.getState().choose(option);
-      }
-      return;
-    }
-    if (intent.type === "back") {
-      ui.closeMenu();
-      return;
-    }
-  }
-
-  const general = generalOptions(state.pending);
   if (intent.type === "endTurn") {
-    const option = general.find((o) => o.kind === "endTurn");
-    if (option) useGame.getState().choose(option);
+    pressEndTurn();
     return;
   }
   if (intent.type === "holdTurn") {
-    const option = general.find((o) => o.kind === "hold");
-    if (option) useGame.getState().choose(option);
+    pressHold();
     return;
   }
   if (intent.type === "draw") {
-    const option = general.find((o) => o.kind === "draw");
-    if (option) useGame.getState().choose(option);
+    press({ kind: "deck" }, "cursor");
     return;
   }
 
@@ -422,24 +426,59 @@ export function dispatch(intent: Intent): void {
   }
   if (intent.type === "confirm") {
     if (cardAt !== null) {
-      activateCard(cardAt);
+      press({ kind: "card", card: cardAt }, "cursor");
       return;
     }
-    if (cursor.zone === "sheet" && sheet) {
-      useGame.getState().choose(sheet);
+    if (cursor.zone === "action") {
+      press({ kind: "action", action: cursor.action }, "cursor");
       return;
     }
     if (onRing && confirmPile(cursor)) return;
-    // The deck draws, when the engine offers it; otherwise pressing it does nothing.
-    if (onRing && cursor.zone === "pile") {
-      const draw = general.find((o) => o.kind === "draw");
-      if (draw) useGame.getState().choose(draw);
-      return;
-    }
-    if (cursor.zone === "map") ui.openMenu({ kind: "cell", cell: cursor.cell });
+    // The deck's top card is picked up, when the engine offers a draw; otherwise pressing it does nothing.
+    if (onRing && cursor.zone === "pile") press({ kind: "deck" }, "cursor");
+    if (cursor.zone === "map") confirmRoom(cursor.cell);
     return;
   }
   if (intent.type === "back") closeLeft();
+}
+
+/**
+ * Confirm on a room: takes the room's own action, on the acting rogue's room
+ * when it has one; on any other, picks the rogue's piece up with that room
+ * pointed at, if they can go there.
+ */
+function confirmRoom(cell: CellId): void {
+  const { state, choose } = useGame.getState();
+  const own = cellOptions(state, state.pending, cell).find((o) => o.kind === "locationAction");
+  if (own) {
+    choose(own);
+    return;
+  }
+  const rogue = state.pending?.players[0];
+  if (!rogue || !take({ kind: "rogue", rogue }, "click", "cursor")) return;
+  const { taken, setTaken } = useUi.getState();
+  const there = taken?.targets.find((t) => t.place.at === "cell" && t.place.cell === cell);
+  if (taken && there) setTaken({ ...taken, over: there.key }, "cursor");
+}
+
+/**
+ * Aims what is held up at the next place it can go: the room that way, from
+ * the one aimed at or the rogue's own; where there is none that way, or it goes
+ * on something else, the next place in order.
+ */
+function aimToward(dir: Direction): void {
+  const { taken, setTaken } = useUi.getState();
+  const { state } = useGame.getState();
+  if (!taken) return;
+  const own = state.rogues.find((r) => r.id === state.pending?.players[0])?.location;
+  const at = taken.targets.find((t) => t.key === taken.over)?.place;
+  const from = at?.at === "cell" ? at.cell : own;
+  const cells = taken.targets.flatMap((t) => (t.place.at === "cell" ? [t.place.cell] : []));
+  const to = from && cells.length > 0 ? cellInDirection([...cells, from], from, dir) : null;
+  const next =
+    to !== from && taken.targets.find((t) => t.place.at === "cell" && t.place.cell === to);
+  if (next) setTaken({ ...taken, over: next.key }, "cursor");
+  else aimNext(dir === "left" || dir === "up" ? -1 : 1);
 }
 
 /** Confirm on the discard pile or the deck's Look tab: opens that pile's list, or closes it. False for anything else. */

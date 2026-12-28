@@ -7,12 +7,14 @@ export default clip({
   async play(d) {
     d.caption("Spider's turn, with four actions and 10 gear.");
     await d.hold(1500);
-    d.caption("Draw a card: click the deck.");
+    d.caption("Draw a card: click the deck, and again.");
+    await d.click("deck", { after: 300 });
     await d.click("deck", { after: 1500 });
-    d.caption("Play an action card: it goes to the stage, then to the discard pile.");
+    d.caption("Play an action card: it is held up to read, then goes to the discard pile.");
+    await d.click("hand:Hidden Cache");
     await d.click("hand:Hidden Cache", { after: 1500 });
     d.caption("Play an item: it joins the cards in play.");
-    await d.click("hand:Crowbar", { after: 1500 });
+    await d.drag("hand:Crowbar", "css:.r-inplay", { after: 1500 });
     d.caption("Scrap a card: drag it to the discard pile.");
     await d.drag("hand:Shiv", "discard", { after: 1500 });
   },

@@ -19,6 +19,8 @@ import {
 import { location, percent, rogueById, shownSide } from "../game/describe.ts";
 import { extras, oddsOf, range, type TestPreview, testsOf } from "../game/odds.ts";
 import { rollNumbers, type TestNumbersData, withWeighed } from "../game/roll.ts";
+import { aimedTarget } from "../ui/acting.ts";
+import { itemMarks } from "./Card.tsx";
 import type { NowData, StagePiece } from "./Now.tsx";
 import { type RogueBadge, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
@@ -127,17 +129,13 @@ function rescued(
 }
 
 /** What a proposed roll is about, on the box's stage: the card that would be used, the enemy, or the room. */
-function stageOf(
-  { state }: Scene,
-  option: Option,
-  test: SkillTest,
-  otherwise: StagePiece,
-): StagePiece {
+function stageOf(scene: Scene, option: Option, test: SkillTest, otherwise: StagePiece): StagePiece {
+  const { state } = scene;
   const card =
     option.card ?? option.enemy ?? (test.source?.kind === "card" ? test.source.card : null);
   const defId = card === null ? undefined : state.cards[card]?.defId;
   // No uid: the card itself is still where it was, and is what moves if it's played.
-  if (defId) return { kind: "card", defId };
+  if (card !== null && defId) return { kind: "card", defId, item: itemMarks(scene, card) };
   const cell = option.cell ?? test.cell;
   if (!cell) return otherwise;
   const { name, type } = shownSide(location(state, cell));
@@ -164,10 +162,21 @@ function rollsOf(
   return [...rolls.values()];
 }
 
+/** What an option would roll; only for the answer it is held over, when that is where its card would go. */
+function previewOf(
+  scene: Scene,
+  { option, who }: { option: Option; who: RogueBadge | null },
+): OptionPreview | null {
+  const preview = scene.previews(option);
+  const answer = who ? null : aimedTarget(scene.ui.taken)?.answer;
+  if (!answer || preview?.kind !== "choice") return preview;
+  return preview.answers.find((a) => a.option.id === answer.id)?.preview ?? null;
+}
+
 /** The box with what is being weighed shown in it, if that rolls or changes a roll; the box as it is otherwise. */
 export function withProposal(scene: Scene, now: NowData): NowData {
   const on = considered(scene);
-  const preview = on && scene.previews(on.option);
+  const preview = on && previewOf(scene, on);
   if (!on || !preview) return now;
   const { option, who } = on;
   const spoken = who ? null : (oddsOf(preview)?.label ?? null);

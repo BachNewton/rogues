@@ -10,7 +10,7 @@ import type { Option, RogueId } from "@rogues/engine";
 import type { Viewer } from "../game/describe.ts";
 import type { OnScreen } from "../game/onScreen.ts";
 import type { Watching } from "../net/attention.ts";
-import type { DropZone, UiStore } from "../ui/store.ts";
+import type { UiStore } from "../ui/store.ts";
 
 export type SceneUi = Pick<
   UiStore,
@@ -25,7 +25,8 @@ export type SceneUi = Pick<
   | "handOver"
   | "marked"
   | "refusal"
-  | "dragging"
+  | "taken"
+  | "ending"
   | "leftPanel"
   | "pileOpen"
   | "system"
@@ -60,7 +61,7 @@ export interface Scene extends OnScreen {
 
 /** The scene of what a screen has of its game, with the UI and what is known of the others in its room. */
 export function sceneOf(
-  { state, step, rest, seats, held, previews, others }: OnScreen,
+  { state, step, rest, seats, held, previews, asks, others }: OnScreen,
   ui: SceneUi,
   online: Scene["online"],
   attention: Scene["attention"],
@@ -72,6 +73,7 @@ export function sceneOf(
     seats,
     held,
     previews,
+    asks,
     others,
     ui,
     online,
@@ -98,18 +100,10 @@ export const RESTING_UI: SceneUi = {
   handOver: null,
   marked: [],
   refusal: null,
-  dragging: null,
+  taken: null,
+  ending: false,
   leftPanel: null,
   pileOpen: null,
   system: null,
   systemIndex: 0,
 };
-
-/** Where a dragged card is, for one place it might go: it can't go there, it can, or it's over it now. */
-export type DropState = "none" | "drop" | "over";
-
-/** The drop state of one place, from the card being dragged. */
-export function dropState(dragging: SceneUi["dragging"], zone: DropZone): DropState {
-  if (!dragging?.zones.includes(zone)) return "none";
-  return dragging.over === zone ? "over" : "drop";
-}

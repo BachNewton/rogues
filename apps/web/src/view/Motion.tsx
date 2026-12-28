@@ -18,11 +18,20 @@
  */
 import { useLayoutEffect } from "react";
 import cardBackUrl from "../assets/branding/card-back.svg";
-import { anchor, MOTION_MS, type Motion, motionMs, type Plan, planMs } from "../game/motions.ts";
+import {
+  anchor,
+  HELD_UP_MS,
+  MOTION_MS,
+  type Motion,
+  motionMs,
+  type Plan,
+  PUT_DOWN_MS,
+  planMs,
+} from "../game/motions.ts";
 import { onSettleMotion, type Transition, useGame } from "../game/store.ts";
 import { cameraNow } from "../ui/camera.ts";
 import { scaled } from "../ui/settings.ts";
-import { CardFace } from "./Card.tsx";
+import { CardFace, CardThumb } from "./Card.tsx";
 import { objectivesData } from "./Objectives.tsx";
 import { SettledCard } from "./SettledCard.tsx";
 import { clearSettled, hurrySettled, playSettled } from "./settledObjectives.ts";
@@ -60,6 +69,9 @@ const EASE = "cubic-bezier(0.3, 0.7, 0.4, 1)";
 /** How far above its path a card rises in flight, and a piece being carried, in pixels. */
 const ARC = 40;
 const LIFT = 1.18;
+/** How far a card of the hand is lowered away from the middle, and the hand raised (`band.css`), in pixels. */
+const FAN_DROP = 0.6;
+const FAN_RISE = 5;
 
 let before: Before | null = null;
 /** What is playing now: brought to its end at once by `settle`. */
@@ -94,13 +106,28 @@ function boxOf(el: HTMLElement): Box | null {
   return { x: r.left, y: r.top, w: r.width, h: r.height, world: false };
 }
 
+/** Where a piece being dragged is: at the pointer, where its token is drawn, and as large as it is in its room. */
+function draggedBox(piece: HTMLElement, home: Box): Box {
+  const token = document.querySelector<HTMLElement>('.r-ghost[data-kind="rogue"] > :first-child');
+  if (!token || !home.world) return home;
+  const at = token.getBoundingClientRect();
+  const from = piece.getBoundingClientRect();
+  const zoom = from.width / home.w || 1;
+  return {
+    ...home,
+    x: home.x + (at.left + at.right - from.left - from.right) / 2 / zoom,
+    y: home.y + (at.top + at.bottom - from.top - from.bottom) / 2 / zoom,
+  };
+}
+
 /** Every anchored thing on screen, by what it is, in the page's order but for a copy being dragged, which comes first. */
 function scan(): Seens {
   const found: Seens = new Map();
   for (const el of document.querySelectorAll<HTMLElement>("[data-motion]")) {
     const names = (el.dataset.motion ?? "").split(" ");
-    const box = boxOf(el);
-    if (!box) continue;
+    const home = boxOf(el);
+    if (!home) continue;
+    const box = el.dataset.taken === "drag" ? draggedBox(el, home) : home;
     const room = names[0]?.startsWith("piece:") ? roomOf(el) : undefined;
     const seen: Seen = { el, box, names, room };
     for (const name of names) {
@@ -130,9 +157,9 @@ function isBack(el: HTMLElement): boolean {
 
 /**
  * What a copy keeps of how each part looked, set on it as it was: a copy sits
- * outside the place that gave it its look (a partner's small cards show no
- * text; a figure sits on its line as its column sets it), so without these it
- * would show a few pixels off, or show what that place hides. Sizes aren't
+ * outside the place that gave it its look (a figure sits on its line as its
+ * column sets it), so without these it would show a few pixels off, or show
+ * what that place hides. Sizes aren't
  * kept: a copy is drawn at the size of the box it is placed in. Nor is
  * visibility: what it copies may be held out of sight by a motion meanwhile.
  */
@@ -165,12 +192,15 @@ function copyOf(el: HTMLElement): HTMLElement {
   // Nor what is only there for the pointer: a pile's "Scrap · +2 gear" while a card is over it.
   for (const hint of copy.querySelectorAll("[data-transient]")) hint.remove();
   // Not what the pointer was doing to it: a pile lit as a place to drop a card is still a pile.
-  const marked = "[data-motion], [id], [data-over], [data-drop], [data-cursor]";
+  const marked = "[data-motion], [id], [data-aim], [data-cursor], [data-take]";
   for (const node of [copy, ...copy.querySelectorAll<HTMLElement>(marked)]) {
-    for (const attr of ["data-motion", "id", "data-over", "data-drop", "data-cursor"]) {
+    for (const attr of ["data-motion", "id", "data-aim", "data-cursor", "data-take"]) {
       node.removeAttribute(attr);
     }
   }
+  // A piece being dragged is itself at the pointer, not the shade it leaves in its room.
+  if (el.dataset.taken === "drag") copy.style.opacity = "1";
+  delete copy.dataset.taken;
   copy.setAttribute("aria-hidden", "true");
   copy.removeAttribute("tabindex");
   copy.style.fontSize = getComputedStyle(el).fontSize;
@@ -186,7 +216,10 @@ function cardCopy(el: HTMLElement): HTMLElement {
   const look = lookOf(el);
   if (look === el) return copyOf(el);
   const shell = el.cloneNode(false) as HTMLElement;
-  for (const attr of ["data-motion", "id", "data-cursor", "data-selected", "tabindex"]) {
+  for (const attr of [
+    ...["data-motion", "id", "data-cursor", "data-selected", "data-lifted", "data-grown"],
+    ...["data-take", "tabindex"],
+  ]) {
     shell.removeAttribute(attr);
   }
   shell.setAttribute("aria-hidden", "true");
@@ -405,16 +438,20 @@ function takeHeld(p: Played, name: string): HTMLElement | undefined {
   return copies?.[0];
 }
 
+/** One of the faces the layer keeps of the cards a plan moves (`MotionLayer`). */
+function keptFace(card: number, size: "mini" | "full" | "thumb"): HTMLElement | null {
+  return document.querySelector<HTMLElement>(
+    `.r-motion-faces > [data-face="${card}"] > .r-face[data-size="${size}"]`,
+  );
+}
+
 /**
- * A card's face as a place would show it (small and with no text on a partner's
- * pile), for a card that isn't shown anywhere: one from a deck, or under the top
- * of a pile. The layer keeps the faces of the cards a plan moves
- * (`MotionLayer`); one is put in the place only while its look is copied.
+ * A card's face as a place would show it (its picture alone on a partner's
+ * side of the table), for a card that isn't shown anywhere: one from a deck, or
+ * under the top of a pile. It is put in the place only while its look is copied.
  */
 function faceIn(card: number, place: HTMLElement | undefined): HTMLElement | null {
-  const face = document.querySelector<HTMLElement>(
-    `.r-motion-faces > [data-face="${card}"] > .r-face`,
-  );
+  const face = keptFace(card, place?.closest(".r-seat") ? "thumb" : "mini");
   if (!face) return null;
   if (!place?.isConnected) return copyOf(face);
   const guest = face.cloneNode(true) as HTMLElement;
@@ -450,12 +487,102 @@ function cardShaped(box: Box): Box {
   return { ...box, x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
 }
 
+/** Where a card played from the hand is held up, for all to read: over the map's middle, clear of the round. */
+function heldUpBox(): Box {
+  const w = 200;
+  const h = 280;
+  return {
+    x: (window.innerWidth - w) / 2,
+    y: Math.max(8, window.innerHeight * 0.21),
+    w,
+    h,
+    world: false,
+  };
+}
+
+/** A card played from the hand: it comes up full, stays while what it does begins, then goes to the discard pile. False when there is nowhere to play it. */
+function playHeldUp(m: Extract<Motion, { kind: "card" }>, p: Played): boolean {
+  const was = firstOf(p.before.seen, `card:${m.card}`);
+  const to = firstOf(p.after, m.to)?.box;
+  const face = keptFace(m.card, "full");
+  if (!was || !to || !face || isBack(was.el) || was.box.world || to.world) return false;
+  const from = was.box;
+  const box = heldUpBox();
+  const full = place(copyOf(face), box);
+  if (!full) return false;
+  // Lying over the game, not in a row of cards.
+  full.style.boxShadow = "var(--r-card-lift)";
+  countCard(p, m.from, -1);
+  const pose = (at: Box, turn = 0) => {
+    const { dx, dy, sx } = shift(box, at);
+    return `translate(${dx}px, ${dy}px) scale(${sx}) rotate(${turn}deg)`;
+  };
+  const up = MOTION_MS.card;
+  const all = up + HELD_UP_MS + PUT_DOWN_MS;
+  // From the hand's size it changes into the full card as it comes up.
+  const small = from.w < box.w * 0.9 ? keptFace(m.card, "mini") : null;
+  const mini = small && place(copyOf(small), from);
+  if (mini) {
+    const { dx, dy, sx } = shift(from, box);
+    animate(
+      mini,
+      [
+        { transform: "none", opacity: 1 },
+        {
+          transform: `translate(${dx / 2}px, ${dy / 2}px) scale(${1 + (sx - 1) / 2})`,
+          opacity: 0,
+        },
+      ],
+      { duration: scaled(up * 0.45), fill: "forwards" },
+    ).finished.then(
+      () => drop(mini),
+      () => drop(mini),
+    );
+  }
+  animate(
+    full,
+    [
+      { transform: pose(from), opacity: mini ? 0 : 1, easing: "cubic-bezier(0.3, 0.7, 0.3, 1)" },
+      { transform: pose({ ...box, y: box.y - 6 }), opacity: 1, offset: (up * 0.8) / all },
+      { transform: pose(box), offset: up / all },
+      {
+        transform: pose(box),
+        offset: (up + HELD_UP_MS) / all,
+        easing: "cubic-bezier(0.5, 0, 0.8, 0.5)",
+      },
+      { transform: pose(to, -14), opacity: 1 },
+    ],
+    { duration: scaled(all) },
+  ).finished.then(
+    () => {
+      drop(full);
+      countCard(p, m.to, 1);
+    },
+    () => drop(full),
+  );
+  return true;
+}
+
+/** How a card lies in the fan of a hand (`fanned` in `Band.tsx`): its turn, and what turning about its lower edge moves its middle by. */
+function lieOf(el: HTMLElement | undefined, h: number): { turn: number; dx: number; dy: number } {
+  const turn = Number.parseFloat(el?.style.getPropertyValue("--turn") || "0");
+  if (!el || !turn) return { turn: 0, dx: 0, dy: 0 };
+  const t = Number(el.style.getPropertyValue("--t"));
+  const angle = (t * turn * Math.PI) / 180;
+  return {
+    turn: t * turn,
+    dx: (h / 2) * Math.sin(angle),
+    dy: t * t * FAN_DROP - FAN_RISE + (h / 2) * (1 - Math.cos(angle)),
+  };
+}
+
 /** The part of a lost card's way spent turning face up over its deck, and then resting there. */
 const LOST_TURN = 0.26;
 const LOST_REST = 0.4;
 
 /** A card travelling from where it was shown to where it is shown next, turning over on the way when its two ends differ. One that goes nowhere on screen rises and fades. */
 function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
+  if (m.played && playHeldUp(m, p)) return;
   const name = `card:${m.card}`;
   const was = firstOf(p.before.seen, name);
   const is = m.leaves ? undefined : firstOf(p.after, name);
@@ -490,6 +617,9 @@ function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
   }
   if (is) hide(is.el);
   const ms = motionMs(m);
+  // It lands as it will lie in the fan, and leaves it as it lay.
+  const lay = lieOf(was?.el, from.h);
+  const lies = lieOf(is?.el, to.h);
   /** Out of sight, over the end of the way. */
   const fade = (copy: HTMLElement) => {
     if (away)
@@ -509,11 +639,12 @@ function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
     const lerp = (a: number, b: number) => a + (b - a) * t;
     const x = lerp(from.x + from.w / 2, to.x + to.w / 2);
     const y = lerp(from.y + from.h / 2, to.y + to.h / 2) - ARC * 4 * t * (1 - t);
-    const dx = x - (box.x + box.w / 2);
-    const dy = y - (box.y + box.h / 2);
+    const dx = x - (box.x + box.w / 2) + lerp(lay.dx, lies.dx);
+    const dy = y - (box.y + box.h / 2) + lerp(lay.dy, lies.dy);
     const sx = lerp(from.w, to.w) / box.w;
     const sy = lerp(from.h, to.h) / box.h;
-    return `translate(${dx}px, ${dy}px) scale(${sx}, ${sy}) rotateY(${turn}deg)`;
+    const lean = lerp(lay.turn, lies.turn);
+    return `translate(${dx}px, ${dy}px) rotate(${lean}deg) scale(${sx}, ${sy}) rotateY(${turn}deg)`;
   };
   const land = () => {
     if (is) show(is.el);
@@ -1085,8 +1216,8 @@ function moved(plan: Plan): Set<string> {
   return names;
 }
 
-/** What slides when it stays but moves: cards and the plate in a row, tokens in a room. */
-const SLIDES = ["card:", "piece:", "plate:"];
+/** What slides when it stays but moves: cards in a row, tokens in a room. */
+const SLIDES = ["card:", "piece:"];
 
 /** The room an element is in, by its anchor; undefined for anything not in one. */
 function roomOf(el: HTMLElement | undefined): string | undefined {
@@ -1183,7 +1314,7 @@ function play(transition: Transition): void {
         });
       }
       if (to && to.world === at.box.world) {
-        // It goes with what holds it, as that slides: the gear on a plate re-centred in the row.
+        // It goes with what holds it, as that slides.
         // A room's locks end at its right edge, however many they are.
         const wider = hold.anchor.startsWith("locks:") ? to.w - at.box.w : 0;
         const dx = to.x + wider - at.box.x;
@@ -1202,7 +1333,8 @@ function play(transition: Transition): void {
     for (const is of now) hide(is.el);
     const ms =
       (starts[hold.beat] ?? 0) +
-      (hold.at === "end" ? (plan.beats[hold.beat]?.ms ?? 0) : (hold.after ?? 0));
+      (hold.at === "end" ? (plan.beats[hold.beat]?.ms ?? 0) : 0) +
+      (hold.after ?? 0);
     releases.push({
       ms,
       release: () => {
@@ -1307,7 +1439,9 @@ export function MotionLayer() {
           return (
             defId && (
               <span key={uid} data-face={uid}>
-                <CardFace defId={defId} size="hand" />
+                <CardFace defId={defId} size="mini" />
+                <CardFace defId={defId} size="full" />
+                <CardThumb defId={defId} />
               </span>
             )
           );

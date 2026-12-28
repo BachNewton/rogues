@@ -32,12 +32,12 @@ import { clip } from "../clip.ts";
 
 export default clip({
   about:
-    "A card that asks which room: pointing at each shows the roll it would be, under the question",
+    "A card that asks which room: held up, pointing at each shows the roll it would be",
   start: { example: "Room/choice-odds", drop: 1, more: [{ op: "forceDice", values: [4, 4] }] },
   async play(d) {
     d.caption("Spider's turn. Lockpicks is in play, and two locked rooms are in reach.");
     await d.hold(2400);
-    d.caption("She clicks Lockpicks. The box asks which room.");
+    d.caption("She clicks Lockpicks. The rooms it can go to are ringed.");
     await d.click("inplay:Lockpicks");
     await d.away();
     await d.hold(2400);
@@ -67,7 +67,8 @@ export default clip({
     the result: about 2.5 seconds for a line, 4 or more when there is something
     to find on screen.
   - `d.click(target)`, `d.press(target, ms)` (held down that long),
-    `d.hover(target)`, `d.drag(from, to)`, `d.key("o")`:
+    `d.hover(target)`, `d.drag(from, to)`, `d.carry(from, over)` (a drag that
+    doesn't let go), `d.key("o")`:
     what a player does. The pointer glides there and shows each press. Each
     takes `{ after: ms }`, how long to watch before the next step.
   - `d.away()` moves the pointer off whatever it is on, so a details card
@@ -77,14 +78,15 @@ export default clip({
     for what nothing else covers.
 - **A target names a thing by what it is, never by where it is**: `room:<cell>`,
   `rogue:<id>`, `enemy`, `card:<name>`, `hand:<name>`, `inplay:<name>`, `deck`,
-  `discard`, `button:<name>` (Roll, End turn, the log), `option:<name>` (of
-  the open menu), `motion:<data-motion anchor>`, `details:<data-details key>`,
+  `discard`, `button:<name>` (Roll, End turn, the log, and the
+  actions Attack, Pick lock and Sneak), `motion:<data-motion anchor>`, `details:<data-details key>`,
   `text:<text>`; add ` #2` for the second match. These resolve through the
   anchors and accessible names the views already carry. If a thing has none,
   give its view the attribute rather than reaching for a position or a class.
 - **`slow: 4`** is for a clip about how something moves: each stretch in which
   the player acts is shown at the game's speed, then again 4× slower from just
-  before the act, and the note says which. Keep each `after` short in such a
+  before the act, and the note says which. `d.hover(target, { act: true })` counts as acting, for a
+  clip about what pointing at a thing does. Keep each `after` short in such a
   clip. `--slow` does the same to any clip for one run.
 - **`crop: "<target>"`** keeps only the part of the window that thing covers
   (`--crop` for one run), and `size` films another window than 1280 × 720.

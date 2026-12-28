@@ -1,7 +1,6 @@
-/** The rows of whatever menu or panel is open, in the order they're shown, for clicks, keys and buttons alike. */
+/** What the band and the "now" box hold, in the order they're shown, for clicks, keys and buttons alike. */
 import {
   type GameState,
-  getCardDef,
   type HeldCosts,
   type Option,
   type RogueId,
@@ -11,8 +10,8 @@ import {
 } from "@rogues/engine";
 import { stateOfCard } from "../game/cardStatus.ts";
 import { mayBackOut } from "../game/held.ts";
-import { cardOptions, cellOptions, scrapOption } from "../game/options.ts";
-import type { Cursor, DropZone, Menu, PileName } from "./store.ts";
+import { BASIC_ACTIONS } from "./basicActions.ts";
+import type { Cursor, PileName } from "./store.ts";
 
 /** The card of the rogue on screen under the keyboard and gamepad cursor, if it's on one: confirm acts on it. */
 export function cardUnder(cursor: Cursor, rogue: RogueState | null): Uid | null {
@@ -24,14 +23,18 @@ export function cardUnder(cursor: Cursor, rogue: RogueState | null): Uid | null 
 /**
  * What the band holds for the keyboard and gamepad cursor, left to right as
  * it's drawn: the discard pile, the rogue's own ability when it can be used
- * (`sheet`), their cards in play, their hand, the deck, and its Look tab when
- * the deck is theirs to look through (`held`).
+ * (`sheet`), their cards in play, the basic actions while they can be taken,
+ * their hand, the deck, and its Look tab when the deck is theirs to look
+ * through (`held`).
  */
 export function bandRing(state: GameState, rogue: RogueState | null, held: boolean): Cursor[] {
   return [
     { zone: "pile", pile: "discard" },
     ...(rogue && sheetOption(state, rogue.id) ? [{ zone: "sheet" } as const] : []),
     ...(rogue?.inPlay ?? []).map((_, index): Cursor => ({ zone: "table", index })),
+    ...BASIC_ACTIONS.filter((action) =>
+      state.pending?.options.some((o) => o.kind === action && o.player === rogue?.id),
+    ).map((action): Cursor => ({ zone: "action", action })),
     ...(rogue?.hand ?? []).map((_, index): Cursor => ({ zone: "hand", index })),
     { zone: "pile", pile: "deck" },
     ...(held ? [{ zone: "look" } as const] : []),
@@ -43,6 +46,7 @@ export function sameCursor(a: Cursor, b: Cursor): boolean {
   if (a.zone !== b.zone) return false;
   if (a.zone === "map") return a.cell === (b as typeof a).cell;
   if (a.zone === "hand" || a.zone === "table") return a.index === (b as typeof a).index;
+  if (a.zone === "action") return a.action === (b as typeof a).action;
   if (a.zone === "pile") return a.pile === (b as typeof a).pile;
   return true;
 }
@@ -159,66 +163,19 @@ export function sheetOption(state: GameState, rogue: RogueId): Option | null {
   );
 }
 
-/**
- * What clicking a card does now: the choice's answer that picks it, or its one
- * ready option; null if it has none or several.
- */
-export function directOption(state: GameState, uid: Uid): Option | null {
-  const answer = choiceFor(state, uid);
-  if (answer) return answer;
-  const card = stateOfCard(state, uid);
-  if (card?.status !== "ready" || card.options.length !== 1) return null;
-  return state.pending?.options.find((o) => o.id === card.options[0]) ?? null;
-}
-
-/**
- * The option a click on a card chooses now, if it chooses one: what the card
- * does directly, or, while something waits for an answer, the first it can
- * do. On a turn, a card with several things to do opens its menu instead.
- */
-export function clickedOption(state: GameState, uid: Uid): Option | null {
-  const direct = directOption(state, uid);
-  if (direct || state.pending?.kind === "action") return direct;
+/** What playing or using a card would choose now; null while it can't be. */
+export function playOption(state: GameState, uid: Uid): Option | null {
   const card = stateOfCard(state, uid);
   if (card?.status !== "ready") return null;
   return state.pending?.options.find((o) => o.id === card.options[0]) ?? null;
 }
 
-/**
- * Where a card can be dropped now: a ready card where it's played (an item or
- * ally among the cards in play, anything else onto the map or the "now"
- * box), and a card the engine lets the rogue scrap on the discard pile. None:
- * it can't be picked up.
- */
-export function dropZonesFor(state: GameState, uid: Uid): DropZone[] {
-  const zones: DropZone[] = [];
-  const option = directOption(state, uid);
-  if (option) {
-    const card = state.cards[uid];
-    const def = card ? getCardDef(card.defId) : null;
-    const toTable =
-      option.kind === "play" &&
-      def?.category === "player" &&
-      (def.type === "item" || def.type === "ally");
-    zones.push(toTable ? "table" : "play");
-  }
-  if (scrapOption(state.pending, uid)) zones.push("discard");
-  return zones;
-}
-
-/** A card's menu: everything it can do now, less what a click on it already does. */
-export function cardMenuOptions(state: GameState, uid: Uid): Option[] {
-  const direct = directOption(state, uid);
-  return cardOptions(state.pending, uid).filter((o) => o.id !== direct?.id);
+/** The option a card stands for now: the choice's answer that picks it, or playing or using it. */
+export function cardOption(state: GameState, uid: Uid): Option | null {
+  return choiceFor(state, uid) ?? playOption(state, uid);
 }
 
 /** Whether a window, test or choice is waiting: answering it takes the input. */
 export function isModal(state: GameState): boolean {
   return state.pending !== null && state.pending.kind !== "action";
-}
-
-export function openOptions(state: GameState, menu: Menu): Option[] {
-  if (menu?.kind === "cell") return cellOptions(state, state.pending, menu.cell);
-  if (menu?.kind === "card") return cardMenuOptions(state, menu.uid);
-  return [];
 }

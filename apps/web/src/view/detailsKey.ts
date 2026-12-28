@@ -3,6 +3,7 @@
  * `data-details` attribute a view puts on it (`Details.tsx` reads it).
  */
 import type { CellId, RogueId, RoomNote, RoundPhase, Uid } from "@rogues/engine";
+import type { BasicAction } from "../ui/basicActions.ts";
 
 export const detailsKey = {
   /** A card in a zone: in hand, in play, on the stage, a boost, attached to a room. */
@@ -10,6 +11,10 @@ export const detailsKey = {
   /** A card by what it is, where no copy of it is on screen. */
   def: (defId: string) => `def:${defId}`,
   rogue: (rogue: RogueId) => `rogue:${rogue}`,
+  /** A basic action's button. */
+  action: (action: BasicAction) => `action:${action}`,
+  /** A room: the card it is, with what is true of it now. */
+  room: (cell: CellId) => `room:${cell}`,
   /** A rogue as they are before any game, to be picked for one. */
   pick: (rogue: RogueId) => `pick:${rogue}`,
   /** A token in a room: an enemy (its card) or a rogue (theirs). */

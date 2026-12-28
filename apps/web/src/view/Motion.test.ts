@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { anchor, settledMs, settledTimes } from "../game/motions.ts";
 import { showCommand, showGame, useGame } from "../game/store.ts";
+import { cameraNow } from "../ui/camera.ts";
 import { scaled } from "../ui/settings.ts";
 import { useUi } from "../ui/store.ts";
 import { GameOver } from "./Connected.tsx";
@@ -300,6 +301,35 @@ describe("an objective settled", () => {
     await wait(80);
     expect(over()).not.toBeNull();
     expect(cards()).toHaveLength(0);
+  });
+});
+
+describe("a piece dragged to where it goes", () => {
+  it("sets off from where it was let go, whole, not from the shade in its room", async () => {
+    const { does } = onScreen("GameOver", "escaped", 2);
+    const middle = (el: Element | null) => {
+      const box = el?.getBoundingClientRect() ?? new DOMRect();
+      return box.left + box.width / 2;
+    };
+    act(() =>
+      useUi.getState().setTaken({
+        source: { kind: "rogue", rogue: "spider" },
+        targets: [],
+        how: "drag",
+        over: null,
+      }),
+    );
+    const letGo = middle(document.querySelector(".r-ghost > :first-child"));
+    expect(letGo).not.toBe(middle(document.querySelector('.r-piece[data-taken="drag"]')));
+    does({ type: "choose", player: "spider", option: "move:A4" });
+    const copy = flying().find((el) => el.classList.contains("r-piece")) as HTMLElement;
+    const world = document.querySelector(".r-world")?.getBoundingClientRect().left ?? 0;
+    const zoom = cameraNow()?.zoom ?? 1;
+    const { left, width, opacity } = copy.style;
+    const at = world + (Number.parseFloat(left) + Number.parseFloat(width) / 2) * zoom;
+    expect(at).toBeCloseTo(letGo);
+    expect(opacity).toBe("1");
+    act(() => useUi.getState().setTaken(null));
   });
 });
 

@@ -98,14 +98,14 @@ describe("a rogue's plate in the band", () => {
       const s = scene("Band", name);
       const rogue = viewedRogue(s.state, viewerOf(s));
       const frame = partyData(s, rogue?.id ?? null).find((m) => m.id === rogue?.id);
-      expect(bandData(s, rogue).row?.owner).toEqual(frame);
+      expect(bandData(s, rogue).plate?.who).toEqual(frame);
     }
   });
 
   it("is gone with a rogue who escaped, whose piles stay", () => {
     const s = scene("Round", "escaped");
     const spider = s.state.rogues.find((r) => r.id === "spider") ?? null;
-    expect(bandData(s, spider).row).toBeNull();
+    expect(bandData(s, spider)).toMatchObject({ row: null, plate: null });
     expect(bandData(s, spider).piles.deck.count).toBeGreaterThan(0);
   });
 });

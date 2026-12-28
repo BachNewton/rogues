@@ -41,30 +41,66 @@
   background: var(--r-room-down-bg);
   border: var(--r-room-down-border);
 }
-.r-room[data-active="true"] {
-  border: var(--r-room-active-border);
-}
 .r-room[data-cursor="true"],
 .r-room:focus-visible {
   outline: 3px solid var(--r-focus);
-  outline-offset: 3px;
-}
-.r-room[data-selected="true"] {
-  outline: 3px solid var(--r-fg);
-  outline-offset: 3px;
+  outline-offset: -3px;
 }
 /* Where what's being resolved happens: the test's room, or the rogue a window is about. */
 .r-room[data-spot="true"] {
   outline: 2px dashed var(--r-focus);
-  outline-offset: 4px;
+  outline-offset: -2px;
 }
 /* A choice's answer that is a room: the room it picks. */
 .r-room[data-target="true"] {
   outline: 3px solid var(--r-focus);
-  outline-offset: 3px;
+  outline-offset: -3px;
 }
 .r-room[data-target-focused="true"] {
   outline-width: 5px;
+  outline-offset: -5px;
+}
+/*
+ * Something is picked up: the rooms it can be put on are marked, those it can't
+ * go to rest darker, and one that only something in the game keeps it from is
+ * chained (`Chains.tsx`).
+ */
+.r-room[data-aside] {
+  filter: var(--r-aside);
+}
+.r-room[data-aim] {
+  outline: 3px dashed var(--r-aim);
+  outline-offset: -3px;
+}
+.r-room[data-aim="over"] {
+  outline: 4px solid var(--r-lit);
+  outline-offset: -4px;
+}
+.r-room > .r-chains {
+  z-index: 0;
+  top: auto;
+  bottom: 0;
+  border-radius: 0 0 10px 10px;
+}
+/* An enemy it can be put on: a ring about its token, dashed until it is over it. */
+.r-piece[data-aim] > .r-token {
+  outline: 3px dashed var(--r-aim);
+  outline-offset: -3px;
+}
+.r-piece[data-aim="over"] > .r-token {
+  outline: 3px solid var(--r-lit);
+}
+.r-piece[data-take] {
+  cursor: pointer;
+  touch-action: none;
+}
+/* The rogue's own piece, held up to be moved, or dragged away. */
+.r-piece[data-taken="click"] > .r-token {
+  outline: 3px solid var(--r-lit);
+  outline-offset: -3px;
+}
+.r-piece[data-taken="drag"] {
+  opacity: 0.3;
 }
 /*
  * A piece a choice picks can be clicked. The one whose answer is focused, and
@@ -92,25 +128,13 @@
   z-index: 2;
   scale: 1.15;
 }
-/* While a card is dragged, the map is a place it can be played. */
-.r-map[data-drop="true"]::after {
+/* While a card that is simply played is picked up, the map is a place it can be played. */
+.r-map[data-aim]::after {
   content: "";
   position: absolute;
   inset: 6px;
-  border: 3px dashed var(--r-focus);
+  border: 3px dashed var(--r-aim);
   border-radius: var(--r-panel-radius);
-  pointer-events: none;
-}
-
-/* The room's own action can be taken now: lit like a ready card. */
-.r-room[data-own-action="true"]::after {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  box-shadow:
-    0 0 0 2px var(--r-focus),
-    var(--r-card-ready-glow);
   pointer-events: none;
 }
 
@@ -302,11 +326,21 @@
   background: var(--r-room-action-bg);
   box-shadow: 0 0 0 1px var(--r-room-action-edge);
 }
+/* While it can be taken it is a button. */
 .r-room-action[data-ready="true"] {
   cursor: pointer;
-  color: var(--r-on-focus);
-  background: var(--r-room-action-ready-bg);
-  box-shadow: 0 0 0 1px var(--r-focus);
+  margin-top: 10px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--r-act-ink);
+  background: var(--r-act-bg);
+  box-shadow: var(--r-act-shadow);
+}
+.r-room-action[data-ready="true"]:hover {
+  background: var(--r-focus);
 }
 
 /* A token: a rogue's disc or an enemy's square. The standalone one marks an attack out of view (map.css). */

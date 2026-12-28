@@ -13,12 +13,11 @@ export default clip({
     ],
   },
   async play(d) {
-    await d.click("hand:Good Luck Charm", { after: 900 });
+    await d.drag("hand:Good Luck Charm", "css:.r-inplay", { after: 900 });
     d.caption(
       "Spider picks a lock. Blue is what she brings, locked in. The dice have to fill the gap to the mark at 8.",
     );
-    await d.click("room:B1");
-    await d.click("option:Pick a lock");
+    await d.drag("button:Pick lock", "room:B1", { after: 600 });
     await d.away();
     await d.hold(4200);
     d.caption("She rolls 9. The dice fill the bar on, past the mark: Success.");
@@ -28,8 +27,7 @@ export default clip({
     d.caption(
       "Another lock. Pointing at the Good Luck Charm shows, hollow, what it would add, and names it.",
     );
-    await d.click("room:B1");
-    await d.click("option:Pick a lock");
+    await d.drag("button:Pick lock", "room:B1", { after: 600 });
     await d.hover("inplay:Good Luck Charm");
     await d.hold(3200);
     d.caption("She leaves it, and rolls 4. The fill stops 2 short of the mark: Failure.");
@@ -40,7 +38,7 @@ export default clip({
     await d.hover("hand:All According to Plan");
     await d.hold(3200);
     d.caption("She plays it. It is locked in on the end, and Failure becomes Success.");
-    await d.click("hand:All According to Plan", { after: 2400 });
+    await d.drag("hand:All According to Plan", "css:.r-now", { after: 2400 });
     await d.away();
     await d.hold(3000);
   },

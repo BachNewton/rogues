@@ -47,12 +47,12 @@
     border-color calc(120 * var(--r-ms)) ease,
     box-shadow calc(120 * var(--r-ms)) ease;
 }
-.r-now[data-drop="true"] {
-  outline: 3px dashed var(--r-focus);
-  outline-offset: 4px;
+.r-now[data-aim] {
+  outline: 3px dashed var(--r-aim);
+  outline-offset: -3px;
 }
-.r-now[data-over="true"] {
-  outline-style: solid;
+.r-now[data-aim="over"] {
+  outline: 3px solid var(--r-lit);
 }
 /* What this is: a line in small capitals, and the one thing to read under it, each with the box's whole width. */
 .r-now-head {
@@ -95,7 +95,7 @@
 }
 .r-now-card:focus-visible {
   outline: 3px solid var(--r-focus);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 /*
  * What stands on stage when it isn't a card (a rogue, a location, a basic
@@ -327,16 +327,13 @@
   font-size: 12px;
   line-height: 1.35;
 }
-/* With a partner's side of the table over it, the words and the sum share a line, and the stage is a card at its smallest. */
+/* With a partner's side of the table over it, the words and the sum share a line. */
 .r-now-table ~ .r-now-roll {
   flex-flow: row wrap;
   justify-content: space-between;
 }
 .r-now-table ~ .r-now-roll > .r-roll {
   width: 100%;
-}
-.r-now-table ~ .r-now-roll ~ .r-now-main {
-  --r-stage-w: var(--r-card-min);
 }
 /* What is being weighed: each roll with its bar, where a roll's own would be. */
 .r-now-proposal {
@@ -443,8 +440,8 @@
  * A partner's side of the table, across the box under what this is, while the
  * game is on a rogue this player doesn't hold: their token with gear and
  * actions, discard, cards in play, a divider, their hand as backs, their deck,
- * in the band's order. Small: its cards show their art, and are read large in
- * the partner's own band. A card the partner is on rises. Two partners asked at
+ * in the band's order. Small: its cards show their art, and are read in full
+ * on their details cards. A card the partner is on rises. Two partners asked at
  * once share the row, each without piles.
  */
 .r-now-table {
@@ -489,9 +486,9 @@
   height: 20px;
   font-size: 10px;
 }
-.r-seat-card .r-face-art-rogue > .r-rogue-token {
+.r-seat-card .r-face-art > .r-rogue-token {
+  top: 50%;
   width: 70%;
-  height: auto;
   font-size: 10px;
 }
 .r-seat-pile {
@@ -526,7 +523,7 @@
 .r-seat-card[data-held="true"] {
   border-radius: 4px;
   outline: 1px dashed var(--r-fg);
-  outline-offset: 1px;
+  outline-offset: -1px;
 }
 .r-seat[data-compact="true"] :is(.r-seat-card, .r-seat-back) {
   --card-w: 26px;
@@ -540,8 +537,10 @@
   width: 100%;
   aspect-ratio: 5 / 7;
 }
-:is(.r-seat-card, .r-seat-pile) :is(.r-face-head, .r-face-foot, .r-face-cost) {
-  display: none;
+/* A partner's card is its picture alone, in a card's shape. */
+:is(.r-seat-card, .r-seat-pile) > .r-face {
+  width: 100%;
+  aspect-ratio: 5 / 7;
 }
 /*
  * A card its player is on rises. What takes the pointer stays where the card
@@ -571,22 +570,7 @@
   width: 2px;
   align-self: stretch;
 }
-/* A card whose menu the partner has open: three dots over it. */
-.r-seat-back[data-menu="true"] {
-  z-index: 1;
-}
-.r-seat-back[data-menu="true"]::after {
-  content: "···";
-  position: absolute;
-  left: 50%;
-  top: 3px;
-  translate: -50% 0;
-  padding: 0 4px;
-  font-size: 10px;
-  line-height: 12px;
-}
-
-/* What a partner is reading: a room's options with what they roll, or an enemy's numbers. */
+/* What a partner is reading: an enemy's numbers. */
 .r-reading-name {
   margin-bottom: 4px;
   font-weight: 600;

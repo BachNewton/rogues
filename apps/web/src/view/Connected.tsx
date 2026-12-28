@@ -1,8 +1,8 @@
 /**
  * The views around the game, drawn from the stores: the game menu and its
  * screens, the game-over dialog, the debug panel, the room's and a report's
- * notices, a room's or card's menu, and the title screen's lists of campaigns
- * and the player's name. Each view is pure, in its own file, so it can be shown alone; these
+ * notices, and the title screen's lists of campaigns and the player's name.
+ * Each view is pure, in its own file, so it can be shown alone; these
  * thin wrappers read the stores and answer through them.
  */
 import type { RoomSummary } from "@rogues/server/protocol";
@@ -23,7 +23,6 @@ import {
 } from "../net/online.ts";
 import { buildReport, downloadReport } from "../report/report.ts";
 import { onCameraMove } from "../ui/camera.ts";
-import { freeArea } from "../ui/freeArea.ts";
 import { leaveGame, openCampaign } from "../ui/rooms.ts";
 import { useSettings } from "../ui/settings.ts";
 import { useUi } from "../ui/store.ts";
@@ -39,12 +38,9 @@ import { CampaignListView, DeleteCampaignView } from "./Campaigns.tsx";
 import { DebugPanelView } from "./DebugPanel.tsx";
 import { DetailsLayer } from "./Details.tsx";
 import { GameOverView, gameOverData } from "./GameOver.tsx";
-import { CELL_W, cellPos, toScreen } from "./geometry.ts";
-import { ContextMenuView, contextMenuData } from "./Menus.tsx";
 import { RoomNoticeView } from "./OnlineBanner.tsx";
 import { PlayersActions, PlayersView, playersData } from "./OnlineMenu.tsx";
 import { ProfileView } from "./Profile.tsx";
-import { placeAboveBand, placeBeside } from "./placing.ts";
 import { ReportBannerView } from "./ReportBanner.tsx";
 import {
   CreditsView,
@@ -272,42 +268,6 @@ export function ReportBanner() {
   if (!report) return null;
   return (
     <ReportBannerView report={report} onDismiss={() => useUi.getState().setLoadedReport(null)} />
-  );
-}
-
-/** A room's menu beside its room, or a card's above the band, in the map's free area. */
-export function ContextMenu() {
-  const scene = useScene();
-  const camera = useUi((s) => s.camera);
-  const viewport = useUi((s) => s.viewport);
-  const menu = scene.ui.menu;
-  if (!camera || !menu || menu.kind === "rogue") return null;
-  const data = contextMenuData(scene);
-  if (!data) return null;
-  const area = freeArea(viewport);
-  // Called with the menu's width once it is drawn; it is placed before it is seen.
-  const place = (width: number) => {
-    if (menu.kind === "card") return placeAboveBand(width, area);
-    const p = cellPos(menu.cell);
-    const { x: left, y: top } = toScreen(camera, viewport, p);
-    const { x: right } = toScreen(camera, viewport, { x: p.x + CELL_W, y: p.y });
-    return placeBeside({ left, right, top }, width, area);
-  };
-  return (
-    <ContextMenuView
-      menu={data}
-      focused={scene.ui.cursorVisible ? scene.ui.menuIndex : null}
-      place={place}
-      onChoose={(option) => {
-        useUi.getState().closeMenu();
-        useGame.getState().choose(option);
-      }}
-      onHover={(on) => {
-        const ui = useUi.getState();
-        if (on) ui.setMenuIndex(on.index);
-        ui.setOver(on?.option.id ?? null);
-      }}
-    />
   );
 }
 

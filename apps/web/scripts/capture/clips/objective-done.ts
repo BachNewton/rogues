@@ -6,8 +6,7 @@ export default clip({
   async play(d) {
     d.caption("ACHIEVED: Spider walks out, so the Escape card gets its sticker.");
     await d.hold(1600);
-    await d.click("room:A4", { after: 300 });
-    await d.click("option:Move to Escape", { after: 0 });
+    await d.drag("rogue:spider", "room:A4", { after: 0 });
     await d.away({ after: 0 });
     await d.hold(5200);
   },

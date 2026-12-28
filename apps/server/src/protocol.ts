@@ -156,8 +156,8 @@ export interface Attention {
     | { kind: "pile"; pile: "deck" | "discard" }
     /** An answer that is nothing on the table: a button of the "now" box. */
     | { kind: "answer" };
-  /** Pointing at it (hover, focus, the cursor), its menu open, or a card being dragged. */
-  how: "point" | "menu" | "drag";
+  /** Pointing at it (hover, focus, the cursor), or having picked it up. */
+  how: "point" | "drag";
   /** The id of the option they'd choose by clicking there, of the prompt that waits; absent for none. */
   option?: string;
 }

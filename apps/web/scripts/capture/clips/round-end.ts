@@ -20,7 +20,8 @@ export default clip({
   async play(d) {
     d.caption("Lydia ends the round's last turn, with the Alarm at 9 and a guard next door.");
     await d.hold(2800);
-    await d.click("button:End turn", { after: 0 });
+    await d.click("button:End turn", { after: 500 });
+    await d.click("button:End anyway?", { after: 0 });
     await d.away();
     await says(d, "moves to");
     d.caption("The guard moves, on a timer: there is nothing to press.");

@@ -29,6 +29,8 @@ import { anchor } from "../game/motions.ts";
 import { oddsOf } from "../game/odds.ts";
 import { cellOptions } from "../game/options.ts";
 import { restsOnTurn, stepCell } from "../game/steps.ts";
+import { type Aim, aimAt, sameSource, stopsOf } from "../ui/acting.ts";
+import { Chains } from "./Chains.tsx";
 import { cardIcon, locationArt } from "./cardArt.ts";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph } from "./Glyph.tsx";
@@ -57,6 +59,8 @@ export interface RoguePiece extends PieceBase {
   struck: boolean;
   /** The acting rogue's actions; null for anyone not acting. */
   actions: TurnActions | null;
+  /** They are picked up, to move: held up by a click, or dragged. */
+  taken: "drag" | "click" | null;
   /** Their injuries in play, each card's uid and card. */
   injuries: { uid: Uid; defId: string }[];
 }
@@ -77,6 +81,8 @@ export interface EnemyPiece extends PieceBase {
   answer: Option | null;
   /** What that answer would roll, for screen readers; null for nothing. */
   roll: string | null;
+  /** What is picked up can be put on it, or is over it now. */
+  aim: Aim;
   /** The answer that is focused in the "now" box picks it. */
   focused: boolean;
   /** It is attacking, for as long as its attack is on screen. */
@@ -133,14 +139,14 @@ export interface RoomData {
   pieces: RoomPiece[];
   /** The rogue whose turn it is is here. */
   here: boolean;
-  /** Something can be done here now. */
-  actionable: boolean;
-  /** The room's own action ("As an action, …") can be taken now. */
-  ownAction: boolean;
+  /** What is picked up can be put here, or is over it now. */
+  aim: Aim;
+  /** Something is picked up that can't go here, nor on anything here. */
+  aside: boolean;
+  /** Something in the game stops what is picked up from being done here, and only that: it is chained. */
+  stopped: boolean;
   /** The keyboard or gamepad cursor is on it. */
   cursor: boolean;
-  /** Its menu is open. */
-  selected: boolean;
   /** The pending choice picks the room itself: a piece it picks is marked on the piece. */
   target: boolean;
   /** What the answer that picks the room itself would roll, for screen readers; null for nothing. */
@@ -184,7 +190,7 @@ function spotCell(state: GameState): CellId | null {
 export function spotOf({ state, step, rest, ui }: Scene): CellId | null {
   if (step) return stepCell(state, step.events);
   const spot = spotCell(state);
-  if (spot || !rest || ui.menu) return spot;
+  if (spot || !rest || ui.taken) return spot;
   return restsOnTurn(state, rest) ? stepCell(rest.state, rest.events) : null;
 }
 
@@ -213,6 +219,10 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         health: r.health,
         maxHealth: r.maxHealth,
         actions: turn === "acting" || turn === "offered" ? turnActions(r, scene.held) : null,
+        taken:
+          ui.taken && sameSource(ui.taken.source, { kind: "rogue", rogue: r.id })
+            ? ui.taken.how
+            : null,
         injuries: injuriesOf(state, r.id).map((c) => ({
           uid: c.uid,
           defId: state.cards[c.uid]?.defId ?? "",
@@ -236,6 +246,10 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         icon: cardIcon(def.id),
         unique: def.category === "enemy" && def.unique,
         answer,
+        aim: aimAt(
+          ui.taken,
+          (p) => p.at === "enemy" && [e, ...same].some((x) => x.uid === p.enemy),
+        ),
         roll: roll(answer ?? undefined),
         focused: answer !== null && answer === focusedTarget,
         attacking: attack?.enemy === e.uid,
@@ -247,6 +261,12 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
     }),
   ];
   const options = cellOptions(state, state.pending, cell);
+  const { taken } = ui;
+  const aim = aimAt(taken, (p) => p.at === "cell" && p.cell === cell);
+  const stopped =
+    taken !== null && stopsOf(scene, taken.source).some((s) => "cell" in s && s.cell === cell);
+  const here = rogues.some((r) => r.id === state.activeRogue);
+  const anywhere = taken?.targets.some((t) => t.place.at === "play") ?? false;
   const faceUp = l.revealed || l.back === null;
   return {
     cell,
@@ -282,11 +302,17 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
     }, []),
     notes: roomNotes(state, cell),
     pieces,
-    here: rogues.some((r) => r.id === state.activeRogue),
-    actionable: options.length > 0,
-    ownAction: options.some((o) => o.kind === "locationAction"),
+    here,
+    aim,
+    aside:
+      taken !== null &&
+      !anywhere &&
+      !here &&
+      !stopped &&
+      aim === null &&
+      !pieces.some((p) => p.kind === "enemy" && p.aim !== null),
+    stopped: stopped && aim === null,
     cursor: ui.cursorVisible && ui.cursor.zone === "map" && ui.cursor.cell === cell,
-    selected: ui.menu?.kind === "cell" && ui.menu.cell === cell,
     target: targets.cells.has(cell),
     roll: roll(targets.cells.get(cell)),
     targetFocused: focusedTarget !== undefined && focusedTarget.cell === cell,
@@ -406,12 +432,12 @@ export function Room({
       data-motion={anchor.room(room.cell)}
       style={style}
       data-shown={room.faceUp ? "up" : "down"}
-      data-active={room.actionable}
-      data-own-action={room.ownAction}
+      data-aim={room.aim}
+      data-aside={room.aside || undefined}
+      data-stopped={room.stopped || undefined}
       data-attached={room.attachments.length > 0}
       data-here={room.here}
       data-cursor={room.cursor}
-      data-selected={room.selected}
       data-target={room.target}
       data-target-focused={room.targetFocused}
       data-spot={room.spot}
@@ -423,12 +449,13 @@ export function Room({
       <span className="r-room-face" aria-hidden="true">
         {room.art && <img className="r-room-art" src={room.art} alt="" draggable={false} />}
       </span>
-      <span className="r-room-top">
+      {room.stopped && <Chains on="room" />}
+      <span className="r-room-top" data-details={detailsKey.room(room.cell)}>
         <span className="r-room-head">
           <span className="r-room-name">{room.name}</span>
           {room.text && <span className="r-room-rules">{room.text}</span>}
           {room.actions.map((a) => (
-            // biome-ignore lint/a11y/noStaticElementInteractions: the room's menu offers the same action by keyboard
+            // biome-ignore lint/a11y/noStaticElementInteractions: Enter on the acting rogue's room takes it
             // biome-ignore lint/a11y/useKeyWithClickEvents: as above
             <span
               key={a.key}

@@ -250,6 +250,78 @@ const PATHS = {
   turnRight: <path d="m9 4 8 8-8 8" {...STROKE} />,
 
   log: <path d="M4 12a8 8 0 1 0 2.6-5.9M4 4.5V9h4.5M12 8v4.3l2.8 1.9" {...STROKE} />,
+  /** Picking a lock, as an action: three lockpicks side by side, each with its own tip. */
+  lockpick: (
+    <>
+      <path
+        d="M4.5 15v6M12 15v6M19.5 15v6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="4.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M4.5 14V3.500q0-1.8 2.7-1.300M12 14V9.500l-2-2 2-2-2-2 2-2M19.5 14V2.200h-3"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </>
+  ),
+  /** Sneaking, as an action: a hooded figure. */
+  sneak: (
+    <>
+      <path
+        fillRule="evenodd"
+        d="M12 1.8C7.4 3.8 5 8 5 12.6L2.4 21.8h19.2L19 12.6C19 8 16.6 3.8 12 1.8ZM12 7.2c2.9 1.3 4.2 3.6 4.2 6.2 0 2.9-1.8 4.9-4.2 5.6-2.4-.7-4.2-2.7-4.2-5.6 0-2.6 1.3-4.9 4.2-6.200Z"
+      />
+      <path d="M9 12.300l2.3 1.100M15 12.300l-2.3 1.1" {...STROKE} strokeWidth="1.7" />
+    </>
+  ),
+  /** What a card is, on its type line: an event, */
+  event: <path d="M12 1.5 14.6 9.4 22.5 12 14.6 14.6 12 22.5 9.4 14.6 1.5 12 9.4 9.4Z" />,
+  /** an item (an ally's is above), */
+  item: (
+    <>
+      <path d="M8.5 7.5V5.8a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v1.7" {...STROKE} />
+      <path
+        fillRule="evenodd"
+        d="M4.5 7h15a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2ZM10 11v3.4h4V11Z"
+      />
+    </>
+  ),
+  /** an enemy, */
+  enemy: (
+    <path
+      fillRule="evenodd"
+      d="M12 2C6.8 2 4 5.8 4 11v8l5 3v-7H6.8v-3h10.4v3H15v7l5-3v-8c0-5.2-2.8-9-8-9Z"
+    />
+  ),
+  /** a danger, */
+  danger: (
+    <path
+      fillRule="evenodd"
+      d="M12 2.2 23 21.5H1ZM10.7 9l.5 6h1.6l.5-6ZM12 16.5a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Z"
+    />
+  ),
+  /** a room. */
+  room: (
+    <path
+      fillRule="evenodd"
+      d="M4 22V10.5a8 8 0 0 1 16 0V22ZM15.2 13a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Z"
+    />
+  ),
+  /** An enemy's Awareness. */
+  awareness: (
+    <>
+      <path d="M2 12S5.8 5.5 12 5.5 22 12 22 12 18.2 18.5 12 18.5 2 12 2 12Z" {...STROKE} />
+      <circle cx="12" cy="12" r="3.2" />
+    </>
+  ),
+  /** A card that costs no action. */
+  fast: <path d="M14.5 1 4 14h6.5L8.5 23 20 9.5h-7Z" />,
   /** The game menu, on a touch screen. */
   menu: <path d="M4 6.5h16M4 12h16M4 17.5h16" {...STROKE} />,
 } as const;

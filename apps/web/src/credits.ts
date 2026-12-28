@@ -39,6 +39,13 @@ export const ART: ArtCredit[] = [
     url: "https://github.com/JetBrains/JetBrainsMono",
   },
   {
+    name: "Barlow Condensed",
+    what: "The titles on cards",
+    author: "The Barlow Project Authors",
+    licence: "SIL Open Font License 1.1",
+    url: "https://github.com/jpt/barlow",
+  },
+  {
     name: "Lucide",
     what: "The report button's bug icon",
     author: "Lucide Icons and Contributors",

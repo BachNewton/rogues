@@ -1,26 +1,32 @@
-/* A card's face at every size (hand, large, thumb), and an enemy's card beside its token. */
-
-/* ── Card faces ───────────────────────────────────────────────────────── */
-
 /*
- * Full-art: the art fills the face, the name sits on a darkened top edge, the
- * type and rules on a darkened bottom edge, and the class colour is the
- * card's edge. The cost is a badge over the top right corner, half off the
- * card, so the face clips nothing itself: the art and the two darkened edges
- * take its rounded corners. Every face is portrait (5:7).
+ * A card, in its two layouts (view/Card.tsx): the mini, as it lies in play,
+ * and the full card, to be read. Neither ever changes size where it shows.
+ * Both are drawn on whole pixels, so what lies along their edges keeps even
+ * margins.
+ *
+ * The art fills the card. What it costs and its Defense are centred on its top
+ * corners, so the face clips nothing itself: the art takes its rounded corners.
+ * Under the art, on a darkened foot, are its name and then what it is.
  */
 .r-face {
   position: relative;
   display: block;
   flex: none;
-  width: var(--card-w, 126px);
-  aspect-ratio: 5 / 7;
   box-sizing: border-box;
   border-radius: var(--r-card-radius);
   background: var(--r-card-art-base);
   color: var(--r-card-ink);
   font-family: var(--r-font);
   text-align: left;
+}
+.r-face[data-size="mini"] {
+  width: var(--card-w, var(--r-card-max));
+  height: round(nearest, calc(var(--card-w, var(--r-card-max)) * 1.4), 2px);
+}
+.r-face[data-size="full"] {
+  width: var(--r-card-full-w);
+  height: var(--r-card-full-h);
+  border-radius: var(--r-card-radius-lg);
 }
 /* The class edge sits over everything on the face. */
 .r-face::after {
@@ -31,23 +37,24 @@
   box-shadow: inset 0 0 0 var(--r-card-edge) var(--r-k);
   pointer-events: none;
 }
+.r-face .r-glyph {
+  flex: none;
+}
+
+/* ── Art ──────────────────────────────────────────────────────────────── */
+
 .r-face-art {
   position: absolute;
   inset: 0;
   overflow: hidden;
   border-radius: inherit;
-  background: radial-gradient(
-    circle at 50% 42%,
-    color-mix(in srgb, var(--r-k) 95%, transparent),
-    color-mix(in srgb, var(--r-k) 40%, transparent) 45%,
-    var(--r-card-art-base) 85%
-  );
+  background: var(--r-face-art);
 }
 .r-face-icon {
   position: absolute;
   left: 50%;
-  top: 46%;
-  width: 56%;
+  top: 38%;
+  width: 58%;
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   background: var(--r-card-icon);
@@ -55,45 +62,204 @@
   mask-size: contain;
   mask-repeat: no-repeat;
 }
-.r-face-head {
+.r-face[data-size="full"] .r-face-icon {
+  top: 16.5%;
+  width: 32%;
+}
+/* A bar of uses takes the top of the art: the icon stands clear under it. */
+.r-face[data-size="full"]:has(> .r-face-uses) .r-face-icon {
+  translate: 0 9px;
+  scale: 0.88;
+}
+/* A room's engraving. */
+.r-face-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.r-face[data-size="full"] .r-face-picture {
+  height: 110px;
+}
+/* The art goes dark towards the name on it. */
+.r-face[data-size="full"] .r-face-art::after {
+  content: "";
   position: absolute;
   left: 0;
   right: 0;
-  top: 0;
-  /* Clear of the class edge. */
-  padding: 10px 10px 20px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 2px 5px;
-  border-top-left-radius: inherit;
-  border-top-right-radius: inherit;
-  background: linear-gradient(var(--r-card-scrim), transparent);
-  font-family: var(--r-font-heading);
-  font-size: 12.5px;
-  line-height: 14px;
+  top: 62px;
+  height: 48px;
+  background: linear-gradient(transparent, var(--r-card-scrim-foot));
 }
+/* A rogue's token, for their own ability. */
+.r-face-art > .r-rogue-token {
+  position: absolute;
+  left: 50%;
+  top: 36%;
+  width: 46%;
+  height: auto;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+
+/* ── Its name, and what it is ─────────────────────────────────────────── */
+
 /*
- * The name has the head's full width. It wraps between words, and breaks a
- * long word only where it has a hyphen (`breakableName`), never mid-word and
- * never cut off.
+ * The name is on the line above the type, and wraps upward, over the art. It
+ * breaks between words, and breaks a long word only where it has a hyphen
+ * (`breakableName`), never mid-word and never cut off.
  */
-.r-face-head > .r-face-name {
-  flex: 1 1 0;
+.r-face-head {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: 25px;
+  padding: 0 4px 0 9px;
+  font-family: var(--r-font-title);
+  font-size: 13px;
+  line-height: 13px;
+}
+.r-face-name {
+  display: block;
   hyphens: manual;
 }
+.r-face[data-size="full"] .r-face-head {
+  top: 87px;
+  bottom: auto;
+  padding: 0 10px;
+  font-size: 19px;
+  line-height: 19px;
+}
+.r-face-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 44px 9px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+  background: linear-gradient(transparent, var(--r-card-scrim-foot) 55%);
+}
+.r-face[data-size="full"] .r-face-foot {
+  top: 110px;
+  padding: 6px 10px 10px;
+  background: var(--r-card-scrim-foot);
+}
+.r-face-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  line-height: 13px;
+  white-space: nowrap;
+}
+.r-face-line .r-glyph {
+  width: 13px;
+  height: 13px;
+}
+.r-face[data-size="full"] .r-face-line {
+  gap: 5px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--r-face-rule);
+}
+/* What it asks for or has left: at the line's right. */
+.r-face-has {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.r-face[data-size="full"] .r-face-has {
+  gap: 3px;
+}
+.r-face-recharge {
+  display: inline-flex;
+}
+/* About to be exhausted for the action being built up to. */
+.r-face-recharge[data-on="held"] {
+  border-radius: 50%;
+  outline: 1px dashed var(--r-card-ink);
+  outline-offset: 1px;
+}
+
+/* ── What only a full card says ───────────────────────────────────────── */
+
+/* An enemy's numbers, each over its name. */
+.r-face-stats {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  line-height: 12px;
+  color: var(--r-card-ink-soft);
+}
+.r-face-stat {
+  display: flex;
+  flex-direction: column;
+}
+.r-face-stat-value {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--r-card-ink);
+  font-family: var(--r-font-heading);
+  font-size: 16px;
+  line-height: 18px;
+}
+.r-face-stat-value .r-glyph {
+  width: 13px;
+  height: 13px;
+}
+.r-face-stat[data-hurt="true"] .r-face-stat-value {
+  color: var(--r-danger);
+}
+/* What stops it being used, when only that does. */
+.r-face-stopped {
+  margin: 2px -4px 1px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: var(--r-stopped-bg);
+  color: var(--r-stopped-ink);
+  font-size: 11.5px;
+  line-height: 14px;
+}
+.r-face-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  line-height: 14.5px;
+}
+.r-face-rules small {
+  display: block;
+  font-size: 10px;
+  line-height: 12px;
+  color: var(--r-card-ink-soft);
+}
+/* How many uses it has, at the card's foot. */
+.r-face-left {
+  margin-top: auto;
+  font-size: 11px;
+  line-height: 13px;
+}
+
+/* ── What lies over its edges ─────────────────────────────────────────── */
+
 /*
- * The cost: the class colour in a circle, ringed, over the card's top right
- * corner and half off it, so the name has the whole top row and the cost
- * shows on every card of a hand that overlaps. It sits over the class edge.
+ * Its cost, centred on its top left corner: every card of a hand lies over the
+ * one before it, so its left edge always shows, and with it what it takes.
  */
 .r-face-cost {
   position: absolute;
   z-index: 1;
-  top: -10px;
-  right: -10px;
-  width: 24px;
-  height: 24px;
+  left: -11px;
+  top: -11px;
+  width: 26px;
+  height: 26px;
   box-sizing: border-box;
   border-radius: 50%;
   display: flex;
@@ -105,100 +271,128 @@
     0 0 0 2px var(--r-card-ink),
     var(--r-card-badge-shadow);
   font-family: var(--r-font-heading);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-.r-face-foot {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  /* Clear of the class edge, as the head is. */
-  padding: 22px 10px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  border-bottom-left-radius: inherit;
-  border-bottom-right-radius: inherit;
-  background: linear-gradient(transparent, var(--r-card-scrim-foot) 55%);
+.r-face[data-size="full"] .r-face-cost {
+  left: -15px;
+  top: -15px;
+  width: 38px;
+  height: 38px;
+  font-size: 20px;
 }
-/* The type, along the bottom left. A line too long for the card wraps. */
-.r-face-line {
+/* It costs no action: down the same edge, under its cost. */
+.r-face-fast {
+  position: absolute;
+  z-index: 1;
+  left: 5px;
+  top: 20px;
   display: flex;
   align-items: center;
-  gap: 6px;
-}
-.r-face-type {
-  font-size: 10.5px;
-  line-height: 13px;
-  color: var(--r-card-ink-soft);
-}
-.r-face-rules {
-  font-size: 11.5px;
-  line-height: 15px;
-}
-
-.r-face[data-size="large"] {
-  --card-w: 190px;
-  border-radius: var(--r-card-radius-lg);
-}
-/* An enemy's numbers, two to a row, each large over its name. */
-.r-face-stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px 10px;
-}
-.r-face-stat {
-  display: flex;
-  align-items: baseline;
   gap: 5px;
+  font-size: 12px;
+  line-height: 16px;
 }
-.r-face-stat-value {
-  font-family: var(--r-font-heading);
-  font-size: 17px;
-  line-height: 20px;
-  font-variant-numeric: tabular-nums;
+.r-face-fast .r-glyph {
+  width: 17px;
+  height: 17px;
 }
-.r-face-stat-label {
-  font-size: 11px;
-  color: var(--r-card-ink-soft);
+.r-face[data-size="full"] .r-face-fast {
+  left: 9px;
+  top: 29px;
 }
-.r-face-stat[data-hurt="true"] .r-face-stat-value {
-  color: var(--r-danger);
-}
-.r-face[data-size="large"] .r-face-icon {
-  top: 32%;
-  width: 46%;
-}
-.r-face[data-size="large"] .r-face-head {
-  padding: 12px 12px 24px;
-  font-size: 14px;
-  line-height: 17px;
-}
-.r-face[data-size="large"] .r-face-cost {
+/* Its Defense, on the other corner. */
+.r-face-defense {
+  position: absolute;
+  z-index: 1;
   top: -12px;
-  right: -12px;
-  width: 30px;
-  height: 30px;
-  font-size: 16px;
-}
-.r-face[data-size="large"] .r-face-foot {
-  padding: 28px 12px 12px;
-  background: linear-gradient(transparent, var(--r-card-scrim-foot) 40px);
-}
-
-/* A rogue's own ability among their cards in play: their token where a card's art would be. */
-.r-face-art-rogue {
+  right: -10px;
+  width: 27px;
+  height: 29px;
   display: grid;
   place-items: center;
 }
-.r-face-art-rogue > .r-rogue-token {
-  width: 46%;
-  height: auto;
-  aspect-ratio: 1;
+.r-face-defense > * {
+  grid-area: 1 / 1;
 }
-/* Art only, small: a boost in the "now" box. */
+.r-face-defense > .r-glyph {
+  width: 100%;
+  height: 100%;
+}
+.r-face-defense > b {
+  font-family: var(--r-font-heading);
+  font-size: 13px;
+  line-height: 1;
+}
+.r-face[data-size="full"] .r-face-defense {
+  top: -15px;
+  right: -13px;
+  width: 34px;
+  height: 37px;
+}
+.r-face[data-size="full"] .r-face-defense > b {
+  font-size: 15px;
+}
+/*
+ * An item's uses, along its top from the left, where the cost was before it was
+ * in play: as many pixels between two of them as around them all.
+ */
+.r-face-uses {
+  position: absolute;
+  z-index: 3;
+  left: 6px;
+  top: 6px;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 4px;
+  background: var(--r-uses-bg);
+}
+.r-face-use {
+  width: 14px;
+  height: 6px;
+  box-sizing: border-box;
+  border-radius: 2px;
+  background: var(--r-uses-off);
+}
+.r-face-use[data-on="true"] {
+  background: var(--r-uses-on);
+}
+.r-face-use[data-on="held"] {
+  border: 1px solid var(--r-uses-on);
+}
+.r-face[data-size="full"] .r-face-uses {
+  left: 8px;
+  top: 8px;
+}
+.r-face[data-size="full"] .r-face-use {
+  width: 22px;
+  height: 8px;
+}
+
+/* ── Chains, across what something in the game stops ──────────────────── */
+
+.r-chains {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 0;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 6px 6px 0 0;
+  pointer-events: none;
+}
+.r-face[data-size="full"] > .r-chains {
+  border-radius: var(--r-card-radius-lg) var(--r-card-radius-lg) 0 0;
+}
+/* The picture behind them gives way, so they read. */
+.r-face[data-stopped] .r-face-icon {
+  opacity: 0.5;
+}
+
+/* ── A card's art alone, small ────────────────────────────────────────── */
+
 .r-face[data-size="thumb"] {
   width: 30px;
   aspect-ratio: 1;
@@ -208,39 +402,16 @@
   top: 50%;
   width: 70%;
 }
-/* A card in play's uses and recharge mark, in a row under its type. */
-.r-face-marks {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+/* An item's uses still show, smaller. */
+.r-face[data-size="thumb"] .r-face-uses {
+  left: 1px;
+  top: 1px;
+  gap: 1px;
+  padding: 1px;
+  border-radius: 2px;
 }
-.r-face-uses {
-  display: flex;
-  gap: 3px;
-}
-.r-face-pip {
-  width: 7px;
-  height: 7px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  border: 1.5px solid var(--r-card-ink-soft);
-}
-.r-face-pip[data-on="true"] {
-  background: var(--r-card-ink);
-  border-color: var(--r-card-ink);
-}
-.r-face-pip[data-on="held"] {
-  border-color: var(--r-card-ink);
-  background: var(--r-pip-held);
-}
-/* About to be exhausted for the action being built up to. */
-.r-face-recharge[data-held="true"] {
-  border-radius: 50%;
-  outline: 1px dashed var(--r-card-ink);
-  outline-offset: 2px;
-}
-.r-face-recharge {
-  display: inline-flex;
-  font-size: 11px;
-  color: var(--r-card-ink);
+.r-face[data-size="thumb"] .r-face-use {
+  width: 4px;
+  height: 3px;
+  border-radius: 1px;
 }

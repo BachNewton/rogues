@@ -36,6 +36,12 @@ export function intentFor(e: Pick<KeyboardEvent, "code" | "key" | "repeat">): In
       return { type: "hand", delta: -1 };
     case "KeyE":
       return { type: "hand", delta: 1 };
+    case "Digit1":
+      return { type: "act", action: "attack" };
+    case "Digit2":
+      return { type: "act", action: "pickLock" };
+    case "Digit3":
+      return { type: "act", action: "sneak" };
     case "KeyR":
       return { type: "draw" };
     case "BracketLeft":
@@ -63,6 +69,9 @@ export const HINTS = {
   back: { key: "Backspace", button: "B" },
   endTurn: { key: "Space", button: "Start" },
   holdTurn: { key: "H", button: "L3" },
+  attack: { key: "1", button: null },
+  pickLock: { key: "2", button: null },
+  sneak: { key: "3", button: null },
   log: { key: "L", button: "Y" },
   objectives: { key: "O", button: null },
   systemMenu: { key: "Esc", button: "Select" },

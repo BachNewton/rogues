@@ -15,70 +15,59 @@
   cursor: pointer;
   touch-action: none;
 }
-.r-card:hover {
-  transform: translateY(-6px);
+.r-card[data-selected="true"]::after,
+.r-card[data-cursor="true"]::after,
+.r-card:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--r-focus);
+  border-radius: var(--r-card-radius);
+  pointer-events: none;
 }
-.r-card[data-selected="true"] {
-  outline: 3px solid var(--r-fg);
-  outline-offset: 4px;
+.r-card[data-selected="true"]::after {
+  border-color: var(--r-lit);
 }
-.r-hand .r-card[data-selected="true"] {
-  transform: translateY(-16px);
-}
-.r-card[data-cursor="true"],
 .r-card:focus-visible {
-  outline: 3px solid var(--r-focus);
-  outline-offset: 4px;
+  outline: none;
 }
 
-/* Every card in hand casts a shadow to its right: onto the card it lies over, when the hand overlaps. */
-.r-hand .r-card > .r-face {
+/* Every card in the band casts a shadow to its right: onto the card it lies beside. */
+.r-row .r-card > .r-face {
   box-shadow: var(--r-card-cast);
 }
 
 /*
- * States, from the engine. There are two looks, as the player sees it, in hand
- * and in play alike: a card that can be used now, and one that can't, waiting
- * or blocked or exhausted, which rests dimmed, and hovering it says why. In hand
- * a ready card rises (its class edge is ring enough); a card in play keeps its
- * place, so a ready one gets a ring and glow instead. Dimming takes everything
- * on the face but the cost, which stays as bright as on any card: it is often
- * the reason.
+ * States, from the engine. There are three looks, in hand and in play alike. A
+ * card that can be used now is plain. One that can't, waiting or blocked or
+ * exhausted, is dimmed, but for its cost, which stays as bright as on any card:
+ * it is often the reason. One that could be used but for something in the game
+ * that stops it is in full colour, under chains (`Chains.tsx`).
  */
-.r-hand .r-card[data-state="ready"] {
-  translate: 0 -10px;
-}
 .r-card:is([data-state="blocked"], [data-state="waiting"], [data-exhausted="true"]):not(
-    [data-held="true"]
+    [data-held="true"],
+    [data-stopped="true"]
   )
   > .r-face
   > :not(.r-face-cost),
 .r-card:is([data-state="blocked"], [data-state="waiting"], [data-exhausted="true"]):not(
-    [data-held="true"]
+    [data-held="true"],
+    [data-stopped="true"]
   )
   > .r-face::after {
   filter: var(--r-card-dim);
 }
-.r-inplay .r-card[data-state="ready"] > .r-face {
-  box-shadow:
-    0 0 0 2px var(--r-focus),
-    var(--r-card-ready-glow);
-}
 /* An item in play that the action being built up to uses: it isn't spent yet, so it isn't dimmed. */
 .r-inplay .r-card[data-held="true"] > .r-face {
   outline: 2px dashed var(--r-fg);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 /*
- * An opening hand: every card can be marked, so all rise. A card marked to be
- * replaced sinks back, dimmed, under its mark. A replacement just drawn stands
- * out from the cards that were kept, raised and outlined, until the player
- * moves on.
+ * An opening hand: every card can be marked. One marked to be replaced rests
+ * dimmed under its mark. A replacement just drawn stands out from the cards
+ * that were kept, outlined, until the player moves on.
  */
-.r-hand .r-card[data-marked="true"] {
-  translate: 0 4px;
-}
 .r-hand .r-card[data-marked="true"] > .r-face > :not(.r-face-cost),
 .r-hand .r-card[data-marked="true"] > .r-face::after {
   filter: var(--r-card-dim);
@@ -101,16 +90,13 @@
   color: var(--r-on-focus);
   box-shadow: var(--r-panel-shadow);
 }
-.r-hand .r-card[data-fresh="true"] {
-  translate: 0 -10px;
-}
 .r-hand .r-card[data-fresh="true"] > .r-face > :not(.r-face-cost),
 .r-hand .r-card[data-fresh="true"] > .r-face::after {
   filter: none;
 }
 .r-hand .r-card[data-fresh="true"] > .r-face {
   outline: 2px solid var(--r-focus);
-  outline-offset: 3px;
+  outline-offset: -2px;
 }
 
 /* A card that refused to be played says why, beside it, for a moment. */
@@ -118,7 +104,7 @@
   position: absolute;
   z-index: 3;
   left: 50%;
-  bottom: calc(100% + 34px);
+  bottom: calc(100% + 12px);
   translate: -50% 0;
   width: max-content;
   max-width: 220px;
@@ -163,40 +149,125 @@
 
 /*
  * In its group, each card starts --step after the one before: a gap, or an
- * overlap when the row is wider than its area, so every card stays on screen.
- * When they overlap, each card lies over the left edge of the next, the
- * earliest on top, so the right edge of every card shows, and with it the
- * cost at its corner. A card's name and type keep the card's full width and
- * lay out as on a card alone: the part under the card on top is simply
- * hidden. Each card in hand casts a shadow to its right, onto the card it
- * lies over. A card hovered, focused or under the cursor comes to the top, in
- * full view.
+ * overlap when there are more than fit, so every card stays on screen. Each
+ * lies over the one before, so its left edge always shows, and on it its cost
+ * and what it is. A name keeps to the part that shows, and wraps upward; only
+ * a long one at the narrowest goes under the next card, rather than
+ * break mid-word.
  */
 .r-row-cards > .r-card {
-  z-index: calc(100 - var(--i));
+  z-index: calc(100 + var(--i));
 }
 .r-row-cards > .r-card + .r-card,
 .r-row-cards > .r-inplay-empty + .r-card {
   margin-left: calc(var(--step) - var(--c));
 }
-/* The card being dragged leaves a faint gap where it came from. */
-.r-hand .r-card[data-lifted="true"] {
-  opacity: 0.3;
+.r-row-cards > .r-card:not(:last-child) > .r-face > .r-face-head {
+  padding-right: clamp(4px, calc(var(--c) - var(--step) - 2px), calc(var(--c) * 0.45));
 }
-.r-row .r-card:hover,
-.r-row .r-card:focus-visible,
-.r-row .r-card[data-cursor="true"],
-.r-row .r-card[data-selected="true"] {
-  z-index: 101;
+/*
+ * Where the pointer counts as on a card is the card's own place, a little
+ * taller than it, and never changes: its face alone turns in the fan, moves
+ * aside (`--push`) and grows.
+ */
+.r-row-cards > .r-card::before {
+  content: "";
+  position: absolute;
+  inset: -18px 0;
+}
+.r-row-cards > .r-card > .r-face {
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  translate: var(--push, 0) 0;
+  transition:
+    translate calc(170 * var(--r-ms)) cubic-bezier(0.25, 0.9, 0.35, 1),
+    rotate calc(170 * var(--r-ms)) ease-out;
+}
+/* The hand is held in a fan: each card a little turned, and a little lower, for how far it is from the middle (`fanned` in Band.tsx, `lieOf` in Motion.tsx). */
+.r-hand .r-row-cards > .r-card > .r-face {
+  rotate: calc(var(--t, 0) * var(--turn, 0deg));
+  translate: calc(var(--push, 0px) + var(--close, 0) * var(--step) / 2)
+    calc(var(--t, 0) * var(--t, 0) * 0.6px - 5px);
+}
+/* A card that was picked up leaves its place, and the hand closes over it. */
+.r-row .r-card[data-lifted="true"] {
+  opacity: 0;
+}
+/* The one that is grown is drawn over its place (`Grown.tsx`). */
+.r-row-cards > .r-card[data-grown] > :not(.r-card-refusal) {
+  opacity: 0;
+}
+.r-row-cards > .r-card[data-grown] > .r-card-refusal {
+  display: none;
+}
+.r-row-cards > .r-card[data-grown]::after {
+  display: none;
 }
 
+/* ── A card of the band, grown where it lies ──────────────────────────── */
+
+.r-grown {
+  position: fixed;
+  z-index: 45;
+  width: var(--r-card-full-w);
+  height: var(--r-card-full-h);
+  pointer-events: none;
+}
+.r-grown > .r-face {
+  box-shadow: var(--r-card-lift);
+}
+.r-grown[data-selected="true"] > .r-face::after {
+  box-shadow: inset 0 0 0 4px var(--r-lit);
+}
+/* What its words mean, and why it can't be used now, beside it. */
+.r-grown-words {
+  position: absolute;
+  left: calc(100% + 14px);
+  bottom: 168px;
+  width: 170px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.r-grown[data-side="left"] > .r-grown-words {
+  left: auto;
+  right: calc(100% + 18px);
+}
+.r-grown-words > span {
+  padding: 8px 10px;
+  border: var(--r-panel-border);
+  border-radius: 8px;
+  background: var(--r-panel-bg);
+  box-shadow: var(--r-panel-shadow);
+  color: var(--r-fg);
+  font-size: 12px;
+  line-height: 15.5px;
+  white-space: pre-line;
+}
+.r-grown-words b {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 13px;
+}
+
+/* ── What is being dragged ────────────────────────────────────────────── */
+
+/* It is held by its lower edge, and leans about it as it's moved (`useTrail`). */
 .r-ghost {
   --card-w: var(--r-card-max);
   position: fixed;
-  pointer-events: none;
   z-index: 50;
-  opacity: 0.95;
-  transform: translate(-50%, -60%) rotate(-3deg);
+  translate: -50% -100%;
+  pointer-events: none;
+}
+.r-ghost > :first-child {
+  transform-origin: 50% 100%;
+  rotate: var(--lean, 0deg);
+  box-shadow: var(--r-ghost-shadow);
+}
+.r-ghost[data-kind="action"] > .r-act-face {
+  width: 96px;
+  height: 40px;
 }
 /* The deck's top card, dragged face down. */
 .r-ghost-back {
@@ -214,7 +285,7 @@
   position: absolute;
   left: calc(100% + 12px);
   top: 50%;
-  transform: translateY(-50%) rotate(3deg);
+  transform: translateY(-50%);
   padding: 6px 10px;
   white-space: nowrap;
   background: var(--r-panel-bg);
