@@ -21,20 +21,27 @@ export type Keeper =
   | { by: "card"; card: Uid }
   | { by: "rogue"; rogue: RogueState };
 
+/** What can keep a rogue in their room: another rogue never does. */
+export type RogueKeeper = Exclude<Keeper, { by: "rogue" }>;
+
 /** What keeps a piece from leaving its room now; null when it may leave. */
 export function keptBy(state: GameState, piece: MapPiece): Keeper | null {
   const { location } = "rogue" in piece ? piece.rogue : piece.enemy;
   if (location === null) return null;
-  if ("rogue" in piece) {
-    const pinner = pinnerOf(state, piece.rogue);
-    if (pinner) return { by: "enemy", enemy: pinner };
-  }
-  const hold = state.holds.find(
-    (h) =>
-      h.cell === location && ("rogue" in piece ? h.rogues.includes(piece.rogue.id) : h.enemies),
-  );
+  if ("rogue" in piece) return keepersOf(state, piece.rogue)[0] ?? null;
+  const hold = state.holds.find((h) => h.cell === location && h.enemies);
   if (hold) return { by: "card", card: hold.card };
-  return "enemy" in piece ? wardAgainst(state, piece.enemy, location) : null;
+  return wardAgainst(state, piece.enemy, location);
+}
+
+/** Everything that keeps a rogue from leaving their room now: they may leave only once all of it is gone. */
+export function keepersOf(state: GameState, rogue: RogueState): RogueKeeper[] {
+  const pinner = pinnerOf(state, rogue);
+  const holds = state.holds.filter((h) => h.cell === rogue.location && h.rogues.includes(rogue.id));
+  return [
+    ...(pinner ? [{ by: "enemy" as const, enemy: pinner }] : []),
+    ...holds.map((h) => ({ by: "card" as const, card: h.card })),
+  ];
 }
 
 /** What keeps an enemy from entering a room now; null when it may. */

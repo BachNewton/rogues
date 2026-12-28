@@ -3,8 +3,10 @@
  * things are, who is hurt, what a test is. Cards build their explanations from
  * these so the same fact always reads the same way.
  */
-import type { Explanation } from "../defs.ts";
-import { type Keeper, pinnerOf } from "../engine/leaving.ts";
+import type { Blocker, Explanation } from "../defs.ts";
+import { nearbyLockedCells } from "../engine/effects.ts";
+import { type Keeper, pinnerOf, type RogueKeeper } from "../engine/leaving.ts";
+import { nearbyEnemies } from "../engine/rules.ts";
 import {
   canHide,
   cardName,
@@ -67,17 +69,18 @@ export function triggerTest(trigger: Trigger | null): SkillTest | null {
   return trigger.test;
 }
 
-/** Why a rogue can't pick a lock: off the map, pinned, or no lock in reach. */
+/** Why a rogue can't pick a lock: off the map, no lock in reach, or pinned. */
 export function noLockToPick(state: GameState, rogue: RogueState, name: string): Explanation {
   if (!rogue.location) {
     return { plain: "Not on the map", detail: `${nameOf(rogue)} isn't on the map.` };
   }
   const pinner = pinnerOf(state, rogue);
-  if (pinner) {
+  if (pinner && nearbyLockedCells(state, rogue).length > 0) {
     const who = enemyDef(pinner).name;
     return {
       plain: `${who.split(",")[0]} stops lock picks`,
       detail: `${who} at ${place(state, rogue.location)} stops rogues there picking locks unless they are hidden, and ${nameOf(rogue)} isn't.`,
+      stoppedBy: [{ kind: "enemy", enemy: pinner.uid, name: who }],
     };
   }
   return {
@@ -145,23 +148,49 @@ export function keptText(state: GameState, rogue: RogueState, keeper: Keeper): s
   return `${keeperName(state, keeper)} keeps ${name} in ${room} until the round ends.`;
 }
 
-/** Why nothing can hide a rogue where they are. */
-export function cantBeHidden(state: GameState, rogue: RogueState): Explanation {
-  const where = rogue.location ? place(state, rogue.location) : "off the map";
+/** Why a rogue can't leave their room, when these are all that keep them there. `rule` says what would move them. */
+export function keptHere(
+  state: GameState,
+  rogue: RogueState,
+  keepers: [RogueKeeper, ...RogueKeeper[]],
+  rule: string,
+): Explanation {
+  const blocker = (keeper: RogueKeeper): Blocker => {
+    const name = keeperName(state, keeper);
+    return keeper.by === "enemy"
+      ? { kind: "enemy", enemy: keeper.enemy.uid, name }
+      : { kind: "card", card: keeper.card, name };
+  };
+  const [first, ...rest] = keepers;
+  const names = [...new Set(keepers.map((k) => keeperName(state, k).split(",")[0]))];
   return {
-    plain: "Can't be hidden here",
-    detail: `Nobody can be hidden at ${where}, where ${nameOf(rogue)} is.`,
+    plain: `${names.join(" and ")} ${names.length === 1 ? "keeps" : "keep"} you here`,
+    detail: `${rule} ${keepers.map((k) => keptText(state, rogue, k)).join(" ")}`,
+    stoppedBy: [blocker(first), ...rest.map(blocker)],
   };
 }
 
-/** Why a card can't Sneak: nobody can be hidden here, or there is no enemy near to Sneak past. */
+/** Why nothing can hide a rogue where they are: the room forbids it. */
+export function cantBeHidden(state: GameState, rogue: RogueState): Explanation {
+  const cell = rogue.location;
+  if (!cell) return { plain: "Not on the map", detail: `${nameOf(rogue)} isn't on the map.` };
+  return {
+    plain: "Can't be hidden here",
+    detail: `Nobody can be hidden at ${place(state, cell)}, where ${nameOf(rogue)} is.`,
+    stoppedBy: [{ kind: "room", cell, name: visibleSide(getLocation(state, cell)).name }],
+  };
+}
+
+/** Why a card can't Sneak: there is no enemy near to Sneak past, or nobody can be hidden here. */
 export function cantSneak(
   state: GameState,
   rogue: RogueState,
   name: string,
   lets: string,
 ): Explanation {
-  if (!canHide(state, rogue)) return cantBeHidden(state, rogue);
+  if (nearbyEnemies(state, rogue).length > 0 && !canHide(state, rogue)) {
+    return cantBeHidden(state, rogue);
+  }
   return noEnemyNearby(
     state,
     rogue,

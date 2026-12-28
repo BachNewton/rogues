@@ -70,6 +70,10 @@ function playRandomGame(seed: number, rogues: string[]): Game {
               throw new Error(`seed ${seed}: card ${card.uid} fell back to the generic reason`);
             }
           }
+          if (card.status === "blocked" && card.reason.kind === "stopped") {
+            expect(game.state.pending?.kind).toBe("action");
+            expect(game.state.activeRogue).toBe(rogue.id);
+          }
         }
       }
     }

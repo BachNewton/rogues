@@ -229,7 +229,7 @@ nothing and a failure costs 1 damage. Either way, the spell has worked.
   what is left. Each one played has a test of its own. A rogue who has died or
   escaped has none to make.
 - **Arcane Focus** adds to a Spell's test and no other, Transmutation's included.
-  It doesn't exhaust, so several of its uses can go into one test.
+  It exhausts, so each one helps one test a round.
 
 ## Backing out
 

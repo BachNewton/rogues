@@ -415,12 +415,21 @@ front.
   item ability whose moment hasn't come, with the trigger and a plain label such
   as "an attack"), or `blocked` with a structured reason (`notYourTurn`,
   `noActionsLeft`, `notEnoughGear {need, have}`, `exhausted`, `noUsesLeft`,
-  `turnPhase`, `conditionNotMet`). Each state also carries a `plain` line for
+  `turnPhase`, `conditionNotMet`, `stopped {by}`). `stopped` is for a card that
+  would be playable or usable this instant but for something in play that forbids
+  it, and `by` lists what: an enemy (Varick), a card in force on the room (Lure)
+  or the room itself (Empty Hall), each with its id and name. When anything else
+  is in the way too, that is the reason instead. A card with nothing to use it on,
+  or whose own text asks for something that isn't so ("only when Unseen"), is
+  `conditionNotMet`. Each state also carries a `plain` line for
   players and a `detail` line naming the rule and the facts, for the designer and
   the engineer; the engine words both, so the client only shows them. A card with
   a condition explains it with a `whyNot` hook beside its `canPlay` or `canUse`,
+  whose `stoppedBy` names what forbids it, if that is all that does,
   and a Fast card or ability whose trigger alone would mislabel its moment sets
-  `waitsFor` (Brute Force waits for "an attack").
+  `waitsFor` (Brute Force waits for "an attack"). `actionStops(state, rogue)`
+  (`actionStops.ts`) gives the basic actions that are `stopped` in the same way:
+  each move, lock pick or Sneak, with the same reason and lines.
 - **Cards are data plus hooks.** Each card is a record with name, class, type,
   cost, uses and display text, plus behaviour written in TypeScript against a small
   effect API (`gainGear`, `removeLocks`, `attemptPickLock`, …). Most of the numbers

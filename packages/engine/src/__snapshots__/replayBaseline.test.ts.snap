@@ -1131,13 +1131,13 @@ exports[`replay baseline: random bot > whisper + grav 1`] = `
   "seed 3": {
     "choices": "345686720cc74",
     "commands": 91,
-    "final": "c75eb142f2791",
+    "final": "1971c83c98d197",
     "over": true,
     "states": [
       "1d59f4716995c2",
       "1589e5e3dc6988",
       "78167df55c1a8",
-      "14affeed8b30c7",
+      "1ab243a715409a",
     ],
   },
   "seed 42": {

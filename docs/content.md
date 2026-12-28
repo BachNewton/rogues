@@ -86,7 +86,7 @@ From the designer's Pactmage expansion. How a Spell's test works is in
 | Blood Lance | Event — Spell | 2 | — | 2 | **Action.** Deal 2 damage to an enemy at your location. Test 9 Might or take 1 damage. |
 | Invisibility | Event — Spell | 1 | — | 2 | **Action.** You become **Hidden**. Test 9 Will or discard 5 cards from your deck. |
 | Transmutation | Event — Spell | 1 | — | 2 | **Action.** You gain 5 Gear. At the end of your turn, test 9 Agility or lose 5 Gear. |
-| Arcane Focus | Item — Charm | 3 | 4 | 2 | Spend a use: You get +2 on a test on a Spell card. |
+| Arcane Focus | Item — Charm | 3 | 4 | 2 | Spend a use and exhaust: You get +2 on a test on a Spell card. |
 
 ### Neutral (grey)
 

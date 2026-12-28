@@ -535,17 +535,23 @@ can be opened whatever is waiting, since it only shows things.
 The engine knows at every moment which cards can be played; the hand shows it,
 so a player never has to guess.
 
-The engine gives each card one of three states, and the hand shows two of them
-alike, since to a player a card either can be played now or can't:
+To a player a card has three states: it can be used now, it can't, or it could be
+but for something in play that stops it. The last is for the special and
+unexpected: with what stops it gone, the card could be used this instant.
+Lockpicks on your turn, with a lock in reach and Varick beside you, are stopped;
+on another rogue's turn they just can't be used.
 
 - **Ready:** it can be played now. It sits a little higher than the rest; its
   class-coloured edge is ring enough, so it gets no other.
-- **Waiting** (a Fast card whose moment hasn't come) and **blocked** (it can't be
-  played): it rests, dimmed, with no marker. A player who wonders why hovers or
-  focuses it, and the reason shows under its card, in one plain line:
+- **Not now:** a Fast card waiting for its moment, or a card that can't be played
+  for an ordinary reason. It rests, dimmed, with no marker. A player who wonders
+  why hovers or focuses it, and the reason shows under its card, in one plain line:
   "Waits for an attack", "Needs 2 gear", "No wounded rogue here",
   "Not your turn". The same words are the card's description for screen readers.
   A waiting card becomes ready when its moment comes.
+- **Stopped:** its line names what stops it ("Varick stops lock picks", "Lure
+  keeps you here") or says the room does ("Can't be hidden here"), and the engine
+  gives the enemy, card or room itself, so it can be pointed at.
 
 Hovering or focusing a card (the mouse, Tab, or the Q/E and LB/RB cursor) shows
 its card above the band, with its rules, and under it the reason it's waiting or
@@ -556,8 +562,8 @@ what is being decided.
 The states come from the engine (`cardStates`, see
 [tech-stack.md](tech-stack.md#engine-design)) as structured data (for example
 `notEnoughGear {need 2, have 1}`, `conditionNotMet`, `notYourTurn`,
-`noActionsLeft`, waiting for `{beforeTest, "an attack"}`), each with its two
-lines already worded; the client only shows them. They're also the card's
+`noActionsLeft`, `stopped {by Varick}`, waiting for
+`{beforeTest, "an attack"}`), each with its two lines already worded; the client only shows them. They're also the card's
 description for screen readers. **Detail mode**, a toggle in the debug menu
 (off at every page load), shows the detail line instead of the plain one
 wherever a reason appears. It's worded the way the rules and the engine see it,

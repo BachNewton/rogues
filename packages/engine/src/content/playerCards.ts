@@ -18,7 +18,7 @@ import {
   removeLocks,
 } from "../engine/effects.ts";
 import { canBeMoved, damageEnemy, discardEnemy, moveEnemyTo } from "../engine/enemies.ts";
-import { holdRoom, keptBy } from "../engine/leaving.ts";
+import { holdRoom, keepersOf } from "../engine/leaving.ts";
 import { type ChoiceAnswer, choose, chooseCards, type Gen } from "../engine/prompt.ts";
 import {
   type AttackOptions,
@@ -54,7 +54,7 @@ import {
   cantSneak,
   condition,
   describeTest,
-  keptText,
+  keptHere,
   nameOf,
   noEnemyNearby,
   noEnemyToAttack,
@@ -625,12 +625,14 @@ const GRIFTER: PlayerCardDef[] = [
             detail: `Quick moves you to a connected location, and no one leaves a location with locks on it. ${place(ctx.state, here)} has ${locked(here)}.`,
           };
         }
-        const keeper = keptBy(ctx.state, { rogue: ctx.rogue });
-        if (keeper) {
-          return {
-            plain: "Can't leave here",
-            detail: `Quick moves you to a connected location. ${keptText(ctx.state, ctx.rogue, keeper)}`,
-          };
+        const [keeper, ...others] = keepersOf(ctx.state, ctx.rogue);
+        if (keeper && neighbours(ctx.state, here).some((cell) => locked(cell) === 0)) {
+          return keptHere(
+            ctx.state,
+            ctx.rogue,
+            [keeper, ...others],
+            "Quick moves you to a connected location.",
+          );
         }
         return {
           plain: "Nowhere to move",
@@ -956,12 +958,13 @@ const MAGE: PlayerCardDef[] = [
     cardClass: "mage",
     cost: 3,
     uses: 4,
-    text: "Spend a use: You get +2 on a test on a Spell card.",
+    text: "Spend a use and exhaust: You get +2 on a test on a Spell card.",
     abilities: [
       {
         id: "focus",
         label: "+2 on a Spell's test",
         timing: "beforeTest",
+        exhaust: true,
         spendUse: true,
         waitsFor: "your test on a Spell, before the roll",
         canUse: (ctx, trigger) => isSpellTest(ctx, ownTest(ctx, trigger)),

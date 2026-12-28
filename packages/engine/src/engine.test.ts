@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { actionStops } from "./actionStops.ts";
 import { backOut, heldCosts } from "./backOut.ts";
 import { type CardState, cardStates } from "./cardStates.ts";
 import { rogueActions } from "./engine/actions.ts";
@@ -1501,7 +1502,7 @@ describe("Lure", () => {
     lures(game, guard);
     expect(moves(game)).toEqual([]);
     const text = "Lure keeps Spider in Cell Block A until the round ends.";
-    expect(cardState(game, "spider", "quick")).toMatchObject({ plain: "Can't leave here" });
+    expect(cardState(game, "spider", "quick")).toMatchObject({ plain: "Lure keeps you here" });
     expect(cardState(game, "spider", "quick").detail).toContain(text);
     expect(rogueNotes(game.state, "spider")).toEqual([{ kind: "kept", text }]);
     expect(cantMoveTo(game.state, "B2")).toBe(text);
@@ -2578,6 +2579,213 @@ describe("card states", () => {
   });
 });
 
+describe("stopped by something in play", () => {
+  const VARICK = "Varick, the Prison Warden";
+  /** Spider on their turn with gear to spare, holding these cards, or with them in play. */
+  function ready(cards: { hand?: string[]; inPlay?: string[] }): Game {
+    const game = newGame();
+    for (const defId of cards.inPlay ?? []) putInPlay(game, "spider", defId);
+    for (const defId of cards.hand ?? []) {
+      game.debug({ op: "giveCard", rogue: "spider", defId });
+    }
+    actions(game, 4);
+    game.debug({ op: "setGear", rogue: "spider", value: 9 });
+    return game;
+  }
+  /** Leaves Spider this many actions, and has the prompt offer what they pay for. */
+  function actions(game: Game, left: number): void {
+    rogue(game, "spider").actionsLeft = left;
+    game.debug({ op: "setGear", rogue: "spider", value: rogue(game, "spider").gear });
+  }
+  /** Moves Spider to Empty Hall (A2). */
+  function toHall(game: Game): void {
+    game.debug({ op: "reveal", cell: "A2" });
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "A2" });
+  }
+  const varickBlocks = (uid: number) => ({
+    status: "blocked",
+    reason: { kind: "stopped", by: [{ kind: "enemy", enemy: uid, name: VARICK }] },
+  });
+  const hallBlocks = {
+    status: "blocked",
+    reason: { kind: "stopped", by: [{ kind: "room", cell: "A2", name: "Empty Hall" }] },
+    plain: "Can't be hidden here",
+  };
+  const reasonOf = (game: Game, id: string, defId: string) => {
+    const card = cardState(game, id, defId);
+    return card.status === "blocked" ? card.reason.kind : card.status;
+  };
+
+  it("Lockpicks beside Varick on your turn; the same Lockpicks off-turn are only not usable", () => {
+    const game = ready({ inPlay: ["lockpicks"] });
+    expect(cardState(game, "spider", "lockpicks").status).toBe("ready");
+    const varick = enemyAt(game, "varick", "B1");
+    expect(cardState(game, "spider", "lockpicks")).toMatchObject({
+      ...varickBlocks(varick),
+      plain: "Varick stops lock picks",
+    });
+    endTurn(game);
+    expect(game.state.activeRogue).toBe("lydia");
+    expect(reasonOf(game, "spider", "lockpicks")).toBe("notYourTurn");
+  });
+
+  it.each(["crowbar", "barlo", "sonoscope"])("%s in play beside Varick", (defId) => {
+    const game = ready({ inPlay: [defId] });
+    const varick = enemyAt(game, "varick", "B1");
+    expect(cardState(game, "spider", defId)).toMatchObject(varickBlocks(varick));
+  });
+
+  it("Knock beside Varick, but not Smash in the Door", () => {
+    const game = ready({ hand: ["knock", "smash-in-the-door"] });
+    const varick = enemyAt(game, "varick", "B1");
+    expect(cardState(game, "spider", "knock")).toMatchObject(varickBlocks(varick));
+    expect(cardState(game, "spider", "smash-in-the-door").status).toBe("ready");
+  });
+
+  it("not while hidden from Varick, nor with him there and no lock to pick", () => {
+    const game = ready({ inPlay: ["lockpicks"] });
+    enemyAt(game, "varick", "B1");
+    rogue(game, "spider").hidden = true;
+    game.debug({ op: "setGear", rogue: "spider", value: 9 }); // rebuilds the prompt
+    expect(cardState(game, "spider", "lockpicks").status).toBe("ready");
+    rogue(game, "spider").hidden = false;
+    game.debug({ op: "setLocks", cell: "B1", locks: 0 });
+    expect(cardState(game, "spider", "lockpicks")).toMatchObject({
+      reason: { kind: "conditionNotMet" },
+      plain: "No lock to pick",
+    });
+  });
+
+  it("not the Sonoscope when another enemy near would still see its rogue", () => {
+    const game = ready({ inPlay: ["sonoscope"] });
+    enemyAt(game, "varick", "B1");
+    enemyAt(game, "imperial-guard", "B2");
+    expect(cardState(game, "spider", "sonoscope")).toMatchObject({
+      reason: { kind: "conditionNotMet" },
+      plain: "Only when Unseen",
+    });
+  });
+
+  it("Quick, by all that keeps its rogue there, and only with somewhere to go", () => {
+    const game = ready({ hand: ["quick", "lure"] });
+    const quick = () => cardState(game, "spider", "quick");
+    const varick = enemyAt(game, "varick", "B1");
+    // Locked in, whoever is there.
+    expect(quick()).toMatchObject({ reason: { kind: "conditionNotMet" }, plain: "Locked in here" });
+    game.debug({ op: "setLocks", cell: "B1", locks: 0 });
+    expect(quick()).toMatchObject({ ...varickBlocks(varick), plain: "Varick keeps you here" });
+
+    const lure = inHand(game, "spider", "lure");
+    game.choose("spider", `play:${lure}`);
+    expect(quick()).toMatchObject({
+      reason: {
+        kind: "stopped",
+        by: [
+          { kind: "enemy", enemy: varick, name: VARICK },
+          { kind: "card", card: lure, name: "Lure" },
+        ],
+      },
+      plain: "Varick and Lure keep you here",
+    });
+
+    for (const cell of neighbours(game.state, "B1")) {
+      game.debug({ op: "setLocks", cell, locks: 1 });
+    }
+    expect(quick()).toMatchObject({
+      reason: { kind: "conditionNotMet" },
+      plain: "Nowhere to move",
+    });
+  });
+
+  it("cards that would hide you in Empty Hall, with an enemy to Sneak past if they need one", () => {
+    const game = ready({
+      hand: ["invisibility", "they-went-that-way"],
+      inPlay: ["silent-boots", "stolen-uniform"],
+    });
+    toHall(game);
+    expect(cardState(game, "spider", "invisibility")).toMatchObject(hallBlocks);
+    for (const defId of ["they-went-that-way", "stolen-uniform"]) {
+      expect(cardState(game, "spider", defId)).toMatchObject({
+        reason: { kind: "conditionNotMet" },
+        plain: "No enemy nearby",
+      });
+    }
+    enemyAt(game, "varick", "A2");
+    expect(cardState(game, "spider", "they-went-that-way")).toMatchObject(hallBlocks);
+    expect(cardState(game, "spider", "stolen-uniform")).toMatchObject(hallBlocks);
+    expect(cardState(game, "spider", "silent-boots")).toMatchObject({
+      reason: { kind: "conditionNotMet" },
+      plain: "Only once you've moved",
+    });
+    rogue(game, "spider").movedThisTurn = true;
+    expect(cardState(game, "spider", "silent-boots")).toMatchObject(hallBlocks);
+  });
+
+  it("never when gear, actions, uses or readiness are short too", () => {
+    const game = ready({ hand: ["knock"], inPlay: ["lockpicks", "crowbar", "barlo"] });
+    enemyAt(game, "varick", "B1");
+    game.debug({ op: "setGear", rogue: "spider", value: 0 });
+    expect(reasonOf(game, "spider", "knock")).toBe("notEnoughGear");
+    expect(cardState(game, "spider", "barlo")).toMatchObject({
+      reason: { kind: "conditionNotMet" },
+      plain: "Needs 1 gear",
+    });
+    const item = (defId: string) => {
+      const found = rogue(game, "spider").inPlay.find(
+        (c) => game.state.cards[c.uid]?.defId === defId,
+      );
+      if (!found) throw new Error(`no ${defId}`);
+      return found;
+    };
+    item("crowbar").exhausted = true;
+    expect(reasonOf(game, "spider", "crowbar")).toBe("exhausted");
+    item("crowbar").exhausted = false;
+    item("lockpicks").usesLeft = 0;
+    expect(reasonOf(game, "spider", "lockpicks")).toBe("noUsesLeft");
+    item("lockpicks").usesLeft = 4;
+    game.debug({ op: "setGear", rogue: "spider", value: 9 });
+    expect(reasonOf(game, "spider", "knock")).toBe("stopped");
+    actions(game, 0);
+    for (const defId of ["knock", "lockpicks", "crowbar"]) {
+      expect(reasonOf(game, "spider", defId)).toBe("noActionsLeft");
+    }
+  });
+
+  it("basic actions: moving and picking a lock beside Varick", () => {
+    const game = ready({});
+    // B2 has Cell Block A (B1), locked, on one side of it, and an open passage (A2) on another.
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "B2" });
+    expect(actionStops(game.state, "spider")).toEqual([]);
+    const open = optionIds(game).filter((id) => /^(move|pickLock):/.test(id));
+    expect(open).toContain("pickLock:B1");
+    expect(open).toContain("move:A2");
+    const varick = enemyAt(game, "varick", "B2");
+    const stops = actionStops(game.state, "spider");
+    // Exactly what could be done without him.
+    expect(stops.map((s) => (s.action === "sneak" ? s.action : `${s.action}:${s.cell}`))).toEqual(
+      open,
+    );
+    for (const stop of stops) expect(stop.reason).toEqual(varickBlocks(varick).reason);
+    expect(actionStops(game.state, "lydia")).toEqual([]);
+
+    // A Sprained Ankle's move costs 2: with 1 left, he isn't all that stops it.
+    game.debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" });
+    actions(game, 1);
+    expect(actionStops(game.state, "spider").map((s) => s.action)).toEqual(["pickLock"]);
+    actions(game, 0);
+    expect(actionStops(game.state, "spider")).toEqual([]);
+  });
+
+  it("basic actions: Sneak in Empty Hall, only with an enemy near", () => {
+    const game = ready({});
+    toHall(game);
+    expect(actionStops(game.state, "spider")).toEqual([]);
+    enemyAt(game, "imperial-guard", "A2");
+    const { status: _, ...stop } = hallBlocks;
+    expect(actionStops(game.state, "spider")).toMatchObject([{ action: "sneak", ...stop }]);
+  });
+});
+
 describe("turn state", () => {
   it("follows the turns: offered, acting, then done; the rest waiting", () => {
     const game = newGame();
@@ -3279,21 +3487,39 @@ describe("Spells", () => {
       return { game, uid, use: `ability:${uid}:focus` };
     };
 
-    it("adds +2 to a Spell's test for a use, as often as it has them", () => {
+    it("spends a use and exhausts for +2 on a Spell's test, once a round", () => {
       const { game, uid, use } = focused();
+      const item = () => rogue(game, "whisper").inPlay[0];
       cast(game, "invisibility");
       game.choose("whisper", use);
       expect(waiting(game).bonus).toBe(2);
-      game.choose("whisper", use);
-      expect(waiting(game).bonus).toBe(4);
-      expect(rogue(game, "whisper").inPlay[0]).toMatchObject({ usesLeft: 2, exhausted: false });
-      expect(heldCosts(game)?.items).toEqual([{ card: uid, uses: 2, exhausts: false }]);
-      expect(rogue(backedOut(game), "whisper").inPlay[0]?.usesLeft).toBe(4);
-      game.choose("whisper", use);
-      game.choose("whisper", use);
+      expect(item()).toMatchObject({ usesLeft: 3, exhausted: true });
       expect(optionIds(game)).toEqual(["roll"]);
+      expect(heldCosts(game)?.items).toEqual([{ card: uid, uses: 1, exhausts: true }]);
+      expect(rogue(backedOut(game), "whisper").inPlay[0]).toMatchObject({
+        usesLeft: 4,
+        exhausted: false,
+      });
       roll(game);
-      expect(rogue(game, "whisper").inPlay).toEqual([]);
+
+      cast(game, "transmutation");
+      endTurn(game);
+      expect(waiting(game).label).toBe("Transmutation");
+      expect(optionIds(game)).not.toContain(use);
+      expect(cardState(game, "whisper", "arcane-focus")).toMatchObject({
+        status: "blocked",
+        reason: { kind: "exhausted" },
+      });
+      endTurn(game);
+      passWindows(game);
+
+      expect(game.state.round).toBe(2);
+      expect(item()).toMatchObject({ usesLeft: 3, exhausted: false });
+      cast(game, "transmutation");
+      endTurn(game);
+      game.choose("whisper", use);
+      expect(waiting(game).bonus).toBe(2);
+      expect(item()).toMatchObject({ usesLeft: 2, exhausted: true });
     });
 
     it("isn't offered on any other test, nor on another rogue's", () => {

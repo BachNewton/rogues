@@ -5,7 +5,7 @@
  */
 
 import { notUnseen } from "./content/explain.ts";
-import type { Explanation, FastPlay, ItemAbility, PlayerCardDef } from "./defs.ts";
+import type { Blocker, Explanation, FastPlay, ItemAbility, PlayerCardDef } from "./defs.ts";
 import { playCost } from "./engine/effects.ts";
 import { canAfford, canPlay } from "./engine/play.ts";
 import { defOf, getRogue, isUnseen, playerDefOf, rogueDef } from "./engine/state.ts";
@@ -37,7 +37,13 @@ export type BlockedReason =
    */
   | { kind: "turnPhase"; phase: GameState["phase"]; prompt: Prompt["kind"] | null }
   /** The card's own condition: the state's plain and detail lines say which. */
-  | { kind: "conditionNotMet" };
+  | { kind: "conditionNotMet" }
+  /**
+   * It would be playable or usable this instant, but for something in play that
+   * forbids it: `by`, all of which would have to go. Never when anything else is
+   * in the way too, such as the turn, its actions, gear, or nothing to use it on.
+   */
+  | { kind: "stopped"; by: [Blocker, ...Blocker[]] };
 
 /** The moment a Fast card or item ability waits for. */
 export interface WaitingFor {
@@ -181,25 +187,40 @@ function handCardState(state: GameState, rogue: RogueState, uid: Uid): CardState
   } else {
     const ownTurnFast = def.fast?.trigger === "ownTurn";
     const spends = ownTurnFast ? "nothing" : def.type === "event" ? "eventAction" : "action";
-    found = turnBlock(state, rogue, spends) ??
-      gear ?? {
-        status: { status: "blocked", reason: { kind: "conditionNotMet" } },
-        why: conditionWhy(def, ctx),
-      };
+    found =
+      turnBlock(state, rogue, spends) ??
+      gear ??
+      unmet(
+        state,
+        rogue,
+        def,
+        "played",
+        (def.fast ? def.fast.whyNot?.(ctx, null) : def.action?.whyNot?.(ctx)) ??
+          genericWhy(def.name, def.text),
+      );
   }
   return { ...found.status, uid, zone: "hand", ...word(state, rogue, def, found) };
 }
 
-/** The card's explanation of its unmet condition, or a generic one. */
-function conditionWhy(
+/** A card whose condition is all that is in the way, given its own explanation: stopped by something in play, or simply not met. */
+function unmet(
+  state: GameState,
+  rogue: RogueState,
   def: PlayerCardDef,
-  ctx: { state: GameState; rogue: RogueState; uid: Uid },
-): Explanation {
-  if (def.onlyUnseen && !isUnseen(ctx.state, ctx.rogue)) {
-    return notUnseen(ctx.state, ctx.rogue, def.name, "played");
+  played: "played" | "used",
+  own: Explanation,
+): Found {
+  const by = own.stoppedBy;
+  if (def.onlyUnseen && !isUnseen(state, rogue)) {
+    // An enemy that stops the card can also be the only one that sees its rogue.
+    const others = state.enemies.filter(
+      (e) => !by?.some((b) => b.kind === "enemy" && b.enemy === e.uid),
+    );
+    if (!by || !isUnseen({ ...state, enemies: others }, rogue)) {
+      return blocked({ kind: "conditionNotMet" }, notUnseen(state, rogue, def.name, played));
+    }
   }
-  const own = def.fast ? def.fast.whyNot?.(ctx, null) : def.action?.whyNot?.(ctx);
-  return own ?? genericWhy(def.name, def.text);
+  return blocked(by ? { kind: "stopped", by } : { kind: "conditionNotMet" }, own);
 }
 
 function genericWhy(name: string, text: string): Explanation {
@@ -237,13 +258,15 @@ function abilityState(
       null,
     );
   } else {
-    found = turnBlock(state, rogue, ability.timing === "action" ? "action" : "nothing") ?? {
-      status: { status: "blocked", reason: { kind: "conditionNotMet" } },
-      why:
-        def.onlyUnseen && !isUnseen(state, rogue)
-          ? notUnseen(state, rogue, def.name, "used")
-          : (ability.whyNot?.(ctx, null) ?? genericWhy(`${def.name}: ${ability.label}`, def.text)),
-    };
+    found =
+      turnBlock(state, rogue, ability.timing === "action" ? "action" : "nothing") ??
+      unmet(
+        state,
+        rogue,
+        def,
+        "used",
+        ability.whyNot?.(ctx, null) ?? genericWhy(`${def.name}: ${ability.label}`, def.text),
+      );
   }
   return {
     ...found.status,
@@ -370,6 +393,7 @@ function wordBlocked(
         detail: `${name} is ${played} from your turn's options, and the game is waiting on a ${reason.prompt} prompt: "${state.pending?.message ?? ""}".`,
       };
     case "conditionNotMet":
+    case "stopped":
       return why ?? genericWhy(name, def.text);
   }
 }

@@ -30,6 +30,12 @@ export interface ItemContext extends CardContext {
   item: InPlayCard;
 }
 
+/** Something in play that forbids what a rogue could otherwise do: an enemy (Varick), a card in force on their room (Lure), or the room itself (Empty Hall). */
+export type Blocker =
+  | { kind: "enemy"; enemy: Uid; name: string }
+  | { kind: "card"; card: Uid; name: string }
+  | { kind: "room"; cell: CellId; name: string };
+
 /**
  * Why a card's condition isn't met, worded twice: `plain` for players ("No wounded
  * rogue here"), `detail` for the designer and the engineer, naming the rule, the
@@ -38,6 +44,12 @@ export interface ItemContext extends CardContext {
 export interface Explanation {
   plain: string;
   detail: string;
+  /**
+   * What in play forbids it, when that is all that does: with every one of these
+   * gone, the condition would hold. Left out when there is nothing to use the
+   * card on, or when what the card itself asks for isn't so.
+   */
+  stoppedBy?: [Blocker, ...Blocker[]];
 }
 
 export interface RogueDef {

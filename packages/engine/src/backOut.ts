@@ -158,7 +158,7 @@ export function heldCosts(game: Game): HeldCosts | null {
       // A card without uses spends none, whatever its ability says (Varick's Silver Sword).
       const uses = ability.spendUse && item?.usesLeft != null ? 1 : 0;
       const exhausts = ability.exhaust === true;
-      // An item that doesn't exhaust can be used several times on one test (Arcane Focus).
+      // Each item is listed once, however many times it was used: one that doesn't exhaust could be used again.
       const before = held.items.find((i) => i.card === e.card);
       if (before) {
         before.uses += uses;
