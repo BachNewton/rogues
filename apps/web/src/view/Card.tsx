@@ -1,6 +1,6 @@
 /**
  * A card: anything in the game that is one (events, items, allies, enemies,
- * dangers, rooms, a rogue's ability), in the game's two card layouts and no
+ * dangers, rooms, rogues, a rogue's ability), in the game's two card layouts and no
  * others. "mini" is a card as it lies in play: its art, its name, what it is,
  * and the numbers you play by. "full" is the same card to be read: its words,
  * its rules and everything else about it. Each part keeps its place from one
@@ -15,9 +15,12 @@ import {
   type CardDef,
   type EnemyVitals,
   getCardDef,
+  getRogueDef,
   type InPlayCard,
   type LocationDef,
   onRevealText,
+  type RogueId,
+  STATS,
   type Uid,
 } from "@rogues/engine";
 import type { ReactNode } from "react";
@@ -27,6 +30,7 @@ import { Chains } from "./Chains.tsx";
 import { cardIcon, locationArt } from "./cardArt.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
 import { type RogueBadge, RogueToken } from "./RogueBadge.tsx";
+import { classLabel, STAT_NAMES } from "./RogueMenu.tsx";
 import type { Scene } from "./scene.ts";
 
 export type CardSize = "mini" | "full";
@@ -154,6 +158,8 @@ export function itemMarks(
 interface Face {
   name: string;
   tone: string;
+  /** A second colour, for the right half of it: a rogue is of two classes. */
+  tone2?: string;
   art: ReactNode;
   /** What it is, at the left of its type line: its icon, the word, and on a full card what kind of that. */
   kind: GlyphName;
@@ -165,7 +171,7 @@ interface Face {
   defense: number | null;
   /** What it asks for or has left, at the right of its type line. `word` is said only where there is room. */
   has: { glyph: GlyphName; text?: string; word?: string } | null;
-  /** An enemy's numbers, by name, on a full card. */
+  /** An enemy's or a rogue's numbers, by name, on a full card. */
   stats: { glyph: GlyphName; label: string; value: string | number; hurt?: boolean }[];
   /** Its rules, a paragraph each. */
   rules: string[];
@@ -262,6 +268,33 @@ function roomFace(def: LocationDef, now: RoomNow | undefined): Face {
   };
 }
 
+function rogueFace(rogue: RogueId): Face {
+  const def = getRogueDef(rogue);
+  const [tone, tone2] = def.classes;
+  const health = String(def.health);
+  return {
+    ...PLAIN,
+    name: `${def.name}, ${def.title}`,
+    tone,
+    tone2,
+    art: (
+      <span className="r-face-art">
+        <span className="r-face-art2" data-class={tone2} />
+        <RogueToken who={{ defId: def.id, name: def.name }} size="stage" />
+      </span>
+    ),
+    kind: "player",
+    type: "Rogue",
+    sub: def.classes.map(classLabel).join(" / "),
+    has: { glyph: "damage", text: health },
+    stats: [
+      ...STATS.map((stat) => ({ glyph: stat, label: STAT_NAMES[stat], value: def.stats[stat] })),
+      { glyph: "damage", label: "Health", value: health },
+    ],
+    rules: [def.ability],
+  };
+}
+
 /** A rogue's uses of an item, a segment each, always as wide: a longer bar is more uses. */
 function Uses({ left, held, of }: { left: number; held: number; of: number }) {
   return Array.from({ length: Math.max(left + held, of) }, (_, i) => i).map((i) => (
@@ -353,6 +386,11 @@ export function RoomFace({
   return <Layout face={roomFace(def, now)} size={size} />;
 }
 
+/** A rogue as a card, to be chosen by: all the engine's content has on them. */
+export function RogueFace({ rogue, size }: { rogue: RogueId; size: CardSize }) {
+  return <Layout face={rogueFace(rogue)} size={size} />;
+}
+
 /** A rogue's own ability as a card among their cards in play: their token where a card's art would be. */
 export function AbilityFace({ who }: { who: RogueBadge }) {
   return (
@@ -402,6 +440,7 @@ function Layout({
       data-stopped={stopped !== null || undefined}
     >
       {face.art}
+      {face.tone2 && <span className="r-face-edge2" data-class={face.tone2} />}
       {stopped !== null && <Chains on={size} />}
       <span className="r-face-head">
         <span className="r-face-name">{breakableName(name)}</span>

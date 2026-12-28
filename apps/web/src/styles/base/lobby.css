@@ -9,6 +9,8 @@
   inset: 0;
   overflow: hidden;
   background: var(--r-bg);
+  /* The mini's size in a window as tall as the table, which is scaled from there. */
+  --card-w: 98px;
 }
 .r-lobby-table {
   position: absolute;
@@ -59,8 +61,8 @@
 /* The place a taken rogue leaves. */
 .r-pool-gap {
   position: relative;
-  width: 200px;
-  height: 280px;
+  width: var(--r-card-full-w);
+  height: var(--r-card-full-h);
   border-radius: var(--r-card-radius-lg);
   background: var(--r-slot);
 }
@@ -95,8 +97,8 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-width: 97px;
-  min-height: 136px;
+  min-width: 98px;
+  min-height: 138px;
   padding: 10px;
   border-radius: 16px;
 }
@@ -186,102 +188,6 @@
   scale: var(--r-fit, 1);
   rotate: 4deg;
   pointer-events: none;
-}
-.r-roguecard {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: 97px;
-  height: 136px;
-  padding: 9px 8px 8px;
-  border-radius: var(--r-card-radius);
-  background: var(--r-rogue-card);
-  color: var(--r-card-ink);
-  font-family: var(--r-font);
-  font-size: 11px;
-  line-height: 15px;
-}
-.r-roguecard[data-size="full"] {
-  width: 200px;
-  height: 280px;
-  padding: 11px 12px;
-  border-radius: var(--r-card-radius-lg);
-  font-size: 12px;
-}
-/* The card's edge, half in the colour of each class, parted on a slant. */
-.r-roguecard-edge {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 var(--r-card-edge) var(--r-k);
-  clip-path: polygon(0 0, 62% 0, 38% 100%, 0 100%);
-  pointer-events: none;
-}
-.r-roguecard-edge + .r-roguecard-edge {
-  clip-path: polygon(62% 0, 100% 0, 100% 100%, 38% 100%);
-}
-.r-roguecard-name {
-  order: -1;
-  font-family: var(--r-font-heading);
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 16px;
-  white-space: nowrap;
-}
-.r-roguecard[data-size="full"] > .r-roguecard-name {
-  font-size: 13.5px;
-  line-height: 18px;
-}
-.r-roguecard-art {
-  flex: 1;
-  display: grid;
-  place-items: center;
-}
-.r-roguecard[data-size="full"] > .r-roguecard-art {
-  flex: none;
-  height: 78px;
-}
-/* The classes, with health at the end of their line. */
-.r-roguecard-line {
-  display: flex;
-  align-items: center;
-  font-weight: 600;
-}
-.r-roguecard-health {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-/* Everything else there is to choose them by, on a darker foot that reaches the card's edges. */
-.r-roguecard-text {
-  flex: 1;
-  margin: 6px -12px -11px;
-  padding: 8px 12px 11px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  border-radius: 0 0 var(--r-card-radius-lg) var(--r-card-radius-lg);
-  background: var(--r-rogue-card-foot);
-}
-.r-roguecard-stats {
-  display: flex;
-  justify-content: space-between;
-}
-.r-roguecard-stats > span {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  font-size: 10px;
-  line-height: 13px;
-  color: var(--r-card-ink-soft);
-}
-.r-roguecard-stats b {
-  font-size: 15px;
-  line-height: 18px;
-  color: var(--r-card-ink);
 }
 
 /* ── The player's name ────────────────────────────────────────────────── */
