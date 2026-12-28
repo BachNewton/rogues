@@ -42,11 +42,10 @@
 /* The discard pile, at the left end: an open place, face up. */
 .r-pile[data-pile="discard"] {
   left: var(--r-edge);
-  border: 1px dashed var(--r-muted);
+  border: 1px solid var(--r-muted);
   background: var(--r-panel-bg);
 }
 .r-pile[data-pile="discard"][data-open="true"] {
-  border-style: solid;
   border-color: var(--r-fg);
   background: var(--r-selected);
 }
@@ -125,13 +124,10 @@
 .r-pile[data-cursor="true"] > .r-pile-tip {
   display: block;
 }
-/* While a card the rogue can scrap is dragged, the discard pile is where it goes, and says what that does. */
-.r-pile[data-pile="discard"][data-aim] {
-  outline: 3px dashed var(--r-aim);
-  outline-offset: -3px;
-}
+/* While a card the rogue can scrap is dragged, the discard pile says what that does, and is ringed once the card is over it. */
 .r-pile[data-pile="discard"][data-aim="over"] {
   outline: 3px solid var(--r-lit);
+  outline-offset: -3px;
 }
 .r-pile[data-pile="discard"] > .r-pile-tip {
   right: auto;

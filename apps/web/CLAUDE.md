@@ -14,6 +14,10 @@ The React client. Paths here are in `src/`.
   for decisions with nothing to click (Roll, Pass, End turn, "Yes") and for
   picking a rogue (their token and name). Each input device reaches that one
   control its own way.
+- **Show it, don't write it.** The UI says what can be done by how things look
+  and move: a lit edge, a dashed place, a card standing up. Never add text that
+  tells the player what to press or how to play. If something is only clear with
+  words, change how it looks or works.
 - **A card is drawn in one of two layouts, mini or full, and no other**
   (`view/Card.tsx`): a new kind of card fills in the same layout's places. The
   one exception is an objective's card (`view/SettledCard.tsx`), which is only

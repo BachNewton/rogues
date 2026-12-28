@@ -407,15 +407,9 @@
   white-space: nowrap;
   color: var(--r-muted);
 }
-/* Each phase's share of the bar suits the longest thing it says. */
-.r-phase:is([data-phase="openingHands"], [data-phase="refresh"], [data-phase="attack"]) {
+/* Each phase's share of the bar suits its name, with room for its number. */
+.r-phase:is([data-phase="openingHands"], [data-phase="encounters"]) {
   flex-grow: 1.2;
-}
-.r-phase[data-phase="phaseEnd"] {
-  flex-grow: 1.35;
-}
-.r-phase:is([data-phase="turns"], [data-phase="alarm"]) {
-  flex-grow: 0.9;
 }
 .r-phase > .r-glyph {
   flex: none;

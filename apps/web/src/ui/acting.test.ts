@@ -1,10 +1,11 @@
 /** What can be picked up, where it can go, and what putting it there does. */
 import type { Uid } from "@rogues/engine";
 import { describe, expect, it } from "vitest";
-import { type ComponentName, findExample, runExample } from "../dev/examples.ts";
+import { type ComponentName, EXAMPLES, findExample, runExample } from "../dev/examples.ts";
+import { nowData } from "../view/Now.tsx";
+import { spotOf } from "../view/Room.tsx";
 import type { Scene } from "../view/scene.ts";
 import {
-  againWords,
   aimAt,
   canTake,
   onlyTarget,
@@ -87,18 +88,15 @@ describe("a second click", () => {
   it("does the only thing there is to do, and never scraps or moves", () => {
     const item = picked(s, card(s, "lockpicks"));
     expect(onlyTarget(item)?.place).toEqual({ at: "table" });
-    expect(againWords(item, item.source)).toBe("put it in play");
     const piece = picked(s, { kind: "rogue", rogue: "spider" });
     expect(onlyTarget({ ...piece, targets: piece.targets.slice(0, 1) })).toBeNull();
   });
 
-  it("does nothing where there are several places, or while the thing is dragged", () => {
+  it("does nothing where there are several places", () => {
     const two = scene("Room", "choice-odds", 1);
     const lock = picked(two, { kind: "action", action: "pickLock" });
     expect(lock.targets).toHaveLength(2);
-    expect(againWords(lock, lock.source)).toBeNull();
-    const dragged = picked(s, { kind: "action", action: "attack" }, "drag");
-    expect(againWords(dragged, dragged.source)).toBeNull();
+    expect(onlyTarget(lock)).toBeNull();
   });
 });
 
@@ -110,6 +108,50 @@ describe("the places a held thing can go", () => {
     expect([at(taken, "C1"), at(taken, "C2"), at(taken, "B1")]).toEqual(["can", "can", null]);
     const over = { ...taken, over: taken.targets[1]?.key ?? null };
     expect([at(over, "C1"), at(over, "C2")]).toEqual(["can", "over"]);
+  });
+});
+
+describe("what is marked while a thing is held", () => {
+  const marked = (taken: Taken) =>
+    taken.targets.filter((t) => aimAt(taken, (p) => p === t.place)).map((t) => t.place.at);
+
+  it("is the box alone for a card that answers what it asks, and no room beside it", () => {
+    const s = scene("Now", "propose-rescue");
+    expect(spotOf(s)).not.toBeNull();
+    const plan = picked(s, card(s, "all-according-to-plan"), "drag");
+    expect(marked(plan)).toEqual(["now"]);
+    expect(spotOf({ ...s, ui: { ...s.ui, taken: plan } })).toBeNull();
+  });
+
+  it("is the whole map for a card aimed at nothing, dragged or held up by a click", () => {
+    const s = scene("Band", "full-turn");
+    for (const how of ["drag", "click"] as const)
+      expect(marked(picked(s, card(s, "hidden-cache"), how))).toEqual(["map"]);
+  });
+
+  it("is never the discard pile, until the card is over it", () => {
+    const s = scene("Band", "full-turn");
+    const item = picked(s, card(s, "lockpicks"), "drag");
+    expect(marked(item)).toEqual(["table"]);
+    expect(marked({ ...item, over: item.targets[1]?.key ?? null })).toEqual(["table", "discard"]);
+  });
+
+  it("is a place on screen: the box is up wherever a card would go to it", () => {
+    let seen = 0;
+    for (const example of Object.values(EXAMPLES).flat()) {
+      const { scene: s } = runExample({ ...example, ui: {} });
+      if (s.step) continue;
+      const uids = s.state.rogues
+        .filter((r) => s.seats.includes(r.id))
+        .flatMap((r) => [...r.hand, ...r.inPlay.map((c) => c.uid)]);
+      const toBox = uids.some((uid) =>
+        places(s, { kind: "card", card: uid }).some((p) => p.at === "now"),
+      );
+      if (!toBox) continue;
+      seen++;
+      expect(nowData(s), example.name).not.toBeNull();
+    }
+    expect(seen).toBeGreaterThan(10);
   });
 });
 

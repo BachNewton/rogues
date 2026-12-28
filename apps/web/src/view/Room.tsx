@@ -186,11 +186,12 @@ function spotCell(state: GameState): CellId | null {
   return null;
 }
 
-/** The room with the spot ring: where the step on screen happened, where a test or window happens, or what rests on the acting rogue's own turn. */
+/** The room with the spot ring: where the step on screen happened, where a test or window happens, or what rests on the acting rogue's own turn. None while something is held: only the places it goes to are ringed then. */
 export function spotOf({ state, step, rest, ui }: Scene): CellId | null {
   if (step) return stepCell(state, step.events);
+  if (ui.taken) return null;
   const spot = spotCell(state);
-  if (spot || !rest || ui.taken) return spot;
+  if (spot || !rest) return spot;
   return restsOnTurn(state, rest) ? stepCell(rest.state, rest.events) : null;
 }
 
@@ -215,7 +216,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         defId: r.defId,
         name: getRogueDef(r.defId).name,
         hidden: r.hidden,
-        struck: attack?.rogue === r.id,
+        struck: attack?.rogue === r.id && ui.taken === null,
         health: r.health,
         maxHealth: r.maxHealth,
         actions: turn === "acting" || turn === "offered" ? turnActions(r, scene.held) : null,
@@ -266,7 +267,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
   const stopped =
     taken !== null && stopsOf(scene, taken.source).some((s) => "cell" in s && s.cell === cell);
   const here = rogues.some((r) => r.id === state.activeRogue);
-  const anywhere = taken?.targets.some((t) => t.place.at === "play") ?? false;
+  const anywhere = taken?.targets.some((t) => t.place.at === "map") ?? false;
   const faceUp = l.revealed || l.back === null;
   return {
     cell,

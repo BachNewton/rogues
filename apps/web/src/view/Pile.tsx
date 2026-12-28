@@ -35,10 +35,9 @@ import { shownDiscard } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { costOf } from "../game/odds.ts";
 import { drawOption } from "../game/options.ts";
-import { type Aim, againWords, aimAt } from "../ui/acting.ts";
+import { type Aim, aimAt } from "../ui/acting.ts";
 import { canMark, choiceFor, markOption, pileChoice } from "../ui/menuModel.ts";
 import type { PileName } from "../ui/store.ts";
-import { Again, type AgainData, againData } from "./Again.tsx";
 import type { BandEvents } from "./Band.tsx";
 import { CardFace } from "./Card.tsx";
 import { Glyph } from "./Glyph.tsx";
@@ -70,7 +69,6 @@ export interface PilesData {
     selected: boolean;
     /** Its top card is being dragged. */
     lifted: boolean;
-    again: AgainData | null;
     cursor: boolean;
     /** The Look tab: null for a deck this player may not look through (another player's rogue). */
     look: { open: boolean; cursor: boolean; asked: boolean } | null;
@@ -103,7 +101,6 @@ export function pilesData(scene: Scene, rogue: RogueState | null): PilesData {
       draw: draw ? `Draw · ${costOf(draw)}` : null,
       selected: taken === "click",
       lifted: taken === "drag",
-      again: againData(ui, againWords(ui.taken, { kind: "deck" })),
       cursor: at?.zone === "pile" && at.pile === "deck",
       // A rogue's deck is theirs to look through, and no one else's.
       look:
@@ -193,12 +190,11 @@ export function PilesView({
             {deck.count}
           </span>
           <span className="r-pile-name">Deck</span>
-          {deck.draw && !deck.again && (
+          {deck.draw && (
             <span className="r-pile-tip" data-transient="">
               {deck.draw}
             </span>
           )}
-          <Again again={deck.again} />
         </button>
       </div>
     </>

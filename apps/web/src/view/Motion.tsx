@@ -17,9 +17,12 @@
  * speed (`scaled`).
  */
 import { useLayoutEffect } from "react";
+import { flushSync } from "react-dom";
 import cardBackUrl from "../assets/branding/card-back.svg";
 import {
   anchor,
+  CARD_FIRST_MS,
+  DECK_MS,
   HELD_UP_MS,
   MOTION_MS,
   type Motion,
@@ -28,11 +31,14 @@ import {
   PUT_DOWN_MS,
   planMs,
 } from "../game/motions.ts";
+import { ROLL_MS, type RollMoment, rollAt, rolled, rollTimes } from "../game/rollPlay.ts";
 import { onSettleMotion, type Transition, useGame } from "../game/store.ts";
 import { cameraNow } from "../ui/camera.ts";
 import { scaled } from "../ui/settings.ts";
-import { CardFace, CardThumb } from "./Card.tsx";
+import { CardFace } from "./Card.tsx";
+import { drawDice } from "./Dice.tsx";
 import { objectivesData } from "./Objectives.tsx";
+import { useRollMoment } from "./rollMoment.ts";
 import { SettledCard } from "./SettledCard.tsx";
 import { clearSettled, hurrySettled, playSettled } from "./settledObjectives.ts";
 
@@ -188,6 +194,10 @@ function copyOf(el: HTMLElement): HTMLElement {
     if (!part) return;
     const style = getComputedStyle(node);
     for (const prop of LOOK) part.style.setProperty(prop, style.getPropertyValue(prop));
+    // A canvas is copied without what is drawn on it.
+    if (node instanceof HTMLCanvasElement && node.width > 0) {
+      (part as HTMLCanvasElement).getContext("2d")?.drawImage(node, 0, 0);
+    }
   });
   // Nor what is only there for the pointer: a pile's "Scrap · +2 gear" while a card is over it.
   for (const hint of copy.querySelectorAll("[data-transient]")) hint.remove();
@@ -230,7 +240,7 @@ function cardCopy(el: HTMLElement): HTMLElement {
 
 /** The anchors whose old look a plan needs. */
 function looksNeeded(plan: Plan): Set<string> {
-  const names = new Set(plan.holds.map((h) => h.anchor));
+  const names = new Set<string>([anchor.now, anchor.nowCard, ...plan.holds.map((h) => h.anchor)]);
   for (const { objective } of plan.settled ?? []) names.add(anchor.objective(objective));
   for (const beat of plan.beats) {
     for (const m of beat.motions) {
@@ -337,6 +347,7 @@ function settle(): void {
   running.copies.clear();
   for (const el of running.hidden.keys()) el.style.visibility = "";
   running.hidden.clear();
+  if (useRollMoment.getState().at) useRollMoment.setState({ at: null });
   hurrySettled();
 }
 
@@ -439,19 +450,18 @@ function takeHeld(p: Played, name: string): HTMLElement | undefined {
 }
 
 /** One of the faces the layer keeps of the cards a plan moves (`MotionLayer`). */
-function keptFace(card: number, size: "mini" | "full" | "thumb"): HTMLElement | null {
+function keptFace(card: number, size: "mini" | "full"): HTMLElement | null {
   return document.querySelector<HTMLElement>(
     `.r-motion-faces > [data-face="${card}"] > .r-face[data-size="${size}"]`,
   );
 }
 
 /**
- * A card's face as a place would show it (its picture alone on a partner's
- * side of the table), for a card that isn't shown anywhere: one from a deck, or
- * under the top of a pile. It is put in the place only while its look is copied.
+ * A card's face as a place would show it, for a card that isn't shown anywhere:
+ * one from a deck, or under the top of a pile. It is put in the place only while its look is copied.
  */
 function faceIn(card: number, place: HTMLElement | undefined): HTMLElement | null {
-  const face = keptFace(card, place?.closest(".r-seat") ? "thumb" : "mini");
+  const face = keptFace(card, "mini");
   if (!face) return null;
   if (!place?.isConnected) return copyOf(face);
   const guest = face.cloneNode(true) as HTMLElement;
@@ -580,22 +590,41 @@ function lieOf(el: HTMLElement | undefined, h: number): { turn: number; dx: numb
 const LOST_TURN = 0.26;
 const LOST_REST = 0.4;
 
+/**
+ * What stands for a place a card comes from or goes to. Played for an action, a
+ * card goes into the "now" box: to what it adds to the roll, when it adds
+ * something. The encounter deck is only on screen in its own step.
+ */
+function placeOf(
+  seen: Seens,
+  { card }: Extract<Motion, { kind: "card" }>,
+  name: string | null,
+): Seen | undefined {
+  if (name === anchor.stage) return firstOf(seen, anchor.term(card)) ?? firstOf(seen, name);
+  if (name === anchor.encounterDeck) return firstOf(seen, name) ?? firstOf(seen, anchor.encounters);
+  return firstOf(seen, name);
+}
+
 /** A card travelling from where it was shown to where it is shown next, turning over on the way when its two ends differ. One that goes nowhere on screen rises and fades. */
 function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
   if (m.played && playHeldUp(m, p)) return;
   const name = `card:${m.card}`;
   const was = firstOf(p.before.seen, name);
   const is = m.leaves ? undefined : firstOf(p.after, name);
-  const into = is ? undefined : firstOf(p.after, m.to);
+  const into = is ? undefined : placeOf(p.after, m, m.to);
   // Where it isn't shown itself, it lands as its place shows it: a partner's discard pile shows its face.
   const face = into?.el.querySelector<HTMLElement>(".r-face");
   // A partner's deck may have come on screen only now.
-  const out = was ? undefined : (firstOf(p.before.seen, m.from) ?? firstOf(p.after, m.from));
+  // The encounter deck comes on as the first card is drawn from it.
+  const drawn = m.from === anchor.encounterDeck ? firstOf(p.after, m.from) : undefined;
+  const out = was
+    ? undefined
+    : (drawn ?? placeOf(p.before.seen, m, m.from) ?? placeOf(p.after, m, m.from));
   const from = was?.box ?? (out && cardShaped(out.box));
   const away = m.to === null && !is;
   const to = away
     ? from && { ...from, y: from.y - from.h * 0.8 }
-    : (is?.box ?? (face ? boxOf(face) : null) ?? into?.box);
+    : (is?.box ?? (face ? boxOf(face) : null) ?? (into && cardShaped(into.box)));
   countCard(p, m.from, -1);
   if (!from || !to || from.world || to.world) {
     countCard(p, m.to, 1);
@@ -628,6 +657,8 @@ function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
         fill: "forwards",
       });
   };
+  // To its place beside the "now" box it goes straight.
+  const arc = is?.names.includes(anchor.nowCard) ? 0 : ARC;
   /**
    * Where the card is a part `t` of the way, on a rising arc, for a copy laid
    * out at `box`. Each copy is laid out at the size it shows at (the face it
@@ -638,7 +669,7 @@ function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
   const pose = (box: Box, t: number, turn: number) => {
     const lerp = (a: number, b: number) => a + (b - a) * t;
     const x = lerp(from.x + from.w / 2, to.x + to.w / 2);
-    const y = lerp(from.y + from.h / 2, to.y + to.h / 2) - ARC * 4 * t * (1 - t);
+    const y = lerp(from.y + from.h / 2, to.y + to.h / 2) - arc * 4 * t * (1 - t);
     const dx = x - (box.x + box.w / 2) + lerp(lay.dx, lies.dx);
     const dy = y - (box.y + box.h / 2) + lerp(lay.dy, lies.dy);
     const sx = lerp(from.w, to.w) / box.w;
@@ -982,74 +1013,161 @@ function playShuffle(m: Extract<Motion, { kind: "shuffle" }>, p: Played): void {
   );
 }
 
-/** How long the dice take to land, the second a little after the first; then they fill the bar until their beat ends. */
-const DICE_LAND = 500;
-const DICE_APART = 120;
-
-/** A roll's dice landing one after the other; then their values and the total show, as they fill the bar on from what the rogue brought. */
-function playDice(p: Played): void {
-  p.after.get(anchor.die)?.forEach(({ el }, i) => {
-    animate(
-      el,
-      [
-        { opacity: 0, transform: "translateY(-18px) rotate(-160deg) scale(1.3)" },
-        { opacity: 1, transform: "none" },
-      ],
-      {
-        duration: scaled(DICE_LAND - DICE_APART),
-        delay: scaled(i * DICE_APART),
-        easing: "cubic-bezier(0.3, 1.4, 0.5, 1)",
-        fill: "backwards",
-      },
-    );
-  });
-  for (const { el } of p.after.get(anchor.rollFigure) ?? []) {
-    animate(el, [{ opacity: 0 }, { opacity: 1 }], {
-      duration: scaled(150),
-      delay: scaled(DICE_LAND),
-      fill: "backwards",
+/** A thing swelling as it changes, and settling. */
+function pop(name: string, scale: number, ms: number): void {
+  for (const el of partsOf(name)) {
+    animate(el, [{ transform: `scale(${scale})` }, { transform: "none" }], {
+      duration: scaled(ms),
+      easing: "cubic-bezier(0.3, 1.5, 0.5, 1)",
     });
   }
-  const timing = {
-    duration: scaled(MOTION_MS.dice - DICE_LAND),
-    delay: scaled(DICE_LAND),
-    fill: "backwards" as const,
-  };
-  const fill = firstOf(p.after, anchor.rollFill);
-  const dice = firstOf(p.after, anchor.rollDice);
-  if (fill && dice) growFrom(fill, dice.box.x - fill.box.x, timing);
 }
 
-/** What fills a bar growing rightward to all of it, from its first `width` pixels. */
-function growFrom({ el, box }: Seen, width: number, timing: KeyframeAnimationOptions): void {
-  if (box.w === 0) return;
-  const hidden = Math.max(0, 1 - width / box.w) * 100;
-  animate(el, [{ clipPath: `inset(0 ${hidden}% 0 0)` }, { clipPath: "inset(0 0% 0 0)" }], {
-    easing: "cubic-bezier(0.2, 0.8, 0.3, 1)",
-    ...timing,
+/** What shows something in the "now" box as it is drawn this moment: a roll's parts come as it is told. */
+function partsOf(name: string): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>(`.r-now [data-motion="${name}"]`)];
+}
+
+/** Tells a roll up to a moment, and moves what is new in it since the last. */
+function tell(at: RollMoment): void {
+  const was = useRollMoment.getState().at;
+  flushSync(() => useRollMoment.setState({ at }));
+  const grow = (part: number) => {
+    for (const el of partsOf(anchor.rollPart(part))) {
+      animate(el, [{ transform: "scaleX(0)" }, { transform: "none" }], {
+        duration: scaled(280),
+        easing: "cubic-bezier(0.2, 0.8, 0.3, 1)",
+      });
+    }
+  };
+  if (at.summed && !was?.summed) {
+    pop(anchor.rollSum, 1.45, 320);
+    grow(0);
+  }
+  if (at.added > (was?.added ?? 0)) {
+    pop(anchor.rollTerm(at.added - 1), 1.75, 420);
+    pop(anchor.rollTotal, 1.45, 320);
+    grow(at.added);
+  }
+}
+
+/** The dice thrown, then what they come to and each bonus going onto the total. */
+function playDice({ bonuses }: Extract<Motion, { kind: "dice" }>): void {
+  const [canvas] = partsOf(anchor.dice);
+  if (canvas instanceof HTMLCanvasElement) throwDice(canvas);
+  const times = rollTimes(bonuses);
+  for (const at of [times.landed, times.summed, ...times.added]) {
+    later(at, () => tell(rollAt(bonuses, at)));
+  }
+}
+
+/** Draws the throw on its canvas, frame by frame, to its end. */
+function throwDice(canvas: HTMLCanvasElement): void {
+  const [a = 1, b = 1] = (canvas.dataset.dice ?? "").split(",").map(Number);
+  const all = ROLL_MS.throw + ROLL_MS.second;
+  // The browser's own animation keeps the time, at the game's speed; each frame draws where the dice are in it.
+  const clock = animate(canvas, [], { duration: scaled(all) });
+  let on = true;
+  const frame = () => {
+    if (!on) return;
+    drawDice(canvas, [a, b], Number(clock.effect?.getComputedTiming().progress ?? 0) * all);
+    requestAnimationFrame(frame);
+  };
+  const rest = () => {
+    on = false;
+    drawDice(canvas, [a, b], Number.POSITIVE_INFINITY);
+  };
+  clock.finished.then(rest, rest);
+  frame();
+}
+
+/** How many bonuses the roll on screen has. */
+const bonusesShown = () => document.querySelectorAll(".r-now [data-motion^='roll:term:']").length;
+
+/** What a card adds going onto a roll already made: the total is as it was without it, then takes it. */
+function playFill({ added }: Extract<Motion, { kind: "fill" }>): void {
+  const all = bonusesShown();
+  const told = { ...rolled(all), settled: false };
+  flushSync(() => useRollMoment.setState({ at: { ...told, added: all - added } }));
+  for (let i = 1; i <= added; i++) {
+    later((MOTION_MS.fill / (added + 1)) * i, () => tell({ ...told, added: all - added + i }));
+  }
+}
+
+/** A roll's outcome landing: stamped on, or dropped so the box shakes. */
+function playOutcome(): void {
+  flushSync(() => useRollMoment.setState({ at: null }));
+  const [outcome] = partsOf(anchor.outcome);
+  const box = document.querySelector<HTMLElement>(".r-now");
+  if (!outcome || !box) return;
+  const made = outcome.dataset.success === "true";
+  animate(
+    outcome,
+    made
+      ? [
+          { opacity: 0, transform: "scale(2.1)" },
+          { opacity: 1, transform: "none" },
+        ]
+      : [
+          { opacity: 0, transform: "translateY(-26px) rotate(-7deg)" },
+          { opacity: 1, transform: "rotate(3deg)", offset: 0.55 },
+          { transform: "none" },
+        ],
+    { duration: scaled(MOTION_MS.outcome), easing: "cubic-bezier(0.3, 1.4, 0.5, 1)" },
+  );
+  if (made) return;
+  animate(
+    box,
+    [0, -7, 5, -2, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+    { duration: scaled(MOTION_MS.outcome), easing: "ease-out", composite: "add" },
+  );
+}
+
+/** The "now" box coming on screen: out from behind its card, or up from the band. */
+function openNow(el: HTMLElement): void {
+  const beside = el.dataset.beside === "true";
+  animate(
+    el,
+    beside
+      ? [
+          { transform: "translateX(-46px)", opacity: 0, clipPath: "inset(-9px 100% -9px -9px)" },
+          { transform: "none", opacity: 1, clipPath: "inset(-9px)" },
+        ]
+      : [
+          { transform: "translateY(18px)", opacity: 0 },
+          { transform: "none", opacity: 1 },
+        ],
+    { duration: scaled(280), easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" },
+  );
+}
+
+/** The encounter deck coming down from behind the round strip, or going back up: itself, so it stays behind the strip. */
+function playDeck({ on }: Extract<Motion, { kind: "deck" }>): void {
+  const el = document.querySelector<HTMLElement>(".r-encounter-deck");
+  if (!el) return;
+  const away = { transform: "translateY(-100vh)", visibility: "visible" };
+  const here = { transform: "none", visibility: "visible" };
+  animate(el, on ? [away, here] : [here, away], {
+    duration: scaled(MOTION_MS.deck),
+    easing: on ? "cubic-bezier(0.16, 0.9, 0.3, 1)" : "cubic-bezier(0.6, 0, 0.85, 0.3)",
   });
 }
 
-/** A roll's bar filling further, from where it stopped to where a card just took it. */
-function playFill(p: Played): void {
-  const was = firstOf(p.before.seen, anchor.rollFill);
-  const is = firstOf(p.after, anchor.rollFill);
-  if (was && is)
-    growFrom(is, was.box.w, { duration: scaled(MOTION_MS.fill), easing: "ease-in-out" });
-}
-
-/** A roll's outcome appearing. */
-function playOutcome(p: Played): void {
-  for (const { el } of p.after.get(anchor.outcome) ?? []) {
-    animate(
-      el,
-      [
-        { opacity: 0, transform: "scale(1.25)" },
-        { opacity: 1, transform: "none" },
-      ],
-      { duration: scaled(MOTION_MS.outcome), easing: "ease-out" },
-    );
-  }
+/** The encounter deck in the open, `from` how long after now and for how long, coming out from behind the card there and going back behind the next. */
+function deckOut(from: number, ms: number): void {
+  const el = document.querySelector<HTMLElement>(".r-encounter-deck");
+  if (!el) return;
+  const all = from + ms + DECK_MS.back;
+  animate(
+    el,
+    [
+      ...(from > 0 ? [{ easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" }] : []),
+      { translate: "0 0", offset: from / all, easing: "linear" },
+      { translate: "0 0", offset: (from + ms) / all, easing: "cubic-bezier(0.5, 0, 0.2, 1)" },
+      {},
+    ],
+    { duration: scaled(all) },
+  );
 }
 
 /** A room's locks changing: the marks swell and settle, or the padlock once none are left. */
@@ -1193,13 +1311,16 @@ function playMotion(m: Motion, p: Played): void {
       playLocks(m, p);
       return;
     case "dice":
-      playDice(p);
+      playDice(m);
       return;
     case "fill":
-      playFill(p);
+      playFill(m);
       return;
     case "outcome":
-      playOutcome(p);
+      playOutcome();
+      return;
+    case "deck":
+      playDeck(m);
       return;
   }
 }
@@ -1276,6 +1397,80 @@ function turned(plan: Plan, el: HTMLElement | undefined): number {
   return beat ? beat.at + beat.ms : 0;
 }
 
+/** The card beside the "now" box, by its anchor. */
+function nowCard(seen: Seens): string | undefined {
+  return firstOf(seen, anchor.nowCard)?.names.find((name) => name !== anchor.nowCard);
+}
+
+/** A copy of something gone from the screen, fading as it sinks. */
+function sink(copy: HTMLElement): void {
+  const done = () => drop(copy);
+  animate(copy, [{}, { opacity: 0, transform: "translateY(10px)" }], {
+    duration: scaled(180),
+    easing: "ease-in",
+    fill: "forwards",
+  }).finished.then(done, done);
+}
+
+/** Which of the "now" box and its card are going: the box also when a new card comes, which is seen before it. A card that is carried somewhere isn't. */
+function nowLeaving(plan: Plan, p: Played): Set<string> {
+  const [was, is] = [nowCard(p.before.seen), nowCard(p.after)];
+  const carried = plan.beats.some((beat) =>
+    beat.motions.some((m) => m.kind === "card" && anchor.card(m.card) === was),
+  );
+  const box = !p.after.has(anchor.now) || (is !== undefined && is !== was);
+  return new Set([
+    ...(box && p.before.seen.has(anchor.now) ? [anchor.now] : []),
+    ...(was !== undefined && was !== is && !carried ? [anchor.nowCard] : []),
+  ]);
+}
+
+/**
+ * The card first: a card new beside the "now" box is seen by itself for a
+ * moment, once it is there, before the box says anything. With no new card the
+ * box comes as soon as what it waits for has been seen.
+ */
+function cardFirst(plan: Plan, p: Played): void {
+  const box = firstOf(p.after, anchor.now);
+  if (!box) return;
+  /** When a hold lets go of something. */
+  const released = (name: string) =>
+    Math.max(
+      0,
+      ...plan.holds.flatMap((h) => {
+        const beat = plan.beats[h.beat];
+        if (h.anchor !== name || !beat) return [];
+        return [beat.at + (h.at === "end" ? beat.ms : (h.after ?? 0))];
+      }),
+    );
+  const card = nowCard(p.after);
+  const isNew = card !== undefined && card !== nowCard(p.before.seen);
+  let at = released(anchor.now);
+  if (isNew) {
+    let there = released(anchor.nowCard);
+    // The game brings an encounter, an enemy that attacks and what a step is about; the rest the player reached for.
+    const { step, state } = useGame.getState();
+    let brought = step !== null || state.pending?.kind === "window";
+    for (const beat of plan.beats) {
+      for (const m of beat.motions) {
+        if (m.kind !== "card" || anchor.card(m.card) !== card) continue;
+        there = Math.max(there, beat.at + (m.after ?? 0) + motionMs(m));
+        brought = m.from === anchor.encounterDeck;
+      }
+    }
+    at = Math.max(at, there + (brought ? CARD_FIRST_MS.brought : CARD_FIRST_MS.chosen));
+  } else if (p.before.seen.has(anchor.now) && at === 0) return;
+  if (at === 0) {
+    openNow(box.el);
+    return;
+  }
+  hide(box.el);
+  later(at, () => {
+    show(box.el);
+    openNow(box.el);
+  });
+}
+
 /** Plays a transition over the screen just drawn. */
 function play(transition: Transition): void {
   const was = before;
@@ -1296,6 +1491,7 @@ function play(transition: Transition): void {
   }
   // What a beat hasn't reached keeps its old look; what wasn't there stays out of sight.
   const starts = plan.beats.map((beat) => beat.at);
+  const leaving = nowLeaving(plan, p);
   const releases: { ms: number; release: () => void }[] = [];
   for (const hold of plan.holds) {
     // Wherever it shows: Lydia's gear on her frame and on her side of the table alike.
@@ -1358,14 +1554,36 @@ function play(transition: Transition): void {
         // A motion may have taken the copies for itself (a room turning, a piece leaving).
         if (ours) {
           p.held.delete(hold.anchor);
-          for (const copy of copies) drop(copy);
+          for (const copy of copies) (leaving.has(hold.anchor) ? sink : drop)(copy);
         }
       },
     });
   }
   slideTheRest(plan, p);
+  for (const name of leaving) {
+    const old = p.held.has(name) ? undefined : firstOf(was.seen, name);
+    const copy = old?.look && place(old.look, old.box);
+    if (copy) sink(copy);
+  }
+  cardFirst(plan, p);
+  const roll = plan.beats.flatMap((b) => b.motions).find((m) => m.kind === "dice");
+  if (roll?.kind === "dice") {
+    // The dice are in the hand until they are thrown.
+    const thrown = plan.beats.find((b) => b.motions.includes(roll))?.at === 0;
+    useRollMoment.setState({ at: rollAt(roll.bonuses, thrown ? 0 : -1) });
+  }
   if (plan.settled) {
     playSettled(plan.settled, (id) => firstOf(was.seen, anchor.objective(id))?.look ?? null);
+  }
+  const pulls = (m: Motion) => m.kind === "card" && m.from === anchor.encounterDeck;
+  // The deck comes on in the open, and is there without a break until the first card has been pulled from it.
+  const arrives = plan.beats.findIndex((b) => b.motions.some((m) => m.kind === "deck" && m.on));
+  const first = arrives < 0 ? undefined : plan.beats.flatMap((b) => b.motions).find(pulls);
+  if (arrives >= 0) {
+    const from = starts[arrives] ?? 0;
+    const pull = first ? plan.beats.findIndex((b) => b.motions.includes(first)) : arrives;
+    const until = (starts[pull] ?? 0) + (first ? motionMs(first) : MOTION_MS.deck);
+    later(from, () => deckOut(0, until - from));
   }
   plan.beats.forEach((beat, i) => {
     for (const m of beat.motions) {
@@ -1374,6 +1592,9 @@ function play(transition: Transition): void {
       const name = m.kind === "card" ? `card:${m.card}` : null;
       const coming = at > 0 && name && !was.seen.has(name) ? firstOf(p.after, name)?.el : null;
       if (coming) hide(coming);
+      if (m.kind === "card" && pulls(m) && m !== first) {
+        later(starts[i] ?? 0, () => deckOut(m.after ?? 0, motionMs(m)));
+      }
       later(at, () => {
         if (coming) show(coming);
         playMotion(m, p);
@@ -1398,8 +1619,7 @@ useGame.subscribe((s, prev) => {
   const t = s.transition;
   // The screen cuts to a game undone or rebuilt: an objective settled in the last may be open in it.
   if (!t) clearSettled();
-  if (!t || (t.plan.beats.length === 0 && !t.plan.settled) || typeof document === "undefined")
-    return;
+  if (!t || typeof document === "undefined") return;
   const seen = scan();
   for (const name of looksNeeded(t.plan)) {
     for (const at of seen.get(name) ?? []) {
@@ -1441,7 +1661,6 @@ export function MotionLayer() {
               <span key={uid} data-face={uid}>
                 <CardFace defId={defId} size="mini" />
                 <CardFace defId={defId} size="full" />
-                <CardThumb defId={defId} />
               </span>
             )
           );

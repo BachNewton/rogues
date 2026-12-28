@@ -22,10 +22,12 @@ import {
   type RogueId,
   type RoundPhase,
   type SkillTest,
+  testStatus,
   type Uid,
   type Zone,
   zoneOf,
 } from "@rogues/engine";
+import { rollTimes } from "./rollPlay.ts";
 
 /**
  * The anchors views put on what they show (`data-motion`), so a motion finds a
@@ -51,30 +53,25 @@ export const anchor = {
   room: (cell: CellId) => `room:${cell}`,
   locks: (cell: CellId) => `locks:${cell}`,
   attachment: (uid: Uid) => `attach:${uid}`,
-  /** The "now" box's stage. */
+  /** The "now" box, */
+  now: "now",
+  /** the card beside it, */
+  nowCard: "now:card",
+  /** whose moment it is, at its top, where a card played for an action goes, */
   stage: "stage",
-  /** A roll in the "now" box: each of its dice, */
-  die: "roll:die",
-  /** its sum, and in it what only the dice decide (their values, the total), */
-  rollSum: "roll:sum",
-  rollFigure: "roll:figure",
-  /** its bar: what fills it, and the dice's stretch of that, */
-  rollBar: "roll:bar",
-  rollFill: "roll:fill",
-  rollDice: "roll:dice",
-  /** its outcome, */
-  outcome: "roll:outcome",
-  /** and what is said of it: how it came out, what it did, why it matters, how to answer it. */
-  rollSaid: "roll:said",
-  /** The "now" box's parts: what this is, across its top; a roll under that; the stage and what is beside it; and what rests. */
-  nowHead: "now:head",
-  nowRoll: "now:roll",
-  nowMain: "now:main",
-  nowRest: "now:rest",
-  /** In them, its title and the text of what is being resolved, */
-  nowText: "now:text",
-  /** and what that did. */
+  /** and what a step did, with what moves on from it. */
   nowDid: "now:did",
+  /** A roll in the box: the dice, what they come to, */
+  dice: "roll:dice",
+  rollSum: "roll:sum",
+  /** what a card adds, where that card goes when it is played for it, */
+  term: (uid: Uid) => `term:${uid}`,
+  /** each number added, and its stretch of the track (the dice's is the first), */
+  rollTerm: (i: number) => `roll:term:${i}`,
+  rollPart: (i: number) => `roll:part:${i}`,
+  /** the total, and how it came out. */
+  rollTotal: "roll:total",
+  outcome: "roll:outcome",
   /** The round strip's phases: the track they are joined into, and each of them. */
   phases: "phases",
   phase: (id: RoundPhase) => `phase:${id}`,
@@ -84,7 +81,9 @@ export const anchor = {
   alarm: "alarm",
   /** The round strip's count of the enemies that will attack. */
   enemies: "enemies",
-  /** The round strip's Encounters phase, where encounter cards come from: their deck isn't on screen. */
+  /** The encounter deck, on screen while the round's encounters are drawn, */
+  encounterDeck: "encounterDeck",
+  /** and the round strip's Encounters phase, where a card drawn at any other time comes from. */
   encounters: "phase:encounters",
 } as const;
 
@@ -116,12 +115,14 @@ export const MOTION_MS = {
   strike: 450,
   /** A blow landing: the token flinches, and the amount rises off it (and stays twice as long). */
   hit: 750,
-  /** The dice landing in the "now" box, then filling the bar on to the roll's total. */
-  dice: 1100,
-  /** The bar filling further, when a card changes a roll already made. */
+  /** What a card adds going onto a roll already made. */
   fill: 600,
-  /** A roll's outcome appearing. */
+  /** A roll's outcome landing. */
   outcome: 400,
+  /** The encounter deck coming on screen as its step begins, or going once it is over. */
+  deck: 700,
+  /** A card pulled from it, turning over on its way beside the "now" box. */
+  pull: 800,
   /** A deck shaken as it's shuffled. */
   shuffle: 600,
   /** What was held (pips, gear, an item's uses) becoming spent, or coming back. */
@@ -136,9 +137,19 @@ export const MOTION_MS = {
  * The rest between one beat and the next, as designed, so a sequence reads as
  * separate things happening: the rogue arrives, then the room turns, then the
  * guard comes. None after a lunge: the blow lands as it reaches the rogue. None
- * before a roll's outcome: it comes as the bar settles it.
+ * before a roll's outcome: it comes as the total settles it.
  */
 export const REST_MS = 180;
+
+/**
+ * How long a card beside the "now" box is seen by itself, as designed, before
+ * the box says anything of it or what it does begins: one the game brings, and
+ * one the player reached for, who knows it already.
+ */
+export const CARD_FIRST_MS = { brought: 950, chosen: 280 } as const;
+
+/** How long the encounter deck takes to come out from behind the last card drawn, and to go back behind the next, as designed. */
+export const DECK_MS = { out: 280, back: 420 } as const;
 
 /**
  * How long after one card another follows it out of the same deck, or into it,
@@ -234,11 +245,11 @@ export type Motion =
   | { kind: "strike"; piece: string; target: string; held: boolean }
   /** A blow landing on a piece, with the amount it did. */
   | { kind: "hit"; piece: string; amount: number }
-  /** The dice of a roll landing in the "now" box, then filling its bar: what comes after waits for them. */
-  | { kind: "dice" }
-  /** The bar filling further, for a roll already made that a card just changed. */
-  | { kind: "fill" }
-  /** The outcome of a roll appearing, once its bar has settled it. */
+  /** The dice of a roll thrown, then each of its `bonuses` going onto the total (`game/rollPlay.ts`): what comes after waits for them. */
+  | { kind: "dice"; bonuses: number }
+  /** The last `added` of a roll's bonuses going onto it, for a roll already made that a card just changed. */
+  | { kind: "fill"; added: number }
+  /** The outcome of a roll landing, once the total has settled it. */
   | { kind: "outcome" }
   /** A deck shaken as it's shuffled. */
   | { kind: "shuffle"; pile: string }
@@ -246,6 +257,8 @@ export type Motion =
   | { kind: "tally"; what: string; spent: boolean }
   /** A room's locks changing, once what changed them has been seen. */
   | { kind: "locks"; locks: string }
+  /** The encounter deck coming on screen, or going. */
+  | { kind: "deck"; on: boolean }
   /** The light on the round's phases going from one to the next; `wraps` when a new round begins, off the end and in at the start. */
   | { kind: "phase"; from: RoundPhase; to: RoundPhase; wraps: boolean };
 
@@ -259,6 +272,8 @@ export interface Beat {
 
 /** How long a motion takes, as designed. */
 export function motionMs(motion: Motion): number {
+  if (motion.kind === "dice") return rollTimes(motion.bonuses).outcome;
+  if (motion.kind === "card" && motion.from === anchor.encounterDeck) return MOTION_MS.pull;
   return motion.kind === "card" && motion.lost ? MOTION_MS.lost : MOTION_MS[motion.kind];
 }
 
@@ -310,7 +325,7 @@ export function zoneAnchor(zone: Zone): string | null {
     case "resolving":
       return anchor.stage;
     case "encounterDeck":
-      return anchor.encounters;
+      return anchor.encounterDeck;
     case "enemies":
     case "attached":
       return anchor.room(zone.cell);
@@ -335,17 +350,20 @@ function pileOf(zone: Zone): string | null {
 }
 
 /**
- * Whether these events changed the total of a roll made before them: a card
- * among what the test has had since its dice landed was played in them.
+ * How many things these events added to a roll made before them: the cards
+ * among what the test has had since its dice landed that were played in them.
  */
-function changesRoll(events: readonly GameEvent[], after: GameState, test: SkillTest): boolean {
+function addedTo(events: readonly GameEvent[], after: GameState, test: SkillTest): number {
   const rolled = after.log.find((e) => e.type === "rolled" && e.test.id === test.id);
-  if (rolled?.type !== "rolled" || events.includes(rolled)) return false;
+  if (rolled?.type !== "rolled" || events.includes(rolled)) return 0;
   return test.boosts
     .slice(rolled.test.boosts.length)
-    .some(
-      (b) => b.card !== null && events.some((e) => e.type === "cardMoved" && e.card === b.card),
-    );
+    .filter(
+      (b) =>
+        b.amount !== 0 &&
+        b.card !== null &&
+        events.some((e) => e.type === "cardMoved" && e.card === b.card),
+    ).length;
 }
 
 /** The total length of a plan, as designed. */
@@ -360,11 +378,11 @@ export function planMs(plan: Plan | null): number {
  */
 export function leadMs(plan: Plan | null): number {
   const first = plan?.beats[0];
-  return first?.motions.every((m) => m.kind === "phase") ? first.ms : 0;
+  return first?.motions.every((m) => m.kind === "phase" || m.kind === "deck") ? first.ms : 0;
 }
 
-/** The parts of the "now" box that change together as a new thing comes into it; its buttons aren't among them. */
-const NOW_PARTS = [anchor.nowHead, anchor.nowRoll, anchor.nowMain, anchor.nowRest] as const;
+/** The "now" box and its card, which change together as a new thing comes into them. */
+const NOW_PARTS = [anchor.now, anchor.nowCard] as const;
 
 /** The beat in which what was held is spent. */
 const SPEND = "spend";
@@ -414,8 +432,9 @@ export function planBack(held: HeldCosts): Plan {
  * shows now: the light goes there where the log says the round did, so before
  * what the new phase does.
  *
- * The "now" box follows the same order: it says what a card or a room is once
- * that has turned up, and what came of it once all of it has been seen.
+ * The "now" box follows the same order: the card beside it is seen by itself
+ * before the box says anything (`view/Motion.tsx` holds it back), and what came
+ * of it is said once all of it has been seen.
  */
 export function plan(
   events: readonly GameEvent[],
@@ -464,15 +483,12 @@ export function plan(
   };
   /** The last beat so far: a number that changes with no motion of its own changes when it lands. */
   const last = () => beats.length - 1;
-  /** A card changed a roll already made: the bar fills further once the card has landed, then the outcome comes, then what is said of it. */
+  /** A card changed a roll already made: once it has landed, what it adds goes onto the total, then the outcome comes. */
   const reroll = (test: SkillTest) => {
-    if (!changesRoll(events, after, test)) return;
-    const fill = add({ kind: "fill" }, "fill");
-    hold(anchor.rollSum, fill, "start");
-    hold(anchor.rollBar, fill, "start");
-    const outcome = add({ kind: "outcome" }, "outcome");
-    hold(anchor.outcome, outcome, "start");
-    holds.push({ anchor: anchor.rollSaid, beat: outcome, at: "end", blank: true });
+    const added = addedTo(events, after, test);
+    if (added === 0) return;
+    hold(anchor.now, add({ kind: "fill", added }, "fill"), "start");
+    add({ kind: "outcome" }, "outcome");
   };
 
   /** The "now" box goes on showing what it did until something new has turned up. */
@@ -508,6 +524,17 @@ export function plan(
       ? events.findLast((e) => e.type === "phase" || e.type === "threatStep")
       : undefined;
 
+  /** How long before a beat the card that brings it about is seen by itself. */
+  const leads = new Map<number, number>();
+  /** The encounter deck comes on as the light reaches Encounters, and goes as it leaves. */
+  const deckMoves = (phase.was === "encounters") !== (phase.now === "encounters");
+  const moveDeck = () => {
+    if (deckMoves) add({ kind: "deck", on: phase.now === "encounters" }, "phase");
+  };
+  if (!turning) moveDeck();
+  /** A card pulled from the encounter deck: once it is out from behind the last. */
+  const pulled = phase.was === "encounters" ? { after: DECK_MS.out } : {};
+
   /** An Alarm threshold was just reached: what comes into play next is its doing. */
   let threshold = false;
   /** The card just played from the hand, until it is put away. */
@@ -517,6 +544,7 @@ export function plan(
       const wraps = phase.now === "refresh";
       const beat = add({ kind: "phase", from: phase.was, to: phase.now, wraps }, "phase");
       hold(anchor.phases, beat, "start");
+      moveDeck();
     }
     switch (e.type) {
       case "played":
@@ -532,7 +560,21 @@ export function plan(
         const deck = from?.kind === "deck" || from?.kind === "encounterDeck";
         if (to.kind === "enemies") {
           const piece = anchor.enemy(e.card);
-          const beat = add({ kind: "enter", piece }, "enter");
+          const drawn = from?.kind === "encounterDeck" || cards.has(e.card);
+          if (drawn && !cards.has(e.card)) {
+            const motion: Extract<Motion, { kind: "card" }> = {
+              kind: "card",
+              card: e.card,
+              from: anchor.encounterDeck,
+              to: anchor.nowCard,
+              back: { from: true, to: false },
+              ...pulled,
+            };
+            cards.set(e.card, { motion, beat: add(motion, `drawn:${e.card}`) });
+          }
+          const beat = add({ kind: "enter", piece }, drawn ? `enter:${e.card}` : "enter");
+          // Its card is read before it is met.
+          if (drawn) leads.set(beat, CARD_FIRST_MS.brought);
           hold(piece, beat, "start");
           hold(anchor.enemies, beat, "start");
           // On its own, or it is told by the card or the room that reached the threshold.
@@ -578,14 +620,12 @@ export function plan(
           ...(from.kind === "deck" &&
             !["hand", "inPlay", "resolving"].includes(to.kind) && { lost: true }),
           ...(shown && { played: true }),
+          ...(from.kind === "encounterDeck" && pulled),
         };
         // Each encounter is its own, resolved before the next is drawn.
         const each = from.kind === "encounterDeck" ? `:${e.card}` : "";
         const beat = add(motion, `card:${from.kind}>${to.kind}${each}`);
         cards.set(e.card, { motion, beat });
-        if (from.kind === "encounterDeck") {
-          holds.push({ anchor: anchor.nowText, beat, at: "end", blank: true });
-        }
         hold(pileOf(from), beat, "start", motion.after);
         if (!stays) hold(pileOf(to), beat, "end", shown ? HELD_UP_MS + PUT_DOWN_MS : 0);
         break;
@@ -617,7 +657,8 @@ export function plan(
           target: anchor.rogue(e.rogue),
           held: false,
         };
-        add(strike, `strike:${e.enemy}`);
+        // Whose blow it is, is seen first.
+        leads.set(add(strike, `strike:${e.enemy}`), CARD_FIRST_MS.brought);
         break;
       case "damage":
       case "damagePrevented": {
@@ -646,12 +687,8 @@ export function plan(
         break;
       }
       case "rolled":
-        add({ kind: "dice" }, `dice:${e.test.id}`);
-        {
-          const outcome = add({ kind: "outcome" }, "outcome");
-          hold(anchor.outcome, outcome, "start");
-          holds.push({ anchor: anchor.rollSaid, beat: outcome, at: "start", blank: true });
-        }
+        add({ kind: "dice", bonuses: testStatus(after, e.test).terms.length }, `dice:${e.test.id}`);
+        add({ kind: "outcome" }, "outcome");
         break;
       case "testResolved":
         reroll(e.test);
@@ -689,19 +726,23 @@ export function plan(
   if (strike && trigger?.kind === "wouldTakeDamage" && trigger.source === "enemy") {
     strike.held = true;
   }
-  if (beats.some((beat) => beat.motions.some((m) => m.kind !== "phase"))) {
+  if (beats.some((beat) => beat.motions.some((m) => m.kind !== "phase" && m.kind !== "deck"))) {
     holds.push({ anchor: anchor.nowDid, beat: last(), at: "end", blank: true });
   }
   // Each beat starts as the one before lands, after a rest where there is one.
   beats.forEach((beat, i) => {
     const prev = beats[i - 1];
-    if (!prev) return;
+    const lead = leads.get(i) ?? 0;
+    if (!prev) {
+      beat.at = lead;
+      return;
+    }
     const lunge = prev.motions.every((m) => m.kind === "strike");
     const outcome = beat.motions.every((m) => m.kind === "outcome");
     // Rolling is what spends what was held: the dice land as it goes.
     const together =
       spent !== null && prev === beats[0] && beat.motions.every((m) => m.kind === "dice");
-    beat.at = together ? prev.at : prev.at + prev.ms + (lunge || outcome ? 0 : REST_MS);
+    beat.at = together ? prev.at : prev.at + prev.ms + (lunge || outcome ? 0 : REST_MS) + lead;
   });
   if (settled.length === 0) return { beats, holds };
   return {

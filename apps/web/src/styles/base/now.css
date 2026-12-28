@@ -1,10 +1,8 @@
-/* The column at the right, under the strip, and the "now" box at its bottom: what it says, its stage, a test's bars and dice, boosts and buttons. */
-
 /*
- * The column has the "now" box alone, at its bottom, just above the band. It
- * sits over the map's right edge and nothing of the HUD, between the strip
- * and the band.
+ * The column at the right, under the strip, and at its bottom the "now" box
+ * with the card beside it.
  */
+
 .r-side {
   z-index: 18;
   right: var(--r-edge);
@@ -16,36 +14,48 @@
   justify-content: flex-end;
   pointer-events: none;
 }
-.r-side > * {
-  pointer-events: auto;
+/* The dice are thrown over everything on screen but a dialog. */
+.r-side:has(.r-now[data-rolling="true"]) {
+  z-index: 58;
+}
+
+/* The box's place, there whether the box is or not. */
+.r-now-place {
+  position: relative;
+  flex: 0 1 var(--r-now-h);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
 }
 
 /*
- * The "now" box: what is happening now, and why. It has one place and one size
- * whatever it shows, and is never empty, so nothing in it moves as it changes:
- * what this is across its top, on one line; a roll under that, when there is
- * one; then the stage at the left, with everything else beside it; the actions at its bottom right. It is the
- * loudest thing on screen: a light edge, like the step that is lit in the
- * strip.
+ * The "now" box: one size whatever it shows. Whose moment it is across its
+ * top, what is asked, rolled or come of it in the middle, and the actions at
+ * its bottom right.
  */
 .r-now {
-  flex: none;
-  height: var(--r-now-h);
-  max-height: 100%;
+  position: relative;
   box-sizing: border-box;
-  overflow: hidden;
-  padding: 12px;
+  height: 100%;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  border-color: var(--r-fg);
-  box-shadow:
-    0 0 0 1px var(--r-fg),
-    var(--r-panel-shadow);
-  font-size: 13px;
+  gap: 8px;
+  font-size: 13.5px;
+  line-height: 1.35;
+  /* The card beside it lets the pointer through: a room under it may be what the player is asked to click. */
+  pointer-events: auto;
+}
+/* Pointing at something isn't a change in the game, so its box comes by itself. */
+.r-now[data-showing="weighed"] {
   transition:
-    border-color calc(120 * var(--r-ms)) ease,
-    box-shadow calc(120 * var(--r-ms)) ease;
+    opacity calc(140 * var(--r-ms)),
+    translate calc(140 * var(--r-ms));
+  @starting-style {
+    opacity: 0;
+    translate: 0 8px;
+  }
 }
 .r-now[data-aim] {
   outline: 3px dashed var(--r-aim);
@@ -54,595 +64,137 @@
 .r-now[data-aim="over"] {
   outline: 3px solid var(--r-lit);
 }
-/* What this is: a line in small capitals, and the one thing to read under it, each with the box's whole width. */
-.r-now-head {
-  position: relative;
-  flex: none;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-/*
- * Under it, the stage and, beside it, everything else. As in the game menu,
- * only that part scrolls, and never sideways. It is never less than the stage
- * is tall, however many buttons the foot has.
- */
-.r-now-main {
-  flex: 1 1 0;
-  min-height: calc(var(--r-stage-w) * 1.4);
-  display: flex;
-  gap: 16px;
-}
-.r-now-stage {
-  flex: none;
-  width: var(--r-stage-w);
-  height: calc(var(--r-stage-w) * 1.4);
-}
-/* A card on stage: at a hand card's size, so its name breaks as it does there, and shown large beside the box while it's hovered or focused. */
-.r-now-card {
-  --card-w: var(--r-stage-w);
-  position: relative;
-  display: block;
-  border-radius: var(--r-card-radius);
-}
-/* Held: on stage because it was played for this, and back in the hand if the player backs out. */
-.r-now-card > .r-held {
-  position: absolute;
-  left: 50%;
-  bottom: 8px;
-  translate: -50% 0;
-}
-.r-now-card:focus-visible {
-  outline: 3px solid var(--r-focus);
-  outline-offset: -3px;
-}
-/*
- * What stands on stage when it isn't a card (a rogue, a location, a basic
- * test's dice, incoming damage): a card-sized tile, so the stage never changes
- * size.
- */
-.r-stage-tile {
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 6px;
-  text-align: center;
-  border: var(--r-panel-border);
-  border-radius: var(--r-card-radius);
-  background: var(--r-bg);
-}
-.r-stage-name {
-  font-family: var(--r-font-heading);
-  font-size: 11.5px;
-  font-weight: 700;
-  line-height: 14px;
-}
-.r-stage-sub {
-  font-size: 10.5px;
-  color: var(--r-muted);
-}
-.r-stage-tile[data-danger="true"] {
-  color: var(--r-danger);
-}
-.r-stage-glyph .r-glyph {
-  width: 36px;
-  height: 36px;
-}
-.r-stage-big {
-  font-family: var(--r-font-heading);
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1;
+.r-now p {
+  margin: 0;
 }
 
-/* The line in small capitals keeps its height with nothing to say, so the title and the stage stay where they are. */
-.r-now-kicker {
-  min-height: 14px;
+/* The card, in its full layout, at the box's left and level with its foot. */
+.r-now-card {
+  position: absolute;
+  right: calc(100% + 14px);
+  bottom: 0;
+  width: var(--r-card-full-w);
+  height: var(--r-card-full-h);
+}
+
+.r-now-who {
+  flex: none;
+  min-width: 0;
+  min-height: 26px;
+  margin: -4px -6px 0;
+  padding: 4px 10px 4px 4px;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 6px;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 14px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--r-muted);
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
 }
-/* The separator trails its part, so a line that wraps never starts with one. */
-.r-now-kicker > :not(:last-child)::after {
-  content: "·";
-  margin-left: 6px;
+.r-now-who > .r-rogue-token {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  font-size: 14px;
 }
+.r-now-who > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+}
+
 .r-now-title {
+  margin: auto 0;
   font-family: var(--r-font-heading);
-  font-size: 17px;
+  font-size: 21px;
   font-weight: 700;
   line-height: 1.2;
 }
-/*
- * A roll's outcome, a pill in its colour at the box's top right, level with the
- * line in small capitals. A test keeps its room from the start, so that line
- * wraps the same before the roll as after it and nothing moves when it comes.
- */
-.r-now-outcome {
-  position: absolute;
-  box-sizing: border-box;
-  top: -3px;
-  right: 0;
-  /* Both words in one size, so nothing shifts as a card turns one into the other. */
-  min-width: 70px;
-  padding: 0 10px;
-  text-align: center;
-  border-radius: 999px;
-  font-family: var(--r-font-heading);
-  font-size: 13px;
+/* What came of it, in figures: alone in the middle of the box, or under a roll or a title. */
+.r-now-says {
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 22px;
   font-weight: 700;
-  line-height: 20px;
-  color: var(--r-on-outcome);
-  background: var(--r-failure);
+  line-height: 1.25;
 }
-.r-now-outcome[data-success="true"] {
-  background: var(--r-success);
+.r-now-title:has(+ .r-now-says) {
+  margin-bottom: 0;
 }
-.r-now-head[data-test="true"] > .r-now-kicker {
-  margin-right: 84px;
+.r-now-title + .r-now-says {
+  margin-top: 0;
+  font-size: 15px;
+  font-weight: 400;
 }
-.r-now-summary {
-  font-size: 12px;
-  line-height: 1.35;
+.r-rolling ~ .r-now-says {
+  margin: 0;
+  gap: 2px;
+  font-size: 16px;
 }
-.r-now-scroll,
-.r-now-foot {
-  min-height: 0;
+
+/* Several rolls something could lead to, and what a partner could still add to theirs. */
+.r-now-rolls,
+.r-now-helps {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.r-now-rolls {
+  margin-bottom: auto;
+  gap: 9px;
+}
+.r-now-helps {
+  padding-top: 8px;
+}
+:is(.r-now-rolls, .r-now-helps) > div {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: baseline;
+  gap: 10px;
+}
+:is(.r-now-rolls, .r-now-helps) b {
+  font-family: var(--r-font-heading);
+  white-space: nowrap;
+}
+.r-now-rolls em {
+  min-width: 36px;
+  text-align: right;
+  font-style: normal;
+}
+
+/*
+ * The foot takes what the rest leaves it, at least one row of buttons. A
+ * choice with more answers than fit scrolls here, anchored at the bottom, so
+ * the default answer at the bottom right is always in view. The padding is
+ * room for a focus ring, 4px outside its control, taken back by the margin.
+ */
+.r-now > .r-now-foot {
+  flex: 0 1 auto;
+  min-height: 36px;
+  margin: auto -4px -4px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column-reverse;
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--r-link) transparent;
-  /*
-   * The scroll areas clip what spills over their edge, and a focus or cursor
-   * ring sits 4px outside its control: pad them by that much, and take it back
-   * with a negative margin, so rings show whole and nothing moves.
-   */
-  padding: 4px;
-  margin: -4px;
 }
-.r-now-scroll {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.r-now:not(:has(> .r-rolling)) > :is(.r-now-title, .r-now-says) ~ .r-now-foot {
+  margin-top: 0;
 }
-/*
- * The foot takes what the rest leaves it, at least one row of buttons. A
- * choice with more answers than fit scrolls here, anchored at the bottom, so
- * the default answer at the bottom right is always in view.
- */
-.r-now-foot {
-  flex: 0 1 auto;
-  min-height: var(--r-button-h);
-  display: flex;
-  flex-direction: column-reverse;
-}
-.r-now-text,
-.r-now-why,
-.r-now-hint,
-.r-now-effects {
-  font-size: 12px;
-  line-height: 1.35;
-}
-.r-now-text,
-.r-now-hint {
-  color: var(--r-muted);
-}
-.r-now-effects {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  animation: r-row-in calc(300 * var(--r-ms)) ease-out backwards;
-}
-
-/* A roll, across the box under what this is: its bar, what it comes to in words, and its sum. */
-.r-now-roll,
-.r-proposed {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-/* The sum has room for its dice from the start, so nothing under it moves as they land. */
-:is(.r-now-roll, .r-proposed) > .r-now-summary {
-  min-height: 24px;
-}
-/*
- * A roll's bar: a scale of its total, filled from the left. What the rogue
- * brings, then what the dice gave, each stretch as long as what it adds, with
- * its number on it; and the mark at what it needs, across the bar, with its
- * number above.
- */
-.r-roll {
-  --track: 18px;
-  --over: 15px;
-  position: relative;
-  flex: none;
-  padding: var(--over) 0 3px;
-}
-.r-roll-track {
-  position: relative;
-  display: block;
-  height: var(--track);
-  overflow: hidden;
-  border-radius: 4px;
-}
-.r-roll-ghost {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  box-sizing: border-box;
-}
-.r-roll-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  display: flex;
-}
-.r-roll-part {
-  position: relative;
-  flex: none;
-}
-.r-roll-label {
-  position: absolute;
-  top: 50%;
-  translate: -50% -50%;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-}
-.r-roll-mark {
-  position: absolute;
-  top: 0;
-  height: calc(var(--over) + var(--track) + 3px);
-  width: 20px;
-  margin-left: -10px;
-  text-align: center;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 12px;
-}
-.r-roll-mark::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 12px;
-  bottom: 0;
-  width: 3px;
-  translate: -50% 0;
-}
-.r-roll-words {
-  font-size: 12px;
-  line-height: 1.35;
-}
-/* With a partner's side of the table over it, the words and the sum share a line. */
-.r-now-table ~ .r-now-roll {
-  flex-flow: row wrap;
-  justify-content: space-between;
-}
-.r-now-table ~ .r-now-roll > .r-roll {
-  width: 100%;
-}
-/* What is being weighed: each roll with its bar, where a roll's own would be. */
-.r-now-proposal {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-/* Several, one under the other, each with its words and its sum on one line, so more of them show at once. */
-.r-now-scroll .r-proposed {
-  flex-flow: row wrap;
-  justify-content: space-between;
-}
-.r-now-scroll .r-proposed > .r-now-summary {
-  min-height: 0;
-}
-.r-now-scroll :is(.r-proposed-head, .r-roll) {
-  width: 100%;
-}
-.r-proposed-head {
-  font-family: var(--r-font-heading);
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.r-dice {
-  display: inline-flex;
-  gap: 4px;
-}
-.r-die {
-  width: 22px;
-  height: 22px;
-  box-sizing: border-box;
-  padding: 3px;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr);
-  place-items: center;
-  border-radius: 5px;
-  background: var(--r-die-bg);
-  box-shadow: inset 0 0 0 1px var(--r-muted);
-}
-.r-die-pip {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-}
-/* A test's dice, small, in its sum, when something else is on stage. */
-.r-now-summary > .r-dice {
-  margin-right: 6px;
-  vertical-align: middle;
-}
-/* On stage, for a basic action's test: larger, and blank until rolled. */
-.r-stage-tile .r-dice {
-  gap: 6px;
-}
-.r-die[data-size="large"] {
-  width: 32px;
-  height: 32px;
-  padding: 5px;
-  border-radius: 7px;
-}
-.r-die[data-size="large"] .r-die-pip {
-  width: 6px;
-  height: 6px;
-}
-.r-die[data-blank="true"] {
-  background: none;
-  box-shadow: inset 0 0 0 2px var(--r-muted);
-}
-.r-die-pip[data-on="true"] {
-  background: var(--r-die-pip);
-}
-
-/* Boosts added to the test, one small row each. */
-.r-boosts {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.r-boost {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  animation: r-row-in calc(300 * var(--r-ms)) ease-out;
-}
-.r-boost .r-face[data-size="thumb"],
-.r-boost .r-rogue-token[data-size="thumb"] {
-  width: 24px;
-  height: 24px;
-}
-.r-boost-name {
-  flex: 1;
-}
-.r-boost-value {
-  font-family: var(--r-font-heading);
-  white-space: nowrap;
-}
-
-/*
- * A partner's side of the table, across the box under what this is, while the
- * game is on a rogue this player doesn't hold: their token with gear and
- * actions, discard, cards in play, a divider, their hand as backs, their deck,
- * in the band's order. Small: its cards show their art, and are read in full
- * on their details cards. A card the partner is on rises. Two partners asked at
- * once share the row, each without piles.
- */
-.r-now-table {
-  flex: none;
-  display: flex;
-  gap: 8px;
-}
-.r-seat {
-  flex: 1 1 0;
-  min-width: 0;
-  height: 66px;
-  box-sizing: border-box;
-  padding: 14px 8px 6px;
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  overflow: hidden;
-}
-.r-seat-who {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  font-size: 11px;
-  line-height: 1;
-}
-/* Beside a number this small, what is held of it is only as tall as the number. */
-.r-seat-gear {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-.r-seat-gear > .r-held {
-  padding: 0 2px;
-  border-radius: 3px;
-  font-size: 9px;
-  line-height: 9px;
-}
-.r-seat-who > .r-rogue-token {
-  width: 20px;
-  height: 20px;
-  font-size: 10px;
-}
-.r-seat-card .r-face-art > .r-rogue-token {
-  top: 50%;
-  width: 70%;
-  font-size: 10px;
-}
-.r-seat-pile {
-  aspect-ratio: 5 / 7;
-}
-.r-seat-pips {
-  display: flex;
-  gap: 2px;
-}
-.r-seat-pips > .r-frame-pip {
-  width: 5px;
-  height: 5px;
-}
-.r-seat-cards,
-.r-seat-hand {
-  display: flex;
-  min-width: 0;
-  align-items: flex-end;
-}
-.r-seat-cards {
-  gap: 4px;
-}
-.r-seat-pile,
-.r-seat-card,
-.r-seat-back {
-  --card-w: 32px;
-  position: relative;
-  flex: none;
-  width: var(--card-w);
-  transition: translate calc(120 * var(--r-ms)) ease;
-}
-.r-seat-card[data-held="true"] {
-  border-radius: 4px;
-  outline: 1px dashed var(--r-fg);
-  outline-offset: -1px;
-}
-.r-seat[data-compact="true"] :is(.r-seat-card, .r-seat-back) {
-  --card-w: 26px;
-}
-.r-seat-back + .r-seat-back {
-  margin-left: calc(var(--card-w) * -0.55);
-}
-.r-seat-pile > img,
-.r-seat-back > img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 5 / 7;
-}
-/* A partner's card is its picture alone, in a card's shape. */
-:is(.r-seat-card, .r-seat-pile) > .r-face {
-  width: 100%;
-  aspect-ratio: 5 / 7;
-}
-/*
- * A card its player is on rises. What takes the pointer stays where the card
- * rests, so one rising never catches a pointer that was beside it.
- */
-:is(.r-seat-card, .r-seat-pile, .r-seat-hand) > * {
-  pointer-events: none;
-}
-:is(.r-seat-card, .r-seat-pile) > * {
-  transition: translate calc(120 * var(--r-ms)) ease;
-}
-:is(.r-seat-card, .r-seat-pile)[data-lifted="true"] > *,
-.r-seat-back[data-lifted="true"] {
-  translate: 0 -10px;
-}
-.r-seat-count {
-  position: absolute;
-  right: -4px;
-  bottom: -4px;
-  padding: 0 4px;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 14px;
-}
-.r-seat-divider {
-  flex: none;
-  width: 2px;
-  align-self: stretch;
-}
-/* What a partner is reading: an enemy's numbers. */
-.r-reading-name {
-  margin-bottom: 4px;
-  font-weight: 600;
-}
-.r-reading-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 5px 0;
-}
-.r-reading-side {
-  white-space: nowrap;
-}
-
-/*
- * What the last command came to, under what is asked now: a strip across the
- * box, set apart by a line, with nothing to press. Under a roll or a partner's
- * side of the table it is beside the stage instead, and scrolls with the rest.
- */
-.r-now-rest {
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--r-link) transparent;
-  box-sizing: border-box;
-  padding-top: 8px;
-  border-top: 1px solid var(--r-link);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.r-now-scroll > .r-now-rest {
-  flex: none;
-}
-.r-now-rest-head {
-  position: relative;
-  flex: none;
-  min-height: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.r-now-rest .r-now-outcome {
-  position: static;
-  flex: none;
-  font-size: 11px;
-  line-height: 18px;
-}
-.r-now-rest-title {
-  font-family: var(--r-font-heading);
-  font-size: 13px;
-  font-weight: 700;
+.r-now-foot .r-button {
+  height: auto;
+  min-height: 36px;
+  padding: 4px 9px;
 }
 /* Who everyone waits for, where the button would be. */
 .r-now-waiting {
-  flex: none;
-  min-height: var(--r-button-h);
+  min-height: 36px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
-  color: var(--r-muted);
-}
-/* What is left of the turn, level with its buttons. */
-.r-now-foot:has(> .r-now-left) {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-}
-.r-now-left {
-  font-family: var(--r-font-heading);
-  font-weight: 700;
 }

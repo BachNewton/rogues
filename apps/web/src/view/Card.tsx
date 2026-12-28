@@ -8,8 +8,7 @@
  * top right, its art, its name under that, then a line with what it is at the
  * left and what it asks for or has left at the right.
  *
- * Neither size ever changes: a crowded row overlaps its cards. A card's art
- * alone, small, is a picture and not a card (`CardThumb`).
+ * Neither size ever changes: a crowded row overlaps its cards.
  */
 import {
   type CardDef,
@@ -300,42 +299,6 @@ function Uses({ left, held, of }: { left: number; held: number; of: number }) {
   return Array.from({ length: Math.max(left + held, of) }, (_, i) => i).map((i) => (
     <span key={i} className="r-face-use" data-on={markAt(i, left, held)} />
   ));
-}
-
-/** A card's art alone, small: a boost in the "now" box, a partner's card. One in play keeps its bar of uses. */
-export function CardThumb({ defId, item }: { defId: string; item?: ItemMarks }) {
-  const def = getCardDef(defId);
-  const of = def.category === "player" ? def.uses : null;
-  const left = item?.usesLeft ?? null;
-  return (
-    <span className="r-face" data-size="thumb" data-class={toneOf(def)} aria-hidden="true">
-      <Art def={def} />
-      {of !== null && left !== null && (
-        <span
-          className="r-face-uses"
-          data-motion={item?.uid === undefined ? undefined : anchor.uses(item.uid)}
-        >
-          <Uses left={left} held={item?.held?.uses ?? 0} of={of} />
-        </span>
-      )}
-    </span>
-  );
-}
-
-/** A rogue's own ability, small: their token. */
-export function AbilityThumb({ who }: { who: RogueBadge }) {
-  return (
-    <span
-      className="r-face"
-      data-size="thumb"
-      data-class={who.classes[0] ?? "neutral"}
-      aria-hidden="true"
-    >
-      <span className="r-face-art">
-        <RogueToken who={who} size="thumb" />
-      </span>
-    </span>
-  );
 }
 
 /** A card, by its definition id (`state.cards[uid].defId`). */

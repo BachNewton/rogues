@@ -12,7 +12,6 @@
  */
 import type { Keyword, Uid } from "@rogues/engine";
 import { anchor } from "../game/motions.ts";
-import { Again, type AgainData } from "./Again.tsx";
 import { CardFace, type ItemMarks, type Refusal, RefusalNote } from "./Card.tsx";
 
 /** The full card's size (`--r-card-full-w`, `--r-card-full-h`). */
@@ -125,7 +124,6 @@ export interface GrownData {
   note: string | null;
   keywords: Keyword[];
   selected: boolean;
-  again: AgainData | null;
   refusal: Refusal | null;
 }
 
@@ -154,7 +152,6 @@ export function GrownCard({ card, at }: { card: GrownData; at: { left: number; t
         </span>
       )}
       <RefusalNote refusal={card.refusal} />
-      <Again again={card.again} />
     </div>
   );
 }

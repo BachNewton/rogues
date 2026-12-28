@@ -150,17 +150,18 @@ describe("a test's result", () => {
     expect(shown(game)[0]?.state.result).toBeNull();
   });
 
-  it("rests beside a choice the same thing asks (Chokehold), and answering doesn't repeat it", () => {
+  it("passes by itself before a choice the same thing asks (Chokehold), and answering doesn't repeat it", () => {
     const game = recorded();
     chokes(game);
     expect(told(game)).toEqual([["testStarted", "rolled", "testResolved", "enemyDamaged"]]);
-    expect(played(game)).toEqual([]);
+    expect(paced(played(game))).toEqual([["result", null]]);
+    expect(rest(game)).toBeNull();
     game.choose("spider", pending(game).options[0]?.id ?? "");
     expect(pending(game).kind).toBe("action");
     expect(shown(game)).toEqual([]);
   });
 
-  it("rests beside the damage window an attack back opens", () => {
+  it("passes by itself before the damage window an attack back opens", () => {
     const game = recorded();
     game.debug({ op: "giveCard", rogue: "spider", defId: "dodge" });
     game.debug({ op: "setGear", rogue: "spider", value: 5 });
@@ -169,7 +170,7 @@ describe("a test's result", () => {
     rollDice(game, 1, 2);
     expect(pending(game).trigger?.kind).toBe("wouldTakeDamage");
     expect(told(game)).toEqual([["testStarted", "rolled", "testResolved", "enemyAttacked"]]);
-    expect(played(game)).toEqual([]);
+    expect(paced(played(game))).toEqual([["result", null]]);
     game.choose("spider", "pass:spider");
     expect(shown(game)).toEqual([]);
   });
@@ -208,7 +209,7 @@ describe("a test's result", () => {
     }
   });
 
-  it("rests, for everyone, as the next rogue's turn begins after Sprained Ankle's test", () => {
+  it("passes by itself, for everyone, before the next rogue's turn, after Sprained Ankle's test", () => {
     const game = recorded();
     game.debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" });
     game.choose("spider", "endTurn");
@@ -216,8 +217,10 @@ describe("a test's result", () => {
     rollDice(game, 6, 5);
     expect(pending(game).players).toEqual(["lydia"]);
     expect(told(game)).toEqual([["testStarted", "rolled", "testResolved", "cardMoved"]]);
-    expect(played(game)).toEqual([]);
-    expect(rest(game)).toMatchObject({ leader: "spider", state: { activeRogue: "spider" } });
+    expect(played(game)).toMatchObject([
+      { hold: false, leader: "spider", state: { activeRogue: "spider" } },
+    ]);
+    expect(rest(game)).toBeNull();
   });
 });
 
@@ -270,8 +273,8 @@ describe("a round's end in which nothing happens", () => {
       ms: hold ? null : ms,
     }));
     expect(steps).toEqual([
-      { kind: "noMove", ms: 2000 },
-      { kind: "noAttack", ms: 2000 },
+      { kind: "noMove", ms: 1000 },
+      { kind: "noAttack", ms: 1000 },
       { kind: "alarm", ms: 1800 },
       { kind: "encounter", ms: null },
       { kind: "encounter", ms: null },
@@ -489,7 +492,7 @@ describe("who the game waits for", () => {
     ]);
   });
 
-  it("asks which item to discard with the failed roll beside it, and asks for no press after the answer", () => {
+  it("asks which item to discard once the failed roll has been seen, and asks for no press after the answer", () => {
     const game = round(["encumbered", "heightened-security"], (g) => {
       g.debug({ op: "setGear", rogue: "spider", value: 9 });
       g.debug({ op: "giveCard", rogue: "spider", defId: "shiv" });
@@ -498,8 +501,7 @@ describe("who the game waits for", () => {
     game.debug({ op: "forceDice", values: [1, 2] });
     game.choose("spider", "roll");
     expect(pending(game)).toMatchObject({ kind: "choice", players: ["spider"] });
-    expect(played(game)).toEqual([]);
-    expect(rest(game)).toMatchObject({ leader: "spider" });
+    expect(paced(played(game))).toEqual([["result", null]]);
     const [item] = pending(game).options;
     game.choose("spider", item?.id ?? "");
     // What was discarded passes by itself, for the others to see.

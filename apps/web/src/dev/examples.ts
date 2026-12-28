@@ -640,13 +640,14 @@ const BOOTS_MOVED: Step[] = [
 /** Whisper has played Hidden Cache, on the action only an event can spend: their other four are untouched. */
 const EVENT_PLAYED: Step[] = [play("whisper", "hidden-cache")];
 
-/** Whisper's Blood Lance is on a guard and waits to be rolled: nothing has come of it yet. */
-const LANCE_WAITING: Step[] = [
+/** Whisper can play Blood Lance, with Varick in the room. */
+const LANCE_IN_HAND: Step[] = [
   debug({ op: "setGear", rogue: "whisper", value: 5 }),
   debug({ op: "spawnEnemy", defId: "varick", cell: "B1" }),
-  play("whisper", "blood-lance"),
-  onlyAnswer,
 ];
+
+/** Whisper's Blood Lance is on a guard and waits to be rolled: nothing has come of it yet. */
+const LANCE_WAITING: Step[] = [...LANCE_IN_HAND, play("whisper", "blood-lance"), onlyAnswer];
 
 /** Grav, hidden in Cell Block A with Spider, and a guard next door that sees Spider. */
 const WARDED: Step[] = [
@@ -1364,71 +1365,8 @@ const PROPOSALS: Example[] = [
     pointing: onCard("spider", "sleight-of-hand"),
   },
   {
-    name: "propose-partner",
-    about: "A partner holds Pick lock over a room: the same roll, on this player's screen",
-    setup: quiet(),
-    steps: [],
-    online: WATCHING,
-    attention: spiderOn({
-      target: { kind: "location", cell: "B1" },
-      how: "drag",
-      option: "pickLock:B1",
-    }),
-  },
-  {
-    name: "propose-partner-hidden",
-    about: "A partner points at Chokehold in their hand: its roll, without saying which card",
-    setup: quiet(),
-    steps: CHOKEHOLD_WAITING.slice(0, -2),
-    online: WATCHING,
-    attention: (state) => {
-      const card = state.rogues[0]?.hand.find((u) => state.cards[u]?.defId === "chokehold") ?? 0;
-      return spiderOn({ target: { kind: "card", card }, how: "point", option: `play:${card}` });
-    },
-  },
-  {
-    name: "propose-partner-boost",
-    about: "A partner points at Skillful in their hand while the roll waits: what it adds, unnamed",
-    setup: quiet(),
-    steps: BOOSTS_LIT,
-    online: WATCHING,
-    attention: (state) => {
-      const card = state.rogues[0]?.hand.find((u) => state.cards[u]?.defId === "skillful") ?? 0;
-      return {
-        spider: {
-          player: "a",
-          on: { target: { kind: "card", card }, how: "point", option: `play:${card}` },
-        },
-      };
-    },
-  },
-  {
-    name: "partner-card",
-    about: "A partner points at the second card in their hand: its back lifts, and says no more",
-    setup: quiet(),
-    steps: [],
-    online: WATCHING,
-    attention: ({ rogues }) =>
-      spiderOn({ target: { kind: "card", card: rogues[0]?.hand[1] ?? -1 }, how: "point" }),
-  },
-  {
-    name: "partner-enemy",
-    about: "A partner points at the unhurt one of two guards, one wounded: its health",
-    setup: quiet(),
-    steps: [
-      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
-      debug({ op: "forceDice", values: [6, 6] }),
-      attack("spider"),
-      roll,
-      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
-      choose("spider", "draw"),
-    ],
-    online: WATCHING,
-    attention: (state) => spiderOn({ target: onEnemy(1)(state).hover, how: "point" }),
-  },
-  {
     name: "card-longest-name",
-    about: "Crack Under Pressure on stage, at a hand card's size, its test waiting",
+    about: "Crack Under Pressure beside the box, its test waiting",
     setup: quiet({ encounters: ["crack-under-pressure", "heightened-security"] }),
     steps: endRound(["spider", "lydia"]),
   },
@@ -1441,7 +1379,7 @@ const PROPOSALS: Example[] = [
   },
   {
     name: "double-ones",
-    about: "Double 1s with enough added to reach the mark: the bar is past it, and it fails",
+    about: "Double 1s with enough added to reach what it needs: it fails all the same",
     setup: quiet(),
     steps: [
       ...give("spider", "good-luck-charm", "skillful", "brute-force"),
@@ -1458,8 +1396,16 @@ const PROPOSALS: Example[] = [
 
 const NOW: Example[] = [
   {
+    name: "propose-spell",
+    about:
+      "Pointing at Blood Lance in hand: its roll, with the card itself only where the hand shows it",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: LANCE_IN_HAND,
+    pointing: onCard("whisper", "blood-lance"),
+  },
+  {
     name: "spell-waiting",
-    about: "Blood Lance waits to be rolled: what will happen either way, and what a failure costs",
+    about: "Blood Lance waits to be rolled, with the card beside the box",
     setup: quiet({ rogues: ["whisper", "spider"] }),
     steps: LANCE_WAITING,
   },
@@ -1675,6 +1621,18 @@ const NOW: Example[] = [
     step: "enemyAttacked",
   },
   {
+    name: "step-attack-leaving",
+    about: "A step that passes on a timer: Spider walks out on the guard, which attacks first",
+    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    steps: [
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      debug({ op: "setLocks", cell: "B1", locks: 0 }),
+      debug({ op: "setLocks", cell: "B2", locks: 0 }),
+      choose("spider", "move:B2"),
+    ],
+    step: "enemyAttacked",
+  },
+  {
     name: "step-alarm",
     about: "A step that passes on a timer: the Alarm rises",
     setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
@@ -1723,13 +1681,14 @@ const NOW: Example[] = [
   },
   {
     name: "rest-reveal-guard",
-    about: "Patrol Route revealed: the guard it brought in, resting while Spider goes on",
+    about: "Patrol Route revealed: the guard it brought in is on the map, so the box says nothing",
     setup: quiet(),
     steps: intoRoom("D2", "C2"),
   },
   {
     name: "rest-reveal-guards",
-    about: "Barracks revealed: the two guards that appeared, resting while Spider goes on",
+    about:
+      "Barracks revealed: the two guards that appeared are on the map, so the box says nothing",
     setup: quiet(),
     steps: intoRoom("D4", "E4"),
   },
@@ -1754,8 +1713,16 @@ const NOW: Example[] = [
     steps: [...BARLO_JOINS, use("spider", "barlo"), choose("spider", "choice:A1")],
   },
   {
-    name: "rest-before-choice",
-    about: "Chokehold defeated the guard: its result rests under whether Spider spares it",
+    name: "result-before-choice",
+    about:
+      "Chokehold defeated the guard: its result passes on a timer, before the choice to spare it",
+    setup: quiet(),
+    steps: [...CHOKEHOLD_WAITING, debug({ op: "forceDice", values: [6, 6] }), roll],
+    step: "result",
+  },
+  {
+    name: "choice-spare",
+    about: "The choice that follows: whether to spare the guard",
     setup: quiet(),
     steps: [...CHOKEHOLD_WAITING, debug({ op: "forceDice", values: [6, 6] }), roll],
   },
@@ -1779,8 +1746,9 @@ const NOW: Example[] = [
     steps: HUMAN_KILLED,
   },
   {
-    name: "rest-next-turn",
-    about: "Sprained Ankle's test at the end of Spider's turn: its result rests while Lydia acts",
+    name: "result-before-turn",
+    about:
+      "Sprained Ankle's test at the end of Spider's turn: its result passes, before Lydia's turn",
     setup: quiet(),
     steps: [
       debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" }),
@@ -1788,6 +1756,7 @@ const NOW: Example[] = [
       debug({ op: "forceDice", values: [6, 5] }),
       roll,
     ],
+    step: "result",
   },
   {
     name: "step-deck-lost",
@@ -1798,7 +1767,7 @@ const NOW: Example[] = [
   },
   {
     name: "step-deck-lost-partner",
-    about: "The same when Spider is a partner's: Spider's side of the table shows where they went",
+    about: "The same when Spider is a partner's, with nothing to press",
     setup: quiet({ encounters: ["crack-under-pressure", "heightened-security"] }),
     steps: CRACKED,
     step: "result",
@@ -1847,7 +1816,7 @@ const NOW: Example[] = [
   },
   {
     name: "rest-partner-turn",
-    about: "Sudden Portcullis on Lydia's screen: the same information rests while Spider goes on",
+    about: "Sudden Portcullis on Lydia's screen: what it did rests while Spider goes on",
     setup: quiet(),
     steps: intoRoom("D4", "C4"),
     online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
@@ -1875,7 +1844,7 @@ const NOW: Example[] = [
   },
   {
     name: "step-phase-end-last-death",
-    about: "Grasping Shadows kills the last rogue: held for Continue, before the game is over",
+    about: "Grasping Shadows kills the last rogue: told before the game is over",
     setup: quiet({ rogues: ["spider"], encounters: ["grasping-shadows"] }),
     steps: [
       ...endRound(["spider"]),
@@ -1886,7 +1855,7 @@ const NOW: Example[] = [
   },
   {
     name: "step-refresh-last-death",
-    about: "Fatigue kills the last rogue at Refresh: held for Continue, before the game is over",
+    about: "Fatigue kills the last rogue at Refresh: told before the game is over",
     setup: quiet({ rogues: ["spider"], encounters: ["heightened-security"] }),
     steps: [
       debug({ op: "setHealth", rogue: "spider", value: 1 }),
@@ -1903,17 +1872,24 @@ const NOW: Example[] = [
   },
   {
     name: "test-held",
-    about: "Chokehold waits for its roll: its card is held, on stage and not in the discard pile",
+    about:
+      "Chokehold waits for its roll: its card is held, named in the sum and not in the discard pile",
     setup: quiet(),
     steps: CHOKEHOLD_WAITING,
   },
   {
     name: "test-held-not-yours",
-    about:
-      "The same on a partner's screen: what it holds shows at their side of the table, with no Back",
+    about: "The same on a partner's screen, with no Back",
     setup: quiet(),
     steps: CHOKEHOLD_WAITING,
     online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
+  },
+  {
+    name: "test-partner",
+    about: "A partner's roll waits: what they could still add from what they have in play",
+    setup: quiet(),
+    steps: BOOSTS_LIT,
+    online: WATCHING,
   },
   {
     name: "test-room-own",
@@ -2109,7 +2085,7 @@ const NOW: Example[] = [
   },
   {
     name: "encounter-test",
-    about: "Hail of Arrows on stage, its test waiting for the roll",
+    about: "Hail of Arrows beside the box, its test waiting for the roll",
     setup: quiet({ encounters: ["hail-of-arrows", "imperial-official"] }),
     steps: [...endRound(["spider", "lydia"])],
   },
@@ -2192,8 +2168,20 @@ const NOW: Example[] = [
     ],
   },
   {
+    name: "round-to-play",
+    about:
+      "A turn with a lock to pick, and a round whose encounters are a danger that asks for a roll, then a guard",
+    setup: quiet({ encounters: ["hail-of-arrows", "imperial-guard"] }),
+    steps: [
+      debug({ op: "setGear", rogue: "spider", value: 10 }),
+      ...give("spider", "masterstroke", "skillful"),
+      play("spider", "masterstroke"),
+      debug({ op: "forceDice", values: [1, 3] }),
+    ],
+  },
+  {
     name: "encounter-boosts",
-    about: "Extreme: Hail of Arrows on stage, its test with four boosts beside the card",
+    about: "Extreme: Hail of Arrows, its test with four boosts",
     setup: quiet({
       rogues: ["falo", "spider"],
       encounters: ["hail-of-arrows", "imperial-official"],
@@ -3593,7 +3581,7 @@ const DETAILS: Example[] = [
   },
   {
     name: "pile",
-    about: "A partner's hand, on their side of the table: how many cards",
+    about: "A partner's hand: how many cards",
     setup: quiet(),
     steps: [],
     details: () => detailsKey.pile("lydia", "hand"),

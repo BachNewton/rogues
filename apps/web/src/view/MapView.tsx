@@ -154,7 +154,7 @@ export function MapView() {
   // Whether the camera has been placed: until then there is no map layer to show.
   const placed = useUi((s) => s.camera !== null);
   const viewport = useUi((s) => s.viewport);
-  const aim = useUi((s) => aimAt(s.taken, (p) => p.at === "play"));
+  const aim = useUi((s) => aimAt(s.taken, (p) => p.at === "map"));
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<{
     pointers: Map<number, { x: number; y: number }>;

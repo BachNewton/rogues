@@ -44,11 +44,10 @@ import { counted, shownSide } from "../game/describe.ts";
 import { type HeldItem, heldItem, heldWords, shownDiscard } from "../game/held.ts";
 import { type PhaseData, roundPhases } from "../game/round.ts";
 import { keyHint } from "../input/keys.ts";
-import { againWords, sameSource } from "../ui/acting.ts";
+import { sameSource } from "../ui/acting.ts";
 import { BASIC_ACTIONS, type BasicAction } from "../ui/basicActions.ts";
 import { freeArea } from "../ui/freeArea.ts";
 import { ACTION_NAMES, actionStopped } from "./Actions.tsx";
-import { againData } from "./Again.tsx";
 import { stoppedWords } from "./Band.tsx";
 import { CardFace, type ItemMarks, itemMarks, RogueFace, RoomFace } from "./Card.tsx";
 import { cardNote } from "./cardNote.ts";
@@ -690,8 +689,8 @@ export function DetailsLayer({
       return;
     }
     const anchor = anchorOf(on.el);
-    // Never over what the game is asking the player to click, or a menu that's open.
-    const avoid = [...document.querySelectorAll('[data-target="true"], .r-menu')]
+    // Never over what the game is asking the player to click, a menu that's open, or the card beside the "now" box.
+    const avoid = [...document.querySelectorAll('[data-target="true"], .r-menu, .r-now-card')]
       .filter((el) => !el.contains(anchor) && !anchor.contains(el))
       .map(boxOf);
     const next = {
@@ -731,7 +730,6 @@ export function DetailsLayer({
           note: refusal ? null : data.note,
           keywords: data.keywords ?? [],
           selected: ui.taken !== null && sameSource(ui.taken.source, source),
-          again: againData(ui, againWords(ui.taken, source)),
           refusal,
         }}
       />

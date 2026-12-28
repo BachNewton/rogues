@@ -1,15 +1,5 @@
 import { clip } from "../clip.ts";
-import type { Director } from "../director.ts";
-
-/** Waits for the lit phase in the round strip to be this one. */
-const reaches = async (d: Director, phase: string) => {
-  await d.page.waitForFunction(
-    (id) => document.querySelector(`.r-strip [data-phase="${id}"][data-step="now"]`) !== null,
-    phase,
-    // Every step passes by itself, so a phase with many of them takes a while.
-    { polling: "raf", timeout: 90_000 },
-  );
-};
+import { reaches } from "../waits.ts";
 
 export default clip({
   about: "The light on the round's phases going from one to the next, through a threat phase",

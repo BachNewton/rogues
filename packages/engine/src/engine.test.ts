@@ -3408,7 +3408,7 @@ describe("Grav: a room closed while hidden", () => {
         { type: "phase", phase: "threat" },
         { type: "threatStep", step: "move" },
       ]),
-    ).toEqual(["Imperial Guard stays in Passage: Grav keeps it out of Cell Block A while hidden."]);
+    ).toEqual([{ name: "Imperial Guard", why: "Grav keeps it out of Cell Block A while hidden." }]);
     endRound(game);
     expect(where(game, guard)).toBe("B2");
     expect(rogue(game, "spider").health).toBe(8);

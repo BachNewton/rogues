@@ -199,8 +199,8 @@ front.
   pips is drawn from it: the client has no number of its own for a turn's actions.
 - **A Spell's effect and its price.** A test may carry a `price` (`SkillTest`):
   what happens as it is rolled, which the test applies once the rogue commits
-  and before any die is thrown, and what a failure costs. Its two clauses are
-  the words the client shows (`priceNote`, `resultNote` in `why.ts`). A card with
+  and before any die is thrown, and what a failure costs. `priceNote`
+  and `resultNote` (`why.ts`) put its two clauses in words. A card with
   `endOfTurn` leaves something `owed` on the rogue instead: it is in the state
   until their turn ends, and its coming and going are events.
 - **Prompts are the legal moves.** Every prompt lists exactly the options its
@@ -254,8 +254,7 @@ front.
   terms added to the dice (each stat, each boost, each card's bonus for the
   round from `state.roundTestBonuses`), their sum,
   the total, the odds before the roll and the outcome after it. A term added
-  once the dice were down is marked (`afterRoll`), and `rollVerdict` words how a
-  roll came out ("2 short of 8"). The client shows these numbers; it never adds them up itself.
+  once the dice were down is marked (`afterRoll`). The client shows these numbers; it never adds them up itself.
 - **What an option would do to a roll.** `optionPreviews(game)`
   (`optionPreview.ts`) answers, for any option of the pending prompt, what
   choosing it leads to: a test waiting for its roll, with where it stands now if
@@ -343,9 +342,8 @@ front.
   Own input, a partner's command and a step all reach the screen that way, so
   they all move the same way; a cut (`showGame`: a game rebuilt, an undo, a
   debug change) has no transition. The "now" box is held the same way as
-  everything else: its parts keep their old look until a room has turned, a
-  card's name is blank until it lands, and what something did is blank until
-  the last beat ends. What an action held (`heldCosts`) is planned
+  everything else: it and its card keep their old look until a new card has landed
+  or a room has turned, and what something did is blank until the last beat ends. What an action held (`heldCosts`) is planned
   from what the screen held before and holds now, since no event says that a cost
   became final: `plan` spends it, and `planBack` gives it back when the game
   shown is the one on screen backed out of, whoever backed out. A passing step's timer includes its motion
@@ -387,6 +385,9 @@ front.
   wherever a location's text appears: its On Reveal, labelled, then its rules.
   The setup line is kept as the card prints it, but it's for laying out a
   physical board, so nothing shows it.
+- **What a success settles.** `wouldSettle(state, test)` (`why.ts`) says it in a
+  word or two when it settles something for good: "Opens" for a room's last
+  lock, "Kills it" for an enemy's last health.
 - **Why a prompt matters.** `promptNote(state)` (`why.ts`) says in one plain
   line why the pending prompt matters, or null when it has nothing to add: what
   a test's success does, how a roll stands while it can still be changed, what
@@ -630,9 +631,10 @@ with each moment lined up on the player's act.
 **How a film is made** (`record.ts`, `plan.ts`, `encode.ts`):
 
 - The page runs slower than life while it is filmed, its timers and its
-  animations both (half speed; a quarter for slow motion), and every frame the
-  browser draws is kept with the time it was drawn. Played back at the game's
-  speed, there are frames to spare.
+  animations both (half speed; half as fast as its slow motion when the film
+  has some, so an eighth for 4× slower), and every frame the browser draws is
+  kept with the time it was drawn. Played back at either speed, there are
+  frames to spare for the film's 60 a second.
 - The film is cut at its captions. Each stretch plays at the game's speed; in
   slow motion (a clip's `slow`, or `--slow`), a stretch in which the player
   acts plays again, slower, from just before the act until the screen stops

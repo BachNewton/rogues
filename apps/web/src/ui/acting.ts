@@ -49,8 +49,10 @@ export type Place =
   /** The discard pile: scrapping it. */
   | { at: "discard" }
   | { at: "hand" }
-  /** Anywhere on the map, or the "now" box: it is played, and isn't aimed at anything there. */
-  | { at: "play" };
+  /** The "now" box, which asks something: it answers that. */
+  | { at: "now" }
+  /** Anywhere on the map: it is played, and isn't aimed at anything there. */
+  | { at: "map" };
 
 /** One place it can go, and what putting it there chooses. */
 export interface Target {
@@ -79,6 +81,11 @@ function onMap({ enemy, cell }: Pick<Option, "enemy" | "cell">): Place | null {
   return cell === undefined ? null : { at: "cell", cell };
 }
 
+/** Where what is aimed at nothing goes: what waits for an answer is in the "now" box, and a card answers it there. */
+const played = (state: GameState): Place => ({
+  at: state.pending?.kind === "action" ? "map" : "now",
+});
+
 /** Where a card's play goes: to each answer it asks for on the map, to what its roll is about, or just into play. */
 function cardTargets({ state, previews, asks }: ActingGame, uid: Uid): Target[] {
   const option = playOption(state, uid);
@@ -87,8 +94,7 @@ function cardTargets({ state, previews, asks }: ActingGame, uid: Uid): Target[] 
   const def = getCardDef(state.cards[uid]?.defId ?? "");
   if (option.kind === "play" && def.category === "player" && def.type !== "event")
     return one({ at: "table" });
-  // While something waits for an answer, a card answers that, wherever it is let go.
-  if (state.pending?.kind !== "action") return one({ at: "play" });
+  if (state.pending?.kind !== "action") return one(played(state));
   const aimed = asks(option).flatMap((answer): Target[] => {
     const place = onMap(answer);
     return place ? [{ key: `${option.id}>${answer.id}`, place, option, answer }] : [];
@@ -96,7 +102,7 @@ function cardTargets({ state, previews, asks }: ActingGame, uid: Uid): Target[] 
   if (aimed.length > 0) return aimed;
   const preview = previews(option);
   const place = preview?.kind === "test" ? onMap(against(preview.test)) : null;
-  return one(place ?? { at: "play" });
+  return one(place ?? played(state));
 }
 
 /** What a roll is made against: its enemy, else its room. */
@@ -122,7 +128,7 @@ export function targetsOf(game: ActingGame, source: Source): Target[] {
         ...target(scrapOption(prompt, source.card), { at: "discard" }),
       ];
     case "ability":
-      return target(sheetOption(state, source.rogue), { at: "play" });
+      return target(sheetOption(state, source.rogue), played(state));
     case "deck":
       return target(drawOption(prompt, prompt.players[0]), { at: "hand" });
     case "rogue":
@@ -172,32 +178,15 @@ export function aimedTarget(taken: Taken | null): Target | null {
   return taken.targets.find((t) => t.key === taken.over) ?? onlyTarget(taken);
 }
 
-/** How a place is marked while something is picked up: it can go there, or it's over it now. */
+/** How a place is marked while something is picked up: it goes there, or it's over it now. A dashed edge means nothing else while something is held. */
 export type Aim = "can" | "over" | null;
 
 export function aimAt(taken: Taken | null, is: (place: Place) => boolean): Aim {
   const at = taken?.targets.filter((t) => is(t.place)) ?? [];
   if (at.length === 0) return null;
-  return at.some((t) => t.key === taken?.over) ? "over" : "can";
-}
-
-/** What pressing a thing that is held up again would do, in words; null when that does nothing, or it's over a place to go. */
-export function againWords(taken: Taken | null, source: Source): string | null {
-  if (taken?.how !== "click" || taken.over !== null || !sameSource(taken.source, source))
-    return null;
-  const only = onlyTarget(taken);
-  if (!only) return null;
-  switch (source.kind) {
-    case "action":
-      return { attack: "attack", pickLock: "pick it", sneak: "sneak" }[source.action];
-    case "deck":
-      return "draw it";
-    case "ability":
-      return "use it";
-    default:
-      if (only.place.at === "table") return "put it in play";
-      return only.option.kind === "ability" ? "use it" : "play it";
-  }
+  if (at.some((t) => t.key === taken?.over)) return "over";
+  // Scrapping is never what a thing is for: the pile says what it gives, and is marked only once the card is over it.
+  return at.some(({ place }) => place.at !== "discard") ? "can" : null;
 }
 
 /** Whether a rogue's turn can end with nothing lost: no actions left, or nothing left to do with them. */

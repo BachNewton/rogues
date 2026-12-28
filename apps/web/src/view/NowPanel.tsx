@@ -11,6 +11,7 @@ import { scaled } from "../ui/settings.ts";
 import { useUi } from "../ui/store.ts";
 import { answerOption } from "./cardActions.ts";
 import { NowView, nowData } from "./Now.tsx";
+import { useRollMoment } from "./rollMoment.ts";
 import type { Scene } from "./scene.ts";
 import { useWeighing } from "./useScene.ts";
 
@@ -49,11 +50,14 @@ function useRested(line: string | null): string | null {
 
 export function NowPanel({ scene }: { scene: Scene }) {
   const data = nowData({ ...scene, weighing: useLingering(scene) });
+  const at = useRollMoment((s) => s.at);
   return (
     <NowView
       data={data}
-      drop={aimAt(scene.ui.taken, (p) => p.at === "play")}
-      announced={useRested(data.spoken ?? null)}
+      at={at}
+      held={scene.held}
+      drop={aimAt(scene.ui.taken, (p) => p.at === "now")}
+      announced={useRested(data?.spoken ?? null)}
       onHover={(button) => {
         const ui = useUi.getState();
         const { entry } = button?.action.kind === "entry" ? button.action : { entry: null };

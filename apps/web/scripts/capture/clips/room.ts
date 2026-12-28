@@ -6,7 +6,7 @@ export default clip({
   async play(d) {
     d.caption("Spider's turn. Lockpicks is in play, and two locked rooms are in reach.");
     await d.hold(2400);
-    d.caption("She clicks Lockpicks. The rooms it can go to are ringed.");
+    d.caption("They click Lockpicks. The rooms it can go to are ringed.");
     await d.click("inplay:Lockpicks");
     await d.away();
     await d.hold(2400);
@@ -15,7 +15,7 @@ export default clip({
     await d.hold(2600);
     await d.hover("room:C2");
     await d.hold(2600);
-    d.caption("She clicks one, and that roll is the one that waits.");
+    d.caption("They click one, and that roll is the one that waits.");
     await d.click("room:C2", { after: 900 });
     await d.away();
     await d.hold(2800);

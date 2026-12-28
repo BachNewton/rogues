@@ -44,7 +44,8 @@ export function hangWithin(left: number, width: number, area: Area): number {
  * free area's edge, so its card stands just outside its region, on the side
  * facing the map. Otherwise it tries the thing's right, left, top and bottom.
  * Each side is tried centred on the thing, then slid clear of each thing in
- * `avoid` (what the game is asking the player to click, an open menu); it takes
+ * `avoid` (what the game is asking the player to click, an open menu, the card
+ * beside the "now" box); it takes
  * the first place that covers none of them, failing that the one that covers
  * least.
  */

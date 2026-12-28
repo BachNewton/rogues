@@ -37,6 +37,12 @@ checks/ for checking a film without playing it. Their paths are printed.`;
 
 /** How fast the page runs while it is filmed, when nothing asks for slow motion. */
 const RATE = 0.5;
+/**
+ * How much slower than its slow motion the page runs when a film has some: the
+ * browser hands over 30 to 50 frames a second, and slow motion is for judging
+ * how something moves, so it needs a new one in every frame of the film.
+ */
+const SPARE = 2;
 /** How many clips are filmed at once. */
 const AT_ONCE = 3;
 
@@ -118,7 +124,7 @@ async function main(): Promise<number> {
       const name = names[index] as string;
       const clip = clips[index] as Clip;
       const slower = slow ?? clip.slow ?? null;
-      const rate = slower ? Math.min(RATE, 1 / slower) : RATE;
+      const rate = slower ? Math.min(RATE, 1 / (slower * SPARE)) : RATE;
       const scratch = join(work, name);
       const takes = await Promise.all(
         sides.map((side, i) => record(side.server, clip, rate, join(scratch, `take-${i}`))),

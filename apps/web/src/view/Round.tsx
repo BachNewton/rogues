@@ -1,14 +1,15 @@
 /**
  * The round, across the top of the screen, in two rows. On top, where the
  * round is: its phases, joined into one track the width of the screen, left to
- * right in the order they happen. The phase happening now is solid, and every
- * one always says what it did, is doing or will do. Under them, who is
+ * right in the order they happen. The phase happening now is solid, and one
+ * with something to count has the number beside its name; the rest is on its
+ * details card. Under them, who is
  * playing: every rogue's frame (`Party.tsx`), in seat order, and the Alarm at
  * the right, each a box of its own with the map clear between them.
  *
  * A pure view: it draws only its props, which `roundData` derives from a
  * scene. The order of play and where it stands come from the engine
- * (`roundProgress`, `roundOutlook`, `turnState`), in words from `roundPhases`.
+ * (`roundProgress`, `roundOutlook`, `turnState`), by way of `roundPhases`.
  * The frames keep their seats, whatever order the rogues act in.
  */
 import { getScenario, type RogueId, type RoundPhase } from "@rogues/engine";
@@ -103,12 +104,12 @@ function PhaseView({ phase }: { phase: PhaseData }) {
     >
       <Glyph name={phase.status === "done" ? "success" : PHASE_GLYPHS[phase.id]} />
       <span className="r-step-name">{phase.name}</span>
-      {phase.note && (
+      {phase.count && (
         <span
           className="r-step-note"
           data-motion={phase.id === "attack" ? anchor.enemies : undefined}
         >
-          {phase.note}
+          {phase.count}
         </span>
       )}
     </li>

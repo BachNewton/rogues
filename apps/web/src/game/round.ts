@@ -123,10 +123,19 @@ function enemiesNote(
   return status === "now" && outlook.count > 0 ? `${did}, ${outlook.count} to go` : did;
 }
 
+/** What a step counts: how many are to come, "1/3" while it is under way, how many there were. Null for none. */
+function counting(did: number, left: number, status: StepStatus): string | null {
+  const all = status === "next" ? left : status === "done" ? did : did + Math.max(0, left);
+  if (all <= 0) return null;
+  return status === "now" ? `${did}/${all}` : String(all);
+}
+
 export interface PhaseData {
   id: RoundPhase;
   name: string;
   status: StepStatus;
+  /** How much of it there is, and how much of that is done: "3", "1/3". Null when there's nothing to count. */
+  count: string | null;
   /** A few words: what it did, what it is doing, or what to expect of it. */
   note: string | null;
   /** The same for its details card, in a sentence where there is more to say. */
@@ -147,9 +156,22 @@ export function roundPhases(state: GameState): PhaseData[] {
   const progress = roundProgress(state);
   const outlook = roundOutlook(state);
   const phases: PhaseData[] = [];
-  const add = (id: RoundPhase, name: string, status: StepStatus, note: string | null) => {
+  const add = (
+    id: RoundPhase,
+    name: string,
+    status: StepStatus,
+    note: string | null,
+    count: string | null = null,
+  ) => {
     const ahead = id in outlook ? outlook[id as keyof typeof outlook].text : null;
-    phases.push({ id, name, status, note, text: status === "next" ? (ahead ?? note) : note });
+    phases.push({
+      id,
+      name,
+      status,
+      count,
+      note,
+      text: status === "next" ? (ahead ?? note) : note,
+    });
   };
 
   if (progress.opening) {
@@ -181,6 +203,7 @@ export function roundPhases(state: GameState): PhaseData[] {
       : turns === "done"
         ? "All done"
         : `${taken} of ${rogues.length} done`,
+    turns === "now" ? `${taken}/${rogues.length}` : null,
   );
   if (endActs) {
     add("phaseEnd", "Phase end", progress.phaseEnd, ended ?? outlook.phaseEnd.short);
@@ -192,7 +215,8 @@ export function roundPhases(state: GameState): PhaseData[] {
       case "move": {
         const moved = enemiesIn(events, "enemyMoved").length;
         const did = moved > 0 ? `${moved} moved` : null;
-        add(id, label, status, enemiesNote(did, "None moved", outlook.move, status));
+        const note = enemiesNote(did, "None moved", outlook.move, status);
+        add(id, label, status, note, counting(moved, outlook.move.count, status));
         break;
       }
       case "attack": {
@@ -201,7 +225,8 @@ export function roundPhases(state: GameState): PhaseData[] {
           (uid) => !attacksYet(state, uid),
         ).length;
         const did = attacked > 0 ? `${attacked} attacked` : null;
-        add(id, label, status, enemiesNote(did, "None attacked", outlook.attack, status));
+        const note = enemiesNote(did, "None attacked", outlook.attack, status);
+        add(id, label, status, note, counting(attacked, outlook.attack.count, status));
         break;
       }
       case "alarm": {
@@ -214,7 +239,8 @@ export function roundPhases(state: GameState): PhaseData[] {
         const drawn = new Set(events.flatMap((e) => (e.type === "encounterDrawn" ? [e.rogue] : [])))
           .size;
         const note = drawn > 0 ? `${drawn} drawn` : outlook.encounters.short;
-        add(id, label, status, note);
+        const left = outlook.encounters.count - drawn;
+        add(id, label, status, note, counting(drawn, left, status));
         break;
       }
     }

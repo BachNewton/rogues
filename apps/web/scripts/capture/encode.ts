@@ -61,7 +61,8 @@ function frameList(take: Take, index: number, segments: Segment[]): string {
   const shown = sample(segments, index, take.timeline.frames, FPS);
   const lines: string[] = [];
   const file = (frame: number) =>
-    `file '${join(take.dir, frameFile(frame)).replaceAll("\\", "/")}'`;
+    // Left to itself ffmpeg reads stills at 25 a second, and drops the frames between.
+    `file '${join(take.dir, frameFile(frame)).replaceAll("\\", "/")}'\noption framerate ${FPS}`;
   for (let i = 0; i < shown.length; ) {
     let j = i;
     while (j < shown.length && shown[j] === shown[i]) j++;

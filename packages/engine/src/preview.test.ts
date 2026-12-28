@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolvedTestTerms, rollVerdict, successChance, testStatus } from "./preview.ts";
+import { resolvedTestTerms, successChance, testStatus } from "./preview.ts";
 import { endTurn, inHand, newGame, onlyAnswer, pending, roll } from "./testing.ts";
 
 describe("successChance", () => {
@@ -11,25 +11,6 @@ describe("successChance", () => {
   it("matches 2d6 odds in between", () => {
     // 2d6 >= 7: 21 of 36 outcomes.
     expect(successChance(0, 7)).toBeCloseTo(21 / 36);
-  });
-});
-
-describe("rollVerdict", () => {
-  const verdict = (a: number, b: number, margin: number) =>
-    rollVerdict(
-      { dice: [a, b], margin, total: 8 + margin, success: margin >= 0, roundBonuses: [] },
-      8,
-    );
-
-  it("says how far past the target a roll got, or how far short it stopped", () => {
-    expect(verdict(2, 2, -2)).toBe("2 short of 8");
-    expect(verdict(3, 3, 0)).toBe("Made 8 exactly");
-    expect(verdict(5, 4, 3)).toBe("Made 8 with 3 to spare");
-  });
-
-  it("says that double 1s and double 6s decide it, whatever they add up to", () => {
-    expect(verdict(1, 1, 4)).toBe("Double 1s always fail");
-    expect(verdict(6, 6, -3)).toBe("Double 6s always succeed");
   });
 });
 

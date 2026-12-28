@@ -72,15 +72,13 @@ describe("what waits, and what passes", () => {
     }
   });
 
-  it("tells what rests on its own rogue's turn from what rests under something else", () => {
-    for (const [name, onTurn] of [
-      ["success", true],
-      ["result-last-action", true],
-      ["rest-before-choice", false],
-      ["rest-next-turn", false],
-    ] as const) {
+  it("rests a result only on its own rogue's turn; before anything else it passes", () => {
+    for (const name of ["success", "result-last-action"]) {
       const { rest, state } = resting(name);
-      expect(restsOnTurn(state, rest), name).toBe(onTurn);
+      expect(restsOnTurn(state, rest), name).toBe(true);
+    }
+    for (const name of ["result-before-choice", "result-before-turn"]) {
+      expect(step(name).step, name).toMatchObject({ hold: false, leader: "spider" });
     }
   });
 
@@ -343,15 +341,17 @@ describe("a test's result, in the store", () => {
     expect(result()).toBeNull();
   });
 
-  it("rests beside the choice or the next turn that follows it, waiting for nobody", () => {
+  it("is seen before the choice or the next turn that follows it, and passes by itself", () => {
     for (const [name, next] of [
-      ["rest-before-choice", "choice"],
-      ["rest-next-turn", "action"],
+      ["result-before-choice", "choice"],
+      ["result-before-turn", "action"],
     ] as const) {
       playLast(name);
       diceLand();
+      expect(onScreen(), name).toEqual({ step: "result", hold: false });
+      vi.advanceTimersByTime(10_000);
       expect(onScreen(), name).toBe(next);
-      expect(result()?.result.success, name).toBe(true);
+      expect(result(), name).toBeNull();
     }
   });
 

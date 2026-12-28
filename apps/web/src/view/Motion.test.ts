@@ -23,12 +23,14 @@ function boxOf(this: Element): DOMRect {
   return new DOMRect(at * 30, at * 10, 24, 24);
 }
 
-/** Every animation started, on what and when it begins. */
-const started: { el: Element; delay: number }[] = [];
+/** Every animation started: on what, from when to when, and through what. */
+const started: { el: Element; delay: number; from: number; to: number; frames: Keyframe[] }[] = [];
 
 /** An animation that ends on the test's clock, as the browser's does on its own. */
-function animate(this: Element, _: unknown, options: KeyframeAnimationOptions): Animation {
-  started.push({ el: this, delay: Number(options.delay ?? 0) });
+function animate(this: Element, frames: Keyframe[], options: KeyframeAnimationOptions): Animation {
+  const delay = Number(options.delay ?? 0);
+  const from = Date.now() + delay;
+  started.push({ el: this, delay, from, to: from + Number(options.duration), frames });
   let end: () => void = () => {};
   let cancel: () => void = () => {};
   const finished = new Promise<void>((resolve, reject) => {
@@ -301,6 +303,28 @@ describe("an objective settled", () => {
     await wait(80);
     expect(over()).not.toBeNull();
     expect(cards()).toHaveLength(0);
+  });
+});
+
+describe("the encounter deck coming on", () => {
+  it("stays where it lands until the first card has been pulled from it", async () => {
+    const { does } = onScreen("Now", "round-to-play");
+    does({ type: "choose", player: "spider", option: "endTurn" });
+    does({ type: "choose", player: "lydia", option: "endTurn" });
+    const card = () => document.querySelector(".r-now-card");
+    for (let i = 0; i < 1000 && !card(); i++) await wait(20);
+    await wait(5_000);
+    const deck = started.filter((a) => a.el.matches(".r-encounter-deck"));
+    const [lands] = deck.filter((a) => a.frames.some((f) => f.transform));
+    const open = deck.filter((a) => a.frames.some((f) => f.translate));
+    // The card's face, the second half of its turn on the way.
+    const pulled = started.find((a) => a.el.matches(".r-now-card.r-flying"));
+    // Out in one stretch, from before it is seen, so it can't start back and return.
+    expect(open).toHaveLength(1);
+    expect(open[0]?.from).toBe(lands?.from);
+    const { from = 0, to = 0, frames = [] } = open[0] ?? {};
+    const leaves = from + (to - from) * Number(frames.findLast((f) => f.translate)?.offset);
+    expect(leaves).toBeCloseTo(pulled?.to ?? 0, 0);
   });
 });
 
