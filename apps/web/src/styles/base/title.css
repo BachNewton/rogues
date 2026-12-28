@@ -205,7 +205,7 @@
 .r-team-rogue[data-focused="true"],
 .r-team-rogue:focus-visible {
   outline: 3px solid var(--r-focus);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 .r-team-check {
   position: absolute;

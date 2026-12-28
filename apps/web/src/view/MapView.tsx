@@ -7,6 +7,7 @@
 import { type CellId, connections, type Option } from "@rogues/engine";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useGame } from "../game/store.ts";
+import { aimAt, putDown } from "../ui/acting.ts";
 import {
   attachMapLayer,
   dragCamera,
@@ -15,7 +16,6 @@ import {
   releaseCamera,
   zoomCamera,
 } from "../ui/camera.ts";
-import { isModal } from "../ui/menuModel.ts";
 import { useUi } from "../ui/store.ts";
 import { AttackMarker } from "./AttackMarker.tsx";
 import { type Bounds, CELL_H, CELL_W, cellPos, worldBounds } from "./geometry.ts";
@@ -114,7 +114,7 @@ const MapRoom = memo(
       <Room
         room={room}
         style={{ left: p.x, top: p.y, width: CELL_W, height: CELL_H }}
-        onClick={() => openCell(room.cell)}
+        onClick={() => clickCell(room.cell)}
         onAnswer={answer}
         onPiece={piece}
         onHover={hover}
@@ -130,8 +130,8 @@ function over(option: Option | null): void {
   useUi.getState().setOver(option?.id ?? null);
 }
 
-/** A click on a room: answers the choice that picks it, or opens (or closes) its menu. */
-function openCell(cell: CellId): void {
+/** A click on a room: answers the choice that picks it. What is done to a room is put on it (`input/useTaking.ts`). */
+function clickCell(cell: CellId): void {
   const { state } = useGame.getState();
   const picks = choiceTargets(state).cells.get(cell);
   if (picks) {
@@ -140,11 +140,6 @@ function openCell(cell: CellId): void {
   }
   const ui = useUi.getState();
   ui.setCursor({ zone: "map", cell }, ui.cursorVisible);
-  // While a window, test or choice waits, a room has no menu: the panel is answered first.
-  if (isModal(state)) return;
-  // Clicking the room whose menu is open closes it again.
-  if (ui.menu?.kind === "cell" && ui.menu.cell === cell) ui.closeMenu();
-  else ui.openMenu({ kind: "cell", cell });
 }
 
 /** Answers a choice by clicking the enemy it picks, or takes a room's own action. */
@@ -159,7 +154,7 @@ export function MapView() {
   // Whether the camera has been placed: until then there is no map layer to show.
   const placed = useUi((s) => s.camera !== null);
   const viewport = useUi((s) => s.viewport);
-  const dropping = useUi((s) => s.dragging?.zones.includes("play") ?? false);
+  const aim = useUi((s) => aimAt(s.taken, (p) => p.at === "play"));
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<{
     pointers: Map<number, { x: number; y: number }>;
@@ -257,11 +252,11 @@ export function MapView() {
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the pan surface; keyboard and gamepad pan through the global handlers
-    // biome-ignore lint/a11y/useKeyWithClickEvents: Backspace closes menus through the global keyboard handler
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Backspace puts things down through the global keyboard handler
     <div
       className="r-map"
       ref={ref}
-      data-drop={dropping}
+      data-aim={aim}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -269,8 +264,8 @@ export function MapView() {
       onClickCapture={onClickCapture}
       onWheel={onWheel}
       onClick={(e) => {
-        // Anywhere on the map that isn't a room or a control closes the menu, gaps
-        // between rooms included.
+        // What is held up goes back when the click isn't on a place it can go; a rogue's menu closes.
+        if (useUi.getState().taken) putDown();
         if (!(e.target as Element).closest(".r-room, button")) useUi.getState().closeMenu();
       }}
     >

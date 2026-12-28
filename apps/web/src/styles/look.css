@@ -12,6 +12,8 @@
   --r-font-heading:
     "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "SF Pro Display", Roboto,
     "Helvetica Neue", sans-serif;
+  /* Card titles: condensed, so a name has one line. Bundled (index.ts). */
+  --r-font-title: "Barlow Condensed", "Arial Narrow", sans-serif;
   --r-bg: #0d1116;
   --r-fg: #e6eaf0;
   --r-muted: #9ba6b5;
@@ -22,6 +24,13 @@
   /* Over the game, under a dialog. */
   --r-backdrop: rgba(0, 0, 0, 0.3);
   --r-focus: #2f6fe4;
+  /* Where what is picked up can go; and what is picked up, and the place it is over. */
+  --r-aim: #6fa0ff;
+  --r-lit: #8fb4ff;
+  /* A room that what is picked up can't go to, while it is. */
+  --r-aside: brightness(0.55);
+  /* A thing under the pointer that has no surface of its own to light. */
+  --r-hover-light: brightness(1.15);
   --r-hover: #262d38;
   --r-selected: #1e2b45;
   /* What fills a thing's background while it's held down. */
@@ -43,12 +52,10 @@
   --r-room-down-frame: 1px solid rgba(180, 190, 205, 0.22);
   --r-room-action-bg: rgba(8, 11, 16, 0.55);
   --r-room-action-edge: rgba(180, 190, 205, 0.35);
-  --r-room-action-ready-bg: rgba(47, 111, 228, 0.32);
   --r-room-unlocked: #9ba6b5;
   --r-room-unlocked-opacity: 0.6;
   --r-lock-badge: #e6eaf0;
   --r-lock-badge-ink: #0b0e12;
-  --r-room-active-border: 2px solid #e6eaf0;
   --r-room-here-bg: rgba(212, 155, 23, 0.14);
   --r-room-shadows:
     inset 0 0 24px 6px rgba(139, 76, 230, 0.65), inset 0 0 0 1px rgba(170, 120, 255, 0.7);
@@ -92,6 +99,14 @@
   --r-on-mage: #ffffff;
   --r-on-neutral: #0b0e12;
 
+  /* What a card of no class is coloured by. */
+  --r-tone-enemy: #c9ced6;
+  --r-tone-danger: #8e1f2f;
+  --r-tone-room: #b79a72;
+  --r-on-tone-enemy: #0b0e12;
+  --r-on-tone-danger: #ffffff;
+  --r-on-tone-room: #0b0e12;
+
   /* Each rogue's own colour: their token, their rings, a mark naming them. Cards keep the class colours. */
   --r-rogue-spider: #37c0ad;
   --r-rogue-lydia: #ec7fae;
@@ -123,6 +138,20 @@
   --r-card-ink-soft: rgba(255, 255, 255, 0.82);
   --r-card-icon: rgba(255, 255, 255, 0.94);
   --r-card-edge: 3px;
+  --r-card-shield: #e6eaf0;
+  --r-card-shield-ink: #0b0e12;
+  /* It costs no action. */
+  --r-fast: #ffd23e;
+  /* An item's uses, as the health it has left. */
+  --r-uses-bg: #07090c;
+  --r-uses-on: #f4f6f9;
+  --r-uses-off: #434b56;
+  /* Something in the game stops this: chains across it, and why in words. */
+  --r-chain: #c3cbd5;
+  --r-chain-side: #eef2f6;
+  --r-chain-edge: #07090c;
+  --r-stopped-bg: #b3221a;
+  --r-stopped-ink: #ffffff;
   --r-card-radius: 10px;
   --r-card-radius-lg: 14px;
   --r-card-radius-sm: 9px;
@@ -133,10 +162,21 @@
   /* The rogue's plate in the band: set into the glass, not lying on it like a card. */
   --r-plate-bg: rgba(6, 8, 11, 0.62);
   --r-plate-edge: 1px solid #3a4352;
-  --r-plate-radius: 3px;
+  --r-plate-radius: 10px;
   --r-plate-inset: inset 0 2px 6px rgba(0, 0, 0, 0.7);
-  --r-card-ready-glow: 0 0 16px rgba(47, 111, 228, 0.55);
+  /* A basic action's button, and a room's own action while it can be taken. */
+  --r-act-ink: #ffffff;
+  --r-act-bg: linear-gradient(#39424f, #222933);
+  --r-act-shadow: 0 0 0 1.5px #aeb8c7, 0 3px 8px rgba(0, 0, 0, 0.7);
+  --r-act-dim: brightness(0.5);
+  /* What a second click does, over what the first picked up. */
+  --r-again-bg: #f2f4f7;
+  --r-again-ink: #10141a;
+  --r-again-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
   --r-card-cast: 10px 4px 18px rgba(0, 0, 0, 0.85), 3px 1px 4px rgba(0, 0, 0, 0.7);
+  /* A full card lying over the game, and a thing being dragged. */
+  --r-card-lift: 0 16px 34px 6px rgba(0, 0, 0, 0.75);
+  --r-ghost-shadow: 0 26px 30px rgba(0, 0, 0, 0.6);
   --r-card-badge-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
   --r-card-dim: brightness(0.55) saturate(0.5);
 
@@ -202,25 +242,8 @@
 .r-app .r-room[data-shown="down"] {
   box-shadow: none;
 }
-/* Rooms with something to do now stand up off the map. */
-.r-app .r-room[data-active="true"] {
-  box-shadow:
-    0 2px 4px rgba(0, 0, 0, 0.35),
-    0 10px 22px rgba(0, 0, 0, 0.45);
-}
 .r-app .r-room:hover {
   border-color: #5d6880;
-}
-.r-app .r-room[data-active="true"]:hover {
-  border-color: var(--r-fg);
-}
-.r-app .r-room[data-cursor="true"],
-.r-app .r-room:focus-visible,
-.r-app .r-room[data-selected="true"] {
-  outline-offset: 2px;
-}
-.r-app .r-room[data-selected="true"] {
-  outline-color: var(--r-focus);
 }
 .r-app .r-lock {
   border-width: 2px;
@@ -322,14 +345,14 @@
 .r-app .r-piece[data-attacking="true"] > .r-token,
 .r-app .r-token[data-attacking="true"] {
   outline: 3px solid var(--r-danger);
-  outline-offset: 2px;
+  outline-offset: -3px;
   box-shadow:
     0 0 0 6px rgba(239, 90, 79, 0.28),
     0 2px 8px rgba(0, 0, 0, 0.6);
 }
 .r-app .r-piece[data-struck="true"] > .r-token {
   outline: 2px dashed var(--r-danger);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 /* An attack out of view, at the map's edge: a panel with the danger colour's edge. */
 .r-app .r-attack-marker {
@@ -414,29 +437,106 @@
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.4),
     0 6px 14px rgba(0, 0, 0, 0.45);
-  transition:
-    transform calc(120 * var(--r-ms)) ease,
-    translate calc(120 * var(--r-ms)) ease,
-    box-shadow calc(120 * var(--r-ms)) ease;
 }
-/* Lifting a card deepens its shadow, so it reads as picked up off the table. */
-.r-app .r-card:hover,
-.r-app .r-card[data-cursor="true"],
-.r-app .r-card[data-selected="true"] {
+/* The faces of the band's cards cast their own, as they turn and move aside. */
+.r-app .r-row .r-card {
+  box-shadow: none;
+}
+/* A basic action: a button that is picked up and put on what it is done to. */
+.r-app .r-act-face {
+  color: var(--r-act-ink);
+  background: var(--r-act-bg);
+  border: 2px solid #aeb8c7;
   box-shadow:
-    0 6px 12px rgba(0, 0, 0, 0.45),
-    0 18px 36px rgba(0, 0, 0, 0.55);
+    0 3px 8px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
-.r-app .r-card[data-selected="true"] {
-  outline-color: var(--r-focus);
+.r-app .r-act[data-selected="true"] > .r-act-face {
+  background: #26406f;
 }
-.r-app .r-face-name,
-.r-app .r-face-cost {
-  font-weight: 700;
+/* End turn and Hold, the foot of the plate: quiet, until nothing is left to do. */
+.r-app .r-plate-foot > .r-button {
+  background: #1c232d;
+  color: #c3ccd9;
+  border: none;
+  box-shadow: inset 0 1px 0 #3a4352;
+}
+.r-app .r-plate-foot > .r-button:not([aria-disabled="true"]):hover {
+  background: var(--r-hover);
+}
+.r-app .r-plate-foot > .r-button + .r-button {
+  border-left: 1px solid #3a4352;
+}
+.r-app .r-plate-foot > .r-button[aria-disabled="true"] {
+  color: #5b6675;
+  opacity: 1;
+}
+.r-app .r-plate-foot > .r-button[data-kind="primary"] {
+  background: var(--r-focus);
+  color: var(--r-on-focus);
+}
+.r-app .r-plate-foot[data-asking="true"] > .r-button:not([aria-disabled="true"]) {
+  background: #e0a21b;
+  color: #161006;
+}
+.r-app .r-face {
+  --r-face-art: radial-gradient(
+    circle at 50% 42%,
+    color-mix(in srgb, var(--r-k) 95%, transparent),
+    color-mix(in srgb, var(--r-k) 40%, transparent) 45%,
+    var(--r-card-art-base) 85%
+  );
+  --r-face-rule: color-mix(in srgb, var(--r-k) 75%, transparent);
+}
+/* An enemy's frame is steel and a danger's is blood: their art is darker than either. */
+.r-app .r-face[data-class="enemy"] {
+  --r-face-art: radial-gradient(circle at 50% 36%, #4a515c, #1a1e24 55%, #07090c 90%);
+}
+.r-app .r-face[data-class="danger"] {
+  --r-face-art: radial-gradient(circle at 50% 36%, #7d1a2a, #2c0d13 55%, #0d0607 90%);
+}
+.r-app .r-face-name {
+  font-weight: 600;
 }
 .r-app .r-face-type {
-  font-weight: 500;
-  letter-spacing: 0.01em;
+  font-weight: 600;
+}
+.r-app :is(.r-face-cost, .r-face-has, .r-face-fast, .r-face-stat-value, .r-face-stopped) {
+  font-weight: 700;
+}
+.r-app .r-face-fast {
+  filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 2px #000);
+}
+.r-app .r-face-fast > .r-glyph {
+  color: var(--r-fast);
+}
+.r-app .r-face-defense {
+  color: var(--r-card-shield);
+  filter: drop-shadow(0 1px 2px #000);
+}
+.r-app .r-face-defense > b {
+  color: var(--r-card-shield-ink);
+}
+.r-app .r-chains {
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.7));
+}
+.r-app .r-act-face[data-stopped] > .r-act-name {
+  text-shadow:
+    0 0 3px #000,
+    0 0 3px #000,
+    0 0 5px #000,
+    0 0 8px #000;
+}
+.r-app .r-chain-face > rect {
+  fill: none;
+  stroke: var(--r-chain);
+}
+.r-app .r-chain-face > rect[data-edge] {
+  stroke: var(--r-chain-edge);
+}
+.r-app .r-chain-side {
+  fill: var(--r-chain-side);
+  stroke: var(--r-chain-edge);
 }
 .r-app .r-details-note {
   border-radius: 8px;
@@ -502,11 +602,9 @@
   background: var(--r-roll-mark);
   box-shadow: 0 0 0 1px var(--r-meter-off);
 }
-/* A button that's all that's left to do (End turn): a ring of its own colour, off its edge, within the 4px the now box's foot leaves for one. */
+/* A button that's all that's left to do: a light ring, inside its edge. */
 .r-app .r-button[data-attention="true"] {
-  box-shadow:
-    0 0 0 2px var(--r-panel-bg),
-    0 0 0 4px var(--r-focus);
+  box-shadow: inset 0 0 0 2px var(--r-lit);
 }
 .r-app .r-menu-head,
 .r-app .r-sheet-head {
@@ -577,12 +675,6 @@
   border-radius: 7px;
   background: #0b0e12;
   border: 1px solid #3a4352;
-  color: var(--r-fg);
-}
-.r-app .r-seat-back[data-menu="true"]::after {
-  border-radius: 4px;
-  background: var(--r-panel-bg);
-  border: 1px solid var(--r-fg);
   color: var(--r-fg);
 }
 .r-app .r-reading-row {

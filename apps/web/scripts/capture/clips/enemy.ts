@@ -1,8 +1,7 @@
 import { clip } from "../clip.ts";
 
 export default clip({
-  about:
-    "A card that asks which enemy: pointing at each shows the roll it would be, under the question",
+  about: "A card that asks which enemy: held up, pointing at each shows the roll it would be",
   start: {
     example: "Room/choice-odds-enemies",
     drop: 1,
@@ -11,11 +10,11 @@ export default clip({
   async play(d) {
     d.caption("Spider's turn. The Shiv is in play, and three enemies are in her room.");
     await d.hold(2400);
-    d.caption("She clicks the Shiv. The box asks which enemy.");
+    d.caption("She clicks the Shiv. The enemies it can go to are ringed.");
     await d.click("inplay:Shiv");
     await d.away();
     await d.hold(2400);
-    d.caption("Pointing at an enemy shows that attack's roll under the question.");
+    d.caption("Pointing at an enemy shows that attack's roll in the box.");
     await d.hover("enemy");
     await d.hold(2400);
     await d.hover("enemy #2");

@@ -199,8 +199,8 @@ front.
   `endOfTurn` leaves something `owed` on the rogue instead: it is in the state
   until their turn ends, and its coming and going are events.
 - **Prompts are the legal moves.** Every prompt lists exactly the options its
-  players may choose, with who may choose each. The UI's action menu on a map
-  location is built from the current prompt's options, so the client never
+  players may choose, with who may choose each. Where the UI lets a card, an
+  action or a piece be put is built from the current prompt's options, so the client never
   re-implements a rule. A prompt is one of five kinds: `action` (the active
   rogue's turn), `window` (a chance to react), `test` (a skill test waiting for
   its roll), `choice` (a card or rule needs an answer) and `mulligan` (the
@@ -263,8 +263,10 @@ front.
   roll (`reveals` in `backOut.ts`, and the RNG), so none tells that a face-down
   room is a trap. A replay takes a millisecond or two, so the game store makes
   the previews once for each prompt, and each option is worked out the first
-  time it is asked about: a menu's rows as the menu opens, a choice's answers as it
-  is asked, and anything else only once a player points at it.
+  time it is asked about: a choice's answers as it
+  is asked, and anything else only once a player points at it or picks it up.
+  `optionAsks(game)` works out in the same way what an option would ask next, so
+  a card that asks which room can be put straight on the room.
 - **The round as steps.** `roundProgress(state)` (`round.ts`) lays the round
   out for a UI: Refresh (`opening` says when it is the opening hands in its
   place: round 1), the end of the player phase and the threat phase, each
@@ -486,7 +488,7 @@ report is one JSON file:
   commit, and whether the working tree had uncommitted changes that could reach
   the build (docs, `design/`, `reports/` and Markdown don't count).
 - `client` is what the screen showed when the game menu was opened: the open
-  card or location menu, the pending prompt, the panels, the last refused
+  menu, the pending prompt, the panels, the last refused
   command and the last lines of the log.
 - `version` changes whenever the file's shape does, and only a report of the
   current version can be read: one of another version is refused, saying which it
@@ -528,7 +530,7 @@ reports stay on the engineer's machine.
   replay the report on its own code: `git worktree add` to a sibling folder at
   the report's commit, `pnpm install` there, then `pnpm report` there.
 - **`http://localhost:5173/?report=<file>`**, in `pnpm dev` only, loads
-  `reports/<file>` into the game: the rebuilt game, the card or location menu the
+  `reports/<file>` into the game: the rebuilt game, the menu the
   player had open, and a banner with the report's text, the build label, and any
   divergence. The dev server serves `reports/` itself, and nothing from it
   reaches a production build. The game it loads is in no room: it's *detached*,
@@ -586,7 +588,7 @@ runs the example through its own engine, and the game is loaded the way a bug
 report is (`/?report=`): detached, in no room, its viewer holding every rogue.
 
 **Things are found by what they are.** A step names its target as `room:B1`,
-`hand:Skillful`, `button:Roll`, `option:Pick a lock`: these resolve through the
+`hand:Skillful`, `button:Roll`, `button:Pick lock`: these resolve through the
 anchors the views put on things (`data-motion`, `data-details`) and their roles
 and accessible names, never through a position on the screen. A pointer drawn
 on the page shows where the player's hand is, and each press.

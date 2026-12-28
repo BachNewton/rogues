@@ -155,12 +155,3 @@ export function testsOf(preview: OptionPreview | null): TestPreview[] | null {
   const tests = preview.answers.flatMap(({ preview: p }) => (p?.kind === "test" ? [p] : []));
   return tests.length > 0 && tests.length === preview.answers.length ? tests : null;
 }
-
-/** An option's side in a menu's row, in quiet words: what it costs, then what it rolls. "1 action · 2d6 + Dexterity"; "" for nothing. */
-export function optionSide(option: Option, preview: OptionPreview | null): string {
-  const cost = costOf(option);
-  const roll = rollOf(preview);
-  if (!roll || !cost) return roll ?? cost;
-  // A move isn't what is rolled for: it costs what it costs, and then the room asks for a roll.
-  return option.kind === "move" ? `${cost}, then ${roll}` : `${cost} · ${roll}`;
-}

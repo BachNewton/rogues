@@ -144,6 +144,14 @@ export const REST_MS = 180;
  */
 export const APART_MS = 340;
 
+/**
+ * A card played from the hand is held up, large, for everyone to see what it
+ * is, then goes to the discard pile. What it does begins as soon as it is up,
+ * and goes on beside it.
+ */
+export const HELD_UP_MS = 1250;
+export const PUT_DOWN_MS = 460;
+
 export type Motion =
   /**
    * A card going from one place to another. It goes from where it was shown
@@ -152,7 +160,8 @@ export type Motion =
    * face down. `leaves`: it goes to `to` even while it is still shown elsewhere:
    * a card that was held goes to its pile while the "now" box still tells what
    * it did. `lost`: it left a deck to be neither held nor used, so it shows its
-   * face on the way. `to` null: nowhere on screen shows it, so it goes out of
+   * face on the way. `played`: it was played from the hand and is done with, so
+   * it is held up on its way to the discard pile. `to` null: nowhere on screen shows it, so it goes out of
    * sight. `after`: how long into its beat it starts, when it isn't the first
    * out of its deck.
    */
@@ -164,6 +173,7 @@ export type Motion =
       back: { from: boolean; to: boolean };
       leaves?: true;
       lost?: true;
+      played?: true;
       after?: number;
     }
   /** A piece carried to where it is now, lifted above the pieces it passes. */
@@ -216,7 +226,8 @@ export function motionMs(motion: Motion): number {
  * health until the blow lands, an enemy until the dice that defeated it land.
  * Something that wasn't shown before stays out of sight until then, and so does
  * something `blank`, whose old look would say what is no longer so. `after`
- * is how long past the beat's start it lasts, for a deck several cards leave.
+ * is how long past that it lasts: past the beat's start for a deck several
+ * cards leave, past its end for the pile a card held up goes to.
  */
 export interface Hold {
   anchor: string;
@@ -393,7 +404,7 @@ export function plan(
     const later =
       !same ||
       beat > same.beat ||
-      (beat === same.beat && (at === "end" || (same.at === "start" && after > (same.after ?? 0))));
+      (beat === same.beat && (at === same.at ? after > (same.after ?? 0) : at === "end"));
     if (!same) holds.push(next);
     else if (later) holds[i] = next;
   };
@@ -443,6 +454,8 @@ export function plan(
 
   /** An Alarm threshold was just reached: what comes into play next is its doing. */
   let threshold = false;
+  /** The card just played from the hand, until it is put away. */
+  let played: Uid | null = null;
   for (const e of events) {
     if (e === turning && phase.was && phase.now) {
       const wraps = phase.now === "refresh";
@@ -450,6 +463,9 @@ export function plan(
       hold(anchor.phases, beat, "start");
     }
     switch (e.type) {
+      case "played":
+        played = e.card;
+        break;
       case "cardMoved":
       case "cardCreated": {
         const from: Zone | null = e.type === "cardMoved" ? e.from : null;
@@ -492,6 +508,7 @@ export function plan(
           hold(pileOf(to), already.beat, "end");
           break;
         }
+        const shown = e.card === played && from.kind === "hand" && to.kind === "discard" && !stays;
         const motion: Extract<Motion, { kind: "card" }> = {
           kind: "card",
           card: e.card,
@@ -501,6 +518,7 @@ export function plan(
           // Into a hand, into play or onto the stage, it is there to be read once it lands.
           ...(from.kind === "deck" &&
             !["hand", "inPlay", "resolving"].includes(to.kind) && { lost: true }),
+          ...(shown && { played: true }),
         };
         // Each encounter is its own, resolved before the next is drawn.
         const each = from.kind === "encounterDeck" ? `:${e.card}` : "";
@@ -510,7 +528,7 @@ export function plan(
           holds.push({ anchor: anchor.nowText, beat, at: "end", blank: true });
         }
         hold(pileOf(from), beat, "start", motion.after);
-        if (!stays) hold(pileOf(to), beat, "end");
+        if (!stays) hold(pileOf(to), beat, "end", shown ? HELD_UP_MS + PUT_DOWN_MS : 0);
         break;
       }
       case "shuffled":

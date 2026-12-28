@@ -1,14 +1,6 @@
 import { Game } from "@rogues/engine";
 import { describe, expect, it } from "vitest";
-import {
-  bandRing,
-  cardMenuOptions,
-  directOption,
-  dropZonesFor,
-  panelEntries,
-  sameCursor,
-  sheetOption,
-} from "./menuModel.ts";
+import { bandRing, cardOption, panelEntries, sameCursor, sheetOption } from "./menuModel.ts";
 
 function start() {
   const game = new Game({
@@ -25,41 +17,8 @@ function start() {
 
 const BOTH = ["spider", "lydia"];
 
-describe("acting on cards", () => {
-  it("plays a ready card on click, and leaves its menu nothing more to offer", () => {
-    const game = start();
-    const uid = game.state.rogues[0]?.hand.find(
-      (u) => game.state.cards[u]?.defId === "lockpicks",
-    ) as number;
-    expect(directOption(game.state, uid)?.id).toBe(`play:${uid}`);
-    expect(cardMenuOptions(game.state, uid)).toEqual([]);
-  });
-});
-
-describe("dragging a card", () => {
-  const card = (game: Game, rogue: number, defId: string) =>
-    game.state.rogues[rogue]?.hand.find((u) => game.state.cards[u]?.defId === defId) as number;
-
-  it("takes a ready item into play, or onto the discard pile to scrap it", () => {
-    const game = start();
-    expect(dropZonesFor(game.state, card(game, 0, "lockpicks"))).toEqual(["table", "discard"]);
-  });
-
-  it("can still scrap a card that can't be played", () => {
-    const game = start();
-    game.debug({ op: "setGear", rogue: "spider", value: 0 });
-    expect(dropZonesFor(game.state, card(game, 0, "lockpicks"))).toEqual(["discard"]);
-  });
-
-  it("has nowhere to take a card off its rogue's turn", () => {
-    const game = start();
-    const uid = game.state.rogues[1]?.hand[0] as number;
-    expect(dropZonesFor(game.state, uid)).toEqual([]);
-  });
-});
-
 describe("the band, for the cursor", () => {
-  it("runs left to right as it's drawn: discard pile, cards in play, hand, deck, Look", () => {
+  it("runs left to right as it's drawn: discard pile, cards in play, the actions that can be taken, hand, deck, Look", () => {
     const game = start();
     const spider = game.state.rogues[0] ?? null;
     const uid = spider?.hand.find((u) => game.state.cards[u]?.defId === "lockpicks") as number;
@@ -69,11 +28,14 @@ describe("the band, for the cursor", () => {
     expect(ring.map((c) => c.zone)).toEqual([
       "pile",
       "table",
+      "action",
       ...(now?.hand ?? []).map(() => "hand"),
       "pile",
       "look",
     ]);
     expect(ring[0]).toEqual({ zone: "pile", pile: "discard" });
+    // Nobody to attack or to sneak from: only a lock to pick.
+    expect(ring[2]).toEqual({ zone: "action", action: "pickLock" });
     expect(ring.at(-2)).toEqual({ zone: "pile", pile: "deck" });
   });
 
@@ -134,10 +96,10 @@ describe("a rogue's own ability", () => {
     if (!ability) return;
     game.choose("falo", ability.id);
     const uid = game.state.rogues[0]?.hand[0] as number;
-    expect(directOption(game.state, uid)?.kind).toBe("choice");
+    expect(cardOption(game.state, uid)?.kind).toBe("choice");
     // The card is the answer, so the panel has no button for it.
     expect(panelEntries(game.state, "falo", ["falo", "lydia"])).toEqual([]);
-    game.choose("falo", directOption(game.state, uid)?.id as string);
+    game.choose("falo", cardOption(game.state, uid)?.id as string);
     expect(game.state.pending?.kind).toBe("test");
     expect(sheetOption(game.state, "falo")).toBeNull();
   });

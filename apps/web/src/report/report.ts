@@ -85,7 +85,7 @@ export function loadReport(report: Report, file: string): void {
   const { divergence } = useGame.getState().loadReplay(report.replay);
   const ui = useUi.getState();
   const { client } = report;
-  if (client.open.menu) ui.openMenu(client.open.menu);
+  if (client.open.menu?.kind === "rogue") ui.openMenu(client.open.menu);
   else ui.closeMenu();
   const { width, height } = client.viewport;
   ui.setLoadedReport({

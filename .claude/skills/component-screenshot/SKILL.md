@@ -1,6 +1,6 @@
 ---
 name: component-screenshot
-description: Take a captioned still of Rogues with `pnpm shot` and show it in the chat. Either one UI component alone (a Room, the round strip, the "now" box, the log, the objectives, the band, the piles, a pile's list, a rogue's menu, a details card, a room's or card's menu, the game menu and its screens, the title screen, game over, the debug panel, the room's and a report's notices) in a named example state run through the real engine, or the whole game in such a state with a menu, a panel or a details card open. Use when asked to show, review or screenshot a component, a state of one, or a screen of the game, to show a before and after of one, or to add an example state for a component. For a moving picture, use the film-clip skill.
+description: Take a captioned still of Rogues with `pnpm shot` and show it in the chat. Either one UI component alone (a Room, the round strip, the "now" box, the log, the objectives, the band, the piles, a pile's list, a rogue's menu, a details card, the game menu and its screens, the title screen, game over, the debug panel, the room's and a report's notices) in a named example state run through the real engine, or the whole game in such a state with a menu, a panel or a details card open. Use when asked to show, review or screenshot a component, a state of one, or a screen of the game, to show a before and after of one, or to add an example state for a component. For a moving picture, use the film-clip skill.
 ---
 
 # Screenshot a component, or the whole game
@@ -40,11 +40,12 @@ Options after a capture are that capture's; before the first, every capture's:
 - `--do "<step>"`: a step to play before the capture, as a player would, with a
   pointer drawn where their hand is. Repeat it for several, in order: `click
   room:B1`, `hover hand:Skillful` (its details card opens), `key l`, `drag
-  hand:Shiv to discard`, `away` (move the pointer off things), `hold 800`, `until text:No enemy moves` (wait for
+  hand:Shiv to discard`, `carry button:Attack over enemy` (drag it there and
+  don't let go), `away` (move the pointer off things), `hold 800`, `until text:No enemy moves` (wait for
   something to come on screen, for a step that passes by itself).
   A target names a thing by what it is, never by where: `room:<cell>`,
   `rogue:<id>`, `enemy`, `card:<name>`, `hand:<name>`, `inplay:<name>`, `deck`,
-  `discard`, `button:<name>`, `option:<name>` (of the open menu),
+  `discard`, `button:<name>` (Attack, Pick lock and Sneak too),
   `motion:<data-motion anchor>`, `details:<data-details key>`, `text:<text>`;
   add ` #2` for the second match.
 - `--drop <n>` and `--more '<json>'`, for a game: stop the example `n` steps
@@ -60,7 +61,7 @@ Several captures go in one command, and come out numbered in that order:
 
 ```
 pnpm shot Now/choice-odds --caption "The choice alone: each answer shows its own chance." \
-  game:Band/odds-boosts --drop 1 --do "click room:B1" --do "hover option:Pick a lock" --caption "In the game: pointing at an option shows its roll in the box."
+  game:Band/odds-boosts --drop 1 --do "carry button:Pick lock over room:B1" --caption "In the game: holding an action over a room shows its roll in the box."
 ```
 
 ## Checking and showing them

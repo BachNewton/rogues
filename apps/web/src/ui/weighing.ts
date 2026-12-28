@@ -7,12 +7,12 @@
 import type { GameState, Option, RogueId, Uid } from "@rogues/engine";
 import { roomPointedAt, viewedRogue } from "../game/describe.ts";
 import { drawOption } from "../game/options.ts";
+import { aimedTarget } from "./acting.ts";
 import {
+  cardOption,
   cardUnder,
-  clickedOption,
   isModal,
   markOption,
-  openOptions,
   panelEntries,
   sheetOption,
 } from "./menuModel.ts";
@@ -23,8 +23,7 @@ export type WeighingUi = Pick<
   | "hover"
   | "over"
   | "pointing"
-  | "dragging"
-  | "menu"
+  | "taken"
   | "menuIndex"
   | "cursor"
   | "cursorVisible"
@@ -50,15 +49,16 @@ export function weighedOption(game: WeighingGame, ui: WeighingUi): Option | null
   // A pointer left where it was when something came to rest isn't asking about anything: that shows until it moves.
   if (game.rest && ui.pointing === null) return null;
   const viewed = viewedRogue(state, { held: seats, picked: ui.viewRogue, last: ui.shownRogue });
-  const card = (uid: Uid) => (markOption(state, uid) ? null : clickedOption(state, uid));
+  const card = (uid: Uid) => (markOption(state, uid) ? null : cardOption(state, uid));
   const ability = () => (viewed ? sheetOption(state, viewed.id) : null);
   const deck = () => drawOption(prompt, viewed?.id);
 
-  if (ui.dragging) {
-    const { uid, over } = ui.dragging;
-    if (uid === null) return deck();
-    // Over the discard pile, letting go scraps it.
-    return over === "discard" ? null : card(uid);
+  if (ui.taken) {
+    // Scrapping rolls nothing, and says what it gives on the pile.
+    const aimed = aimedTarget(ui.taken);
+    if (aimed) return aimed.place.at === "discard" ? null : aimed.option;
+    // Held up with several places to go: a card's option asks which, and says what each would roll.
+    return ui.taken.source.kind === "card" ? card(ui.taken.source.card) : null;
   }
 
   const byPointer = (): Option | null => {
@@ -90,8 +90,6 @@ export function weighedOption(game: WeighingGame, ui: WeighingUi): Option | null
   const byCursor = (): Option | null => {
     if (!ui.cursorVisible) return null;
     const { cursor } = ui;
-    if (!isModal(state) && ui.menu)
-      return ui.menu.kind === "rogue" ? null : (openOptions(state, ui.menu)[ui.menuIndex] ?? null);
     const uid = cardUnder(cursor, viewed);
     if (uid !== null) return card(uid);
     if (cursor.zone === "sheet") return ability();

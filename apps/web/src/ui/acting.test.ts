@@ -1,0 +1,133 @@
+/** What can be picked up, where it can go, and what putting it there does. */
+import type { Uid } from "@rogues/engine";
+import { describe, expect, it } from "vitest";
+import { type ComponentName, findExample, runExample } from "../dev/examples.ts";
+import type { Scene } from "../view/scene.ts";
+import {
+  againWords,
+  aimAt,
+  canTake,
+  onlyTarget,
+  type Source,
+  stopsOf,
+  type Taken,
+  targetsOf,
+  turnDone,
+} from "./acting.ts";
+
+function scene(component: ComponentName, name: string, drop = 0): Scene {
+  const example = findExample(component, name);
+  if (!example) throw new Error(`No example ${name}`);
+  const steps = example.steps.slice(0, example.steps.length - drop);
+  return runExample({ ...example, steps }).scene;
+}
+
+function card(s: Scene, defId: string): Source {
+  const rogue = s.state.rogues.find((r) => r.id === s.state.pending?.players[0]);
+  const uids = [...(rogue?.hand ?? []), ...(rogue?.inPlay ?? []).map((c) => c.uid)];
+  return { kind: "card", card: uids.find((u) => s.state.cards[u]?.defId === defId) as Uid };
+}
+
+const places = (s: Scene, source: Source) => targetsOf(s, source).map((t) => t.place);
+const picked = (s: Scene, source: Source, how: Taken["how"] = "click"): Taken => ({
+  source,
+  targets: targetsOf(s, source),
+  how,
+  over: null,
+});
+
+describe("where a thing goes", () => {
+  const s = scene("Band", "full-turn");
+
+  it("is into play for an item, and to the discard pile for scrapping one", () => {
+    expect(places(s, card(s, "lockpicks"))).toEqual([{ at: "table" }, { at: "discard" }]);
+  });
+
+  it("is what a basic action is done to: an enemy, a lock's room, the rogue's own room to sneak", () => {
+    const guard = s.state.enemies[0]?.uid;
+    expect(places(s, { kind: "action", action: "attack" })).toEqual([
+      { at: "enemy", enemy: guard },
+    ]);
+    const here = s.state.rogues[0]?.location;
+    expect(places(s, { kind: "action", action: "sneak" })).toEqual([{ at: "cell", cell: here }]);
+    const locks = s.state.pending?.options.filter((o) => o.kind === "pickLock");
+    expect(places(s, { kind: "action", action: "pickLock" })).toEqual(
+      locks?.map((o) => ({ at: "cell", cell: o.cell })),
+    );
+  });
+
+  it("is a room for a piece, and the hand for the deck's top card", () => {
+    const moves = s.state.pending?.options.filter((o) => o.kind === "move");
+    expect(moves?.length).toBeGreaterThan(0);
+    expect(places(s, { kind: "rogue", rogue: "spider" })).toEqual(
+      moves?.map((o) => ({ at: "cell", cell: o.cell })),
+    );
+    expect(places(s, { kind: "deck" })).toEqual([{ at: "hand" }]);
+  });
+
+  it("is each room or enemy a card asks which of, with that answer", () => {
+    const asks = scene("Room", "choice-odds", 1);
+    const targets = targetsOf(asks, card(asks, "lockpicks"));
+    expect(targets.map((t) => [t.place, t.answer?.cell])).toEqual([
+      [{ at: "cell", cell: "C1" }, "C1"],
+      [{ at: "cell", cell: "C2" }, "C2"],
+    ]);
+  });
+
+  it("is nowhere for a partner's piece, or for a card off its rogue's turn", () => {
+    expect(places(s, { kind: "rogue", rogue: "lydia" })).toEqual([]);
+    const theirs = s.state.rogues[1]?.hand[0] as Uid;
+    expect(places(s, { kind: "card", card: theirs })).toEqual([]);
+  });
+});
+
+describe("a second click", () => {
+  const s = scene("Band", "full-turn");
+
+  it("does the only thing there is to do, and never scraps or moves", () => {
+    const item = picked(s, card(s, "lockpicks"));
+    expect(onlyTarget(item)?.place).toEqual({ at: "table" });
+    expect(againWords(item, item.source)).toBe("put it in play");
+    const piece = picked(s, { kind: "rogue", rogue: "spider" });
+    expect(onlyTarget({ ...piece, targets: piece.targets.slice(0, 1) })).toBeNull();
+  });
+
+  it("does nothing where there are several places, or while the thing is dragged", () => {
+    const two = scene("Room", "choice-odds", 1);
+    const lock = picked(two, { kind: "action", action: "pickLock" });
+    expect(lock.targets).toHaveLength(2);
+    expect(againWords(lock, lock.source)).toBeNull();
+    const dragged = picked(s, { kind: "action", action: "attack" }, "drag");
+    expect(againWords(dragged, dragged.source)).toBeNull();
+  });
+});
+
+describe("the places a held thing can go", () => {
+  it("are lit, and the one it is over more so", () => {
+    const s = scene("Room", "choice-odds", 1);
+    const taken = picked(s, { kind: "action", action: "pickLock" });
+    const at = (t: Taken, cell: string) => aimAt(t, (p) => p.at === "cell" && p.cell === cell);
+    expect([at(taken, "C1"), at(taken, "C2"), at(taken, "B1")]).toEqual(["can", "can", null]);
+    const over = { ...taken, over: taken.targets[1]?.key ?? null };
+    expect([at(over, "C1"), at(over, "C2")]).toEqual(["can", "over"]);
+  });
+});
+
+describe("what stops a thing", () => {
+  it("lets a piece that is kept be picked up, to show the rooms it can't go to", () => {
+    const s = scene("Room", "chained");
+    const piece: Source = { kind: "rogue", rogue: "lydia" };
+    expect(targetsOf(s, piece)).toEqual([]);
+    expect(stopsOf(s, piece).length).toBeGreaterThan(0);
+    expect(canTake(s, piece)).toBe(true);
+  });
+});
+
+describe("a turn with nothing left to lose", () => {
+  it("is one with no actions left, or nothing to do with them", () => {
+    const done = (name: string) => turnDone(scene("Now", name).state, "spider");
+    expect(done("turn-nothing-left")).toBe(true);
+    expect(done("turn-free-left")).toBe(true);
+    expect(done("turn-hold")).toBe(false);
+  });
+});

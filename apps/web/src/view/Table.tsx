@@ -3,9 +3,10 @@
  * rogue this player doesn't hold (their turn, or a window or choice that asks
  * them), the box shows their discard, their cards in play, their hand as
  * backs and their deck, with their gear and actions, so whoever is watching
- * can follow what they do. What they're on (`net/attention.ts`) shows here
- * too: a card they lift rises, and what they're reading on the map (a room's
- * options, an enemy's card) takes the box's lower part. Nothing of theirs
+ * can follow what they do. Their cards are pictures here, never cards made
+ * small: each one's details card has it in full. What they're on
+ * (`net/attention.ts`) shows here too: a card they lift rises, and an enemy
+ * they're reading on the map takes the box's lower part. Nothing of theirs
  * opens over the map; there it is only a ring.
  *
  * Pure views: they draw only their props, which `tableData` and `readingData`
@@ -13,7 +14,7 @@
  */
 import { enemyVitals, getCardDef, getRogueDef, type RogueId } from "@rogues/engine";
 import cardBackUrl from "../assets/branding/card-back.svg";
-import { roguesAsked, roguesToMove, shownSide } from "../game/describe.ts";
+import { roguesAsked, roguesToMove } from "../game/describe.ts";
 import {
   type HeldItem,
   heldGear,
@@ -23,9 +24,7 @@ import {
   turnActions,
 } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
-import { optionSide } from "../game/odds.ts";
-import { cellOptions } from "../game/options.ts";
-import { AbilityFace, CardFace } from "./Card.tsx";
+import { AbilityThumb, CardThumb } from "./Card.tsx";
 import { detailsKey } from "./detailsKey.ts";
 import { ActionPips, actionWords, GearCount, gearWords } from "./Party.tsx";
 import { type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
@@ -49,8 +48,6 @@ export interface SeatBack {
   key: string;
   uid: number;
   lifted: boolean;
-  /** Its player has its menu open. */
-  menu: boolean;
 }
 
 export interface TableSeat {
@@ -68,10 +65,10 @@ export interface TableSeat {
   hand: SeatBack[];
 }
 
-/** What a partner is reading, in their box: a room's options with what they roll, or an enemy's card. */
+/** What a partner is reading, in their box: an enemy's card. */
 export interface Reading {
-  /** The enemy's card, for the stage; null for a room. */
-  defId: string | null;
+  /** The enemy's card, for the stage. */
+  defId: string;
   name: string;
   rows: { label: string; side: string }[];
 }
@@ -148,15 +145,13 @@ export function tableData(scene: Scene): TableSeat[] {
         key: String(uid),
         uid,
         lifted: onCard(uid),
-        menu: onCard(uid) && on?.how === "menu",
       })),
     };
   });
 }
 
 /**
- * What the one partner the game is on is reading: the room whose menu they
- * have open, with what it offers them, or the enemy they're pointing at.
+ * What the one partner the game is on is reading: the enemy they're pointing at.
  * Null while anything else is being resolved, or they're on nothing to read.
  */
 export function readingData(scene: Scene, table: TableSeat[]): Reading | null {
@@ -166,17 +161,6 @@ export function readingData(scene: Scene, table: TableSeat[]): Reading | null {
   const on = scene.attention?.[seat.who.id]?.on;
   if (!on) return null;
   const target = on.target;
-  if (target.kind === "location" && on.how === "menu") {
-    const room = state.locations.find((l) => l.cell === target.cell);
-    if (!room) return null;
-    const prompt = { ...state.pending, options: [...scene.others] };
-    const options = cellOptions(state, prompt, target.cell).filter((o) => o.player === seat.who.id);
-    return {
-      defId: null,
-      name: shownSide(room).name,
-      rows: options.map((o) => ({ label: o.label, side: optionSide(o, scene.previews(o)) })),
-    };
-  }
   if (target.kind === "enemy") {
     const enemy = state.enemies.find((e) => e.uid === target.enemy);
     if (!enemy) return null;
@@ -242,7 +226,7 @@ export function SeatView({ seat, compact }: { seat: TableSeat; compact: boolean 
           role="img"
           aria-label={`${name}'s discard pile: ${seat.discard.count}`}
         >
-          {seat.discard.top && <CardFace defId={seat.discard.top} size="hand" />}
+          {seat.discard.top && <CardThumb defId={seat.discard.top} />}
           <span className="r-seat-count" data-pile-count="">
             {seat.discard.count}
           </span>
@@ -260,11 +244,10 @@ export function SeatView({ seat, compact }: { seat: TableSeat; compact: boolean 
             data-held={c.held !== null}
           >
             {c.defId === null ? (
-              <AbilityFace who={seat.who} />
+              <AbilityThumb who={seat.who} />
             ) : (
-              <CardFace
+              <CardThumb
                 defId={c.defId}
-                size="hand"
                 item={{
                   ...(c.uid !== null && { uid: c.uid }),
                   usesLeft: c.usesLeft,
@@ -290,7 +273,6 @@ export function SeatView({ seat, compact }: { seat: TableSeat; compact: boolean 
             data-motion={anchor.card(h.uid)}
             data-back=""
             data-lifted={h.lifted}
-            data-menu={h.menu}
           >
             <img src={cardBackUrl} alt="" draggable={false} />
           </span>

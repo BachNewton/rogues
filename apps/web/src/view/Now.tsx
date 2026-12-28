@@ -61,11 +61,11 @@ import { type LastResult, resultIn } from "../game/lastResult.ts";
 import { effectLines } from "../game/log.ts";
 import { anchor } from "../game/motions.ts";
 import { type Odds, oddsOf } from "../game/odds.ts";
-import { generalOptions } from "../game/options.ts";
 import { type TestNumbersData, testNumbers } from "../game/roll.ts";
 import { refreshNote } from "../game/round.ts";
 import { leads, type PlayedStep, restsOnTurn, type StepShown, stepKind } from "../game/steps.ts";
 import { keyHint } from "../input/keys.ts";
+import type { Aim } from "../ui/acting.ts";
 import {
   answersOnMap,
   marksFor,
@@ -75,7 +75,7 @@ import {
   pileChoice,
   sheetOption,
 } from "../ui/menuModel.ts";
-import { CardFace, CardThumb } from "./Card.tsx";
+import { CardFace, CardThumb, type ItemMarks, itemMarks } from "./Card.tsx";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
 import { ActionRow, Button } from "./kit.tsx";
@@ -83,7 +83,7 @@ import { OddsMark } from "./Odds.tsx";
 import { type ProposedRoll, withProposal } from "./proposal.ts";
 import { type RogueBadge, RogueName, RogueToken, rogueBadge } from "./RogueBadge.tsx";
 import { RollBar } from "./RollBar.tsx";
-import { type DropState, type Scene, viewerOf } from "./scene.ts";
+import { type Scene, viewerOf } from "./scene.ts";
 import {
   type Reading,
   ReadingView,
@@ -115,24 +115,19 @@ export type NowAction =
   /** Backs out of the action the player is building up to. */
   | { kind: "back" }
   /** Moves everyone on from a step that waits, for the player who leads it. */
-  | { kind: "continue" }
-  | { kind: "endTurn" }
-  /** Holds the turn, passing it to the next rogue. */
-  | { kind: "hold" };
+  | { kind: "continue" };
 
 export interface NowButton {
   key: string;
-  /** Its place among what the keyboard steps through (`panelEntries`), which also has the answers on the map; -1 for Continue, End turn and Hold. */
+  /** Its place among what the keyboard steps through (`panelEntries`), which also has the answers on the map; -1 for Continue. */
   index: number;
-  /** The option's kind, "view" for another rogue's hand, "continue", "endTurn" or "hold". */
+  /** The option's kind, "view" for another rogue's hand, or "continue". */
   kind: string;
-  /** Roll, End turn, and an answer with the cards marked (Replace, Shuffle back): the box's main button. */
+  /** Roll, and an answer with the cards marked (Replace, Shuffle back): the box's main button. */
   primary: boolean;
-  /** End turn, when it is all that's left to do: it stands out. */
-  calling?: boolean;
   /** Highlighted for the keyboard and gamepad, with the cursor ring shown. */
   focused: boolean;
-  /** The key that presses it: confirm on the highlighted button, End turn's and Hold's own. */
+  /** The key that presses it: confirm on the highlighted button. */
   hint: string | null;
   /** Its words; for another rogue's hand, what follows their name ("can respond"); null for a rogue an answer picks. */
   label: string | null;
@@ -155,9 +150,17 @@ export interface NowButton {
 export type StagePiece =
   /**
    * A card; `uid` when it is a card in the game, not one only being read about; `held` when it was
-   * played for the action and could still go back to the hand; `quiet` when nothing opens for it.
+   * played for the action and could still go back to the hand; `quiet` when nothing opens for it;
+   * `item` for one in play: its uses, not its cost.
    */
-  | { kind: "card"; defId: string; uid?: Uid; held?: boolean; quiet?: boolean }
+  | {
+      kind: "card";
+      defId: string;
+      uid?: Uid;
+      held?: boolean;
+      quiet?: boolean;
+      item?: ItemMarks | null;
+    }
   | { kind: "rogue"; who: RogueBadge }
   | { kind: "location"; name: string; type: string }
   | { kind: "dice"; dice: [number, number] | null; rollKey: string }
@@ -394,7 +397,7 @@ function windowHead(
   }
 }
 
-/** One plain line on how to respond, when the rogue on screen has a card lit up. */
+/** One plain line on how to respond, when the rogue on screen has a card to do it with. */
 function hintFor(
   prompt: GameState["pending"],
   ready: CardState[],
@@ -412,8 +415,8 @@ function hintFor(
   }
   if (!prompt || (ready.length === 0 && !sheet)) return null;
   const what = ready.length === 0 ? "your ability" : sheet ? "a card or your ability" : "a card";
-  if (prompt.kind === "test") return `Boost before rolling: click ${what} that's lit up`;
-  if (prompt.kind === "window") return `To respond, click ${what} that's lit up`;
+  if (prompt.kind === "test") return `Boost before rolling: play ${what} that isn't dimmed`;
+  if (prompt.kind === "window") return `To respond, play ${what} that isn't dimmed`;
   return null;
 }
 
@@ -600,23 +603,19 @@ function resultTold(state: GameState, result: LastResult): Told {
   };
 }
 
-/** How to act on a turn: what costs no action is always on a card. Null with only End turn left, which is the button. */
+/** How to act on a turn. Null with only End turn left, which is lit on the plate. */
 function turnHint(actionsLeft: number, onlyEndTurn: boolean): string | null {
   if (onlyEndTurn) return null;
   return actionsLeft > 0
-    ? "Act on a room, a card or the deck."
-    : "To do it, click a card that's lit up.";
+    ? "Drag an action, a card or your piece to where it goes."
+    : "What costs no action can still be used.";
 }
 
-/** A rogue's turn with nothing waiting: whose it is, what they have left, and End turn for whoever plays them, with Hold beside it until they commit to the turn. */
+/** A rogue's turn with nothing waiting: whose it is and what they have left. What ends it is on their plate (`Plate.tsx`). */
 function turnNow(scene: Scene, prompt: Prompt): NowData {
-  const { state, ui, seats } = scene;
+  const { state, seats } = scene;
   const rogue = rogueById(state, prompt.players[0] ?? state.activeRogue ?? "");
   const badge = rogueBadge(rogue);
-  // Only for whoever plays the acting rogue: anyone else sees the turn, with nothing to press.
-  const offered = (kind: "endTurn" | "hold") =>
-    generalOptions(prompt).find((o) => o.kind === kind && seats.includes(o.player));
-  const endTurn = offered("endTurn");
   // How much is left of the turn is the engine's to say: the options here are only this player's.
   const left = turnLeft(state, rogue.id);
   return {
@@ -628,43 +627,9 @@ function turnNow(scene: Scene, prompt: Prompt): NowData {
     title: left.title,
     summary: left.detail,
     why: promptNote(state),
-    hint: endTurn ? turnHint(rogue.actionsLeft, left.onlyEndTurn) : null,
-    buttons: endTurn
-      ? [
-          {
-            key: "endTurn",
-            index: -1,
-            kind: "endTurn",
-            // Plain while there are actions to take: ending the turn isn't what comes next yet.
-            primary: rogue.actionsLeft + rogue.eventActionsLeft === 0 || left.onlyEndTurn,
-            calling: left.onlyEndTurn,
-            focused: false,
-            hint: keyHint("endTurn", ui.device),
-            label: "End turn",
-            // An injury can ask for a roll as the turn ends.
-            odds: oddsOf(scene.previews(endTurn)),
-            who: null,
-            view: false,
-            action: { kind: "endTurn" },
-          },
-          ...(offered("hold")
-            ? [
-                {
-                  key: "hold",
-                  index: -1,
-                  kind: "hold",
-                  primary: false,
-                  focused: false,
-                  hint: keyHint("holdTurn", ui.device),
-                  label: "Hold",
-                  who: null,
-                  view: false,
-                  action: { kind: "hold" as const },
-                },
-              ]
-            : []),
-        ]
-      : [],
+    // Only for whoever plays the acting rogue: anyone else sees the turn, with nothing to do.
+    hint: seats.includes(rogue.id) ? turnHint(rogue.actionsLeft, left.onlyEndTurn) : null,
+    buttons: [],
   };
 }
 
@@ -992,7 +957,7 @@ export function nowData(scene: Scene): NowData {
   const now = resolvingNow(scene);
   const data = withProposal(scene, now);
   const table = tableData(scene);
-  if (table.length === 0) return data;
+  if (table.length === 0) return { ...data, stage: withMarks(scene, data.stage) };
   const prompt = scene.state.pending;
   const turn = prompt?.kind === "action" && !scene.step && !data.proposal;
   const reading = turn ? readingData(scene, table) : null;
@@ -1000,12 +965,18 @@ export function nowData(scene: Scene): NowData {
   if (turn && reading) {
     return { ...turnNow(scene, prompt), table, reading, stage: readingStage(reading) };
   }
-  return { ...data, table, reading: null };
+  return { ...data, stage: withMarks(scene, data.stage), table, reading: null };
+}
+
+/** A card in play on the stage, with the marks it has among the cards in play. */
+function withMarks(scene: Scene, stage: StagePiece): StagePiece {
+  if (stage.kind !== "card" || stage.uid === undefined) return stage;
+  return { ...stage, item: itemMarks(scene, stage.uid) };
 }
 
 /** What a partner is reading, on the stage. It comes and goes as they look around, so nothing opens for it, wherever this player's pointer is. */
-function readingStage({ defId, name }: Reading): StagePiece {
-  return defId ? { kind: "card", defId, quiet: true } : { kind: "location", name, type: "" };
+function readingStage({ defId }: Reading): StagePiece {
+  return { kind: "card", defId, quiet: true };
 }
 
 /** What is being resolved now, or whose turn it is. */
@@ -1165,14 +1136,14 @@ function Boosts({ boosts }: { boosts: BoostRow[] }) {
   );
 }
 
-/** The box's left, under its title: what this is about, at a hand card's size, always in the same place and size. */
+/** The box's left, under its title: what this is about, at a mini card's size, always in the same place and size. */
 function Stage({ piece }: { piece: StagePiece }) {
   switch (piece.kind) {
     case "card": {
       if (piece.quiet) {
         return (
           <span className="r-now-card">
-            <CardFace defId={piece.defId} size="hand" />
+            <CardFace defId={piece.defId} size="mini" />
           </span>
         );
       }
@@ -1184,7 +1155,7 @@ function Stage({ piece }: { piece: StagePiece }) {
       return (
         // biome-ignore lint/a11y/noNoninteractiveTabindex: focus shows its details card, as hovering does
         <span className="r-now-card" data-held={piece.held ?? false} tabIndex={0} {...marks}>
-          <CardFace defId={piece.defId} size="hand" />
+          <CardFace defId={piece.defId} size="mini" {...(piece.item && { item: piece.item })} />
           {piece.held && <span className="r-held">Held</span>}
         </span>
       );
@@ -1288,7 +1259,6 @@ function Buttons({
           name={b.kind}
           hint={b.hint}
           focused={b.focused}
-          attention={b.calling ?? false}
           onPointerEnter={() => b.index >= 0 && onHover?.(b)}
           onPointerLeave={() => onHover?.(null)}
           onPress={() => onPress?.(b.action)}
@@ -1319,13 +1289,13 @@ function Buttons({
  */
 export function NowView({
   data,
-  drop = "none",
+  drop = null,
   announced = null,
   onHover,
   onPress,
 }: {
   data: NowData;
-  drop?: DropState;
+  drop?: Aim;
   /** What a screen reader is told of what is being weighed, once the player has rested on it. */
   announced?: string | null;
   /** The pointer came onto a button the keyboard can step to, which becomes the highlighted one, or left it (null). */
@@ -1344,7 +1314,7 @@ export function NowView({
       className="r-now r-panel"
       data-showing={data.showing}
       data-proposal={Boolean(data.proposal)}
-      data-drop={drop !== "none"}
+      data-drop={drop !== null}
       data-over={drop === "over"}
       aria-label={data.label}
     >

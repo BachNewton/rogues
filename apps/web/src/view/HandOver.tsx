@@ -50,7 +50,7 @@ export function slideOf(scene: Scene, rogue: RogueId): "in" | undefined {
   return scene.ui.handOver?.to === rogue ? "in" : undefined;
 }
 
-/** The cards that were on screen, sliding away: drawn in the band, under the row arriving. */
+/** The cards that were on screen, sliding away: drawn in the band, under the row arriving. The plate doesn't slide: it is the next rogue's at once. */
 export function LeavingRowView({ data }: { data: HandOverData }) {
   return (
     data.leaving && (

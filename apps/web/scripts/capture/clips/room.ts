@@ -1,13 +1,12 @@
 import { clip } from "../clip.ts";
 
 export default clip({
-  about:
-    "A card that asks which room: pointing at each shows the roll it would be, under the question",
+  about: "A card that asks which room: held up, pointing at each shows the roll it would be",
   start: { example: "Room/choice-odds", drop: 1, more: [{ op: "forceDice", values: [4, 4] }] },
   async play(d) {
     d.caption("Spider's turn. Lockpicks is in play, and two locked rooms are in reach.");
     await d.hold(2400);
-    d.caption("She clicks Lockpicks. The box asks which room.");
+    d.caption("She clicks Lockpicks. The rooms it can go to are ringed.");
     await d.click("inplay:Lockpicks");
     await d.away();
     await d.hold(2400);

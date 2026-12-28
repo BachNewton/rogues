@@ -80,7 +80,7 @@
 }
 .r-setting[data-focused="true"] {
   outline: 3px solid var(--r-focus);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 .r-setting-name {
   font-weight: 600;
@@ -123,7 +123,7 @@
 .r-textarea:focus-visible,
 .r-input:focus-visible {
   outline: 3px solid var(--r-focus);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 
 /* Dev only: the report a game was loaded from. Top centre, under the round strip. */

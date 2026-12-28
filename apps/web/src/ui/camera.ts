@@ -8,11 +8,11 @@
  * map moves, the camera lives here and is written straight to the map layer's
  * `transform`, once an animation frame, so no React render happens on the way.
  * When the map has been still for a moment, the UI store's `camera` is set to
- * match: that is what the rest of the app reads (a room's menu, a bug report).
+ * match: that is what the rest of the app reads (a bug report).
  *
  * What's placed from the camera can't follow it frame by frame, so it goes
- * when the map starts to move: a room's menu closes, and `onCameraMove` tells
- * the details layer to put away its card.
+ * when the map starts to move: `onCameraMove` tells the details layer to put
+ * away its card.
  */
 import { useGame } from "../game/store.ts";
 import {
@@ -94,8 +94,6 @@ function begin(): void {
   if (moving) return;
   moving = true;
   mark(true);
-  const ui = useUi.getState();
-  if (ui.menu?.kind === "cell") ui.closeMenu();
   for (const fn of listeners) fn();
 }
 
@@ -230,19 +228,7 @@ export function releaseCamera(): void {
   if (moving && frame === 0) frame = requestAnimationFrame(tick);
 }
 
-/** Brings the map to rest now, where it is. */
-function finish(): void {
-  if (!moving) return;
-  if (frame !== 0) cancelAnimationFrame(frame);
-  frame = 0;
-  dirty = false;
-  write();
-  if (!dragging) settle();
-}
-
 useUi.subscribe((now, before) => {
   // The map layer is placed from the viewport's centre.
   if (now.viewport !== before.viewport) write();
-  // A room's menu is placed from the camera at rest: opened mid-move, the move ends there.
-  if (now.menu !== before.menu && now.menu?.kind === "cell") finish();
 });

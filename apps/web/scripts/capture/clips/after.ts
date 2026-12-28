@@ -7,8 +7,7 @@ export default clip({
     d.caption(
       "Spider picks a lock. All According to Plan is in her hand: it adds 2 after the dice.",
     );
-    await d.click("room:B1");
-    await d.click("option:Pick a lock");
+    await d.drag("button:Pick lock", "room:B1", { after: 600 });
     await d.away();
     await d.hold(3000);
     d.caption("She rolls 2 short, and the card lights up: it can answer this roll.");
@@ -19,7 +18,7 @@ export default clip({
     await d.hover("hand:All According to Plan");
     await d.hold(3000);
     d.caption("She plays it, and the lock opens.");
-    await d.click("hand:All According to Plan", { after: 2200 });
+    await d.drag("hand:All According to Plan", "css:.r-now", { after: 2200 });
     await d.away();
     await d.hold(3200);
   },

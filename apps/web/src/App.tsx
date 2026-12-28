@@ -1,10 +1,10 @@
 import { useGame } from "./game/store.ts";
 import { useGamepad } from "./input/useGamepad.ts";
 import { useKeyboard } from "./input/useKeyboard.ts";
+import { useTaking } from "./input/useTaking.ts";
 import { useOnline } from "./net/online.ts";
 import { useSettings } from "./ui/settings.ts";
 import {
-  ContextMenu,
   DebugPanel,
   Details,
   GameOver,
@@ -24,6 +24,7 @@ export function App() {
   const outdated = useOnline((s) => s.outdated);
   const speed = useSettings((s) => s.gameSpeed);
   useKeyboard();
+  useTaking();
   useGamepad();
   return (
     <div className="r-app" style={{ "--r-speed": speed } as React.CSSProperties}>
@@ -35,7 +36,6 @@ export function App() {
         <>
           <MapView />
           <Hud />
-          <ContextMenu />
           <Details />
           <GameOver />
           <DebugPanel />

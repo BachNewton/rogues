@@ -1,4 +1,4 @@
-export { type ActionStop, actionStops } from "./actionStops.ts";
+export { ACTION_RULES, type ActionStop, actionStops } from "./actionStops.ts";
 export { type BackOut, backOut, type HeldCosts, heldCosts } from "./backOut.ts";
 export {
   type BlockedReason,
@@ -34,9 +34,11 @@ export { zoneOf } from "./engine/zones.ts";
 export { type Command, type CommandMark, Game, type Update } from "./game.ts";
 export { cardKeywords } from "./keywords.ts";
 export {
+  type OptionAsks,
   type OptionPreview,
   type OptionPreviews,
   type Outcome,
+  optionAsks,
   optionPreviews,
   type SuccessGains,
 } from "./optionPreview.ts";

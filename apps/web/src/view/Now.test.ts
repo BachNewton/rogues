@@ -22,49 +22,29 @@ function buttons(html: string): string[] {
 }
 
 describe("the now box", () => {
-  it("is never empty: a turn with nothing waiting says whose it is, and offers End turn", () => {
+  it("is never empty: a turn with nothing waiting says whose it is, with nothing to press", () => {
     const { data, html } = box("turn");
     expect(data).toMatchObject({
       showing: "turn",
       kicker: ["Spider's turn"],
       title: "4 actions left",
     });
-    const endTurn = buttons(html).at(-1);
-    expect(endTurn).toContain("End turn");
-    // With actions still to take, ending the turn isn't the box's main action.
-    expect(endTurn).toContain('data-kind="plain"');
+    // What ends the turn is on the rogue's plate.
+    expect(buttons(html)).toEqual([]);
   });
 
-  it("makes End turn the main action once the actions are spent", () => {
-    for (const spent of ["turn-nothing-left", "turn-free-left"]) {
-      const endTurn = buttons(box(spent).html).at(-1);
-      expect(endTurn).toContain("End turn");
-      expect(endTurn).toContain('data-kind="primary"');
-    }
-  });
-
-  it("offers Hold to the left of End turn until the turn is taken, and says who it passes to", () => {
-    const { data, html } = box("turn-hold");
+  it("says who the turn can be held for until it is taken", () => {
+    const { data } = box("turn-hold");
     expect(data).toMatchObject({
       kicker: ["Spider's turn"],
       title: "4 actions left",
       summary: "Spider can act now, or hold and pass the turn to Lydia.",
     });
-    const [hold, endTurn, ...rest] = buttons(html);
-    expect(rest).toEqual([]);
-    expect(hold).toContain("Hold");
-    expect(hold).toContain('data-kind="plain"');
-    expect(hold).toContain('<span class="r-key">H</span>');
-    expect(endTurn).toContain("End turn");
-
-    // Someone who doesn't hold Spider reads the same, with nothing to press.
+    // Someone who doesn't hold Spider reads the same.
     const partner = box("turn-hold-not-yours").data;
-    expect(partner).toMatchObject({ title: data.title, summary: data.summary, buttons: [] });
-
-    for (const taken of ["turn-actions-spent", "turn-last"]) {
-      expect(box(taken).data.buttons.map((b) => b.label)).toEqual(["End turn"]);
+    expect(partner).toMatchObject({ title: data.title, summary: data.summary });
+    for (const taken of ["turn-actions-spent", "turn-last"])
       expect(box(taken).data.summary).toBeNull();
-    }
   });
 
   it("shows another player's turn with nothing to press", () => {
@@ -74,29 +54,26 @@ describe("the now box", () => {
     expect(data.hint).toBeNull();
   });
 
-  it("says when ending the turn is all that's left, and has End turn stand out", () => {
-    const { data, html } = box("turn-nothing-left");
+  it("says when ending the turn is all that's left", () => {
+    const { data } = box("turn-nothing-left");
     expect(data).toMatchObject({
       showing: "turn",
       title: "Nothing left to do",
       summary: "All that's left is for Spider to end the turn.",
       hint: null,
     });
-    expect(buttons(html)).toHaveLength(1);
-    expect(buttons(html)[0]).toContain('data-attention="true"');
-    // Someone who doesn't hold Spider reads the same, with nothing to press.
+    // Someone who doesn't hold Spider reads the same.
     const partner = box("turn-nothing-left-not-yours").data;
-    expect(partner).toMatchObject({ title: data.title, summary: data.summary, buttons: [] });
+    expect(partner).toMatchObject({ title: data.title, summary: data.summary });
   });
 
   it("doesn't call for the end of a turn while something free can be done", () => {
-    const { data, html } = box("turn-free-left");
+    const { data } = box("turn-free-left");
     expect(data).toMatchObject({
       title: "No actions left",
       summary: "Spider can still do what costs no action.",
-      hint: "To do it, click a card that's lit up.",
+      hint: "What costs no action can still be used.",
     });
-    expect(buttons(html)[0]).toContain('data-attention="false"');
     const partner = box("turn-free-left-not-yours").data;
     expect(partner).toMatchObject({
       title: data.title,
@@ -203,7 +180,7 @@ describe("a roll", () => {
     const window = box("after-roll").data;
     expect(window.test?.words).toBe("1 short of 8");
     expect(window.why).toBeNull();
-    expect(window.hint).toMatch(/^To respond, click a card/);
+    expect(window.hint).toMatch(/^To respond, play a card/);
   });
 });
 
@@ -238,10 +215,9 @@ describe("a spell that does its work as it is rolled", () => {
 });
 
 describe("Whisper's action for an event", () => {
-  it("is told apart from the others, and keeps End turn plain while it is left", () => {
+  it("is told apart from the others", () => {
     const { data } = box("event-action-left");
     expect(data.title).toBe("1 action left, for an event");
-    expect(data.buttons.find((b) => b.kind === "endTurn")).toMatchObject({ primary: false });
   });
 });
 
@@ -256,18 +232,17 @@ describe("enemies that a hidden Grav holds back", () => {
 });
 
 describe("what rests on a turn that goes on", () => {
-  it("has the box, with what is left of the turn and the turn's own buttons: nothing to put it away", () => {
+  it("has the box, with what is left of the turn, and nothing to put it away", () => {
     const { data, html } = box("success");
     expect(data).toMatchObject({ showing: "rest", title: "Need 8", left: "3 actions left" });
     expect(pill(html)).toBe("Success");
-    expect(data.buttons.map((b) => b.kind)).toEqual(["endTurn"]);
+    expect(data.buttons).toEqual([]);
     expect(html).toContain("3 actions left");
   });
 
   it("is there for the end of a turn whose last action it was", () => {
     const { data } = box("result-last-action");
-    expect(data).toMatchObject({ showing: "rest", left: "Nothing left to do" });
-    expect(data.buttons).toMatchObject([{ kind: "endTurn", primary: true }]);
+    expect(data).toMatchObject({ showing: "rest", left: "Nothing left to do", buttons: [] });
   });
 
   it("is the same on a partner's screen, with nothing to press", () => {
@@ -440,10 +415,7 @@ describe("a room's On Reveal, resting", () => {
         effects,
       });
       expect(data.why, name).toMatch(why);
-      expect(
-        data.buttons.map((b) => b.label),
-        name,
-      ).toEqual(["End turn"]);
+      expect(data.buttons, name).toEqual([]);
     }
   });
 });
@@ -621,7 +593,7 @@ describe("backing out of an action still being built up to", () => {
 });
 
 describe("something being weighed", () => {
-  it("shows the roll it would start, marked as only considered, with the turn's own buttons", () => {
+  it("shows the roll it would start, marked as only considered", () => {
     const { data, html } = box("propose-action");
     expect(data).toMatchObject({
       showing: "turn",
@@ -634,7 +606,6 @@ describe("something being weighed", () => {
         rolls: [{ head: null, numbers: { words: "72% chance to succeed", sum: "+ 2 Dexterity" } }],
       },
     });
-    expect(data.buttons.map((b) => b.kind)).toEqual(["endTurn", "hold"]);
     expect(html).toContain('data-proposal="true"');
     expect(html).not.toContain("r-die");
     expect(pill(html)).toBeNull();
@@ -646,7 +617,6 @@ describe("something being weighed", () => {
     const { data } = box("propose-over-result");
     expect(data).toMatchObject({ title: "Need 8", test: null, effects: [] });
     expect(data.proposal?.rolls).toHaveLength(1);
-    expect(data.buttons.map((b) => b.kind)).toEqual(["endTurn"]);
     const example = findExample("Now", "propose-over-result");
     if (!example) throw new Error("No example");
     const { scene } = runExample(example);
@@ -757,12 +727,5 @@ describe("something being weighed", () => {
     const { data, html } = box("propose-partner-hidden");
     expect(data.kicker).toContain("A card in hand");
     expect(html).not.toContain("Chokehold");
-    // With nothing weighed, the menu they have open: what each option rolls, and no odds.
-    const menu = box("partner-menu");
-    expect(menu.data.reading?.rows[0]).toEqual({
-      label: "Attack Varick, the Prison Warden",
-      side: "1 action · 2d6 + Might",
-    });
-    expect(menu.html).not.toMatch(/\d%</);
   });
 });

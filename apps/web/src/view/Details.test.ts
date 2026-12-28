@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { detailsData } from "./Details.tsx";
 import { detailsKey } from "./detailsKey.ts";
-import { roomCardData } from "./Menus.tsx";
 import { partyData } from "./Party.tsx";
 import { roomData } from "./Room.tsx";
 import type { Scene } from "./scene.ts";
@@ -110,15 +109,15 @@ describe("what is true for now", () => {
     });
   });
 
-  it("is in the menus of that room and of the one next door they can't move to", () => {
+  it("is on that room's own card, and on that of the one next door they can't move to", () => {
     const scene = sceneOf("room-kept");
-    expect(roomCardData(scene, "B1")).toMatchObject({
+    expect(detailsData(scene, detailsKey.room("B1"))).toMatchObject({
+      kind: "room",
       notes: [{ name: "Lure" }],
-      cantMove: null,
     });
-    expect(roomCardData(scene, "B2")).toMatchObject({
+    expect(detailsData(scene, detailsKey.room("B2"))).toMatchObject({
       notes: [],
-      cantMove: "Lure keeps Lydia in Cell Block A until the round ends.",
+      note: "Lure keeps Lydia in Cell Block A until the round ends.",
     });
   });
 
@@ -165,7 +164,7 @@ describe("what a mark means", () => {
     const scene = sceneOf("card-in-play");
     const item = scene.state.rogues[0]?.inPlay[0];
     expect(detailsData(scene, detailsKey.card(item?.uid ?? ""))).toMatchObject({
-      note: expect.stringMatching(/^4 of 4 uses left/),
+      item: { usesLeft: 4, exhausted: false },
     });
   });
 });

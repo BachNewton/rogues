@@ -25,6 +25,19 @@
   --r-k: var(--r-class-neutral);
   --r-on: var(--r-on-neutral);
 }
+/* A card of no class, by what it is. */
+[data-class="enemy"] {
+  --r-k: var(--r-tone-enemy);
+  --r-on: var(--r-on-tone-enemy);
+}
+[data-class="danger"] {
+  --r-k: var(--r-tone-danger);
+  --r-on: var(--r-on-tone-danger);
+}
+[data-class="room"] {
+  --r-k: var(--r-tone-room);
+  --r-on: var(--r-on-tone-room);
+}
 
 /* A rogue wherever the HUD names them: their token, then their name. */
 .r-rogue-name {

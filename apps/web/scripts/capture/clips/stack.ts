@@ -20,8 +20,7 @@ export default clip({
     await d.click("hand:Lure", { after: 600 });
     await d.click("enemy #4", { after: 2000 });
     d.caption("She attacks one of the two Officials, and it falls out of their stack.");
-    await d.click("room:B1");
-    await d.click("option:Attack Imperial Official", { after: 600 });
+    await d.drag("button:Attack", "enemy #2", { after: 600 });
     await d.click("button:Roll", { after: 3500 });
   },
 });

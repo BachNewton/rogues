@@ -17,7 +17,8 @@ export default clip({
   async play(d) {
     d.caption("Falo ends the last turn. The light goes to Move, and then the enemies move.");
     await d.hold(2400);
-    await d.click("button:End turn", { after: 0 });
+    await d.click("button:End turn", { after: 500 });
+    await d.click("button:End anyway?", { after: 0 });
     await reaches(d, "move");
     await reaches(d, "attack");
     d.caption("On to Attack.");

@@ -14,12 +14,16 @@ export default clip({
   about: "The end of a round in which nothing happens: each step, at the pace the game shows it",
   start: { example: "Round/round-two", drop: 2 },
   async play(d) {
-    d.caption("Round 1. No enemy is on the map. Spider ends their turn.");
+    d.caption(
+      "Round 1. No enemy is on the map. Spider ends their turn, with actions left, so it asks once more.",
+    );
     await d.hold(2600);
-    await d.click("button:End turn", { after: 1400 });
+    await d.click("button:End turn", { after: 500 });
+    await d.click("button:End anyway?", { after: 1400 });
     d.caption("Lydia ends theirs, the last of the round. From here the game moves by itself.");
     await d.hold(2600);
-    await d.click("button:End turn", { after: 0 });
+    await d.click("button:End turn", { after: 500 });
+    await d.click("button:End anyway?", { after: 0 });
     await says(d, "No enemy moves");
     d.caption("THREAT 1 of 4: MOVE (passes by itself)");
     await says(d, "No enemy attacks");

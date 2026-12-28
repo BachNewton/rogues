@@ -315,9 +315,7 @@ useUi.subscribe((s, before) => {
     s.over !== before.over ||
     s.pointing !== before.pointing ||
     s.menuIndex !== before.menuIndex ||
-    s.menu !== before.menu ||
-    s.dragging?.uid !== before.dragging?.uid ||
-    s.dragging?.over !== before.dragging?.over ||
+    s.taken !== before.taken ||
     s.cursor !== before.cursor ||
     s.cursorVisible !== before.cursorVisible ||
     s.shownRogue !== before.shownRogue

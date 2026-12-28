@@ -18,6 +18,7 @@ const SRC = join(import.meta.dirname, "..");
  */
 const OWN_BUTTONS: Record<string, string> = {
   "r-card": "a card, in hand or in play, and the rogue's own ability beside them (Band.tsx)",
+  "r-act": "one of the basic actions, which is put on what it is done to (Actions.tsx)",
   "r-room": "a room on the map (Room.tsx)",
   "r-step": "a rogue's frame in the round strip, which opens their menu (Party.tsx)",
   "r-strip-menu": "the game menu's button on a touch screen, which has no key for it (Round.tsx)",

@@ -74,8 +74,9 @@ describe("the numbers on the bar's stretches", () => {
     const css = readFileSync(join(import.meta.dirname, "../styles/base/app.css"), "utf8");
     const [, beside] = /--r-now-w: calc\((\d+)px \+ var\(--r-card-max\)\)/.exec(css) ?? [];
     const [, least, share, most] =
-      /--r-card-max: clamp\((\d+)px, ([\d.]+)vh, (\d+)px\)/.exec(css) ?? [];
-    const card = Math.min(Math.max(Number(least), (Number(share) * height) / 100), Number(most));
+      /--r-card-max: round\(nearest, clamp\((\d+)px, ([\d.]+)vh, (\d+)px\), 2px\)/.exec(css) ?? [];
+    const wide = Math.min(Math.max(Number(least), (Number(share) * height) / 100), Number(most));
+    const card = Math.round(wide / 2) * 2;
     return Number(beside) + card - 2 * 12 - 2 * 1;
   }
 

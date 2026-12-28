@@ -14,10 +14,12 @@ import {
 import {
   APART_MS,
   anchor,
+  HELD_UP_MS,
   leadMs,
   MOTION_MS,
   type Motion,
   type Plan,
+  PUT_DOWN_MS,
   plan,
   planBack,
   planMs,
@@ -84,10 +86,13 @@ describe("a card", () => {
       card: uid,
       from: anchor.hand("spider"),
       to: anchor.discard("spider"),
+      played: true,
     });
+    // It is held up for everyone to read first, and only then goes to the pile.
+    const after = HELD_UP_MS + PUT_DOWN_MS;
     expect(p.holds).toEqual(
       expect.arrayContaining([
-        { anchor: anchor.discard("spider"), beat: 0, at: "end" },
+        { anchor: anchor.discard("spider"), beat: 0, at: "end", after },
         { anchor: anchor.gear("spider"), beat: 0, at: "end" },
       ]),
     );
