@@ -12,5 +12,7 @@ these rules is in [apps/web/CLAUDE.md](../web/CLAUDE.md).
 - **The room never decides who holds what.** Seats are shared and permissive:
   it passes on who sits where and takes whichever command arrives first, from
   anyone.
-- **The room never waits**: not for a player's acknowledgment, not on a timer,
-  and it sends no heartbeat.
+- **The room never waits**, on a timer or for a player, and it sends no
+  heartbeat. It keeps the place everyone has been moved on to beside the log, and
+  passes each leader's press on. What a step is, and who leads it, is for the
+  clients' engines.

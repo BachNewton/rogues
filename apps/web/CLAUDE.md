@@ -109,10 +109,12 @@ How it works is in "Online play" in
   event reconnects it (network back, tab shown, the player's Reconnect).
 - Every change applies locally at once; a command that loses a race is
   corrected silently from the room's log.
-- **The game goes at the pace of understanding.** What the rules do on their
-  own is shown a step at a time: a step with nothing new passes on a timer,
-  and one a player needs to take in holds until they acknowledge it, on their
-  own screen, with the one control that moves on (`game/steps.ts`, the queue
-  in `game/store.ts`). The game store's `state` is what the screen shows; its
-  `game` is the game as it stands. Never make the engine or the room wait for
-  an acknowledgment.
+- **The game goes at the pace of its leader.** What the rules do on their own is
+  shown a step at a time: a step with nothing new passes on a timer, and one to
+  take in waits for the rogue who leads it, whose holder's one press moves every
+  screen in the room. What a player only needs to know while they can act rests
+  beside what they're asked, with nothing to press. `game/steps.ts` says what
+  waits, what rests and who leads; the queue is in `game/store.ts`. The store's
+  `state` is what the screen shows; its `game` is the game as it stands. Never
+  make the engine wait, and never let a timeout or another player's press stand
+  in for the leader's.
