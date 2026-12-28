@@ -12,6 +12,7 @@ import {
   wouldSettle,
 } from "@rogues/engine";
 import { percent, rogueById } from "../game/describe.ts";
+import { shownDiscard } from "../game/held.ts";
 import { extras, oddsOf, type TestPreview, testsOf } from "../game/odds.ts";
 import { rollNumbers, type TestNumbersData, termName, type Weighed } from "../game/roll.ts";
 import { aimedTarget } from "../ui/acting.ts";
@@ -79,12 +80,15 @@ function weighedOn(scene: Scene, option: Option, preview: OptionPreview): Weighe
 /**
  * The card beside the box for a roll being weighed. A choice keeps the card
  * that asks it. A card the player points at isn't shown a second time: its
- * details card is up already.
+ * details card is up already. Nor is one a discard pile still counts.
  */
 function weighedCard(scene: Scene, now: NowData | null, option: Option, test: SkillTest) {
   if (now?.showing === "choice") return now.card;
   const card = testCard(scene, test);
-  return card?.uid === option.card ? null : card;
+  if (!card || card.uid === option.card) return null;
+  // A card still counted in a discard pile isn't shown beside the box as well: a roll to come for one already played.
+  const piled = scene.state.rogues.some((r) => shownDiscard(scene, r.id).includes(card.uid));
+  return piled ? null : card;
 }
 
 /** What an option would roll; only for the answer it is held over, when that is where its card would go. */

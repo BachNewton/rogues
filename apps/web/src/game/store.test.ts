@@ -105,7 +105,7 @@ describe("backing out of an action still being built up to, in the store", () =>
     // What was held is spent with the dice, once: the steps after have none of it.
     const kinds = () =>
       useGame.getState().transition?.plan.beats.flatMap((b) => b.motions.map((m) => m.kind)) ?? [];
-    expect(kinds()).toEqual(["card", "tally", "tally", "dice", "outcome"]);
+    expect(kinds()).toEqual(["tally", "tally", "dice", "outcome"]);
     for (;;) {
       expect(useGame.getState().held).toBeNull();
       useGame.getState().backOut();

@@ -38,7 +38,7 @@ import {
 } from "@rogues/engine";
 import type { Place } from "@rogues/server/protocol";
 import { create } from "zustand";
-import { mayBackOut } from "./held.ts";
+import { cardsInBox, mayBackOut } from "./held.ts";
 import { leadMs, type Plan, plan, planBack, planMs } from "./motions.ts";
 import { type OnScreen, onScreen, type Shown } from "./onScreen.ts";
 import { phaseNow } from "./round.ts";
@@ -173,7 +173,8 @@ function present(): void {
   timer = null;
   const head = queue[0];
   if (!head) return;
-  const { game, state: was, held } = useGame.getState();
+  const shown = useGame.getState();
+  const { game, state: was, held } = shown;
   const next = screenOf(game, head);
   const events = head.state.log.slice(was.log.length);
   // Only what follows on from what was on screen moves; anything else is a cut.
@@ -186,6 +187,7 @@ function present(): void {
           head.state,
           { was: held, now: next.held },
           { was: phaseNow(was), now: phaseNow(head.state) },
+          { was: cardsInBox(shown), now: cardsInBox(next) },
         )
       : null;
   const transition = moves && {

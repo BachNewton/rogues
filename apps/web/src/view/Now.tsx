@@ -537,9 +537,11 @@ function stepTold(
   }
 }
 
-/** What rests, as it was told when it happened. */
+/** What rests, as it was told when it happened, less the card played for it: that is done with, and in its pile. */
 function restTold({ state, events }: PlayedStep): Told | null {
-  return stepTold(state, { events });
+  const told = stepTold(state, { events });
+  if (!told?.card || getCardDef(told.card.defId).category !== "player") return told;
+  return { ...told, card: null, about: told.label };
 }
 
 /**

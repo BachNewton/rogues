@@ -74,6 +74,7 @@
   color: var(--r-muted);
 }
 .r-title-menu {
+  position: relative;
   width: min(300px, calc(100vw - 64px));
   margin: 22px 0 0 -6px;
   display: flex;
@@ -81,8 +82,12 @@
   align-items: stretch;
   gap: 8px;
 }
-/* What just happened, such as the campaign being deleted, under the choices. */
+/* What just happened, such as a campaign being started or deleted: under the choices and out of their flow, so nothing moves when it comes or goes. */
 .r-title-menu > .r-menu-empty {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
   text-align: center;
   color: var(--r-fg);
 }

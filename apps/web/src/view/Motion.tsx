@@ -615,7 +615,7 @@ function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
   if (m.played && playHeldUp(m, p)) return;
   const name = `card:${m.card}`;
   const was = firstOf(p.before.seen, name);
-  const is = m.leaves ? undefined : firstOf(p.after, name);
+  const is = firstOf(p.after, name);
   const into = is ? undefined : placeOf(p.after, m, m.to);
   // Where it isn't shown itself, it lands as its place shows it: a partner's discard pile shows its face.
   const face = into?.el.querySelector<HTMLElement>(".r-face");
@@ -1356,6 +1356,9 @@ function moved(plan: Plan): Set<string> {
 /** What slides when it stays but moves: cards in a row, tokens in a room. */
 const SLIDES = ["card:", "piece:"];
 
+/** The piles in the band, which are the rogue on screen's. */
+const PILES = ["deck:", "discard:"];
+
 /** The room an element is in, by its anchor; undefined for anything not in one. */
 function roomOf(el: HTMLElement | undefined): string | undefined {
   return el?.closest<HTMLElement>("[data-motion^='room:']")?.dataset.motion;
@@ -1431,8 +1434,14 @@ function sink(copy: HTMLElement): void {
 /** Which of the "now" box and its card are going: the box also when a new card comes, which is seen before it. A card that is carried somewhere isn't. */
 function nowLeaving(plan: Plan, p: Played): Set<string> {
   const [was, is] = [nowCard(p.before.seen), nowCard(p.after)];
+  // Not to a pile that isn't on screen, though: there is nowhere to see it go.
   const carried = plan.beats.some((beat) =>
-    beat.motions.some((m) => m.kind === "card" && anchor.card(m.card) === was),
+    beat.motions.some(
+      (m) =>
+        m.kind === "card" &&
+        anchor.card(m.card) === was &&
+        (m.to === null || p.after.has(m.to) || p.after.has(was)),
+    ),
   );
   const box = !p.after.has(anchor.now) || (is !== undefined && is !== was);
   return new Set([
@@ -1512,7 +1521,9 @@ function play(transition: Transition): void {
   for (const hold of plan.holds) {
     // Wherever it shows: Lydia's gear on her frame and on her side of the table alike.
     const now = nowOrRest(p, hold.anchor).filter((is) => !p.awaiting.has(is.el));
-    const old = hold.blank ? [] : (was.seen.get(hold.anchor) ?? []);
+    // A pile of a rogue no longer on screen has the next one's in its place.
+    const handedOver = PILES.some((kind) => hold.anchor.startsWith(kind)) && now.length === 0;
+    const old = hold.blank || handedOver ? [] : (was.seen.get(hold.anchor) ?? []);
     const copies = old.flatMap((at, i) => {
       const copy = at.look ? place(at.look, at.box) : null;
       if (!copy) return [];

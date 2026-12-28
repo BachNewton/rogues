@@ -208,6 +208,16 @@ describe("what rests on a turn that goes on", () => {
       expect(box(name).data, name).toMatchObject({ showing: "rest", buttons: [] });
   });
 
+  it("has a Spell's roll without its card, which is done with, and says its name instead", () => {
+    expect(box("spell-failed", { step: "roll" }).data).toMatchObject({ about: "" });
+    expect(box("spell-failed").data).toMatchObject({
+      showing: "rest",
+      card: null,
+      about: "Blood Lance",
+      says: ["−1 health"],
+    });
+  });
+
   it("is the same on a partner's screen, with nothing to press", () => {
     const partner = box("rest-partner-turn").data;
     expect(partner).toMatchObject({ says: box("rest-reveal-locks").data.says, buttons: [] });
@@ -481,7 +491,9 @@ describe("backing out of an action still being built up to", () => {
 
   it("has the card played for it marked as held, beside the box or in the sum, and none once it is spent", () => {
     expect(box("spell-waiting").html).toContain('class="r-now-card" data-held="true"');
-    expect(box("spell-failed").html).toContain('class="r-now-card" data-held="false"');
+    expect(box("spell-failed", { step: "roll" }).html).toContain(
+      'class="r-now-card" data-held="false"',
+    );
     const scene = sceneOf("test-held");
     const html = drawn(nowData(scene), { held: scene.held });
     expect(html).toMatch(/data-held="true"[^>]*><span>Chokehold/);

@@ -891,13 +891,30 @@ that never relies on colour.
   the use it spends is an outlined segment of its bar, and the circular arrow has
   a dashed ring if it will be exhausted.
 - **A card played for it**, the event itself or a boost, is beside the box, with a
-  dashed outline, or a line of the roll, with a dashed line under its name. It
-  isn't in the discard pile, its count or its list.
+  dashed outline, or a line of the roll, with a dashed line under its name.
 
 A dashed edge means held wherever a tag or an outline says it. When the roll, or
 whatever else makes the action final, comes, all of it is spent together: the
-card goes to the discard pile, the pip empties, the gear drops. Backed out of, it
+pip empties, the gear drops, the card loses its dashes. Backed out of, it
 all comes back the same way. Every player sees the same.
+
+### Where a played card is
+
+A card is in one place at a time. For as long as the "now" box has one, beside it
+or on a line of its roll, it isn't in the discard pile, its count or its list; it
+goes there when the box is done with it (`cardsInBox` in `game/held.ts`):
+
+- **A card on a roll** (a boost, a Spell, Chokehold) stays through the dice and
+  their outcome, and goes as the result comes to rest or gives way to something
+  else. What rests keeps its numbers and the names beside them, as a record,
+  with no card beside it.
+- **A card that asks a question** stays until its last one is answered:
+  Chokehold's "Spare Imperial Guard?" comes after its roll, so it goes after that.
+- **A card that sends its rogue into a room** (Quick) goes as they set off. What
+  the room then asks is the room's.
+- **A card with something still to do later** is in the pile meanwhile, where it
+  can be looked up or shuffled back. Transmutation comes out of the pile to its
+  place beside the box for its roll at the end of the turn, and goes back after.
 
 #### Whisper's diamond
 
@@ -1147,7 +1164,8 @@ Six rules cover every case:
 
 - **A card goes where the screen shows it next**: to its place in hand or in
   play, beside the "now" box, onto its line of a roll; where it isn't shown, to
-  its pile. It starts where it was shown, and a card dragged starts where it was
+  its pile. A card the box has goes to its pile only once the box is done with it
+  (see [Where a played card is](#where-a-played-card-is)). It starts where it was shown, and a card dragged starts where it was
   let go, as a piece dragged on the map does.
 - **A card shows the side its destination shows**, and turns over on the way
   when they differ: a card drawn turns face up in flight; a partner's stays a
@@ -1187,10 +1205,12 @@ Six rules cover every case:
 | Cards shuffled back into a deck (Cool Head) | One after another they turn face down and go into it, then the deck shakes | These can be drawn again |
 | The round reaching Encounters, and leaving them | The encounter deck comes down onto the screen, face down; when the last card has been dealt with, it goes back up | These are what come now, and that was the last |
 | An encounter card drawn | The deck slides out from behind the card before it, the next is pulled from it to its place beside the "now" box, turning over on the way, and the deck slips behind it | The threat phase dealt this |
-| A card played from the hand | It comes up full in the middle of the screen, where every player can read it, stays a moment while what it does begins, and goes to the discard pile, whose count changes as it lands. One that asks for something first is read beside the "now" box instead, and goes from there | This was played, and this is what it says |
+| A card played from the hand | It comes up full in the middle of the screen, where every player can read it, stays a moment while what it does begins, and goes to the discard pile, whose count changes as it lands. One that asks for something or goes on a roll is read in the "now" box instead, and goes from there | This was played, and this is what it says |
 | A card scrapped | It goes from the hand to the discard pile; the count and the gear change as it lands | You spent it, and this is what it gave |
 | An action chosen that asks something first | Its card goes beside the "now" box, or onto its line of the roll; the pip and the gear it costs are marked held at once | This is what it will cost, and you still have it |
-| What was held being spent | As the dice land: each card goes from the box to the discard pile, and each pip and number that changed starts large and settles | Now it's gone |
+| What was held being spent | As the dice land: each pip and number that changed starts large and settles; the cards stay in the box | Now it's gone |
+| The "now" box done with a card | It goes from beside the box, or from its line of the roll, to the discard pile, whose count changes as it lands; what the roll did starts with it | That card is used up |
+| A card in the discard pile with a roll still to make (Transmutation) | It comes out of the pile to its place beside the box, and the count drops as it leaves | That card isn't finished yet |
 | Backing out | Each card goes back to its place in hand, and each pip and number that was held grows back | You have it all again |
 | An item put into play | Across the actions to its place; the row parts for it | It's on the table now |
 | An opening hand replaced | The new cards come from the deck, the old go to it, the deck shakes | Which cards changed |

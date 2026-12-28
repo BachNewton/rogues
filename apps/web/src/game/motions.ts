@@ -209,9 +209,7 @@ export type Motion =
    * A card going from one place to another. It goes from where it was shown
    * to where it is shown next; `from` and `to` are its zones' anchors, for
    * where it wasn't shown (a deck, a pile). `back` says which ends show it
-   * face down. `leaves`: it goes to `to` even while it is still shown elsewhere:
-   * a card that was held goes to its pile while the "now" box still tells what
-   * it did. `lost`: it left a deck to be neither held nor used, so it shows its
+   * face down. `lost`: it left a deck to be neither held nor used, so it shows its
    * face on the way. `played`: it was played from the hand and is done with, so
    * it is held up on its way to the discard pile. `to` null: nowhere on screen shows it, so it goes out of
    * sight. `after`: how long into its beat it starts, when it isn't the first
@@ -223,7 +221,6 @@ export type Motion =
       from: string | null;
       to: string | null;
       back: { from: boolean; to: boolean };
-      leaves?: true;
       lost?: true;
       played?: true;
       after?: number;
@@ -383,7 +380,7 @@ export function leadMs(plan: Plan | null): number {
 /** The "now" box and its card, which change together as a new thing comes into them. */
 const NOW_PARTS = [anchor.now, anchor.nowCard] as const;
 
-/** The beat in which what was held is spent. */
+/** The beat in which what was held is spent, and the "now" box lets go of the cards it is done with. */
 const SPEND = "spend";
 
 /** Where what is held shows, besides the cards played: the rogue's pips, their gear, the items used. */
@@ -424,8 +421,14 @@ export function planBack(held: HeldCosts): Plan {
  *
  * `held` is what the action being built up to held on the screen before, and
  * holds on the one after. What was held and no longer is has been spent, which
- * no event says: that comes first, and the dice land with it. A card held now
- * goes to the "now" box, and to its pile only once it is spent.
+ * no event says: that comes first, and the dice land with it.
+ *
+ * `inBox` is the cards played that the "now" box had on the screen before, and
+ * has on the one after (`cardsInBox`), whatever pile the engine has put them
+ * in. A card goes from the hand to the box, and to its pile only once the box
+ * is done with it, first of all that follows. One already in the pile
+ * comes out of it when the box takes it up again, last (Transmutation's test,
+ * at the end of the turn it was played in).
  *
  * `phase` is the round's phase the strip showed as happening, and the one it
  * shows now: the light goes there where the log says the round did, so before
@@ -440,6 +443,7 @@ export function plan(
   after: GameState,
   held: { was: HeldCosts | null; now: HeldCosts | null } = { was: null, now: null },
   phase: { was: RoundPhase | null; now: RoundPhase | null } = { was: null, now: null },
+  inBox: { was: readonly Uid[]; now: readonly Uid[] } = { was: [], now: [] },
 ): Plan {
   const beats: Beat[] = [];
   const holds: Hold[] = [];
@@ -495,27 +499,23 @@ export function plan(
   /** The "now" box goes on showing what it did until something new has turned up. */
   const holdNow = (beat: number) => {
     // A card leaving its stage is on its way already: the box is empty until then.
-    const blank = spent !== null && spent.cards.length > 0;
+    const blank = done.length > 0;
     for (const name of NOW_PARTS)
       holds.push({ anchor: name, beat, at: "end", ...(blank && { blank }) });
   };
 
-  const spent = held.was && held.was.since !== held.now?.since ? held.was : null;
-  if (spent) {
-    for (const card of spent.cards) {
-      const zone = zoneOf(after, card);
-      const pile = pileOf(zone);
-      // Played for good (Cool Head), it goes out of the game; anywhere else, it is shown there.
-      if (!pile && zone.kind !== "removed") continue;
-      const back = { from: false, to: false };
-      hold(
-        pile,
-        add({ kind: "card", card, from: anchor.stage, to: pile, back, leaves: true }, SPEND),
-        "end",
-      );
-    }
-    for (const motion of tallies(spent, true)) add(motion, SPEND);
+  /** Whether the log says itself where a card went. */
+  const logged = (card: Uid) => events.some((e) => e.type === "cardMoved" && e.card === card);
+  /** The cards the box is done with. One the rules have moved on since goes there straight from the box. */
+  const done = inBox.was.filter((card) => !inBox.now.includes(card) && !logged(card));
+  for (const card of done) {
+    // Played for good (Cool Head), it goes out of the game: no pile has it.
+    const pile = pileOf(zoneOf(after, card));
+    const back = { from: false, to: false };
+    hold(pile, add({ kind: "card", card, from: anchor.stage, to: pile, back }, SPEND), "end");
   }
+  const spent = held.was && held.was.since !== held.now?.since ? held.was : null;
+  if (spent) for (const motion of tallies(spent, true)) add(motion, SPEND);
 
   /** The objectives settled, each with the beat that shows what settled it. */
   const settled: (Omit<Settled, "at"> & { beat: number })[] = [];
@@ -601,7 +601,7 @@ export function plan(
         }
         // An encounter card is seen coming to the "now" box, which tells what becomes of it itself.
         if (!from || !(deck || OWN.has(from.kind) || OWN.has(to.kind))) break;
-        const stays = held.now?.cards.includes(e.card) ?? false;
+        const stays = inBox.now.includes(e.card);
         const already = cards.get(e.card);
         if (already && stays) break;
         if (already) {
@@ -727,6 +727,12 @@ export function plan(
         break;
     }
   }
+  for (const card of inBox.now) {
+    if (inBox.was.includes(card) || logged(card)) continue;
+    const pile = pileOf(zoneOf(after, card));
+    const back = { from: false, to: false };
+    hold(pile, add({ kind: "card", card, from: pile, to: anchor.stage, back }, "again"), "start");
+  }
   // An attack whose blow waits on a window: the enemy stays at the rogue until it lands.
   const trigger = after.pending?.trigger;
   // A roll changed, and still open to an answer.
@@ -751,10 +757,15 @@ export function plan(
     }
     const lunge = prev.motions.every((m) => m.kind === "strike");
     const outcome = beat.motions.every((m) => m.kind === "outcome");
-    // Rolling is what spends what was held: the dice land as it goes.
+    // Rolling is what spends what was held: the dice land as it goes. A card the box is only
+    // done with holds nothing up, but a card taking its place there.
     const together =
-      spent !== null && prev === beats[0] && beat.motions.every((m) => m.kind === "dice");
-    beat.at = together ? prev.at : prev.at + prev.ms + (lunge || outcome ? 0 : REST_MS) + lead;
+      prev === beats[0] &&
+      (spent !== null
+        ? beat.motions.every((m) => m.kind === "dice")
+        : done.length > 0 && !beat.motions.some((m) => m.kind === "card" && m.to === anchor.stage));
+    const from = together ? prev.at : prev.at + prev.ms + (lunge || outcome ? 0 : REST_MS);
+    beat.at = from + lead;
   });
   if (settled.length === 0) return { beats, holds };
   return {

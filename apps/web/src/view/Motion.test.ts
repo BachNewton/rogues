@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 /** The motion layer over the real screen, in a page with no layout: every thing is given a place of its own. */
-import type { Command, DebugChange } from "@rogues/engine";
+import { type Command, type DebugChange, Game, type Uid } from "@rogues/engine";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
+import { cardsInBox, shownDiscard } from "../game/held.ts";
 import { anchor, plan, settledMs, settledTimes } from "../game/motions.ts";
 import { LOCK_APART_MS, soundsOf } from "../game/sounds.ts";
 import { scaled } from "../game/speed.ts";
@@ -16,6 +17,8 @@ import { GameOver } from "./Connected.tsx";
 import { Hud } from "./Hud.tsx";
 import { MapView } from "./MapView.tsx";
 import { MotionLayer } from "./Motion.tsx";
+import { nowData } from "./Now.tsx";
+import { RESTING_UI, sceneOf } from "./scene.ts";
 import { TEAR_BUILDS_MS } from "./settledObjectives.ts";
 
 vi.mock("../ui/sound.ts", () => ({ playSound: vi.fn(), sampleSound: vi.fn() }));
@@ -164,6 +167,94 @@ describe("the motion layer, over a game played through its rounds", () => {
       expect(flying()).toEqual([]);
       expect(unseen()).toEqual([]);
     });
+  });
+});
+
+describe("a card played, over whole games", () => {
+  /** The cards the box shows: the one beside it, and those on a line of a roll that isn't over. */
+  function inTheBox(): Uid[] {
+    const screen = useGame.getState();
+    const data = nowData(sceneOf(screen, RESTING_UI, null, undefined));
+    const lasting = screen.state.roundTestBonuses.map((b) => b.card);
+    const lines = (data?.showing === "rest" ? [] : (data?.test?.terms ?? [])).flatMap((t) =>
+      t.card === undefined || lasting.includes(t.card) ? [] : [t.card],
+    );
+    return [...(data?.card ? [data.card.uid] : []), ...lines];
+  }
+  const piles = () => {
+    const screen = useGame.getState();
+    return new Map(screen.state.rogues.map((r) => [r.id, shownDiscard(screen, r.id)]));
+  };
+
+  it("is never both shown by the box and in a discard pile, and is seen to go into it and come out", () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 24; seed++) {
+      const rogues = seed % 2 ? ["whisper", "spider", "grav"] : ["zara", "lydia", "falo"];
+      const game = new Game({ seed, rogues });
+      game.keepHands();
+      game.record = true;
+      for (const rogue of rogues) game.debug({ op: "setGear", rogue, value: 30 });
+      for (const defId of ["chokehold", "skillful", "quick", "transmutation", "cool-head"])
+        game.debug({ op: "giveCard", rogue: rogues[seed % 3] ?? "", defId });
+      showGame(game, null);
+      let was = piles();
+      const check = () => {
+        const now = piles();
+        const listed = [...now.values()].flat();
+        const { transition, state } = useGame.getState();
+        for (const uid of inTheBox()) {
+          const defId = state.cards[uid]?.defId ?? "";
+          expect(listed, `${defId}, seed ${seed}`).not.toContain(uid);
+          if (cardsInBox(useGame.getState()).includes(uid)) seen.add(defId);
+        }
+        const moved = (transition?.plan.beats ?? []).flatMap((b) =>
+          b.motions.flatMap((m) => (m.kind === "card" ? [m] : [])),
+        );
+        for (const [rogue, pile] of now) {
+          const before = was.get(rogue) ?? [];
+          const into = moved.filter((m) => m.to === anchor.discard(rogue)).map((m) => m.card);
+          const out = moved.filter((m) => m.from === anchor.discard(rogue)).map((m) => m.card);
+          const came = pile.filter((uid) => !before.includes(uid));
+          const went = before.filter((uid) => !pile.includes(uid));
+          expect(into.toSorted(), `into ${rogue}'s, seed ${seed}`).toEqual(came.toSorted());
+          expect(out.toSorted(), `out of ${rogue}'s, seed ${seed}`).toEqual(went.toSorted());
+        }
+        was = now;
+      };
+      let pick = seed;
+      for (let i = 0; i < 150 && !game.state.result; i++) {
+        const options = game.state.pending?.options ?? [];
+        pick = (pick * 48271) % 2147483647;
+        const plays = options.filter((o) => o.kind === "play");
+        const among = plays.length > 0 && pick % 3 > 0 ? plays : options;
+        const option = among[pick % among.length];
+        if (!option) break;
+        const cards = option.pick?.slice(0, option.pickMax ?? option.pick.length);
+        const from = game.state.log.length;
+        game.submit({
+          type: "choose",
+          player: option.player,
+          option: option.id,
+          ...(cards && { cards }),
+        });
+        showCommand(game, from);
+        check();
+        while (useGame.getState().step) {
+          useGame.getState().advance();
+          check();
+        }
+      }
+    }
+    expect([...seen]).toEqual(
+      expect.arrayContaining([
+        "chokehold",
+        "skillful",
+        "quick",
+        "transmutation",
+        "blood-lance",
+        "cool-head",
+      ]),
+    );
   });
 });
 
