@@ -146,7 +146,7 @@ describe("updates", () => {
 });
 
 describe("the state beside an event", () => {
-  it("has the enemy in its new room at enemyMoved: walking, called to Barracks, sent to the Front Office", () => {
+  it("has the enemy in its new room at enemyMoved", () => {
     const guard = recorded({ encounters: ["heightened-security", "heightened-security"] });
     guard.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" });
     endTurn(guard);
@@ -154,29 +154,6 @@ describe("the state beside an event", () => {
     const walked = only(guard, "enemyMoved");
     expect(walked.event).toMatchObject({ from: "B2", to: "B1" });
     expect(walked.state.enemies[0]?.location).toBe("B1");
-
-    for (const [defId, from, to] of [
-      ["imperial-guard", "D4", "E4"],
-      ["varick", "C4", "B4"],
-    ] as const) {
-      const game = recorded();
-      game.debug({ op: "placeRogue", rogue: "spider", cell: from });
-      game.debug({ op: "reveal", cell: from });
-      game.debug({ op: "setLocks", cell: to, locks: 0 });
-      game.debug({ op: "spawnEnemy", defId, cell: "A1" });
-      game.choose("spider", `move:${to}`);
-      expect(types(game)).toEqual([
-        "turnTaken",
-        "actionsSpent",
-        "moved",
-        "revealed",
-        "enemyMoved",
-        "revealResolved",
-      ]);
-      const moved = only(game, "enemyMoved");
-      expect(moved.event).toMatchObject({ from: "A1", to });
-      expect(moved.state.enemies[0]?.location).toBe(to);
-    }
   });
 
   it("has the rogue's four actions at turnStarted", () => {
@@ -516,6 +493,8 @@ function accountsFor(e: GameEvent, rogues: readonly string[], state: GameState):
       return [`enemy ${e.enemy}.damage`];
     case "enemyDefeated":
       return ["defeated", "humansKilled"];
+    case "gainedHunter":
+      return ["hunters"];
     case "barloJoined":
       return [`${e.rogue}.withBarlo`];
     case "xp":

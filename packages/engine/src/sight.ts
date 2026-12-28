@@ -75,17 +75,22 @@ function heldBack(state: GameState, plan: MovePlan): string | null {
   return `${keeperName(state, plan.keeper)} keeps it ${where} ${until}`;
 }
 
+/** An enemy held where it is as the others move, and what holds it. */
+export interface HeldEnemy {
+  name: string;
+  why: string;
+}
+
 /**
- * The enemies held where they are as the threat phase moves enemies, a line
- * for each and why, when `events` begins that step: for a UI to say beside
- * what did move.
+ * The enemies held where they are as the threat phase moves enemies, and why,
+ * when `events` begins that step: for a UI to say beside what did move.
  */
-export function heldEnemies(state: GameState, events: readonly GameEvent[]): string[] {
+export function heldEnemies(state: GameState, events: readonly GameEvent[]): HeldEnemy[] {
   if (!events.some((e) => e.type === "threatStep" && e.step === "move")) return [];
   return state.enemies.flatMap((enemy) => {
     const why = heldBack(state, planMove(state, enemy));
     return why && !events.some((e) => e.type === "enemyMoved" && e.enemy === enemy.uid)
-      ? [`${enemyDef(enemy).name} stays in ${placeName(state, enemy.location)}: ${why}.`]
+      ? [{ name: enemyDef(enemy).name, why: `${why}.` }]
       : [];
   });
 }
@@ -141,7 +146,7 @@ export interface Keyword {
   text: string;
 }
 
-/** The keywords an enemy has now: a Shadow Servitor is a Hunter only from Alarm 10. */
+/** The keywords an enemy has now: a Shadow Servitor is a Hunter only from Alarm 10, an Imperial Guard once the Front Office is revealed. */
 export function enemyKeywords(state: GameState, enemy: Uid): Keyword[] {
   const def = enemyDef(getEnemy(state, enemy));
   return [

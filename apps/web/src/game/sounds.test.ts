@@ -7,7 +7,9 @@ import {
   passWindows,
   pending,
 } from "../../../../packages/engine/src/testing.ts";
-import { MOTION_MS, plan } from "./motions.ts";
+import { pose } from "../view/diceThrow.ts";
+import { CARD_FIRST_MS, DECK_MS, MOTION_MS, plan } from "./motions.ts";
+import { ROLL_MS } from "./rollPlay.ts";
 import {
   DICE_TOUCH_MS,
   FALL_AFTER_MS,
@@ -68,6 +70,23 @@ describe("a card", () => {
     expect(sounds.cues).toEqual([{ sound: "equip", at: MOTION_MS.card, pitch: 0 }]);
   });
 
+  it("pulled from the encounter deck is heard as it comes out from behind the last", () => {
+    const game = recorded();
+    const card = game.state.encounterDeck[0] ?? 0;
+    const events: GameEvent[] = [
+      {
+        type: "cardMoved",
+        card,
+        from: { kind: "encounterDeck" },
+        to: { kind: "resolving" },
+      },
+    ];
+    const pulled = plan(events, game.state, undefined, { was: "encounters", now: "encounters" });
+    expect(soundsOf(events, pulled, game.state).cues).toEqual([
+      { sound: "draw", at: DECK_MS.out, pitch: 0 },
+    ]);
+  });
+
   it("going to a discard pile makes no sound", () => {
     const game = recorded();
     expect(names(heard(game, () => play(game, "shiv", "scrap")))).toEqual([]);
@@ -107,14 +126,15 @@ describe("a rogue", () => {
     ).toEqual([]);
   });
 
-  it("struck is heard as the blow lands, once the enemy has reached them", () => {
+  it("struck is heard as the blow lands, once the enemy has been seen and has reached them", () => {
     const game = recorded();
     const { uid } = guard(game);
     const sounds = heardOf(game, [
       { type: "enemyAttacked", enemy: uid, rogue: "spider" },
       { type: "damage", rogue: "spider", amount: 1, source: "enemy" },
     ]);
-    expect(sounds.cues).toEqual([{ sound: "rogueHurt", at: MOTION_MS.strike, pitch: 0 }]);
+    const at = CARD_FIRST_MS.brought + MOTION_MS.strike;
+    expect(sounds.cues).toEqual([{ sound: "rogueHurt", at, pitch: 0 }]);
   });
 
   it("whose damage was prevented isn't hurt", () => {
@@ -233,6 +253,21 @@ describe("an enemy", () => {
   });
 });
 
+describe("a roll", () => {
+  it("is heard as the first die lands, and its second hit as the second does", () => {
+    const start = { x: 200, y: 200 };
+    /** When a die is first down on the table. */
+    const lands = (die: number) => {
+      for (let ms = 100; ms < ROLL_MS.throw; ms++)
+        if (pose(3, die, ms / ROLL_MS.throw, 40, start).h < 0.02) return ms + die * ROLL_MS.second;
+      return Number.NaN;
+    };
+    // Where the recording has its two hits.
+    expect(Math.abs(DICE_TOUCH_MS + 12 - lands(0))).toBeLessThan(20);
+    expect(Math.abs(DICE_TOUCH_MS + 135 - lands(1))).toBeLessThan(20);
+  });
+});
+
 describe("the Alarm", () => {
   it("rising is heard as its number changes, whether or not anything moves", () => {
     const game = recorded();
@@ -251,6 +286,31 @@ describe("the Alarm", () => {
     const reached: GameEvent = { type: "alarmThreshold", level: 10 };
     expect(names(heardOf(game, [{ type: "alarm", level: 10 }, reached]))).toEqual(["threshold"]);
     expect(names(heardOf(game, [reached]))).toEqual(["threshold"]);
+  });
+});
+
+describe("the Alarm killing whoever is left", () => {
+  it("tolls the death bell once as they fall, and the game-over panel is quiet", () => {
+    const game = recorded();
+    game.debug({ op: "setAlarm", value: 19 });
+    const sounds = heard(game, () => {
+      game.choose("spider", "endTurn");
+      game.choose("lydia", "endTurn");
+    });
+    expect(game.over).toBe(true);
+    expect(names(sounds).filter((name) => name === "defeat")).toHaveLength(1);
+    expect(sounds.ending).toBeNull();
+  });
+
+  it("tolls it, then is a victory, when someone had escaped", () => {
+    const result = { escaped: ["spider"], dead: ["lydia"] };
+    const sounds = heardOf(recorded(), [
+      { type: "alarmThreshold", level: 20 },
+      { type: "died", rogue: "lydia" },
+      { type: "gameOver", result } as unknown as GameEvent,
+    ]);
+    expect(sounds.cues).toEqual([{ sound: "defeat", at: 0, pitch: 0 }]);
+    expect(sounds.ending).toBe("victory");
   });
 });
 

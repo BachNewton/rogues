@@ -6,16 +6,15 @@ export default clip({
   async play(d) {
     d.caption("Spider's turn: 4 actions and 5 gear. Chokehold is in her hand.");
     await d.hold(2600);
-    d.caption(
-      "She plays it. An action and 1 gear are marked as held, not taken, and so is the card.",
-    );
+    d.caption("She clicks it, and the guard lights up: that is where it can go.");
     await d.click("hand:Chokehold", { after: 900 });
-    await d.away();
-    await d.hold(4200);
-    d.caption("She clicks the guard. The roll waits, and everything is still only held.");
+    await d.hold(2400);
+    d.caption(
+      "She clicks the guard. The roll waits: an action, 1 gear and the card are held, not taken.",
+    );
     await d.click("enemy", { after: 900 });
     await d.away();
-    await d.hold(3600);
+    await d.hold(4600);
     d.caption("She presses Back. The card, the action and the gear all come back.");
     await d.click("button:Back", { after: 1200 });
     await d.away();

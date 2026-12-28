@@ -1,4 +1,4 @@
-/* The band along the bottom: its row of cards (in play, the rogue's plate, the hand), and how the row is laid out from the window's width. */
+/* The band along the bottom: its row of cards (in play, the basic actions, the hand), the rogue's plate beside it, and how the row is laid out from the window's width. */
 
 /*
  * The band has the full width of the screen. It is glass, like the strip: the
@@ -23,41 +23,43 @@
 }
 
 /*
- * The row: the rogue's cards in play, their plate, then their hand, between the
- * two piles. Its cards are full size when they fit, with a gap wide enough
- * that the cost at a card's corner is clear of the next card; when they
- * don't, they shrink to --r-card-min, and only then overlap, each covering the
- * right of the one before, so every card's name shows. It's centred between the piles,
- * and stays within a centred 16:9 area, so on ultra-wide screens it doesn't
- * drift to the edges. Every number here comes from the window's size and the
- * number of cards (`--n`, of which `--k` are in play), never from measuring
- * anything on screen.
+ * The row: the rogue's cards in play, the basic actions, then their hand,
+ * between the discard pile and the rogue's plate. Its cards are always one
+ * size: with room for them there is a gap between two, wide enough for the cost
+ * at a card's corner, and with more than there is room for they overlap, each
+ * covering the right of the one before, so every card's cost and the start of
+ * its name show. It's centred between the two, and stays within a centred 16:9
+ * area, so on ultra-wide screens it doesn't drift to the edges. Every number
+ * here comes from the window's size and the number of cards (`--n`, of which
+ * `--k` are in play), never from measuring anything on screen.
  */
+.r-band {
+  --plate-w: 132px;
+  --plate-r: calc(var(--r-edge) + var(--r-pile-w) + 12px);
+}
 .r-row {
-  /* A cost hangs 12px off its card's corner, ring and all. */
+  /* A cost hangs 13px off its card's corner, ring and all. */
   --gap: 16px;
-  /* The rogue's plate and the space either side of it. */
-  --plate: 104px;
-  --div: calc(var(--plate) + 32px);
+  /* The basic actions and the space either side of them. */
+  --acts-w: 96px;
+  --div: calc(var(--acts-w) + 28px);
   --side-l: calc(var(--r-edge) + var(--r-pile-w) + 16px);
-  --side-r: calc(var(--r-edge) + var(--r-pile-w) + var(--r-look-w) + 16px);
+  --side-r: calc(var(--plate-r) + var(--plate-w) + 14px);
   --avail: min(100vw - var(--side-l) - var(--side-r), 100vh * 16 / 9 - 2 * var(--r-edge));
-  /* The cards' width: full size if they fit, else shrunk to fit, but no smaller than the minimum. */
-  --c: clamp(
-    var(--r-card-min),
-    (var(--avail) - var(--div) - (var(--n) - 2) * var(--gap)) /
-    var(--n),
-    var(--r-card-max)
-  );
-  /* From one card's left edge to the next in its group: a gap, or less than a card's width when they overlap. */
-  --step: min(
-    var(--c) +
-    var(--gap),
-    (var(--avail) - var(--div) - 2 * var(--c)) /
-    max(1, var(--n) - 2)
+  --c: var(--r-card-max);
+  --c-h: round(nearest, calc(var(--c) * 1.4), 2px);
+  /* From one card's left edge to the next in its group: a gap, or less than a card's width when they overlap. In whole pixels, as the cards are. */
+  --step: round(
+    down,
+    min(var(--c) + var(--gap), (var(--avail) - var(--div) - 2 * var(--c)) / max(1, var(--n) - 2)),
+    1px
   );
   --w: calc(2 * var(--c) + (var(--n) - 2) * var(--step) + var(--div));
-  --row-x: calc(var(--side-l) + max(0px, (100vw - var(--side-l) - var(--side-r) - var(--w)) / 2));
+  --row-x: round(
+    down,
+    calc(var(--side-l) + max(0px, (100vw - var(--side-l) - var(--side-r) - var(--w)) / 2)),
+    1px
+  );
   --card-w: var(--c);
   position: absolute;
   left: var(--row-x);
@@ -72,43 +74,122 @@
   display: flex;
 }
 .r-row-cards {
-  height: calc(var(--c) * 1.4);
+  position: relative;
+  height: var(--c-h);
   display: flex;
   align-items: flex-end;
 }
-/* The hand's place for a card drawn into it while it's empty (below) is drawn from here. */
-.r-hand > .r-row-cards {
+
+/* ── The basic actions ────────────────────────────────────────────────── */
+
+/* Attack, Pick lock and Sneak, one over another, a card's height together. */
+.r-acts {
   position: relative;
-}
-/*
- * The rogue's plate, between the cards in play and the hand: the row's full
- * height and narrower than a card, set into the band rather than lying on it,
- * with its parts spread down it. It has no number at a corner, so it divides
- * the row without reading as one more card.
- */
-.r-plate {
   flex: none;
-  box-sizing: border-box;
-  width: var(--plate);
-  height: calc(var(--c) * 1.4);
-  margin: 0 16px;
-  padding: 10px 8px 8px;
+  width: var(--acts-w);
+  height: var(--c-h);
+  margin: 0 14px;
   display: flex;
   flex-direction: column;
-  align-items: center;
   justify-content: space-between;
+}
+.r-act {
+  height: calc((var(--c-h) - 14px) / 3);
+  padding: 0;
+  border: none;
+  border-radius: 9px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  touch-action: none;
+}
+.r-act-face {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding-left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.r-act-face > .r-glyph {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.r-act-face > .r-chains {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.r-act-face[data-stopped] > .r-glyph {
+  opacity: 0.5;
+}
+/* Its name stays to be read, over the chains. */
+.r-act-name {
+  position: relative;
+  z-index: 2;
+}
+.r-act-face {
+  filter: var(--r-act-light, none);
+}
+.r-act[data-ready="true"]:hover {
+  --r-act-light: var(--r-hover-light);
+}
+.r-act[data-ready="false"][data-stopped="false"] {
+  --r-act-light: var(--r-act-dim);
+}
+.r-act[data-lifted="true"] {
+  opacity: 0.3;
+}
+.r-act:is([data-cursor="true"], :focus-visible, [data-selected="true"]) {
+  outline: 3px solid var(--r-focus);
+  outline-offset: -3px;
+}
+.r-act[data-selected="true"] {
+  outline-color: var(--r-lit);
+}
+
+/* ── The rogue's plate ────────────────────────────────────────────────── */
+
+/*
+ * The rogue on screen, between the hand and the deck: their health, gear and
+ * actions, with End turn as its foot. It keeps its place whatever the row
+ * holds and whoever is on screen.
+ */
+.r-plate {
+  position: absolute;
+  right: var(--plate-r);
+  bottom: var(--r-edge);
+  box-sizing: border-box;
+  width: var(--plate-w);
+  height: calc(round(nearest, calc(var(--r-card-max) * 1.4), 2px) + 12px);
+  display: flex;
+  flex-direction: column;
   border: var(--r-plate-edge);
   border-radius: var(--r-plate-radius);
   background: var(--r-plate-bg);
   box-shadow: var(--r-plate-inset);
   font-variant-numeric: tabular-nums;
 }
+.r-plate-who {
+  flex: 1;
+  min-height: 0;
+  padding: 7px 10px;
+  display: grid;
+  grid-template: "name name" auto "health health" auto "gear marks" auto "pips pips" auto / 1fr auto;
+  align-content: space-between;
+  align-items: center;
+}
 .r-plate-name {
-  box-sizing: border-box;
-  width: 100%;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--r-link);
-  text-align: center;
+  grid-area: name;
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -120,18 +201,18 @@
 }
 /* Health: a heart, a segment per point, and the health left; the danger colour at 2 or less. */
 .r-plate-health {
-  width: 100%;
+  grid-area: health;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
 }
 .r-plate-heart {
   display: grid;
-  font-size: 12px;
+  font-size: 17px;
 }
 .r-plate-bar {
   flex: 1;
-  height: 9px;
+  height: 14px;
   display: flex;
   gap: 2px;
 }
@@ -147,8 +228,9 @@
   box-shadow: none;
 }
 .r-plate-n {
-  font-size: 13px;
+  font-size: 19px;
   font-weight: 700;
+  line-height: 1;
 }
 .r-plate[data-low="true"] :is(.r-plate-heart, .r-plate-n) {
   color: var(--r-danger);
@@ -157,25 +239,28 @@
   background: var(--r-danger);
 }
 .r-plate-gear {
+  grid-area: gear;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: 24px;
+  line-height: 1;
 }
 .r-plate-gear > .r-glyph {
-  font-size: 18px;
+  font-size: 19px;
   color: var(--r-muted);
 }
 .r-plate-gear > b {
   font-weight: 700;
 }
 .r-plate-pips {
+  grid-area: pips;
   display: flex;
-  gap: 6px;
+  gap: 7px;
 }
 .r-plate-pip {
-  width: 11px;
-  height: 11px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
   box-sizing: border-box;
   border: 1px solid var(--r-muted);
@@ -200,20 +285,50 @@
   opacity: 0.35;
 }
 .r-plate-marks {
-  min-height: 15px;
+  grid-area: marks;
   display: flex;
   gap: 4px;
   font-size: 15px;
   color: var(--r-muted);
 }
+/* Its foot: End turn, and Hold beside it while the turn can still be passed on. */
+.r-plate-foot {
+  flex: none;
+  height: 34px;
+  display: flex;
+}
+.r-plate > .r-plate-foot > .r-button {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0 4px;
+  border-radius: 0 0 9px 9px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.r-plate > .r-plate-foot > .r-button:not(:only-child):first-child {
+  flex: 0 0 52px;
+  border-radius: 0 0 0 9px;
+}
+.r-plate > .r-plate-foot > .r-button:not(:only-child):last-child {
+  border-radius: 0 0 9px 0;
+}
+/* Its key is in the game's list of keys: there is no room for it here. */
+.r-plate-foot .r-key {
+  display: none;
+}
+
 /* With nothing in play, the place is still there, and says what it is: it's where an item goes. */
 .r-inplay-empty {
   box-sizing: border-box;
   width: var(--c);
-  height: calc(var(--c) * 1.4);
+  height: var(--c-h);
   display: grid;
   place-items: center;
-  border: 1px dashed var(--r-link);
+  border: 1px solid var(--r-link);
   border-radius: var(--r-card-radius);
   font-size: 11px;
   font-weight: 600;
@@ -221,39 +336,25 @@
   text-transform: uppercase;
   color: var(--r-muted);
 }
-/* While an item is dragged, the cards in play are where it goes. */
-.r-inplay[data-drop="true"] > .r-row-cards {
-  outline: 3px dashed var(--r-focus);
-  outline-offset: 6px;
-  border-radius: var(--r-card-radius);
-}
-.r-inplay[data-over="true"] > .r-row-cards {
-  outline-style: solid;
-}
-/* While the deck's top card is dragged, the hand is where it goes. */
-.r-hand[data-drop="true"] > .r-row-cards {
-  outline: 3px dashed var(--r-focus);
-  outline-offset: 6px;
-  border-radius: var(--r-card-radius);
-}
-.r-hand[data-over="true"] > .r-row-cards {
-  outline-style: solid;
-}
-/* An empty hand has no width: a card's place, beside the divider, is where the card goes. Nothing moves for it. */
-.r-hand[data-drop="true"] > .r-row-cards:empty::after {
+/*
+ * The cards in play, or the hand, are where what is picked up can go. The mark
+ * is drawn within their place, over the cards, so it moves nothing and covers
+ * nothing beside them. An empty hand has no width: a card's place is marked.
+ */
+:is(.r-inplay, .r-hand)[data-aim] > .r-row-cards::before {
   content: "";
   position: absolute;
-  left: 0;
-  bottom: 0;
+  z-index: 400;
+  inset: 0;
+  border: 3px dashed var(--r-aim);
+  border-radius: 9px;
+  pointer-events: none;
+}
+:is(.r-inplay, .r-hand)[data-aim="over"] > .r-row-cards::before {
+  border-style: solid;
+  border-color: var(--r-lit);
+}
+.r-hand[data-aim] > .r-row-cards:empty::before {
+  right: auto;
   width: var(--c);
-  height: calc(var(--c) * 1.4);
-  outline: 3px dashed var(--r-focus);
-  outline-offset: 6px;
-  border-radius: var(--r-card-radius);
-}
-.r-hand[data-over="true"] > .r-row-cards:empty::after {
-  outline-style: solid;
-}
-.r-hand[data-drop="true"] > .r-row-cards:empty {
-  outline: none;
 }

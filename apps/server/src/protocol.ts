@@ -1,16 +1,25 @@
 /**
- * What the web client and a game's room say to each other. Every game is
- * played in a room, a game one player plays alone included.
+ * What the web client and a campaign's room say to each other. Every campaign
+ * is one room, a campaign one player plays alone included, for as long as it
+ * lasts: the same code and the same address, evening after evening.
  *
- * The room doesn't run the engine. It keeps a game's setup and its command log
- * in order, and relays each new command to everyone in the room. Every client
- * runs the engine on that log itself, so its own commands show the moment
- * they're made and other players' commands show as they arrive.
+ * A room is either in its lobby, between scenarios, or playing one. In the
+ * lobby it keeps the storybook the next scenario is chosen from and what came
+ * of those played before; who holds which rogue is on their connections, as it
+ * is in play. Anyone in the room may do anything there is to do in it: nobody
+ * hosts.
+ *
+ * The room doesn't run the engine. It keeps the setup and the command log of
+ * the scenario being played in order, and relays each new command to everyone
+ * in the room. Every client runs the engine on that log itself, so its own
+ * commands show the moment they're made and other players' commands show as they
+ * arrive.
  *
  * Each command carries `n`, its place in the log, and `epoch`, which counts the
- * times the log has been rewritten (an undo or a back-out, a new game). The room accepts a
- * command only when both still match: the first command to arrive wins, and a
- * client whose command lost corrects itself from the commands it receives.
+ * times the log has been rewritten (a scenario begun, ended or restarted, an undo
+ * or a back-out). The room accepts a command only when both still match: the
+ * first command to arrive wins, and a client whose command lost corrects itself
+ * from the commands it receives.
  *
  * The rules play steps of their own between commands, which every screen shows
  * at the same place, moved on by the press of the one player who leads each
@@ -23,10 +32,11 @@
  * may hold the same one. The room doesn't decide who holds what. It accepts
  * any rogue's command from anyone, and the first to arrive wins.
  *
- * A room carries a stamp: an opaque string from the client that made it, which
- * says what a client must be to play it (the web client's `build.ts`). The room
- * tells every connection its stamp first, and a client with another stamp
- * leaves without joining. The server only stores it and passes it on.
+ * A scenario being played carries a stamp: an opaque string from the client
+ * that began it, which says what a client must be to play it (the web client's
+ * `build.ts`). The room tells every connection the stamp first, and a client with
+ * another stamp doesn't join. The server only stores it and passes it on. The
+ * campaign itself has none: it outlives the scenario.
  */
 import type { CellId, Command, GameSetup, RogueId, Uid } from "@rogues/engine";
 
@@ -51,22 +61,50 @@ export interface Place {
   step: number;
 }
 
-/** What a client reports about the game after its own change, for the list of games. */
+/** What a client reports about the scenario after its own change. */
 export interface GameStatus {
   round: number;
-  over: boolean;
+  /** The objectives they had done as it ended, by id; null while it's under way. */
+  done: string[] | null;
+}
+
+/** Someone who has played in a campaign, by the id their device keeps, so a new name is still them. */
+export interface Person {
+  who: string;
+  name: string;
+}
+
+/** A scenario a campaign has finished. */
+export interface Tale {
+  scenario: string;
+  /** When it was finished (ms since the epoch). */
+  at: number;
+  rogues: RogueId[];
+  /** Everyone who held a rogue in it. */
+  people: Person[];
+  /** The objectives they had done, by id. */
+  done: string[];
+}
+
+/** The storybook in a room's lobby: the page everyone sees it at, and whether it's open. Closed, that page's scenario is the one chosen. */
+export interface Book {
+  /** A page's id, which is its scenario's; null for the first page. */
+  page: string | null;
+  open: boolean;
 }
 
 /** A WebSocket close code: the room code names no room. Nothing will ever answer there. */
 export const CLOSE_NO_ROOM = 4404;
 
-/** A WebSocket close code: someone deleted the game while this client was connected to it. */
+/** A WebSocket close code: someone deleted the campaign while this client was connected to it. */
 export const CLOSE_DELETED = 4410;
 
 /** One connection to a room: a browser tab, holding seats or spectating. */
 export interface Player {
   /** The connection, not a person: a new one every time a tab connects. */
   id: string;
+  /** The person, by the id their device keeps: the same however often they connect from it. */
+  who: string;
   /** The name the player gave themselves; "" until they give one. */
   name: string;
   /**
@@ -80,21 +118,25 @@ export interface Player {
   build: string;
 }
 
-/** A room as the list of games shows it. */
+/** A campaign as the title screen's lists show it. */
 export interface RoomSummary {
   code: RoomCode;
-  /** The stamp of the client that made it: a client with another can't play it. */
-  stamp: string;
-  /** The rogues in the game, in seat order. */
+  /** The stamp of the client that began the scenario being played: a client with another can't play it. Null in the lobby. */
+  stamp: string | null;
+  /** The scenario being played, or else the last one finished, or the one chosen for a campaign with none yet; null for none. */
+  scenario: string | null;
+  /** The round they are in; null in the lobby. */
+  round: number | null;
+  /** Whether that scenario is finished. */
+  finished: boolean;
+  /** The rogues in it, or those picked for the next one. */
   rogues: RogueId[];
-  round: number;
-  over: boolean;
   /** Who the room has a connection for. */
   players: Player[];
-  /** When the last command was played, or the room was made (ms since the epoch). */
+  /** Everyone who has held a rogue in one of its scenarios. */
+  people: Person[];
+  /** When it was last played, or made (ms since the epoch). */
   lastPlayed: number;
-  /** Whether a command has been played: a game nobody is in is listed only if one has. */
-  played: boolean;
 }
 
 /**
@@ -114,20 +156,13 @@ export interface Attention {
     | { kind: "pile"; pile: "deck" | "discard" }
     /** An answer that is nothing on the table: a button of the "now" box. */
     | { kind: "answer" };
-  /** Pointing at it (hover, focus, the cursor), its menu open, or a card being dragged. */
-  how: "point" | "menu" | "drag";
+  /** Pointing at it (hover, focus, the cursor), or having picked it up. */
+  how: "point" | "drag";
   /** The id of the option they'd choose by clicking there, of the prompt that waits; absent for none. */
   option?: string;
 }
 
-/** POST /api/rooms: makes a room for a game. */
-export interface HostRequest {
-  stamp: string;
-  setup: GameSetup;
-  commands: Command[];
-  status: GameStatus;
-}
-
+/** The answer to POST /api/rooms, which makes a room for a new campaign. */
 export interface HostResponse {
   code: RoomCode;
 }
@@ -138,13 +173,14 @@ export type ClientMessage =
    * The first message a client sends, once the room has said its stamp and it
    * is the client's own: it joins the room with it. `have` is how many commands of
    * `epoch` the client already has (null for none), so the room sends only the
-   * rest. `seats` are the seats the tab chose before (after a reload, or a
+   * rest. In the lobby it is told how the lobby stands. `seats` are the seats the tab chose before (after a reload, or a
    * dropped connection).
    */
   | {
       type: "hello";
       have: number | null;
       epoch: number | null;
+      who: string;
       name: string;
       seats: RogueId[];
       chosen: boolean;
@@ -158,7 +194,16 @@ export type ClientMessage =
   | { type: "command"; epoch: number; n: number; command: Command; status: GameStatus }
   /** Cut a log of `n` commands back to its first `keep`: an undo drops one, backing out of an action a few. */
   | { type: "undo"; epoch: number; n: number; keep: number; status: GameStatus }
-  /** Replace the room's game with a new one, made against a log of `n` commands. */
+  /** In the lobby: the storybook is now like this, for everyone. The last to arrive wins. */
+  | { type: "book"; book: Book }
+  /** In the lobby: everyone begins this scenario, whose clients must have this stamp. */
+  | { type: "start"; epoch: number; stamp: string; setup: GameSetup; status: GameStatus }
+  /**
+   * The scenario is done with, and everyone goes back to the lobby: it's over,
+   * or was begun on another version, whose client sends this before a hello.
+   */
+  | { type: "finish"; epoch: number }
+  /** Replace the scenario being played with a fresh start of it, made against a log of `n` commands. */
   | { type: "newGame"; epoch: number; n: number; setup: GameSetup; status: GameStatus }
   /** The player, leading, moved everyone on to this place in the log's last command. */
   | { type: "place"; epoch: number; place: Place }
@@ -167,10 +212,23 @@ export type ClientMessage =
 
 /** Messages the room sends. */
 export type ServerMessage =
-  /** The first message on every connection: the room's stamp, for the client to compare with its own. */
-  | { type: "stamp"; stamp: string }
-  /** The whole game: after a hello that can't be answered with a tail, an undo or a back-out, or a new game. */
-  | { type: "game"; epoch: number; setup: GameSetup; commands: Command[]; place: Place }
+  /**
+   * The first message on every connection: the stamp of the scenario being
+   * played, for the client to compare with its own (null in the lobby, which any
+   * client may join), and how many players are in the room.
+   */
+  | { type: "stamp"; stamp: string | null; epoch: number; playing: number }
+  /** The room is in its lobby, which stands like this: after a hello there, the end of a scenario, or a change to the storybook. `tales` are oldest first. */
+  | { type: "lobby"; epoch: number; book: Book; tales: Tale[] }
+  /** The whole game: as a scenario begins, or after a hello that can't be answered with a tail, an undo or a back-out, or a restart. */
+  | {
+      type: "game";
+      epoch: number;
+      stamp: string;
+      setup: GameSetup;
+      commands: Command[];
+      place: Place;
+    }
   /** The answer to a hello: the commands from `from` on, all the client is missing. */
   | { type: "synced"; epoch: number; from: number; commands: Command[]; place: Place }
   /** A command just accepted, at place `n` in the log; sent to everyone, its sender included. */

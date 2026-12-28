@@ -16,10 +16,14 @@ import {
 import {
   APART_MS,
   anchor,
+  CARD_FIRST_MS,
+  DECK_MS,
+  HELD_UP_MS,
   leadMs,
   MOTION_MS,
   type Motion,
   type Plan,
+  PUT_DOWN_MS,
   plan,
   planBack,
   planMs,
@@ -28,6 +32,7 @@ import {
   settledMs,
   settledTimes,
 } from "./motions.ts";
+import { rollTimes } from "./rollPlay.ts";
 
 function recorded(setup: TestSetup = {}): Game {
   const game = newGame(setup);
@@ -89,10 +94,13 @@ describe("a card", () => {
       card: uid,
       from: anchor.hand("spider"),
       to: anchor.discard("spider"),
+      played: true,
     });
+    // It is held up for everyone to read first, and only then goes to the pile.
+    const after = HELD_UP_MS + PUT_DOWN_MS;
     expect(p.holds).toEqual(
       expect.arrayContaining([
-        { anchor: anchor.discard("spider"), beat: 0, at: "end" },
+        { anchor: anchor.discard("spider"), beat: 0, at: "end", after },
         { anchor: anchor.gear("spider"), beat: 0, at: "end" },
       ]),
     );
@@ -204,12 +212,14 @@ describe("cards leaving a deck", () => {
         if (from.kind === to.kind && from.kind === "encounterDeck") continue;
         const { card, motions } = moving(from, to);
         const where = `${from.kind} to ${to.kind}`;
-        expect(motions.filter((m) => shows(m, card)).length, where).toBe(1);
+        // An enemy is seen as its card before it comes in as its token.
+        const seen = from.kind === "encounterDeck" && to.kind === "enemies" ? 2 : 1;
+        expect(motions.filter((m) => shows(m, card)).length, where).toBe(seen);
         const [motion] = motions;
         // It comes out of its deck, face down.
         if (motion?.kind === "card") {
           expect(motion.from, where).toBe(
-            from.kind === "deck" ? anchor.deck("spider") : anchor.encounters,
+            from.kind === "deck" ? anchor.deck("spider") : anchor.encounterDeck,
           );
           expect(motion.back.from, where).toBe(true);
         }
@@ -347,13 +357,13 @@ describe("pieces on the map", () => {
     game.choose("spider", "move:B2");
     const p = planned(game, () => game.choose("spider", "move:C2"));
     expect(kinds(p)).toEqual([["carry"], ["turn"], ["enter"]]);
-    for (const part of [anchor.nowHead, anchor.nowRoll, anchor.nowMain, anchor.nowRest]) {
+    for (const part of [anchor.now, anchor.nowCard]) {
       expect(p.holds).toContainEqual({ anchor: part, beat: 1, at: "end" });
     }
     expect(p.holds).toContainEqual({ anchor: anchor.nowDid, beat: 2, at: "end", blank: true });
   });
 
-  it("the box names an encounter once its card has come, and says what it did once that has been seen", () => {
+  it("an encounter's card comes from the deck to its place by the box, is read, and only then does what it did", () => {
     const game = recorded({ encounters: ["imperial-guard", "heightened-security"] });
     endTurn(game);
     const from = game.state.log.length;
@@ -367,7 +377,15 @@ describe("pieces on the map", () => {
     const events = game.updates.slice(drawn, done + 1).map((u) => u.event);
     const p = plan(events, last.state);
     expect(kinds(p)).toEqual([["card"], ["enter"]]);
-    expect(p.holds).toContainEqual({ anchor: anchor.nowText, beat: 0, at: "end", blank: true });
+    const [card] = only(p, "card");
+    expect(card).toMatchObject({
+      from: anchor.encounterDeck,
+      to: anchor.stage,
+      back: { from: true, to: false },
+    });
+    // Once it lies face up, it is seen by itself before the guard comes in.
+    expect(p.beats[0]?.ms).toBe(MOTION_MS.pull);
+    expect(p.beats[1]?.at).toBe(MOTION_MS.pull + REST_MS + CARD_FIRST_MS.brought);
     expect(p.holds).toContainEqual({ anchor: anchor.nowDid, beat: 1, at: "end", blank: true });
   });
 
@@ -393,17 +411,17 @@ describe("pieces on the map", () => {
     expect(p.holds).toContainEqual({ anchor: anchor.enemy(enemy), beat: leaving, at: "start" });
   });
 
-  it("a roll's outcome comes as soon as the roll is on its bar", () => {
+  it("a roll's outcome comes once each thing added has gone onto the dice, one at a time", () => {
     const game = recorded();
     game.choose("spider", "pickLock:B1");
     const p = planned(game, () => game.choose("spider", "roll"));
     // What the action held goes with the dice, and holds up neither them nor the outcome.
     expect(kinds(p).slice(0, 3)).toEqual([["tally"], ["dice"], ["outcome"]]);
-    expect(p.beats.slice(0, 3).map((beat) => beat.at)).toEqual([0, 0, MOTION_MS.dice]);
-    expect(p.holds).toContainEqual({ anchor: anchor.outcome, beat: 2, at: "start" });
+    expect(only(p, "dice")).toEqual([{ kind: "dice", bonuses: 1 }]);
+    expect(p.beats.slice(0, 3).map((beat) => beat.at)).toEqual([0, 0, rollTimes(1).outcome]);
   });
 
-  it("a card that changes a roll lands, then the bar's filled part grows, then the outcome changes and what it did is told", () => {
+  it("a card that changes a roll lands, then goes onto the total, then the outcome changes and what it did is told", () => {
     const game = recorded();
     game.debug({ op: "giveCard", rogue: "spider", defId: "all-according-to-plan" });
     game.debug({ op: "forceDice", values: [2, 2] });
@@ -417,9 +435,9 @@ describe("pieces on the map", () => {
     expect(p.beats[2]?.at).toBe((p.beats[1]?.at ?? 0) + MOTION_MS.fill);
     expect(p.holds).toEqual(
       expect.arrayContaining([
-        { anchor: anchor.rollBar, beat: 1, at: "start" },
-        { anchor: anchor.outcome, beat: 2, at: "start" },
-        { anchor: anchor.rollSaid, beat: 2, at: "end", blank: true },
+        // The roll as it was, until the card is on it.
+        { anchor: anchor.now, beat: 1, at: "start" },
+        { anchor: anchor.nowDid, beat: 3, at: "end", blank: true },
       ]),
     );
   });
@@ -554,6 +572,50 @@ describe("the round's phases", () => {
     expect(kinds(p)).toEqual([["carry"], ["phase"]]);
     expect(leadMs(p)).toBe(0);
     expect(p.holds).toContainEqual({ anchor: anchor.phases, beat: 1, at: "start" });
+  });
+});
+
+describe("the encounter deck", () => {
+  const none = { was: null, now: null };
+  /** What a round's encounters log, a step at a time: Heightened Security for each rogue. */
+  function encounters() {
+    const game = recorded({ encounters: ["heightened-security", "heightened-security"] });
+    endTurn(game);
+    endTurn(game);
+    const at = game.updates.flatMap((u, i) => (u.event.type === "encounterResolved" ? [i] : []));
+    const slice = (from: number, to: number) => {
+      const last = game.updates[to];
+      if (!last) throw new Error("No encounter resolved");
+      return { events: game.updates.slice(from, to + 1).map((u) => u.event), state: last.state };
+    };
+    const [first = -1, second = -1] = at;
+    const began = game.updates.findIndex(
+      (u) => u.event.type === "threatStep" && u.event.step === "encounters",
+    );
+    return { first: slice(began, first), second: slice(first + 1, second) };
+  }
+
+  it("comes on as the round reaches Encounters, and the first card is pulled from it once it is there", () => {
+    const { first } = encounters();
+    const p = plan(first.events, first.state, none, { was: "alarm", now: "encounters" });
+    expect(only(p, "deck")).toEqual([{ kind: "deck", on: true }]);
+    expect(kinds(p)[0]).toEqual(["phase", "deck"]);
+    expect(only(p, "card")[0]).toMatchObject({ from: anchor.encounterDeck, to: anchor.stage });
+    expect(p.beats[1]?.at).toBe(leadMs(p) + REST_MS);
+  });
+
+  it("stays between two draws, and comes out from behind the last card before the next is pulled", () => {
+    const { second } = encounters();
+    const p = plan(second.events, second.state, none, { was: "encounters", now: "encounters" });
+    expect(only(p, "deck")).toEqual([]);
+    expect(only(p, "card")[0]).toMatchObject({ from: anchor.encounterDeck, after: DECK_MS.out });
+  });
+
+  it("goes as the round moves on", () => {
+    const { state } = newGame();
+    const refresh: GameEvent[] = [{ type: "phase", phase: "refresh" }];
+    const p = plan(refresh, state, none, { was: "encounters", now: "refresh" });
+    expect(only(p, "deck")).toEqual([{ kind: "deck", on: false }]);
   });
 });
 

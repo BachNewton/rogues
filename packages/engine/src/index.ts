@@ -1,4 +1,4 @@
-export { type ActionStop, actionStops } from "./actionStops.ts";
+export { ACTION_RULES, type ActionStop, actionStops } from "./actionStops.ts";
 export { type BackOut, backOut, type HeldCosts, heldCosts } from "./backOut.ts";
 export {
   type BlockedReason,
@@ -34,9 +34,11 @@ export { zoneOf } from "./engine/zones.ts";
 export { type Command, type CommandMark, Game, type Update } from "./game.ts";
 export { cardKeywords } from "./keywords.ts";
 export {
+  type OptionAsks,
   type OptionPreview,
   type OptionPreviews,
   type Outcome,
+  optionAsks,
   optionPreviews,
   type SuccessGains,
 } from "./optionPreview.ts";
@@ -51,7 +53,6 @@ export {
   injuriesOf,
   nextRogue,
   resolvedTestTerms,
-  rollVerdict,
   successChance,
   type TestStatus,
   type TestTerm,
@@ -59,6 +60,7 @@ export {
   testStatus,
   turnState,
 } from "./preview.ts";
+export { type Provoked, provokedBy } from "./provoked.ts";
 export { nextInt, nextRandom, type RandomState, rollD6 } from "./random.ts";
 export {
   type Divergence,
@@ -86,6 +88,7 @@ export {
   enemyKeywords,
   enemySight,
   enemyVitals,
+  type HeldEnemy,
   heldEnemies,
   type Keyword,
 } from "./sight.ts";
@@ -106,4 +109,5 @@ export {
   stepNote,
   type TurnLeft,
   turnLeft,
+  wouldSettle,
 } from "./why.ts";

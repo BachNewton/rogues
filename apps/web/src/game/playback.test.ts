@@ -10,6 +10,7 @@ import {
   endTurn,
   inHand,
   newGame,
+  onlyAnswer,
   pending,
   randomOption,
   randomSource,
@@ -84,6 +85,16 @@ describe("a test's result", () => {
     if (!player) throw new Error("nobody to roll");
     game.choose(player, "roll");
   }
+  /** Spider defeats a guard with Chokehold, which asks whether to spare it. */
+  function chokes(game: Recorded) {
+    game.debug({ op: "setGear", rogue: "spider", value: 5 });
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    game.debug({ op: "giveCard", rogue: "spider", defId: "chokehold" });
+    game.choose("spider", `play:${inHand(game, "spider", "chokehold")}`);
+    onlyAnswer(game);
+    rollDice(game, 6, 6);
+    expect(pending(game).message).toMatch(/^Spare Imperial Guard/);
+  }
   /** What each step of the last command logged. */
   const told = (game: Recorded) => shown(game).map(({ events }) => events.map((e) => e.type));
   const resolved = (steps: string[][]) =>
@@ -139,20 +150,18 @@ describe("a test's result", () => {
     expect(shown(game)[0]?.state.result).toBeNull();
   });
 
-  it("rests beside a choice the same thing asks (Holding Cells), and answering doesn't repeat it", () => {
+  it("passes by itself before a choice the same thing asks (Chokehold), and answering doesn't repeat it", () => {
     const game = recorded();
-    game.debug({ op: "placeRogue", rogue: "spider", cell: "C1" });
-    game.choose("spider", "location:deal");
-    rollDice(game, 6, 6);
-    expect(pending(game).message).toBe("Your end of the deal");
-    expect(told(game)).toEqual([["testStarted", "rolled", "testResolved"]]);
-    expect(played(game)).toEqual([]);
+    chokes(game);
+    expect(told(game)).toEqual([["testStarted", "rolled", "testResolved", "enemyDamaged"]]);
+    expect(paced(played(game))).toEqual([["result", null]]);
+    expect(rest(game)).toBeNull();
     game.choose("spider", pending(game).options[0]?.id ?? "");
     expect(pending(game).kind).toBe("action");
     expect(shown(game)).toEqual([]);
   });
 
-  it("rests beside the damage window an attack back opens", () => {
+  it("passes by itself before the damage window an attack back opens", () => {
     const game = recorded();
     game.debug({ op: "giveCard", rogue: "spider", defId: "dodge" });
     game.debug({ op: "setGear", rogue: "spider", value: 5 });
@@ -161,7 +170,7 @@ describe("a test's result", () => {
     rollDice(game, 1, 2);
     expect(pending(game).trigger?.kind).toBe("wouldTakeDamage");
     expect(told(game)).toEqual([["testStarted", "rolled", "testResolved", "enemyAttacked"]]);
-    expect(played(game)).toEqual([]);
+    expect(paced(played(game))).toEqual([["result", null]]);
     game.choose("spider", "pass:spider");
     expect(shown(game)).toEqual([]);
   });
@@ -200,7 +209,7 @@ describe("a test's result", () => {
     }
   });
 
-  it("rests, for everyone, as the next rogue's turn begins after Sprained Ankle's test", () => {
+  it("passes by itself, for everyone, before the next rogue's turn, after Sprained Ankle's test", () => {
     const game = recorded();
     game.debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" });
     game.choose("spider", "endTurn");
@@ -208,8 +217,10 @@ describe("a test's result", () => {
     rollDice(game, 6, 5);
     expect(pending(game).players).toEqual(["lydia"]);
     expect(told(game)).toEqual([["testStarted", "rolled", "testResolved", "cardMoved"]]);
-    expect(played(game)).toEqual([]);
-    expect(rest(game)).toMatchObject({ leader: "spider", state: { activeRogue: "spider" } });
+    expect(played(game)).toMatchObject([
+      { hold: false, leader: "spider", state: { activeRogue: "spider" } },
+    ]);
+    expect(rest(game)).toBeNull();
   });
 });
 
@@ -262,8 +273,8 @@ describe("a round's end in which nothing happens", () => {
       ms: hold ? null : ms,
     }));
     expect(steps).toEqual([
-      { kind: "noMove", ms: 2000 },
-      { kind: "noAttack", ms: 2000 },
+      { kind: "noMove", ms: 1000 },
+      { kind: "noAttack", ms: 1000 },
       { kind: "alarm", ms: 1800 },
       { kind: "encounter", ms: null },
       { kind: "encounter", ms: null },
@@ -337,34 +348,23 @@ describe("a room's On Reveal", () => {
     const barracks = beside("D4", "E4");
     barracks.choose("spider", "move:E4");
     expect(told(barracks)).toEqual([
-      ["moved", "revealed", "cardMoved", "cardMoved", "shuffled", "revealResolved"],
+      ["moved", "revealed", "cardMoved", "cardMoved", "revealResolved"],
     ]);
     expect(note(barracks)).toMatch(/^They attack Spider in the threat phase/);
   });
 
-  it("is told when it moved an enemy in: Barracks, and Front Office with Varick elsewhere", () => {
-    const barracks = beside("D4", "E4");
-    barracks.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "A1" });
-    barracks.choose("spider", "move:E4");
-    expect(told(barracks)).toEqual([["moved", "revealed", "enemyMoved", "revealResolved"]]);
-    expect(note(barracks)).toMatch(/^It attacks Spider/);
+  it("is told in the Front Office, whether or not Varick has appeared", () => {
+    const first = beside("C4", "B4");
+    first.choose("spider", "move:B4");
+    expect(told(first)).toEqual([
+      ["moved", "revealed", "gainedHunter", "cardMoved", "revealResolved"],
+    ]);
 
-    const office = beside("C4", "B4");
-    office.debug({ op: "spawnEnemy", defId: "varick", cell: "A1" });
-    office.choose("spider", "move:B4");
-    expect(told(office)).toEqual([["moved", "revealed", "enemyMoved", "revealResolved"]]);
-  });
-
-  it("is told in the Front Office with the Alarm low, and none with it high", () => {
-    const low = beside("C4", "B4");
-    low.choose("spider", "move:B4");
-    expect(told(low)).toEqual([["moved", "revealed", "cardMoved", "revealResolved"]]);
-
-    const high = beside("C4", "B4");
-    high.debug({ op: "setAlarm", value: 10 });
-    high.choose("spider", "move:B4");
-    expect(high.state.enemies).toEqual([]);
-    expect(shown(high)).toEqual([]);
+    const later = beside("C4", "B4");
+    later.debug({ op: "spawnEnemy", defId: "varick", cell: "A1" });
+    later.choose("spider", "move:B4");
+    expect(told(later)).toEqual([["moved", "revealed", "gainedHunter", "revealResolved"]]);
+    expect(played(later)).toEqual([]);
   });
 
   it("is nothing to tell in a room without one, nor in a room already face up", () => {
@@ -492,7 +492,7 @@ describe("who the game waits for", () => {
     ]);
   });
 
-  it("asks which item to discard with the failed roll beside it, and asks for no press after the answer", () => {
+  it("asks which item to discard once the failed roll has been seen, and asks for no press after the answer", () => {
     const game = round(["encumbered", "heightened-security"], (g) => {
       g.debug({ op: "setGear", rogue: "spider", value: 9 });
       g.debug({ op: "giveCard", rogue: "spider", defId: "shiv" });
@@ -501,8 +501,7 @@ describe("who the game waits for", () => {
     game.debug({ op: "forceDice", values: [1, 2] });
     game.choose("spider", "roll");
     expect(pending(game)).toMatchObject({ kind: "choice", players: ["spider"] });
-    expect(played(game)).toEqual([]);
-    expect(rest(game)).toMatchObject({ leader: "spider" });
+    expect(paced(played(game))).toEqual([["result", null]]);
     const [item] = pending(game).options;
     game.choose("spider", item?.id ?? "");
     // What was discarded passes by itself, for the others to see.
@@ -520,6 +519,24 @@ describe("who the game waits for", () => {
       ["threshold", "spider"],
       ["encounter", "spider"],
     ]);
+  });
+
+  it("waits, at Alarm 20, for each rogue it killed, the first of them with what it says", () => {
+    const game = round(SECURITY, (g) => g.debug({ op: "setAlarm", value: 19 }));
+    expect(game.over).toBe(true);
+    expect(paced(shown(game)).slice(-2)).toEqual([
+      ["threshold", "spider"],
+      ["death", "lydia"],
+    ]);
+  });
+
+  it("asks nobody to press for the Cell Block Gate's discard", () => {
+    const game = newGame();
+    game.record = true;
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "D2" });
+    endTurn(game);
+    expect(game.state.rogues[0]?.discard).toHaveLength(1);
+    expect(shown(game)).toEqual([]);
   });
 
   it("passes over a card already read taking effect again", () => {
@@ -571,5 +588,61 @@ describe("who the game waits for", () => {
         expect(waited).toEqual(deaths.map((e) => (e.type === "died" ? e.rogue : "")));
       }
     }
+  });
+});
+
+describe("an attack on a rogue leaving a room", () => {
+  /** Spider moves out of an open Cell Block A with these enemies in it. */
+  function leaves(enemies: string[], change: (game: Game) => void = () => {}): Game {
+    const game = newGame();
+    game.record = true;
+    game.debug({ op: "setLocks", cell: "B1", locks: 0 });
+    for (const defId of enemies) game.debug({ op: "spawnEnemy", defId, cell: "B1" });
+    change(game);
+    game.choose("spider", "move:B2");
+    return game;
+  }
+
+  it("passes on its timer, like one in the threat phase: the player chose to leave", () => {
+    const game = leaves(["imperial-guard", "imperial-official"]);
+    expect(paced(shown(game))).toEqual([
+      ["enemyAttacked", null],
+      ["enemyAttacked", null],
+    ]);
+    expect(shown(game).every((s) => s.ms > 0)).toBe(true);
+  });
+
+  it("shows nothing for a hidden rogue", () => {
+    const game = leaves(["imperial-guard"], (g) => {
+      const [spider] = g.state.rogues;
+      if (spider) spider.hidden = true;
+    });
+    expect(shown(game)).toEqual([]);
+  });
+
+  it("waits for the rogue it killed, once it has passed", () => {
+    const game = leaves(["imperial-guard"], (g) =>
+      g.debug({ op: "setHealth", rogue: "spider", value: 1 }),
+    );
+    expect(paced(shown(game))).toEqual([
+      ["enemyAttacked", null],
+      ["death", "spider"],
+    ]);
+  });
+
+  it("waits for whoever is leaving on what the Alarm it raised set off", () => {
+    const at = (value: number) =>
+      leaves(["imperial-official"], (g) => g.debug({ op: "setAlarm", value }));
+    expect(paced(shown(at(9)))).toEqual([
+      ["enemyAttacked", null],
+      ["threshold", "spider"],
+    ]);
+    const over = at(19);
+    expect(over.over).toBe(true);
+    expect(paced(shown(over))).toEqual([
+      ["enemyAttacked", null],
+      ["threshold", "spider"],
+      ["death", "lydia"],
+    ]);
   });
 });

@@ -45,7 +45,7 @@ export interface Cue {
 
 export interface Sounds {
   cues: Cue[];
-  /** How the game ended in this change: heard once the objectives it settled have been seen, with the game-over panel. */
+  /** How the game ended in this change: heard once the objectives it settled have been seen, with the game-over panel. None when the death bell rang as the Alarm killed the last of them. */
   ending: "victory" | "defeat" | null;
 }
 
@@ -55,8 +55,8 @@ export const LOCK_APART_MS = 380;
 /** How long after the blow that killed it is heard an enemy's body is heard falling, as designed. */
 export const FALL_AFTER_MS = 330;
 
-/** How long after a roll's dice set off the first is heard touching down, as designed; the second is in the same recording. */
-export const DICE_TOUCH_MS = 110;
+/** How long after a roll's dice are thrown their sound starts, as designed: the first is heard as it lands (`view/diceThrow.ts`), and the second is in the same recording. */
+export const DICE_TOUCH_MS = 390;
 
 /** Cards drawn one after another differ a little, so several don't sound like one repeated. */
 const DRAW_PITCHES = [0, 1, -1, 0.5] as const;
@@ -65,6 +65,12 @@ function isItem(state: GameState, card: Uid): boolean {
   const id = state.cards[card]?.defId;
   const def = id === undefined ? null : getCardDef(id);
   return def?.category === "player" && def.type === "item";
+}
+
+/** Whether the last Alarm threshold reached killed the rogues still in, which it does at once. */
+function alarmKilled(events: readonly GameEvent[]): boolean {
+  const reached = events.findLastIndex((e) => e.type === "alarmThreshold");
+  return reached >= 0 && events[reached + 1]?.type === "died";
 }
 
 /** The sounds that go with a plan, given the events it was planned from and the state it leads to. */
@@ -154,7 +160,13 @@ export function soundsOf(events: readonly GameEvent[], plan: Plan, after: GameSt
 
   // One bell for both: the clock strikes the hour when the Alarm reaches a threshold, and chimes when it only rises.
   const threshold = events.some((e) => e.type === "alarmThreshold");
-  if (threshold || events.some((e) => e.type === "alarm")) {
+  if (alarmKilled(events)) {
+    // The death bell in its place, once, as they fall.
+    const falls = plan.beats.find((b) =>
+      b.motions.some((m) => m.kind === "leave" && rogues.has(m.piece)),
+    );
+    add("defeat", falls?.at ?? 0);
+  } else if (threshold || events.some((e) => e.type === "alarm")) {
     // The Alarm has no motion of its own: its number changes as the last thing before it lands.
     const hold = plan.holds.find((h) => h.anchor === anchor.alarm);
     const beat = hold && plan.beats[hold.beat];
@@ -162,6 +174,8 @@ export function soundsOf(events: readonly GameEvent[], plan: Plan, after: GameSt
   }
 
   const over = events.find((e) => e.type === "gameOver");
-  const ending = over ? (over.result.escaped.length > 0 ? "victory" : "defeat") : null;
-  return { cues, ending };
+  if (!over) return { cues, ending: null };
+  if (over.result.escaped.length > 0) return { cues, ending: "victory" };
+  // The Alarm's own death bell has rung already.
+  return { cues, ending: alarmKilled(after.log) ? null : "defeat" };
 }

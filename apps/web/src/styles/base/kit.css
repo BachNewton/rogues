@@ -25,7 +25,10 @@
 .r-button[data-focused="true"],
 .r-button:focus-visible {
   outline: 3px solid var(--r-focus);
-  outline-offset: 2px;
+  outline-offset: -3px;
+}
+.r-button[data-kind="primary"]:is([data-focused="true"], :focus-visible) {
+  outline-color: var(--r-on-focus);
 }
 /* The default of its row: filled. */
 .r-button[data-kind="primary"] {
@@ -254,7 +257,7 @@
   clip-path: inset(0);
   transition: clip-path var(--r-hold-fill) linear;
 }
-/* A notice in a list, such as the list of games' "Loading games…". */
+/* A notice in a list, such as the list of campaigns' "Loading…". */
 .r-menu-empty {
   padding: 10px 12px;
   color: var(--r-muted);

@@ -26,7 +26,7 @@ import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
 import type { Scene, SceneUi } from "./scene.ts";
 
 /** A stat's name for people. */
-const STAT_NAMES: Record<Stat, string> = {
+export const STAT_NAMES: Record<Stat, string> = {
   might: "Might",
   dexterity: "Dexterity",
   agility: "Agility",

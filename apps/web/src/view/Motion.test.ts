@@ -8,6 +8,7 @@ import { findExample, runExample } from "../dev/examples.ts";
 import { anchor, plan, settledMs, settledTimes } from "../game/motions.ts";
 import { LOCK_APART_MS, soundsOf } from "../game/sounds.ts";
 import { showCommand, showGame, useGame } from "../game/store.ts";
+import { cameraNow } from "../ui/camera.ts";
 import { scaled } from "../ui/settings.ts";
 import { playSound } from "../ui/sound.ts";
 import { useUi } from "../ui/store.ts";
@@ -29,12 +30,14 @@ function boxOf(this: Element): DOMRect {
   return new DOMRect(at * 30, at * 10, 24, 24);
 }
 
-/** Every animation started, on what and when it begins. */
-const started: { el: Element; delay: number }[] = [];
+/** Every animation started: on what, from when to when, and through what. */
+const started: { el: Element; delay: number; from: number; to: number; frames: Keyframe[] }[] = [];
 
 /** An animation that ends on the test's clock, as the browser's does on its own. */
-function animate(this: Element, _: unknown, options: KeyframeAnimationOptions): Animation {
-  started.push({ el: this, delay: Number(options.delay ?? 0) });
+function animate(this: Element, frames: Keyframe[], options: KeyframeAnimationOptions): Animation {
+  const delay = Number(options.delay ?? 0);
+  const from = Date.now() + delay;
+  started.push({ el: this, delay, from, to: from + Number(options.duration), frames });
   let end: () => void = () => {};
   let cancel: () => void = () => {};
   const finished = new Promise<void>((resolve, reject) => {
@@ -110,6 +113,9 @@ const unseen = () =>
 /** The clock goes on, and what waits for an animation to end hears of it. */
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
+/** Rendering dozens of a game's changes takes seconds on a busy machine: past the default limit, a timeout here leaves the page as it was and fails every test after it. */
+const WHOLE_GAME_MS = 30_000;
+
 describe("the motion layer, over a game played through its rounds", () => {
   /** Plays on, a different kind of thing each time, showing every step; `shown` after each change on screen. */
   async function playOn(changes: number, shown: () => Promise<void>): Promise<void> {
@@ -130,39 +136,46 @@ describe("the motion layer, over a game played through its rounds", () => {
     }
   }
 
-  it("leaves nothing hidden and no copy behind when it is cut short", async () => {
-    const moved = new Set<string>();
-    await playOn(60, async () => {
-      for (const beat of useGame.getState().transition?.plan.beats ?? [])
-        for (const m of beat.motions) moved.add(m.kind);
-      await wait(200);
-      act(() => useGame.setState({ transition: null }));
-      expect(flying()).toEqual([]);
-      expect(unseen()).toEqual([]);
-    });
-    expect([...moved]).toEqual(
-      expect.arrayContaining([
-        "card",
-        "carry",
-        "turn",
-        "enter",
-        "leave",
-        "strike",
-        "tally",
-        "phase",
-      ]),
-    );
-    // A whole game's worth of changes: several seconds, and more on a busy machine.
-  }, 20_000);
+  it(
+    "leaves nothing hidden and no copy behind when it is cut short",
+    async () => {
+      const moved = new Set<string>();
+      await playOn(60, async () => {
+        for (const beat of useGame.getState().transition?.plan.beats ?? [])
+          for (const m of beat.motions) moved.add(m.kind);
+        await wait(200);
+        act(() => useGame.setState({ transition: null }));
+        expect(flying()).toEqual([]);
+        expect(unseen()).toEqual([]);
+      });
+      expect([...moved]).toEqual(
+        expect.arrayContaining([
+          "card",
+          "carry",
+          "turn",
+          "enter",
+          "leave",
+          "strike",
+          "tally",
+          "phase",
+        ]),
+      );
+    },
+    WHOLE_GAME_MS,
+  );
 
-  it("nor when it runs to its end", async () => {
-    await playOn(40, async () => {
-      // A step that passes by itself goes on to the next, until one waits for the player.
-      await wait(30_000);
-      expect(flying()).toEqual([]);
-      expect(unseen()).toEqual([]);
-    });
-  }, 20_000);
+  it(
+    "nor when it runs to its end",
+    async () => {
+      await playOn(40, async () => {
+        // A step that passes by itself goes on to the next, until one waits for the player.
+        await wait(30_000);
+        expect(flying()).toEqual([]);
+        expect(unseen()).toEqual([]);
+      });
+    },
+    WHOLE_GAME_MS,
+  );
 });
 
 describe("a room's locks, changed as it turns over", () => {
@@ -384,6 +397,57 @@ describe("what is heard", () => {
     does({ type: "choose", player: "spider", option: "draw" });
     await wait(1000);
     expect(heard()).toEqual(["lock", "lock", "draw"]);
+  });
+});
+
+describe("the encounter deck coming on", () => {
+  it("stays where it lands until the first card has been pulled from it", async () => {
+    const { does } = onScreen("Now", "round-to-play");
+    does({ type: "choose", player: "spider", option: "endTurn" });
+    does({ type: "choose", player: "lydia", option: "endTurn" });
+    const card = () => document.querySelector(".r-now-card");
+    for (let i = 0; i < 1000 && !card(); i++) await wait(20);
+    await wait(5_000);
+    const deck = started.filter((a) => a.el.matches(".r-encounter-deck"));
+    const [lands] = deck.filter((a) => a.frames.some((f) => f.transform));
+    const open = deck.filter((a) => a.frames.some((f) => f.translate));
+    // The card's face, the second half of its turn on the way.
+    const pulled = started.find((a) => a.el.matches(".r-now-card.r-flying"));
+    // Out in one stretch, from before it is seen, so it can't start back and return.
+    expect(open).toHaveLength(1);
+    expect(open[0]?.from).toBe(lands?.from);
+    const { from = 0, to = 0, frames = [] } = open[0] ?? {};
+    const leaves = from + (to - from) * Number(frames.findLast((f) => f.translate)?.offset);
+    expect(leaves).toBeCloseTo(pulled?.to ?? 0, 0);
+  });
+});
+
+describe("a piece dragged to where it goes", () => {
+  it("sets off from where it was let go, whole, not from the shade in its room", async () => {
+    const { does } = onScreen("GameOver", "escaped", 2);
+    const middle = (el: Element | null) => {
+      const box = el?.getBoundingClientRect() ?? new DOMRect();
+      return box.left + box.width / 2;
+    };
+    act(() =>
+      useUi.getState().setTaken({
+        source: { kind: "rogue", rogue: "spider" },
+        targets: [],
+        how: "drag",
+        over: null,
+      }),
+    );
+    const letGo = middle(document.querySelector(".r-ghost > :first-child"));
+    expect(letGo).not.toBe(middle(document.querySelector('.r-piece[data-taken="drag"]')));
+    does({ type: "choose", player: "spider", option: "move:A4" });
+    const copy = flying().find((el) => el.classList.contains("r-piece")) as HTMLElement;
+    const world = document.querySelector(".r-world")?.getBoundingClientRect().left ?? 0;
+    const zoom = cameraNow()?.zoom ?? 1;
+    const { left, width, opacity } = copy.style;
+    const at = world + (Number.parseFloat(left) + Number.parseFloat(width) / 2) * zoom;
+    expect(at).toBeCloseTo(letGo);
+    expect(opacity).toBe("1");
+    act(() => useUi.getState().setTaken(null));
   });
 });
 

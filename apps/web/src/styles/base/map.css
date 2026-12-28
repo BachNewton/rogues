@@ -12,6 +12,19 @@
 .r-map[data-dragging="true"] {
   cursor: grabbing;
 }
+/* While a card that is simply played is held, the map is where it goes: what shows of it between the strip and the band. */
+.r-map[data-aim]::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--r-strip-h) + 6px) 6px calc(var(--r-band) + 6px);
+  border: 3px dashed var(--r-aim);
+  border-radius: var(--r-panel-radius);
+  pointer-events: none;
+}
+.r-map[data-aim="over"]::after {
+  border-style: solid;
+  border-color: var(--r-lit);
+}
 
 /*
  * The map layer: rooms, links and pieces sit in it in world coordinates, and

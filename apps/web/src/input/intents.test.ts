@@ -6,6 +6,7 @@ import { useOnline } from "../net/online.ts";
 import { useSettings, VOLUME } from "../ui/settings.ts";
 import { useUi } from "../ui/store.ts";
 import { REPORT_INDEX, systemItems } from "../ui/systemMenu.ts";
+import { closeProfile } from "../ui/title.ts";
 import { dispatch } from "./intents.ts";
 
 // The online link, which the game menu's items reach, listens for the browser's network events as it loads.
@@ -32,19 +33,26 @@ function withResult(): void {
 describe("a result resting on the turn", () => {
   beforeEach(() => {
     withResult();
-    useUi.setState({ menu: null, cursor: { zone: "map", cell: "B1" }, cursorVisible: true });
+    useUi.setState({
+      menu: null,
+      taken: null,
+      cursor: { zone: "map", cell: "B1" },
+      cursorVisible: true,
+    });
   });
 
-  it("holds nothing up: confirm opens the room under the cursor at once", () => {
+  it("holds nothing up: an action can be picked up at once", () => {
     expect(useGame.getState().rest).not.toBeNull();
-    dispatch({ type: "confirm" });
-    expect(useUi.getState().menu).toEqual({ kind: "cell", cell: "B1" });
+    dispatch({ type: "act", action: "pickLock" });
+    expect(useUi.getState().taken?.source).toEqual({ kind: "action", action: "pickLock" });
     expect(useGame.getState().rest).not.toBeNull();
   });
 
   it("is there until something else happens: nothing puts it away", () => {
     dispatch({ type: "back" });
     dispatch({ type: "move", dir: "right" });
+    expect(useGame.getState().rest).not.toBeNull();
+    dispatch({ type: "draw" });
     expect(useGame.getState().rest).not.toBeNull();
     dispatch({ type: "draw" });
     expect(useGame.getState().rest).toBeNull();
@@ -61,7 +69,7 @@ describe("a choice with one answer", () => {
       ["choice-one-rogue", "choice:spider"],
     ] as const) {
       show(name);
-      useUi.setState({ menu: null, menuIndex: 0, cursor: map, cursorVisible: true });
+      useUi.setState({ menu: null, taken: null, menuIndex: 0, cursor: map, cursorVisible: true });
       const { state, game } = useGame.getState();
       expect(state.pending?.options, name).toHaveLength(1);
       const id = answer ?? state.pending?.options[0]?.id;
@@ -75,7 +83,7 @@ describe("a choice with one answer", () => {
 
   it("waits for confirm on the one card it lights up", () => {
     show("choice-one-card");
-    useUi.setState({ menu: null, menuIndex: 0, cursor: map, cursorVisible: true });
+    useUi.setState({ menu: null, taken: null, menuIndex: 0, cursor: map, cursorVisible: true });
     const { state, game } = useGame.getState();
     const [answer] = state.pending?.options ?? [];
     dispatch({ type: "confirm" });
@@ -91,6 +99,7 @@ describe("the log, open while the game is played", () => {
     withResult();
     useUi.setState({
       menu: null,
+      taken: null,
       leftPanel: "log",
       cursor: { zone: "map", cell: "B1" },
       cursorVisible: true,
@@ -100,15 +109,15 @@ describe("the log, open while the game is played", () => {
   it("lets every other intent through", () => {
     dispatch({ type: "move", dir: "right" });
     expect(useUi.getState().cursor).not.toEqual({ zone: "map", cell: "B1" });
-    dispatch({ type: "confirm" });
-    expect(useUi.getState().menu?.kind).toBe("cell");
+    dispatch({ type: "act", action: "pickLock" });
+    expect(useUi.getState().taken).not.toBeNull();
     expect(useUi.getState().leftPanel).toBe("log");
   });
 
   it("is closed by back only once back has nothing else to close", () => {
-    useUi.getState().openMenu({ kind: "cell", cell: "B1" });
+    dispatch({ type: "act", action: "pickLock" });
     dispatch({ type: "back" });
-    expect(useUi.getState().menu).toBeNull();
+    expect(useUi.getState().taken).toBeNull();
     expect(useUi.getState().leftPanel).toBe("log");
     dispatch({ type: "back" });
     expect(useUi.getState().leftPanel).toBeNull();
@@ -117,10 +126,10 @@ describe("the log, open while the game is played", () => {
   it("is opened and closed by its own key, whatever else is open", () => {
     dispatch({ type: "log" });
     expect(useUi.getState().leftPanel).toBeNull();
-    useUi.getState().openMenu({ kind: "cell", cell: "B1" });
+    useUi.getState().openMenu({ kind: "rogue", rogue: "spider" });
     dispatch({ type: "log" });
     expect(useUi.getState().leftPanel).toBe("log");
-    expect(useUi.getState().menu?.kind).toBe("cell");
+    expect(useUi.getState().menu?.kind).toBe("rogue");
   });
 
   it("gives its place to the objectives, and takes it back, each by its own key", () => {
@@ -150,6 +159,7 @@ describe("the band, by keyboard and gamepad", () => {
     show("turn");
     useUi.setState({
       menu: null,
+      taken: null,
       leftPanel: null,
       pileOpen: null,
       cursor: { zone: "map", cell: "B1" },
@@ -160,7 +170,9 @@ describe("the band, by keyboard and gamepad", () => {
   it("is stepped along as one row: onto the hand first, then past its ends to the piles", () => {
     dispatch({ type: "hand", delta: 1 });
     expect(useUi.getState().cursor).toEqual({ zone: "hand", index: 0 });
-    // Nothing in play, so left of the hand's first card is the discard pile.
+    // Left of the hand is the one action that can be taken; with nothing in play, then the discard pile.
+    dispatch({ type: "hand", delta: -1 });
+    expect(useUi.getState().cursor).toEqual({ zone: "action", action: "pickLock" });
     dispatch({ type: "hand", delta: -1 });
     expect(useUi.getState().cursor).toEqual({ zone: "pile", pile: "discard" });
     dispatch({ type: "hand", delta: -1 });
@@ -169,10 +181,12 @@ describe("the band, by keyboard and gamepad", () => {
     expect(useUi.getState().cursor).toEqual({ zone: "pile", pile: "deck" });
   });
 
-  it("draws with confirm on the deck", () => {
+  it("draws with a second confirm on the deck", () => {
     const hand = () => useGame.getState().state.rogues[0]?.hand.length;
     const before = hand();
     useUi.setState({ cursor: { zone: "pile", pile: "deck" } });
+    dispatch({ type: "confirm" });
+    expect(hand()).toBe(before);
     dispatch({ type: "confirm" });
     expect(hand()).toBe((before ?? 0) + 1);
   });
@@ -209,6 +223,93 @@ describe("the band, by keyboard and gamepad", () => {
   });
 });
 
+describe("acting with the keyboard", () => {
+  const commands = () => useGame.getState().game.commands;
+  const taken = () => useUi.getState().taken;
+  /** Spider's turn with a guard in her room and two locked rooms in reach. */
+  beforeEach(() => {
+    show("turn");
+    const { debug } = useGame.getState();
+    debug({ op: "setLocks", cell: "B2", locks: 2 });
+    debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    useUi.setState({
+      menu: null,
+      taken: null,
+      ending: false,
+      leftPanel: null,
+      pileOpen: null,
+      cursor: { zone: "map", cell: "B1" },
+      cursorVisible: true,
+    });
+  });
+
+  it("takes an action's key twice where it has one thing to do", () => {
+    const before = commands().length;
+    dispatch({ type: "act", action: "attack" });
+    expect(taken()).toMatchObject({ how: "click", over: null });
+    expect(commands()).toHaveLength(before);
+    dispatch({ type: "act", action: "attack" });
+    expect(commands().at(-1)).toMatchObject({ option: expect.stringMatching(/^attack:/) });
+    expect(taken()).toBeNull();
+  });
+
+  it("aims with the arrows where it has several, and does it with confirm", () => {
+    dispatch({ type: "act", action: "pickLock" });
+    // Not aimed yet: confirm has nothing to say which.
+    const before = commands().length;
+    dispatch({ type: "confirm" });
+    expect(commands()).toHaveLength(before);
+    dispatch({ type: "move", dir: "right" });
+    dispatch({ type: "confirm" });
+    expect(commands().at(-1)).toMatchObject({ option: "pickLock:B2" });
+  });
+
+  it("puts back what is held up with back, and by going on to something else", () => {
+    dispatch({ type: "act", action: "pickLock" });
+    dispatch({ type: "back" });
+    expect(taken()).toBeNull();
+    dispatch({ type: "act", action: "pickLock" });
+    dispatch({ type: "act", action: "sneak" });
+    expect(taken()?.source).toEqual({ kind: "action", action: "sneak" });
+    dispatch({ type: "hand", delta: 1 });
+    expect(taken()).toBeNull();
+  });
+
+  it("plays a card with two confirms: the first holds it up", () => {
+    const before = commands().length;
+    useUi.setState({ cursor: { zone: "hand", index: 0 } });
+    dispatch({ type: "confirm" });
+    expect(taken()?.source.kind).toBe("card");
+    expect(commands()).toHaveLength(before);
+    dispatch({ type: "confirm" });
+    expect(commands()).toHaveLength(before + 1);
+  });
+
+  it("moves from a room next door, picking the piece up aimed at it", () => {
+    useGame.getState().debug({ op: "setLocks", cell: "B1", locks: 0 });
+    useGame.getState().debug({ op: "setLocks", cell: "B2", locks: 0 });
+    useUi.setState({ cursor: { zone: "map", cell: "B2" } });
+    dispatch({ type: "confirm" });
+    expect(taken()?.source).toEqual({ kind: "rogue", rogue: "spider" });
+    dispatch({ type: "confirm" });
+    expect(commands().at(-1)).toMatchObject({ option: "move:B2" });
+  });
+
+  it("asks once more before a turn with actions left ends, and forgets it was asked on anything else", () => {
+    const acting = () => useGame.getState().state.activeRogue;
+    dispatch({ type: "endTurn" });
+    expect(useUi.getState().ending).toBe(true);
+    dispatch({ type: "back" });
+    expect(useUi.getState().ending).toBe(false);
+    dispatch({ type: "endTurn" });
+    dispatch({ type: "hand", delta: 1 });
+    dispatch({ type: "endTurn" });
+    expect(acting()).toBe("spider");
+    dispatch({ type: "endTurn" });
+    expect(acting()).toBe("lydia");
+  });
+});
+
 describe("holding the turn", () => {
   const acting = () => useGame.getState().state.activeRogue;
 
@@ -219,9 +320,12 @@ describe("holding the turn", () => {
     expect(acting()).toBe("lydia");
     expect(useGame.getState().step).toBeNull();
     dispatch({ type: "draw" });
+    dispatch({ type: "draw" });
     dispatch({ type: "holdTurn" });
     expect(acting()).toBe("lydia");
-    // Spider still has his turn to come.
+    // Lydia has actions left, so ending the turn takes a second press. Spider still has his to come.
+    dispatch({ type: "endTurn" });
+    expect(acting()).toBe("lydia");
     dispatch({ type: "endTurn" });
     expect(acting()).toBe("spider");
   });
@@ -244,7 +348,12 @@ describe("a step the rules played, on screen", () => {
 
   beforeEach(() => {
     playThreat();
-    useUi.setState({ menu: null, cursor: { zone: "map", cell: "B1" }, cursorVisible: true });
+    useUi.setState({
+      menu: null,
+      taken: null,
+      cursor: { zone: "map", cell: "B1" },
+      cursorVisible: true,
+    });
   });
 
   /** Lets the steps that pass do so, and confirms those that wait. */
@@ -255,13 +364,13 @@ describe("a step the rules played, on screen", () => {
     }
   }
 
-  it("is moved on from by confirm only when it waits, never by a held key, and opens no menu meanwhile", () => {
+  it("is moved on from by confirm only when it waits, never by a held key, and picks nothing up meanwhile", () => {
     const first = useGame.getState().step;
     expect(first).toMatchObject({ hold: false });
     dispatch({ type: "confirm" });
     dispatch({ type: "confirm", held: true });
     expect(useGame.getState().step).toBe(first);
-    expect(useUi.getState().menu).toBeNull();
+    expect(useUi.getState().taken).toBeNull();
     while (!useGame.getState().step?.hold) useGame.getState().advance();
     const waiting = useGame.getState().step;
     for (let i = 0; i < 20; i++) dispatch({ type: "confirm", held: true });
@@ -279,19 +388,22 @@ describe("a step the rules played, on screen", () => {
 
   it("keeps a press meant for the last step from answering what follows", () => {
     through();
-    // One press too many, straight after: it opens no room's menu.
+    // One press too many, straight after: it takes no action.
+    const commands = useGame.getState().game.commands.length;
     dispatch({ type: "confirm" });
-    expect(useUi.getState().menu).toBeNull();
+    expect(useGame.getState().game.commands).toHaveLength(commands);
   });
 
   it("never answers anything with a held key", () => {
     through();
     vi.useFakeTimers();
     vi.advanceTimersByTime(5000);
+    const commands = useGame.getState().game.commands.length;
     dispatch({ type: "confirm", held: true });
-    expect(useUi.getState().menu).toBeNull();
+    expect(useGame.getState().game.commands).toHaveLength(commands);
+    // The cursor is on Spider's room, whose own action it takes.
     dispatch({ type: "confirm" });
-    expect(useUi.getState().menu).toEqual({ kind: "cell", cell: "B1" });
+    expect(useGame.getState().game.commands.at(-1)).toMatchObject({ option: "location:scrounge" });
     vi.useRealTimers();
   });
 });
@@ -306,7 +418,13 @@ describe("an opening hand", () => {
     later += 60_000;
     vi.useFakeTimers({ now: Date.now() + later });
     show("opening");
-    useUi.setState({ menu: null, marked: [], menuIndex: 0, cursor: { zone: "hand", index: 1 } });
+    useUi.setState({
+      menu: null,
+      taken: null,
+      marked: [],
+      menuIndex: 0,
+      cursor: { zone: "hand", index: 1 },
+    });
     useUi.setState({ cursorVisible: true });
   });
   afterEach(() => {
@@ -363,7 +481,12 @@ describe("an opening hand", () => {
 
 describe("backing out of an action still being built up to", () => {
   beforeEach(() => {
-    useUi.setState({ menu: null, leftPanel: "log", cursor: { zone: "hand", index: 0 } });
+    useUi.setState({
+      menu: null,
+      taken: null,
+      leftPanel: "log",
+      cursor: { zone: "hand", index: 0 },
+    });
   });
 
   it("is what back does on a test the rogue chose, once the cursor is off the cards, before the log closes", () => {
@@ -420,19 +543,27 @@ describe("choosing seats", () => {
   const room = {
     room: "K7QM",
     connection: "online",
+    at: "game",
     seats: [],
     chosen: false,
     players: [],
     me: "me",
   } as const;
-  const other = (seats: string[]) => ({ id: "b", name: "Sarah", seats, chosen: true, build: "" });
+  const other = (seats: string[]) => ({
+    id: "b",
+    who: "b",
+    name: "Sarah",
+    seats,
+    chosen: true,
+    build: "",
+  });
   const at = (online: Partial<ReturnType<typeof useOnline.getState>>) => {
     show("turn");
     useOnline.setState({ ...room, seats: [], players: [], ...online });
     useUi.setState({ system: "players" });
   };
   afterEach(() => {
-    useOnline.setState({ room: null, connection: "offline", seats: [], chosen: false });
+    useOnline.setState({ room: null, at: null, connection: "offline", seats: [], chosen: false });
     useUi.setState({ system: null });
   });
 
@@ -459,63 +590,34 @@ describe("choosing seats", () => {
   });
 });
 
-describe("choosing the team", () => {
+describe("the title screen", () => {
   beforeEach(() => {
     useGame.setState({ source: "none" });
-    useUi.setState({ title: "team", team: [], titleIndex: 0, teamTile: 0, cursorVisible: true });
+    useOnline.setState({ room: null, name: "Sam" });
+    useUi.setState({ title: "menu", titleIndex: 0, profile: null, cursorVisible: true });
   });
 
-  it("adds the rogue under the cursor, in the order chosen, and takes them out again", () => {
-    dispatch({ type: "confirm" });
-    dispatch({ type: "move", dir: "right" });
-    dispatch({ type: "move", dir: "right" });
-    dispatch({ type: "confirm" });
-    expect(useUi.getState().team).toEqual(["spider", "zara"]);
-    dispatch({ type: "move", dir: "left" });
-    dispatch({ type: "move", dir: "left" });
-    dispatch({ type: "confirm" });
-    expect(useUi.getState().team).toEqual(["zara"]);
-  });
-
-  it("goes down a row at a time to Start, and back up from the rogue it left", () => {
-    const at = () => useUi.getState().titleIndex;
-    dispatch({ type: "move", dir: "left" });
-    expect(at()).toBe(5);
-    dispatch({ type: "move", dir: "up" });
-    expect(at()).toBe(2);
-    dispatch({ type: "move", dir: "up" });
-    expect(at()).toBe(2);
+  it("opens the list of campaigns, and goes back to the choices", () => {
     dispatch({ type: "move", dir: "down" });
-    expect(at()).toBe(5);
-    dispatch({ type: "move", dir: "down" });
-    expect(at()).toBe(6);
-    dispatch({ type: "move", dir: "right" });
-    expect(at()).toBe(6);
-    dispatch({ type: "move", dir: "up" });
-    expect(at()).toBe(5);
-  });
-
-  it("takes no fifth rogue, says why, and takes one again once there is room", () => {
-    const { getState } = useUi;
-    useUi.setState({ team: ["spider", "lydia", "zara", "falo"], titleIndex: 4 });
     dispatch({ type: "confirm" });
-    expect(getState().team).toEqual(["spider", "lydia", "zara", "falo"]);
-    expect(getState().titleNotice).toMatch(/^Four rogues at most/);
-    useUi.setState({ titleIndex: 0 });
-    dispatch({ type: "confirm" });
-    expect(getState().titleNotice).toBeNull();
-    useUi.setState({ titleIndex: 4 });
-    dispatch({ type: "confirm" });
-    expect(getState().team).toEqual(["lydia", "zara", "falo", "whisper"]);
-  });
-
-  it("doesn't start with no rogue chosen, and back returns to the title's choices", () => {
-    useUi.setState({ titleIndex: 6 });
-    dispatch({ type: "confirm" });
-    expect(useUi.getState().title).toBe("team");
-    expect(useUi.getState().titleNotice).toBeNull();
+    expect(useUi.getState().title).toBe("join");
     dispatch({ type: "back" });
     expect(useUi.getState().title).toBe("menu");
+    dispatch({ type: "move", dir: "down" });
+    expect(useUi.getState().titleIndex).toBe(0);
+  });
+
+  it("asks a player with no name for one, then goes on to what they pressed", () => {
+    useOnline.setState({ name: "" });
+    useUi.setState({ titleIndex: 1 });
+    dispatch({ type: "confirm" });
+    expect(useUi.getState()).toMatchObject({ title: "menu", profile: { next: "join" } });
+    closeProfile();
+    expect(useUi.getState()).toMatchObject({ title: "menu", profile: null });
+    dispatch({ type: "confirm" });
+    useOnline.setState({ name: "Sam" });
+    closeProfile();
+    expect(useUi.getState()).toMatchObject({ title: "join", profile: null });
   });
 });
 

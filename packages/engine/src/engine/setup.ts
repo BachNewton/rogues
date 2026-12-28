@@ -89,6 +89,7 @@ export function createState(setup: GameSetup): GameState {
     connections: [],
     alarm: 0,
     alarmThresholdsReached: [],
+    hunters: [],
     holds: [],
     roundTestBonuses: [],
     humansKilled: 0,

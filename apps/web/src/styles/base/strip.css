@@ -117,12 +117,12 @@
 }
 .r-frame:focus-visible {
   outline: 3px solid var(--r-focus);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 /* The rogue on screen, whose cards are in the band: a ring in the focus colour. */
 .r-frame[data-viewing="true"] {
   outline: 2px solid var(--r-focus);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 /* A hand-over just brought them on screen: the ring arrives with a pulse. */
 .r-frame[data-arriving="true"] {
@@ -351,7 +351,7 @@
 }
 .r-seg[data-threshold="true"] {
   outline: 1px solid var(--r-danger);
-  outline-offset: 1px;
+  outline-offset: -1px;
 }
 
 /* The rogue whose turn comes next: a dashed edge, and a chevron at its left that points to it. */
@@ -407,15 +407,9 @@
   white-space: nowrap;
   color: var(--r-muted);
 }
-/* Each phase's share of the bar suits the longest thing it says. */
-.r-phase:is([data-phase="openingHands"], [data-phase="refresh"], [data-phase="attack"]) {
+/* Each phase's share of the bar suits its name, with room for its number. */
+.r-phase:is([data-phase="openingHands"], [data-phase="encounters"]) {
   flex-grow: 1.2;
-}
-.r-phase[data-phase="phaseEnd"] {
-  flex-grow: 1.35;
-}
-.r-phase:is([data-phase="turns"], [data-phase="alarm"]) {
-  flex-grow: 0.9;
 }
 .r-phase > .r-glyph {
   flex: none;

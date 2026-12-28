@@ -39,17 +39,6 @@ export function successChance(modifier: number, target: number): number {
   return wins / 36;
 }
 
-/**
- * How a roll came out, in a few words: how far past its target it got, or how
- * far short it stopped. Double 1s and double 6s decide it whatever it adds up to.
- */
-export function rollVerdict({ dice, margin }: TestResult, target: number): string {
-  if (dice[0] === 1 && dice[1] === 1) return "Double 1s always fail";
-  if (dice[0] === 6 && dice[1] === 6) return "Double 6s always succeed";
-  if (margin < 0) return `${-margin} short of ${target}`;
-  return margin === 0 ? `Made ${target} exactly` : `Made ${target} with ${margin} to spare`;
-}
-
 /** A location's Defense as the rules use it. */
 export function defenseAt(state: GameState, cell: string): number {
   return locationDefense(getLocation(state, cell));

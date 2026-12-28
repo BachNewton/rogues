@@ -185,12 +185,11 @@ function turnNote(state: GameState, rogue: RogueState): string | null {
     const keeper = keptBy(state, { rogue });
     if (keeper?.by === "enemy") return keptText(state, rogue, keeper);
     const [only] = here;
-    if (only && here.length === 1) {
-      return `${enemyDef(only).name} is here, and attacks in the threat phase${unless(state, rogue, `${name} is`)}.`;
-    }
-    if (here.length > 1) {
-      return `${here.length} enemies are here, and attack in the threat phase${unless(state, rogue, `${name} is`)}.`;
-    }
+    // Leaving draws their attacks too, unless something keeps the rogue here.
+    const canLeave = !keeper && getLocation(state, rogue.location).locks === 0;
+    const when = `${canLeave ? `if ${name} leaves, and ` : ""}in the threat phase${unless(state, rogue, `${name} is`)}`;
+    if (only && here.length === 1) return `${enemyDef(only).name} is here. It attacks ${when}.`;
+    if (here.length > 1) return `${here.length} enemies are here. They attack ${when}.`;
   }
   return owed;
 }
@@ -221,6 +220,21 @@ function stakes(state: GameState, test: SkillTest): string | null {
     default:
       return null;
   }
+}
+
+/**
+ * What a test's success would settle for good, in a word or two: "Opens" for a
+ * room's last lock, "Kills it" for an enemy's last health. Null when it leaves
+ * more to do, which the map shows.
+ */
+export function wouldSettle(state: GameState, test: SkillTest): string | null {
+  if (test.kind === "pickLock" && test.cell) {
+    const { locks } = getLocation(state, test.cell);
+    return locks > 0 && locks <= 1 + test.extraLocks ? "Opens" : null;
+  }
+  const enemy = test.kind === "attack" && state.enemies.find((e) => e.uid === test.enemy);
+  if (!enemy) return null;
+  return enemyHealth(state, enemy) - enemy.damage <= 1 + test.bonusDamage ? "Kills it" : null;
 }
 
 function windowNote(state: GameState, trigger: Trigger): string | null {
@@ -321,13 +335,9 @@ export function stepNote(state: GameState, events: readonly GameEvent[]): string
     const locks = getLocation(state, locked.cell).locks;
     return `${placeName(state, locked.cell)} now has ${locks} lock${locks === 1 ? "" : "s"} to pick.`;
   }
-  // Enemies that appeared, and those a room's On Reveal moved into it.
-  const revealed = last("revealed") !== undefined;
+  // Enemies that appeared.
   const arrived = new Set(
-    events.flatMap((e) => {
-      if (e.type === "cardMoved" && e.to.kind === "enemies") return [e.card];
-      return revealed && e.type === "enemyMoved" ? [e.enemy] : [];
-    }),
+    events.flatMap((e) => (e.type === "cardMoved" && e.to.kind === "enemies" ? [e.card] : [])),
   );
   const newest = [...arrived].at(-1);
   if (newest !== undefined) {

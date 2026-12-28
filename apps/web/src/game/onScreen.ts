@@ -11,7 +11,9 @@ import {
   type HeldCosts,
   heldCosts,
   type Option,
+  type OptionAsks,
   type OptionPreviews,
+  optionAsks,
   optionPreviews,
   type RogueId,
 } from "@rogues/engine";
@@ -52,22 +54,27 @@ export interface OnScreen {
   held: HeldCosts | null;
   /** What each option of the prompt waiting would do to a roll: the engine's `optionPreviews`. None while a step is being shown. */
   previews: OptionPreviews;
+  /** What each option of the prompt waiting would ask next: the engine's `optionAsks`. Nothing while a step is being shown. */
+  asks: OptionAsks;
   /** The prompt's options for the rogues this player doesn't hold: what a partner's menus offer them. None while a step is being shown. */
   others: readonly Option[];
 }
 
-const NO_PREVIEWS: OptionPreviews = () => null;
-/** The previews of each game's prompt, and how many commands it had then. */
-const previewed = new WeakMap<Game, { commands: number; previews: OptionPreviews }>();
+/** What can be told ahead of a prompt's options. */
+type Ahead = Pick<OnScreen, "previews" | "asks">;
 
-/** The previews of a game's pending prompt: made once for each prompt, and each option worked out once, when it's first drawn. */
-function previewsOf(game: Game): OptionPreviews {
+const NOTHING_AHEAD: Ahead = { previews: () => null, asks: () => [] };
+/** What was told ahead of each game's prompt, and how many commands it had then. */
+const looked = new WeakMap<Game, { commands: number; ahead: Ahead }>();
+
+/** What a game's pending prompt leads to: made once for each prompt, and each option worked out once, when it's first asked about. */
+function aheadOf(game: Game): Ahead {
   const commands = game.commands.length;
-  const kept = previewed.get(game);
-  if (kept?.commands === commands) return kept.previews;
-  const previews = optionPreviews(game);
-  previewed.set(game, { commands, previews });
-  return previews;
+  const kept = looked.get(game);
+  if (kept?.commands === commands) return kept.ahead;
+  const ahead = { previews: optionPreviews(game), asks: optionAsks(game) };
+  looked.set(game, { commands, ahead });
+  return ahead;
 }
 
 /** What the screen of a player holding these seats has of `game`, which it shows as `shown`. */
@@ -81,7 +88,7 @@ export function onScreen(game: Game, shown: Shown, seats: readonly RogueId[]): O
     rest,
     seats,
     held: caughtUp ? heldCosts(game) : null,
-    previews: caughtUp ? previewsOf(game) : NO_PREVIEWS,
+    ...(caughtUp ? aheadOf(game) : NOTHING_AHEAD),
     others: caughtUp ? (state.pending?.options ?? []).filter((o) => !seats.includes(o.player)) : [],
   };
 }

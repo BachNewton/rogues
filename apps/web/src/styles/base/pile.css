@@ -1,12 +1,12 @@
 /* The piles at the ends of the band (the discard pile, the deck and its Look tab), and the list of a pile's cards. */
 
-/* A pile: a card's shape, a little smaller than the cards beside it, with how many cards are in it. */
+/* A pile: a card's shape and size, with how many cards are in it. */
 .r-pile {
   position: absolute;
   bottom: var(--r-edge);
   box-sizing: border-box;
   width: var(--r-pile-w);
-  height: calc(var(--r-pile-w) * 1.4);
+  height: round(nearest, calc(var(--r-pile-w) * 1.4), 2px);
   margin: 0;
   padding: 0;
   display: flex;
@@ -18,15 +18,14 @@
   border-radius: var(--r-card-radius);
   background: none;
   cursor: pointer;
-  transition: transform calc(120 * var(--r-ms)) ease;
 }
 .r-pile:hover {
-  transform: translateY(-4px);
+  filter: var(--r-hover-light);
 }
 .r-pile[data-cursor="true"],
 .r-pile:focus-visible {
   outline: 3px solid var(--r-focus);
-  outline-offset: 3px;
+  outline-offset: -3px;
 }
 .r-pile-count {
   position: relative;
@@ -43,21 +42,20 @@
 /* The discard pile, at the left end: an open place, face up. */
 .r-pile[data-pile="discard"] {
   left: var(--r-edge);
-  border: 1px dashed var(--r-muted);
+  border: 1px solid var(--r-muted);
   background: var(--r-panel-bg);
 }
 .r-pile[data-pile="discard"][data-open="true"] {
-  border-style: solid;
   border-color: var(--r-fg);
   background: var(--r-selected);
 }
-/* The deck, at the right end, with its Look tab beside it, not on it. */
+/* The deck, at the right end, with its Look tab over it, not on it. */
 .r-deck {
   position: absolute;
   right: var(--r-edge);
   bottom: var(--r-edge);
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
 }
 .r-deck > .r-pile {
   position: relative;
@@ -88,7 +86,12 @@
   cursor: default;
 }
 .r-pile[data-pile="deck"][data-ready="false"]:hover {
-  transform: none;
+  filter: none;
+}
+/* Its top card is held up, or dragged away. */
+.r-pile[data-pile="deck"][data-selected="true"] {
+  outline: 3px solid var(--r-lit);
+  outline-offset: -3px;
 }
 .r-pile[data-pile="deck"][data-ready="false"] > .r-pile-back {
   filter: var(--r-card-dim);
@@ -97,7 +100,7 @@
 .r-pile[data-asked="true"],
 .r-pile-look[data-asked="true"] {
   outline: 3px solid var(--r-focus);
-  outline-offset: 3px;
+  outline-offset: -3px;
 }
 /* What pressing the deck does, said while it's hovered or focused. */
 .r-pile-tip {
@@ -121,14 +124,10 @@
 .r-pile[data-cursor="true"] > .r-pile-tip {
   display: block;
 }
-/* While a card the rogue can scrap is dragged, the discard pile is where it goes, and says what that does. */
-.r-pile[data-pile="discard"][data-drop="true"] {
-  outline: 3px dashed var(--r-focus);
-  outline-offset: 6px;
-}
-.r-pile[data-pile="discard"][data-over="true"] {
-  outline-style: solid;
-  transform: translateY(-4px);
+/* While a card the rogue can scrap is dragged, the discard pile says what that does, and is ringed once the card is over it. */
+.r-pile[data-pile="discard"][data-aim="over"] {
+  outline: 3px solid var(--r-lit);
+  outline-offset: -3px;
 }
 .r-pile[data-pile="discard"] > .r-pile-tip {
   right: auto;
@@ -136,28 +135,27 @@
   display: block;
 }
 /* The card over it covers it: the card carries the words (.r-ghost-label). */
-.r-pile[data-pile="discard"][data-over="true"] > .r-pile-tip {
+.r-pile[data-pile="discard"][data-aim="over"] > .r-pile-tip {
   display: none;
 }
-.r-pile-look {
-  flex: none;
+.r-deck > .r-pile-look {
   box-sizing: border-box;
-  width: var(--r-look-w);
-  height: 32px;
-  margin: 10px 0 0;
+  width: var(--r-pile-w);
+  height: var(--r-look-h);
+  margin: 0 0 3px;
   padding: 0;
   border: var(--r-panel-border);
-  border-right: none;
-  border-radius: 8px 0 0 8px;
+  border-radius: 8px;
   background: var(--r-panel-bg);
   color: var(--r-fg);
   font-size: 12px;
+  line-height: 1;
   cursor: pointer;
 }
 .r-pile-look[data-cursor="true"],
 .r-pile-look:focus-visible {
   outline: 3px solid var(--r-focus);
-  outline-offset: 3px;
+  outline-offset: -3px;
 }
 .r-pile-look:hover {
   background: var(--r-hover);
@@ -185,7 +183,7 @@
   white-space: nowrap;
 }
 .r-viewer-scroll {
-  padding: 18px;
+  padding: 24px;
 }
 .r-viewer-cards {
   margin: 0;
@@ -193,17 +191,20 @@
   list-style: none;
   display: flex;
   flex-wrap: wrap;
-  /* A cost hangs 12px off its card's corner: clear of the card beside it and the one above. */
-  gap: 18px;
+  /* A cost hangs 17px off its card's corner: clear of the card beside it and the one above. */
+  gap: 24px;
 }
 .r-viewer-cards > li {
   display: block;
 }
-/* A choice answered in the list: a card that can be picked is ringed, and one marked rests, dimmed, under its mark. */
-.r-viewer .r-card[data-state="ready"] > .r-face {
-  box-shadow:
-    0 0 0 2px var(--r-focus),
-    var(--r-card-ready-glow);
+/* A choice answered in the list: a card that can be picked is ringed, inside its edge, and one marked rests, dimmed, under its mark. */
+.r-viewer .r-card[data-state="ready"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--r-focus);
+  border-radius: var(--r-card-radius-lg);
+  pointer-events: none;
 }
 .r-viewer .r-card[data-state="blocked"] {
   cursor: default;

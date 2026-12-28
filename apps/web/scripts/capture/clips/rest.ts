@@ -10,19 +10,13 @@ export default clip({
   async play(d) {
     d.caption("Spider's turn. The room ahead is face down.");
     await d.hold(2400);
-    d.caption(
-      "They walk in. The box says what the room is once it has turned, and what it did after.",
-    );
-    await d.click("room:C4");
-    await d.click("option:Move", { after: 4600 });
-    d.caption(
-      "It rests there. No Continue: the turn's own buttons are under it, and Spider can act.",
-    );
+    d.caption("They walk in. The room turns over, its locks arrive, and the box says how many.");
+    await d.drag("rogue:spider", "room:C4", { after: 4600 });
+    d.caption("It rests there. No Continue: the turn goes on, and Spider can act.");
     await d.away();
     await d.hold(3600);
     d.caption("So they act: a lock, straight away.");
-    await d.click("room:C4");
-    await d.click("option:Pick a lock", { after: 900 });
+    await d.drag("button:Pick lock", "room:C4", { after: 900 });
     await d.click("button:Roll", { after: 4200 });
     d.caption("Now that roll rests there, in place of the room.");
     await d.away();

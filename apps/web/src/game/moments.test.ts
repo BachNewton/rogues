@@ -8,7 +8,9 @@ import {
   answer,
   endTurn,
   exitBotChoice,
+  inHand,
   newGame,
+  onlyAnswer,
   pending,
   randomOption,
   randomSource,
@@ -27,6 +29,17 @@ function recorded(setup: TestSetup = {}): Game {
 function rollDice(game: Game, a: number, b: number): void {
   game.debug({ op: "forceDice", values: [a, b] });
   game.choose(pending(game).players[0] as string, "roll");
+}
+
+/** Spider defeats a guard with Chokehold, which asks whether to spare it. */
+function chokes(game: Game): void {
+  game.debug({ op: "setGear", rogue: "spider", value: 5 });
+  game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+  game.debug({ op: "giveCard", rogue: "spider", defId: "chokehold" });
+  game.choose("spider", `play:${inHand(game, "spider", "chokehold")}`);
+  onlyAnswer(game);
+  rollDice(game, 6, 6);
+  expect(pending(game).message).toMatch(/^Spare Imperial Guard/);
 }
 
 /** Discards every card left in Spider's deck, so his next draw deals him damage. */
@@ -101,11 +114,10 @@ describe("a test on a turn", () => {
 
   it("ends before what the same action goes on to ask, and isn't in what the answer does", () => {
     const game = recorded();
-    game.debug({ op: "placeRogue", rogue: "spider", cell: "C1" });
-    game.choose("spider", "location:deal");
-    rollDice(game, 6, 6);
-    expect(pending(game).message).toBe("Your end of the deal");
-    expect(told(game)).toEqual([["test", ["testStarted", "rolled", "testResolved"]]]);
+    chokes(game);
+    expect(told(game)).toEqual([
+      ["test", ["testStarted", "rolled", "testResolved", "enemyDamaged"]],
+    ]);
     game.choose("spider", pending(game).options[0]?.id ?? "");
     expect(pending(game).kind).toBe("action");
     expect(moments(game)).toEqual([]);
@@ -220,6 +232,53 @@ describe("the round's own moments", () => {
     expect(game.over).toBe(true);
     expect(told(game)).toEqual([
       ["round", ["actionsSpent", "fatigue", "damage", "died", ...ALL_SETTLED]],
+    ]);
+  });
+});
+
+describe("attacks on a rogue leaving a room", () => {
+  /** Spider in an open Cell Block A with these enemies, about to move next door. */
+  function guarded(...enemies: string[]): Game {
+    const game = recorded();
+    game.debug({ op: "setLocks", cell: "B1", locks: 0 });
+    for (const defId of enemies) game.debug({ op: "spawnEnemy", defId, cell: "B1" });
+    return game;
+  }
+
+  it("are a moment each, over before the rogue moves", () => {
+    const game = guarded("imperial-guard", "imperial-official");
+    game.choose("spider", "move:B2");
+    expect(told(game)).toEqual([
+      ["leaving", ["enemyAttacked", "damage"]],
+      ["leaving", ["enemyAttacked", "alarm"]],
+      ["reveal", ["moved", "revealed", "revealResolved"]],
+    ]);
+    const spider = moments(game).map((m) => m.state.rogues[0]);
+    expect(spider.map((r) => [r?.location, r?.health])).toEqual([
+      ["B1", 7],
+      ["B1", 7],
+      ["B2", 7],
+    ]);
+  });
+
+  it("go back to before the window they opened", () => {
+    const game = guarded("imperial-guard");
+    game.debug({ op: "giveCard", rogue: "spider", defId: "dodge" });
+    game.choose("spider", "move:B2");
+    expect(told(game)).toEqual([]);
+    game.choose("spider", `play:${inHand(game, "spider", "dodge")}`);
+    expect(moments(game).map((m) => m.kind)).toEqual(["leaving", "reveal"]);
+    expect(types(moments(game)[0]?.events ?? []).at(0)).toBe("enemyAttacked");
+    expect(types(moments(game)[0]?.events ?? []).at(-1)).toBe("damagePrevented");
+  });
+
+  it("tell an Alarm threshold they reach apart from the attack", () => {
+    const game = guarded("imperial-official");
+    game.debug({ op: "setAlarm", value: 9 });
+    game.choose("spider", "move:B2");
+    expect(told(game).slice(0, 2)).toEqual([
+      ["leaving", ["enemyAttacked", "alarm"]],
+      ["round", ["alarmThreshold", "cardMoved"]],
     ]);
   });
 });

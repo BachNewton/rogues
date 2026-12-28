@@ -12,13 +12,13 @@ import {
   hide,
   lockTargets,
   loseGear,
-  moveRogue,
   nearbyLockedCells,
   raiseAlarm,
   removeLocks,
 } from "../engine/effects.ts";
 import { canBeMoved, damageEnemy, discardEnemy, moveEnemyTo } from "../engine/enemies.ts";
 import { holdRoom, keepersOf } from "../engine/leaving.ts";
+import { moveRogue } from "../engine/moving.ts";
 import { type ChoiceAnswer, choose, chooseCards, type Gen } from "../engine/prompt.ts";
 import {
   type AttackOptions,
@@ -609,7 +609,7 @@ const GRIFTER: PlayerCardDef[] = [
     cardClass: "grifter",
     cost: 1,
     uses: null,
-    text: "Fast. Move to an adjacent location.",
+    text: "Fast. Move to an adjacent location without taking opportunity attacks.",
     fast: {
       trigger: "ownTurn",
       canPlay: (ctx) => movableCells(ctx).length > 0,
@@ -648,7 +648,7 @@ const GRIFTER: PlayerCardDef[] = [
         const cells = movableCells(ctx);
         if (cells.length === 0) return;
         const cell = yield* chooseCell(ctx, cells, "Move where?");
-        yield* moveRogue(ctx.state, ctx.rogue, cell);
+        yield* moveRogue(ctx.state, ctx.rogue, cell, { unopposed: true });
       },
     },
   },

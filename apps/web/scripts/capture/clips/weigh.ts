@@ -6,23 +6,24 @@ export default clip({
   start: { example: "Band/odds-turn", drop: 0, more: [{ op: "forceDice", values: [5, 3] }] },
   async play(d) {
     d.caption("Spider picks a lock. Its result stays in the box while the turn goes on.");
-    await d.click("room:B1");
-    await d.click("option:Pick a lock");
+    await d.drag("button:Pick lock", "room:B1", { after: 600 });
     await d.click("button:Roll", { after: 1800 });
     await d.away();
     await d.hold(2200);
-    d.caption("She opens the room's menu. Each option says what it rolls, with no odds.");
-    await d.click("room:B1");
+    d.caption(
+      "They pick up Attack and point at the guard: the box shows that roll. Nothing is chosen yet.",
+    );
+    await d.click("button:Attack");
+    await d.hover("enemy");
     await d.hold(2600);
-    d.caption("Pointing at one shows its roll in the box. She has chosen nothing yet.");
-    await d.hover("option:Attack");
-    await d.hold(2600);
-    await d.hover("option:Sneak");
+    d.caption("Sneak goes on Spider alone, so picking it up is enough to see its roll.");
+    await d.key("Escape", { after: 300 });
+    await d.click("button:Sneak");
     await d.hold(2400);
-    d.caption("Off the menu, the last result comes back.");
+    d.caption("Put down, the last result comes back.");
+    await d.key("Escape", { after: 300 });
     await d.away();
     await d.hold(2400);
-    await d.key("Backspace", { after: 300 });
     d.caption("A card that would lead to a roll does the same: Lockpicks, then the Shiv.");
     await d.hover("inplay:Lockpicks");
     await d.hold(2400);

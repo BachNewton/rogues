@@ -16,6 +16,9 @@
  * store either, only the page, so the isolation route can draw it beside a view.
  */
 import {
+  ACTION_RULES,
+  type CellId,
+  cantMoveTo,
   cardKeywords,
   type EnemyVitals,
   enemyForecast,
@@ -26,23 +29,31 @@ import {
   getRogueDef,
   injuriesOf,
   type Keyword,
+  type LocationDef,
   listed,
   PHASE_RULES,
+  type RogueId,
   type RogueNote,
   rogueNotes,
   roomNotes,
   type Uid,
 } from "@rogues/engine";
-import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { stateOfCard } from "../game/cardStatus.ts";
-import { counted } from "../game/describe.ts";
+import { counted, shownSide } from "../game/describe.ts";
 import { type HeldItem, heldItem, heldWords, shownDiscard } from "../game/held.ts";
 import { type PhaseData, roundPhases } from "../game/round.ts";
+import { keyHint } from "../input/keys.ts";
+import { sameSource } from "../ui/acting.ts";
+import { BASIC_ACTIONS, type BasicAction } from "../ui/basicActions.ts";
 import { freeArea } from "../ui/freeArea.ts";
-import { CardFace } from "./Card.tsx";
+import { ACTION_NAMES, actionStopped } from "./Actions.tsx";
+import { stoppedWords } from "./Band.tsx";
+import { CardFace, type ItemMarks, itemMarks, RogueFace, RoomFace } from "./Card.tsx";
 import { cardNote } from "./cardNote.ts";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
+import { GrownCard, growsHere, makeRoom, placeGrown } from "./Grown.tsx";
 import type { Bounds } from "./geometry.ts";
 import { DetailsCard } from "./kit.tsx";
 import { ObjectiveCardView, type ObjectiveData, objectivesData } from "./Objectives.tsx";
@@ -59,7 +70,6 @@ export interface RogueCardData extends RogueDetails {
   health: { now: number; max: number } | null;
   /** Their gear in words, with what of it is held. */
   gear: string;
-  withBarlo: boolean;
   /** Where their turn stands; null once they're out of the game. */
   turn: { glyph: GlyphName; text: string } | null;
   /** Who plays them, in words, when that tells rogues apart: "you and Sam". */
@@ -67,7 +77,7 @@ export interface RogueCardData extends RogueDetails {
   hidden: boolean;
   /** What is true of them for now, in the engine's words. */
   notes: RogueNote[];
-  /** Their items in play: what each is, its uses left and whether it's exhausted. */
+  /** Their items and allies in play: what each is, its uses left and whether it's exhausted. */
   items: {
     uid: Uid;
     name: string;
@@ -97,9 +107,32 @@ export type DetailsData =
       facts?: EnemyFacts | null;
       /** A player card's keywords, and what each means. */
       keywords?: Keyword[];
+      /** Its uses and whether it's exhausted, for one in play. */
+      item?: ItemMarks | null;
+      /** What in the game stops it being used, when only that does. */
+      stopped?: string | null;
       note: string | null;
     }
+  | {
+      kind: "room";
+      def: LocationDef;
+      locks: number;
+      defense: number;
+      /** What is attached to it, and what keeps pieces in it for now. */
+      notes: { name: string; text: string }[];
+      /** Why the acting rogue, next to it, can't move here, when it isn't its locks. */
+      note: string | null;
+    }
+  | {
+      kind: "action";
+      action: BasicAction;
+      text: string;
+      note: string | null;
+      hint: string | null;
+    }
   | { kind: "rogue"; rogue: RogueCardData }
+  /** A rogue in the lobby, where no game has them yet. */
+  | { kind: "pick"; id: RogueId }
   | { kind: "objective"; objective: ObjectiveData }
   | { kind: "phase"; phase: PhaseData }
   /** A partner's pile or hand. */
@@ -131,7 +164,6 @@ function rogueCard(scene: Scene, id: string): DetailsData | null {
       ...rogueDetails(state, r),
       health: r.status === "active" ? { now: r.health, max: r.maxHealth } : null,
       gear: gearWords(m),
-      withBarlo: r.withBarlo,
       turn: turnWords(m),
       playedBy: players.length > 0 ? listed(players) : null,
       hidden: r.status === "active" && r.hidden,
@@ -153,27 +185,52 @@ function rogueCard(scene: Scene, id: string): DetailsData | null {
   };
 }
 
-/** What a card in play's marks say, in words: its uses left, and that it's exhausted, unless its state already gives that as the reason it can't be used. */
-function playNote({ state, held }: Scene, uid: Uid): string | null {
-  const item = state.rogues.flatMap((r) => r.inPlay).find((c) => c.uid === uid);
-  if (!item) return null;
-  const def = getCardDef(state.cards[uid]?.defId ?? "");
-  const uses = def.category === "player" ? def.uses : null;
-  const why = stateOfCard(state, uid);
-  const saysExhausted = why?.status === "blocked" && why.reason.kind === "exhausted";
+/** What of an item in play the action being built up to has taken, and gives back if it's backed out of. */
+function usingNote({ held }: Scene, uid: Uid): string | null {
   const using = heldItem(held, uid);
-  const spends = using?.uses ?? 0;
-  const said = [
-    ...(item.usesLeft !== null && uses !== null
-      ? [`${item.usesLeft + spends} of ${uses} uses left${heldWords(spends)}`]
-      : []),
-    ...(using?.exhausts
-      ? ["About to be exhausted"]
-      : item.exhausted && !saysExhausted
-        ? ["Exhausted until the next round"]
-        : []),
-  ];
-  return said.length > 0 ? said.join(" · ") : null;
+  if (!using) return null;
+  return (
+    [
+      using.uses > 0 && `${counted(using.uses, "use")} held`,
+      using.exhausts && "About to be exhausted",
+    ]
+      .filter(Boolean)
+      .join(" · ") || null
+  );
+}
+
+/** A room's card, with what is true of it now. */
+function roomCard(scene: Scene, cell: CellId): DetailsData | null {
+  const place = scene.state.locations.find((l) => l.cell === cell);
+  if (!place) return null;
+  const room = roomData(scene, cell);
+  return {
+    kind: "room",
+    def: shownSide(place),
+    locks: room.locks,
+    defense: room.defense,
+    notes: [
+      ...room.attachments.map(({ name, text, count }) => ({
+        name: count > 1 ? `${name} ×${count}` : name,
+        text,
+      })),
+      ...room.notes.map(({ name, text }) => ({ name, text })),
+    ],
+    note: cantMoveTo(scene.state, cell),
+  };
+}
+
+/** A basic action's card: what it is, and what stops it now. */
+function actionCard(scene: Scene, action: string): DetailsData | null {
+  const known = BASIC_ACTIONS.find((a) => a === action);
+  if (!known) return null;
+  return {
+    kind: "action",
+    action: known,
+    text: ACTION_RULES[known],
+    note: actionStopped(scene, known),
+    hint: keyHint(known, scene.ui.device),
+  };
 }
 
 const PILE_NAMES = { discard: "discard pile", deck: "deck", hand: "hand" } as const;
@@ -189,14 +246,17 @@ export function detailsData(scene: Scene, key: string): DetailsData | null {
       const uid = Number(a);
       const defId = state.cards[uid]?.defId;
       if (!defId) return null;
-      const play = playNote(scene, uid);
-      const why = cardNote(scene, uid);
+      const stopped = stoppedWords(stateOfCard(state, uid));
+      // What stops it is on the card itself.
+      const why = stopped === null ? cardNote(scene, uid) : null;
       return {
         kind: "card",
         defId,
         facts: enemyFacts(state, uid),
         keywords: cardKeywords(getCardDef(defId)),
-        note: [play, why].filter(Boolean).join("\n") || null,
+        item: itemMarks(scene, uid),
+        stopped,
+        note: [usingNote(scene, uid), why].filter(Boolean).join("\n") || null,
       };
     }
     case "def":
@@ -210,6 +270,12 @@ export function detailsData(scene: Scene, key: string): DetailsData | null {
     }
     case "rogue":
       return rogueCard(scene, a);
+    case "room":
+      return roomCard(scene, a);
+    case "action":
+      return actionCard(scene, a);
+    case "pick":
+      return { kind: "pick", id: a };
     case "piece": {
       const piece = roomData(scene, a).pieces.find((p) => p.key === rest);
       if (!piece) return null;
@@ -262,13 +328,6 @@ export function RogueCardView({ rogue }: { rogue: RogueCardData }) {
           )}
           <Glyph name="gear" />
           {rogue.gear}
-          {rogue.withBarlo && (
-            <>
-              <span className="r-details-sep" />
-              <Glyph name="ally" />
-              With Barlo
-            </>
-          )}
         </span>
         {rogue.turn && (
           <span className="r-details-line">
@@ -371,7 +430,9 @@ export function DetailsView({ data }: { data: DetailsData }) {
         <>
           <CardFace
             defId={data.defId}
-            size="large"
+            size="full"
+            stopped={data.stopped ?? null}
+            {...(data.item ? { item: data.item } : {})}
             {...(data.enemy ? { enemy: data.enemy } : {})}
           />
           {data.facts && <EnemyFactsView facts={data.facts} />}
@@ -384,6 +445,36 @@ export function DetailsView({ data }: { data: DetailsData }) {
       );
     case "rogue":
       return <RogueCardView rogue={data.rogue} />;
+    case "room":
+      return (
+        <>
+          <RoomFace def={data.def} size="full" now={{ locks: data.locks, defense: data.defense }} />
+          {data.notes.length > 0 && (
+            <div className="r-details-note r-details-facts">
+              <KeywordLines keywords={data.notes} />
+            </div>
+          )}
+        </>
+      );
+    case "action": {
+      const { name, glyph } = ACTION_NAMES[data.action];
+      return (
+        <SmallCard
+          title={
+            <>
+              <Glyph name={glyph} />
+              {name}
+              {data.hint && <span className="r-key">{data.hint}</span>}
+            </>
+          }
+          now={data.note}
+        >
+          {data.text}
+        </SmallCard>
+      );
+    }
+    case "pick":
+      return <RogueFace rogue={data.id} size="full" />;
     case "objective":
       return <ObjectiveCardView objective={data.objective} />;
     case "phase": {
@@ -431,7 +522,7 @@ export function DetailsView({ data }: { data: DetailsData }) {
 
 /** The line under a details card: what is true of the thing now. */
 export function detailsNote(data: DetailsData): string | null {
-  return data.kind === "card" ? data.note : null;
+  return data.kind === "card" || data.kind === "room" ? data.note : null;
 }
 
 /** What a details card is about: the key on the thing, and the thing on screen. */
@@ -454,11 +545,24 @@ function anchorOf(el: Element): Element {
   return el.closest(".r-room, .r-left-button, .r-sheet-tools") ?? el;
 }
 
+/**
+ * How long the pointer rests on a thing before its card shows, in
+ * milliseconds. A card of the band and a room's card are both large, so
+ * neither starts for a pointer only on its way past; from one card of the band
+ * to the next there is no wait.
+ */
+function restOn(next: Element, shown: Element | null): number {
+  if (growsHere(next)) return shown && growsHere(shown) ? 0 : 90;
+  return next.closest(".r-room-top") ? 350 : 0;
+}
+
 /** The thing with details under the keyboard's or gamepad's cursor, if any: a button in a menu that's open, then a thing in the game. */
 function underCursor(): DetailsOn | null {
   const el =
     document.querySelector('[data-focused="true"][data-details]') ??
-    document.querySelector('[data-cursor="true"][data-details]');
+    document.querySelector(
+      '[data-cursor="true"][data-details], [data-cursor="true"] > [data-details]',
+    );
   const key = el?.getAttribute("data-details");
   return el && key ? { key, el } : null;
 }
@@ -467,15 +571,19 @@ function underCursor(): DetailsOn | null {
  * The one details card on screen: for the innermost thing with
  * `data-details` under the pointer, else the one focused from the keyboard,
  * else the one under the cursor. It goes when the pointer leaves, anything is
- * pressed, a card is dragged, or the map moves.
+ * pressed, something is picked up, or the map moves. A card of the band grows
+ * where it lies instead (`Grown.tsx`), and stays while it's held up.
  */
 export function DetailsLayer({
   scene,
   viewport,
+  wide = false,
   onMove,
 }: {
   scene: Scene;
   viewport: Bounds;
+  /** No game is on screen, so a card may go anywhere in the window. */
+  wide?: boolean;
   /** Subscribes to the map starting to move, which puts the card away; returns the unsubscribe. */
   onMove?: (fn: () => void) => () => void;
 }) {
@@ -486,6 +594,9 @@ export function DetailsLayer({
     avoid: Box[];
     dialog: boolean;
   } | null>(null);
+  const grown = shown && growsHere(shown.on.el) ? shown.on.el : null;
+  const pointedAt = useRef<Element | null>(null);
+  pointedAt.current = pointed?.el ?? null;
 
   useEffect(() => {
     const on = (target: EventTarget | null): DetailsOn | null => {
@@ -493,9 +604,46 @@ export function DetailsLayer({
       const key = el?.getAttribute("data-details");
       return el && key ? { key, el } : null;
     };
-    const keep = (next: DetailsOn | null) =>
+    let waiting: { el: Element; timer: ReturnType<typeof setTimeout> } | null = null;
+    const keep = (next: DetailsOn | null) => {
+      if (waiting) clearTimeout(waiting.timer);
+      waiting = null;
       setPointed((was) => (was?.el === next?.el && was?.key === next?.key ? was : next));
-    const over = (e: PointerEvent) => keep(on(e.target));
+    };
+    /**
+     * Where the pointer was last let go, and on what. What comes under it as it
+     * rests there isn't what the player points at (a card closing up in the
+     * hand, the room something was just put on), until it moves.
+     */
+    let letGo: { x: number; y: number; key: string | null } | null = null;
+    let pressed: { x: number; y: number; key: string | null } | null = null;
+    const moved = (e: PointerEvent, from: { x: number; y: number }, by: number) =>
+      Math.hypot(e.clientX - from.x, e.clientY - from.y) > by;
+    const press = (e: PointerEvent) => {
+      letGo = null;
+      pressed = { x: e.clientX, y: e.clientY, key: on(e.target)?.key ?? null };
+    };
+    const release = (e: PointerEvent) => {
+      const dragged = !pressed || moved(e, pressed, 8);
+      letGo = { x: e.clientX, y: e.clientY, key: dragged ? null : (pressed?.key ?? null) };
+      if (dragged) keep(null);
+    };
+    const move = (e: PointerEvent) => {
+      if (!letGo || !moved(e, letGo, 3)) return;
+      letGo = null;
+      over(e);
+    };
+    const over = (e: PointerEvent) => {
+      const next = on(e.target);
+      if (letGo && !moved(e, letGo, 3) && next?.key !== letGo.key) {
+        keep(null);
+        return;
+      }
+      if (waiting && waiting.el === next?.el) return;
+      const rest = next && next.el !== pointedAt.current ? restOn(next.el, pointedAt.current) : 0;
+      keep(rest > 0 ? null : next);
+      if (next && rest > 0) waiting = { el: next.el, timer: setTimeout(() => keep(next), rest) };
+    };
     const out = (e: PointerEvent) => {
       if (!e.relatedTarget) keep(null);
     };
@@ -504,6 +652,10 @@ export function DetailsLayer({
       if (e.target instanceof Element && e.target.matches(":focus-visible")) keep(on(e.target));
     };
     const blur = () => keep(null);
+    // On the window, before what takes a press for its own (`input/useTaking.ts`).
+    window.addEventListener("pointerdown", press, true);
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointermove", move, true);
     document.addEventListener("pointerover", over);
     document.addEventListener("pointerout", out);
     document.addEventListener("pointerdown", down, true);
@@ -511,12 +663,16 @@ export function DetailsLayer({
     document.addEventListener("focusout", blur);
     const stop = onMove?.(() => keep(null));
     return () => {
+      window.removeEventListener("pointerdown", press, true);
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("pointermove", move, true);
       document.removeEventListener("pointerover", over);
       document.removeEventListener("pointerout", out);
       document.removeEventListener("pointerdown", down, true);
       document.removeEventListener("focusin", focus);
       document.removeEventListener("focusout", blur);
       stop?.();
+      if (waiting) clearTimeout(waiting.timer);
     };
   }, [onMove]);
 
@@ -527,13 +683,14 @@ export function DetailsLayer({
     // What a thing is can change while it's pointed at: a button that opens becomes one that closes.
     const key = found?.el.getAttribute("data-details");
     const on = found && key ? { ...found, key } : null;
-    if (!on || ui.dragging) {
+    // What is picked up is about where it can go; only a card held up stays to be read.
+    if (!on || ui.taken?.how === "drag" || (ui.taken && !growsHere(on.el))) {
       setShown(null);
       return;
     }
     const anchor = anchorOf(on.el);
-    // Never over what the game is asking the player to click, or a menu that's open.
-    const avoid = [...document.querySelectorAll('[data-target="true"], .r-menu, .r-card-menu')]
+    // Never over what the game is asking the player to click, a menu that's open, or the card beside the "now" box.
+    const avoid = [...document.querySelectorAll('[data-target="true"], .r-menu, .r-now-card')]
       .filter((el) => !el.contains(anchor) && !anchor.contains(el))
       .map(boxOf);
     const next = {
@@ -551,21 +708,40 @@ export function DetailsLayer({
     );
   });
 
+  // After every change on screen: where the cards are is the row's to say.
+  useLayoutEffect(() => makeRoom(grown?.isConnected ? grown : null));
+
   if (!shown) return null;
   const data = detailsData(scene, shown.on.key);
   if (!data) return null;
-  // A card whose menu is open already shows large there; one that just refused says why instead.
   const uid = shown.on.key.startsWith("card:") ? Number(shown.on.key.slice(5)) : null;
-  if (
-    uid !== null &&
-    (ui.refusal?.uid === uid || (ui.menu?.kind === "card" && ui.menu.uid === uid))
-  )
-    return null;
+  const refusal = uid !== null && ui.refusal?.uid === uid ? ui.refusal : null;
+  if (grown && uid !== null && data.kind === "card") {
+    const source = { kind: "card", card: uid } as const;
+    return (
+      <GrownCard
+        key={uid}
+        at={placeGrown(grown)}
+        card={{
+          uid,
+          defId: data.defId,
+          item: data.item ?? null,
+          stopped: data.stopped ?? null,
+          note: refusal ? null : data.note,
+          keywords: data.keywords ?? [],
+          selected: ui.taken !== null && sameSource(ui.taken.source, source),
+          refusal,
+        }}
+      />
+    );
+  }
+  // One that just refused says why instead.
+  if (refusal) return null;
   return (
     <DetailsCard
       at={shown.at}
       // A dialog is over the whole HUD, so its card has the whole window.
-      within={shown.dialog ? { x: 0, y: 0, ...viewport } : freeArea(viewport)}
+      within={shown.dialog || wide ? { x: 0, y: 0, ...viewport } : freeArea(viewport)}
       overDialog={shown.dialog}
       avoid={shown.avoid}
       note={detailsNote(data)}

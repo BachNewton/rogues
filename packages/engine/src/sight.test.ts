@@ -178,6 +178,8 @@ describe("enemyForecast", () => {
     for (let round = 1; round <= 12; round++) {
       expect(game.state.round).toBe(round);
       rounds.add(enemyForecast(game.state, varick).to);
+      // The Alarm never gets to where it would end the game.
+      game.debug({ op: "setAlarm", value: 0 });
       for (const id of ["spider", "lydia"]) {
         game.debug({ op: "setHealth", rogue: id, value: 8 });
       }

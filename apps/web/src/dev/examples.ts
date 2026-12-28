@@ -29,8 +29,8 @@ import {
   type StepKind,
   stepShown,
 } from "../game/steps.ts";
-import { dropZonesFor } from "../ui/menuModel.ts";
-import type { DropZone, UiStore } from "../ui/store.ts";
+import { type Place, type Source, type Taken, targetsOf } from "../ui/acting.ts";
+import type { UiStore } from "../ui/store.ts";
 import { weighedOption } from "../ui/weighing.ts";
 import { detailsKey } from "../view/detailsKey.ts";
 import { RESTING_UI, type Scene, type ScenePlayer, type SceneUi, sceneOf } from "../view/scene.ts";
@@ -69,7 +69,7 @@ export interface Example {
   /** Starts at the opening hands, for the steps to settle. Unset, every rogue has kept theirs and the first turn has begun. */
   opening?: boolean;
   /**
-   * For a view around the game (the game menu, the title screen, a notice):
+   * For a view around the game (the game menu, the title screen, the lobby, a notice):
    * which of its screens or cases to show. Its component says what each is.
    */
   screen?: string;
@@ -77,6 +77,12 @@ export interface Example {
   details?: (state: GameState) => string;
   /** What the other players are on, by the rogue they hold. */
   attention?: Scene["attention"] | ((state: GameState) => Scene["attention"]);
+  /** What the player has picked up, dragged or held up by a click, and the place it is over, if any (`ui/acting.ts`). */
+  taken?: (state: GameState) => {
+    source: Source;
+    how: Taken["how"];
+    over?: Place["at"] | CellId;
+  };
   /** What the player points at: a card, a room, an enemy, or an option itself (`ui/store.ts`). */
   pointing?: (state: GameState) => Partial<Pick<UiStore, "hover" | "over">>;
 }
@@ -120,9 +126,14 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
     : { state: game.snapshot(), step: null, rest };
   const { state } = shown;
   const ui = typeof example.ui === "function" ? example.ui(state) : example.ui;
+  const screen = onScreen(game, shown, seats);
   const scene = sceneOf(
-    onScreen(game, shown, seats),
-    { ...RESTING_UI, ...ui },
+    screen,
+    {
+      ...RESTING_UI,
+      ...ui,
+      ...(example.taken && { taken: takenIn(screen, example.taken(state)) }),
+    },
     online ? { players: online.players } : null,
     typeof attention === "function" ? attention(state) : attention,
   );
@@ -135,6 +146,19 @@ export function runExample(example: Example): { game: Game; scene: Scene } {
     ...pointed,
   });
   return { game, scene: { ...scene, weighing } };
+}
+
+/** An example's thing picked up, with everywhere it can go. */
+function takenIn(
+  screen: ReturnType<typeof onScreen>,
+  { source, how, over }: ReturnType<NonNullable<Example["taken"]>>,
+): Taken {
+  const targets = targetsOf(screen, source);
+  const at = targets.find(
+    ({ place }) => place.at === over || (place.at === "cell" && place.cell === over),
+  );
+  if (over && !at) throw new Error(`It can't go to ${over}`);
+  return { source, targets, how, over: at?.key ?? null };
 }
 
 // ── Steps ────────────────────────────────────────────────────────────────────
@@ -441,12 +465,20 @@ const CHOKEHOLD_WAITING: Step[] = [
   onlyAnswer,
 ];
 
-/** Holding Cells' deal succeeded: what Spider takes is still to choose. */
-const DEAL_MADE: Step[] = [
+/** Holding Cells asks Spider: gear, or an item from the deck. */
+const GEAR_OR_ITEM: Step[] = [
   debug({ op: "placeRogue", rogue: "spider", cell: "C1" }),
   debug({ op: "reveal", cell: "C1" }),
+  choose("spider", "location:take"),
+];
+
+/** Spider talks Barlo into coming along. */
+const BARLO_JOINS: Step[] = [
+  debug({ op: "placeRogue", rogue: "spider", cell: "A1" }),
+  debug({ op: "reveal", cell: "A1" }),
   debug({ op: "forceDice", values: [6, 6] }),
-  choose("spider", "location:deal"),
+  choose("spider", "location:convince"),
+  choose("spider", "choice:will"),
   roll,
 ];
 
@@ -485,19 +517,52 @@ function cursorOnHand(rogue: RogueId, defId: string) {
   };
 }
 
-/** One of a rogue's cards in hand picked up and dragged, over one of the places it can go or none. */
-function dragging(rogue: RogueId, defId: string, over: DropZone | null = null) {
-  return (state: GameState): Partial<SceneUi> => {
+/** One of a rogue's cards, in hand or in play, picked up: dragged, over one of the places it can go or none, or held up by a click. */
+function takes(
+  rogue: RogueId,
+  defId: string,
+  over: Place["at"] | CellId | null = null,
+  how: Taken["how"] = "drag",
+): NonNullable<Example["taken"]> {
+  return (state) => {
     const r = state.rogues.find((x) => x.id === rogue);
-    const uid = r?.hand.find((u) => state.cards[u]?.defId === defId) ?? -1;
-    return { dragging: { uid, zones: dropZonesFor(state, uid), over } };
+    const uids = [...(r?.hand ?? []), ...(r?.inPlay.map((c) => c.uid) ?? [])];
+    const card = uids.find((u) => state.cards[u]?.defId === defId) ?? -1;
+    return { source: { kind: "card", card }, how, ...(over && { over }) };
   };
 }
 
-/** The deck's top card picked up and dragged, over the hand or not. */
-function draggingDeck(over: boolean): Partial<SceneUi> {
-  return { dragging: { uid: null, zones: ["hand"], over: over ? "hand" : null } };
+/** One of the basic actions, the rogue's piece or the deck's top card, picked up. */
+function takesUp(
+  source: Exclude<Source, { kind: "card" }>,
+  how: Taken["how"],
+  over: Place["at"] | CellId | null = null,
+): NonNullable<Example["taken"]> {
+  return () => ({ source, how, ...(over && { over }) });
 }
+
+/** A turn with something to do of every kind: nine cards in hand, a guard here, locks to pick and rooms to go to. */
+const FULL_TURN: Step[] = [
+  debug({ op: "setGear", rogue: "spider", value: 9 }),
+  ...give("spider", "smash-in-the-door", "hand-crossbow", "brute-force"),
+  debug({ op: "setLocks", cell: "B1", locks: 0 }),
+  debug({ op: "setLocks", cell: "B2", locks: 0 }),
+  debug({ op: "setLocks", cell: "A2", locks: 2 }),
+  debug({ op: "setLocks", cell: "C2", locks: 2 }),
+  debug({ op: "reveal", cell: "B2" }),
+  debug({ op: "placeRogue", rogue: "spider", cell: "B2" }),
+  debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
+];
+
+/** Varick is here, and stops Spider picking locks: with Lockpicks, with Crowbar, with Knock or by hand. */
+const VARICK_BLOCKS: Step[] = [
+  debug({ op: "setGear", rogue: "spider", value: 9 }),
+  ...give("spider", "knock", "brute-force", "skillful"),
+  play("spider", "lockpicks"),
+  play("spider", "crowbar"),
+  debug({ op: "setGear", rogue: "spider", value: 6 }),
+  debug({ op: "spawnEnemy", defId: "varick", cell: "B1" }),
+];
 
 /** The keyboard cursor on one of a rogue's cards in play. */
 function cursorOnTable(rogue: RogueId, defId: string) {
@@ -575,13 +640,14 @@ const BOOTS_MOVED: Step[] = [
 /** Whisper has played Hidden Cache, on the action only an event can spend: their other four are untouched. */
 const EVENT_PLAYED: Step[] = [play("whisper", "hidden-cache")];
 
-/** Whisper's Blood Lance is on a guard and waits to be rolled: nothing has come of it yet. */
-const LANCE_WAITING: Step[] = [
+/** Whisper can play Blood Lance, with Varick in the room. */
+const LANCE_IN_HAND: Step[] = [
   debug({ op: "setGear", rogue: "whisper", value: 5 }),
   debug({ op: "spawnEnemy", defId: "varick", cell: "B1" }),
-  play("whisper", "blood-lance"),
-  onlyAnswer,
 ];
+
+/** Whisper's Blood Lance is on a guard and waits to be rolled: nothing has come of it yet. */
+const LANCE_WAITING: Step[] = [...LANCE_IN_HAND, play("whisper", "blood-lance"), onlyAnswer];
 
 /** Grav, hidden in Cell Block A with Spider, and a guard next door that sees Spider. */
 const WARDED: Step[] = [
@@ -672,7 +738,7 @@ const ROOM: Example[] = [
   },
   {
     name: "four-locks",
-    about: "Four locks: the Cell Block Gate",
+    about: "Four locks, on a room with a rule of its own: the Cell Block Gate",
     setup: quiet(),
     steps: [],
     cell: "D2",
@@ -945,11 +1011,43 @@ const ROOM: Example[] = [
     cell: "B2",
   },
   {
-    name: "menu-open",
-    about: "Its menu is open",
+    name: "aimed-at",
+    about: "Spider's piece is picked up, and this is a room it can go to",
     setup: quiet(),
-    steps: [debug({ op: "setLocks", cell: "B1", locks: 0 })],
-    ui: { menu: { kind: "cell", cell: "B2" } },
+    steps: FULL_TURN,
+    taken: takesUp({ kind: "rogue", rogue: "spider" }, "click"),
+    cell: "B1",
+  },
+  {
+    name: "aimed-over",
+    about: "Spider's piece is dragged over this room",
+    setup: quiet(),
+    steps: FULL_TURN,
+    taken: takesUp({ kind: "rogue", rogue: "spider" }, "drag", "B1"),
+    cell: "B1",
+  },
+  {
+    name: "aimed-elsewhere",
+    about: "Spider's piece is picked up, and can't go here: the room is locked",
+    setup: quiet(),
+    steps: FULL_TURN,
+    taken: takesUp({ kind: "rogue", rogue: "spider" }, "click"),
+    cell: "C2",
+  },
+  {
+    name: "chained",
+    about: "Lydia's piece is picked up, and only Lure keeps her from this open room",
+    setup: quiet({ rogues: ["lydia", "spider"] }),
+    steps: LURED,
+    taken: takesUp({ kind: "rogue", rogue: "lydia" }, "click"),
+    cell: "B2",
+  },
+  {
+    name: "enemy-aimed-at",
+    about: "Attack is picked up: the guard here is what it goes on",
+    setup: quiet(),
+    steps: FULL_TURN,
+    taken: takesUp({ kind: "action", action: "attack" }, "click"),
     cell: "B2",
   },
   {
@@ -1048,7 +1146,7 @@ const ROOM: Example[] = [
       ],
     },
     attention: {
-      ...spiderOn({ target: { kind: "location", cell: "B1" }, how: "menu" }),
+      ...spiderOn({ target: { kind: "location", cell: "B1" }, how: "drag" }),
       zara: { player: "b", on: { target: { kind: "location", cell: "B1" }, how: "point" } },
     },
   },
@@ -1086,7 +1184,7 @@ function onCard(rogue: RogueId, defId: string) {
   };
 }
 
-/** The pointer on an option itself: a menu's row, an answer's button. */
+/** The pointer on an option itself: an answer's button. */
 const onOption = (id: string) => () => ({ over: id });
 
 /** The nth enemy on the map, under the pointer. */
@@ -1128,11 +1226,10 @@ const TWO_SHORT: Step[] = [
 const PROPOSALS: Example[] = [
   {
     name: "propose-action",
-    about: "Pointing at Pick a lock in the room's menu: the roll it would be",
+    about: "Pick lock dragged over the room Spider is in: the roll it would be",
     setup: quiet(),
     steps: [],
-    ui: { menu: { kind: "cell", cell: "B1" } },
-    pointing: onOption("pickLock:B1"),
+    taken: takesUp({ kind: "action", action: "pickLock" }, "drag", "B1"),
   },
   {
     name: "propose-over-result",
@@ -1150,11 +1247,10 @@ const PROPOSALS: Example[] = [
   },
   {
     name: "propose-sneak",
-    about: "Pointing at Sneak in the room's menu: the roll to become hidden",
+    about: "Sneak held up by a click, with one place to go: the roll to become hidden",
     setup: quiet({ rogues: ["lydia", "spider"] }),
     steps: BOOTS_MOVED,
-    ui: { menu: { kind: "cell", cell: "C2" } },
-    pointing: onOption("sneak"),
+    taken: takesUp({ kind: "action", action: "sneak" }, "click"),
   },
   {
     name: "propose-boots",
@@ -1261,7 +1357,7 @@ const PROPOSALS: Example[] = [
     steps: [
       ...give("spider", "sleight-of-hand"),
       debug({ op: "setGear", rogue: "spider", value: 5 }),
-      debug({ op: "placeRogue", rogue: "spider", cell: "B4" }),
+      debug({ op: "placeRogue", rogue: "spider", cell: "A1" }),
       ...endRound(["spider", "lydia"]),
       debug({ op: "forceDice", values: [1, 2] }),
       roll,
@@ -1269,90 +1365,8 @@ const PROPOSALS: Example[] = [
     pointing: onCard("spider", "sleight-of-hand"),
   },
   {
-    name: "propose-partner",
-    about:
-      "A partner points at Pick a lock in a room's menu: the same roll, on this player's screen",
-    setup: quiet(),
-    steps: [],
-    online: WATCHING,
-    attention: spiderOn({
-      target: { kind: "location", cell: "B1" },
-      how: "menu",
-      option: "pickLock:B1",
-    }),
-  },
-  {
-    name: "propose-partner-hidden",
-    about: "A partner points at Chokehold in their hand: its roll, without saying which card",
-    setup: quiet(),
-    steps: CHOKEHOLD_WAITING.slice(0, -2),
-    online: WATCHING,
-    attention: (state) => {
-      const card = state.rogues[0]?.hand.find((u) => state.cards[u]?.defId === "chokehold") ?? 0;
-      return spiderOn({ target: { kind: "card", card }, how: "point", option: `play:${card}` });
-    },
-  },
-  {
-    name: "propose-partner-boost",
-    about: "A partner points at Skillful in their hand while the roll waits: what it adds, unnamed",
-    setup: quiet(),
-    steps: BOOSTS_LIT,
-    online: WATCHING,
-    attention: (state) => {
-      const card = state.rogues[0]?.hand.find((u) => state.cards[u]?.defId === "skillful") ?? 0;
-      return {
-        spider: {
-          player: "a",
-          on: { target: { kind: "card", card }, how: "point", option: `play:${card}` },
-        },
-      };
-    },
-  },
-  {
-    name: "partner-menu",
-    about:
-      "A partner has a room's menu open, on nothing in it: what it offers, and what each rolls",
-    setup: quiet(),
-    steps: [debug({ op: "spawnEnemy", defId: "varick", cell: "B1" })],
-    online: WATCHING,
-    attention: spiderOn({ target: { kind: "location", cell: "B1" }, how: "menu" }),
-  },
-  {
-    name: "partner-card",
-    about: "A partner points at the second card in their hand: its back lifts, and says no more",
-    setup: quiet(),
-    steps: [],
-    online: WATCHING,
-    attention: ({ rogues }) =>
-      spiderOn({ target: { kind: "card", card: rogues[0]?.hand[1] ?? -1 }, how: "point" }),
-  },
-  {
-    name: "partner-card-menu",
-    about: "A partner has the menu of a card in their hand open: its back is marked as well",
-    setup: quiet(),
-    steps: [],
-    online: WATCHING,
-    attention: ({ rogues }) =>
-      spiderOn({ target: { kind: "card", card: rogues[0]?.hand[1] ?? -1 }, how: "menu" }),
-  },
-  {
-    name: "partner-enemy",
-    about: "A partner points at the unhurt one of two guards, one wounded: its health",
-    setup: quiet(),
-    steps: [
-      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
-      debug({ op: "forceDice", values: [6, 6] }),
-      attack("spider"),
-      roll,
-      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
-      choose("spider", "draw"),
-    ],
-    online: WATCHING,
-    attention: (state) => spiderOn({ target: onEnemy(1)(state).hover, how: "point" }),
-  },
-  {
     name: "card-longest-name",
-    about: "Crack Under Pressure on stage, at a hand card's size, its test waiting",
+    about: "Crack Under Pressure beside the box, its test waiting",
     setup: quiet({ encounters: ["crack-under-pressure", "heightened-security"] }),
     steps: endRound(["spider", "lydia"]),
   },
@@ -1365,7 +1379,7 @@ const PROPOSALS: Example[] = [
   },
   {
     name: "double-ones",
-    about: "Double 1s with enough added to reach the mark: the bar is past it, and it fails",
+    about: "Double 1s with enough added to reach what it needs: it fails all the same",
     setup: quiet(),
     steps: [
       ...give("spider", "good-luck-charm", "skillful", "brute-force"),
@@ -1382,8 +1396,16 @@ const PROPOSALS: Example[] = [
 
 const NOW: Example[] = [
   {
+    name: "propose-spell",
+    about:
+      "Pointing at Blood Lance in hand: its roll, with the card itself only where the hand shows it",
+    setup: quiet({ rogues: ["whisper", "spider"] }),
+    steps: LANCE_IN_HAND,
+    pointing: onCard("whisper", "blood-lance"),
+  },
+  {
     name: "spell-waiting",
-    about: "Blood Lance waits to be rolled: what will happen either way, and what a failure costs",
+    about: "Blood Lance waits to be rolled, with the card beside the box",
     setup: quiet({ rogues: ["whisper", "spider"] }),
     steps: LANCE_WAITING,
   },
@@ -1599,6 +1621,18 @@ const NOW: Example[] = [
     step: "enemyAttacked",
   },
   {
+    name: "step-attack-leaving",
+    about: "A step that passes on a timer: Spider walks out on the guard, which attacks first",
+    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    steps: [
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
+      debug({ op: "setLocks", cell: "B1", locks: 0 }),
+      debug({ op: "setLocks", cell: "B2", locks: 0 }),
+      choose("spider", "move:B2"),
+    ],
+    step: "enemyAttacked",
+  },
+  {
     name: "step-alarm",
     about: "A step that passes on a timer: the Alarm rises",
     setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
@@ -1610,6 +1644,17 @@ const NOW: Example[] = [
     about: "The Alarm reached 10, and Varick arrives: waits for whoever draws first",
     setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
     steps: [debug({ op: "setAlarm", value: 9 }), ...endRound(["spider", "lydia"])],
+    step: "threshold",
+  },
+  {
+    name: "step-alarm-all-killed",
+    about: "The Alarm reached 20, which killed both rogues: waits for the first of them",
+    setup: quiet({ encounters: ["heightened-security", "heightened-security"] }),
+    // Past 10 first, so that Varick is in play already.
+    steps: [9, 19].flatMap((value) => [
+      debug({ op: "setAlarm", value }),
+      ...endRound(["spider", "lydia"]),
+    ]),
     step: "threshold",
   },
   {
@@ -1636,27 +1681,50 @@ const NOW: Example[] = [
   },
   {
     name: "rest-reveal-guard",
-    about: "Patrol Route revealed: the guard it brought in, resting while Spider goes on",
+    about: "Patrol Route revealed: the guard it brought in is on the map, so the box says nothing",
     setup: quiet(),
     steps: intoRoom("D2", "C2"),
   },
   {
     name: "rest-reveal-guards",
-    about: "Barracks revealed: the two guards it called up, resting while Spider goes on",
+    about:
+      "Barracks revealed: the two guards that appeared are on the map, so the box says nothing",
     setup: quiet(),
     steps: intoRoom("D4", "E4"),
   },
   {
     name: "rest-reveal-varick",
-    about: "Front Office revealed with the Alarm low: Varick arrives, and Spider goes on",
+    about: "Front Office revealed: guards are Hunters now, Varick arrives, and Spider goes on",
     setup: quiet(),
     steps: intoRoom("C4", "B4"),
   },
   {
-    name: "rest-before-choice",
-    about: "Holding Cells' deal succeeded: its result rests under what it asks Spider to take",
+    name: "rest-reveal-hunters",
+    about:
+      "Front Office revealed once Varick has appeared: guards are Hunters now, and that is all",
     setup: quiet(),
-    steps: DEAL_MADE,
+    steps: [debug({ op: "spawnEnemy", defId: "varick", cell: "A1" }), ...intoRoom("C4", "B4")],
+  },
+  {
+    name: "test-barlo",
+    about:
+      "Barlo picks a lock for Spider, who brings him along: 1 gear and no action, and he exhausts",
+    setup: quiet(),
+    steps: [...BARLO_JOINS, use("spider", "barlo"), choose("spider", "choice:A1")],
+  },
+  {
+    name: "result-before-choice",
+    about:
+      "Chokehold defeated the guard: its result passes on a timer, before the choice to spare it",
+    setup: quiet(),
+    steps: [...CHOKEHOLD_WAITING, debug({ op: "forceDice", values: [6, 6] }), roll],
+    step: "result",
+  },
+  {
+    name: "choice-spare",
+    about: "The choice that follows: whether to spare the guard",
+    setup: quiet(),
+    steps: [...CHOKEHOLD_WAITING, debug({ op: "forceDice", values: [6, 6] }), roll],
   },
   {
     name: "step-result-killed",
@@ -1678,8 +1746,9 @@ const NOW: Example[] = [
     steps: HUMAN_KILLED,
   },
   {
-    name: "rest-next-turn",
-    about: "Sprained Ankle's test at the end of Spider's turn: its result rests while Lydia acts",
+    name: "result-before-turn",
+    about:
+      "Sprained Ankle's test at the end of Spider's turn: its result passes, before Lydia's turn",
     setup: quiet(),
     steps: [
       debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" }),
@@ -1687,6 +1756,7 @@ const NOW: Example[] = [
       debug({ op: "forceDice", values: [6, 5] }),
       roll,
     ],
+    step: "result",
   },
   {
     name: "step-deck-lost",
@@ -1697,7 +1767,7 @@ const NOW: Example[] = [
   },
   {
     name: "step-deck-lost-partner",
-    about: "The same when Spider is a partner's: Spider's side of the table shows where they went",
+    about: "The same when Spider is a partner's, with nothing to press",
     setup: quiet({ encounters: ["crack-under-pressure", "heightened-security"] }),
     steps: CRACKED,
     step: "result",
@@ -1746,7 +1816,7 @@ const NOW: Example[] = [
   },
   {
     name: "rest-partner-turn",
-    about: "Sudden Portcullis on Lydia's screen: the same information rests while Spider goes on",
+    about: "Sudden Portcullis on Lydia's screen: what it did rests while Spider goes on",
     setup: quiet(),
     steps: intoRoom("D4", "C4"),
     online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
@@ -1774,7 +1844,7 @@ const NOW: Example[] = [
   },
   {
     name: "step-phase-end-last-death",
-    about: "Grasping Shadows kills the last rogue: held for Continue, before the game is over",
+    about: "Grasping Shadows kills the last rogue: told before the game is over",
     setup: quiet({ rogues: ["spider"], encounters: ["grasping-shadows"] }),
     steps: [
       ...endRound(["spider"]),
@@ -1785,7 +1855,7 @@ const NOW: Example[] = [
   },
   {
     name: "step-refresh-last-death",
-    about: "Fatigue kills the last rogue at Refresh: held for Continue, before the game is over",
+    about: "Fatigue kills the last rogue at Refresh: told before the game is over",
     setup: quiet({ rogues: ["spider"], encounters: ["heightened-security"] }),
     steps: [
       debug({ op: "setHealth", rogue: "spider", value: 1 }),
@@ -1802,17 +1872,24 @@ const NOW: Example[] = [
   },
   {
     name: "test-held",
-    about: "Chokehold waits for its roll: its card is held, on stage and not in the discard pile",
+    about:
+      "Chokehold waits for its roll: its card is held, named in the sum and not in the discard pile",
     setup: quiet(),
     steps: CHOKEHOLD_WAITING,
   },
   {
     name: "test-held-not-yours",
-    about:
-      "The same on a partner's screen: what it holds shows at their side of the table, with no Back",
+    about: "The same on a partner's screen, with no Back",
     setup: quiet(),
     steps: CHOKEHOLD_WAITING,
     online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
+  },
+  {
+    name: "test-partner",
+    about: "A partner's roll waits: what they could still add from what they have in play",
+    setup: quiet(),
+    steps: BOOSTS_LIT,
+    online: WATCHING,
   },
   {
     name: "test-room-own",
@@ -2008,7 +2085,7 @@ const NOW: Example[] = [
   },
   {
     name: "encounter-test",
-    about: "Hail of Arrows on stage, its test waiting for the roll",
+    about: "Hail of Arrows beside the box, its test waiting for the roll",
     setup: quiet({ encounters: ["hail-of-arrows", "imperial-official"] }),
     steps: [...endRound(["spider", "lydia"])],
   },
@@ -2091,8 +2168,20 @@ const NOW: Example[] = [
     ],
   },
   {
+    name: "round-to-play",
+    about:
+      "A turn with a lock to pick, and a round whose encounters are a danger that asks for a roll, then a guard",
+    setup: quiet({ encounters: ["hail-of-arrows", "imperial-guard"] }),
+    steps: [
+      debug({ op: "setGear", rogue: "spider", value: 10 }),
+      ...give("spider", "masterstroke", "skillful"),
+      play("spider", "masterstroke"),
+      debug({ op: "forceDice", values: [1, 3] }),
+    ],
+  },
+  {
     name: "encounter-boosts",
-    about: "Extreme: Hail of Arrows on stage, its test with four boosts beside the card",
+    about: "Extreme: Hail of Arrows, its test with four boosts",
     setup: quiet({
       rogues: ["falo", "spider"],
       encounters: ["hail-of-arrows", "imperial-official"],
@@ -2146,9 +2235,9 @@ const NOW: Example[] = [
   },
   {
     name: "choice-deck",
-    about: "Holding Cells: 5 gear on a button, or an item picked in the deck's list",
+    about: "Holding Cells: 4 gear on a button, or an item picked in the deck's list",
     setup: quiet(),
-    steps: DEAL_MADE,
+    steps: GEAR_OR_ITEM,
   },
   {
     name: "choice-focused",
@@ -2301,25 +2390,105 @@ const BAND: Example[] = [
     steps: [],
   },
   {
+    name: "full-turn",
+    about: "A full turn: seven cards in hand, held in a fan, and all three actions ready",
+    setup: quiet(),
+    steps: FULL_TURN,
+  },
+  {
+    name: "eleven-cards",
+    about: "Eleven cards in hand, the longest names among them: they overlap, never smaller",
+    setup: quiet(),
+    steps: [
+      debug({ op: "setGear", rogue: "spider", value: 9 }),
+      ...give(
+        "spider",
+        "all-according-to-plan",
+        "they-went-that-way",
+        "smash-in-the-door",
+        "plans-within-plans",
+        "good-luck-charm",
+        "hand-crossbow",
+        "cool-head",
+        "chokehold",
+      ),
+      play("spider", "lockpicks"),
+      play("spider", "shiv"),
+    ],
+  },
+  {
+    name: "uses",
+    about:
+      "Items' uses: Lockpicks with three of four left, Good Luck Charm exhausted with two of three",
+    setup: quiet(),
+    steps: [
+      debug({ op: "setGear", rogue: "spider", value: 9 }),
+      ...give("spider", "good-luck-charm", "hand-crossbow"),
+      play("spider", "lockpicks"),
+      play("spider", "good-luck-charm"),
+      debug({ op: "forceDice", values: [5, 5] }),
+      use("spider", "lockpicks"),
+      onlyAnswer,
+      use("spider", "good-luck-charm"),
+      roll,
+    ],
+  },
+  {
+    name: "chained",
+    about: "Varick stops Spider picking locks: two items in play, a card in hand and the action",
+    setup: quiet(),
+    steps: VARICK_BLOCKS,
+  },
+  {
+    name: "chained-read",
+    about: "One of them grown under the cursor: its box says who stops it",
+    setup: quiet(),
+    steps: VARICK_BLOCKS,
+    ui: cursorOnTable("spider", "lockpicks"),
+  },
+  {
+    name: "held-up",
+    about:
+      "Crowbar held up by a click: the cards in play are where it goes, and a second click does it",
+    setup: quiet(),
+    steps: [],
+    taken: takes("spider", "crowbar", null, "click"),
+    ui: (state) => ({ ...cursorOnHand("spider", "crowbar")(state), device: "mouse" }),
+  },
+  {
+    name: "action-held-up",
+    about: "Sneak held up by a click: a second click does it",
+    setup: quiet(),
+    steps: FULL_TURN,
+    taken: takesUp({ kind: "action", action: "sneak" }, "click"),
+  },
+  {
+    name: "ending",
+    about: "End turn pressed with actions left: it asks to be pressed again",
+    setup: quiet(),
+    steps: [],
+    ui: { ending: true },
+  },
+  {
     name: "scrap-over",
     about: "Spider with no gear drags Shiv onto the discard pile, to scrap it",
     setup: quiet(),
     steps: [debug({ op: "setGear", rogue: "spider", value: 0 })],
-    ui: dragging("spider", "shiv", "discard"),
+    taken: takes("spider", "shiv", "discard"),
   },
   {
     name: "draw-over",
     about: "Spider drags the deck's top card into his hand, to draw it",
     setup: quiet(),
     steps: [],
-    ui: draggingDeck(true),
+    taken: takesUp({ kind: "deck" }, "drag", "hand"),
   },
   {
     name: "drag-item",
     about: "Spider drags Crowbar: it can go into play, or be scrapped on the discard pile",
     setup: quiet(),
     steps: [],
-    ui: dragging("spider", "crowbar"),
+    taken: takes("spider", "crowbar"),
   },
   {
     name: "waiting",
@@ -2525,7 +2694,7 @@ const BAND: Example[] = [
     steps: [
       ...give("spider", "all-according-to-plan", "sleight-of-hand"),
       debug({ op: "setGear", rogue: "spider", value: 5 }),
-      debug({ op: "placeRogue", rogue: "spider", cell: "B4" }),
+      debug({ op: "placeRogue", rogue: "spider", cell: "A1" }),
       ...endRound(["spider", "lydia"]),
       debug({ op: "forceDice", values: [1, 2] }),
       roll,
@@ -2533,7 +2702,7 @@ const BAND: Example[] = [
   },
   {
     name: "crowded",
-    about: "Extreme: four in play and a hand of fourteen, so the cards shrink and overlap",
+    about: "Extreme: four in play and a hand of fourteen, which overlap and never shrink",
     setup: quiet(),
     steps: [
       debug({ op: "setGear", rogue: "spider", value: 20 }),
@@ -2656,7 +2825,7 @@ const PILE_VIEWER: Example[] = [
     name: "choice-deck",
     about: "Holding Cells' item is picked in the deck's list: only the items are lit",
     setup: quiet(),
-    steps: DEAL_MADE,
+    steps: GEAR_OR_ITEM,
     ui: { pileOpen: "deck" },
   },
   {
@@ -2744,16 +2913,6 @@ const LOG: Example[] = [
     steps: [choose("spider", "endTurn"), choose("lydia", "endTurn")],
     ui: { leftPanel: "log" },
   },
-];
-
-/** Spider talks Barlo into coming along. */
-const BARLO_JOINS: Step[] = [
-  debug({ op: "placeRogue", rogue: "spider", cell: "A1" }),
-  debug({ op: "reveal", cell: "A1" }),
-  debug({ op: "forceDice", values: [6, 6] }),
-  choose("spider", "location:convince"),
-  choose("spider", "choice:will"),
-  roll,
 ];
 
 /** Spider, beside the exit with the way open, walks out. */
@@ -3167,6 +3326,48 @@ const ROGUE_MENU: Example[] = [
 
 const DETAILS: Example[] = [
   {
+    name: "room",
+    about: "A room's card: what it says, with the locks and Defense it has now",
+    setup: quiet(),
+    steps: [debug({ op: "setLocks", cell: "B1", locks: 2 })],
+    details: () => detailsKey.room("B1"),
+  },
+  {
+    name: "room-lured",
+    about: "The room Lure keeps Lydia and a guard in",
+    setup: quiet({ rogues: ["lydia", "spider"] }),
+    steps: LURED,
+    details: () => detailsKey.room("B1"),
+  },
+  {
+    name: "room-lured-from",
+    about: "The open room next door, which Lydia can't move to: Lure keeps her where she is",
+    setup: quiet({ rogues: ["lydia", "spider"] }),
+    steps: LURED,
+    details: () => detailsKey.room("B2"),
+  },
+  {
+    name: "pick",
+    about: "A rogue taken in the lobby: the full card of their mini",
+    setup: quiet(),
+    steps: [],
+    details: () => detailsKey.pick("whisper"),
+  },
+  {
+    name: "action",
+    about: "A basic action: what it rolls against, and its key",
+    setup: quiet(),
+    steps: FULL_TURN,
+    details: () => detailsKey.action("pickLock"),
+  },
+  {
+    name: "action-chained",
+    about: "The same while Varick stops it",
+    setup: quiet(),
+    steps: VARICK_BLOCKS,
+    details: () => detailsKey.action("pickLock"),
+  },
+  {
     name: "enemy-kept-out",
     about: "A guard a hidden Grav keeps out of the room where it sees Spider",
     setup: quiet({ rogues: ["grav", "spider"] }),
@@ -3237,8 +3438,18 @@ const DETAILS: Example[] = [
     rogue: "spider",
   },
   {
+    name: "guard-hunts",
+    about: "A guard two rooms from Spider, who has revealed the Front Office: a Hunter, on its way",
+    setup: quiet(),
+    steps: [
+      debug({ op: "reveal", cell: "D4" }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "D4" }),
+      ...intoRoom("C4", "B4"),
+    ],
+  },
+  {
     name: "with-barlo",
-    about: "Spider travelling with Barlo",
+    about: "Spider travelling with Barlo, whose card is among what is in play",
     setup: quiet(),
     steps: [
       debug({ op: "placeRogue", rogue: "spider", cell: "A1" }),
@@ -3370,7 +3581,7 @@ const DETAILS: Example[] = [
   },
   {
     name: "pile",
-    about: "A partner's hand, on their side of the table: how many cards",
+    about: "A partner's hand: how many cards",
     setup: quiet(),
     steps: [],
     details: () => detailsKey.pile("lydia", "hand"),
@@ -3537,7 +3748,7 @@ const GAME_MENU: Example[] = [
 const TITLE: Example[] = [
   {
     name: "menu",
-    about: "The brand and its two choices",
+    about: "The brand and its choices",
     setup: quiet(),
     steps: [],
     screen: "menu",
@@ -3550,113 +3761,134 @@ const TITLE: Example[] = [
     screen: "studio",
   },
   {
-    name: "team",
-    about: "The team picker, with Spider and Whisper chosen",
+    name: "first",
+    about: "A first visit: no name yet",
     setup: quiet(),
     steps: [],
-    screen: "team",
+    screen: "first",
   },
   {
-    name: "join",
-    about: "The list of games to join",
+    name: "name",
+    about: "Asked for a name, after pressing New campaign without one",
     setup: quiet(),
     steps: [],
-    screen: "join",
-  },
-  {
-    name: "join-outdated",
-    about: "The list with games to join and two out-of-date ones, one with Tom still in it",
-    setup: quiet(),
-    steps: [],
-    screen: "outdated",
-  },
-  {
-    name: "join-held",
-    about: "The first game being held down, more than half-way to asking whether to delete it",
-    setup: quiet(),
-    steps: [],
-    screen: "held",
+    screen: "name",
   },
   {
     name: "delete",
-    about: "Asking before deleting a game, with Alex and Sarah in it",
+    about: "Asking before deleting a campaign",
     setup: quiet(),
     steps: [],
     screen: "delete",
   },
   {
     name: "deleted",
-    about: "Back on the title screen after the game was deleted",
+    about: "Back on the title screen after a campaign was deleted",
     setup: quiet(),
     steps: [],
     screen: "deleted",
   },
+  {
+    name: "join",
+    about:
+      "The campaigns to join: those someone is in, one of them on an older version, then this player's own",
+    setup: quiet(),
+    steps: [],
+    screen: "join",
+  },
+  {
+    name: "join-many",
+    about: "Thirty campaigns: the list scrolls in its place",
+    setup: quiet(),
+    steps: [],
+    screen: "join-many",
+  },
+  {
+    name: "join-held",
+    about: "The first campaign held down, more than half-way to asking whether to delete it",
+    setup: quiet(),
+    steps: [],
+    screen: "join-held",
+  },
+  {
+    name: "join-none",
+    about: "Nobody is in a campaign",
+    setup: quiet(),
+    steps: [],
+    screen: "join-none",
+  },
 ];
 
-const CONTEXT_MENU: Example[] = [
+const LOBBY: Example[] = [
   {
-    name: "room-free-move",
-    about: "The room Lydia just opened: moving there is free",
-    setup: quiet({ rogues: ["lydia", "spider"] }),
-    steps: FREE_MOVE,
-    ui: { menu: { kind: "cell", cell: "A1" } },
-  },
-  {
-    name: "room-kept",
-    about: "The room Lure keeps Lydia and a guard in",
-    setup: quiet({ rogues: ["lydia", "spider"] }),
-    steps: LURED,
-    ui: { menu: { kind: "cell", cell: "B1" } },
-  },
-  {
-    name: "room-kept-from",
-    about: "The open room next door, which Lydia can't move to: Lure keeps her where she is",
-    setup: quiet({ rogues: ["lydia", "spider"] }),
-    steps: LURED,
-    ui: { menu: { kind: "cell", cell: "B2" } },
-  },
-  {
-    name: "room",
-    about: "Cell Block A's menu on Spider's turn: what she can do there",
+    name: "book",
+    about: "A new campaign: the storybook open at the first scenario",
     setup: quiet(),
     steps: [],
-    ui: { menu: { kind: "cell", cell: "B1" } },
+    screen: "book",
   },
   {
-    name: "room-enemy",
-    about: "A room's menu with a guard in it, and the keyboard's cursor on its first option",
-    setup: quiet(),
-    steps: [debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" })],
-    ui: { menu: { kind: "cell", cell: "B1" }, device: "keyboard", cursorVisible: true },
-  },
-  {
-    name: "room-move-odds",
-    about:
-      "The Trapped Hallway's menu from next door: moving in costs an action, then asks for a roll",
-    setup: quiet(),
-    steps: [
-      debug({ op: "setLocks", cell: "B1", locks: 0 }),
-      debug({ op: "setLocks", cell: "B2", locks: 0 }),
-      debug({ op: "reveal", cell: "B2" }),
-    ],
-    ui: { menu: { kind: "cell", cell: "B2" } },
-  },
-  {
-    name: "card",
-    about: "A card's menu, from its card in hand",
+    name: "turning",
+    about: "The page part-way through turning to the next",
     setup: quiet(),
     steps: [],
-    ui: (state) => ({ menu: { kind: "card", uid: state.rogues[0]?.hand[0] ?? 0 } }),
+    screen: "turning",
   },
   {
-    name: "card-reason",
-    about: "A card's menu in detail mode: why it can be played, over its options",
+    name: "page-to-come",
+    about: "A page with no scenario yet, which can't be chosen",
     setup: quiet(),
     steps: [],
-    ui: (state) => ({
-      menu: { kind: "card", uid: state.rogues[0]?.hand[0] ?? 0 },
-      detailMode: true,
-    }),
+    screen: "page-to-come",
+  },
+  {
+    name: "book-played",
+    about: "Back from Jailbreak: its page says who played it and what they managed",
+    setup: quiet(),
+    steps: [],
+    screen: "book-played",
+  },
+  {
+    name: "pool",
+    about: "A scenario chosen: the book closed in its corner, and every rogue in the pool",
+    setup: quiet(),
+    steps: [],
+    screen: "pool",
+  },
+  {
+    name: "dragging",
+    about: "Whisper dragged over the player's own area",
+    setup: quiet(),
+    steps: [],
+    screen: "dragging",
+  },
+  {
+    name: "lifted",
+    about: "Whisper picked up with a click, and the area they can go to lit",
+    setup: quiet(),
+    steps: [],
+    screen: "lifted",
+  },
+  {
+    name: "putting-back",
+    about: "Lydia picked up from the player's own area, and their place in the pool lit",
+    setup: quiet(),
+    steps: [],
+    screen: "putting-back",
+  },
+  {
+    name: "full",
+    about: "Four rogues taken, three of them Sarah's: the pool dims",
+    setup: quiet(),
+    steps: [],
+    screen: "full",
+  },
+  {
+    name: "crowd",
+    about: "Eight players, most of them holding no rogue",
+    setup: quiet(),
+    steps: [],
+    screen: "crowd",
   },
 ];
 
@@ -3686,10 +3918,17 @@ const ROOM_NOTICE: Example[] = [
   },
   {
     name: "outdated",
-    about: "A game started on an older version, opened by its address",
+    about: "A scenario begun on an older version, with nobody else playing it",
     setup: quiet(),
     steps: [],
     screen: "outdated",
+  },
+  {
+    name: "outdated-playing",
+    about: "A scenario begun on an older version, which others are still playing",
+    setup: quiet(),
+    steps: [],
+    screen: "outdated-playing",
   },
 ];
 
@@ -3717,7 +3956,7 @@ export const EXAMPLES = {
   GameOver: GAME_OVER,
   GameMenu: GAME_MENU,
   Title: TITLE,
-  ContextMenu: CONTEXT_MENU,
+  Lobby: LOBBY,
   Debug: DEBUG,
   RoomNotice: ROOM_NOTICE,
   ReportNotice: REPORT_NOTICE,

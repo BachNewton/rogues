@@ -3,7 +3,6 @@
  * scene. Each entry renders the view alone, with no store and no callbacks.
  */
 
-import { allRogueDefs } from "@rogues/engine";
 import type { Player, RoomSummary } from "@rogues/server/protocol";
 import { type ReactNode, useLayoutEffect, useState } from "react";
 import { rogueById, viewedRogue } from "../game/describe.ts";
@@ -12,28 +11,23 @@ import { pileAnswersHeld } from "../ui/menuModel.ts";
 import type { LoadedReport } from "../ui/store.ts";
 import { BandView, bandData } from "../view/Band.tsx";
 import { Studio } from "../view/Brand.tsx";
+import { CampaignListView, DeleteCampaignView } from "../view/Campaigns.tsx";
 import { DebugPanelView } from "../view/DebugPanel.tsx";
 import { DetailsLayer, DetailsView, detailsData, detailsNote } from "../view/Details.tsx";
 import { detailsKey } from "../view/detailsKey.ts";
 import { GameOverView, gameOverData } from "../view/GameOver.tsx";
+import { GhostView, ghostData, labelOver } from "../view/Ghost.tsx";
 import { CELL_H, CELL_W } from "../view/geometry.ts";
 import { DetailsCard } from "../view/kit.tsx";
 import { LeftView } from "../view/Left.tsx";
+import { LobbyView } from "../view/Lobby.tsx";
 import { LogButton, LogPanelView, logData } from "../view/Log.tsx";
-import { ContextMenuView, contextMenuData } from "../view/Menus.tsx";
 import { NowView, nowData } from "../view/Now.tsx";
 import { ObjectivesButton, ObjectivesPanelView, objectivesData } from "../view/Objectives.tsx";
 import { RoomNoticeView } from "../view/OnlineBanner.tsx";
-import {
-  DeleteGameView,
-  JoinListActions,
-  JoinListView,
-  joinListNote,
-  PlayersActions,
-  PlayersView,
-  playersData,
-} from "../view/OnlineMenu.tsx";
+import { PlayersActions, PlayersView, playersData } from "../view/OnlineMenu.tsx";
 import { PilesView, PileViewerView, pilesData, pileViewerData } from "../view/Pile.tsx";
+import { ProfileView } from "../view/Profile.tsx";
 import { ReportBannerView } from "../view/ReportBanner.tsx";
 import { RogueMenuView, rogueMenuData } from "../view/RogueMenu.tsx";
 import { Room, roomData } from "../view/Room.tsx";
@@ -50,8 +44,9 @@ import {
   type SystemScreen,
 } from "../view/SystemMenu.tsx";
 import { type Scene, viewerOf } from "../view/scene.ts";
-import { TeamPickerView, teamChoice } from "../view/TeamPicker.tsx";
-import { JoinPanelView, type TitleItemId, TitleScreenView } from "../view/TitleScreen.tsx";
+import { TitleScreenView } from "../view/TitleScreen.tsx";
+import { takeKey } from "../view/takeKey.ts";
+import { LOBBIES, MANY, ME, MINE, NOW, OWN, STAMP, TO_JOIN } from "./campaigns.ts";
 import type { ComponentName, Example } from "./examples.ts";
 
 export interface IsolatedComponent {
@@ -81,64 +76,6 @@ function cursorAt(scene: Scene): number | null {
   return scene.ui.cursorVisible ? scene.ui.menuIndex : null;
 }
 
-/** A time the list of games counts back from, so its "ago"s never change. */
-const NOW = Date.UTC(2026, 11, 22, 18, 0);
-
-/** This build's stamp in the list of games, and an older build's. */
-const STAMP = "now";
-const OLDER = "older";
-
-/** Sample games for the list of games: rooms come from the server, not the engine. */
-const ROOMS: RoomSummary[] = [
-  {
-    code: "K7QM",
-    stamp: STAMP,
-    rogues: ["spider", "lydia"],
-    round: 3,
-    over: false,
-    players: [
-      { id: "a", name: "Alex", seats: ["spider"], chosen: true, build: "" },
-      { id: "b", name: "Sarah", seats: [], chosen: true, build: "" },
-    ],
-    lastPlayed: NOW - 4 * 60_000,
-    played: true,
-  },
-  {
-    code: "PX2D",
-    stamp: STAMP,
-    rogues: ["zara", "falo", "lydia"],
-    round: 1,
-    over: false,
-    players: [],
-    lastPlayed: NOW - 26 * 3_600_000,
-    played: true,
-  },
-];
-
-/** The same, started on an older build. */
-const OUTDATED: RoomSummary[] = [
-  {
-    code: "8HTR",
-    stamp: OLDER,
-    rogues: ["spider", "lydia"],
-    round: 5,
-    over: false,
-    players: [{ id: "c", name: "Tom", seats: ["spider", "lydia"], chosen: true, build: "" }],
-    lastPlayed: NOW - 90 * 60_000,
-    played: true,
-  },
-  {
-    code: "W3NB",
-    stamp: OLDER,
-    rogues: ["falo"],
-    round: 2,
-    over: false,
-    players: [],
-    lastPlayed: NOW - 3 * 24 * 3_600_000,
-    played: true,
-  },
-];
-
 const REPORT: LoadedReport = {
   file: "rogues-report-2026-12-21-1432.json",
   kind: "bug",
@@ -150,26 +87,30 @@ const REPORT: LoadedReport = {
 };
 
 const GAME_MENU_SCREENS = ["menu", "players", "settings", "credits", "report"];
-/** The title screen's cases: which of its views each shows, with which games, and what is being deleted. The studio's lockup is shown alone. */
+/** The title screen's cases: the player's name, the list open if one is, and what is asked over it. The studio's lockup is shown alone. */
 const TITLE_SCREENS: Record<
   string,
   {
-    view: "menu" | "team" | "join";
-    rooms?: RoomSummary[];
+    list?: RoomSummary[];
+    /** The player has no name yet. */
+    first?: true;
+    asking?: true;
     deleting?: RoomSummary;
     heldAt?: number;
     notice?: string;
   }
 > = {
-  menu: { view: "menu" },
-  deleted: { view: "menu", notice: "The game K7QM was deleted." },
-  team: { view: "team" },
-  join: { view: "join" },
-  outdated: { view: "join", rooms: [...ROOMS, ...OUTDATED] },
-  held: { view: "join", heldAt: 0.6 },
-  delete: { view: "join", deleting: ROOMS[0] as RoomSummary },
+  menu: {},
+  first: { first: true },
+  name: { first: true, asking: true },
+  deleted: { notice: "The campaign K7QM was deleted." },
+  join: { list: TO_JOIN },
+  "join-many": { list: MANY },
+  "join-held": { list: MINE, heldAt: 0.6 },
+  "join-none": { list: [] },
+  delete: { list: MINE, deleting: MINE[0] as RoomSummary },
 };
-const NOTICES = ["offline", "builds", "everything", "outdated"];
+const NOTICES = ["offline", "builds", "everything", "outdated", "outdated-playing"];
 
 function screenProblem(example: Example, screens: string[]): string | null {
   return example.screen && screens.includes(example.screen)
@@ -198,6 +139,7 @@ function gameMenu(scene: Scene, example: Example): ReactNode {
       players: (online?.players ?? []).map(
         (p, i): Player => ({
           id: String(i),
+          who: String(i),
           name: p.name,
           seats: [...p.seats],
           chosen: true,
@@ -242,28 +184,35 @@ function gameMenu(scene: Scene, example: Example): ReactNode {
 }
 
 /**
- * The band, with the card being dragged (an example's `dragging`) drawn where
- * the pointer would be: over the place it's over, or just above where it came
- * from (its place in hand, or the deck).
+ * The band, with what is being dragged (an example's `taken`) drawn where the
+ * pointer would be: over the place it's over, or just above where it came from.
  */
 function IsolatedBand({ scene, example }: { scene: Scene; example: Example }) {
-  const drag = scene.ui.dragging;
+  const { taken } = scene.ui;
+  const band = bandData(scene, subject(scene, example));
+  const ghost = ghostData(scene, labelOver(band.piles, taken));
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   useLayoutEffect(() => {
-    if (!drag) return;
-    const over =
-      drag.over === "discard"
+    if (taken?.how !== "drag") return;
+    const over = taken.targets.find((t) => t.key === taken.over)?.place.at;
+    const place =
+      over === "discard"
         ? '.r-pile[data-pile="discard"]'
-        : drag.over === "hand"
+        : over === "hand"
           ? ".r-hand"
-          : null;
-    const from =
-      drag.uid === null ? '.r-pile[data-pile="deck"]' : `.r-hand .r-card[data-uid="${drag.uid}"]`;
-    const box = document.querySelector(over ?? from)?.getBoundingClientRect();
-    if (box) setAt({ x: box.left + box.width / 2, y: box.top + (over ? box.height / 2 : -40) });
-  }, [drag]);
-  const ghost = drag && at ? { uid: drag.uid, ...at } : null;
-  return <BandView band={bandData(scene, subject(scene, example), ghost)} />;
+          : over === "table"
+            ? ".r-inplay"
+            : null;
+    const from = `[data-take="${CSS.escape(takeKey.key(taken.source))}"]`;
+    const box = document.querySelector(place ?? from)?.getBoundingClientRect();
+    if (box) setAt({ x: box.left + box.width / 2 + 11, y: place ? box.bottom - 16 : box.top - 40 });
+  }, [taken]);
+  return (
+    <>
+      <BandView band={band} />
+      {ghost && at && <GhostView ghost={ghost} at={at} />}
+    </>
+  );
 }
 
 /** The top left of the map: the objectives' summary, the log's button under it, and the panel that is open. */
@@ -335,7 +284,7 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     about: 'The "now" box: a turn, a test, its result, a window, a choice',
     viewport: { width: 720, height: 560 },
     problem: () => null,
-    render: (scene) => <NowView data={nowData(scene)} />,
+    render: (scene) => <NowView data={nowData(scene)} held={scene.held} />,
   },
   Log: {
     about: "The log: its button, and the panel it opens down the left side",
@@ -443,8 +392,9 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     render: gameMenu,
   },
   Title: {
-    about: "The title screen: its two choices, the team picker, the list of games and deleting one",
-    viewport: { width: 1280, height: 800 },
+    about:
+      "The title screen: its choices, the player's name, the list of campaigns and deleting one",
+    viewport: { width: 1280, height: 720 },
     problem: (_, example) => screenProblem(example, [...Object.keys(TITLE_SCREENS), "studio"]),
     render: (scene, example) => {
       if (example.screen === "studio")
@@ -455,45 +405,45 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
         );
       const screen = TITLE_SCREENS[example.screen ?? ""];
       if (!screen) return null;
-      const rooms = screen.rooms ?? ROOMS;
-      const list = { rooms, updated: NOW, error: null, stamp: STAMP, now: NOW };
+      const { list, first = false, asking = false, deleting } = screen;
       return (
         <TitleScreenView
-          view={screen.view}
+          view={list ? "join" : "menu"}
           focused={cursorAt(scene)}
           notice={screen.notice ?? null}
-          team={
-            <TeamPickerView
-              rogues={allRogueDefs().map((r) => teamChoice(r.id))}
-              team={["spider", "whisper"]}
-              focused={cursorAt(scene)}
-              notice={null}
-            />
+          profile={<ProfileView profile={{ name: first ? "" : ME.name, open: asking, asking }} />}
+          list={
+            list && (
+              <CampaignListView
+                list={{ rooms: list, mine: OWN, error: null, stamp: STAMP, now: NOW, me: ME }}
+                heldAt={screen.heldAt}
+              />
+            )
           }
-          games={
-            <>
-              <JoinPanelView note={joinListNote(list)} actions={<JoinListActions />}>
-                <JoinListView list={list} heldAt={screen.heldAt} />
-              </JoinPanelView>
-              {screen.deleting && (
-                <div className="r-system-layer">
-                  <DeleteGameView room={screen.deleting} />
-                </div>
-              )}
-            </>
+          dialog={
+            deleting && (
+              <div className="r-system-layer">
+                <DeleteCampaignView room={deleting} me={ME} />
+              </div>
+            )
           }
-          onRun={(_: TitleItemId) => {}}
         />
       );
     },
   },
-  ContextMenu: {
-    about: "A room's menu or a card's: what it is, and what can be done with it now",
-    viewport: { width: 720, height: 640 },
-    problem: (scene) => (contextMenuData(scene) ? null : "No room's or card's menu is open"),
-    render: (scene) => {
-      const menu = contextMenuData(scene);
-      return menu && <ContextMenuView menu={menu} focused={cursorAt(scene)} />;
+  Lobby: {
+    about: "A campaign's lobby: the storybook, the pool of rogues and each player's area",
+    viewport: { width: 1280, height: 720 },
+    problem: (_, example) => screenProblem(example, Object.keys(LOBBIES)),
+    render: (_, example) => {
+      const at = LOBBIES[example.screen ?? ""];
+      if (!at) return null;
+      return (
+        <LobbyView
+          {...at}
+          profile={<ProfileView profile={{ name: ME.name, open: false, asking: false }} />}
+        />
+      );
     },
   },
   Debug: {
@@ -512,13 +462,15 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     ),
   },
   RoomNotice: {
-    about: "The notice when something is wrong with the room, or its game is out of date",
+    about: "The notice when something is wrong with the room, or its scenario is out of date",
     viewport: { width: 720, height: 360 },
     problem: (_, example) => screenProblem(example, NOTICES),
     render: (_, example) => (
       <RoomNoticeView
         notice={{
-          ...(example.screen === "outdated" ? { outdated: "8HTR" } : {}),
+          ...(example.screen?.startsWith("outdated")
+            ? { outdated: { playing: example.screen === "outdated" ? 0 : 2 } }
+            : {}),
           offline: example.screen === "offline" || example.screen === "everything",
           divergence:
             example.screen === "everything"

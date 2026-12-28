@@ -5,21 +5,20 @@ export default clip({
   start: { example: "Band/odds-after-roll", drop: 2 },
   async play(d) {
     d.caption(
-      "Spider picks a lock. All According to Plan is in her hand: it adds 2 after the dice.",
+      "Spider picks a lock. All According to Plan is in their hand: it adds 2 after the dice.",
     );
-    await d.click("room:B1");
-    await d.click("option:Pick a lock");
+    await d.drag("button:Pick lock", "room:B1", { after: 600 });
     await d.away();
     await d.hold(3000);
-    d.caption("She rolls 2 short, and the card lights up: it can answer this roll.");
+    d.caption("They roll 2 short, and the card isn't dimmed: it can answer this roll.");
     await d.click("button:Roll", { after: 1800 });
     await d.away();
     await d.hold(3400);
-    d.caption("Pointing at it shows that it would reach the mark.");
+    d.caption("Pointing at it shows that it would be enough.");
     await d.hover("hand:All According to Plan");
     await d.hold(3000);
-    d.caption("She plays it, and the lock opens.");
-    await d.click("hand:All According to Plan", { after: 2200 });
+    d.caption("They play it, and the lock opens.");
+    await d.drag("hand:All According to Plan", "css:.r-now", { after: 2200 });
     await d.away();
     await d.hold(3200);
   },

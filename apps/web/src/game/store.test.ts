@@ -271,14 +271,16 @@ describe("what rests, in the store", () => {
     }
   });
 
-  it("holds up nobody's turn: an ally's Sprained Ankle, just before mine", () => {
-    arrive(beforeLast("rest-next-turn", fakeLink(["lydia"])));
-    // Only the dice land first.
+  it("isn't an ally's result just before my turn, which passes by itself: Sprained Ankle", () => {
+    arrive(beforeLast("result-before-turn", fakeLink(["lydia"])));
     expect(showing()).toBe("roll");
+    useGame.getState().advance();
+    expect(showing()).toBe("result");
+    expect(useGame.getState().step).toMatchObject({ hold: false });
     useGame.getState().advance();
     expect(showing()).toBe("action");
     expect(useGame.getState().state.activeRogue).toBe("lydia");
-    expect(useGame.getState().rest).toMatchObject({ leader: "spider" });
+    expect(useGame.getState().rest).toBeNull();
   });
 
   it("is still there after a debug change, an undo of what came next, and a game rebuilt", () => {

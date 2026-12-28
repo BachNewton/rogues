@@ -4,14 +4,15 @@
  */
 import type { Option } from "@rogues/engine";
 import { useEffect, useState } from "react";
-import { generalOptions } from "../game/options.ts";
 import { PLAYBACK_GUARD_MS } from "../game/steps.ts";
 import { sincePlayback, useGame } from "../game/store.ts";
+import { aimAt } from "../ui/acting.ts";
 import { scaled } from "../ui/settings.ts";
 import { useUi } from "../ui/store.ts";
 import { answerOption } from "./cardActions.ts";
 import { NowView, nowData } from "./Now.tsx";
-import { dropState, type Scene } from "./scene.ts";
+import { useRollMoment } from "./rollMoment.ts";
+import type { Scene } from "./scene.ts";
 import { useWeighing } from "./useScene.ts";
 
 /** How long what was weighed stays once the pointer is off it: crossing the gap to the next card doesn't bring the box back for a moment in between. */
@@ -48,13 +49,15 @@ function useRested(line: string | null): string | null {
 }
 
 export function NowPanel({ scene }: { scene: Scene }) {
-  const dragging = scene.ui.dragging;
   const data = nowData({ ...scene, weighing: useLingering(scene) });
+  const at = useRollMoment((s) => s.at);
   return (
     <NowView
       data={data}
-      drop={dropState(dragging, "play")}
-      announced={useRested(data.spoken ?? null)}
+      at={at}
+      held={scene.held}
+      drop={aimAt(scene.ui.taken, (p) => p.at === "now")}
+      announced={useRested(data?.spoken ?? null)}
       onHover={(button) => {
         const ui = useUi.getState();
         const { entry } = button?.action.kind === "entry" ? button.action : { entry: null };
@@ -70,10 +73,7 @@ export function NowPanel({ scene }: { scene: Scene }) {
         // A press meant for the last step of a run of them answers nothing that took its place.
         if (sincePlayback() < PLAYBACK_GUARD_MS) return;
         if (action.kind === "back") game.backOut();
-        else if (action.kind === "endTurn" || action.kind === "hold") {
-          const option = generalOptions(game.state.pending).find((o) => o.kind === action.kind);
-          if (option) game.choose(option);
-        } else if (action.entry.kind === "view") useUi.getState().setViewRogue(action.entry.rogue);
+        else if (action.entry.kind === "view") useUi.getState().setViewRogue(action.entry.rogue);
         else answerOption(action.entry.option);
       }}
     />

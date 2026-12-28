@@ -18,6 +18,7 @@ const SRC = join(import.meta.dirname, "..");
  */
 const OWN_BUTTONS: Record<string, string> = {
   "r-card": "a card, in hand or in play, and the rogue's own ability beside them (Band.tsx)",
+  "r-act": "one of the basic actions, which is put on what it is done to (Actions.tsx)",
   "r-room": "a room on the map (Room.tsx)",
   "r-step": "a rogue's frame in the round strip, which opens their menu (Party.tsx)",
   "r-strip-menu": "the game menu's button on a touch screen, which has no key for it (Round.tsx)",
@@ -25,7 +26,10 @@ const OWN_BUTTONS: Record<string, string> = {
   "r-pile-look": "the Look tab on the deck (Pile.tsx)",
   "r-attack-marker":
     "the marker at the map's edge pointing to an attack out of view, which shows it (AttackMarker.tsx)",
-  "r-team-rogue": "a rogue's tile in the team picker, which adds or removes them (TeamPicker.tsx)",
+  "r-pick": "a rogue's card in the lobby, which is picked up (Lobby.tsx)",
+  "r-put": "the place in the lobby a rogue picked up is put down (Lobby.tsx)",
+  "r-book-turn": "the storybook's arrows, which turn its page (Storybook.tsx)",
+  "r-book-closed": "the storybook, closed, which opens it (Storybook.tsx)",
 };
 
 function files(ext: string): string[] {

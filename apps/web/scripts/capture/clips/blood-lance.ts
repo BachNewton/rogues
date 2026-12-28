@@ -15,7 +15,7 @@ export default clip({
     await d.click("enemy", { after: 900 });
     await d.away();
     d.caption(
-      "The roll waits. Nothing has happened: Varick is unhurt, and the box says what will come of it. Back would take it all back.",
+      "The roll waits, with the card beside it. Nothing has happened: Varick is unhurt. Back would take it all back.",
     );
     await d.hold(5200);
     d.caption("Roll: first Varick takes 2 damage, then the dice land. They fail.");

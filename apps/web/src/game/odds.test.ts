@@ -5,12 +5,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { BandView, bandData } from "../view/Band.tsx";
-import { ContextMenuView, contextMenuData } from "../view/Menus.tsx";
 import { nowData } from "../view/Now.tsx";
 import { Room, roomData } from "../view/Room.tsx";
 import { viewerOf } from "../view/scene.ts";
 import { viewedRogue } from "./describe.ts";
-import { oddsOf, optionSide, rollOf } from "./odds.ts";
+import { oddsOf, rollOf } from "./odds.ts";
 
 function scene(component: string, name: string) {
   const example = findExample(component, name);
@@ -50,14 +49,14 @@ describe("an option's odds, in words", () => {
   it("are how a roll already made would come out", () => {
     expect(card("odds-after-roll", "all-according-to-plan")).toMatchObject({ text: "Succeeds" });
     expect(card("odds-after-roll-less", "sleight-of-hand")).toMatchObject({
-      text: "1 short",
+      text: "Fails",
       damage: "2 → 1",
     });
   });
 });
 
 describe("outside the now box", () => {
-  it("no odds show: on a room, an enemy, a room's own action, a card or in a menu", () => {
+  it("no odds show: on a room, an enemy, a room's own action, a card or a basic action", () => {
     const rooms = ["choice-odds", "choice-odds-here", "choice-odds-enemies", "own-action-odds"];
     const html = [
       ...rooms.map((name) => {
@@ -67,15 +66,10 @@ describe("outside the now box", () => {
         // Its name for screen readers says the roll; nothing drawn does.
         return drawn.replace(/aria-label="[^"]*"/g, "");
       }),
-      ...["odds-boosts", "odds-turn", "odds-falo", "odds-after-roll"].map((name) => {
+      ...["odds-boosts", "odds-turn", "odds-falo", "odds-after-roll", "full-turn"].map((name) => {
         const s = scene("Band", name);
         const band = bandData(s, viewedRogue(s.state, viewerOf(s)));
         return renderToStaticMarkup(createElement(BandView, { band }));
-      }),
-      ...["room", "room-move-odds"].map((name) => {
-        const menu = contextMenuData(scene("ContextMenu", name));
-        if (!menu) throw new Error("No menu");
-        return renderToStaticMarkup(createElement(ContextMenuView, { menu, focused: null }));
       }),
     ];
     for (const drawn of html) {
@@ -95,63 +89,39 @@ describe("outside the now box", () => {
 describe("the now box's own buttons", () => {
   it("have the odds of what they answer, Pass included, and none for one that changes nothing", () => {
     const now = (name: string) =>
-      nowData(scene("Now", name)).buttons.map((b) => [b.label, b.odds?.text ?? null]);
+      nowData(scene("Now", name))?.buttons.map((b) => [b.label, b.odds?.text ?? null]);
     expect(now("choice-odds")).toEqual([
       ["Will", "42%"],
       ["Might", "58%"],
       ["Back", null],
     ]);
     expect(now("pass-odds")).toEqual([["Pass", "8%"]]);
-    expect(now("after-roll")[0]).toEqual(["Pass", null]);
-    expect(now("test")[0]).toEqual(["Roll", null]);
+    expect(now("after-roll")?.[0]).toEqual(["Pass", null]);
+    expect(now("test")?.[0]).toEqual(["Roll", null]);
   });
 });
 
-describe("a menu's row", () => {
-  const side = (component: string, name: string, match: (o: Option) => boolean) => {
-    const found = preview(component, name, match);
-    return optionSide(found.option, found.preview);
-  };
+describe("what an option rolls", () => {
+  const rolls = (component: string, name: string, match: (o: Option) => boolean) =>
+    rollOf(preview(component, name, match).preview);
 
-  it("says what the option costs, then the dice and the stat they add, by name", () => {
-    expect(side("ContextMenu", "room-enemy", (o) => o.kind === "pickLock")).toBe(
-      "1 action · 2d6 + Dexterity",
-    );
-    expect(side("ContextMenu", "room-enemy", (o) => o.kind === "attack")).toBe(
-      "1 action · 2d6 + Might",
-    );
-    expect(side("ContextMenu", "room-enemy", (o) => o.kind === "sneak")).toBe(
-      "1 action · 2d6 + Agility",
-    );
+  it("is the dice and the stat they add, by name", () => {
+    expect(rolls("Band", "full-turn", (o) => o.kind === "pickLock")).toBe("2d6 + Dexterity");
+    expect(rolls("Band", "full-turn", (o) => o.kind === "attack")).toBe("2d6 + Might");
+    expect(rolls("Band", "full-turn", (o) => o.kind === "sneak")).toBe("2d6 + Agility");
   });
 
   it("names both stats of a choice between them, and adds an item's bonus", () => {
-    expect(side("Room", "own-action-odds", (o) => o.kind === "locationAction")).toBe(
-      "1 action · 2d6 + Will or Might",
+    expect(rolls("Room", "own-action-odds", (o) => o.kind === "locationAction")).toBe(
+      "2d6 + Will or Might",
     );
-    const lockpicks = preview("Now", "propose-card", (o) => o.label.startsWith("Lockpicks"));
-    expect(rollOf(lockpicks.preview)).toBe("2d6 + Dexterity + 2");
-  });
-
-  it("has what a move costs before the roll its room asks for", () => {
-    expect(side("ContextMenu", "room-move-odds", (o) => o.kind === "move" && o.cell === "B2")).toBe(
-      "1 action, then 2d6 + Agility",
+    expect(rolls("Now", "propose-card", (o) => o.label.startsWith("Lockpicks"))).toBe(
+      "2d6 + Dexterity + 2",
     );
   });
 
-  it("says that a move is free, before the roll its room asks for too", () => {
-    const free = (o: Option) => o.kind === "move" && o.cell === "A1";
-    expect(side("ContextMenu", "room-free-move", free)).toBe("free");
-    const { option, preview: roll } = preview(
-      "ContextMenu",
-      "room-move-odds",
-      (o) => o.kind === "move" && o.cell === "B2",
-    );
-    expect(optionSide({ ...option, actionCost: 0 }, roll)).toBe("free, then 2d6 + Agility");
-  });
-
-  it("says no roll when an answer of what it asks first rolls nothing", () => {
-    const { option, preview: test } = preview("ContextMenu", "room", (o) => o.kind === "pickLock");
+  it("is nothing when an answer of what it asks first rolls nothing", () => {
+    const { option, preview: test } = preview("Band", "ready", (o) => o.kind === "pickLock");
     const answers = [
       { option, preview: test },
       { option, preview: null },

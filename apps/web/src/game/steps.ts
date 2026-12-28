@@ -5,8 +5,8 @@
  * The rule is the table's. What is normal and expected goes on by itself. What
  * is new, or has to be read (a card, what a room did, a death), waits, and one
  * player leads: the rogue it is about, whose player's press moves every
- * player's screen on (`leader`). And what a player can act on at once blocks
- * nothing: it rests beside what the game asks next (`Playback.rest`).
+ * player's screen on (`leader`). And what a rogue's own action came to blocks
+ * nothing while their turn goes on: it rests in the box (`Playback.rest`).
  *
  * The engine keeps the state after every event a command logged, and has no
  * say in what a player sees of them. `moments.ts` finds where each step ends;
@@ -68,9 +68,8 @@ export interface Playback {
   /** The steps worth showing, in order. */
   steps: PlayedStep[];
   /**
-   * What the last thing the command did came to, when a player is asked
-   * something straight after it: it rests on every screen beside that, and
-   * nobody has to put it away.
+   * What the last thing the command did came to, when its rogue's turn goes
+   * on: it rests on every screen beside that, and nobody has to put it away.
    */
   rest: PlayedStep | null;
 }
@@ -78,7 +77,7 @@ export interface Playback {
 /**
  * What to show of the game's last command, which found its log `from` events
  * long. A roll is a step of its own, before anything it leads to: the dice,
- * their place on the bar and the outcome are seen before what the roll did, and
+ * what they add up to and the outcome are seen before what the roll did, and
  * before anyone is asked to answer it. What a Spell does as it is rolled is a
  * step before that, so it is seen to come whatever the dice say.
  */
@@ -93,7 +92,7 @@ export function playback(game: Game, from: number): Playback {
     return [
       // The player chose it, and its roll comes next.
       ...(before ? [{ state: before.state, events, ahead, ...passing, ms: AHEAD_MS }] : []),
-      // The dice, the bar and the outcome are its motion: once they have played, it goes on.
+      // The dice, their total and the outcome are its motion: once they have played, it goes on.
       { state, events: [event], ...passing, ms: 0 },
     ];
   });
@@ -104,10 +103,13 @@ export function playback(game: Game, from: number): Playback {
     return paced(state, events, since, chose && !has(since, "encounterDrawn"));
   });
   const last = played.at(-1);
-  const rests = last !== undefined && pending !== null && mayRest(last);
+  const goesOn = last !== undefined && pending !== null && mayRest(last);
+  const rests = goesOn && restsOnTurn(game.state, last);
+  // Before anything else that is asked (a choice, the next rogue's turn), a roll's result has its own moment, and passes.
+  if (goesOn && !rests && stepKind(last.events) === "result") last.hold = false;
   // The dice are thrown at a player's press, so the roll comes before everything else the command did.
   return {
-    steps: [...rolls, ...(rests ? played.slice(0, -1) : played)],
+    steps: [...rolls, ...(rests || (goesOn && last.hold) ? played.slice(0, -1) : played)],
     rest: rests ? last : null,
   };
 }
@@ -124,6 +126,7 @@ function isNews({ kind, events }: Moment): boolean {
       // logged between `revealed` and `revealResolved`, which ends the moment.
       return events.at(-2)?.type !== "revealed";
     case "test":
+    case "leaving":
       return true;
     case "round":
       if (events.every((e) => e.type === "phase" && e.phase === "endOfPlayerPhase")) return false;
@@ -228,8 +231,8 @@ function leaderOf(state: GameState, events: readonly GameEvent[]): RogueId | nul
     if (moved?.type === "moved") return moved.rogue;
   }
   if (state.phase === "turns" && state.activeRogue) return state.activeRogue;
-  // Whoever is left, or with nobody left, who died last.
-  const died = events.findLast((e) => e.type === "died");
+  // Whoever is left, or with nobody left, who died first.
+  const died = events.find((e) => e.type === "died");
   return firstRogue(state) ?? (died?.type === "died" ? died.rogue : null);
 }
 
@@ -267,7 +270,7 @@ export function stepKind(events: readonly GameEvent[]): StepKind {
   // A death told by itself, after what caused it.
   if (events[0]?.type === "died") return "death";
   if (has(events, "handReplaced")) return "handReplaced";
-  // First of what can happen in a move: a reveal can bring enemies in, or move them.
+  // First of what can happen in a move: a reveal can bring enemies in.
   if (has(events, "revealed")) return "reveal";
   if (has(events, "testResolved")) return "result";
   if (has(events, "encounterResolved")) return "encounter";
@@ -311,6 +314,10 @@ export function stepTime(state: GameState, events: readonly GameEvent[]): number
   if (heldEnemies(state, events).length > 0) return HELD_BACK_MS;
   const least = has(events, "damage") || has(events, "damagePrevented") ? HURT_MS : 0;
   switch (stepKind(events)) {
+    // Nothing to read: only the light on the round's phases to follow.
+    case "noMove":
+    case "noAttack":
+      return 1000;
     case "refresh":
       return Math.max(least, 1600);
     case "alarm":

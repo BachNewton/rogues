@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Box, hangWithin, placeAboveBand, placeBeside, placeDetails } from "./placing.ts";
+import { type Box, hangWithin, placeDetails } from "./placing.ts";
 
 describe("hangWithin", () => {
   // Under each of four rogues' steps, in a menu's width, at the sizes the HUD has in each window.
@@ -21,41 +21,6 @@ describe("hangWithin", () => {
 
   it("keeps a menu wider than the area at its left edge", () => {
     expect(hangWithin(200, menu, { x: 0, y: 0, width: 300, height: 400 })).toBe(8);
-  });
-});
-
-describe("a room's or a card's menu", () => {
-  // A 1280 × 720 window's free area, and a menu's width.
-  const area = { x: 0, y: 80, width: 880, height: 465 };
-  const width = 424;
-
-  it("is at the room's right while it fits there, else at its left", () => {
-    expect(placeBeside({ left: 60, right: 380, top: 200 }, width, area)).toEqual({
-      left: 392,
-      top: 190,
-      maxHeight: 545 - 190 - 8,
-    });
-    expect(placeBeside({ left: 500, right: 820, top: 200 }, width, area).left).toBe(64);
-  });
-
-  it("keeps inside the free area, whatever the zoom does to the room", () => {
-    // A room wider than the area, one off its left, and one under the band.
-    const rooms = [
-      { left: -200, right: 1080, top: 100 },
-      { left: -900, right: -580, top: -400 },
-      { left: 300, right: 420, top: 900 },
-    ];
-    for (const room of rooms) {
-      const at = placeBeside(room, width, area);
-      expect(at.left).toBeGreaterThanOrEqual(8);
-      expect(at.left + width).toBeLessThanOrEqual(872);
-      expect(at.top).toBeGreaterThanOrEqual(88);
-      expect(at.top + at.maxHeight).toBeLessThanOrEqual(545);
-    }
-  });
-
-  it("is in the middle, above the band, for a card", () => {
-    expect(placeAboveBand(630, area)).toEqual({ left: 125, maxHeight: 449 });
   });
 });
 

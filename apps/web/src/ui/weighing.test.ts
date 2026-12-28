@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
 import { attentionOf } from "../net/attention.ts";
 import type { Scene } from "../view/scene.ts";
+import { type Taken, targetsOf } from "./acting.ts";
 import { type WeighingUi, weighedOption } from "./weighing.ts";
 
 function scene(name: string): Scene {
@@ -16,8 +17,7 @@ const RESTING: WeighingUi = {
   hover: null,
   over: null,
   pointing: null,
-  dragging: null,
-  menu: null,
+  taken: null,
   menuIndex: 0,
   cursor: { zone: "map", cell: "B1" },
   cursorVisible: false,
@@ -45,12 +45,11 @@ describe("the option being weighed", () => {
     expect(at(s, { ...cursor, pointing: "cursor" })).toBe(pointed);
   });
 
-  it("is a menu's row under the pointer or the cursor, and nothing while the menu is only open", () => {
+  it("is a room's own action under the pointer", () => {
     const s = scene("turn");
-    const menu = { menu: { kind: "cell" as const, cell: "B1" } };
-    expect(at(s, menu)).toBeNull();
-    expect(at(s, { ...menu, over: "pickLock:B1" })?.kind).toBe("pickLock");
-    expect(at(s, { ...menu, cursorVisible: true, pointing: "cursor" })).not.toBeNull();
+    const own = s.state.pending?.options.find((o) => o.kind === "locationAction");
+    expect(own).toBeDefined();
+    expect(at(s, { over: own?.id ?? null })).toBe(own);
   });
 
   it("is the answer on the room or the enemy pointed at, and nothing on a room during a turn", () => {
@@ -80,25 +79,47 @@ describe("the option being weighed", () => {
     expect(at(s, { over: "pickLock:B1", pointing: null })).toBeNull();
   });
 
-  it("is a dragged card's, except over the discard pile, where letting go scraps it", () => {
-    const s = scene("propose-boost");
-    const uid = card(s.state, "skillful");
-    expect(at(s, { dragging: { uid, zones: ["play"], over: null } })?.card).toBe(uid);
-    expect(at(s, { dragging: { uid, zones: ["discard"], over: "discard" } })).toBeNull();
+  it("is what the thing held up would do where it is aimed, or in the only place it can go", () => {
+    const example = findExample("Room", "choice-odds");
+    if (!example) throw new Error("No example");
+    // Before the card that asks which: two locked rooms in reach.
+    const s = runExample({ ...example, steps: example.steps.slice(0, -1) }).scene;
+    const lock = { kind: "action", action: "pickLock" } as const;
+    const targets = targetsOf(s, lock);
+    const taken: Taken = { source: lock, targets, how: "click", over: null };
+    expect(targets.map((t) => t.place)).toEqual([
+      { at: "cell", cell: "C1" },
+      { at: "cell", cell: "C2" },
+    ]);
+    expect(at(s, { taken })).toBeNull();
+    expect(at(s, { taken: { ...taken, over: targets[1]?.key ?? null } })?.cell).toBe("C2");
+    expect(at(s, { taken: { ...taken, targets: targets.slice(0, 1) } })?.cell).toBe("C1");
+  });
+
+  it("is a held card's, except over the discard pile, where letting go scraps it", () => {
+    const s = scene("turn");
+    const uid = card(s.state, "lockpicks");
+    const source = { kind: "card", card: uid } as const;
+    const targets = targetsOf(s, source);
+    const taken: Taken = { source, targets, how: "drag", over: null };
+    expect(targets.map((t) => t.place.at)).toEqual(["table", "discard"]);
+    expect(at(s, { taken })?.kind).toBe("play");
+    expect(at(s, { taken: { ...taken, over: targets[1]?.key ?? null } })).toBeNull();
   });
 });
 
 describe("what the other players hear", () => {
   it("is what the player is on, with the option they are weighing there", () => {
     const s = scene("turn");
-    const menu = { kind: "cell" as const, cell: "B1" };
     const on = (ui: Partial<WeighingUi>) =>
       attentionOf({ ...RESTING, pointing: "pointer", ...ui }, s)?.on;
-    const target = { kind: "location", cell: "B1" };
-    expect(on({ menu })).toEqual({ target, how: "menu" });
-    expect(on({ menu, over: "pickLock:B1" })).toEqual({
-      target,
-      how: "menu",
+    const lock = { kind: "action", action: "pickLock" } as const;
+    const [target] = targetsOf(s, lock);
+    if (!target) throw new Error("No lock to pick");
+    const taken: Taken = { source: lock, targets: [target], how: "drag", over: target.key };
+    expect(on({ taken })).toEqual({
+      target: { kind: "location", cell: "B1" },
+      how: "drag",
       option: "pickLock:B1",
     });
   });

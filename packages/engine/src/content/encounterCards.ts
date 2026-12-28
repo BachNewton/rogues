@@ -31,6 +31,7 @@ const ENEMIES: EnemyDef[] = [
     awareness: 8,
     damage: 1,
     health: () => 2,
+    hunter: (state) => state.hunters.includes("imperial-guard"),
     text: "",
   },
   {
@@ -43,9 +44,7 @@ const ENEMIES: EnemyDef[] = [
     awareness: 6,
     damage: 0,
     health: () => 1,
-    *onAttack(state) {
-      yield* raiseAlarm(state, 1);
-    },
+    attackRaisesAlarm: 1,
     text: "When Imperial Official attacks, raise the Alarm level.",
   },
   {

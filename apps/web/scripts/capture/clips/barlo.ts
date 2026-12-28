@@ -8,12 +8,11 @@ export default clip({
       "Zara's turn, in Barlo's Cell. Convincing Barlo can be rolled with Will or with Might.",
     );
     await d.hold(3000);
-    d.caption("Pointing at the option shows both rolls in the box, one under the other.");
-    await d.click("room:A1");
-    await d.hover("option:Convince");
+    d.caption("Pointing at the room's action shows both rolls in the box, one under the other.");
+    await d.hover("css:.r-room-action[data-ready='true']");
     await d.hold(4000);
     d.caption("She clicks it. The box asks which, and each button has its own chance.");
-    await d.click("option:Convince");
+    await d.click("css:.r-room-action[data-ready='true']");
     await d.away();
     await d.hold(3200);
     d.caption("Pointing at Might shows its roll. She picks it, and that is the one that waits.");

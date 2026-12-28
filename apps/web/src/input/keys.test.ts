@@ -7,12 +7,16 @@ const CODES: Record<string, string> = {
   Backspace: "Backspace",
   Space: "Space",
   Esc: "Escape",
+  "1": "Digit1",
+  "2": "Digit2",
+  "3": "Digit3",
 };
 
 describe("the key a control names", () => {
   it.each(Object.entries(HINTS))("%s: is the one that does it", (intent, { key }) => {
     const code = CODES[key] ?? `Key${key}`;
-    expect(intentFor({ code, key, repeat: false })?.type).toBe(intent);
+    const does = intentFor({ code, key, repeat: false });
+    expect(does?.type === "act" ? does.action : does?.type).toBe(intent);
   });
 
   it("is said by a keyboard and mouse alike, and not on touch", () => {

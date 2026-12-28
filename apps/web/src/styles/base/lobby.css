@@ -1,0 +1,223 @@
+/*
+ * A campaign's lobby: a table of 1280 × 720, scaled as one to fit the window
+ * (`LobbyScreen.tsx` sets --r-fit). The pool of rogues is along the top, a row of
+ * the players' areas under it, the closed book in the left corner and Start in
+ * the right. And the player's name, which the title screen's corner has too.
+ */
+.r-lobby {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--r-bg);
+  /* The mini's size in a window as tall as the table, which is scaled from there. */
+  --card-w: 98px;
+}
+.r-lobby-table {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1280px;
+  height: 720px;
+  translate: -50% -50%;
+  scale: var(--r-fit, 1);
+}
+.r-lobby-top {
+  position: absolute;
+  z-index: 5;
+  left: 20px;
+  right: 20px;
+  top: 16px;
+  display: flex;
+  justify-content: space-between;
+}
+.r-lobby-invite {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+.r-lobby-invite > .r-online-code {
+  font-size: 20px;
+  letter-spacing: 0.14em;
+}
+.r-lobby-book {
+  position: absolute;
+  left: 120px;
+  top: 80px;
+  width: 1040px;
+  height: 612px;
+}
+
+/* ── The pool and the areas ───────────────────────────────────────────── */
+
+.r-pool {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 92px;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+/* The place a taken rogue leaves. */
+.r-pool-gap {
+  position: relative;
+  width: var(--r-card-full-w);
+  height: var(--r-card-full-h);
+  border-radius: var(--r-card-radius-lg);
+  background: var(--r-slot);
+}
+.r-areas {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 60px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 26px;
+}
+.r-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.r-area-name {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.r-area-mat {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 98px;
+  min-height: 138px;
+  padding: 10px;
+  border-radius: 16px;
+}
+.r-area[data-you="true"][data-empty="true"] > .r-area-mat {
+  min-width: 300px;
+}
+.r-area-hint {
+  color: var(--r-muted);
+  font-size: 15px;
+}
+/* Where the rogue picked up goes: the whole place is what's clicked. */
+.r-put {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+}
+.r-lobby-watching {
+  position: absolute;
+  left: 220px;
+  right: 220px;
+  bottom: 24px;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--r-muted);
+}
+.r-lobby-start {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.r-lobby-start > .r-button {
+  min-width: 168px;
+  min-height: 52px;
+  justify-content: center;
+  font-size: 17px;
+}
+.r-lobby-note {
+  font-size: 14px;
+}
+
+/* ── A rogue's card ───────────────────────────────────────────────────── */
+
+.r-pick {
+  flex: none;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-card-radius);
+  background: none;
+  text-align: left;
+  cursor: grab;
+  touch-action: none;
+}
+.r-pool > .r-pick {
+  border-radius: var(--r-card-radius-lg);
+}
+.r-pick[aria-disabled="true"] {
+  cursor: default;
+}
+/* No more can be taken: those left are only to look at. */
+.r-pool[data-full="true"] > .r-pick {
+  opacity: 0.45;
+}
+/* Picked up with a click: it waits, raised, to be put down. */
+.r-pick[data-lifted="true"] {
+  translate: 0 -10px;
+}
+.r-pick[data-dragged="true"] {
+  opacity: 0.25;
+}
+/* The one being dragged, under the pointer. */
+.r-pick-ghost {
+  position: fixed;
+  z-index: 60;
+  translate: -50% -50%;
+  scale: var(--r-fit, 1);
+  rotate: 4deg;
+  pointer-events: none;
+}
+
+/* ── The player's name ────────────────────────────────────────────────── */
+
+.r-profile {
+  position: relative;
+}
+.r-profile-name.r-button {
+  padding: 0 16px;
+  gap: 9px;
+  white-space: nowrap;
+}
+.r-profile-name .r-glyph {
+  width: 18px;
+  height: 18px;
+}
+.r-profile-panel {
+  position: absolute;
+  z-index: 10;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 280px;
+  font-size: 13px;
+}
+.r-profile-body {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.r-profile-panel .r-actions-note {
+  padding-left: 6px;
+}

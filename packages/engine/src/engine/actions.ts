@@ -2,14 +2,8 @@
 import { getLocationDef } from "../content/registry.ts";
 import type { LocationAction } from "../defs.ts";
 import type { GameState, Option, RogueState } from "../types.ts";
-import {
-  canMove,
-  discardFromHand,
-  drawCards,
-  gainGear,
-  lockTargets,
-  moveRogue,
-} from "./effects.ts";
+import { canMove, discardFromHand, drawCards, gainGear, lockTargets } from "./effects.ts";
+import { moveRogue } from "./moving.ts";
 import {
   canAfford,
   canPlay,

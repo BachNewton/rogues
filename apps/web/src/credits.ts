@@ -39,6 +39,13 @@ export const ART: ArtCredit[] = [
     url: "https://github.com/JetBrains/JetBrainsMono",
   },
   {
+    name: "Barlow Condensed",
+    what: "The titles on cards",
+    author: "The Barlow Project Authors",
+    licence: "SIL Open Font License 1.1",
+    url: "https://github.com/jpt/barlow",
+  },
+  {
     name: "Lucide",
     what: "The report button's bug icon",
     author: "Lucide Icons and Contributors",
@@ -72,6 +79,13 @@ export const ART: ArtCredit[] = [
     author: "Gustave Doré (scans: Wellcome Collection)",
     licence: "CC BY 4.0",
     url: "https://wellcomecollection.org",
+  },
+  {
+    name: "Early Poems of William Morris",
+    what: "Jailbreak's picture in the storybook",
+    author: "Florence Harrison, 1914 (scan: Wikimedia Commons)",
+    licence: "Public domain",
+    url: "https://commons.wikimedia.org/wiki/File:Early_poems_of_William_Morris_-_Florence_Harrison_color_plate_to_page_182.jpg",
   },
   {
     name: "Casino Audio and RPG Audio",

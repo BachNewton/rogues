@@ -80,7 +80,7 @@ settled one way or the other. In Jailbreak:
 - Objectives count even when no rogue escapes: if every rogue dies, Value of Life
   and Value of Justice still give their XP, and so does what the Barracks gave.
 - Barlo is lost with the rogue he is with: when that rogue dies, nobody else can
-  take him along. ([Issue #18](https://github.com/BachNewton/rogues/issues/18))
+  take him along.
 
 ## Round structure
 
@@ -119,7 +119,7 @@ in seat order. That rogue either takes it or **holds** it:
 - **The last rogue left to act can't hold**, having nobody to pass to.
 - **A dead or escaped rogue is skipped.**
 - **A held turn hasn't happened**: what comes at the end of a turn (Sprained
-  Ankle's test) waits for the turn the rogue takes.
+  Ankle's test, the Cell Block Gate's discard) waits for the turn the rogue takes.
 
 With seats A, B and C, and the players wanting the order C, B, A: A holds, B
 holds, C takes their turn; A holds again, B takes their turn; then A takes
@@ -133,7 +133,7 @@ take an action you don't have enough actions left to pay for.
 
 | Action | Effect |
 |---|---|
-| **Move** | Move to an adjacent location. You can't move into or out of a location that has locks on it, or out of one something keeps you in (see [Leaving a location](#leaving-a-location)). |
+| **Move** | Move to an adjacent location. You can't move into or out of a location that has locks on it, or out of one something keeps you in. Enemies where you are attack you first, unless you are hidden (see [Leaving a location](#leaving-a-location)). |
 | **Pick lock** | Dexterity test against the Defense of your location or an adjacent one. Success removes a lock. |
 | **Attack** | Might test against the Defense of an enemy at your location. Success deals 1 damage. |
 | **Sneak** | Agility test against the highest Awareness among enemies at your location and connected locations. Only available when such an enemy exists. Success makes you **Hidden**. |
@@ -241,9 +241,10 @@ first is still being built up to, and the rogue may back out of it.
 
 - **What it covers:** on their own turn, whatever follows the rogue's own choice:
   which room ("Pick a lock where?"), which enemy, which stat (Barlo's Cell), whom
-  (First Aid), which cards of a pile (Cool Head), and the test waiting for its
-  roll. It covers the basic actions (Attack, Pick a lock, Sneak), an item's
-  ability, an Action card and a location's action alike, with a roll or without.
+  (First Aid), which cards of a pile (Cool Head), gear or an item (Holding
+  Cells), and the test waiting for its roll. It covers the basic actions (Attack,
+  Pick a lock, Sneak), an item's ability, an Action card and a location's action
+  alike, with a roll or without.
 - **Backing out goes all the way back**, from any of its questions: to the moment
   before the rogue chose the action, with everything it cost given back.
 - **What it costs is held, not spent**, until the rogue can no longer back out:
@@ -251,10 +252,10 @@ first is still being built up to, and the rogue may back out of it.
   boosts added. A card that is held isn't in the discard pile yet.
 - **What it doesn't cover:** a test or a choice the rogue didn't bring on
   themselves (an encounter card, Trapped Hallway on entering, Sprained Ankle at
-  the end of the turn), one that follows something revealed (what to take in
-  Holding Cells, once its deal succeeded), and anything outside their turn. Once
-  another rogue has answered something since, it is final too: nobody takes back
-  what someone else has done.
+  the end of the turn), one that follows something revealed (a chance to Dodge,
+  once an attack has failed), and anything outside their turn. Once another rogue
+  has answered something since, it is final too: nobody takes back what someone
+  else has done.
 
 ## Sneaking and being Hidden
 
@@ -264,9 +265,11 @@ the same Awareness; one that says you become Hidden (They Went That Way) asks fo
 no such roll, and hides you exactly as a successful Sneak does.
 
 - A hidden rogue is ignored by enemies.
-- You stop being hidden at the start of the next round, or after you move or
-  attack. An attack that does not reveal you when it succeeds (Hand Crossbow)
-  still does when it fails.
+- You stop being hidden at the start of the next round, or after you attack. An
+  attack that does not reveal you when it succeeds (Hand Crossbow) still does
+  when it fails.
+- Moving keeps you hidden, into a location with enemies in it too, for as many
+  moves as you make.
 - Where you can't be hidden (Empty Hall), nothing hides you: you can't Sneak, by
   the action or by a card, and coming in hidden ends it. They Went That Way can't
   pick a Unique enemy from there, since the success it tests for can't happen.
@@ -277,6 +280,21 @@ no such roll, and hides you exactly as a successful Sneak does.
   action, weapons and attack cards.
 
 ## Leaving a location
+
+**Opportunity attacks:** when a rogue who isn't hidden moves out of a location,
+each enemy there attacks them, once.
+
+- **The attacks come first, then the move.** Each is resolved in the location the
+  rogue is leaving. A rogue they kill never moved: they haven't escaped, and an
+  unrevealed location they were moving to stays face down.
+- They are the enemy's ordinary attacks, for its ordinary damage: Dodge can
+  prevent one, and an Imperial Official's raises the Alarm. A Shadow Servitor makes
+  them even while it isn't moving yet.
+- **Every move out of a location draws them**, whatever gives it and wherever it
+  goes: the Move action, the move Lydia's ability gives, and the move to Escape.
+  Only one that says otherwise (Quick) doesn't.
+- An enemy that has attacked this way still attacks in the threat phase, and
+  attacks again each time a rogue moves out of its location.
 
 Locks keep rogues in and out, not enemies. Three things keep a piece where it
 is even with every lock gone:
@@ -292,8 +310,8 @@ is even with every lock gone:
   enemy another Lure keeps in its location. Moving an enemy is optional: Lure
   can be played with none next door.
 - **Grav, while hidden:** no enemy that isn't Unique can leave the location Grav
-  is in, or enter it. Rogues come and go as they like. It ends when Grav stops
-  being hidden.
+  is in, or enter it. Rogues come and go as they like. It goes with Grav from
+  location to location, and ends when Grav stops being hidden.
 
 An enemy that Grav keeps out stays where it is, unless it is a Hunter with
 another way that is as short. An enemy that an encounter card brings appears
@@ -301,8 +319,7 @@ beside the rogue who drew it, Grav's location included: it was never outside.
 Enemies already with Grav still attack any other rogue there who isn't hidden.
 
 A piece that can't leave isn't moved by anything: not by its own Move, not by a
-card (Quick), not by the threat phase, and not by a location that calls enemies
-to it. It can still be defeated or discarded.
+card (Quick), and not by the threat phase. It can still be defeated or discarded.
 
 ## Enemies
 
@@ -323,8 +340,11 @@ Enemy cards show **Defense** (attack target), **Awareness** (Sneak target),
   see it. It only settles ties: where the enemy goes always follows from the board
   as it stands. An enemy that favours Lydia goes to Spider while Spider is nearer,
   or while Lydia is hidden, and back to Lydia once they are equally near again.
-- **Imperial Official** raises the Alarm once for each rogue it attacks.
-- No engagement and no attacks of opportunity.
+- Enemies also attack a rogue who moves out of their location (see
+  [Leaving a location](#leaving-a-location)).
+- **Imperial Official** raises the Alarm once each time it attacks a rogue.
+- An enemy doesn't keep a rogue from moving or acting, unless its card says so
+  (Varick).
 - An enemy is defeated when it has taken damage equal to its health.
 - A scenario can **set enemies aside**: they start out of play, outside the
   encounter deck, until one of the scenario's locations or Alarm thresholds brings
@@ -363,17 +383,23 @@ Keywords:
 
 In Jailbreak:
 
-- **Holding Cells**' once-per-game limit counts attempts, not successes.
-- **Barlo's Cell** can be attempted until it succeeds. During Jailbreak, Barlo
-  just follows the rogue; his card's ability is only a reward for later.
-- **Front Office:** the Alarm 9-or-lower condition also applies to moving Varick
-  there if he's already in play.
-- **Barracks:** "no guards here" means no Imperial Guards. Its search takes two of
-  the encounter deck's three guards and shuffles the deck after, and never takes a
-  Patrol Route's set-aside guard.
-  ([Issue #17](https://github.com/BachNewton/rogues/issues/17))
-- **Patrol Route:** Jailbreak sets aside an Imperial Guard for each one, so a
-  reveal always brings one, and never searches or shuffles the encounter deck.
+- **Cell Block Gate:** the discard is the last thing a turn that ends there does,
+  after what injuries and cards played that turn do then. It isn't a draw: with an
+  empty deck nothing is discarded, and nobody takes damage.
+- **Holding Cells:** each rogue can do this once per game, and takes the gear or
+  the item, not both. The deck is shuffled after an item is taken from it.
+- **Barlo's Cell** can be attempted until it succeeds. From then on Barlo's card is
+  in play for the rogue who convinced him, ready and at no cost, and for the rest of
+  the scenario they can use its ability as it is printed, its 1 gear included.
+- **Front Office:** its 2P locks are on its face-down side, and its Defense is 8 on
+  both. Once it is revealed every Imperial Guard has Hunter, those that come into
+  play later included, wherever they come from. Varick has appeared once he has been
+  put into play, so one who is elsewhere stays there and one who was defeated
+  doesn't come back.
+- **Barracks:** "no guards here" means no Imperial Guards.
+- **Guards that locations bring in:** Jailbreak sets aside two Imperial Guards for
+  the Barracks and one for each Patrol Route, so a reveal always brings them,
+  whatever other guards are in play, and never touches the encounter deck.
 
 ## Damage, fatigue and the end of the game
 
@@ -393,7 +419,11 @@ Jailbreak's **Alarm 10** puts Varick into play in the Front Office, even while i
 still face down, and doesn't reveal it: only a rogue entering reveals a location.
 It does nothing if he is already in play, wherever he is, or has been defeated.
 
+Jailbreak's **Alarm 20** kills every rogue still in the scenario, wherever they
+are and whatever their health. It is a death, not damage, so nothing that
+prevents damage stops it. Rogues who have escaped are safe. With nobody left, the
+game ends at once, and the objectives settle as for any death.
+
 ## Out of scope for the first playable
 
-- Jailbreak's Alarm 20 event (Codex B): its content isn't written yet.
 - Campaign progression: spending XP and gold on upgrades between scenarios.

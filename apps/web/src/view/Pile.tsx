@@ -29,20 +29,22 @@ import {
   SCRAP_GEAR,
   type Uid,
 } from "@rogues/engine";
-import type { Attention } from "@rogues/server/protocol";
 import cardBackUrl from "../assets/branding/card-back.svg";
 import { counted } from "../game/describe.ts";
 import { shownDiscard } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { costOf } from "../game/odds.ts";
-import { drawOption, scrapOption } from "../game/options.ts";
+import { drawOption } from "../game/options.ts";
+import { type Aim, aimAt } from "../ui/acting.ts";
 import { canMark, choiceFor, markOption, pileChoice } from "../ui/menuModel.ts";
 import type { PileName } from "../ui/store.ts";
+import type { BandEvents } from "./Band.tsx";
 import { CardFace } from "./Card.tsx";
 import { Glyph } from "./Glyph.tsx";
 import { Panel } from "./kit.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
-import { type DropState, dropState, type Scene } from "./scene.ts";
+import type { Scene } from "./scene.ts";
+import { takeKey } from "./takeKey.ts";
 
 export interface PilesData {
   owner: RogueBadge | null;
@@ -54,15 +56,19 @@ export interface PilesData {
     cursor: boolean;
     /** A choice is answered in its list, which is closed. */
     asked: boolean;
-    /** Whether the card being dragged can be scrapped here, or is over it now. */
-    drop: DropState;
-    /** What dropping the card being dragged here does: "Scrap · +2 gear · 1 action". Null unless it can be dropped here. */
+    /** Whether the card picked up can be scrapped here, or is over it now. */
+    aim: Aim;
+    /** What putting the card picked up here does: "Scrap · +2 gear · 1 action". Null unless it can go here. */
     scrap: string | null;
   };
   deck: {
     count: number;
     /** What pressing it does now, as it says on hover and focus: "Draw · 1 action". Null while it can't be drawn from. */
     draw: string | null;
+    /** Its top card is held up, by a click or the keyboard. */
+    selected: boolean;
+    /** Its top card is being dragged. */
+    lifted: boolean;
     cursor: boolean;
     /** The Look tab: null for a deck this player may not look through (another player's rogue). */
     look: { open: boolean; cursor: boolean; asked: boolean } | null;
@@ -76,11 +82,10 @@ export function pilesData(scene: Scene, rogue: RogueState | null): PilesData {
   // Offered to this player, for the rogue on screen: the deck is theirs to draw from.
   const offered = drawOption(state.pending, rogue?.id);
   const draw = offered && seats.includes(offered.player) ? offered : null;
-  const drop = dropState(ui.dragging, "discard");
+  const scrap = ui.taken?.targets.find((t) => t.place.at === "discard") ?? null;
+  const taken = ui.taken?.source.kind === "deck" ? ui.taken.how : null;
   const choice = pileChoice(state);
   const asked = (pile: PileName) => choice?.pile === pile && ui.pileOpen !== pile;
-  const lifted = ui.dragging?.uid ?? null;
-  const scrap = drop !== "none" && lifted !== null ? scrapOption(state.pending, lifted) : null;
   return {
     owner: rogue ? rogueBadge(rogue) : null,
     discard: {
@@ -88,12 +93,14 @@ export function pilesData(scene: Scene, rogue: RogueState | null): PilesData {
       open: ui.pileOpen === "discard",
       cursor: at?.zone === "pile" && at.pile === "discard",
       asked: asked("discard"),
-      drop,
-      scrap: scrap ? `Scrap · +${SCRAP_GEAR} gear · ${costOf(scrap)}` : null,
+      aim: aimAt(ui.taken, (p) => p.at === "discard"),
+      scrap: scrap ? `Scrap · +${SCRAP_GEAR} gear · ${costOf(scrap.option)}` : null,
     },
     deck: {
       count: rogue ? deckCount(state, rogue.id) : 0,
       draw: draw ? `Draw · ${costOf(draw)}` : null,
+      selected: taken === "click",
+      lifted: taken === "drag",
       cursor: at?.zone === "pile" && at.pile === "deck",
       // A rogue's deck is theirs to look through, and no one else's.
       look:
@@ -107,24 +114,17 @@ export function pilesData(scene: Scene, rogue: RogueState | null): PilesData {
 /** Both piles, each at its end of the band. */
 export function PilesView({
   piles,
-  deckEvents,
-  onDraw,
+  events,
   onPile,
-  onHover,
 }: {
   piles: PilesData;
-  /** Picking up the deck's top card, to drag it into the hand; none in isolation. */
-  deckEvents?:
-    | Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "type" | "className">
-    | undefined;
-  onDraw?: (() => void) | undefined;
+  events?: BandEvents | undefined;
   onPile?: ((pile: PileName) => void) | undefined;
-  /** The pointer came onto a pile, or left it. */
-  onHover?: ((target: Attention["target"], on: boolean) => void) | undefined;
 }) {
   const { discard, deck } = piles;
   const whose = piles.owner ? `${piles.owner.name}'s ` : "";
   const owner = piles.owner?.id;
+  const over = (pile: PileName) => events?.({ kind: "pile", pile });
   return (
     <>
       <button
@@ -136,13 +136,12 @@ export function PilesView({
         data-cursor={discard.cursor}
         data-asked={discard.asked}
         data-empty={discard.count === 0}
-        data-drop={discard.drop !== "none"}
-        data-over={discard.drop === "over"}
+        data-aim={discard.aim}
         aria-expanded={discard.open}
         aria-label={`${whose}discard pile: ${counted(discard.count, "card")}. Show them`}
         onClick={() => onPile?.("discard")}
-        onPointerEnter={() => onHover?.({ kind: "pile", pile: "discard" }, true)}
-        onPointerLeave={() => onHover?.({ kind: "pile", pile: "discard" }, false)}
+        onPointerEnter={over("discard")?.onPointerEnter}
+        onPointerLeave={over("discard")?.onPointerLeave}
       >
         <span className="r-pile-count" data-pile-count="">
           {discard.count}
@@ -179,10 +178,12 @@ export function PilesView({
           data-ready={deck.draw !== null}
           aria-disabled={deck.draw === null}
           aria-label={`${whose}deck: ${counted(deck.count, "card")}${deck.draw ? `. ${deck.draw}` : ""}`}
-          onClick={() => deck.draw && onDraw?.()}
-          {...deckEvents}
-          onPointerEnter={() => onHover?.({ kind: "pile", pile: "deck" }, true)}
-          onPointerLeave={() => onHover?.({ kind: "pile", pile: "deck" }, false)}
+          data-take={takeKey.key({ kind: "deck" })}
+          data-selected={deck.selected}
+          data-lifted={deck.lifted}
+          onPointerEnter={over("deck")?.onPointerEnter}
+          onPointerLeave={over("deck")?.onPointerLeave}
+          onKeyDown={over("deck")?.onKeyDown}
         >
           <img className="r-pile-back" src={cardBackUrl} alt="" draggable={false} />
           <span className="r-pile-count" data-pile-count="">
@@ -306,7 +307,7 @@ export function PileViewerView({
               {card.pick ? (
                 <PickCard defId={card.defId} uid={card.uid} pick={card.pick} onPick={onPick} />
               ) : (
-                <CardFace defId={card.defId} size="large" />
+                <CardFace defId={card.defId} size="full" />
               )}
             </li>
           ))}
@@ -347,7 +348,7 @@ function PickCard({
         if (e.key === "Enter") e.stopPropagation();
       }}
     >
-      <CardFace defId={defId} size="large" />
+      <CardFace defId={defId} size="full" />
       {pick.marked && (
         <span className="r-card-mark" aria-hidden="true">
           <Glyph name="success" />

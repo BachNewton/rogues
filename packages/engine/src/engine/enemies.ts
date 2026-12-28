@@ -8,7 +8,7 @@ import type {
   ThreatStep,
   Uid,
 } from "../types.ts";
-import { dealDamage, toDiscard } from "./effects.ts";
+import { dealDamage, raiseAlarm, toDiscard } from "./effects.ts";
 import { type Keeper, keptBy, keptOut } from "./leaving.ts";
 import { settlingObjectives } from "./objectives.ts";
 import { confirm, type Gen } from "./prompt.ts";
@@ -84,10 +84,21 @@ export function* damageEnemy(
   return true;
 }
 
-export function* enemyAttack(state: GameState, enemy: EnemyState, rogue: RogueState): Gen {
+/** An enemy attacks a rogue; `leaving`, because they are moving out of its room. */
+export function* enemyAttack(
+  state: GameState,
+  enemy: EnemyState,
+  rogue: RogueState,
+  { leaving = false } = {},
+): Gen {
   const def = enemyDef(enemy);
-  log(state, { type: "enemyAttacked", enemy: enemy.uid, rogue: rogue.id });
-  if (def.onAttack) yield* def.onAttack(state, enemy);
+  log(state, {
+    type: "enemyAttacked",
+    enemy: enemy.uid,
+    rogue: rogue.id,
+    ...(leaving ? { leaving } : {}),
+  });
+  if (def.attackRaisesAlarm) yield* raiseAlarm(state, def.attackRaisesAlarm);
   yield* dealDamage(state, rogue, def.damage, "enemy");
 }
 

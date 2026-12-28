@@ -30,19 +30,20 @@ export function gameOverData(state: GameState): GameOverData | null {
 }
 
 /**
- * The game is over: what came of it, and the one way on. The game stays in its
- * room; Title screen takes this player back to the title screen.
+ * The scenario is over: what came of it, and the one way on. The first player
+ * to press it takes everyone back to the campaign's lobby together, where the
+ * storybook is open at what they did.
  */
-export function GameOverView({ over, onLeave }: { over: GameOverData; onLeave?: () => void }) {
+export function GameOverView({ over, onLobby }: { over: GameOverData; onLobby?: () => void }) {
   return (
     <Panel
       className="r-over-panel"
       role="dialog"
-      label="Game over"
+      label="The scenario is over"
       title={over.escaped ? "Escaped" : "Caught in the cells"}
       actions={
-        <Button kind="primary" onPress={onLeave}>
-          Title screen
+        <Button kind="primary" onPress={onLobby}>
+          Back to the lobby
         </Button>
       }
     >

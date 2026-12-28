@@ -138,7 +138,7 @@ describe("a roll an option starts", () => {
     expect(told(optionPreviews(boots)(sneak as Option))).toBe("8 vs +1");
   });
 
-  it("is a room's own action: Barlo's Cell by Will or Might, Holding Cells", () => {
+  it("is a room's own action: Barlo's Cell by Will or Might, and none in Holding Cells, which rolls nothing", () => {
     const barlo = game(
       { rogues: ["zara", "spider"] },
       { op: "placeRogue", rogue: "zara", cell: "A1" },
@@ -149,7 +149,7 @@ describe("a roll an option starts", () => {
     expect(told(preview(barlo, "choice:will"))).toBe("9 vs +1");
     expect(told(preview(barlo, "choice:might"))).toBe("9 vs +2");
     const cells = game({}, { op: "placeRogue", rogue: "spider", cell: "C1" });
-    expect(told(preview(cells, "location:deal"))).toBe("7 vs +3");
+    expect(preview(cells, "location:take")).toBeNull();
   });
 
   it("is one that comes with something else: a trap next door, an injury at the turn's end", () => {
@@ -250,7 +250,7 @@ describe("a roll already made", () => {
         { encounters: ["hail-of-arrows", "heightened-security"] },
         gear(),
         give("sleight-of-hand"),
-        { op: "placeRogue", rogue: "spider", cell: "B4" },
+        { op: "placeRogue", rogue: "spider", cell: "A1" },
         ...(dodge ? [give("dodge")] : []),
       );
       endTurn(g);

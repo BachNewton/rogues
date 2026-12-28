@@ -118,8 +118,8 @@ describe("every duration goes through the speed", () => {
   });
 
   it("in scripts: every animation's duration and delay, and every timer but the ones for input, is scaled", () => {
-    // Timers that aren't for show: how long a press is held, and tidying up after a download.
-    const notForShow = ["HOLD_SHOWS_MS", "HOLD_MS", "1000"];
+    // Timers that aren't for show: how long a press is held, how long the pointer rests on a thing before its card shows, and tidying up after a download.
+    const notForShow = ["HOLD_SHOWS_MS", "HOLD_MS", "rest", "1000"];
     const bare: string[] = [];
     const sources = files(SRC, [".ts", ".tsx"]).filter((path) => !/\.test\.tsx?$/.test(path));
     for (const path of sources) {

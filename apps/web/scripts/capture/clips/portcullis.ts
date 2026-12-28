@@ -8,7 +8,9 @@ export default clip({
   crop: "room:D4",
   start: { example: "Room/sudden-portcullis", drop: 1 },
   async play(d) {
-    // The room is above the one the game opens on: the map is dragged down to it first.
+    // The room is above the one the game opens on: the map is dragged down to it first, with Spider's piece picked up, since it ends up behind the band.
+    d.caption("Spider's piece is picked up.");
+    await d.click("rogue:spider");
     const { mouse } = d.page;
     await mouse.move(730, 300);
     await mouse.down();
@@ -17,7 +19,6 @@ export default clip({
     d.caption(
       "Spider walks into Sudden Portcullis. It turns over, then its locks come: they swell and settle.",
     );
-    await d.click("room:C4");
-    await d.click("option:Move", { after: 4200 });
+    await d.click("room:C4", { after: 4200 });
   },
 });

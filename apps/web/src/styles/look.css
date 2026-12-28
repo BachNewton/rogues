@@ -12,6 +12,8 @@
   --r-font-heading:
     "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "SF Pro Display", Roboto,
     "Helvetica Neue", sans-serif;
+  /* Card titles: condensed, so a name has one line. Bundled (index.ts). */
+  --r-font-title: "Barlow Condensed", "Arial Narrow", sans-serif;
   --r-bg: #0d1116;
   --r-fg: #e6eaf0;
   --r-muted: #9ba6b5;
@@ -22,6 +24,13 @@
   /* Over the game, under a dialog. */
   --r-backdrop: rgba(0, 0, 0, 0.3);
   --r-focus: #2f6fe4;
+  /* Where what is picked up can go; and what is picked up, and the place it is over. */
+  --r-aim: #6fa0ff;
+  --r-lit: #8fb4ff;
+  /* A room that what is picked up can't go to, while it is. */
+  --r-aside: brightness(0.55);
+  /* A thing under the pointer that has no surface of its own to light. */
+  --r-hover-light: brightness(1.15);
   --r-hover: #262d38;
   --r-selected: #1e2b45;
   /* What fills a thing's background while it's held down. */
@@ -43,12 +52,10 @@
   --r-room-down-frame: 1px solid rgba(180, 190, 205, 0.22);
   --r-room-action-bg: rgba(8, 11, 16, 0.55);
   --r-room-action-edge: rgba(180, 190, 205, 0.35);
-  --r-room-action-ready-bg: rgba(47, 111, 228, 0.32);
   --r-room-unlocked: #9ba6b5;
   --r-room-unlocked-opacity: 0.6;
   --r-lock-badge: #e6eaf0;
   --r-lock-badge-ink: #0b0e12;
-  --r-room-active-border: 2px solid #e6eaf0;
   --r-room-here-bg: rgba(212, 155, 23, 0.14);
   --r-room-shadows:
     inset 0 0 24px 6px rgba(139, 76, 230, 0.65), inset 0 0 0 1px rgba(170, 120, 255, 0.7);
@@ -63,8 +70,6 @@
   --r-failure: #b3261e;
   --r-on-outcome: #ffffff;
   --r-on-focus: #ffffff;
-  --r-die-bg: #f2f4f7;
-  --r-die-pip: #141920;
   --r-odds-bg: #f2f4f7;
   --r-odds-ink: #141920;
   --r-meter-off: #10141a;
@@ -74,13 +79,16 @@
   --r-settled-board: #e2d6ba;
   --r-settled-fibre: rgba(120, 98, 62, 0.28);
   --r-settled-sticker-edge: #fbfaf4;
-  /* A roll's bar: what the rogue brings, locked in; and what the dice gave, a die's own ivory. */
+  /* A roll: the dice's places, what the dice give (their own ivory) and what the rogue adds. */
+  --r-roll-well: #12161c;
+  --r-roll-well-edge: #56606f;
+  --r-roll-dice: #efe8d3;
   --r-roll-mine: #2f6fe4;
-  --r-roll-mine-ghost: rgba(47, 111, 228, 0.3);
-  --r-on-roll-mine: #ffffff;
-  --r-roll-dice: #e9e3d0;
-  --r-on-roll-dice: #141920;
+  --r-roll-bonus: #8fb4ff;
+  --r-roll-made: #6fe0a0;
   --r-roll-mark: #ffffff;
+  /* Round a rogue who is asked something. */
+  --r-asked-glow: rgba(47, 111, 228, 0.35);
   /* Words about what is only being weighed. */
   --r-weighed: #8fb4ff;
   --r-meter-on: #e6eaf0;
@@ -97,6 +105,14 @@
   --r-on-grifter: #1b2330;
   --r-on-mage: #ffffff;
   --r-on-neutral: #0b0e12;
+
+  /* What a card of no class is coloured by. */
+  --r-tone-enemy: #c9ced6;
+  --r-tone-danger: #8e1f2f;
+  --r-tone-room: #b79a72;
+  --r-on-tone-enemy: #0b0e12;
+  --r-on-tone-danger: #ffffff;
+  --r-on-tone-room: #0b0e12;
 
   /* Each rogue's own colour: their token, their rings, a mark naming them. Cards keep the class colours. */
   --r-rogue-spider: #37c0ad;
@@ -122,6 +138,28 @@
   --r-halo: rgba(255, 244, 214, 0.85);
   --r-hidden-bg: #0b0e12;
 
+  /* A rogue's card in the lobby: flat, so that its edge and its token carry the colour. */
+  /* The place a rogue taken from the pool leaves. */
+  --r-slot: rgba(255, 255, 255, 0.03);
+
+  /* The storybook: old paper in a leather cover, its headings in red ink. */
+  --r-font-book: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --r-book-cover: #5a3223;
+  --r-book-cover-edge: #8a5c36;
+  --r-book-spine: #41241a;
+  --r-book-gilt: #e2b860;
+  --r-book-paper: #e6d8b8;
+  --r-book-fold: rgba(70, 45, 20, 0.55);
+  --r-book-leaves: #cdbd98;
+  --r-book-leaves-under: #b8a782;
+  --r-book-ink: #2b2118;
+  --r-book-ink-soft: #6d5335;
+  --r-book-red: #7a1f1a;
+  --r-book-on-red: #f6ead0;
+  --r-book-done: #2c6a35;
+  --r-book-not-done: #a3281f;
+  --r-book-note: #3d4f7d;
+
   --r-card-art-base: #0e1218;
   --r-card-scrim: rgba(8, 11, 16, 0.85);
   --r-card-scrim-foot: rgba(8, 11, 16, 0.88);
@@ -129,6 +167,20 @@
   --r-card-ink-soft: rgba(255, 255, 255, 0.82);
   --r-card-icon: rgba(255, 255, 255, 0.94);
   --r-card-edge: 3px;
+  --r-card-shield: #e6eaf0;
+  --r-card-shield-ink: #0b0e12;
+  /* It costs no action. */
+  --r-fast: #ffd23e;
+  /* An item's uses, as the health it has left. */
+  --r-uses-bg: #07090c;
+  --r-uses-on: #f4f6f9;
+  --r-uses-off: #434b56;
+  /* Something in the game stops this: chains across it, and why in words. */
+  --r-chain: #c3cbd5;
+  --r-chain-side: #eef2f6;
+  --r-chain-edge: #07090c;
+  --r-stopped-bg: #b3221a;
+  --r-stopped-ink: #ffffff;
   --r-card-radius: 10px;
   --r-card-radius-lg: 14px;
   --r-card-radius-sm: 9px;
@@ -139,10 +191,17 @@
   /* The rogue's plate in the band: set into the glass, not lying on it like a card. */
   --r-plate-bg: rgba(6, 8, 11, 0.62);
   --r-plate-edge: 1px solid #3a4352;
-  --r-plate-radius: 3px;
+  --r-plate-radius: 10px;
   --r-plate-inset: inset 0 2px 6px rgba(0, 0, 0, 0.7);
-  --r-card-ready-glow: 0 0 16px rgba(47, 111, 228, 0.55);
+  /* A basic action's button, and a room's own action while it can be taken. */
+  --r-act-ink: #ffffff;
+  --r-act-bg: linear-gradient(#39424f, #222933);
+  --r-act-shadow: 0 0 0 1.5px #aeb8c7, 0 3px 8px rgba(0, 0, 0, 0.7);
+  --r-act-dim: brightness(0.5);
   --r-card-cast: 10px 4px 18px rgba(0, 0, 0, 0.85), 3px 1px 4px rgba(0, 0, 0, 0.7);
+  /* A full card lying over the game, and a thing being dragged. */
+  --r-card-lift: 0 16px 34px 6px rgba(0, 0, 0, 0.75);
+  --r-ghost-shadow: 0 26px 30px rgba(0, 0, 0, 0.6);
   --r-card-badge-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
   --r-card-dim: brightness(0.55) saturate(0.5);
 
@@ -208,25 +267,8 @@
 .r-app .r-room[data-shown="down"] {
   box-shadow: none;
 }
-/* Rooms with something to do now stand up off the map. */
-.r-app .r-room[data-active="true"] {
-  box-shadow:
-    0 2px 4px rgba(0, 0, 0, 0.35),
-    0 10px 22px rgba(0, 0, 0, 0.45);
-}
 .r-app .r-room:hover {
   border-color: #5d6880;
-}
-.r-app .r-room[data-active="true"]:hover {
-  border-color: var(--r-fg);
-}
-.r-app .r-room[data-cursor="true"],
-.r-app .r-room:focus-visible,
-.r-app .r-room[data-selected="true"] {
-  outline-offset: 2px;
-}
-.r-app .r-room[data-selected="true"] {
-  outline-color: var(--r-focus);
 }
 .r-app .r-lock {
   border-width: 2px;
@@ -328,14 +370,14 @@
 .r-app .r-piece[data-attacking="true"] > .r-token,
 .r-app .r-token[data-attacking="true"] {
   outline: 3px solid var(--r-danger);
-  outline-offset: 2px;
+  outline-offset: -3px;
   box-shadow:
     0 0 0 6px rgba(239, 90, 79, 0.28),
     0 2px 8px rgba(0, 0, 0, 0.6);
 }
 .r-app .r-piece[data-struck="true"] > .r-token {
   outline: 2px dashed var(--r-danger);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 /* An attack out of view, at the map's edge: a panel with the danger colour's edge. */
 .r-app .r-attack-marker {
@@ -420,29 +462,106 @@
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.4),
     0 6px 14px rgba(0, 0, 0, 0.45);
-  transition:
-    transform calc(120 * var(--r-ms)) ease,
-    translate calc(120 * var(--r-ms)) ease,
-    box-shadow calc(120 * var(--r-ms)) ease;
 }
-/* Lifting a card deepens its shadow, so it reads as picked up off the table. */
-.r-app .r-card:hover,
-.r-app .r-card[data-cursor="true"],
-.r-app .r-card[data-selected="true"] {
+/* The faces of the band's cards cast their own, as they turn and move aside. */
+.r-app .r-row .r-card {
+  box-shadow: none;
+}
+/* A basic action: a button that is picked up and put on what it is done to. */
+.r-app .r-act-face {
+  color: var(--r-act-ink);
+  background: var(--r-act-bg);
+  border: 2px solid #aeb8c7;
   box-shadow:
-    0 6px 12px rgba(0, 0, 0, 0.45),
-    0 18px 36px rgba(0, 0, 0, 0.55);
+    0 3px 8px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
-.r-app .r-card[data-selected="true"] {
-  outline-color: var(--r-focus);
+.r-app .r-act[data-selected="true"] > .r-act-face {
+  background: #26406f;
 }
-.r-app .r-face-name,
-.r-app .r-face-cost {
-  font-weight: 700;
+/* End turn and Hold, the foot of the plate: quiet, until nothing is left to do. */
+.r-app .r-plate-foot > .r-button {
+  background: #1c232d;
+  color: #c3ccd9;
+  border: none;
+  box-shadow: inset 0 1px 0 #3a4352;
+}
+.r-app .r-plate-foot > .r-button:not([aria-disabled="true"]):hover {
+  background: var(--r-hover);
+}
+.r-app .r-plate-foot > .r-button + .r-button {
+  border-left: 1px solid #3a4352;
+}
+.r-app .r-plate-foot > .r-button[aria-disabled="true"] {
+  color: #5b6675;
+  opacity: 1;
+}
+.r-app .r-plate-foot > .r-button[data-kind="primary"] {
+  background: var(--r-focus);
+  color: var(--r-on-focus);
+}
+.r-app .r-plate-foot[data-asking="true"] > .r-button:not([aria-disabled="true"]) {
+  background: #e0a21b;
+  color: #161006;
+}
+.r-app :is(.r-face, .r-face-art2) {
+  --r-face-art: radial-gradient(
+    circle at 50% 42%,
+    color-mix(in srgb, var(--r-k) 95%, transparent),
+    color-mix(in srgb, var(--r-k) 40%, transparent) 45%,
+    var(--r-card-art-base) 85%
+  );
+  --r-face-rule: color-mix(in srgb, var(--r-k) 75%, transparent);
+}
+/* An enemy's frame is steel and a danger's is blood: their art is darker than either. */
+.r-app .r-face[data-class="enemy"] {
+  --r-face-art: radial-gradient(circle at 50% 36%, #4a515c, #1a1e24 55%, #07090c 90%);
+}
+.r-app .r-face[data-class="danger"] {
+  --r-face-art: radial-gradient(circle at 50% 36%, #7d1a2a, #2c0d13 55%, #0d0607 90%);
+}
+.r-app .r-face-name {
+  font-weight: 600;
 }
 .r-app .r-face-type {
-  font-weight: 500;
-  letter-spacing: 0.01em;
+  font-weight: 600;
+}
+.r-app :is(.r-face-cost, .r-face-has, .r-face-fast, .r-face-stat-value, .r-face-stopped) {
+  font-weight: 700;
+}
+.r-app .r-face-fast {
+  filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 2px #000);
+}
+.r-app .r-face-fast > .r-glyph {
+  color: var(--r-fast);
+}
+.r-app .r-face-defense {
+  color: var(--r-card-shield);
+  filter: drop-shadow(0 1px 2px #000);
+}
+.r-app .r-face-defense > b {
+  color: var(--r-card-shield-ink);
+}
+.r-app .r-chains {
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.7));
+}
+.r-app .r-act-face[data-stopped] > .r-act-name {
+  text-shadow:
+    0 0 3px #000,
+    0 0 3px #000,
+    0 0 5px #000,
+    0 0 8px #000;
+}
+.r-app .r-chain-face > rect {
+  fill: none;
+  stroke: var(--r-chain);
+}
+.r-app .r-chain-face > rect[data-edge] {
+  stroke: var(--r-chain-edge);
+}
+.r-app .r-chain-side {
+  fill: var(--r-chain-side);
+  stroke: var(--r-chain-edge);
 }
 .r-app .r-details-note {
   border-radius: 8px;
@@ -471,48 +590,99 @@
 .r-app .r-now {
   border-radius: 12px;
 }
-/* Something only being weighed: the box's edge goes quiet, and its top line says so in the accent. */
-.r-app .r-now[data-proposal="true"] {
+/* The loudest thing on screen: a light edge, like the step that is lit in the strip; quiet while something is only being weighed. */
+.r-app .r-now {
+  border-color: var(--r-fg);
+  box-shadow:
+    0 0 0 1px var(--r-fg),
+    var(--r-panel-shadow);
+}
+.r-app .r-now[data-showing="weighed"] {
   border-color: var(--r-link);
   box-shadow: var(--r-panel-shadow);
 }
-.r-app .r-now[data-proposal="true"] .r-now-kicker > :first-child,
-.r-app .r-roll-words[data-weighed="true"] {
+.r-app .r-now-who {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--r-own) 24%, transparent);
+}
+.r-app .r-now-who > span:last-child {
+  color: var(--r-room-muted);
+}
+.r-app .r-now-waiting,
+.r-app .r-now-rolls,
+.r-app .r-now-helps {
+  color: var(--r-muted);
+}
+.r-app :is(.r-now-waiting, .r-now-rolls, .r-now-helps) :is(b, .r-rogue-name),
+.r-app :is(.r-now-rolls, .r-now-helps) > div > span:first-child {
+  color: var(--r-fg);
+}
+.r-app .r-now-helps {
+  border-top: 1px solid var(--r-link);
+}
+.r-app .r-now-card > .r-face {
+  box-shadow: var(--r-panel-shadow);
+}
+/* It could still go back to the hand. */
+.r-app .r-now-card[data-held="true"] {
+  border-radius: var(--r-card-radius-lg);
+  outline: 2px dashed var(--r-fg);
+  outline-offset: 3px;
+}
+.r-app .r-encounter-deck > img {
+  border-radius: var(--r-card-radius-lg);
+  box-shadow: 0 0 0 1px #000;
+}
+.r-app .r-encounter-deck > img:first-child {
+  box-shadow:
+    0 0 0 1px #000,
+    0 12px 26px 4px rgba(0, 0, 0, 0.75);
+}
+
+.r-app .r-roll-well {
+  background: var(--r-roll-well);
+  box-shadow: inset 0 0 0 2px var(--r-roll-well-edge);
+}
+.r-app .r-roll-term > b {
+  color: var(--r-roll-bonus);
+}
+.r-app .r-roll-term[data-weighed="true"],
+.r-app .r-roll-total[data-weighed="true"] > em {
   color: var(--r-weighed);
 }
 .r-app .r-roll-track {
   background: var(--r-meter-off);
-  box-shadow: 0 0 0 1px var(--r-link);
 }
-.r-app .r-roll-part[data-kind="mine"] {
+.r-app .r-roll-track > [data-kind] {
   background: var(--r-roll-mine);
-  color: var(--r-on-roll-mine);
-}
-.r-app .r-roll-part[data-kind="dice"] {
-  background: var(--r-roll-dice);
-  color: var(--r-on-roll-dice);
-}
-/* A thin divider tells one thing brought from the next. */
-.r-app .r-roll-part + .r-roll-part {
   box-shadow: inset 1px 0 0 var(--r-meter-off);
 }
-.r-app .r-roll-ghost {
-  background: var(--r-roll-mine-ghost);
-  border: 1px solid var(--r-roll-mine);
+.r-app .r-roll-track > span[data-kind="dice"] {
+  background: var(--r-roll-dice);
+}
+.r-app .r-roll-track > i {
+  background: var(--r-roll-mark);
+  box-shadow: 0 0 0 1.5px var(--r-meter-off);
+}
+.r-app .r-roll-total {
+  color: var(--r-muted);
+}
+.r-app .r-roll-total > :is(.r-roll-now, .r-roll-need) {
   color: var(--r-fg);
 }
-.r-app .r-roll-mark {
-  color: var(--r-roll-mark);
+.r-app .r-roll-total[data-made="true"] > :is(.r-roll-now, .r-roll-need) {
+  color: var(--r-roll-made);
 }
-.r-app .r-roll-mark::after {
-  background: var(--r-roll-mark);
-  box-shadow: 0 0 0 1px var(--r-meter-off);
+.r-app .r-roll-outcome {
+  color: var(--r-on-outcome);
+  background: var(--r-failure);
 }
-/* A button that's all that's left to do (End turn): a ring of its own colour, off its edge, within the 4px the now box's foot leaves for one. */
+.r-app .r-roll-outcome[data-success="true"] {
+  background: var(--r-success);
+}
+/* A button that's all that's left to do: a light ring, inside its edge. */
 .r-app .r-button[data-attention="true"] {
-  box-shadow:
-    0 0 0 2px var(--r-panel-bg),
-    0 0 0 4px var(--r-focus);
+  box-shadow: inset 0 0 0 2px var(--r-lit);
 }
 .r-app .r-menu-head,
 .r-app .r-sheet-head {
@@ -546,57 +716,6 @@
   padding: 8px 10px;
 }
 
-/* ── The shared table ─────────────────────────────────────────────────── */
-
-.r-app {
-  --r-asked-glow: rgba(47, 111, 228, 0.35);
-}
-.r-app .r-seat {
-  border-radius: 10px;
-  background: #141920;
-  border: 1px solid #2f3744;
-}
-.r-app .r-seat[data-asked="true"] {
-  border: 2px solid var(--r-focus);
-  box-shadow: 0 0 0 3px var(--r-asked-glow);
-}
-.r-app .r-seat-gear {
-  font-weight: 700;
-  color: var(--r-brand);
-}
-.r-app .r-seat-divider {
-  background: var(--r-brand-rule);
-  border-radius: 1px;
-}
-.r-app .r-seat-pile > img,
-.r-app .r-seat-back > img {
-  border-radius: 4px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
-}
-/* An empty pile's edge takes no room, so the pile and its count stay where they are when a card lands. */
-.r-app .r-seat-pile[data-empty="true"] {
-  outline: 1px dashed #3a4352;
-  outline-offset: -1px;
-  border-radius: 4px;
-}
-.r-app .r-seat-count {
-  border-radius: 7px;
-  background: #0b0e12;
-  border: 1px solid #3a4352;
-  color: var(--r-fg);
-}
-.r-app .r-seat-back[data-menu="true"]::after {
-  border-radius: 4px;
-  background: var(--r-panel-bg);
-  border: 1px solid var(--r-fg);
-  color: var(--r-fg);
-}
-.r-app .r-reading-row {
-  border-top: var(--r-panel-border);
-}
-.r-app .r-reading-side {
-  color: var(--r-muted);
-}
 .r-app .r-room-watch {
   border: 2px solid var(--r-own);
   opacity: 0.75;
@@ -660,4 +779,162 @@
   background: var(--r-success);
   color: var(--r-on-outcome);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+/* ── The lobby ────────────────────────────────────────────────────────── */
+
+.r-app .r-campaign {
+  padding: 9px 16px;
+}
+.r-app .r-profile-name.r-button {
+  border-radius: 22px;
+  font-weight: 600;
+}
+.r-app .r-profile[data-named="false"] > .r-profile-name {
+  border: 2px solid var(--r-focus);
+}
+.r-app .r-pick {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+  transition:
+    translate calc(120 * var(--r-ms)) ease,
+    box-shadow calc(120 * var(--r-ms)) ease;
+}
+.r-app .r-pick[data-lifted="true"],
+.r-app .r-pick:focus-visible {
+  outline: 3px solid var(--r-focus);
+  outline-offset: 2px;
+}
+.r-app .r-pick[data-lifted="true"],
+.r-app .r-pick:not([aria-disabled="true"]):hover {
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.7);
+}
+.r-app .r-pick-ghost > .r-face {
+  box-shadow: 0 28px 44px 6px rgba(0, 0, 0, 0.75);
+}
+.r-app .r-area-mat {
+  border: 1.5px solid #343d4b;
+  background: rgba(6, 8, 11, 0.55);
+}
+.r-app .r-area[data-you="true"] > .r-area-mat {
+  border-color: #8a93a1;
+  background: rgba(40, 50, 66, 0.4);
+}
+.r-app .r-area[data-empty="true"] > .r-area-mat {
+  border-style: dashed;
+}
+/* Where the rogue picked up can go; and, stronger, where letting go now would put them. */
+.r-app .r-area[data-goes="true"] > .r-area-mat,
+.r-app .r-pool[data-goes="true"] > .r-pool-gap {
+  border-color: var(--r-weighed);
+  box-shadow: 0 0 0 1.5px var(--r-weighed);
+}
+.r-app .r-area[data-over="true"] > .r-area-mat,
+.r-app .r-pool[data-over="true"] > .r-pool-gap {
+  background: rgba(47, 111, 228, 0.28);
+  box-shadow:
+    0 0 0 1.5px var(--r-weighed),
+    0 0 40px 6px rgba(80, 140, 255, 0.45);
+}
+.r-app .r-put:focus-visible {
+  outline: 3px solid var(--r-focus);
+}
+
+/* ── The storybook ────────────────────────────────────────────────────── */
+
+.r-app .r-book {
+  border: 1px solid var(--r-book-cover-edge);
+  border-radius: 10px;
+  background: var(--r-book-cover);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.7);
+}
+.r-app .r-book-page {
+  background: var(--r-book-paper);
+}
+.r-app .r-book-page[data-side="left"] {
+  border-radius: 5px 0 0 5px;
+  box-shadow:
+    inset -26px 0 26px -20px var(--r-book-fold),
+    -3px 2px 0 var(--r-book-leaves),
+    -6px 4px 0 var(--r-book-leaves-under);
+}
+.r-app .r-book-page[data-side="right"] {
+  border-radius: 0 5px 5px 0;
+  box-shadow:
+    inset 26px 0 26px -20px var(--r-book-fold),
+    3px 2px 0 var(--r-book-leaves),
+    6px 4px 0 var(--r-book-leaves-under);
+}
+/* The turning leaf is one sheet, with none of the others under it. */
+.r-app .r-book-leaf > .r-book-page[data-side="left"] {
+  box-shadow: inset -26px 0 26px -20px var(--r-book-fold);
+}
+.r-app .r-book-leaf > .r-book-page[data-side="right"] {
+  box-shadow: inset 26px 0 26px -20px var(--r-book-fold);
+}
+.r-app .r-book-plate {
+  border: 1.5px solid var(--r-book-ink-soft);
+  outline: 1px solid var(--r-book-ink-soft);
+  outline-offset: 3px;
+}
+.r-app .r-book-words h2 {
+  color: var(--r-book-red);
+}
+.r-app .r-book-open-mark {
+  border: 1.5px solid var(--r-book-ink-soft);
+  border-radius: 50%;
+}
+.r-app .r-book-words li[data-done="true"] > span {
+  color: var(--r-book-done);
+}
+.r-app .r-book-words li[data-done="false"] {
+  color: var(--r-book-ink-soft);
+}
+.r-app .r-book-words li[data-done="false"] > span {
+  color: var(--r-book-not-done);
+}
+.r-app .r-book-told {
+  color: var(--r-book-note);
+  font-style: italic;
+}
+/* Loud, so nobody takes it for the real thing. */
+.r-app .r-book-todo {
+  border: 3px dashed var(--r-book-not-done);
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(163, 40, 31, 0.1) 0 12px,
+    transparent 12px 24px
+  );
+  color: var(--r-book-red);
+}
+.r-app .r-book-choose.r-button {
+  border-color: var(--r-book-red);
+  border-radius: 4px;
+  background: var(--r-book-red);
+  color: var(--r-book-on-red);
+  font-weight: 700;
+}
+.r-app .r-book-turn {
+  border-radius: 8px;
+  color: var(--r-book-leaves);
+}
+.r-app .r-book-turn:hover {
+  color: var(--r-book-on-red);
+  background: var(--r-hover);
+}
+.r-app :is(.r-book-turn, .r-book-closed):focus-visible {
+  outline: 3px solid var(--r-focus);
+  outline-offset: 2px;
+}
+.r-app .r-book-closed {
+  border: 1px solid var(--r-book-cover-edge);
+  border-left: 9px solid var(--r-book-spine);
+  border-radius: 4px 8px 8px 4px;
+  background: var(--r-book-cover);
+  box-shadow:
+    4px 4px 0 -1px var(--r-book-leaves),
+    0 12px 24px rgba(0, 0, 0, 0.6);
+  color: var(--r-book-gilt);
+}
+.r-app .r-book-closed:hover {
+  filter: brightness(1.15);
 }

@@ -136,17 +136,6 @@ describe("the map's camera", () => {
     stop();
   });
 
-  it("closes a room's menu when the map starts to move, and leaves a card's or a rogue's", () => {
-    useUi.setState({ menu: { kind: "cell", cell: "B1" } });
-    panCamera(20, 0);
-    expect(useUi.getState().menu).toBeNull();
-    frames.run();
-    useUi.setState({ menu: { kind: "rogue", rogue: "spider" } });
-    zoomCamera(1.2, { x: 500, y: 400 });
-    expect(useUi.getState().menu).toEqual({ kind: "rogue", rogue: "spider" });
-    frames.run();
-  });
-
   it("says when the map starts to move, once a move, and when it jumps", () => {
     const moved = vi.fn();
     const stop = onCameraMove(moved);
@@ -158,15 +147,6 @@ describe("the map's camera", () => {
     jumpCamera({ x: 300, y: 300, zoom: 1 });
     expect(moved).toHaveBeenCalledTimes(2);
     stop();
-  });
-
-  it("comes to rest at once when a room's menu opens mid-move, so the menu is placed right", () => {
-    zoomCamera(2, { x: 500, y: 400 });
-    frames.run(2);
-    useUi.getState().openMenu({ kind: "cell", cell: "B1" });
-    expect(cameraMoving()).toBe(false);
-    expect(useUi.getState().camera?.zoom).toBe(2);
-    expect(useUi.getState().menu).toEqual({ kind: "cell", cell: "B1" });
   });
 
   it("centres on a room at once, keeping the zoom, within the pan limits", () => {

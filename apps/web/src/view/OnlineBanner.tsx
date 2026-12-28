@@ -2,15 +2,15 @@
  * The notice about the game's room, only when something is known to be wrong:
  * the connection failed, the room's game doesn't replay on this build, or
  * players are on different builds. While nothing has failed there is nothing to
- * show: the room is assumed to be there. An out-of-date game shows this notice
- * alone, in place of the game.
+ * show: the room is assumed to be there. A scenario begun on an older version
+ * shows this notice alone, in its place.
  */
 
 import { Button, Panel } from "./kit.tsx";
 
 export interface RoomNoticeData {
-  /** The room, when its game was started on another version of the engine: nothing else is wrong with it. */
-  outdated?: string;
+  /** The scenario was begun on an older version of the engine, and this many are still playing it: nothing else is wrong. */
+  outdated?: { playing: number };
   /** The connection closed, or a message couldn't be sent. */
   offline: boolean;
   /** Why the room's game doesn't replay on this build. */
@@ -23,10 +23,13 @@ export function RoomNoticeView({
   notice,
   onReconnect,
   onLeave,
+  onRestart,
 }: {
   notice: RoomNoticeData;
   onReconnect?: () => void;
   onLeave?: () => void;
+  /** Ends the scenario, and goes to the campaign's lobby. */
+  onRestart?: () => void;
 }) {
   return (
     <Panel
@@ -35,9 +38,16 @@ export function RoomNoticeView({
       label="The game's room"
       actions={
         notice.outdated !== undefined ? (
-          <Button kind="primary" onPress={onLeave}>
-            Title screen
-          </Button>
+          <>
+            <Button kind={notice.outdated.playing > 0 ? "primary" : "plain"} onPress={onLeave}>
+              Title screen
+            </Button>
+            {notice.outdated.playing === 0 && (
+              <Button kind="primary" onPress={onRestart}>
+                To the lobby
+              </Button>
+            )}
+          </>
         ) : notice.offline ? (
           <Button onPress={onReconnect}>Reconnect</Button>
         ) : undefined
@@ -46,8 +56,9 @@ export function RoomNoticeView({
       <div className="r-notice-lines">
         {notice.outdated !== undefined && (
           <p>
-            The game {notice.outdated} was started on an older version, so it can't be played any
-            more.
+            {notice.outdated.playing > 0
+              ? "They're still playing a scenario they started on an older version of the game. You can join once they've finished it."
+              : "This scenario was started on an older version of the game, so it has to start over. The rest of the campaign is as you left it."}
           </p>
         )}
         {notice.offline && <p className="r-report-warning">The game can't be reached.</p>}

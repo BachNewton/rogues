@@ -202,13 +202,7 @@ function main(): number {
     `${c.device}, ${Math.round(c.viewport.width)}x${Math.round(c.viewport.height)}`,
     `Open: ${
       [
-        c.open.menu
-          ? c.open.menu.kind === "cell"
-            ? `menu for ${place(state, c.open.menu.cell)}`
-            : c.open.menu.kind === "rogue"
-              ? `menu for ${c.open.menu.rogue}`
-              : `menu for ${cardName(state, c.open.menu.uid)}`
-          : null,
+        c.open.menu ? `menu for ${c.open.menu.rogue}` : null,
         c.open.prompt ? `prompt "${c.open.prompt.message}"` : null,
         c.open.debug ? "debug panel" : null,
         c.open.left,

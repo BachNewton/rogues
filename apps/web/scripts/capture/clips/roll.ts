@@ -1,8 +1,7 @@
 import { clip } from "../clip.ts";
 
 export default clip({
-  about:
-    "The roll's bar: a success, then a boost weighed, a failure, and a rescue weighed and played",
+  about: "Three rolls: a success, then a boost weighed, a failure, and a rescue weighed and played",
   start: {
     example: "Band/odds-after-roll",
     drop: 3,
@@ -13,34 +12,30 @@ export default clip({
     ],
   },
   async play(d) {
-    await d.click("hand:Good Luck Charm", { after: 900 });
-    d.caption(
-      "Spider picks a lock. Blue is what she brings, locked in. The dice have to fill the gap to the mark at 8.",
-    );
-    await d.click("room:B1");
-    await d.click("option:Pick a lock");
+    await d.drag("hand:Good Luck Charm", "css:.r-inplay", { after: 900 });
+    d.caption("Spider picks a lock. They need 8, and add 2 to the dice.");
+    await d.drag("button:Pick lock", "room:B1", { after: 600 });
     await d.away();
     await d.hold(4200);
-    d.caption("She rolls 9. The dice fill the bar on, past the mark: Success.");
+    d.caption("The dice first: 9. Then the 2 goes on: Success.");
     await d.click("button:Roll", { after: 1800 });
     await d.away();
     await d.hold(3000);
     d.caption(
-      "Another lock. Pointing at the Good Luck Charm shows, hollow, what it would add, and names it.",
+      "Another lock. Pointing at the Good Luck Charm shows what it would add, and the chance then.",
     );
-    await d.click("room:B1");
-    await d.click("option:Pick a lock");
+    await d.drag("button:Pick lock", "room:B1", { after: 600 });
     await d.hover("inplay:Good Luck Charm");
     await d.hold(3200);
-    d.caption("She leaves it, and rolls 4. The fill stops 2 short of the mark: Failure.");
+    d.caption("They leave it, and roll 4. With the 2 it is 6: Failure.");
     await d.click("button:Roll", { after: 1800 });
     await d.away();
     await d.hold(3200);
-    d.caption("Pointing at All According to Plan shows that it would reach the mark, by name.");
+    d.caption("Pointing at All According to Plan shows that it would be enough.");
     await d.hover("hand:All According to Plan");
     await d.hold(3200);
-    d.caption("She plays it. It is locked in on the end, and Failure becomes Success.");
-    await d.click("hand:All According to Plan", { after: 2400 });
+    d.caption("They play it. It goes onto the total, and Failure becomes Success.");
+    await d.drag("hand:All According to Plan", "css:.r-now", { after: 2400 });
     await d.away();
     await d.hold(3000);
   },

@@ -24,6 +24,7 @@ import { Glyph } from "./Glyph.tsx";
 import { ActionPips, LOW_HEALTH } from "./Party.tsx";
 import { ownColour } from "./RogueBadge.tsx";
 import type { EnemyPiece, RoguePiece, RoomPiece } from "./Room.tsx";
+import { takeKey } from "./takeKey.ts";
 
 /** Past this much health a plate takes two rows, half each. */
 const ONE_ROW = 8;
@@ -85,6 +86,8 @@ function RogueInRoom({ piece: p, onPiece, details }: PieceProps<RoguePiece>) {
       data-kind="rogue"
       data-acting={acting}
       data-struck={p.struck || undefined}
+      data-take={p.actions ? takeKey.key({ kind: "rogue", rogue: p.rogue }) : undefined}
+      data-taken={p.taken}
       data-details={details}
       onPointerEnter={onPiece && (() => onPiece(p))}
       onPointerLeave={onPiece && (() => onPiece(null))}
@@ -121,6 +124,7 @@ function EnemyInRoom({
       data-attacking={p.attacking || undefined}
       data-target={p.answer !== null}
       data-target-focused={p.focused}
+      data-aim={p.aim}
       data-details={details}
       onClick={p.answer ? onAnswer(p.answer) : undefined}
       onPointerEnter={onPiece && (() => onPiece(p))}

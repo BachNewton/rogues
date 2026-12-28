@@ -2,6 +2,7 @@
 import type { RogueId } from "@rogues/engine";
 import { afterEach, describe, expect, it } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
+import { type Source, type Target, targetsOf } from "../ui/acting.ts";
 import type { WeighingUi } from "../ui/weighing.ts";
 import {
   attentionArrived,
@@ -16,8 +17,7 @@ const RESTING: WeighingUi = {
   hover: null,
   over: null,
   pointing: null,
-  dragging: null,
-  menu: null,
+  taken: null,
   menuIndex: 0,
   cursor: { zone: "map", cell: "B1" },
   cursorVisible: false,
@@ -54,21 +54,33 @@ describe("what this player is on", () => {
     expect(attentionOf(RESTING, { ...scene, seats })).toBeNull();
   });
 
-  it("is an open menu, before a drag, before the pointer, before the cursor", () => {
+  it("is what they have picked up, before the pointer, before the cursor", () => {
     const cursor = { cursor: { zone: "hand" as const, index: 1 }, cursorVisible: true };
     expect(on(cursor)).toEqual({ target: { kind: "card", card: second }, how: "point" });
     const hover = { ...cursor, hover: { kind: "card" as const, card: first } };
     expect(on(hover)).toEqual({ target: { kind: "card", card: first }, how: "point" });
-    const dragging = { ...hover, dragging: { uid: second, zones: [], over: null } };
-    expect(on(dragging)).toEqual({ target: { kind: "card", card: second }, how: "drag" });
-    expect(on({ ...dragging, menu: { kind: "cell", cell: "B1" } })).toEqual({
-      target: { kind: "location", cell: "B1" },
-      how: "menu",
+    const held = (source: Source, over: Target | null = null) => ({
+      ...hover,
+      taken: { source, targets: over ? [over] : [], how: "drag" as const, over: over?.key ?? null },
+    });
+    expect(on(held({ kind: "card", card: second }))).toEqual({
+      target: { kind: "card", card: second },
+      how: "drag",
+    });
+    // An action or a piece is nothing on the others' screens until it is aimed at something.
+    const [lock] = targetsOf(scene, { kind: "action", action: "pickLock" });
+    if (!lock) throw new Error("No lock to pick");
+    const picking = { kind: "action", action: "pickLock" } as const;
+    expect(on(held(picking))?.how).toBe("point");
+    expect(on(held(picking, lock))).toEqual({
+      target: { kind: "location", cell: lock.option.cell },
+      how: "drag",
     });
   });
 
   it("is the deck while its top card is dragged, never which card that is", () => {
-    expect(on({ dragging: { uid: null, zones: [], over: null } })).toEqual({
+    const taken = { source: { kind: "deck" }, targets: [], how: "drag", over: null } as const;
+    expect(on({ taken: { ...taken, targets: [] } })).toEqual({
       target: { kind: "pile", pile: "deck" },
       how: "drag",
     });
@@ -87,7 +99,7 @@ describe("what this player is on", () => {
 describe("what the others are on", () => {
   afterEach(clearAttention);
   const others = () => useAttention.getState().others;
-  const room = { target: { kind: "location", cell: "B1" }, how: "menu" } as const;
+  const room = { target: { kind: "location", cell: "B1" }, how: "drag" } as const;
 
   it("is the latest said for a rogue, by whoever holds it, until that player is on nothing", () => {
     attentionArrived("a", "spider", { ...room, how: "point" });
