@@ -49,7 +49,7 @@ export type Zone =
   | { kind: "encounterDiscard" }
   /** The encounter card being resolved: drawn, and not landed anywhere yet. */
   | { kind: "resolving" }
-  /** Scenario cards out of play until something brings them in (Varick). */
+  /** Scenario cards out of play until something brings them in (Varick, Barlo). */
   | { kind: "setAside" }
   /**
    * An enemy on the map. `cell` is where it stands as the card moves; an enemy
@@ -427,7 +427,7 @@ export type GameEvent =
   | { type: "damage"; rogue: RogueId; amount: number; source: string }
   | { type: "damagePrevented"; rogue: RogueId }
   | { type: "healed"; rogue: RogueId; amount: number }
-  /** A rogue is out of the game, dead. The `damage` that did it is logged first, with their health at 0. */
+  /** A rogue is out of the game, dead. When damage did it, that `damage` is logged first, with their health at 0. */
   | { type: "died"; rogue: RogueId }
   | { type: "escaped"; rogue: RogueId }
   | { type: "alarm"; level: number }
@@ -445,6 +445,8 @@ export type GameEvent =
   | { type: "enemyDamaged"; enemy: Uid; amount: number }
   | { type: "enemyDefeated"; enemy: Uid; killed: boolean }
   | { type: "enemyDiscarded"; enemy: Uid }
+  /** Every enemy with this def id has Hunter for the rest of the scenario (Front Office). */
+  | { type: "gainedHunter"; defId: string }
   | { type: "barloJoined"; rogue: RogueId }
   | { type: "xp"; amount: number; reason: string }
   /**
@@ -518,7 +520,7 @@ export interface GameState {
    * to the last one. Encounter cards are in `resolving` instead.
    */
   effects: EffectSource[];
-  /** Scenario cards out of play until something brings them in (Varick). */
+  /** Scenario cards out of play until something brings them in (Varick, Barlo). */
   setAside: Uid[];
   enemies: EnemyState[];
   locations: LocationState[];
@@ -527,6 +529,8 @@ export interface GameState {
   alarm: number;
   /** The scenario's Alarm thresholds that have gone off, by level. Each goes off once. */
   alarmThresholdsReached: number[];
+  /** Enemies given Hunter for the rest of the scenario, by def id: those in play and those still to come (the Front Office's Imperial Guards). */
+  hunters: string[];
   /** The rooms pieces can't leave this round, and who can't (Lure). */
   holds: RoomHold[];
   /** Bonuses to every skill test this round, one per card that gave one (Masterstroke). */

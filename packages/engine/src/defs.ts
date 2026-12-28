@@ -238,6 +238,8 @@ export interface LocationDef {
   onReveal?(ctx: LocationContext): Gen;
   /** When a rogue enters, unless the location has lost this ability ("onEnter" in disabled). */
   onEnter?(ctx: LocationContext): Gen;
+  /** When a rogue ends their turn here. A turn that is held hasn't ended. */
+  endOfTurn?(ctx: LocationContext): Gen;
   actions?: LocationAction[];
 }
 
@@ -249,9 +251,9 @@ export type ScenarioCell =
 /** An Alarm level that sets off a scenario event once, the first time the Alarm reaches it. */
 export interface AlarmThreshold {
   level: number;
-  /** The event as players read it; null while its content isn't written. */
-  text: string | null;
-  effect?(state: GameState): Gen;
+  /** The event as players read it, once it has happened. */
+  text: string;
+  effect(state: GameState): Gen;
 }
 
 /** An objective and its rule. */

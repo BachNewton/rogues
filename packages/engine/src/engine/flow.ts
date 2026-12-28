@@ -3,6 +3,7 @@
  * phase and the threat phase, until it ends. Round 1 has no refresh: it begins
  * with the opening hands.
  */
+import { getLocationDef } from "../content/registry.ts";
 import type { GameState, Option, RogueState } from "../types.ts";
 import { actionsLeftText, performTurnOption, rogueActions, turnOptions } from "./actions.ts";
 import {
@@ -24,6 +25,7 @@ import {
   activeRogues,
   dangerDefOf,
   defOf,
+  getLocation,
   getRogue,
   isOver,
   log,
@@ -149,7 +151,10 @@ function* offerTurn(state: GameState, rogue: RogueState): Gen {
   rogue.turn = "done";
 }
 
-/** What happens at the end of a turn that was taken: each injury's own rule, then what the cards played in it still have to do. */
+/**
+ * What happens at the end of a turn that was taken: each injury's own rule,
+ * then what the cards played in it still have to do, then the room's own rule.
+ */
 function* endOfTurn(state: GameState, rogue: RogueState): Gen {
   for (const card of [...rogue.inPlay]) {
     const def = defOf(state, card.uid);
@@ -159,11 +164,21 @@ function* endOfTurn(state: GameState, rogue: RogueState): Gen {
   }
   while (rogue.status === "active") {
     const uid = rogue.owed.shift();
-    if (uid === undefined) return;
+    if (uid === undefined) break;
     log(state, { type: "owedDue", rogue: rogue.id, card: uid });
     const due = playerDefOf(state, uid).action?.endOfTurn;
     if (!due) throw new Error(`Card ${uid} has nothing to do at the end of a turn`);
     yield* resolvingEffect(state, { kind: "card", card: uid }, due.resolve({ state, rogue, uid }));
+  }
+  const cell = rogue.location;
+  if (rogue.status !== "active" || cell === null) return;
+  const room = getLocationDef(getLocation(state, cell).front);
+  if (room.endOfTurn) {
+    yield* resolvingEffect(
+      state,
+      { kind: "location", cell },
+      room.endOfTurn({ state, rogue, cell }),
+    );
   }
 }
 

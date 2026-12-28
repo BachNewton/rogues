@@ -228,8 +228,8 @@ function leaderOf(state: GameState, events: readonly GameEvent[]): RogueId | nul
     if (moved?.type === "moved") return moved.rogue;
   }
   if (state.phase === "turns" && state.activeRogue) return state.activeRogue;
-  // Whoever is left, or with nobody left, who died last.
-  const died = events.findLast((e) => e.type === "died");
+  // Whoever is left, or with nobody left, who died first.
+  const died = events.find((e) => e.type === "died");
   return firstRogue(state) ?? (died?.type === "died" ? died.rogue : null);
 }
 
@@ -267,7 +267,7 @@ export function stepKind(events: readonly GameEvent[]): StepKind {
   // A death told by itself, after what caused it.
   if (events[0]?.type === "died") return "death";
   if (has(events, "handReplaced")) return "handReplaced";
-  // First of what can happen in a move: a reveal can bring enemies in, or move them.
+  // First of what can happen in a move: a reveal can bring enemies in.
   if (has(events, "revealed")) return "reveal";
   if (has(events, "testResolved")) return "result";
   if (has(events, "encounterResolved")) return "encounter";

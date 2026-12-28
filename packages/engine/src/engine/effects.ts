@@ -92,14 +92,17 @@ export function* dealDamage(
   }
   rogue.health = Math.max(0, rogue.health - amount);
   log(state, { type: "damage", rogue: rogue.id, amount, source });
-  if (rogue.health === 0) {
-    settlingObjectives(state, () => {
-      rogue.status = "dead";
-      rogue.location = null;
-      rogue.owed = [];
-      log(state, { type: "died", rogue: rogue.id });
-    });
-  }
+  if (rogue.health === 0) killRogue(state, rogue);
+}
+
+/** Takes a rogue off the map as dead. By itself it is no damage, so nothing that answers damage prevents it. */
+export function killRogue(state: GameState, rogue: RogueState): void {
+  settlingObjectives(state, () => {
+    rogue.status = "dead";
+    rogue.location = null;
+    rogue.owed = [];
+    log(state, { type: "died", rogue: rogue.id });
+  });
 }
 
 export function heal(state: GameState, rogue: RogueState, amount: number): void {
@@ -117,7 +120,7 @@ export function* raiseAlarm(state: GameState, amount = 1): Gen {
     if (state.alarmThresholdsReached.includes(threshold.level)) continue;
     state.alarmThresholdsReached.push(threshold.level);
     log(state, { type: "alarmThreshold", level: threshold.level });
-    if (threshold.effect) yield* threshold.effect(state);
+    yield* threshold.effect(state);
   }
 }
 

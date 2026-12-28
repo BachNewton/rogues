@@ -139,25 +139,27 @@ Alarm thresholds:
 | Alarm | Codex | Effect |
 |---|---|---|
 | 10 | A | Put Varick into play in the Front Office. |
-| 20 | B | Not written yet. |
+| 20 | B | All remaining rogues are killed. |
 
 ### Set-aside enemies
 
 These start out of play, not in the encounter deck. Once one leaves play,
 defeated or discarded, it is removed from the game.
 
-- **Varick** comes in one of two ways: revealing the Front Office while the Alarm
-  is 9 or lower puts him into play there, and if he isn't in play by the time the
-  Alarm reaches 10, that puts him into play in the Front Office.
-- **Two Imperial Guards**, one for each Patrol Route among the passages: revealing
-  a Patrol Route puts one into play there. They are the same card as the encounter
-  deck's three, but never join that deck.
+- **Varick** appears once, in the Front Office: when it is revealed, or when the
+  Alarm reaches 10, whichever comes first.
+- **Four Imperial Guards**: one for each Patrol Route among the passages, put into
+  play there when it is revealed, and two for the Barracks, put into play there
+  when it is revealed. They are the same card as the encounter deck's three, but
+  never join that deck.
 
 | Enemy | Traits | Defense | Awareness | Damage | Health | Text |
 |---|---|---|---|---|---|---|
 | Varick, the Prison Warden | Unique Human | 8 | 10 | 2 | 4 + 2 × rogues (8 with two) | **Hunter, Retaliate.** While at Varick's location, you can't pick locks or move unless you are hidden. |
 
 ### Reward cards
+
+Barlo's card is also in play during the scenario, with the rogue who convinces him.
 
 | Card | Type | Cost | Uses | Text |
 |---|---|---|---|---|
@@ -204,7 +206,7 @@ Face-down sides:
 | Card | Back of | Defense | Locks |
 |---|---|---|---|
 | Prison Cell | Barlo's Cell, Holding Cells | 10 | 1P |
-| Front Office | Front Office | 10 | 1P |
+| Front Office | Front Office | 8 | 2P |
 | Barracks | Barracks | 12 | 0 |
 | Passage back | Every passage | 8 | 0 |
 
@@ -212,12 +214,12 @@ Face-up sides:
 
 | Location | Type | Defense | Locks | Text |
 |---|---|---|---|---|
-| Cell Block Gate | Prison | 8 | 2P | — |
+| Cell Block Gate | Prison | 8 | 2P | When you end your turn here, discard the top card of your deck. |
 | Cell Block A | Prison | 8 | 2P | Rogues start here. As an action, draw a card and gain 1 gear. *(Limit once each per round.)* |
 | Barlo's Cell | Prison | — | — | As an action, test 9 Will or Might to convince Barlo to come with you. |
-| Holding Cells | Prison | — | — | As an action, test 7 Will to make a deal. If you succeed, gain 5 gear or search your deck for an item card and draw it. *(Limit once each per game.)* |
-| Front Office | Prison | 10 | — | **On Reveal:** If Alarm is 9 or lower, put Varick into play here. If he is already in play at another location, move him here. |
-| Barracks | Prison | — | — | **On Reveal:** Move all Imperial Guards to this location. If there are none, search the encounter deck and discard pile for two to play here. **As an action:** While you are Hidden or there are no guards here, gain 3 gear and 1 XP. *(Group limit once per game.)* |
+| Holding Cells | Prison | — | — | As an action, choose one: gain 4 gear, or search your deck for an item card and draw it. *(Limit once each per game.)* |
+| Front Office | Prison | 8 | — | **On Reveal:** **Imperial Guards** have **Hunter** for the rest of the scenario. If Varick has not appeared yet, he appears here. |
+| Barracks | Prison | — | — | **On Reveal:** Two **Imperial Guards** appear here. *(See Set-aside enemies.)* **As an action:** While you are Hidden or there are no guards here, gain 3 gear and 1 XP. *(Group limit once per game.)* |
 | Escape | Exit | 10 | 2P | When you move here, you escape from the scenario. |
 
 ### Passages

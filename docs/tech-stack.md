@@ -401,9 +401,8 @@ front.
   its room, and what keeps it there: `keptBy(state, piece)` (`engine/leaving.ts`).
   Beside it is the check for a room an enemy can't enter (Grav, while hidden), and
   `heldEnemies(state, events)` (`sight.ts`) names the enemies either one held back.
-  Every movement consults it: the Move options, a card's move, the threat phase's
-  plan (so `enemyForecast` says why an enemy stays) and a location that calls enemies
-  in. A card keeps pieces in a room with `holdRoom`, which lasts until the round
+  Every movement consults it: the Move options, a card's move and the threat phase's
+  plan (so `enemyForecast` says why an enemy stays). A card keeps pieces in a room with `holdRoom`, which lasts until the round
   ends. In words, for the client: `rogueNotes(state, rogue)` (with a free move
   waiting), `roomNotes(state, cell)` and `cantMoveTo(state, cell)` (`why.ts`).
 - **Unseen** is one definition, `isUnseen(state, rogue)` (`engine/state.ts`). A

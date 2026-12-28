@@ -26,8 +26,8 @@ decides a rule itself.
   normal and expected goes on by itself: enemies moving and attacking, the
   Alarm rising, Refresh, a card already read taking effect again. What is new,
   has to be read, or changes how the game stands waits for a press when that
-  press is all there is to do: an encounter card, a card the Alarm brings into
-  play, a death. When the player can act, the same information asks for
+  press is all there is to do: an encounter card, what the Alarm sets off, a
+  death. When the player can act, the same information asks for
   nothing: it rests in the "now" box, never closed or dismissed, as the last
   thing that happened, and they act. A decision is different: it's always the
   player's to make, however few options it has.
@@ -822,7 +822,7 @@ precedence:
   card lights up where it is (see [Playing cards](#playing-cards)). The box
   says which ("To choose, click a room that's ringed"). A rogue is picked with a
   button, their token and name ("Treat whom?"); their token on the map doesn't
-  answer. Answers with nothing to click ("Yes", "Gain 5 gear", "Will") are
+  answer. Answers with nothing to click ("Yes", "Gain 4 gear", "Will") are
   buttons too, and so is an injury First Aid can treat: it lies in front of a
   rogue who may not be the one on screen. The roll of the
   answer pointed at shows under the question (see [Odds](#odds)).
@@ -965,7 +965,7 @@ box, and is where it's answered. The cards that can be picked are ringed, and
 the rest are dimmed.
 
 - **One card** (Holding Cells' item): "To choose, click a card in the list".
-  Clicking it answers. "Gain 5 gear" is a button in the box, as ever.
+  Clicking it answers. "Gain 4 gear" is a button in the box, as ever.
 - **Several cards** (Cool Head, up to three): clicking a card marks it, and
   again takes the mark off, as in an opening hand. A marked card is dimmed under
   the same round badge, with a tick: it's chosen. Once as
@@ -976,7 +976,7 @@ the rest are dimmed.
   rogue's button; then the list is that rogue's, whoever is on screen.
 - **The list is still the player's to close**, to look at the map: its Close,
   or the pile itself. The back key closes it too, except while the question can
-  be backed out of (Cool Head's): then the key is the box's Back, as on any
+  be backed out of: then the key is the box's Back, as on any
   question, the list closes with the action, and its Close shows no key. The question waits, the marks stay, and the pile
   (the deck's Look tab, for the deck) is ringed: pressing it opens the list
   again. While the question waits, that is the list it opens, another rogue's
@@ -1046,7 +1046,7 @@ or which phase it is.
 | The Alarm rises, to a threshold or not | No | |
 | A roll lands | No | |
 | A rogue draws an encounter | Yes | Whoever drew it |
-| A card the Alarm brings into play (Varick at 10) | Yes | The rogue who draws the round's first encounter |
+| The Alarm reaches a threshold that does something (Varick at 10) | Yes | The rogue who draws the round's first encounter |
 | A rogue dies | Yes | That rogue |
 | A roll comes to something, or a room's On Reveal does | It rests, if a player is asked something next; otherwise yes | Whoever rolled, or walked in |
 
@@ -1092,9 +1092,11 @@ nobody can act until it is over:
   that doesn't wait is a card that ended with an answer its rogue picked (Encumbered,
   "Discard which item?"): they have read it and chose what it did, so that step
   passes by itself, for the others to see what was chosen;
-- the Alarm reached a threshold that brought a card into play, right after the
-  step in which it rose: the card on stage, the threshold's text, and where the
-  card appeared. A threshold that did nothing has no step;
+- the Alarm reached a threshold that did something, right after the step in which
+  it rose: the card it brought into play on stage, or the Alarm when it brought
+  none, the threshold's text, and what it did. When it kills every rogue still in
+  the scenario, the first of them leads it. A threshold that did nothing has no
+  step;
 - a rogue died: their token on stage, and the objectives that settled, by
   itself after whatever killed them. When a roll or an encounter that waits for
   that same rogue killed them, one press covers both. The last rogue's death is
@@ -1156,16 +1158,15 @@ box, on every screen: nobody closes it or puts it away, and it is replaced by
 whatever happens next. It is what the last roll came to (its outcome and what it
 did), or what a room's On Reveal did: the room on stage, who revealed it, its On
 Reveal as printed, and what it did ("2 locks added at Sudden Portcullis",
-"Imperial Guard appeared at Patrol Route"). A room with no On Reveal, or whose
-On Reveal did nothing this time (the Front Office at Alarm 10), just turns over.
+"Imperial Guard appeared at Patrol Route"). A room with no On Reveal just turns over.
 
 - **On the acting rogue's own turn, which goes on**, it has the box, with the
   turn's buttons and what is left of the turn under it. Spider walks into Sudden
   Portcullis, reads that 2 locks came, and picks one: there is nothing to press
   in between.
 - **Under something else that is asked**, it is a strip at the foot of the box:
-  the choice it led to (Holding Cells asking what to take, a chance to Dodge
-  what an attack back would do), or the next rogue's turn (Spider's Sprained
+  the choice it led to (Chokehold asking whether to spare the enemy it defeated, a
+  chance to Dodge what an attack back would do), or the next rogue's turn (Spider's Sprained
   Ankle, tested as his turn ended, while Lydia acts). It has the line in small
   capitals, the outcome, the roll's bar or what it is, and what it did.
 - **Something being weighed covers it** (see [Odds](#odds)), and it comes back.
@@ -1586,8 +1587,8 @@ classes; what their frame's marks say, in words: health, gear, where their turn
 stands ("Acting: 3 of 4 actions left", "Held their turn: still to act this
 round", "Turn done"), everyone who plays them, that they're hidden, that their next move is free,
 what keeps them in their room, and a test they have still to make and what failing it costs; then
-their four stats, their ability, what each injury in play does, their items in
-play with the uses left on each and whether it's exhausted, and Barlo when he's with them. Each stat is its icon (a dumbbell
+their four stats, their ability, what each injury in play does, and their items
+and allies in play (Barlo, once he's with them) with the uses left on each and whether it's exhausted. Each stat is its icon (a dumbbell
 for Might, a key for Dexterity, chevrons for Agility, a flame for Will) over its
 name and a pip per point, so a rogue's strengths read at a glance without
 reading numbers; the team picker's tiles show them the same way.

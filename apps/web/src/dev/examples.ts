@@ -441,12 +441,20 @@ const CHOKEHOLD_WAITING: Step[] = [
   onlyAnswer,
 ];
 
-/** Holding Cells' deal succeeded: what Spider takes is still to choose. */
-const DEAL_MADE: Step[] = [
+/** Holding Cells asks Spider: gear, or an item from the deck. */
+const GEAR_OR_ITEM: Step[] = [
   debug({ op: "placeRogue", rogue: "spider", cell: "C1" }),
   debug({ op: "reveal", cell: "C1" }),
+  choose("spider", "location:take"),
+];
+
+/** Spider talks Barlo into coming along. */
+const BARLO_JOINS: Step[] = [
+  debug({ op: "placeRogue", rogue: "spider", cell: "A1" }),
+  debug({ op: "reveal", cell: "A1" }),
   debug({ op: "forceDice", values: [6, 6] }),
-  choose("spider", "location:deal"),
+  choose("spider", "location:convince"),
+  choose("spider", "choice:will"),
   roll,
 ];
 
@@ -672,7 +680,7 @@ const ROOM: Example[] = [
   },
   {
     name: "four-locks",
-    about: "Four locks: the Cell Block Gate",
+    about: "Four locks, on a room with a rule of its own: the Cell Block Gate",
     setup: quiet(),
     steps: [],
     cell: "D2",
@@ -1261,7 +1269,7 @@ const PROPOSALS: Example[] = [
     steps: [
       ...give("spider", "sleight-of-hand"),
       debug({ op: "setGear", rogue: "spider", value: 5 }),
-      debug({ op: "placeRogue", rogue: "spider", cell: "B4" }),
+      debug({ op: "placeRogue", rogue: "spider", cell: "A1" }),
       ...endRound(["spider", "lydia"]),
       debug({ op: "forceDice", values: [1, 2] }),
       roll,
@@ -1613,6 +1621,17 @@ const NOW: Example[] = [
     step: "threshold",
   },
   {
+    name: "step-alarm-all-killed",
+    about: "The Alarm reached 20, which killed both rogues: waits for the first of them",
+    setup: quiet({ encounters: ["heightened-security", "heightened-security"] }),
+    // Past 10 first, so that Varick is in play already.
+    steps: [9, 19].flatMap((value) => [
+      debug({ op: "setAlarm", value }),
+      ...endRound(["spider", "lydia"]),
+    ]),
+    step: "threshold",
+  },
+  {
     name: "step-encounter",
     about:
       "Heightened Security, which asks nothing, with what it did: waits for Spider, who drew it",
@@ -1642,21 +1661,35 @@ const NOW: Example[] = [
   },
   {
     name: "rest-reveal-guards",
-    about: "Barracks revealed: the two guards it called up, resting while Spider goes on",
+    about: "Barracks revealed: the two guards that appeared, resting while Spider goes on",
     setup: quiet(),
     steps: intoRoom("D4", "E4"),
   },
   {
     name: "rest-reveal-varick",
-    about: "Front Office revealed with the Alarm low: Varick arrives, and Spider goes on",
+    about: "Front Office revealed: guards are Hunters now, Varick arrives, and Spider goes on",
     setup: quiet(),
     steps: intoRoom("C4", "B4"),
   },
   {
-    name: "rest-before-choice",
-    about: "Holding Cells' deal succeeded: its result rests under what it asks Spider to take",
+    name: "rest-reveal-hunters",
+    about:
+      "Front Office revealed once Varick has appeared: guards are Hunters now, and that is all",
     setup: quiet(),
-    steps: DEAL_MADE,
+    steps: [debug({ op: "spawnEnemy", defId: "varick", cell: "A1" }), ...intoRoom("C4", "B4")],
+  },
+  {
+    name: "test-barlo",
+    about:
+      "Barlo picks a lock for Spider, who brings him along: 1 gear and no action, and he exhausts",
+    setup: quiet(),
+    steps: [...BARLO_JOINS, use("spider", "barlo"), choose("spider", "choice:A1")],
+  },
+  {
+    name: "rest-before-choice",
+    about: "Chokehold defeated the guard: its result rests under whether Spider spares it",
+    setup: quiet(),
+    steps: [...CHOKEHOLD_WAITING, debug({ op: "forceDice", values: [6, 6] }), roll],
   },
   {
     name: "step-result-killed",
@@ -2146,9 +2179,9 @@ const NOW: Example[] = [
   },
   {
     name: "choice-deck",
-    about: "Holding Cells: 5 gear on a button, or an item picked in the deck's list",
+    about: "Holding Cells: 4 gear on a button, or an item picked in the deck's list",
     setup: quiet(),
-    steps: DEAL_MADE,
+    steps: GEAR_OR_ITEM,
   },
   {
     name: "choice-focused",
@@ -2525,7 +2558,7 @@ const BAND: Example[] = [
     steps: [
       ...give("spider", "all-according-to-plan", "sleight-of-hand"),
       debug({ op: "setGear", rogue: "spider", value: 5 }),
-      debug({ op: "placeRogue", rogue: "spider", cell: "B4" }),
+      debug({ op: "placeRogue", rogue: "spider", cell: "A1" }),
       ...endRound(["spider", "lydia"]),
       debug({ op: "forceDice", values: [1, 2] }),
       roll,
@@ -2656,7 +2689,7 @@ const PILE_VIEWER: Example[] = [
     name: "choice-deck",
     about: "Holding Cells' item is picked in the deck's list: only the items are lit",
     setup: quiet(),
-    steps: DEAL_MADE,
+    steps: GEAR_OR_ITEM,
     ui: { pileOpen: "deck" },
   },
   {
@@ -2744,16 +2777,6 @@ const LOG: Example[] = [
     steps: [choose("spider", "endTurn"), choose("lydia", "endTurn")],
     ui: { leftPanel: "log" },
   },
-];
-
-/** Spider talks Barlo into coming along. */
-const BARLO_JOINS: Step[] = [
-  debug({ op: "placeRogue", rogue: "spider", cell: "A1" }),
-  debug({ op: "reveal", cell: "A1" }),
-  debug({ op: "forceDice", values: [6, 6] }),
-  choose("spider", "location:convince"),
-  choose("spider", "choice:will"),
-  roll,
 ];
 
 /** Spider, beside the exit with the way open, walks out. */
@@ -3237,8 +3260,18 @@ const DETAILS: Example[] = [
     rogue: "spider",
   },
   {
+    name: "guard-hunts",
+    about: "A guard two rooms from Spider, who has revealed the Front Office: a Hunter, on its way",
+    setup: quiet(),
+    steps: [
+      debug({ op: "reveal", cell: "D4" }),
+      debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "D4" }),
+      ...intoRoom("C4", "B4"),
+    ],
+  },
+  {
     name: "with-barlo",
-    about: "Spider travelling with Barlo",
+    about: "Spider travelling with Barlo, whose card is among what is in play",
     setup: quiet(),
     steps: [
       debug({ op: "placeRogue", rogue: "spider", cell: "A1" }),

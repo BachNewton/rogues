@@ -119,7 +119,7 @@ in seat order. That rogue either takes it or **holds** it:
 - **The last rogue left to act can't hold**, having nobody to pass to.
 - **A dead or escaped rogue is skipped.**
 - **A held turn hasn't happened**: what comes at the end of a turn (Sprained
-  Ankle's test) waits for the turn the rogue takes.
+  Ankle's test, the Cell Block Gate's discard) waits for the turn the rogue takes.
 
 With seats A, B and C, and the players wanting the order C, B, A: A holds, B
 holds, C takes their turn; A holds again, B takes their turn; then A takes
@@ -241,9 +241,10 @@ first is still being built up to, and the rogue may back out of it.
 
 - **What it covers:** on their own turn, whatever follows the rogue's own choice:
   which room ("Pick a lock where?"), which enemy, which stat (Barlo's Cell), whom
-  (First Aid), which cards of a pile (Cool Head), and the test waiting for its
-  roll. It covers the basic actions (Attack, Pick a lock, Sneak), an item's
-  ability, an Action card and a location's action alike, with a roll or without.
+  (First Aid), which cards of a pile (Cool Head), gear or an item (Holding
+  Cells), and the test waiting for its roll. It covers the basic actions (Attack,
+  Pick a lock, Sneak), an item's ability, an Action card and a location's action
+  alike, with a roll or without.
 - **Backing out goes all the way back**, from any of its questions: to the moment
   before the rogue chose the action, with everything it cost given back.
 - **What it costs is held, not spent**, until the rogue can no longer back out:
@@ -251,10 +252,10 @@ first is still being built up to, and the rogue may back out of it.
   boosts added. A card that is held isn't in the discard pile yet.
 - **What it doesn't cover:** a test or a choice the rogue didn't bring on
   themselves (an encounter card, Trapped Hallway on entering, Sprained Ankle at
-  the end of the turn), one that follows something revealed (what to take in
-  Holding Cells, once its deal succeeded), and anything outside their turn. Once
-  another rogue has answered something since, it is final too: nobody takes back
-  what someone else has done.
+  the end of the turn), one that follows something revealed (a chance to Dodge,
+  once an attack has failed), and anything outside their turn. Once another rogue
+  has answered something since, it is final too: nobody takes back what someone
+  else has done.
 
 ## Sneaking and being Hidden
 
@@ -301,8 +302,7 @@ beside the rogue who drew it, Grav's location included: it was never outside.
 Enemies already with Grav still attack any other rogue there who isn't hidden.
 
 A piece that can't leave isn't moved by anything: not by its own Move, not by a
-card (Quick), not by the threat phase, and not by a location that calls enemies
-to it. It can still be defeated or discarded.
+card (Quick), and not by the threat phase. It can still be defeated or discarded.
 
 ## Enemies
 
@@ -363,17 +363,23 @@ Keywords:
 
 In Jailbreak:
 
-- **Holding Cells**' once-per-game limit counts attempts, not successes.
-- **Barlo's Cell** can be attempted until it succeeds. During Jailbreak, Barlo
-  just follows the rogue; his card's ability is only a reward for later.
-- **Front Office:** the Alarm 9-or-lower condition also applies to moving Varick
-  there if he's already in play.
-- **Barracks:** "no guards here" means no Imperial Guards. Its search takes two of
-  the encounter deck's three guards and shuffles the deck after, and never takes a
-  Patrol Route's set-aside guard.
-  ([Issue #17](https://github.com/BachNewton/rogues/issues/17))
-- **Patrol Route:** Jailbreak sets aside an Imperial Guard for each one, so a
-  reveal always brings one, and never searches or shuffles the encounter deck.
+- **Cell Block Gate:** the discard is the last thing a turn that ends there does,
+  after what injuries and cards played that turn do then. It isn't a draw: with an
+  empty deck nothing is discarded, and nobody takes damage.
+- **Holding Cells:** each rogue can do this once per game, and takes the gear or
+  the item, not both. The deck is shuffled after an item is taken from it.
+- **Barlo's Cell** can be attempted until it succeeds. From then on Barlo's card is
+  in play for the rogue who convinced him, ready and at no cost, and for the rest of
+  the scenario they can use its ability as it is printed, its 1 gear included.
+- **Front Office:** its 2P locks are on its face-down side, and its Defense is 8 on
+  both. Once it is revealed every Imperial Guard has Hunter, those that come into
+  play later included, wherever they come from. Varick has appeared once he has been
+  put into play, so one who is elsewhere stays there and one who was defeated
+  doesn't come back.
+- **Barracks:** "no guards here" means no Imperial Guards.
+- **Guards that locations bring in:** Jailbreak sets aside two Imperial Guards for
+  the Barracks and one for each Patrol Route, so a reveal always brings them,
+  whatever other guards are in play, and never touches the encounter deck.
 
 ## Damage, fatigue and the end of the game
 
@@ -393,7 +399,11 @@ Jailbreak's **Alarm 10** puts Varick into play in the Front Office, even while i
 still face down, and doesn't reveal it: only a rogue entering reveals a location.
 It does nothing if he is already in play, wherever he is, or has been defeated.
 
+Jailbreak's **Alarm 20** kills every rogue still in the scenario, wherever they
+are and whatever their health. It is a death, not damage, so nothing that
+prevents damage stops it. Rogues who have escaped are safe. With nobody left, the
+game ends at once, and the objectives settle as for any death.
+
 ## Out of scope for the first playable
 
-- Jailbreak's Alarm 20 event (Codex B): its content isn't written yet.
 - Campaign progression: spending XP and gold on upgrades between scenarios.

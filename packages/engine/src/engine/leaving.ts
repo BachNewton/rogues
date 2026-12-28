@@ -2,9 +2,8 @@
  * What keeps a piece in its room, and what keeps one out of a room. Every
  * movement asks here before a rogue or an enemy leaves one, and before an enemy
  * enters one, whatever moves it: the Move action, a card, an enemy's own move
- * in the threat phase, a room's On Reveal calling enemies to it. A new rule
- * that keeps pieces where they are is added here, and every movement, and
- * everything a UI says about it, follows. An enemy put into play somewhere
+ * in the threat phase. A new rule that keeps pieces where they are is added
+ * here, and every movement, and everything a UI says about it, follows. An enemy put into play somewhere
  * hasn't moved there: nothing here stops it.
  *
  * Locks are not here: they close a room both ways, to rogues alone (`canMove`).

@@ -1,11 +1,26 @@
 /** Location cards: face-down backs, Jailbreak's rooms, and the passages. */
 import type { LocationDef } from "../defs.ts";
-import { addLocks, drawCards, escapeScenario, gainGear, raiseAlarm } from "../engine/effects.ts";
-import { moveEnemyTo, spawnEnemy, spawnFromSetAside } from "../engine/enemies.ts";
+import {
+  addLocks,
+  discardFromDeck,
+  drawCards,
+  escapeScenario,
+  gainGear,
+  raiseAlarm,
+} from "../engine/effects.ts";
+import { spawnFromSetAside } from "../engine/enemies.ts";
 import { choose } from "../engine/prompt.ts";
 import { skillTest } from "../engine/skillTest.ts";
 import { cardName, defOf, enemiesAt, getLocation, log } from "../engine/state.ts";
-import { deckOf, ENCOUNTER_DECK, handOf, moveCard, shufflePile } from "../engine/zones.ts";
+import {
+  deckOf,
+  findIn,
+  handOf,
+  inPlayOf,
+  moveCard,
+  SET_ASIDE,
+  shufflePile,
+} from "../engine/zones.ts";
 import type { Uid } from "../types.ts";
 
 const BACKS: LocationDef[] = [
@@ -23,8 +38,8 @@ const BACKS: LocationDef[] = [
     name: "Front Office",
     type: "Prison — Unrevealed",
     side: "back",
-    defense: 10,
-    locks: { count: 1, perRogue: true },
+    defense: 8,
+    locks: { count: 2, perRogue: true },
     text: "",
   },
   {
@@ -76,7 +91,10 @@ const ROOMS: LocationDef[] = [
     side: "front",
     defense: 8,
     locks: { count: 2, perRogue: true },
-    text: "",
+    text: "When you end your turn here, discard the top card of your deck.",
+    *endOfTurn({ state, rogue }) {
+      discardFromDeck(state, rogue, 1);
+    },
   },
   {
     id: "barlos-cell",
@@ -105,6 +123,9 @@ const ROOMS: LocationDef[] = [
           if (result.success) {
             rogue.withBarlo = true;
             log(state, { type: "barloJoined", rogue: rogue.id });
+            // His card is theirs to use from now on, as if they had played it.
+            const barlo = findIn(state, SET_ASIDE, "barlo");
+            if (barlo !== null) moveCard(state, barlo, inPlayOf(rogue.id), SET_ASIDE);
           }
         },
       },
@@ -117,25 +138,19 @@ const ROOMS: LocationDef[] = [
     side: "front",
     defense: null,
     locks: null,
-    text: "As an action, test 7 Will to make a deal. If you succeed, gain 5 gear or search your deck for an item card and draw it. (Limit once each per game.)",
+    text: "As an action, choose one: gain 4 gear, or search your deck for an item card and draw it. (Limit once each per game.)",
     actions: [
       {
-        id: "deal",
-        label: "Make a deal",
+        id: "take",
+        label: "Gain 4 gear or draw an item",
         limit: "rogueGame",
         *resolve({ state, rogue }) {
-          const result = yield* skillTest(state, rogue, {
-            stat: "will",
-            target: 7,
-            label: "Make a deal",
-          });
-          if (!result.success) return;
           const items = rogue.deck.filter((uid) => {
             const def = defOf(state, uid);
             return def.category === "player" && def.type === "item";
           });
-          const answer = yield* choose(rogue.id, "Your end of the deal", [
-            { value: "gear", label: "Gain 5 gear" },
+          const answer = yield* choose(rogue.id, "Gear or an item?", [
+            { value: "gear", label: "Gain 4 gear" },
             ...items.map((uid) => ({
               value: String(uid),
               label: `Take ${cardName(state, uid)}`,
@@ -143,7 +158,7 @@ const ROOMS: LocationDef[] = [
             })),
           ]);
           if (answer === "gear") {
-            gainGear(state, rogue, 5);
+            gainGear(state, rogue, 4);
             return;
           }
           const uid: Uid = Number(answer);
@@ -158,18 +173,15 @@ const ROOMS: LocationDef[] = [
     name: "Front Office",
     type: "Prison",
     side: "front",
-    defense: 10,
+    defense: 8,
     locks: null,
     revealText:
-      "If Alarm is 9 or lower, put Varick into play here. If he is already in play at another location, move him here.",
+      "Imperial Guards have Hunter for the rest of the scenario. If Varick has not appeared yet, he appears here.",
     text: "",
     *onReveal({ state, cell }) {
-      if (state.alarm > 9) return;
-      const inPlay = state.enemies.find((e) => e.defId === "varick");
-      if (inPlay) {
-        if (inPlay.location !== cell) moveEnemyTo(state, inPlay, cell);
-        return;
-      }
+      state.hunters.push("imperial-guard");
+      log(state, { type: "gainedHunter", defId: "imperial-guard" });
+      // Once he has appeared he is set aside no longer, wherever he is or whatever became of him.
       spawnFromSetAside(state, "varick", cell);
     },
   },
@@ -180,24 +192,11 @@ const ROOMS: LocationDef[] = [
     side: "front",
     defense: null,
     locks: null,
-    revealText:
-      "Move all Imperial Guards to this location. If there are none, search the encounter deck and discard pile for two to play here.",
+    revealText: "Two Imperial Guards appear here.",
     text: "As an action: While you are Hidden or there are no guards here, gain 3 gear and 1 XP. (Group limit once per game.)",
+    // The scenario sets aside two guards for it, outside the encounter deck.
     *onReveal({ state, cell }) {
-      const guards = state.enemies.filter((e) => e.defId === "imperial-guard");
-      if (guards.length > 0) {
-        for (const guard of guards) {
-          if (guard.location !== cell) moveEnemyTo(state, guard, cell);
-        }
-        return;
-      }
-      const isGuard = (uid: Uid) => state.cards[uid]?.defId === "imperial-guard";
-      const found = [
-        ...state.encounterDeck.filter(isGuard),
-        ...state.encounterDiscard.filter(isGuard),
-      ].slice(0, 2);
-      for (const uid of found) spawnEnemy(state, uid, cell);
-      shufflePile(state, ENCOUNTER_DECK);
+      for (let i = 0; i < 2; i++) spawnFromSetAside(state, "imperial-guard", cell);
     },
     actions: [
       {

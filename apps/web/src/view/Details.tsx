@@ -59,7 +59,6 @@ export interface RogueCardData extends RogueDetails {
   health: { now: number; max: number } | null;
   /** Their gear in words, with what of it is held. */
   gear: string;
-  withBarlo: boolean;
   /** Where their turn stands; null once they're out of the game. */
   turn: { glyph: GlyphName; text: string } | null;
   /** Who plays them, in words, when that tells rogues apart: "you and Sam". */
@@ -67,7 +66,7 @@ export interface RogueCardData extends RogueDetails {
   hidden: boolean;
   /** What is true of them for now, in the engine's words. */
   notes: RogueNote[];
-  /** Their items in play: what each is, its uses left and whether it's exhausted. */
+  /** Their items and allies in play: what each is, its uses left and whether it's exhausted. */
   items: {
     uid: Uid;
     name: string;
@@ -131,7 +130,6 @@ function rogueCard(scene: Scene, id: string): DetailsData | null {
       ...rogueDetails(state, r),
       health: r.status === "active" ? { now: r.health, max: r.maxHealth } : null,
       gear: gearWords(m),
-      withBarlo: r.withBarlo,
       turn: turnWords(m),
       playedBy: players.length > 0 ? listed(players) : null,
       hidden: r.status === "active" && r.hidden,
@@ -262,13 +260,6 @@ export function RogueCardView({ rogue }: { rogue: RogueCardData }) {
           )}
           <Glyph name="gear" />
           {rogue.gear}
-          {rogue.withBarlo && (
-            <>
-              <span className="r-details-sep" />
-              <Glyph name="ally" />
-              With Barlo
-            </>
-          )}
         </span>
         {rogue.turn && (
           <span className="r-details-line">

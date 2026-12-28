@@ -141,7 +141,7 @@ export interface Keyword {
   text: string;
 }
 
-/** The keywords an enemy has now: a Shadow Servitor is a Hunter only from Alarm 10. */
+/** The keywords an enemy has now: a Shadow Servitor is a Hunter only from Alarm 10, an Imperial Guard once the Front Office is revealed. */
 export function enemyKeywords(state: GameState, enemy: Uid): Keyword[] {
   const def = enemyDef(getEnemy(state, enemy));
   return [
