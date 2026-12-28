@@ -26,10 +26,9 @@ import { reasonLine, statesByCard } from "../game/cardStatus.ts";
 import { type HeldItem, heldItem } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
 import { oddsOf } from "../game/odds.ts";
-import { type Aim, againWords, aimAt, sameSource } from "../ui/acting.ts";
+import { type Aim, aimAt, sameSource } from "../ui/acting.ts";
 import { cardOption, choiceFor, markOption, sheetOption } from "../ui/menuModel.ts";
 import { type ActionData, ActionsView, actionsData } from "./Actions.tsx";
-import { Again, type AgainData, againData } from "./Again.tsx";
 import { AbilityFace, CardFace, type Refusal, RefusalNote } from "./Card.tsx";
 import { MARKED, UNMARKED } from "./cardNote.ts";
 import { detailsKey } from "./detailsKey.ts";
@@ -59,8 +58,6 @@ export interface CardLook {
   selected: boolean;
   /** It's being dragged. */
   lifted: boolean;
-  /** What pressing it again does, while it's held up. */
-  again: AgainData | null;
   /** The keyboard or gamepad cursor is on it. */
   cursor: boolean;
   /** It just refused to be played. */
@@ -93,7 +90,6 @@ export interface AbilityCard {
   description: string;
   selected: boolean;
   lifted: boolean;
-  again: AgainData | null;
   /** The keyboard or gamepad cursor is on it. */
   cursor: boolean;
 }
@@ -158,7 +154,6 @@ function cardLook(
     stopped: stoppedWords(card),
     selected: taken === "click",
     lifted: taken === "drag",
-    again: againData(ui, againWords(ui.taken, source)),
     cursor:
       ui.cursorVisible &&
       ui.cursor.zone === zone &&
@@ -198,7 +193,6 @@ export function rowData(scene: Scene, rogue: RogueState): RowData {
           description: ability ? [ability.label, roll].filter(Boolean).join(". ") : def.ability,
           selected: taken === "click",
           lifted: taken === "drag",
-          again: againData(ui, againWords(ui.taken, source)),
           cursor: ui.cursorVisible && ui.cursor.zone === "sheet",
         }
       : null,
@@ -310,7 +304,6 @@ export function RowView({
               {...events?.({ kind: "ability" })}
             >
               <AbilityFace who={ability.badge} />
-              <Again again={ability.again} />
             </button>
           )}
           {row.inPlay.map((card, i) => (
@@ -336,7 +329,6 @@ export function RowView({
             >
               <CardFace defId={card.defId} size="mini" item={card} stopped={card.stopped} />
               <RefusalNote refusal={card.refusal} />
-              <Again again={card.again} />
             </button>
           ))}
         </div>
@@ -378,7 +370,6 @@ export function RowView({
                 </span>
               )}
               <RefusalNote refusal={card.refusal} />
-              <Again again={card.again} />
             </button>
           ))}
         </div>

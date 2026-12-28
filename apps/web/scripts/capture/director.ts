@@ -201,7 +201,7 @@ export async function direct(stage: Stage, { glide }: { glide: boolean }): Promi
 
   /** What the "now" box says, for the log. */
   async function said(): Promise<string> {
-    const box = page.locator(".r-now").first();
+    const box = page.locator(".r-now-place > .r-now").first();
     if ((await box.count()) === 0) return "";
     return (await box.innerText()).replace(/\s+/g, " ").trim().slice(0, 240);
   }
@@ -218,8 +218,10 @@ export async function direct(stage: Stage, { glide }: { glide: boolean }): Promi
         const el = document.elementFromPoint(px, py);
         return el !== null && el.closest(busy) === null;
       };
+      // Never in the band, where a card can move under a pointer that rests.
+      const bottom = document.querySelector(".r-band")?.getBoundingClientRect().top ?? innerHeight;
       let best: { x: number; y: number; d: number } | null = null;
-      for (let py = 30; py < innerHeight - 30; py += 20) {
+      for (let py = 30; py < bottom - 30; py += 20) {
         for (let px = 30; px < innerWidth - 30; px += 20) {
           const d = Math.hypot(px - x, py - y);
           if (d < 120 || (best && d >= best.d)) continue;

@@ -18,6 +18,7 @@ import { scaled } from "../ui/settings.ts";
 import { useUi } from "../ui/store.ts";
 import { type BandEvents, BandView, bandData } from "./Band.tsx";
 import { activateCard, press, pressEndTurn, pressHold } from "./cardActions.ts";
+import { EncounterDeck } from "./EncounterDeck.tsx";
 import { GhostView, ghostData, labelOver, useTrail } from "./Ghost.tsx";
 import {
   type HandOverData,
@@ -194,6 +195,7 @@ export function Hud() {
     <div className="r-hud">
       <Round scene={scene} viewed={focus?.id ?? null} />
       <LeftColumn />
+      <EncounterDeck state={scene.state} />
       <div className="r-side">
         <NowPanel scene={scene} />
       </div>

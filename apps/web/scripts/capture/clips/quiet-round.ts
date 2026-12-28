@@ -1,14 +1,5 @@
 import { clip } from "../clip.ts";
-import type { Director } from "../director.ts";
-
-/** Waits for the "now" box to say this, looking on every frame so the caption changes with it. */
-const says = async (d: Director, text: string) => {
-  await d.page.waitForFunction(
-    (t) => document.querySelector(".r-now")?.textContent?.includes(t),
-    text,
-    { polling: "raf" },
-  );
-};
+import { reaches } from "../waits.ts";
 
 export default clip({
   about: "The end of a round in which nothing happens: each step, at the pace the game shows it",
@@ -24,23 +15,22 @@ export default clip({
     await d.hold(2600);
     await d.click("button:End turn", { after: 500 });
     await d.click("button:End anyway?", { after: 0 });
-    await says(d, "No enemy moves");
-    d.caption("THREAT 1 of 4: MOVE (passes by itself)");
-    await says(d, "No enemy attacks");
-    d.caption("THREAT 2 of 4: ATTACK (passes by itself)");
-    await says(d, "The Alarm rises");
-    d.caption("THREAT 3 of 4: ALARM (passes by itself)");
-    await says(d, "Spider's encounter");
-    d.caption("THREAT 4 of 4: ENCOUNTERS. Spider's card waits for a press.");
-    await d.hold(2600);
+    await d.away();
+    await reaches(d, "move");
+    d.caption("MOVE and ATTACK pass by themselves. There is nothing to say, so there is no box.");
+    await reaches(d, "alarm");
+    d.caption("ALARM. It rises, by itself.");
+    await reaches(d, "encounters");
+    d.caption("ENCOUNTERS. Spider's card waits for a press.");
+    await d.hold(4600);
     await d.click("button:Continue", { after: 0 });
-    await says(d, "Lydia's encounter");
-    d.caption("THREAT 4 of 4: ENCOUNTERS. Lydia's card waits for a press.");
-    await d.hold(2600);
+    d.caption("Lydia's card waits for a press.");
+    await d.away();
+    await d.hold(4600);
     await d.click("button:Continue", { after: 0 });
-    await says(d, "Round 2 begins");
-    d.caption("REFRESH, round 2 (passes by itself)");
-    await says(d, "Spider's turn");
+    d.caption("REFRESH, round 2, by itself.");
+    await d.away();
+    await reaches(d, "turns");
     d.caption("Spider's turn, round 2.");
     await d.hold(2600);
   },

@@ -49,7 +49,7 @@ describe("an option's odds, in words", () => {
   it("are how a roll already made would come out", () => {
     expect(card("odds-after-roll", "all-according-to-plan")).toMatchObject({ text: "Succeeds" });
     expect(card("odds-after-roll-less", "sleight-of-hand")).toMatchObject({
-      text: "1 short",
+      text: "Fails",
       damage: "2 → 1",
     });
   });
@@ -89,15 +89,15 @@ describe("outside the now box", () => {
 describe("the now box's own buttons", () => {
   it("have the odds of what they answer, Pass included, and none for one that changes nothing", () => {
     const now = (name: string) =>
-      nowData(scene("Now", name)).buttons.map((b) => [b.label, b.odds?.text ?? null]);
+      nowData(scene("Now", name))?.buttons.map((b) => [b.label, b.odds?.text ?? null]);
     expect(now("choice-odds")).toEqual([
       ["Will", "42%"],
       ["Might", "58%"],
       ["Back", null],
     ]);
     expect(now("pass-odds")).toEqual([["Pass", "8%"]]);
-    expect(now("after-roll")[0]).toEqual(["Pass", null]);
-    expect(now("test")[0]).toEqual(["Roll", null]);
+    expect(now("after-roll")?.[0]).toEqual(["Pass", null]);
+    expect(now("test")?.[0]).toEqual(["Roll", null]);
   });
 });
 

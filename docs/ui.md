@@ -44,12 +44,15 @@ decides a rule itself.
   game pans, zooms or centres it for them: not a turn beginning, not an enemy
   moving out of view.
 - **Show things where they happen.** A guard moving is shown on the map, damage
-  lands on the rogue, a played card leaves the hand. The "now" box explains the
-  one event in focus; it doesn't replace the map.
-- **One place says what is happening now, and why.** The "now" box has a fixed
-  place and size and is never empty: whatever is being resolved, or whose turn
-  it is. What came before is under it, and what comes next is to the right of
-  the lit phase in the round strip. Nothing pops up over the map to say it.
+  lands on the rogue, a played card leaves the hand. The "now" box adds only what
+  they can't show; it doesn't replace the map.
+- **One place says what is happening now.** What is being resolved is said in the
+  "now" box, at the one place and the one size, and it is gone when there is
+  nothing of the kind. What comes next is to the right of the lit phase in the
+  round strip. Nothing pops up over the map to say it.
+- **Words are earned too.** What the map, a card, a hand or a health bar already
+  shows is never said again in words. A figure says it before a sentence does, and
+  no text tells the player how to play.
 - **Space is earned.** The HUD keeps to the screen's edges: the round across
   the top, "now" at the right, the cards along the bottom, which is the one
   edge with the full width. What opens over the map (a menu, a pile's list)
@@ -152,19 +155,18 @@ nothing moves when something appears, goes or changes.
 | The round: its phases, over a frame per rogue and the Alarm | A strip across the top, 90px tall: the phases the full width, and under them a box each for the rogues (200px wide) and the Alarm (260px) | The same, scrolling sideways |
 | A rogue's menu: switching to them, finding them on the map | Under the strip, from their frame's left edge, inside the map's free area | A sheet from the bottom |
 | A details card (while a thing is hovered, focused or under the cursor) | Beside the thing, inside the map's free area | The same |
-| The "now" box | Right, just above the band, with the column under the strip to itself: 398 × 416px in a 1280 × 720 window, growing with the cards, whose size its stage has | The same, a little smaller |
+| The "now" box | Right, just above the band, 264 × 370px in any window, with the card it is about to its left, 200 × 280px. Gone when there is nothing to say | The same |
 | The objectives' summary, and the log's button on the row under it | Top left, under the round: 36px tall each | The same |
 | The log or the objectives (only while one is open) | A panel down the left side, below both controls: 340px wide, the log to the band, the objectives as tall as they need up to it | The same |
 | The band: the discard pile, the rogue on screen's cards in play, the basic actions, their hand, their plate, the deck | Along the bottom, the full width: a mini card's height and 42px | The same, with the piles above the row |
 | A pile's list (only while it's open) | Over the map's free area | The same, to the right edge |
-| The hand-over's label (while the rogue on screen changes) | Centred, just over the band | The same |
 | Game menu | Centre, over everything | Centre, over everything |
 | Room notice (only when something failed) | Top centre, under the strip | The same |
 | Title screen, or a campaign's lobby (no game on screen) | The whole window, alone | The same |
 
 **The map's free area** is what the HUD leaves clear: under the strip, left of
-the "now" column and above the band (865 × 452px in a 1280 × 720 window, 1476
-× 772px at 1920 × 1080). The open log or
+the "now" column and above the band (1000 × 452px in a 1280 × 720 window,
+1640 × 772px at 1920 × 1080). The open log or
 objectives lie over its left side and take nothing from it. The map fills the whole screen, behind the HUD, but
 it's the free area that it is centred in:
 fitting the map when a game first shows, Show on map and the map cursor all put
@@ -191,22 +193,22 @@ the right:
 
 - **Refresh**; in round 1 **Opening hands**, which takes its place (see
   [The opening hands](#the-opening-hands));
-- **Turns**, with how many are done ("1 of 4 done");
+- **Turns**, with how many are done ("1/4");
 - **Phase end**, the end of the player phase, only in a round where a card on
   the map has to do with it (Grasping Shadows): in most rounds nothing does;
 - the threat phase's steps: **Move**, **Attack**, **Alarm** and **Encounters**.
 
-The phase happening now is solid; a finished one is quieter, with a tick. Every
-phase always has a few words beside its name: what it did ("Drew a card, +1
-gear", "2 moved"), what it is doing ("1 moved, 1 to go"), or what to expect of
-it as things stand ("3 will attack", "Rises to 7", "4 cards"). One that will do
-nothing says why: "No enemies", "No one in reach", "No one beside them".
-Hovering a phase shows its details card: what the phase is, and the same in a
-sentence. The order of play, what to expect and why nothing happens come from
+The phase happening now is solid; a finished one is quieter, with a tick. Beside
+its name is only a number, and only when there is something to count: how many
+enemies will move or attack and how many encounters will be drawn, how far a
+phase under way has come ("1/2"), and how many there were. No number means that
+nothing will happen there. Refresh, the opening hands and the Alarm have none:
+what they do shows in the hands and on the Alarm's meter.
+Hovering a phase shows its details card: what the phase is, and in words what it
+did or what to expect of it, or why it will do nothing. The order of play, what to expect and why nothing happens come from
 the engine (`roundProgress`, `turnState`, `roundOutlook`); what a phase did is
 read back from the log (`roundPhases` in `game/round.ts`). Phases have set
-widths, each suited to the longest thing it says, so nothing moves as their
-words change.
+widths, so nothing moves as their numbers change.
 
 Under the phases is the party: a frame per rogue from the left, in seat order
 (see [Rogues on screen](#rogues-on-screen)), and at the right the **Alarm**:
@@ -219,8 +221,7 @@ of it shows.
 **The band** (`view/Band.tsx`) holds one rogue's things, the rogue on screen's,
 left to right: their discard pile; their cards in play; the three basic actions;
 their hand; their plate; and their deck. Whose cards they are shows in the name
-on the plate, in the ringed frame in the strip, and in the hand-over when the
-rogue on screen changes.
+on the plate and in the ringed frame in the strip.
 
 **The basic actions** (`view/Actions.tsx`) are a column between what's in play
 and what's in hand: **Attack**, a sword; **Pick lock**, a set of lockpicks; and
@@ -369,8 +370,8 @@ zoom.
 - **Text a room shows** is what its card says to a player, for as long as it's
   face up: its On Reveal, labelled as printed ("On Reveal: Place 1P locks on
   this location."), then its rules and actions. The engine puts it together
-  (`locationText`), and the room, its own card, its label
-  for screen readers and the "now" box all show that. The card's setup line ("Rogues start here") is
+  (`locationText`), and the room, its own card and its label for screen readers
+  all show that. The card's setup line ("Rogues start here") is
   for laying out a physical board, so it isn't shown.
 - **Locks and Defense** sit in the room's top-right corner, readable with the
   whole map on screen: a padlock with the room's Defense on it, the number to
@@ -434,9 +435,7 @@ zoom.
   rogue's colour, with that rogue's token standing on it, above the room. It
   never gets in the way: it covers no room, lets the pointer through and has no
   card. Who plays the rogue is on the rogue's own card. The same holds wherever
-  a partner looks: a card they're on rises on their side of the table, and what
-  they're reading shows in the "now" box, and neither catches the pointer or
-  opens a card.
+  a partner looks, and none of it catches the pointer or opens a card.
 - **An attached card** (Grasping Shadows) is a danger to anyone in the room: a
   haze in its colour creeps in from the room's edges and its icon sits in a
   column under the padlock, one per copy. Hovering an icon shows its card; its
@@ -447,8 +446,7 @@ zoom.
   has the same anchor on their frame and plate.
 
 **Phones in landscape** (under 500px tall). The HUD shrinks: the strip is
-lower and scrolls sideways, and the "now" box is narrower and as tall as the
-window leaves it.
+lower and scrolls sideways, and the "now" box is as tall as the window leaves it.
 
 **Ultra-wide (21:9 and wider).** The map is centred in its free area, with its
 pan limits set so it can't drift off-screen. Edge HUD stays at the edges, and
@@ -618,25 +616,22 @@ changes nothing in the box.
 
 | When | What the box shows |
 |---|---|
-| On a turn | The roll it would be, in place of the turn: "You're considering · Pick a lock · Cell Block A", **Need 8**, its bar, the chance and the sum. On stage, the card, the enemy or the room it is about. No dice, no outcome and no Roll |
+| On a turn | The roll it would be: whose, what for, what they add, **Need 8** and the chance, with the enemy's card beside the box when it is against one. A card pointed at in hand is shown there and not a second time beside the box. No dice and nothing to press |
 | What the last action came to rests in the box | The same, covering what rests, which is back when the pointer moves away. A pointer that hasn't moved since it came in shows nothing, so it never covers something nobody has read |
-| It would ask something first | The roll of the answer it is held over; until then one roll, when every answer comes to the same; otherwise each answer's, one under the other, up to three ("Will: need 9", "Might: need 9"), each with the box's whole width, in the stage's place too. Nothing, when an answer rolls nothing: then only the answers can say |
-| A choice is asked | The question stays, and the roll of the answer pointed at is under it |
-| A roll waits, on what would help it | The roll stays, with what would be added on its bar, hollow, and "72% now, 97% with Skillful", naming the card or the ability ("with Falo's ability"). One that leaves the chance as it is says so, and what it does instead: "Still 97% with Finesse, +1 lock". On a partner's screen a card in hand has no name: "97% with a card in hand" |
-| A failed roll can still be answered | The same, on the end of the bar: "Would succeed with All According to Plan", or "Would still be 1 short: 1 damage, not 2" |
+| It would ask something first | One roll, when every answer comes to the same; otherwise a line for each answer, up to six ("Will · Need 9 · 42%"). Nothing, when an answer rolls nothing: then only the answers can say |
+| A choice is asked | The roll of the answer pointed at, with the choice's Back, and still the card that asks |
+| A roll waits, on what would help it | The roll stays, with one more line, in the colour of what is only considered, for what would be added ("Skillful +3"), and the chance as "72% → 97%". What else it adds is said with it ("72% → 83%, +1 lock") |
+| A failed roll can still be answered | The same, and what it would come to: "Succeeds", or "Fails, damage 2 → 1" |
 | Steps are being shown | Nothing: the box isn't the player's to change |
 
 A roll only considered is told from one being made at a glance: the box's light
-edge goes quiet, its top line begins "You're considering" in the accent colour,
-and words about what is weighed have that colour. The box keeps its size, and a
-short linger (`NowPanel.tsx`) carries it across the gap from one card to the
-next. The thing's details card opens beside it as ever, clear of the box, and
-says nothing of odds.
+edge goes quiet and it has no Roll. It fades in and out, since nothing in the
+game has changed, and a short linger (`NowPanel.tsx`) carries it across the gap
+from one card to the next. The thing's details card opens beside it as ever,
+clear of the box, and says nothing of odds.
 
-**A partner's weighing shows the same way.** The box says "Spider is
-considering" and shows the same roll, since a partner's client says which option
-they are on (`net/attention.ts`). A card in their hand shows only its back, so
-its roll is "A card in hand", and never named.
+**What a partner weighs is theirs.** The box never shows it: only the room or the
+card they are on is marked, where it is (`net/attention.ts`).
 
 **The box's own buttons keep their odds** (`view/Odds.tsx`), since they are in
 it: Will and Might, Pass when passing leads to a roll. Pointing at End turn shows
@@ -666,23 +661,27 @@ where each can go comes from the engine's options.
 | Sneak | The rogue's own room |
 | The rogue's piece | A room they can move to |
 | An item or ally from the hand | The cards in play |
-| An event, or an item in play | The room or the enemy it is about; each of them, when it asks which. Anywhere on the map when it isn't about one |
-| A card that answers a roll or a window | Anywhere on the map, or the "now" box |
+| An event, or an item in play | The room or the enemy it is about; each of them, when it asks which. The map, anywhere, when it isn't about one |
+| A card or an ability that answers a roll or a window | The "now" box, which asks |
 | A card from the hand, to scrap it | The discard pile |
 | The deck's top card | The hand |
 
+- **A dashed edge says "it goes here", and nothing else has one while a thing is
+  held.** So there is one, unless there really is a choice: a room for each it
+  can move to. The ring of the room a roll happens in goes meanwhile. The
+  discard pile only says what scrapping gives, and gets its ring once the card
+  is over it.
 - **Dragged**, it goes with the pointer, the places it can go are lit, and
   letting go over one does it: dragging a thing onto its target is the
   confirmation. Let go anywhere else, it springs back.
 - **Clicked**, it is held up where it is, glowing, with the same places lit.
   A click on one of them does it. When there is only one thing it can do, a
-  second click on the thing itself does it too, and a line over it says so
-  ("Click again to put it in play"); never for the rogue's piece, whose room is
-  always chosen on the map. A click on anything else, Backspace or Esc
-  puts it back.
+  second click on the thing itself does it too, never for the rogue's piece,
+  whose room is always chosen on the map. A click on anything else, Backspace or
+  Esc puts it back. No words say what to press: the thing stands up with a lit
+  edge, and the place it goes has a dashed one.
 - **With the keyboard**, Enter on a thing is a click on it. The arrow keys aim at
   the places in turn, those on the map by where they lie, and Enter does it.
-  "Click again" says "Press Enter again".
 - **Nothing is chosen until it is put down.** Until then the "now" box shows what
   it would roll (see [Odds](#odds)). A card that asks which room or enemy is
   answered by where it is put, and asks nothing more.
@@ -699,8 +698,7 @@ where each can go comes from the engine's options.
 - **What the game asks for takes one click.** A choice that picks a card (which
   card to discard, which item to lose) lights those cards up where they are,
   even when it's a single card, and clicking one, or Enter on it, answers. The
-  "now" box shows the question and "To choose, click a card that's lit up", with
-  no button for those answers. A room or an enemy a choice picks is the same,
+  "now" box shows the question, with no button for those answers. A room or an enemy a choice picks is the same,
   and so is a card of the opening hand to mark. A room's own action is a button
   on the room.
 
@@ -729,70 +727,42 @@ References, and what each is a reference for:
 
 ## The "now" box
 
-One box, at the right just above the band, always says what is happening now
-and why (`view/Now.tsx`). It has the column under the strip to itself. It has one place and one size whatever it shows, and
-it's never empty: when nothing is being resolved, it says whose turn it is. It
-is the loudest thing on screen, with a light edge like the lit frame in the
-strip.
+One box, at the right just above the band, for what is being resolved: a roll,
+a chance to respond, a choice, an encounter, a step of the rules' own
+(`view/Now.tsx`). There are only ever two things: the box, and at its left,
+outside it, the card the moment is about. Each has one place and one size
+whatever it shows, 264 × 370px and 200 × 280px. With nothing to say, both are
+gone.
 
-It always has the same parts, in the same places:
+**The card comes first, and the dice come first.** A card is seen by itself for
+a moment before the box says anything of it, and dice are seen lying still
+before any number is put on them. A player learns what a thing is from the card,
+as at a table, and the game's own information comes after.
 
-- **What this is**, across its top, each on one line of the box's whole
-  width: a line in small capitals ("Spider's turn", "Spider · Pick a lock ·
-  Cell Block A", "Threat · Lydia's encounter"), and the one thing to read in
-  large type ("2 actions left", "Nothing left to do", "Need 8", a choice's question, what
-  an enemy did). The box is as wide as it is so that these don't wrap; the
-  small capitals keep their line when there's nothing to say there. A roll's
-  outcome is a pill at the top right, level with the small capitals. A test
-  keeps its room from the start, so the small capitals wrap before a part of
-  theirs that would reach it (the room's name, after "Attack Varick, the Prison
-  Warden"), before the roll as after it, and nothing moves when it comes.
-- **A roll**, under that with the box's whole width, whether it's being made or only
-  weighed: its bar, the chance or how it came out, and its sum (see
-  [A test's bar](#a-tests-bar)). With no roll, the stage is there instead.
-- **The stage**, next at the left, a mini card's size whatever it holds: what
-  this is about. The engine says what that is (`state.effects`, a test's
-  `source`):
-  - the card being resolved or that started the test: an encounter, an event
-    played (First Aid asking "Treat whom?"), an item's ability (Lockpicks). It's
-    the same mini as in the band, with its uses for an item in play; hovering
-    or focusing it shows its card beside the box;
-  - a rogue: whose turn it is, or whose own ability is resolving (Falo choosing
-    a card to discard);
-  - a location whose ability is resolving: its name and type;
-  - a basic action's test (Pick a lock, Attack, Sneak): its two dice, blank
-    until rolled, then landing with their faces;
-  - a window with no card: the damage about to land, as an icon.
-- **The rest**, beside the stage, the only part that scrolls: the text of the
-  card being resolved, a test's boosts, what a result did, why this matters, and
-  how to answer. The box is tall enough to show a roll and, under it, four boosts
-  without scrolling. With a partner's side of the table in it too, over the roll,
-  the roll's words and sum share a line, so the actions still fit.
-- **What rests**, when something else is asked: a strip under the stage, set
-  apart by a line, with what the last action came to (see
-  [What rests](#what-rests)). Under a roll or a partner's side of the table it
-  is beside the stage, and scrolls with the rest.
+**What is already on screen isn't said.** The card says what it does, the map
+where things are, the plate what a rogue has left, the strip whose turn it is.
+So the box has no card text, no reasons and no instructions, and what is left is
+figures and a few words: "−1 health", "+2 locks". Its parts, from the
+top:
+
+- **Whose moment it is**: their token and name on a bar in their colour, and
+  beside it what they are rolling for ("Pick a lock", "Lockpicks") when the card
+  doesn't say it.
+- **What is asked or rolled**: a choice's question, the damage about to land, or
+  the roll (see [A roll](#a-roll)).
+- **What came of it**, in figures (`game/figures.ts`): "−2 health", "−1 lock",
+  "Died". When it was more than one rogue's, each is named: "Lydia −2 health".
 - **The actions**, at its bottom right, the default one (what Enter picks)
-  rightmost: Roll, Back, Pass, a choice's answers, Continue. What ends a turn is on
-  the rogue's plate, not here. A
-  choice with more answers than fit scrolls there, anchored at the bottom, so
-  the default answer is always in view, and never squeezes the stage.
+  rightmost: Roll, Back, Pass, a choice's answers, Continue. A choice with more
+  answers than fit scrolls there, so the default answer is always in view.
 
-**Why it matters** is one line in the engine's words (`promptNote`), worded
-there as card states are, so the client never works out a rule or a number.
-The engine has a line for: a Spell's test before its roll, with what will happen
-either way and what a failure costs ("As Whisper rolls, Varick, the Prison Warden
-takes 2 damage. On a failure, Whisper takes 1 damage."), which is there while the
-card is only being weighed too; any other test before its roll ("A success removes a lock
-from Cell Block A, which has 4.", "A success deals 1 damage to Imperial Guard,
-which has 2 health left.", and that a failure lets an enemy that strikes back
-do so); damage about to land ("It would leave Spider with 7 of 8 health."); an enemy
-just drawn ("It appears in Cell Block A, with Spider and Lydia."); and a turn
-with an enemy in the acting rogue's room ("Imperial Guard is here. It attacks if
-Spider leaves, and in the threat phase unless Spider is hidden or gone by
-then."), while there is
-still something the rogue can do. Where it has none, the line is left out. An enemy's card that
-has no text of its own says what an enemy does (`enemyNote`).
+**The card** is the one that asks for what is happening, or that it is up
+against: the encounter being resolved, the event or the item that asks a
+question, the Spell whose price is rolled for, the enemy attacked or attacking,
+the card the Alarm brought in. A room is never shown as a card: it is on the
+map. Any other card a rogue uses for a roll is named in the sum.
+It lets the pointer through, so a room partly under it can still be pointed at
+and clicked.
 
 One function fills the box from a scene (`nowData`), and from nothing else, so
 whatever can make a scene can fill it: the live game, an example, a game shown
@@ -801,128 +771,81 @@ part-way through an automatic step. Every number in it comes from the engine
 precedence:
 
 - **A step the rules played on their own** (see
-  [The rules' own steps](#the-rules-own-steps)): what happened. On a step that
-  waits, the player who leads it has one action, **Continue**, and everyone else
-  sees **Waiting for Spider** where the button would be, with Spider's token. On
-  a step that passes that place is empty.
-- **The opening hands** (see [The opening hands](#the-opening-hands)): the
-  question, how many cards are marked, and **Replace**.
-- **A test** (before the roll): who, what and where in small capitals, **Need
-  8**, the bar with "72% chance to succeed" (see [A test's bar](#a-tests-bar)),
-  the sum ("2d6 + 2 Dexterity + 1 Good Luck Charm"), and **Roll**, with its key. The cards that can boost the
-  test are the ones that aren't dimmed, in hand and in play, a rogue's own ability
-  among them. The box says "Boost before
-  rolling: play a card that isn't dimmed"; it has no boost buttons. A boost added
-  shows as a small row: the card's art (or the rogue's token, for their own
-  ability), its name and what it adds ("+1", "+1 damage", "+1 lock"), and the
-  sum and odds update. **Back** sits to the left of Roll (see
-  [Backing out](#backing-out)).
-- **A window** shows what opened it on stage: the encounter card drawn, with
-  its text; the dice of a roll, with the outcome as it stands, what it is
-  short of and that a card can respond; the damage about to land. A failed roll reads **Failure** while a card can still change it, and
-  turns to **Success** if one does. Its responses
-  light up where they are, and the box offers only
-  **Pass**. When another rogue the player holds can respond too, the box names
-  them ("Lydia can respond"), and choosing that brings their cards on screen.
-  The rogue asked first is on screen (the tester, or the active rogue), and
-  once they pass the next one is.
-- **An encounter** stays on stage while it's resolved: its test shows beside
-  it, with the rogue's odds, and its text under the test.
-- **A choice** ("Treat whom?", "Pick a lock where?") shows its question, and
-  waits for the player to answer it even when there is only one answer: the one
-  room is ringed, the one card lit. A new player learns from it what the card
-  does, and a player who knows the game can count on the same action always
-  taking the same steps. With no answer at all there is no choice, and no step.
-  An answer that's a card, a room or an enemy is chosen on that thing and has no
-  button: a room or an enemy is ringed on the map and clicking it answers; a
-  card lights up where it is (see [Acting](#acting)). The box
-  says which ("To choose, click a room that's ringed"). A rogue is picked with a
-  button, their token and name ("Treat whom?"); their token on the map doesn't
-  answer. Answers with nothing to click ("Yes", "Gain 4 gear", "Will") are
-  buttons too, and so is an injury First Aid can treat: it lies in front of a
-  rogue who may not be the one on screen. The roll of the
-  answer pointed at shows under the question (see [Odds](#odds)).
-- **A choice about the cards in a pile** is answered in that pile's list, the
-  same list a player looks through the pile in (see
+  [The rules' own steps](#the-rules-own-steps)). On a step that waits, the player
+  who leads it has one action, **Continue**. Anyone else has nothing to press, and
+  sees **Waiting for Spider** only when the box isn't already Spider's.
+- **The opening hands** (see [The opening hands](#the-opening-hands)).
+- **A test**, with **Roll** and its key. The cards that can boost it are the ones
+  that aren't dimmed, in hand and in play, a rogue's own ability among them. The
+  box has no buttons for them. What a success
+  would settle for good is said, "Kills it" or "Opens" (`wouldSettle`), and what
+  is added to what it does ("+1 damage", "+1 lock"). **Back** sits to the left of
+  Roll (see [Backing out](#backing-out)).
+- **A window**: the encounter just drawn, the roll that can still be answered, or
+  the damage about to land ("1 damage"), and **Pass**. Its responses are the
+  cards that aren't dimmed. A failed roll reads **Failure** while a card can still change
+  it, and turns to **Success** if one does. When another rogue the player holds
+  can respond too, the box names them ("Lydia can respond"), and choosing that
+  brings their cards on screen. The rogue asked first is on screen (the tester,
+  or the active rogue), and once they pass the next one is.
+- **A choice** ("Treat whom?", "Pick a lock where?") waits for the player to
+  answer it even when there is only one answer: the one room is ringed, the one
+  card lit. A new player learns from it what the card does, and a player who
+  knows the game can count on the same action always taking the same steps. With
+  no answer at all there is no choice, and no step. An answer that's a card, a
+  room or an enemy is chosen on that thing and has no button: a room or an enemy
+  is ringed on the map and clicking it answers; a card lights up where it is (see
+  [Acting](#acting)). A rogue is picked with a button, their token
+  and name; their token on the map doesn't answer. Answers with nothing to click
+  ("Yes", "Gain 4 gear", "Will") are buttons too, and so is an injury First Aid
+  can treat: it lies in front of a rogue who may not be the one on screen. A
+  choice about the cards in a pile is answered in that pile's list (see
   [Choosing from a pile](#choosing-from-a-pile)).
-- **What rests on a turn that goes on** (see [What rests](#what-rests)): what the
-  acting rogue's last action came to, and what is
-  left of the turn at its foot ("2 actions left"). A test's result is still
-  **Need 8**, with **Success** or
-  **Failure** in its colour at the top right (the only two words for how a roll
-  stands, before it's final as after), the dice (on stage for a basic action, small in the sum otherwise),
-  the roll on the bar, the sum against the target ("5 + 2 + 2 Dexterity = 9 vs 8"), and its effect
-  ("A lock is removed. Cell Block A: 3 locks left."). The map shows
-  the effect where it happens: the room's lock count changes.
-- **A turn** with nothing waiting: "Spider's turn", "2 actions left", and,
-  for whoever plays that rogue, "Drag an action, a card or your piece to where it
-  goes." Until the rogue does something with the turn, it can be
-  held instead (see [rules.md](rules.md#holding-a-turn)): the box says "Spider
-  can act now, or hold and pass the turn to Lydia.", in the engine's words. With the
-  actions spent, the box says which of two things that leaves, in the engine's
-  words (`turnLeft`). Whisper's action for an event counts as one left ("4 actions
-  left, and 1 for an event", "1 action left, for an event"). A test the turn still
-  owes (Transmutation) is said here from when the card is played:
-  - **Nothing left to do**, "All that's left is for Spider to end the turn.";
-  - **No actions left**, "Spider can still do what costs no action.", when
-    something free is there to do (Quick, Silent Boots, Barlo), with "What costs
-    no action can still be used.".
+- **What rests on a turn that goes on** (see [What rests](#what-rests)).
+- **A turn** with nothing waiting has no box: what is left of it, End turn and Hold
+  are on the rogue's plate.
 
-  A player who doesn't hold the acting rogue sees whose turn it is and what
-  they have left, in the same words.
-- **Nobody being asked**: the phase the game is in, and the last thing that
-  happened.
+**Another player's moment** uses the same box, when they roll or draw an
+encounter: the same card and the same roll, with nothing to press. Before the
+dice it also lists what they could still add from the cards they have in play and
+their own ability, each with what it would make of the chance; a card in their
+hand is theirs to know. While they only take their turn, there is no box.
 
 The room where a test or window happens, or where the step on screen
-happened, has a dashed ring on the map.
+happened, has a dashed ring on the map, except while something is held.
 
-A boost's row slides in. A roll is watched before it is read: see
-[Motion](#motion).
+### A roll
 
-### A test's bar
+A roll is counted out in the order a player at a table would (`view/Roll.tsx`,
+`game/rollPlay.ts`): the dice, what they come to, each thing added to them, and
+only then how it came out.
 
-The bar is something to fill, from the left, up to a mark at what the roll needs
-(`view/RollBar.tsx`, laid out by `game/roll.ts`). It is a plain scale of the
-roll's total. The mark, with its number over it, never moves; the scale's end
-comes from the target alone (18, or 4 past a high target), so nothing a roll
-gains rescales it, and a total past the end just fills the bar.
+- **Before the dice**: their two places, empty; a line for each thing the rogue
+  adds, by name with its number; **Need 8**; and, quietly, the chance.
+- **The dice** are thrown over everything on screen, roll to their places in the
+  box, and lie there a moment by themselves. They are drawn flat, with no
+  perspective (`view/Dice.tsx`, `view/diceThrow.ts`; what a die looks like is
+  `view/diceArt.ts`).
+- **Their sum** appears beside them, and as the first stretch of a track under
+  the lines, which has a mark at what is needed.
+- **Each thing added goes on in turn**: its line lights, the track grows by it and
+  the total under it goes up. With many, each goes quicker, so seven take little
+  longer than three.
+- **The outcome**, last: a badge that says **Success** or **Failure** and nothing
+  more, in green or red. The badge is all that has the colour: the box doesn't
+  light up with it.
 
-- **What the rogue brings is filled in already**, in blue: it is locked in. Their
-  stat and every bonus are a stretch each, as long as what they add, with the
-  number on it ("+2") and a thin divider between. The sum under the bar names
-  them.
-- **Every number in the sum names where it came from**: the tester's stat ("+ 2
-  Dexterity"), or the card or ability that gave it ("+ 2 Lockpicks", "+ 2 Falo's
-  ability"). No label is generic. A bonus that lasts the round names its card on
-  every test it adds to ("+ 2 Masterstroke"), and two cards are two numbers, not
-  one. A second stat says the card that adds it ("+ 3 Might (Crowbar)"). The
-  engine names them (`testStatus`, `resolvedTestTerms`), so the "now" box and the
-  log say the same; `rollSources.test.ts` tries every card and ability.
-- **Every number is on its stretch**, whatever its length: the bar has the box's
-  whole width, and with 18 points across it a single one is about 21px, room for
-  "+1" at the size of the rest. Where the mark would cross a number, it is in the
-  middle of the stretch's longer side (`placeParts`).
-- **The gap to the mark is what the dice must close.** It is empty, and nothing is
-  written on it. What the dice can do is the chance's to say, under the bar: "72%
-  chance to succeed". It is what tells a roll whose blue already reaches the mark
-  from a certain one: "97% chance to succeed".
-- **The dice fill it on** from the end of the blue, in a die's ivory, up to the
-  total. At the mark or past it is a success; short of it is a failure, and the
-  gap is by how much.
-- **A bonus fills more.** One before the roll joins the blue. One after it (All
-  According to Plan) is as locked in, so it is blue too, on the end of what the
-  dice gave.
-- **Something only being pointed at** is hollow blue on the end of the fill, with
-  its number on it.
-- **The colours never say how it went.** They are the same for a success and a
-  failure: the mark and the outcome's pill say that.
+**Every line names where its number came from**: the tester's stat
+("Dexterity"), or the card or ability that gave it ("Lockpicks", "Falo's
+ability"). A bonus that lasts the round names its card on every test it adds to
+("Masterstroke"), and two cards are two lines. A second stat says the card that
+adds it ("Might (Crowbar)"). The engine names them (`testStatus`,
+`resolvedTestTerms`), so the "now" box and the log say the same;
+`rollSources.test.ts` tries every card and ability. With many lines each is less
+tall, so seven fit and the box never grows.
 
-After the roll the words under the bar say how it came out: "Made 8 with 3 to
-spare", "2 short of 8". Double 1s always fail and double 6s always succeed,
-whatever they add up to. The bar shows the true total even so, and the words say
-why it doesn't count ("Double 1s always fail"). The words are the engine's
-(`rollVerdict`), as are the chance (`successChance`) and which bonuses came after
-the dice.
+A card that changes a roll already made (All According to Plan) is one more line,
+which goes onto the total as the others did, and the outcome changes after it.
 
 ### Backing out
 
@@ -943,15 +866,15 @@ that never relies on colour.
 
 - **An action** is a pip that is a ring round a dot, between the full pip of one
   left and the empty ring of one spent: on the plate, in the rogue's frame in the
-  round strip, over their token and at a partner's side of the table.
+  round strip and over their token.
 - **Gear** keeps its number, with what is held beside it in a dashed tag:
   **5** and **−1**.
 - **An item in play** used for it isn't dimmed. Its face has a dashed outline;
   the use it spends is an outlined segment of its bar, and the circular arrow has
   a dashed ring if it will be exhausted.
-- **A card played for it**, the event itself or a boost, is on the box's stage or
-  in its boost's row, tagged **Held**. It isn't in the discard pile, its count or
-  its list.
+- **A card played for it**, the event itself or a boost, is beside the box, with a
+  dashed outline, or a line of the roll, with a dashed line under its name. It
+  isn't in the discard pile, its count or its list.
 
 A dashed edge means held wherever a tag or an outline says it. When the roll, or
 whatever else makes the action final, comes, all of it is spent together: the
@@ -963,7 +886,7 @@ all comes back the same way. Every player sees the same.
 The action Whisper has for an event is a pip like the others, last in their row,
 but a diamond where they are round: full while it is left, a diamond round a dot
 while held, an empty diamond once spent. Its shape says that it isn't one more
-of the same, and the box's title says what it is for. A card it can't pay for
+of the same. A card it can't pay for
 says so when it is refused: "The action left is for an event".
 
 ### Choosing from a pile
@@ -974,8 +897,7 @@ pile, so the pile's list opens with it, over the map and clear of the "now"
 box, and is where it's answered. The cards that can be picked are ringed, and
 the rest are dimmed.
 
-- **One card** (Holding Cells' item): "To choose, click a card in the list".
-  Clicking it answers. "Gain 4 gear" is a button in the box, as ever.
+- **One card** (Holding Cells' item): clicking it answers. "Gain 4 gear" is a button in the box, as ever.
 - **Several cards** (Cool Head, up to three): clicking a card marks it, and
   again takes the mark off, as in an opening hand. A marked card is dimmed under
   the same round badge, with a tick: it's chosen. Once as
@@ -1007,21 +929,16 @@ holds that rogue, and the first turn begins when all are.
   with two arrows, and says "Marked: it will be replaced" when hovered or
   focused. Marks are only marks: nothing is sent until Replace, and nobody
   else sees them.
-- **The "now" box asks the question**: "Spider's opening hand" in small
-  capitals, **Choose cards to replace**, and under it how ("Click a card to
-  mark it, and again to unmark it."). On stage, the two arrows and the number
-  of cards marked. The engine's line says what will happen ("Replacements are
-  drawn before the cards given up are shuffled into the deck.").
+- **The "now" box asks the question**: **Choose cards to replace**, under the
+  rogue's name.
 - **One button answers**, the box's main one: **Replace: 2**, counting the
   cards marked, and **Keep hand** when none is. There is no other way to
   settle a hand, and no time limit.
 - **What Replace does is shown**, in the rules' order: a card comes from the
   deck to each place, the marked cards go to the deck, and the deck shakes as
-  it's shuffled. The new hand then rests in the box: "Spider replaced 2 cards",
-  the new cards raised and outlined among the dimmed ones that were kept, and
-  the engine's line on where the others went ("The cards given up are
-  somewhere in the deck's 25 cards."). A player with another hand still to
-  settle, which would take its place, is shown it as a step first, and
+  it's shuffled. The new cards are then raised and outlined among the dimmed
+  ones that were kept. A player with another hand still to
+  settle, which would take its place, is shown this as a step ("2 new cards"), and
   **Continue** goes on to that hand. The hands are settled all at once, so
   nobody leads here and this waits on no other screen. A hand that was kept has
   no such step.
@@ -1032,8 +949,7 @@ holds that rogue, and the first turn begins when all are.
   names the others still to do ("Lydia is still choosing"), which brings that
   hand on screen; once one is settled the next comes on by itself.
 - **A player whose rogues are all ready**, or who is watching, sees who the
-  game is waiting for ("Waiting for Lydia", "The first turn begins once every
-  hand is settled."). Another player's replacement is no step on this screen:
+  game is waiting for ("Waiting for Lydia"). Another player's replacement is no step on this screen:
   the strip's count goes down and the log says how many cards they replaced,
   never which.
 
@@ -1046,7 +962,8 @@ next round's Refresh. The screen plays them one at a time, in order. While a
 step is shown, the whole screen is the game as it stood at that step: the map, the round strip (its phase lit),
 the rogues' health, the cards, and the log up to there. Nothing can be played
 until the screen has caught up, and then the "now" box shows whatever the game
-is asking. A card looked at meanwhile says so: "Something is still happening",
+is asking. A step that the map, the strip or a plate shows in full has no box:
+an enemy moving, the Alarm rising, a Refresh that only gives. A card looked at meanwhile says so: "Something is still happening",
 or which phase it is.
 
 | What happens | Waits? | Who leads |
@@ -1058,72 +975,74 @@ or which phase it is.
 | A rogue draws an encounter | Yes | Whoever drew it |
 | The Alarm reaches a threshold that does something (Varick at 10) | Yes | The rogue who draws the round's first encounter, or whose leaving the room raised it |
 | A rogue dies | Yes | That rogue |
-| A roll comes to something, or a room's On Reveal does | It rests, if a player is asked something next; otherwise yes | Whoever rolled, or walked in |
+| A roll comes to something, or a room's On Reveal does | It rests, if that rogue's turn goes on; a roll before anything else that is asked passes; otherwise yes | Whoever rolled, or walked in |
 
-A step **passes** by itself, once its motion has played and then about two
-seconds more (2 for enemies, 1.8 for the Alarm, 1.6 for Refresh, 2.8 when it
-hurt someone), long enough to see which phase the round is at and to read what
-it did, or why it did nothing:
+A step **passes** by itself, once its motion has played and then a moment more:
+about two seconds when there is something to read (2.8 when it hurt someone), one
+when there isn't:
 
 - the dice of any roll, a partner's too: the step is their motion alone, and
-  passes the moment that ends. The box shows the roll and its outcome, with
-  nothing to press; nothing the roll did shows yet, and no card is lit to
-  answer it;
-- an enemy moves ("Imperial Guard moves to Passage"), one step for each enemy
-  that does, or none does, with why ("No enemy moves", "No enemy sees a rogue to
-  go to."). Enemies that something holds back are named in the first of these
-  steps, or in the one that says no enemy moves, with why ("Imperial Guard stays
-  in Trapped Hallway: Grav keeps it out of Cell Block A while hidden."), and that
-  one stays a little longer to be read;
-- an enemy attacks ("Imperial Guard attacks Spider", "Spider took 1 damage
-  from an enemy", "Spider has 7 of 8 health left."), one step for each attack,
-  seen on the map (see [Where it happens](#the-rules-own-steps) below), or none
-  does ("No enemy attacks", "No enemy is in a room with a rogue.");
+  passes the moment that ends. Nothing the roll did shows yet, and no card is lit
+  to answer it;
+- a roll's result, when something else is asked straight after it: the choice it
+  led to (Chokehold asking whether to spare the enemy it defeated, a chance to
+  Dodge what an attack back would do), or the next rogue's turn (Spider's Sprained
+  Ankle, tested as his turn ended);
+- an enemy moves, one step for each enemy that does, or none does: the map shows
+  it. Enemies that something holds back are named in the first of these steps, or
+  in the one in which no enemy moves, with why, since the map can't show it
+  ("Imperial Guard stays", "Grav keeps it out of Cell Block A while hidden."), and
+  that one stays a little longer to be read;
+- an enemy attacks, one step for each attack, seen on the map (see
+  [Where it happens](#the-rules-own-steps) below), with the enemy's card beside
+  the box and what it did ("−1 health"), or none does;
 - an enemy attacks a rogue who moves out of its room, on that rogue's turn: one
   step for each attack, with the rogue still in the room they are leaving, and
   then the move. It passes like any attack, since the player chose to leave. If
   it kills them, that is told next and waits for them, and there is no move;
-- the Alarm rises ("The Alarm rises to 7", "Next escalation at 10"). What a
-  threshold does is said nowhere until the Alarm reaches it, and the rise that
-  reaches one leaves it to the step that follows;
+- the Alarm rises, which the strip shows. What a threshold does is said nowhere
+  until the Alarm reaches it, and the rise that reaches one leaves it to the step
+  that follows;
 - a card attached to a room takes effect at the end of the player phase: the
-  card on stage and named (Grasping Shadows), its text, and what it did
-  ("Spider took 2 damage from a danger"). With none, the end of the player phase
-  is no step at all;
-- Refresh ("Round 4 begins", "Drew a card, +1 gear"), during which the card
-  each rogue drew travels from their deck to their hand. A rogue with no card
-  left to draw took damage, which is told under it.
+  card (Grasping Shadows), and whom it hurt ("Spider −2 health"). With none, the
+  end of the player phase is no step at all;
+- Refresh, during which the card each rogue drew travels from their deck to their
+  hand. A rogue with no card left to draw took damage, which the box says.
 
 A step **waits**, with no time limit, when it is new or has to be read, and
 nobody can act until it is over:
 
-- an encounter card has been resolved: the card on stage, its text, and what
-  it did ("2 locks added at Cell Block A", "Cell Block A now has 6 locks to
-  pick."). A card that asked for a roll shows as that test's result. If the card
-  asks something after the roll (Hail of Arrows, then a chance to Dodge), the
-  result rests beside that, and the card's own step then says what came of it.
-  Every encounter card is shown, whether or not anyone could answer it. The one
-  that doesn't wait is a card that ended with an answer its rogue picked (Encumbered,
-  "Discard which item?"): they have read it and chose what it did, so that step
-  passes by itself, for the others to see what was chosen;
+- an encounter card has been resolved: the card, and what it did ("+2 locks"). A
+  guard is only its card, since the map shows where it landed. A card that asked
+  for a roll shows as that test's result. If the card asks something after the
+  roll (Hail of Arrows, then a chance to Dodge), the card's own step says what
+  came of it. Every encounter card is shown, whether or not anyone could answer
+  it. The one that doesn't wait is a card that ended with an answer its rogue
+  picked (Encumbered, "Discard which item?"): they have read it and chose what it
+  did, so that step passes by itself, for the others to see what was chosen;
 - the Alarm reached a threshold that did something, right after the step in which
-  it rose: the card it brought into play on stage, or the Alarm when it brought
-  none, the threshold's text, and what it did. When it kills every rogue still in
-  the scenario, the first of them leads it. A threshold that did nothing has no
-  step;
-- a rogue died: their token on stage, and the objectives that settled, by
-  itself after whatever killed them. When a roll or an encounter that waits for
-  that same rogue killed them, one press covers both. The last rogue's death is
-  shown this way too, and only its **Continue** brings the game over;
+  it rose: "Alarm 10", the threshold's text, and the card it brought into play
+  when it brought one. When it kills every rogue still in the scenario, the first
+  of them leads it. A threshold that did nothing has no step;
+- a rogue died, by itself after whatever killed them. When a roll or an encounter
+  that waits for that same rogue killed them, one press covers both. The last
+  rogue's death is shown this way too, and only its **Continue** brings the game
+  over;
 - a roll was resolved, or a room's On Reveal did something, and the game asks
   nobody anything next (Sprained Ankle's test at the end of the round's last
   turn), or it brought a death, or a card the Alarm brings.
 
 The engine says where each step ends and what happened in it (see
 [tech-stack.md](tech-stack.md#engine-design)); `game/steps.ts` says which
-steps wait, who leads them and what rests, and the "now" box words them
-(`stepNow` in `view/Now.tsx`). The line that says why a step matters is the
-engine's (`stepNote`).
+steps wait, who leads them and what rests, and the "now" box says them
+(`stepNow` in `view/Now.tsx`).
+
+**The encounter deck** is on screen only while encounters are drawn
+(`view/EncounterDeck.tsx`): it comes on, face down, as the round reaches
+Encounters, and goes as it leaves. Each rogue's card is pulled from it to the
+card's place beside the box, turning over on the way, and between draws the deck
+is tucked behind that card with its edge showing. It has no count and nothing to
+open: what is in it, and how much is left, isn't the players' to know.
 
 **Who leads is a rogue, and whoever holds that rogue presses.** A player with
 several rogues leads for each of them, and a player with every rogue leads
@@ -1167,26 +1086,16 @@ and the damage; pressing it centres the map there, as Show on map does
 ### What rests
 
 What an action came to never stands between a player and what they can do. When
-the game asks a player something straight after it, it **rests** in the "now"
-box, on every screen: nobody closes it or puts it away, and it is replaced by
-whatever happens next. It is what the last roll came to (its outcome and what it
-did), or what a room's On Reveal did: the room on stage, who revealed it, its On
-Reveal as printed, and what it did ("2 locks added at Sudden Portcullis",
-"Imperial Guard appeared at Patrol Route"). A room with no On Reveal just turns over.
+a roll is resolved, or a room's On Reveal did something the map doesn't show, and
+that rogue's turn goes on, it **rests** in the "now" box, on every screen, with
+the turn's own buttons on it: nobody closes it or puts it away, and it is
+replaced by whatever happens next. Spider walks into Sudden Portcullis, reads
+"+2 locks", and picks one: there is nothing to press in between. A guard that
+came in is on the map, so that room says nothing, and one with no On Reveal just
+turns over.
 
-- **On the acting rogue's own turn, which goes on**, it has the box, with
-  what is left of the turn under it. Spider walks into Sudden
-  Portcullis, reads that 2 locks came, and picks one: there is nothing to press
-  in between.
-- **Under something else that is asked**, it is a strip at the foot of the box:
-  the choice it led to (Chokehold asking whether to spare the enemy it defeated, a
-  chance to Dodge what an attack back would do), or the next rogue's turn (Spider's Sprained
-  Ankle, tested as his turn ended, while Lydia acts). It has the line in small
-  capitals, the outcome, the roll's bar or what it is, and what it did.
-- **Something being weighed covers it** (see [Odds](#odds)), and it comes back.
-
-The engine's prompt says who is asked; `playback` (`game/steps.ts`) says what
-rests beside it.
+Something being weighed covers it (see [Odds](#odds)), and it comes back.
+`playback` (`game/steps.ts`) says what rests.
 
 ## Motion
 
@@ -1216,20 +1125,18 @@ out of an action shows what was held coming back.
 Five rules cover every case:
 
 - **A card goes where the screen shows it next**: to its place in hand or in
-  play, on the "now" box's stage, in a boost's row, on a partner's side of the
-  table; where it isn't shown, to its pile. It starts where it was shown, and a
-  card dragged starts where it was let go, as a piece dragged on the map does.
+  play, beside the "now" box, onto its line of a roll; where it isn't shown, to
+  its pile. It starts where it was shown, and a card dragged starts where it was
+  let go, as a piece dragged on the map does.
 - **A card shows the side its destination shows**, and turns over on the way
   when they differ: a card drawn turns face up in flight; a partner's stays a
   back; a card a partner plays turns face up as it leaves their hand. It
   turns over into the look it lands in, and a look that changes on the way
   changes as it goes: a card going into play loses its cost, gains its uses
   and dims if it can't be used yet, in flight, and a card lands as its place
-  shows it (on a partner's discard pile, small, with no text). Nothing
-  changes once it has landed.
+  shows it. Nothing changes once it has landed.
 - **Every card that leaves a deck is seen to leave it**, wherever it goes and
-  whosever deck it is, as long as that deck is on screen: a rogue's own piles,
-  or a partner's side of the table. Several leaving one deck go one after
+  as long as that deck is on screen. Several leaving one deck go one after
   another, close enough to read as one act and far enough apart to count, and
   so do several going into one. A card lost (to the discard pile, or anywhere
   but a hand or play) turns face up over the deck and rests there a moment
@@ -1240,10 +1147,11 @@ Five rules cover every case:
   room for one arriving and close up after one leaving, and so do the tokens
   in a room, which close up only once the token that left is gone. Nothing
   jumps.
-- **The "now" box says it once it is seen.** What a card or a room is comes up
-  as the card lands on the stage or the room has turned over; what it did comes
-  up when the last of that has moved. Until a room has turned, the box still
-  shows what it did before.
+- **The "now" box says it once it is seen.** A card lands beside the box, is seen
+  by itself (`CARD_FIRST_MS`: longer for one the game brings than for one the
+  player reached for), and then the box opens; what it did comes up when the last
+  of that has moved. Until then the box shows what it did before. The box and its
+  card fade as they go.
 - **A number changes when what changes it lands**: a pile's count as each card
   leaves it or lands in it, gear as the card that gave it lands, a rogue's health as the
   blow lands, a room's locks, the Alarm as the light on the phases reaches it,
@@ -1256,10 +1164,11 @@ Five rules cover every case:
 | A card drawn | It leaves the deck as a back, turns over in flight and lands in its place, turned as the fan holds it; the deck's count drops as it leaves | This card came from your deck |
 | Cards lost from the deck (Crack Under Pressure, Invisibility) | One after another, each turns face up over the deck, then crosses to the discard pile; the deck's count drops as each leaves, the discard pile's rises as each lands | These are the cards you lost, and this many |
 | Cards shuffled back into a deck (Cool Head) | One after another they turn face down and go into it, then the deck shakes | These can be drawn again |
-| An encounter card drawn | It comes from Encounters in the round strip, since the encounter deck isn't on screen, and turns face up onto the "now" box's stage | The threat phase dealt this |
-| A card played from the hand | It comes up full in the middle of the screen, where every player can read it, stays a moment while what it does begins, and goes to the discard pile, whose count changes as it lands | This was played, and this is what it says |
+| The round reaching Encounters, and leaving them | The encounter deck comes down onto the screen, face down; when the last card has been dealt with, it goes back up | These are what come now, and that was the last |
+| An encounter card drawn | The deck slides out from behind the card before it, the next is pulled from it to its place beside the "now" box, turning over on the way, and the deck slips behind it | The threat phase dealt this |
+| A card played from the hand | It comes up full in the middle of the screen, where every player can read it, stays a moment while what it does begins, and goes to the discard pile, whose count changes as it lands. One that asks for something first is read beside the "now" box instead, and goes from there | This was played, and this is what it says |
 | A card scrapped | It goes from the hand to the discard pile; the count and the gear change as it lands | You spent it, and this is what it gave |
-| An action chosen that asks something first | Its card goes to the stage; the pip and the gear it costs are marked held at once | This is what it will cost, and you still have it |
+| An action chosen that asks something first | Its card goes beside the "now" box, or onto its line of the roll; the pip and the gear it costs are marked held at once | This is what it will cost, and you still have it |
 | What was held being spent | As the dice land: each card goes from the box to the discard pile, and each pip and number that changed starts large and settles | Now it's gone |
 | Backing out | Each card goes back to its place in hand, and each pip and number that was held grows back | You have it all again |
 | An item put into play | Across the actions to its place; the row parts for it | It's on the table now |
@@ -1270,9 +1179,9 @@ Five rules cover every case:
 | An enemy attacking | It lunges at the rogue and back; the rogue's token flinches as the blow lands, the damage rises off it, and their health drops then | This enemy hit this rogue, for this much |
 | Damage from no enemy | The token flinches, the damage rises off it | Something here hurt them |
 | The round going to its next phase | On the strip's track, the light glides over to the next phase in one piece, words darkening as it passes; for a new round it goes off the right end as it comes in at the left. Nothing else moves until it is there | The round is here now |
-| A Spell being rolled | What the spell does comes first and is seen to its end (the enemy is hurt, the locks go), with the box saying it beside a roll still to come; then the dice | This was certain; the dice are only about the price |
-| A roll | In the box, the dice land one after the other; they fill the bar on from what the rogue brings, left to right, as the total shows; then the outcome appears; then what the roll did, or the cards that can answer it light up | How close it was, before what came of it |
-| A card changing a roll already made | The card lands; what it adds fills the bar further, to the mark if the card makes it; then the outcome changes, then what the roll did | This card made it |
+| A Spell being rolled | What the spell does comes first and is seen to its end (the enemy is hurt, the locks go), with its card beside a roll still to come; then the dice | This was certain; the dice are only about the price |
+| A roll | The dice are thrown over everything on screen, into the box, and lie there by themselves; their sum appears; each thing added goes onto the total in turn; then the outcome lands; then what the roll did, or the cards that can answer it light up (`ROLL_MS`) | What the dice gave, what you added, and only then whether it was enough |
+| A card changing a roll already made | The card lands on its line; what it adds goes onto the total; then the outcome changes, then what the roll did | This card made it |
 | A room's locks changing | What changed them is seen first (the roll's outcome, the card arriving); then the lock marks swell and settle at their new number | These locks went, or came |
 | An enemy defeated | It waits for the dice to land in the box and the outcome, then falls over and fades; once it is gone, its row closes up | The roll did this |
 | A rogue dying, an enemy discarded | The token falls, or fades | It's gone |
@@ -1291,7 +1200,7 @@ the controls never feel slow. Every duration is as designed, the motions' in
 one table (`MOTION_MS` and `REST_MS` in `game/motions.ts`), and played at the
 player's game speed (`scaled`). A step
 that passes on a timer stays for its motion and then its own time, which
-already runs while the light goes to its phase, since the box says at once what
+already runs while the light goes to its phase, since that says at once what
 the phase is. A press of Continue on a step that waits, or
 the next change arriving (the player's own command, a partner's), brings
 whatever is playing to its end at once, and the next change moves from there:
@@ -1411,12 +1320,11 @@ in from the edge, and closing slides it back out. Neither stops the game, and
 back closes whichever is open, last of all.
 
 **An objective settled during play** also has a line in the log ("Objective
-lost: Value of Life"), and in the "now" box among what the test or the step
-that settled it did, and its card is shown over the map: stickered when it is
+lost: Value of Life"), and its card is shown over the map: stickered when it is
 achieved, ripped in two when it is lost (see [Motion](#motion)). The card has
 the objective's glyph, its name and what it's worth (`view/SettledCard.tsx`).
-It never waits for a press by itself. What the last rogue's
-end settles isn't said in the "now" box: its cards are shown, and then the
+It never waits for a press by itself. After the last rogue's
+end its cards are shown, and then the
 game-over screen lists every objective.
 
 ## Card layouts
@@ -1424,8 +1332,7 @@ game-over screen lists every objective.
 Every card in the game, in hand, in play, revealed, in a pile's list or on a
 details card, or in the lobby, is drawn in one of two layouts (`CardFace`, with
 `RoomFace` for a room and `RogueFace` for a rogue, in `view/Card.tsx`), at one
-size each. Its art alone can stand as a picture beside a line of text
-(`CardThumb`). The one exception is an objective's card, which has a look of its
+size each. The one exception is an objective's card, which has a look of its
 own: nobody holds or reads it, and it shows only for the moment the objective is
 achieved or lost.
 
@@ -1594,16 +1501,16 @@ player who holds none watches whoever is asked or acting.
 
 ### The hand-over
 
-When the rogue on screen changes from one rogue to another, the screen says so:
-it's a deliberate moment, never a silent swap. It happens to a player who holds
+When the rogue on screen changes from one rogue to another, the change is seen
+to happen: it's a deliberate moment, never a silent swap. It happens to a player who holds
 several rogues (one's turn ends and the next one's begins, a window asks the
 other, they bring another up) and to one who is watching.
 
 The cards that were on screen, in play and in hand, slide down out of the
-band, the plate staying where it is and becoming the next rogue's, and the next rogue's cards slide up under a label just over the band:
-their token and "Lydia's turn", "Lydia to answer" (a window, test or choice
-asks them), or their name alone (the player brought them up). The label stays
-about two seconds, then fades; it can't be pressed and blocks nothing.
+band, and the next rogue's slide up; the plate stays where it is and becomes the
+next rogue's. Nothing is written over them: whose they are is on the plate. A
+screen reader is told "Lydia's turn", "Lydia to answer" (a window, test or choice
+asks them), or their name alone (the player brought them up).
 The piles change to the next rogue's with them, and on the round strip the
 ring moves to that rogue's frame, arriving with a pulse. A pile's list that was
 open closes: it was the other rogue's.
@@ -1614,7 +1521,7 @@ it looks can change without touching the rest: a panel the player dismisses
 ("Spider's turn is over", "Lydia's turn") would replace that view alone.
 
 **A rogue's card.** Hovering a rogue's frame, their plate, their token on the
-map or on their side of the table, or their ability in play shows their card
+map, or their ability in play shows their card
 (`RogueCardView` in `view/Details.tsx`). Their token, name and title and their
 classes; what their frame's marks say, in words: health, gear, where their turn
 stands ("Acting: 3 of 4 actions left", "Held their turn: still to act this
@@ -1922,8 +1829,8 @@ each view:
   stands beside the whole of it: a token's beside its room, an objective's mark's
   beside the summary. A control in a dialog has its card over the dialog, beside
   the header's controls. Of the places beside it, it
-  takes the first that covers nothing the game is asking the player to click
-  and no open menu. A card in the band grows where it lies instead (see
+  takes the first that covers nothing the game is asking the player to click,
+  no open menu and not the card beside the "now" box. A card in the band grows where it lies instead (see
   [Screen layout](#screen-layout)). Clicking never opens one: a click acts, and
   what comes under a pointer resting where it was let go has none until it moves. The
   pointer is over some room nearly all the time, so a room's card opens only

@@ -1,0 +1,131 @@
+/* A roll in the "now" box: the dice, what is added to them, the track they fill, and what they come to against what is needed. */
+
+.r-rolling {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+.r-roll-top {
+  height: 50px;
+  margin: 2px 0 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.r-roll-sum {
+  font-family: var(--r-font-heading);
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Where the dice lie. They are thrown on a canvas over it, from the box's lower right. */
+.r-roll-dice {
+  --die: 46px;
+  --die-gap: 10px;
+  --throw-x: 150px;
+  --throw-y: 170px;
+  position: relative;
+  display: inline-flex;
+  gap: var(--die-gap);
+}
+.r-roll-well {
+  width: var(--die);
+  height: var(--die);
+  border-radius: calc(var(--die) * 0.22);
+}
+.r-roll-throw {
+  position: absolute;
+  z-index: 9;
+  pointer-events: none;
+}
+
+/* What is added, a line each: `--line` tall, less when there are many, so they always fit. */
+.r-roll-term {
+  height: var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: min(13.5px, calc(var(--line) * 0.76));
+  line-height: 1;
+  transition: opacity calc(160 * var(--r-ms));
+}
+.r-roll-term > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.35;
+}
+.r-roll-term > b {
+  font-family: var(--r-font-heading);
+  font-size: min(15px, calc(var(--line) * 0.82));
+}
+/* It waits for the dice, then for its turn to go onto the total. */
+.r-roll-term[data-waiting="true"] {
+  opacity: 0.42;
+}
+/* Played for it, and back in the hand if the player backs out. */
+.r-roll-term[data-held="true"] > span {
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+
+/* Nothing until there are dice; its room is kept, so nothing moves as they land. */
+.r-roll-track {
+  position: relative;
+  height: 8px;
+  margin-top: 8px;
+  display: flex;
+  border-radius: 4px;
+  visibility: hidden;
+}
+.r-roll-track[data-on="true"] {
+  visibility: inherit;
+}
+.r-roll-track > [data-kind] {
+  transform-origin: left;
+}
+.r-roll-track > span:first-child {
+  border-radius: 4px 0 0 4px;
+}
+/* The mark at what is needed. */
+.r-roll-track > i {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+}
+
+.r-roll-total {
+  min-height: 32px;
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.r-roll-total em {
+  font-style: normal;
+}
+.r-roll-need {
+  white-space: nowrap;
+}
+.r-roll-need > b {
+  font-family: var(--r-font-heading);
+  font-size: 18px;
+}
+.r-roll-now {
+  font-family: var(--r-font-heading);
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.r-roll-outcome {
+  padding: 1px 10px;
+  border-radius: 8px;
+  font-family: var(--r-font-heading);
+  font-size: 15px;
+  font-weight: bold;
+  white-space: nowrap;
+}

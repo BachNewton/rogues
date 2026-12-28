@@ -62,6 +62,16 @@ describe("the round's phases", () => {
     expect(round("start").data.party.map((r) => r.opening)).toEqual([null, null]);
   });
 
+  it("count what there is to count, and nothing else", () => {
+    const counts = (name: string) =>
+      round(name).data.phases.flatMap((p) => (p.count ? [`${p.name} ${p.count}`] : []));
+    expect(counts("three-turn")).toEqual(["Turns 1/3", "Move 2", "Attack 3", "Encounters 3"]);
+    expect(counts("three-threat")).toEqual(["Move 1/2", "Attack 3", "Encounters 3"]);
+    // No one in reach, and no one beside them.
+    expect(counts("three-nothing")).toEqual(["Encounters 3"]);
+    expect(counts("opening")).toEqual(["Encounters 2"]);
+  });
+
   it("have the end of the player phase only when a card on the map has to do with it", () => {
     expect(said("four-phase-end")[2]).toBe("Phase end (next): Grasping Shadows");
     expect(said("four-turn").some((s) => s.startsWith("Phase end"))).toBe(false);

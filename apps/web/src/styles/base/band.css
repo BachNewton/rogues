@@ -157,35 +157,6 @@
   outline-color: var(--r-lit);
 }
 
-/* What a second click does with what a first one picked up, over it. */
-.r-again {
-  position: absolute;
-  z-index: 46;
-  left: 50%;
-  bottom: calc(100% + 10px);
-  translate: -50% 0;
-  padding: 7px 12px;
-  border-radius: 8px;
-  background: var(--r-again-bg);
-  color: var(--r-again-ink);
-  box-shadow: var(--r-again-shadow);
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 16px;
-  white-space: nowrap;
-  pointer-events: none;
-}
-/* Clear of the cost on the card's corner. */
-.r-hand .r-again {
-  bottom: calc(100% + 20px);
-}
-/* The deck stands at the edge of the screen: its words end where it does. */
-.r-pile > .r-again {
-  left: auto;
-  right: 0;
-  translate: none;
-}
-
 /* ── The rogue's plate ────────────────────────────────────────────────── */
 
 /*
@@ -357,7 +328,7 @@
   height: var(--c-h);
   display: grid;
   place-items: center;
-  border: 1px dashed var(--r-link);
+  border: 1px solid var(--r-link);
   border-radius: var(--r-card-radius);
   font-size: 11px;
   font-weight: 600;

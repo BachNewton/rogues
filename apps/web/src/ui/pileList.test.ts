@@ -23,7 +23,7 @@ const spider = (): GameState["rogues"][number] => {
 /** The live game's scene, as the views are drawn from it. */
 const scene = (): Scene => sceneOf(useGame.getState(), useUi.getState(), null, undefined);
 const list = () => pileViewerData(scene(), spider());
-const buttons = () => nowData(scene()).buttons.map((b) => b.label);
+const buttons = () => nowData(scene())?.buttons.map((b) => b.label);
 
 beforeEach(() => {
   show("turn");
@@ -35,7 +35,6 @@ describe("Cool Head's cards", () => {
     show("choice-pile");
     expect(useUi.getState().pileOpen).toBe("discard");
     expect(nowData(scene())).toMatchObject({ title: "Shuffle up to 3 cards back" });
-    expect(nowData(scene()).hint).toMatch(/click cards in the list/);
     expect(buttons()).toEqual(["Shuffle none back", "Back"]);
     expect(list()?.cards.every((c) => c.pick?.ready && !c.pick.marked)).toBe(true);
 
@@ -94,7 +93,6 @@ describe("Holding Cells' item", () => {
     show("choice-deck");
     expect(useUi.getState().pileOpen).toBe("deck");
     expect(buttons()).toEqual(["Gain 4 gear", "Back"]);
-    expect(nowData(scene()).hint).toBe("To choose, click a card in the list");
     const cards = list()?.cards ?? [];
     const items = cards.filter((c) => c.pick?.ready);
     expect(items.length).toBeGreaterThan(0);

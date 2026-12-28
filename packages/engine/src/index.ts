@@ -53,7 +53,6 @@ export {
   injuriesOf,
   nextRogue,
   resolvedTestTerms,
-  rollVerdict,
   successChance,
   type TestStatus,
   type TestTerm,
@@ -89,6 +88,7 @@ export {
   enemyKeywords,
   enemySight,
   enemyVitals,
+  type HeldEnemy,
   heldEnemies,
   type Keyword,
 } from "./sight.ts";
@@ -109,4 +109,5 @@ export {
   stepNote,
   type TurnLeft,
   turnLeft,
+  wouldSettle,
 } from "./why.ts";

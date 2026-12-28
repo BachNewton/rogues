@@ -280,7 +280,7 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     about: 'The "now" box: a turn, a test, its result, a window, a choice',
     viewport: { width: 720, height: 560 },
     problem: () => null,
-    render: (scene) => <NowView data={nowData(scene)} />,
+    render: (scene) => <NowView data={nowData(scene)} held={scene.held} />,
   },
   Log: {
     about: "The log: its button, and the panel it opens down the left side",

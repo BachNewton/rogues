@@ -70,8 +70,6 @@
   --r-failure: #b3261e;
   --r-on-outcome: #ffffff;
   --r-on-focus: #ffffff;
-  --r-die-bg: #f2f4f7;
-  --r-die-pip: #141920;
   --r-odds-bg: #f2f4f7;
   --r-odds-ink: #141920;
   --r-meter-off: #10141a;
@@ -81,13 +79,16 @@
   --r-settled-board: #e2d6ba;
   --r-settled-fibre: rgba(120, 98, 62, 0.28);
   --r-settled-sticker-edge: #fbfaf4;
-  /* A roll's bar: what the rogue brings, locked in; and what the dice gave, a die's own ivory. */
+  /* A roll: the dice's places, what the dice give (their own ivory) and what the rogue adds. */
+  --r-roll-well: #12161c;
+  --r-roll-well-edge: #56606f;
+  --r-roll-dice: #efe8d3;
   --r-roll-mine: #2f6fe4;
-  --r-roll-mine-ghost: rgba(47, 111, 228, 0.3);
-  --r-on-roll-mine: #ffffff;
-  --r-roll-dice: #e9e3d0;
-  --r-on-roll-dice: #141920;
+  --r-roll-bonus: #8fb4ff;
+  --r-roll-made: #6fe0a0;
   --r-roll-mark: #ffffff;
+  /* Round a rogue who is asked something. */
+  --r-asked-glow: rgba(47, 111, 228, 0.35);
   /* Words about what is only being weighed. */
   --r-weighed: #8fb4ff;
   --r-meter-on: #e6eaf0;
@@ -197,10 +198,6 @@
   --r-act-bg: linear-gradient(#39424f, #222933);
   --r-act-shadow: 0 0 0 1.5px #aeb8c7, 0 3px 8px rgba(0, 0, 0, 0.7);
   --r-act-dim: brightness(0.5);
-  /* What a second click does, over what the first picked up. */
-  --r-again-bg: #f2f4f7;
-  --r-again-ink: #10141a;
-  --r-again-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
   --r-card-cast: 10px 4px 18px rgba(0, 0, 0, 0.85), 3px 1px 4px rgba(0, 0, 0, 0.7);
   /* A full card lying over the game, and a thing being dragged. */
   --r-card-lift: 0 16px 34px 6px rgba(0, 0, 0, 0.75);
@@ -593,42 +590,95 @@
 .r-app .r-now {
   border-radius: 12px;
 }
-/* Something only being weighed: the box's edge goes quiet, and its top line says so in the accent. */
-.r-app .r-now[data-proposal="true"] {
+/* The loudest thing on screen: a light edge, like the step that is lit in the strip; quiet while something is only being weighed. */
+.r-app .r-now {
+  border-color: var(--r-fg);
+  box-shadow:
+    0 0 0 1px var(--r-fg),
+    var(--r-panel-shadow);
+}
+.r-app .r-now[data-showing="weighed"] {
   border-color: var(--r-link);
   box-shadow: var(--r-panel-shadow);
 }
-.r-app .r-now[data-proposal="true"] .r-now-kicker > :first-child,
-.r-app .r-roll-words[data-weighed="true"] {
+.r-app .r-now-who {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--r-own) 24%, transparent);
+}
+.r-app .r-now-who > span:last-child {
+  color: var(--r-room-muted);
+}
+.r-app .r-now-waiting,
+.r-app .r-now-rolls,
+.r-app .r-now-helps {
+  color: var(--r-muted);
+}
+.r-app :is(.r-now-waiting, .r-now-rolls, .r-now-helps) :is(b, .r-rogue-name),
+.r-app :is(.r-now-rolls, .r-now-helps) > div > span:first-child {
+  color: var(--r-fg);
+}
+.r-app .r-now-helps {
+  border-top: 1px solid var(--r-link);
+}
+.r-app .r-now-card > .r-face {
+  box-shadow: var(--r-panel-shadow);
+}
+/* It could still go back to the hand. */
+.r-app .r-now-card[data-held="true"] {
+  border-radius: var(--r-card-radius-lg);
+  outline: 2px dashed var(--r-fg);
+  outline-offset: 3px;
+}
+.r-app .r-encounter-deck > img {
+  border-radius: var(--r-card-radius-lg);
+  box-shadow: 0 0 0 1px #000;
+}
+.r-app .r-encounter-deck > img:first-child {
+  box-shadow:
+    0 0 0 1px #000,
+    0 12px 26px 4px rgba(0, 0, 0, 0.75);
+}
+
+.r-app .r-roll-well {
+  background: var(--r-roll-well);
+  box-shadow: inset 0 0 0 2px var(--r-roll-well-edge);
+}
+.r-app .r-roll-term > b {
+  color: var(--r-roll-bonus);
+}
+.r-app .r-roll-term[data-weighed="true"],
+.r-app .r-roll-total[data-weighed="true"] > em {
   color: var(--r-weighed);
 }
 .r-app .r-roll-track {
   background: var(--r-meter-off);
-  box-shadow: 0 0 0 1px var(--r-link);
 }
-.r-app .r-roll-part[data-kind="mine"] {
+.r-app .r-roll-track > [data-kind] {
   background: var(--r-roll-mine);
-  color: var(--r-on-roll-mine);
-}
-.r-app .r-roll-part[data-kind="dice"] {
-  background: var(--r-roll-dice);
-  color: var(--r-on-roll-dice);
-}
-/* A thin divider tells one thing brought from the next. */
-.r-app .r-roll-part + .r-roll-part {
   box-shadow: inset 1px 0 0 var(--r-meter-off);
 }
-.r-app .r-roll-ghost {
-  background: var(--r-roll-mine-ghost);
-  border: 1px solid var(--r-roll-mine);
+.r-app .r-roll-track > span[data-kind="dice"] {
+  background: var(--r-roll-dice);
+}
+.r-app .r-roll-track > i {
+  background: var(--r-roll-mark);
+  box-shadow: 0 0 0 1.5px var(--r-meter-off);
+}
+.r-app .r-roll-total {
+  color: var(--r-muted);
+}
+.r-app .r-roll-total > :is(.r-roll-now, .r-roll-need) {
   color: var(--r-fg);
 }
-.r-app .r-roll-mark {
-  color: var(--r-roll-mark);
+.r-app .r-roll-total[data-made="true"] > :is(.r-roll-now, .r-roll-need) {
+  color: var(--r-roll-made);
 }
-.r-app .r-roll-mark::after {
-  background: var(--r-roll-mark);
-  box-shadow: 0 0 0 1px var(--r-meter-off);
+.r-app .r-roll-outcome {
+  color: var(--r-on-outcome);
+  background: var(--r-failure);
+}
+.r-app .r-roll-outcome[data-success="true"] {
+  background: var(--r-success);
 }
 /* A button that's all that's left to do: a light ring, inside its edge. */
 .r-app .r-button[data-attention="true"] {
@@ -666,51 +716,6 @@
   padding: 8px 10px;
 }
 
-/* ── The shared table ─────────────────────────────────────────────────── */
-
-.r-app {
-  --r-asked-glow: rgba(47, 111, 228, 0.35);
-}
-.r-app .r-seat {
-  border-radius: 10px;
-  background: #141920;
-  border: 1px solid #2f3744;
-}
-.r-app .r-seat[data-asked="true"] {
-  border: 2px solid var(--r-focus);
-  box-shadow: 0 0 0 3px var(--r-asked-glow);
-}
-.r-app .r-seat-gear {
-  font-weight: 700;
-  color: var(--r-brand);
-}
-.r-app .r-seat-divider {
-  background: var(--r-brand-rule);
-  border-radius: 1px;
-}
-.r-app .r-seat-pile > img,
-.r-app .r-seat-back > img {
-  border-radius: 4px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
-}
-/* An empty pile's edge takes no room, so the pile and its count stay where they are when a card lands. */
-.r-app .r-seat-pile[data-empty="true"] {
-  outline: 1px dashed #3a4352;
-  outline-offset: -1px;
-  border-radius: 4px;
-}
-.r-app .r-seat-count {
-  border-radius: 7px;
-  background: #0b0e12;
-  border: 1px solid #3a4352;
-  color: var(--r-fg);
-}
-.r-app .r-reading-row {
-  border-top: var(--r-panel-border);
-}
-.r-app .r-reading-side {
-  color: var(--r-muted);
-}
 .r-app .r-room-watch {
   border: 2px solid var(--r-own);
   opacity: 0.75;

@@ -5,7 +5,7 @@ import { roundOutlook, roundProgress } from "./round.ts";
 import { enemyForecast } from "./sight.ts";
 import { endTurn, inHand, newGame, pending } from "./testing.ts";
 import type { GameEvent } from "./types.ts";
-import { enemyNote, promptNote, stepNote, turnLeft } from "./why.ts";
+import { enemyNote, promptNote, stepNote, turnLeft, wouldSettle } from "./why.ts";
 
 describe("roundProgress", () => {
   it("has Refresh done and the rest to come during the turns", () => {
@@ -99,6 +99,43 @@ describe("promptNote", () => {
     const trigger = pending(game).trigger;
     expect(trigger?.kind).toBe("wouldTakeDamage");
     expect(promptNote(game.state)).toMatch(/^It would leave \w+ with \d of \d health\.$/);
+  });
+});
+
+describe("wouldSettle", () => {
+  /** What a success of the test waiting would settle. */
+  const settles = (game: Game) => {
+    const { trigger } = pending(game);
+    if (trigger?.kind !== "beforeTest") throw new Error("No test waiting");
+    return wouldSettle(game.state, trigger.test);
+  };
+
+  it("says when a lock pick would open the room, counting what is added to it", () => {
+    const pick = (locks: number, ...boosts: string[]) => {
+      const game = newGame();
+      game.debug({ op: "setLocks", cell: "B1", locks });
+      for (const defId of boosts) game.debug({ op: "giveCard", rogue: "spider", defId });
+      game.debug({ op: "setGear", rogue: "spider", value: 10 });
+      game.choose("spider", "pickLock:B1");
+      for (const defId of boosts) game.choose("spider", `play:${inHand(game, "spider", defId)}`);
+      return settles(game);
+    };
+    expect(pick(1)).toBe("Opens");
+    expect(pick(2)).toBeNull();
+    // Finesse picks one more.
+    expect(pick(2, "finesse")).toBe("Opens");
+  });
+
+  it("says when an attack would kill, by the health the enemy has left", () => {
+    const game = newGame();
+    game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    const attack = `attack:${game.state.enemies[0]?.uid}`;
+    game.choose("spider", attack);
+    expect(settles(game)).toBeNull();
+    game.debug({ op: "forceDice", values: [6, 6] });
+    game.choose("spider", "roll");
+    game.choose("spider", attack);
+    expect(settles(game)).toBe("Kills it");
   });
 });
 

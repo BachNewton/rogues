@@ -1,8 +1,8 @@
 /**
  * How a hand-over looks: the cards that were on screen (in play and in hand)
- * slide away down the band, the next rogue's slide in under a label naming
- * them, and that rogue's frame in the round strip lights for a moment
- * (`Party.tsx`). `ui/handOver.ts` decides that one is happening and to whom;
+ * slide away down the band, the next rogue's slide in, and that rogue's frame
+ * in the round strip lights for a moment (`Party.tsx`). Nothing is written
+ * over them: only a screen reader is told whose they are. `ui/handOver.ts` decides that one is happening and to whom;
  * this only presents it, from the scene, and says when it has finished
  * (`onDone`). To present it another way, such as a panel the player
  * dismisses, replace these views: nothing else knows how it looks.
@@ -12,14 +12,13 @@
  */
 import type { RogueId } from "@rogues/engine";
 import { type RowData, RowView, rowData } from "./Band.tsx";
-import { type RogueBadge, RogueToken, rogueBadge } from "./RogueBadge.tsx";
+import { rogueBadge } from "./RogueBadge.tsx";
 import type { Scene } from "./scene.ts";
 
 export interface HandOverData {
   /** Which hand-over this is, so each starts its motion afresh. */
   n: number;
-  to: RogueBadge;
-  /** What the label says: "Lydia's turn", "Lydia to answer", "Lydia". */
+  /** What a screen reader is told: "Lydia's turn", "Lydia to answer", "Lydia". */
   label: string;
   /** The cards that were on screen, to slide away; null if that rogue has none to show. */
   leaving: RowData | null;
@@ -34,7 +33,6 @@ export function handOverData(scene: Scene): HandOverData | null {
   const badge = rogueBadge(to);
   return {
     n: handOver.n,
-    to: badge,
     label:
       handOver.why === "turn"
         ? `${badge.name}'s turn`
@@ -59,18 +57,17 @@ export function LeavingRowView({ data }: { data: HandOverData }) {
   );
 }
 
-/** Whose cards are on screen now, across the top of the band as they arrive. */
+/** Tells a screen reader whose cards are on screen now, and says when the hand-over has finished. */
 export function HandOverView({ data, onDone }: { data: HandOverData; onDone?: () => void }) {
   return (
     <div
       key={`label-${data.n}`}
-      className="r-handover r-panel"
+      className="r-handover"
       role="status"
       onAnimationEnd={(e) => {
         if (e.target === e.currentTarget) onDone?.();
       }}
     >
-      <RogueToken who={data.to} />
       {data.label}
     </div>
   );

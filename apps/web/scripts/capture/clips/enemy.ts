@@ -14,12 +14,12 @@ export default clip({
     await d.click("inplay:Shiv");
     await d.away();
     await d.hold(2400);
-    d.caption("Pointing at an enemy shows that attack's roll in the box.");
+    d.caption("Pointing at an enemy shows that attack's roll, with the enemy's card.");
     await d.hover("enemy");
     await d.hold(2400);
     await d.hover("enemy #2");
     await d.hold(2200);
-    d.caption("The third is harder to hit: the mark is further along.");
+    d.caption("The third is harder to hit: it needs 10.");
     await d.hover("enemy #3");
     await d.hold(2800);
     d.caption("She clicks it, and that attack is the roll that waits.");

@@ -7,9 +7,8 @@
  * A pure view of `actionsData`.
  */
 import { actionStops, type RogueState } from "@rogues/engine";
-import { againWords, sameSource } from "../ui/acting.ts";
+import { sameSource } from "../ui/acting.ts";
 import { BASIC_ACTIONS, type BasicAction } from "../ui/basicActions.ts";
-import { Again, type AgainData, againData } from "./Again.tsx";
 import type { BandEvents } from "./Band.tsx";
 import { Chains } from "./Chains.tsx";
 import { detailsKey } from "./detailsKey.ts";
@@ -32,7 +31,6 @@ export interface ActionData {
   selected: boolean;
   /** It's being dragged. */
   lifted: boolean;
-  again: AgainData | null;
   cursor: boolean;
 }
 
@@ -56,7 +54,6 @@ export function actionsData(scene: Scene, rogue: RogueState): ActionData[] {
       stopped: acting ? actionStopped(scene, action) : null,
       selected: taken === "click",
       lifted: taken === "drag",
-      again: acting ? againData(ui, againWords(ui.taken, source)) : null,
       cursor: ui.cursorVisible && ui.cursor.zone === "action" && ui.cursor.action === action,
     };
   });
@@ -110,7 +107,6 @@ export function ActionsView({
           <ActionFace action={a.action} stopped={a.stopped !== null} />
         </button>
       ))}
-      <Again again={actions.find((a) => a.again)?.again ?? null} />
     </section>
   );
 }

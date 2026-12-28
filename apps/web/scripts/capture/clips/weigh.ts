@@ -11,12 +11,12 @@ export default clip({
     await d.away();
     await d.hold(2200);
     d.caption(
-      "She picks up Attack, and points at the guard: the box shows that roll. She has chosen nothing yet.",
+      "They pick up Attack and point at the guard: the box shows that roll. Nothing is chosen yet.",
     );
     await d.click("button:Attack");
     await d.hover("enemy");
     await d.hold(2600);
-    d.caption("Sneak goes on herself, so picking it up is enough to see its roll.");
+    d.caption("Sneak goes on Spider alone, so picking it up is enough to see its roll.");
     await d.key("Escape", { after: 300 });
     await d.click("button:Sneak");
     await d.hold(2400);

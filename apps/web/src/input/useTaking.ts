@@ -49,20 +49,22 @@ function elementOf(place: Place): Element | null {
       return find('.r-pile[data-pile="discard"]');
     case "hand":
       return find(".r-hand");
-    case "play":
+    case "now":
+      return find(".r-now");
+    case "map":
       return find(".r-map");
   }
 }
 
 /** The smallest thing first, where several are under the pointer. */
-const NEAREST: Place["at"][] = ["enemy", "discard", "table", "hand", "cell", "play"];
+const NEAREST: Place["at"][] = ["enemy", "discard", "table", "hand", "cell", "now", "map"];
 const IN_BAND: ReadonlySet<Place["at"]> = new Set(["table", "discard", "hand"]);
 
 /** The target under a point on screen, if one is. */
 function targetAt({ targets, how }: Taken, x: number, y: number): Target | null {
   const under = document.elementFromPoint(x, y);
   if (!under || under.closest(".r-strip, .r-left")) return null;
-  // The box is a place to play a card, and covers whatever of the map is behind it.
+  // The box covers whatever of the map is behind it.
   const inBox = under.closest(".r-now") !== null;
   const inBand = under.closest(".r-band") !== null;
   const sorted = targets.toSorted(
@@ -71,9 +73,10 @@ function targetAt({ targets, how }: Taken, x: number, y: number): Target | null 
   for (const t of sorted) {
     const { at } = t.place;
     if (inBand !== IN_BAND.has(at)) continue;
-    if (at === "play") {
-      // Held up rather than dragged, it is played by a second press on itself: the map puts it down.
-      if (how === "drag") return t;
+    if (at === "now" || at === "map") {
+      // A press on a button there is that button's.
+      const onButton = how === "click" && under.closest("button") !== null;
+      if ((inBox || at === "map") && !onButton) return t;
       continue;
     }
     const r = inBox ? null : elementOf(t.place)?.getBoundingClientRect();

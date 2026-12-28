@@ -412,28 +412,3 @@
 .r-face[data-stopped] .r-face-icon {
   opacity: 0.5;
 }
-
-/* ── A card's art alone, small ────────────────────────────────────────── */
-
-.r-face[data-size="thumb"] {
-  width: 30px;
-  aspect-ratio: 1;
-  border-radius: var(--r-card-radius-sm);
-}
-.r-face[data-size="thumb"] .r-face-icon {
-  top: 50%;
-  width: 70%;
-}
-/* An item's uses still show, smaller. */
-.r-face[data-size="thumb"] .r-face-uses {
-  left: 1px;
-  top: 1px;
-  gap: 1px;
-  padding: 1px;
-  border-radius: 2px;
-}
-.r-face[data-size="thumb"] .r-face-use {
-  width: 4px;
-  height: 3px;
-  border-radius: 1px;
-}

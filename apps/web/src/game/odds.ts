@@ -11,7 +11,7 @@ import { counted, percent } from "./describe.ts";
 export interface Odds {
   /** A chance ("72%", "58–83%", "72% → 97%"), or how a roll already made would come out: it makes it, or it doesn't. */
   tone: "chance" | "success" | "failure";
-  /** The figure. For an option that leaves the chance as it is, that it does, or what it adds instead: "Still 97%", "97%, +1 lock". */
+  /** The figure, and what else it adds to a success: "72% → 83%, +1 lock". For an option that changes nothing, that it doesn't: "Still 97%". */
   text: string;
   /** For a roll that still fails, but for less: the damage it deals now and then, "2 → 1". */
   damage: string | null;
@@ -50,17 +50,15 @@ function chanceOdds(tests: TestPreview[]): Odds | null {
   const each = tests.map((t) =>
     [against(t.chosen), percent(t.chosen.chance), extras(t.test)].filter(Boolean).join(", "),
   );
-  const instead = tests.map((t) => extras(t.gains)).find(Boolean);
+  const gains = tests.map((t) => extras(t.gains)).find(Boolean);
   return {
     tone: "chance",
     text:
       now === null
         ? then
-        : now !== then
-          ? `${now} → ${then}`
-          : instead
-            ? `${then}, ${instead}`
-            : `Still ${then}`,
+        : now === then && !gains
+          ? `Still ${then}`
+          : [now === then ? then : `${now} → ${then}`, gains].filter(Boolean).join(", "),
     damage: null,
     label: `${first.test.label}: ${[...new Set(each)].join(" or ")}${now ? ` (now ${now})` : ""}`,
   };
@@ -85,8 +83,7 @@ function outcomeOdds({ now, chosen }: Extract<OptionPreview, { kind: "outcome" }
   const less = chosen.damage !== now.damage;
   return {
     tone: "failure",
-    // Double 1s fail whatever they add up to, so adding to them does nothing.
-    text: result.margin < 0 ? `${-result.margin} short` : less ? "Fails" : "Still fails",
+    text: less ? "Fails" : "Still fails",
     damage: less ? `${now.damage} → ${chosen.damage}` : null,
     label: `Would still fail: ${total}${less ? `, for ${chosen.damage} damage, not ${now.damage}` : ""}`,
   };

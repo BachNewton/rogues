@@ -222,6 +222,21 @@ function stakes(state: GameState, test: SkillTest): string | null {
   }
 }
 
+/**
+ * What a test's success would settle for good, in a word or two: "Opens" for a
+ * room's last lock, "Kills it" for an enemy's last health. Null when it leaves
+ * more to do, which the map shows.
+ */
+export function wouldSettle(state: GameState, test: SkillTest): string | null {
+  if (test.kind === "pickLock" && test.cell) {
+    const { locks } = getLocation(state, test.cell);
+    return locks > 0 && locks <= 1 + test.extraLocks ? "Opens" : null;
+  }
+  const enemy = test.kind === "attack" && state.enemies.find((e) => e.uid === test.enemy);
+  if (!enemy) return null;
+  return enemyHealth(state, enemy) - enemy.damage <= 1 + test.bonusDamage ? "Kills it" : null;
+}
+
 function windowNote(state: GameState, trigger: Trigger): string | null {
   switch (trigger.kind) {
     case "wouldTakeDamage": {
