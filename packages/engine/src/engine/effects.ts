@@ -1,5 +1,5 @@
 /** The basic changes rules and cards make to the game. */
-import { getLocationDef, getScenario } from "../content/registry.ts";
+import { getScenario } from "../content/registry.ts";
 import type { CellId, GameState, RogueState, Uid, Zone } from "../types.ts";
 import { keptBy, pinnerOf } from "./leaving.ts";
 import { settlingObjectives } from "./objectives.ts";
@@ -209,31 +209,6 @@ export function removeLocks(
   const theirTurn = rogue !== null && rogue.id === state.activeRogue;
   if (location.locks === 0 && theirTurn && rogueDef(rogue).freeMoveAfterLastLock) {
     setFreeMove(state, rogue, true);
-  }
-}
-
-/** Moves a rogue to an adjacent location and resolves everything moving sets off. */
-export function* moveRogue(state: GameState, rogue: RogueState, to: CellId): Gen {
-  const from = rogue.location;
-  if (!from) throw new Error(`${rogue.id} is not on the map`);
-  rogue.location = to;
-  rogue.movedThisTurn = true;
-  log(state, { type: "moved", rogue: rogue.id, from, to });
-  setFreeMove(state, rogue, false);
-  unhide(state, rogue);
-
-  const location = getLocation(state, to);
-  const ctx = { state, rogue, cell: to };
-  if (!location.revealed) {
-    location.revealed = true;
-    log(state, { type: "revealed", cell: to, location: location.front });
-    const front = getLocationDef(location.front);
-    if (front.onReveal) yield* front.onReveal(ctx);
-    log(state, { type: "revealResolved", cell: to });
-  }
-  const front = getLocationDef(location.front);
-  if (front.onEnter && !location.disabled.includes("onEnter") && rogue.status === "active") {
-    yield* front.onEnter(ctx);
   }
 }
 

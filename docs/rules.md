@@ -133,7 +133,7 @@ take an action you don't have enough actions left to pay for.
 
 | Action | Effect |
 |---|---|
-| **Move** | Move to an adjacent location. You can't move into or out of a location that has locks on it, or out of one something keeps you in (see [Leaving a location](#leaving-a-location)). |
+| **Move** | Move to an adjacent location. You can't move into or out of a location that has locks on it, or out of one something keeps you in. Enemies where you are attack you first, unless you are hidden (see [Leaving a location](#leaving-a-location)). |
 | **Pick lock** | Dexterity test against the Defense of your location or an adjacent one. Success removes a lock. |
 | **Attack** | Might test against the Defense of an enemy at your location. Success deals 1 damage. |
 | **Sneak** | Agility test against the highest Awareness among enemies at your location and connected locations. Only available when such an enemy exists. Success makes you **Hidden**. |
@@ -265,9 +265,11 @@ the same Awareness; one that says you become Hidden (They Went That Way) asks fo
 no such roll, and hides you exactly as a successful Sneak does.
 
 - A hidden rogue is ignored by enemies.
-- You stop being hidden at the start of the next round, or after you move or
-  attack. An attack that does not reveal you when it succeeds (Hand Crossbow)
-  still does when it fails.
+- You stop being hidden at the start of the next round, or after you attack. An
+  attack that does not reveal you when it succeeds (Hand Crossbow) still does
+  when it fails.
+- Moving keeps you hidden, into a location with enemies in it too, for as many
+  moves as you make.
 - Where you can't be hidden (Empty Hall), nothing hides you: you can't Sneak, by
   the action or by a card, and coming in hidden ends it. They Went That Way can't
   pick a Unique enemy from there, since the success it tests for can't happen.
@@ -278,6 +280,21 @@ no such roll, and hides you exactly as a successful Sneak does.
   action, weapons and attack cards.
 
 ## Leaving a location
+
+**Opportunity attacks:** when a rogue who isn't hidden moves out of a location,
+each enemy there attacks them, once.
+
+- **The attacks come first, then the move.** Each is resolved in the location the
+  rogue is leaving. A rogue they kill never moved: they haven't escaped, and an
+  unrevealed location they were moving to stays face down.
+- They are the enemy's ordinary attacks, for its ordinary damage: Dodge can
+  prevent one, and an Imperial Official's raises the Alarm. A Shadow Servitor makes
+  them even while it isn't moving yet.
+- **Every move out of a location draws them**, whatever gives it and wherever it
+  goes: the Move action, the move Lydia's ability gives, and the move to Escape.
+  Only one that says otherwise (Quick) doesn't.
+- An enemy that has attacked this way still attacks in the threat phase, and
+  attacks again each time a rogue moves out of its location.
 
 Locks keep rogues in and out, not enemies. Three things keep a piece where it
 is even with every lock gone:
@@ -293,8 +310,8 @@ is even with every lock gone:
   enemy another Lure keeps in its location. Moving an enemy is optional: Lure
   can be played with none next door.
 - **Grav, while hidden:** no enemy that isn't Unique can leave the location Grav
-  is in, or enter it. Rogues come and go as they like. It ends when Grav stops
-  being hidden.
+  is in, or enter it. Rogues come and go as they like. It goes with Grav from
+  location to location, and ends when Grav stops being hidden.
 
 An enemy that Grav keeps out stays where it is, unless it is a Hunter with
 another way that is as short. An enemy that an encounter card brings appears
@@ -323,8 +340,11 @@ Enemy cards show **Defense** (attack target), **Awareness** (Sneak target),
   see it. It only settles ties: where the enemy goes always follows from the board
   as it stands. An enemy that favours Lydia goes to Spider while Spider is nearer,
   or while Lydia is hidden, and back to Lydia once they are equally near again.
-- **Imperial Official** raises the Alarm once for each rogue it attacks.
-- No engagement and no attacks of opportunity.
+- Enemies also attack a rogue who moves out of their location (see
+  [Leaving a location](#leaving-a-location)).
+- **Imperial Official** raises the Alarm once each time it attacks a rogue.
+- An enemy doesn't keep a rogue from moving or acting, unless its card says so
+  (Varick).
 - An enemy is defeated when it has taken damage equal to its health.
 - A scenario can **set enemies aside**: they start out of play, outside the
   encounter deck, until one of the scenario's locations or Alarm thresholds brings

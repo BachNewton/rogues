@@ -79,7 +79,7 @@ describe("promptNote", () => {
     const game = newGame();
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
     expect(promptNote(game.state)).toBe(
-      "Imperial Guard is here, and attacks in the threat phase unless Spider is hidden or gone by then.",
+      "Imperial Guard is here. It attacks in the threat phase unless Spider is hidden or gone by then.",
     );
     const attack = pending(game).options.find((o) => o.kind === "attack");
     if (!attack) throw new Error("no attack");

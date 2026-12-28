@@ -441,7 +441,8 @@ export type GameEvent =
    */
   | { type: "encounterResolved"; rogue: RogueId; card: Uid }
   | { type: "enemyMoved"; enemy: Uid; from: CellId; to: CellId }
-  | { type: "enemyAttacked"; enemy: Uid; rogue: RogueId }
+  /** `leaving`: an opportunity attack, as the rogue moves out of its room. */
+  | { type: "enemyAttacked"; enemy: Uid; rogue: RogueId; leaving?: true }
   | { type: "enemyDamaged"; enemy: Uid; amount: number }
   | { type: "enemyDefeated"; enemy: Uid; killed: boolean }
   | { type: "enemyDiscarded"; enemy: Uid }

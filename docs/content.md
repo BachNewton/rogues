@@ -69,7 +69,7 @@ Skillful ×2, Good Luck Charm ×1 and First Aid ×1 (the print run holds both se
 
 | Card | Type | Cost | Uses | ×N | Text |
 |---|---|---|---|---|---|
-| Quick | Event — Talent | 1 | — | 2 | **Fast.** Move to an adjacent location. |
+| Quick | Event — Talent | 1 | — | 2 | **Fast.** Move to an adjacent location without taking opportunity attacks. |
 | Sleight of Hand | Event — Trick | 1 | — | 2 | **Fast.** Play when you roll a 1 on a die. Change that die to a 6 instead. |
 | Lure | Event — Scheme | 1 | — | 2 | **Action.** You may move an enemy from an adjacent location to your location. You and enemies can't leave your location this round. |
 | They Went That Way | Event — Trick | 2 | — | 2 | **Action.** Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, discard them. If they are **Unique**, you become **Hidden** instead. |

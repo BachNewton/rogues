@@ -236,6 +236,53 @@ describe("the round's own moments", () => {
   });
 });
 
+describe("attacks on a rogue leaving a room", () => {
+  /** Spider in an open Cell Block A with these enemies, about to move next door. */
+  function guarded(...enemies: string[]): Game {
+    const game = recorded();
+    game.debug({ op: "setLocks", cell: "B1", locks: 0 });
+    for (const defId of enemies) game.debug({ op: "spawnEnemy", defId, cell: "B1" });
+    return game;
+  }
+
+  it("are a moment each, over before the rogue moves", () => {
+    const game = guarded("imperial-guard", "imperial-official");
+    game.choose("spider", "move:B2");
+    expect(told(game)).toEqual([
+      ["leaving", ["enemyAttacked", "damage"]],
+      ["leaving", ["enemyAttacked", "alarm"]],
+      ["reveal", ["moved", "revealed", "revealResolved"]],
+    ]);
+    const spider = moments(game).map((m) => m.state.rogues[0]);
+    expect(spider.map((r) => [r?.location, r?.health])).toEqual([
+      ["B1", 7],
+      ["B1", 7],
+      ["B2", 7],
+    ]);
+  });
+
+  it("go back to before the window they opened", () => {
+    const game = guarded("imperial-guard");
+    game.debug({ op: "giveCard", rogue: "spider", defId: "dodge" });
+    game.choose("spider", "move:B2");
+    expect(told(game)).toEqual([]);
+    game.choose("spider", `play:${inHand(game, "spider", "dodge")}`);
+    expect(moments(game).map((m) => m.kind)).toEqual(["leaving", "reveal"]);
+    expect(types(moments(game)[0]?.events ?? []).at(0)).toBe("enemyAttacked");
+    expect(types(moments(game)[0]?.events ?? []).at(-1)).toBe("damagePrevented");
+  });
+
+  it("tell an Alarm threshold they reach apart from the attack", () => {
+    const game = guarded("imperial-official");
+    game.debug({ op: "setAlarm", value: 9 });
+    game.choose("spider", "move:B2");
+    expect(told(game).slice(0, 2)).toEqual([
+      ["leaving", ["enemyAttacked", "alarm"]],
+      ["round", ["alarmThreshold", "cardMoved"]],
+    ]);
+  });
+});
+
 describe("an encounter with a test", () => {
   const TEST = ["testStarted", "rolled", "testResolved"];
 
