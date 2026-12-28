@@ -7,6 +7,7 @@ import { SETTINGS, type Setting } from "../ui/settings.ts";
 import { titleItems, useUi } from "../ui/store.ts";
 import { REPORT_INDEX, systemItems } from "../ui/systemMenu.ts";
 import { closeProfile } from "../ui/title.ts";
+import { useVolume, VOLUME } from "../ui/volume.ts";
 import { useSettledObjectives } from "../view/settledObjectives.ts";
 import { dispatch } from "./intents.ts";
 
@@ -632,19 +633,21 @@ describe("the title screen", () => {
     expect(useUi.getState().titleIndex).toBe(0);
   });
 
-  it("steps down to Credits, and round to New campaign", () => {
+  it("steps down to Settings with Credits beside it, and round to New campaign", () => {
     const at = () => titleItems()[useUi.getState().titleIndex];
     dispatch({ type: "move", dir: "right" });
     expect(at()).toBe("new");
     dispatch({ type: "move", dir: "down" });
     dispatch({ type: "move", dir: "down" });
-    expect(at()).toBe("credits");
+    expect(at()).toBe("settings");
     dispatch({ type: "move", dir: "right" });
     expect(at()).toBe("credits");
+    dispatch({ type: "move", dir: "right" });
+    expect(at()).toBe("settings");
     dispatch({ type: "move", dir: "down" });
     expect(at()).toBe("new");
     dispatch({ type: "move", dir: "up" });
-    expect(at()).toBe("credits");
+    expect(at()).toBe("settings");
   });
 
   it("opens Credits for a player with no name too, and Esc or back closes them", () => {
@@ -683,8 +686,8 @@ describe("the game menu", () => {
     useUi.getState().setSystem(null);
   });
 
-  it("lists only Credits for a game with no room, and no report item", () => {
-    expect(systemItems().map((item) => item.id)).toEqual(["credits"]);
+  it("lists Settings and Credits for a game with no room, and no report item", () => {
+    expect(systemItems().map((item) => item.id)).toEqual(["settings", "credits"]);
   });
 
   it("reaches the header's report button by going up from the first item, and opens the report from it", () => {
@@ -761,5 +764,21 @@ describe("Settings", () => {
     expect(at()).toBe("settings");
     dispatch({ type: "back" });
     expect(useUi.getState().title).toBe("menu");
+  });
+
+  it("has the sound: left and right change the volume, and confirm mutes and unmutes", () => {
+    list.push(...before);
+    useUi.getState().setSystem("settings");
+    dispatch({ type: "move", dir: "right" });
+    expect(useVolume.getState()).toMatchObject({ volume: 0.8, muted: false });
+    dispatch({ type: "confirm" });
+    expect(useVolume.getState()).toMatchObject({ volume: 0.8, muted: true });
+    // A held key was meant for something else.
+    dispatch({ type: "confirm", held: true });
+    expect(useVolume.getState().muted).toBe(true);
+    // Changing the volume is asking to hear it.
+    dispatch({ type: "move", dir: "left" });
+    expect(useVolume.getState()).toMatchObject({ volume: 0.7, muted: false });
+    useVolume.getState().setVolume(VOLUME.normal);
   });
 });

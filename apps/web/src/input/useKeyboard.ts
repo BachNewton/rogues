@@ -49,12 +49,13 @@ export function useKeyboard(): void {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       // Typing never triggers game keys. Esc (the game menu) always works, and ~
       // works in the debug panel's fields; in text areas and [data-native-keys]
-      // forms, Esc is the only game key.
+      // forms, Esc is the only game key. A slider isn't typed in: its keys are
+      // intents, like every other control's.
       const target = e.target instanceof Element ? e.target : null;
       const debugKey = e.code === "Backquote" || e.key === "`" || e.key === "~";
       if (e.code !== "Escape") {
         if (target?.closest("textarea, [data-native-keys]")) return;
-        if (target?.closest("input, select") && !debugKey) return;
+        if (target?.closest('input:not([type="range"]), select') && !debugKey) return;
       }
       if (e.code in PAN_KEYS) {
         e.preventDefault();

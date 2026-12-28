@@ -61,9 +61,55 @@
   flex-direction: column;
   gap: 4px;
 }
-/* Settings: one under another. */
+/*
+ * Settings: one under another. Each is its name and its value on one line,
+ * its control under them, then what it does.
+ */
 .r-settings {
   gap: 14px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.r-setting {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 10px;
+  border-radius: var(--r-panel-radius);
+}
+.r-setting[data-focused="true"] {
+  outline: 3px solid var(--r-focus);
+  outline-offset: -3px;
+}
+.r-setting-name {
+  font-weight: 600;
+}
+.r-setting-value {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.r-slider {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 32px;
+  margin: 0;
+  accent-color: var(--r-focus);
+  cursor: pointer;
+  touch-action: none;
+}
+.r-setting-ends {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--r-muted);
+}
+.r-setting-note {
+  grid-column: 1 / -1;
+  font-size: 12.5px;
 }
 .r-textarea,
 .r-input {

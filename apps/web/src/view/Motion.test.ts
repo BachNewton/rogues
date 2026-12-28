@@ -5,15 +5,22 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
-import { anchor, settledMs, settledTimes } from "../game/motions.ts";
+import { anchor, plan, settledMs, settledTimes } from "../game/motions.ts";
+import { LOCK_APART_MS, soundsOf } from "../game/sounds.ts";
 import { scaled } from "../game/speed.ts";
 import { showCommand, showGame, useGame } from "../game/store.ts";
 import { cameraNow } from "../ui/camera.ts";
+import { playSound } from "../ui/sound.ts";
 import { useUi } from "../ui/store.ts";
 import { GameOver } from "./Connected.tsx";
 import { Hud } from "./Hud.tsx";
 import { MapView } from "./MapView.tsx";
 import { MotionLayer } from "./Motion.tsx";
+import { TEAR_BUILDS_MS } from "./settledObjectives.ts";
+
+vi.mock("../ui/sound.ts", () => ({ playSound: vi.fn(), sampleSound: vi.fn() }));
+/** The sounds played so far, in order. */
+const heard = () => vi.mocked(playSound).mock.calls.map(([name]) => name);
 
 /** A place for each element by where it is among those beside it and around it, so what moves in the page moves on screen. */
 function boxOf(this: Element): DOMRect {
@@ -53,6 +60,7 @@ let root: ReturnType<typeof createRoot> | null = null;
 beforeEach(() => {
   vi.useFakeTimers();
   started.length = 0;
+  vi.mocked(playSound).mockClear();
   Element.prototype.getBoundingClientRect = boxOf;
   Element.prototype.animate = animate as typeof Element.prototype.animate;
 });
@@ -212,6 +220,52 @@ describe("one enemy of several sharing a token", () => {
   });
 });
 
+describe("an enemy shot out of a token it shared", () => {
+  /** The health each token of the guards in sight shows, and how many it counts. */
+  const guards = () =>
+    [...document.querySelectorAll<HTMLElement>('.r-piece[data-kind="enemy"]')]
+      .filter((el) => el.style.visibility !== "hidden")
+      .map((el) => [
+        el.querySelectorAll('.r-piece-pip[data-on="true"]').length,
+        el.querySelector("[data-piece-count]")?.textContent ?? "1",
+      ]);
+
+  it("stands unhurt until the bolt lands, heard after the shot", async () => {
+    const { game, does } = onScreen("Now", "turn");
+    const debug = (change: DebugChange) => does({ type: "debug", change });
+    const choose = (what: string, find: (id: string) => boolean) => {
+      const option = game.state.pending?.options.find((o) => find(o.id));
+      if (!option) throw new Error(`No ${what}`);
+      does({ type: "choose", player: option.player, option: option.id });
+    };
+    debug({ op: "setGear", rogue: "spider", value: 9 });
+    debug({ op: "giveCard", rogue: "spider", defId: "hand-crossbow" });
+    const bow = Object.values(game.state.cards).findLast((c) => c.defId === "hand-crossbow")?.uid;
+    choose("crossbow to play", (id) => id === `play:${bow}`);
+    // More than fit in the row, so they share one; and few enough that all of them would attack both rogues.
+    for (let i = 0; i < 6; i++) debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
+    choose("attack", (id) => id === `ability:${bow}:attack`);
+    choose("guard", () => true);
+    debug({ op: "forceDice", values: [6, 6] });
+    choose("roll", (id) => id === "roll");
+    vi.mocked(playSound).mockClear();
+    expect(guards()).toEqual([[2, "6"]]);
+    act(() => useGame.getState().advance());
+    await wait(scaled(726) - 20);
+    expect(heard()).toEqual(["boltShot"]);
+    expect(guards().toSorted()).toEqual([
+      [2, "1"],
+      [2, "5"],
+    ]);
+    await wait(40);
+    expect(heard()).toEqual(["boltShot", "boltHit"]);
+    expect(guards().toSorted()).toEqual([
+      [1, "1"],
+      [2, "5"],
+    ]);
+  });
+});
+
 describe("an objective settled", () => {
   const cards = () => [...document.querySelectorAll(".r-settled-held")];
   const mark = (id: string) => {
@@ -246,6 +300,17 @@ describe("an objective settled", () => {
     expect(mark("value-of-life").style.visibility).toBe("");
     await wait(scaled(gone - done));
     expect(document.querySelector(".r-settled")?.childElementCount).toBe(0);
+  });
+
+  it("is heard as its card is dealt with, not when it was settled", async () => {
+    await killsHuman();
+    await wait(until() + 20);
+    expect(heard()).toContain("enemyKilled");
+    const { act: rips } = settledTimes("lost", 1);
+    await wait(scaled(rips - TEAR_BUILDS_MS) - 60);
+    expect(heard()).not.toContain("objectiveLost");
+    await wait(80);
+    expect(heard()).toContain("objectiveLost");
   });
 
   it("starts at once when the player moves on, and isn't cut short by it", async () => {
@@ -300,9 +365,38 @@ describe("an objective settled", () => {
     expect(cards()).toHaveLength(settled.length);
     await wait(scaled(settledMs(settled)) - 60);
     expect(over()).toBeNull();
+    expect(heard()).not.toContain("victory");
     await wait(80);
     expect(over()).not.toBeNull();
+    expect(heard().at(-1)).toBe("victory");
     expect(cards()).toHaveLength(0);
+  });
+});
+
+describe("what is heard", () => {
+  it("comes in time with what moves, and what is still to come is dropped when the player moves on", async () => {
+    const { does } = onScreen("Now", "turn");
+    const locks = (change: number) =>
+      act(() => {
+        const { state, transition } = useGame.getState();
+        const events = [{ type: "locks", cell: "B1", change } as const];
+        const p = plan(events, state);
+        useGame.setState({
+          transition: {
+            n: (transition?.n ?? 0) + 1000,
+            plan: p,
+            sounds: soundsOf(events, p, state),
+          },
+        });
+      });
+    locks(-3);
+    await wait(20);
+    expect(heard()).toEqual(["lock"]);
+    await wait(scaled(LOCK_APART_MS));
+    expect(heard()).toEqual(["lock", "lock"]);
+    does({ type: "choose", player: "spider", option: "draw" });
+    await wait(1000);
+    expect(heard()).toEqual(["lock", "lock", "draw"]);
   });
 });
 

@@ -5,7 +5,7 @@
  */
 import { Fragment, type ReactNode } from "react";
 import { AI_USE, ART } from "../credits.ts";
-import { offersSettings, SETTINGS } from "../ui/settings.ts";
+import { offersSettings, SETTINGS, type Setting } from "../ui/settings.ts";
 import type { ReportKind, SystemView } from "../ui/store.ts";
 import { Button, MenuItem, Panel } from "./kit.tsx";
 
@@ -64,14 +64,16 @@ export function MenuListView({
 
 /** The player's settings, one under another. */
 export function SettingsView({
+  settings = SETTINGS,
   focused,
 }: {
+  settings?: readonly Setting[];
   /** The setting the keyboard or gamepad cursor is on; null when hidden. */
   focused: number | null;
 }) {
   return (
     <div className="r-system-form r-settings">
-      {SETTINGS.map((setting, i) => (
+      {settings.map((setting, i) => (
         <Fragment key={setting.id}>{setting.row(focused === i)}</Fragment>
       ))}
     </div>
@@ -143,7 +145,7 @@ export function CreditsView() {
       <p>{AI_USE}</p>
       {ART.length > 0 && (
         <>
-          <h3 className="r-credits-title">Art</h3>
+          <h3 className="r-credits-title">Art and sound</h3>
           <ul className="r-credits-list">
             {ART.map((t) => (
               <li key={t.name}>

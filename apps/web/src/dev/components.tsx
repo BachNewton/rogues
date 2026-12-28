@@ -33,12 +33,14 @@ import { RogueMenuView, rogueMenuData } from "../view/RogueMenu.tsx";
 import { Room, roomData } from "../view/Room.tsx";
 import { RoundView, roundData } from "../view/Round.tsx";
 import { SettledCard } from "../view/SettledCard.tsx";
+import { SoundSettingView } from "../view/SoundSetting.tsx";
 import {
   CreditsView,
   MenuListView,
   menuItems,
   ReportFormActions,
   ReportFormView,
+  SettingsView,
   SystemMenuView,
   type SystemScreen,
 } from "../view/SystemMenu.tsx";
@@ -85,12 +87,13 @@ const REPORT: LoadedReport = {
   context: "seed 1 · mouse · 1280 × 720",
 };
 
-const GAME_MENU_SCREENS = ["menu", "players", "credits", "report"];
+const GAME_MENU_SCREENS = ["menu", "players", "settings", "settings-muted", "credits", "report"];
 /** The title screen's cases: the player's name, what is open in the mark's place, and what is asked over it. The studio's lockup is shown alone. */
 const TITLE_SCREENS: Record<
   string,
   {
     list?: RoomSummary[];
+    settings?: true;
     credits?: true;
     /** The player has no name yet. */
     first?: true;
@@ -108,6 +111,7 @@ const TITLE_SCREENS: Record<
   "join-many": { list: MANY },
   "join-held": { list: MINE, heldAt: 0.6 },
   "join-none": { list: [] },
+  settings: { settings: true },
   credits: { credits: true },
   delete: { list: MINE, deleting: MINE[0] as RoomSummary },
 };
@@ -125,8 +129,20 @@ const REPORT_DRAFT = {
 };
 
 /** The game menu on one of its screens. */
+/** The Settings screen, with the sound at 70%. */
+function soundSettings(scene: Scene, muted: boolean) {
+  const hint = keyHint("confirm", scene.ui.device);
+  const row = (focused: boolean) => (
+    <SoundSettingView volume={0.7} muted={muted} focused={focused} hint={hint} />
+  );
+  return (
+    <SettingsView settings={[{ id: "sound", row, step: () => {} }]} focused={cursorAt(scene)} />
+  );
+}
+
 function gameMenu(scene: Scene, example: Example): ReactNode {
-  const screen = example.screen as SystemScreen;
+  const muted = example.screen === "settings-muted";
+  const screen = muted ? "settings" : (example.screen as SystemScreen);
   const online = example.online;
   const frame = { screen, hint: keyHint("systemMenu", scene.ui.device) };
   if (screen === "players") {
@@ -166,7 +182,9 @@ function gameMenu(scene: Scene, example: Example): ReactNode {
   }
   return (
     <SystemMenuView {...frame}>
-      {screen === "credits" ? (
+      {screen === "settings" ? (
+        soundSettings(scene, muted)
+      ) : screen === "credits" ? (
         <CreditsView />
       ) : (
         <MenuListView
@@ -381,14 +399,14 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
     },
   },
   GameMenu: {
-    about: "The game menu (Esc) and its screens: Players and seats, Credits, a report",
+    about: "The game menu (Esc) and its screens: Players and seats, Settings, Credits, a report",
     viewport: { width: 720, height: 640 },
     problem: (_, example) => screenProblem(example, GAME_MENU_SCREENS),
     render: gameMenu,
   },
   Title: {
     about:
-      "The title screen: its choices, the player's name, the list of campaigns and deleting one, and the credits",
+      "The title screen: its choices, the player's name, the list of campaigns and deleting one, the settings and the credits",
     viewport: { width: 1280, height: 720 },
     problem: (_, example) => screenProblem(example, [...Object.keys(TITLE_SCREENS), "studio"]),
     render: (scene, example) => {
@@ -400,10 +418,10 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
         );
       const screen = TITLE_SCREENS[example.screen ?? ""];
       if (!screen) return null;
-      const { list, credits, first = false, asking = false, deleting } = screen;
+      const { list, settings, credits, first = false, asking = false, deleting } = screen;
       return (
         <TitleScreenView
-          view={list ? "join" : credits ? "credits" : "menu"}
+          view={list ? "join" : settings ? "settings" : credits ? "credits" : "menu"}
           focused={cursorAt(scene)}
           notice={screen.notice ?? null}
           profile={<ProfileView profile={{ name: first ? "" : ME.name, open: asking, asking }} />}
@@ -413,6 +431,10 @@ export const COMPONENTS: Record<ComponentName, IsolatedComponent> = {
                 list={{ rooms: list, mine: OWN, error: null, stamp: STAMP, now: NOW, me: ME }}
                 heldAt={screen.heldAt}
               />
+            ) : settings ? (
+              <TitlePanelView view="settings" hint={keyHint("systemMenu", scene.ui.device)}>
+                {soundSettings(scene, false)}
+              </TitlePanelView>
             ) : (
               credits && (
                 <TitlePanelView view="credits" hint={keyHint("systemMenu", scene.ui.device)}>

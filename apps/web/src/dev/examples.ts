@@ -3731,6 +3731,20 @@ const GAME_MENU: Example[] = [
     online: { seats: ["whisper", "grav"], players: [{ name: "Sarah", seats: ["falo"] }] },
   },
   {
+    name: "settings",
+    about: "Settings: the sound, and Mute",
+    setup: quiet(),
+    steps: [],
+    screen: "settings",
+  },
+  {
+    name: "settings-muted",
+    about: "Settings with the sound muted: the volume it goes back to stays",
+    setup: quiet(),
+    steps: [],
+    screen: "settings-muted",
+  },
+  {
     name: "credits",
     about: "Credits: how AI was used, and every artist",
     setup: quiet(),
@@ -3817,6 +3831,13 @@ const TITLE: Example[] = [
     setup: quiet(),
     steps: [],
     screen: "join-none",
+  },
+  {
+    name: "settings",
+    about: "The settings, in the mark's place",
+    setup: quiet(),
+    steps: [],
+    screen: "settings",
   },
   {
     name: "credits",

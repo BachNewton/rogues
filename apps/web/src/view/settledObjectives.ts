@@ -5,12 +5,14 @@
  * changes as the sticker lands or the card comes in two. The motion layer plays
  * it from a plan's `settled` (`game/motions.ts`), on a layer of its own that a
  * press or the next change doesn't cut short. Objectives settled while others
- * play wait for them to be done.
+ * play wait for them to be done. Each is heard as the sticker lands or the rip
+ * starts.
  */
 import { create } from "zustand";
 import { anchor, SETTLED_MS, type Settled, settledMs, settledTimes } from "../game/motions.ts";
 import { scaled } from "../game/speed.ts";
 import { freeArea } from "../ui/freeArea.ts";
+import { playSound } from "../ui/sound.ts";
 
 /** Whether any card is on screen or about to be: the game-over screen comes after them. */
 export const useSettledObjectives = create<{ playing: boolean }>(() => ({ playing: false }));
@@ -41,6 +43,8 @@ const covered = new Map<HTMLElement, HTMLElement | null>();
 /** The cards on screen, and those to come after them. */
 let shown: HTMLElement[] = [];
 let queue: Act[][] = [];
+/** What comes once every card is done. */
+let next: (() => void) | null = null;
 
 function make(cls: string): HTMLElement {
   const el = document.createElement("div");
@@ -64,6 +68,9 @@ function put(el: HTMLElement, at: Rect): HTMLElement {
 /** Where a card is held: off its place, turned and scaled. */
 const pose = (x: number, y: number, turn: number, scale = 1) =>
   `translate(${x}px, ${y}px) rotate(${turn}deg) scale(${scale})`;
+
+/** How long the sound of the tear builds before it gives: it starts that much ahead of the rip. */
+export const TEAR_BUILDS_MS = 100;
 
 type Frame = [ms: number, look: Keyframe, easing?: string];
 
@@ -282,6 +289,9 @@ function deal({ standing, card, mark }: Act, i: number, n: number): void {
       easing: "ease-out",
     });
   });
+  after(wait + (standing === "done" ? done : act - TEAR_BUILDS_MS), () => {
+    playSound(standing === "done" ? "objectiveDone" : "objectiveLost");
+  });
   const flat = pose(0, 0, 0);
   const { out } = SETTLED_MS;
   // Out fast, a little too far, and still.
@@ -351,7 +361,11 @@ function begin(acts: Act[]): void {
     clearShown();
     const then = queue.shift();
     if (then) begin(then);
-    else if (waiting.size === 0) useSettledObjectives.setState({ playing: false });
+    else if (waiting.size === 0) {
+      useSettledObjectives.setState({ playing: false });
+      next?.();
+      next = null;
+    }
   });
 }
 
@@ -391,6 +405,12 @@ export function playSettled(
   waiting.set(timer, acts);
 }
 
+/** Runs `fn` once every card on screen or about to be is done: at once when there is none. */
+export function afterSettled(fn: () => void): void {
+  if (useSettledObjectives.getState().playing) next = fn;
+  else fn();
+}
+
 /** The player moved on: what hasn't begun begins now. */
 export function hurrySettled(): void {
   for (const [timer, acts] of [...waiting]) {
@@ -406,6 +426,7 @@ export function clearSettled(): void {
   waiting.clear();
   timers.clear();
   queue = [];
+  next = null;
   clearShown();
   for (const mark of [...covered.keys()]) uncover(mark);
   useSettledObjectives.setState({ playing: false });

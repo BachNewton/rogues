@@ -73,8 +73,12 @@ export type Intent =
   /** Opens the game menu, or closes it if it's open, whatever else is on screen. */
   | { type: "systemMenu" };
 
-/** Settings, in the game menu or on the title screen: up and down step through them, left and right change the one highlighted. */
+/** Settings, in the game menu or on the title screen: up and down step through them, left and right change the one highlighted, and confirm does what else it has. */
 function dispatchSettings(intent: Intent): void {
+  if (intent.type === "confirm" && !intent.held) {
+    SETTINGS[useUi.getState().systemIndex]?.confirm?.();
+    return;
+  }
   if (intent.type !== "move") return;
   const ui = useUi.getState();
   if (intent.dir === "up" || intent.dir === "down") {

@@ -1184,7 +1184,8 @@ Six rules cover every case:
 | A roll | The dice are thrown over everything on screen, into the box, and lie there by themselves; their sum appears; each thing added goes onto the total in turn; then the outcome lands; then what the roll did, or the cards that can answer it light up (`ROLL_MS`) | What the dice gave, what you added, and only then whether it was enough |
 | A card changing a roll already made | The card lands on its line; what it adds goes onto the total; then the outcome changes, then what the roll did | This card made it |
 | A room's locks changing | What changed them is seen first (the roll's outcome, the card arriving); then the lock marks swell and settle at their new number | These locks went, or came |
-| An enemy defeated | It waits for the dice to land in the box and the outcome, then falls over and fades; once it is gone, its row closes up | The roll did this |
+| An enemy hit and still standing | Its token flinches as the blow lands, the damage rises off it, and its health drops then. With a sword, the Hand Crossbow or Blood Lance, that is after the swing, the shot or the spell has been heard | You hurt it, by this much |
+| An enemy defeated | It waits for the dice to land in the box and the outcome, and for what is heard first as above, then falls over and fades; once it is gone, its row closes up | The roll did this |
 | A rogue dying, an enemy discarded | The token falls, or fades | It's gone |
 | An objective achieved | Its card is whipped out of the summary to the middle of the map and stays to be read; a sticker with a tick is slapped on it, knocking it askew, and it is tossed off to the side. Its mark is done as the sticker lands | You did it, for good |
 | An objective lost | Its card is whipped out and stays to be read; it is ripped in two in one pull, the board's fibres showing along the tear, and the halves are tossed aside. Its mark is lost as the card comes in two | That one is gone, for good |
@@ -1225,6 +1226,51 @@ the band's motions for the rogue leaving are dropped.
 
 What isn't a change in the game is the input's own: a card let go where it
 can't go goes back where it was picked up, and a card that refuses shakes.
+
+## Sound
+
+The moments that matter are heard as they are seen. A sound belongs to a
+motion and lands with it, for the player's own click, a partner's command and a
+step of the rules alike, so nothing is heard before it shows; and nothing is
+only heard, since the screen says it all.
+
+| What happened | When it is heard | Sounds like |
+|---|---|---|
+| A card drawn, from a rogue's deck or the encounter deck | As it leaves the deck; several from one deck one after another, each at a slightly different pitch | A card sliding |
+| An item put into play | As it lands | A belt handled |
+| Locks coming off | As the room's marks change: once for each lock, one after another | A key turning in a lock |
+| A rogue moving | As their token sets off, the last step as it arrives | Four quiet footsteps |
+| A roll | Each time a die lands on the table, and quiet as they lie still | Two dice landing on a wooden table and settling |
+| The Alarm rising | As its number changes, once however far it rises | One chime of a church bell in the distance: time passing, outside the dungeon |
+| The Alarm reaching a threshold | As the threshold is shown, in place of the chime when the two are shown together | The same bell striking the hour, each stroke fainter |
+| A rogue taking damage | As the blow lands | A blade striking leather, and the splatter after it |
+| An enemy hit, with the Shiv | As the blow lands | A small blade scraping |
+| An enemy hit, with the Rusty Sword or Varick's Silver Sword | The swing, then the blow as it lands, 0.16 s later | A sword swung, then striking |
+| An enemy hit, with the Hand Crossbow | The shot, then the bolt as it lands, 0.73 s later | A crossbow shot, then its bolt striking |
+| An enemy hurt by Blood Lance | The spell, then the lance, which strikes 1.2 s after the spell began | Magic swelling and crackling, a short silence, then a whoosh and a heavy strike |
+| An attack with a sword or the Hand Crossbow missing | With the roll's result | The swing or the shot alone |
+| An enemy hit, with anything else, bare hands and Chokehold included | As the blow lands; a miss makes no sound | A heavy punch |
+| An enemy killed | After the blow, as its token hits the ground | A body falling, in one heavy thud |
+| An objective achieved | As the sticker lands on its card | A stamp brought down on paper |
+| An objective lost | As its card is ripped | Paper torn in one pull |
+| The game over, and someone escaped | With the game-over panel | Church bells: one quick run of six down the scale, then three struck together in a major chord |
+| The Alarm killing whoever is left | As they fall, once for all of them, in place of the hour | A death bell, tolled four times, each toll fainter |
+| The game over, and nobody escaped | With the game-over panel; not after the Alarm killed them, when it has rung already | The same death bell |
+
+What happens at the same moment and sounds the same is heard once (every
+rogue's draw at Refresh). Discarding makes no sound, nor does losing a card from
+a deck, an enemy moving, locks being added or damage prevented.
+
+Sounds keep the game's time: the gaps between them follow the game's speed, though
+no sound is itself sped up. When a press or the next change brings a motion to
+its end, the sounds still to come are dropped with it. An objective's sound
+stays with its card, which a press doesn't end.
+
+Every player's screen makes its own sounds, and nothing about them goes to the
+room. A browser allows no sound until the player has clicked or pressed
+something, so a page is silent until then, with no prompt. A page out of sight
+is silent too. How loud it is, and **Mute**, are in
+[Settings](#game-menu).
 
 ## The log
 
@@ -1714,12 +1760,19 @@ reopens it to choose differently.
   window of a rogue they don't hold, the "now" box shows what's happening with
   nothing to press. A player who holds none watches whoever is acting, with no
   actions.
-- **Settings.** The player's own settings, kept on the device and never sent to
-  the room. There are none yet, and while there are none it isn't listed, here
-  or on the title screen. Both list it as soon as `SETTINGS`
-  (`apps/web/src/ui/settings.ts`) has one: here above Credits, there beside it.
-  Up and down step through the settings, and left and right change the one
+- **Settings.** The player's own settings, kept on the device, like the player's
+  name, and never sent to the room, so each player has the game their own way.
+  It's here above Credits, and on the title screen beside it. The settings are
+  listed in `SETTINGS` (`apps/web/src/ui/settings.ts`), one under another: each
+  has its name and its value on a line, its control under them, and a line on
+  what it does. Up and down step through them, and left and right change the one
   highlighted.
+  - **Sound**: a slider for the volume, from 0% to 100% in tens, with its value
+    beside its name and **Quieter** and **Louder** at its ends, and **Mute**
+    beside the value. It starts on, at 70%. Dragging or left and right change it,
+    and each change plays a sound at the new volume; confirm mutes and unmutes
+    while it's highlighted. Muting keeps the volume ("Muted" shows in its place),
+    and changing the volume unmutes. See [Sound](#sound).
 - **Credits.** How AI was used, and every artist whose work ships with the
   game (icons, illustrations, fonts, sounds), with the licence. Who made the
   game is on the title screen, so it isn't repeated here. Entries live in

@@ -1,0 +1,81 @@
+Every clip is cut from a recording published under CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/): free for any use, no
+credit needed. Downloaded 2026-12-28. Silence was cut off both ends, the levels
+were brought together, and each was saved as a mono MP3 at 96 kbit/s, except
+where a clip says otherwise.
+
+Sources
+casino     Casino Audio, by Kenney       https://kenney.nl/assets/casino-audio
+rpg        RPG Audio, by Kenney          https://kenney.nl/assets/rpg-audio
+key        Key Twist in lock, by KieranKeegan (the page's MP3 preview)
+           https://freesound.org/people/KieranKeegan/sounds/418846/
+steps      snd_footsteps_concrete, by gristi (the page's MP3 preview)
+           https://freesound.org/people/gristi/sounds/562192/
+bell       enkhuizen catholic church, by odilonmarcenaro (the page's MP3 preview)
+           https://freesound.org/people/odilonmarcenaro/sounds/120833/
+tolls      R04-59-Short Bell Tolls, by craigsmith (the page's MP3 preview)
+           https://freesound.org/people/craigsmith/sounds/479985/
+slash      Knife Slash Spike Trap sharp sound 4, by rtyrtyrtyrtyrtyrtyrtyrty
+           (the page's MP3 preview)
+           https://freesound.org/people/rtyrtyrtyrtyrtyrtyrtyrty/sounds/766480/
+swing      Sword sound 1, by Merrick079 (the page's MP3 preview)
+           https://freesound.org/people/Merrick079/sounds/568170/
+hit        Sword Hit, by qubodup (the page's MP3 preview)
+           https://freesound.org/people/qubodup/sounds/442769/
+crossbow   Crossbow Firing and Hitting Target, by Ali_6868 (the page's MP3 preview)
+           https://freesound.org/people/Ali_6868/sounds/384919/
+dice       Dice Gambling, by JonCon_Library (the page's MP3 preview)
+           https://freesound.org/people/JonCon_Library/sounds/483920/
+punch      Punch_02, by thefsoundman (the page's MP3 preview)
+           https://freesound.org/people/thefsoundman/sounds/118513/
+falls      Fall Impacts, by SeanPorio (the page's MP3 preview)
+           https://freesound.org/people/SeanPorio/sounds/519262/
+struck     Sword Impact, by velcronator (the page's MP3 preview)
+           https://freesound.org/people/velcronator/sounds/733887/
+stamp      Stamp, by kermite607 (the page's MP3 preview)
+           https://freesound.org/people/kermite607/sounds/362624/
+tear       tearing paper4, by keweldog (the page's MP3 preview)
+           https://freesound.org/people/keweldog/sounds/181773/
+smite      Magic Smite, by spookymodem (the page's MP3 preview)
+           https://freesound.org/people/spookymodem/sounds/249819/
+arrow      Arrow Impact, by Twisted_Euphoria (the page's MP3 preview)
+           https://freesound.org/people/Twisted_Euphoria/sounds/205938/
+
+Clips
+draw            casino/card-slide-8
+equip           rpg/beltHandle1
+lock            key, from 0.27 s to 0.62 s
+move            steps, made louder (10.5 dB), the gaps between its four steps cut
+                from 0.29 s to 0.24 s so that the last falls as the rogue
+                arrives, in stereo at 128 kbit/s
+dice            dice, from the first hit at 0.46 s, its bounces moved to where
+                the dice on screen have theirs, then three of its quieter taps
+                as they come to rest, and a little room, in stereo at
+                128 kbit/s
+alarm           bell, made distant (its highs above 2.6 kHz softened, a 2 s echo
+                added, faded out by 5 s), in stereo
+threshold       the alarm clip four times, 1.7 s apart, each fainter, in stereo
+rogue-hurt      struck, up to 0.75 s, faded out, made less bright (10 dB off its
+                highs above 4.5 kHz, and little left above 12 kHz), in stereo at
+                128 kbit/s
+enemy-hit       punch, all above 260 Hz raised by 9 dB so that small speakers
+                carry it, at 128 kbit/s
+knife           slash, from 0.07 s, made less bright (10 dB off its highs above
+                5.5 kHz, and little left above 13 kHz), in stereo at 128 kbit/s
+sword-swing     swing, from 0.03 s, in stereo at 128 kbit/s
+sword-hit       hit, its clipped peaks rebuilt
+bolt-shot       crossbow, the shot: up to 0.6 s, faded out
+bolt-hit        crossbow, the hit: from 0.74 s, faded out
+lance-cast      smite, from 0.68 s, faded out by 1.62 s, in stereo at 128 kbit/s
+lance-hit       arrow, slowed to three quarters of its speed and so deeper, in
+                stereo at 128 kbit/s
+enemy-killed    falls, the first hit, slowed to 60% of its speed and so deeper,
+                its highs above 1.8 kHz softened, its lows raised (5 dB at 110 Hz)
+objective-done  stamp, the first of its two hits, in stereo at 128 kbit/s
+objective-lost  tear, from 0.70 s to 1.14 s, made less bright (10 dB off its
+                highs above 4.5 kHz, and little left above 11 kHz)
+victory         the alarm clip as a set of bells, each a copy sped up to its
+                pitch, in semitones above the clip: 12, 10, 8, 7, 5 and 3, one
+                every 0.2 s, then 3, 10 and 19 together at 1.4 s, faded out by
+                5.6 s, in stereo at 128 kbit/s
+defeat          tolls, the last four strokes, each fainter, made louder (10 dB)

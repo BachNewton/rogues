@@ -28,6 +28,7 @@ import {
   zoneOf,
 } from "@rogues/engine";
 import { rollTimes } from "./rollPlay.ts";
+import { struckWith } from "./weapons.ts";
 
 /**
  * The anchors views put on what they show (`data-motion`), so a motion finds a
@@ -181,7 +182,7 @@ export const SETTLED_MS = {
   apart: 190,
   toss: 350,
   /** How long after one card the next is dealt with. */
-  next: 110,
+  next: 350,
 } as const;
 
 /** When each thing happens to a card, from when it is whipped out, with `count` of them on screen. */
@@ -447,6 +448,8 @@ export function plan(
   const cards = new Map<Uid, { motion: Extract<Motion, { kind: "card" }>; beat: number }>();
   const defeated = new Map<Uid, boolean>();
   let strike: Extract<Motion, { kind: "strike" }> | null = null;
+  /** How long before its blow lands each enemy's attacker starts to swing, or shoots: the enemy stands as it was until then. */
+  const swings = new Map<string, number>();
 
   const add = (motion: Motion, kind: string): number => {
     let beat = beats.at(-1);
@@ -670,9 +673,16 @@ export function plan(
       case "healed":
         hold(anchor.health(e.rogue), last(), "end");
         break;
-      case "enemyDamaged":
-        add({ kind: "hit", piece: anchor.enemy(e.enemy), amount: e.amount }, "hit");
+      case "enemyDamaged": {
+        const piece = anchor.enemy(e.enemy);
+        const beat = add({ kind: "hit", piece, amount: e.amount }, "hit");
+        const { swing } = struckWith(after, e.enemy);
+        if (swing) {
+          swings.set(piece, swing.lead);
+          hold(piece, beat, "start");
+        }
         break;
+      }
       case "enemyDefeated": {
         defeated.set(e.enemy, e.killed);
         // The blow that defeats it is told by its fall alone.
@@ -727,10 +737,14 @@ export function plan(
   if (beats.some((beat) => beat.motions.some((m) => m.kind !== "phase" && m.kind !== "deck"))) {
     holds.push({ anchor: anchor.nowDid, beat: last(), at: "end", blank: true });
   }
-  // Each beat starts as the one before lands, after a rest where there is one.
+  // Each beat starts as the one before lands, after a rest where there is one, and after the swing of the blow it shows.
   beats.forEach((beat, i) => {
+    const swing = Math.max(
+      0,
+      ...beat.motions.map((m) => ("piece" in m && swings.get(m.piece)) || 0),
+    );
     const prev = beats[i - 1];
-    const lead = leads.get(i) ?? 0;
+    const lead = (leads.get(i) ?? 0) + swing;
     if (!prev) {
       beat.at = lead;
       return;
