@@ -1,4 +1,4 @@
-Each location side's art: an engraving, cropped to the room's 4:3 shape and saved in grey.
+Each location side's art: an old engraving, painting or photograph, cropped to the room's 4:3 shape and saved in grey.
 The game's look tints it. One line per file: id, artist, work, plate, where it was scanned, licence.
 
 prison-cell       Piranesi, Carceri d'invenzione (c. 1749-50), The Pier with Chains. The Met 362799, public domain.
@@ -16,3 +16,24 @@ empty-hall        Piranesi, Carceri d'invenzione, The Grand Piazza. The Met 3627
 patrol-route      Doré, London: A Pilgrimage, Harrow Alley, Houndsditch. Wellcome Collection L0000879, CC BY 4.0.
 trapped-hallway   Piranesi, Carceri d'invenzione, The Giant Wheel. The Met 362675, public domain.
 sudden-portcullis Piranesi, Carceri d'invenzione, The Drawbridge. The Met 337060, public domain.
+alley-back        Doré, London: A Pilgrimage, Bluegate Fields. Wikimedia Commons (Bpt6k10470488 f319), public domain.
+storefront-back   Doré, London: A Pilgrimage, Bishopsgate Street. Wikimedia Commons (Bpt6k10470488 f265), public domain.
+hideout-back      Doré, London: A Pilgrimage, Refuge: Applying for Admittance. Wikimedia Commons (Bpt6k10470488 f417), public domain.
+tight-squeeze     Annan, The Old Closes and Streets of Glasgow (1868-77), Close, No. 61 Saltmarket. Wikimedia Commons (Google Art Project), public domain.
+shortcut          Doré, London: A Pilgrimage, Over London by Rail. Wikimedia Commons (Bpt6k10470488 f277), public domain.
+quiet-alley       Annan, The Old Closes and Streets of Glasgow, Close, No. 18 Saltmarket. Wikimedia Commons (Google Art Project), public domain.
+beggars-row       Doré, London: A Pilgrimage, Wentworth Street, Whitechapel. Wikimedia Commons (Bpt6k10470488 f289), public domain.
+busy-sidestreet   Doré, London: A Pilgrimage, Dudley Street, Seven Dials. Wikimedia Commons (Bpt6k10470488 f375), public domain.
+nondescript-alley Annan, The Old Closes and Streets of Glasgow, Broad Close, No. 167 High Street. Wikimedia Commons (Zeno Fotografie), public domain.
+bar               Doré, London: A Pilgrimage, Coffee Shop, Petticoat Lane. Wikimedia Commons (Bpt6k10470488 f348), public domain.
+fence             Doré, London: A Pilgrimage, Warehousing in the City. Wikimedia Commons (Bpt6k10470488 f259), public domain.
+gambling-den      Doré, London: A Pilgrimage, Thieves Gambling. Wikimedia Commons (Bpt6k10470488 f315), public domain.
+inn               Doré, London: A Pilgrimage, Billingsgate, Early Morning. Wikimedia Commons (Bpt6k10470488 f351), public domain.
+market            Doré, London: A Pilgrimage, Covent Garden Market, Early Morning. Wikimedia Commons (Bpt6k10470488 f363), public domain.
+smugglers-den     Doré, London: A Pilgrimage, Warehouses by the Thames. Wikimedia Commons (Bpt6k10470488 f72), public domain.
+surgeon           School of David Teniers the Younger, Foot Operation (1663), painting. Wikimedia Commons, public domain.
+pact-altar        Joseph Heintz the Younger, Witches' Sabbath (17th century), painting. Wikimedia Commons (Witches Sabbath.jpg), public domain.
+safehouse         Doré, London: A Pilgrimage, Scripture Reader in a Night Refuge. Wikimedia Commons (Bpt6k10470488 f327), public domain.
+gang-barracks     Doré, London: A Pilgrimage, The Noble Art. Wikimedia Commons (Bpt6k10470488 f161), public domain.
+warrens-start     Doré, London: A Pilgrimage, A Shady Place. Wikimedia Commons (Bpt6k10470488 f336), public domain.
+warrens-exit      Doré, London: A Pilgrimage, Under the Arches. Wikimedia Commons (Bpt6k10470488 f427), public domain.

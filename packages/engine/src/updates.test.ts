@@ -76,8 +76,9 @@ function playOut(
   bot: "random" | "exit",
   each: (game: Game) => void = () => {},
   record = true,
+  scenario = "jailbreak",
 ): Game {
-  const game = new Game({ seed, rogues });
+  const game = new Game({ seed, rogues, scenario });
   game.record = record;
   const random = randomSource(seed);
   while (game.state.pending) {
@@ -227,7 +228,7 @@ describe("actionsSpent", () => {
     const game = recorded();
     game.debug({ op: "setLocks", cell: "B1", locks: 0 });
     game.debug({ op: "setLocks", cell: "B2", locks: 0 });
-    game.debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" });
+    game.debug({ op: "giveDanger", rogue: "spider", defId: "sprained-ankle" });
     game.choose("spider", "move:B2");
     // Only that the turn is his to finish comes before it.
     const [taken, paid] = game.updates;
@@ -491,6 +492,8 @@ function accountsFor(e: GameEvent, rogues: readonly string[], state: GameState):
       return [`enemy ${e.enemy}.location`];
     case "enemyDamaged":
       return [`enemy ${e.enemy}.damage`];
+    case "subverting":
+      return [`enemy ${e.enemy}.subverted`];
     case "enemyDefeated":
       return ["defeated", "humansKilled"];
     case "gainedHunter":
@@ -511,37 +514,41 @@ function accountsFor(e: GameEvent, rogues: readonly string[], state: GameState):
     case "testResolved":
     case "played":
     case "damagePrevented":
+    case "dangerActed":
     case "threatDrawn":
     case "threatCancelled":
     case "threatResolved":
     case "enemyAttacked":
+    case "enemySubverted":
     case "enemyDiscarded":
     case "objectiveSettled":
+    case "threatsEach":
       return [];
   }
 }
 
-describe.each(TEAMS.map((team) => [team.join(" + "), team] as const))(
-  "every update of whole games: %s",
-  (_, team) => {
-    it("has an event for everything a player can see change", () => {
-      for (const bot of ["random", "exit"] as const) {
-        for (let seed = 1; seed <= 4; seed++) {
-          let last = pieces(new Game({ seed, rogues: team }).state);
-          playOut(seed, team, bot, (game) => {
-            const at = `${bot} bot, seed ${seed}, command ${game.commands.length}`;
-            for (const { event, state } of game.updates) {
-              const now = pieces(state);
-              const said = accountsFor(event, team, state);
-              const unsaid = changes(last, now).filter((path) => !said.includes(path));
-              expect(unsaid, `${at}: changed at ${event.type}`).toEqual([]);
-              last = now;
-            }
-            // Nothing has changed since the last event, whether this command logged it or an earlier one.
-            expect(changes(last, pieces(game.state)), `${at}: at its end`).toEqual([]);
-          });
-        }
+describe.each<[string, string[], string]>([
+  ...TEAMS.map((team): [string, string[], string] => [team.join(" + "), team, "jailbreak"]),
+  ["the Warrens", ["zara", "spider", "whisper"], "warrens"],
+])("every update of whole games: %s", (_, team, scenario) => {
+  it("has an event for everything a player can see change", () => {
+    for (const bot of ["random", "exit"] as const) {
+      for (let seed = 1; seed <= 4; seed++) {
+        let last = pieces(new Game({ seed, rogues: team, scenario }).state);
+        const check = (game: Game) => {
+          const at = `${bot} bot, seed ${seed}, command ${game.commands.length}`;
+          for (const { event, state } of game.updates) {
+            const now = pieces(state);
+            const said = accountsFor(event, team, state);
+            const unsaid = changes(last, now).filter((path) => !said.includes(path));
+            expect(unsaid, `${at}: changed at ${event.type}`).toEqual([]);
+            last = now;
+          }
+          // Nothing has changed since the last event, whether this command logged it or an earlier one.
+          expect(changes(last, pieces(game.state)), `${at}: at its end`).toEqual([]);
+        };
+        playOut(seed, team, bot, check, true, scenario);
       }
-    });
-  },
-);
+    }
+  });
+});

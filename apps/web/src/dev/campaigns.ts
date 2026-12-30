@@ -129,7 +129,8 @@ function lobby(its: Partial<LobbyData>): LobbyData {
 export const LOBBIES: Record<string, { lobby: LobbyData; turningFrom?: number }> = {
   book: { lobby: lobby({ bookOpen: true }) },
   turning: { lobby: lobby({ bookOpen: true, page: 1 }), turningFrom: 0 },
-  "page-to-come": { lobby: lobby({ bookOpen: true, page: 1 }) },
+  "book-warrens": { lobby: lobby({ bookOpen: true, page: 1 }) },
+  "page-to-come": { lobby: lobby({ bookOpen: true, page: 2 }) },
   "book-played": { lobby: lobby({ bookOpen: true, tales: [PLAYED] }) },
   pool: { lobby: lobby({}) },
   dragging: {

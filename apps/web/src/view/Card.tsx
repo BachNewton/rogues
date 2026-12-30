@@ -79,9 +79,9 @@ export function unbreakableWords(name: string): string[] {
  * injury is put into play by the engine, so its card says only what it does
  * there.
  */
-function rulesText(def: CardDef): string {
+export function rulesText(def: CardDef): string {
   if (def.category === "player") return def.text.replace(/^(Fast|Action)\. /, "");
-  return def.text.replace(/^Injury — Put [^.]+ into play\. /, "");
+  return def.text.replace(/^(Injury — )?Put [^.]+ into play\. /, "");
 }
 
 /** What using a card in play costs, in short: "Action, 1 use". Null for a card with nothing to use, or a use that costs nothing. */
@@ -110,7 +110,8 @@ const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** One paragraph of a card's rules: what it costs in bold, and any limit on it in small type under it. */
 function Ability({ cost, text }: Rule) {
   const does = cost ? sentence(text) : text;
-  const lead = /^(On Reveal:|Ranged\.|Hunter, Retaliate\.)/.exec(does)?.[0] ?? "";
+  const lead =
+    /^(On Reveal:|Ranged\.|Hunter, Retaliate\.|Retaliate\.|Hunter\.|Action:)/.exec(does)?.[0] ?? "";
   const limit = /\([^)]*limit[^)]*\)$/i.exec(does)?.[0] ?? "";
   return (
     <span>
@@ -202,10 +203,10 @@ function cardFace(def: CardDef, inPlay: boolean, enemy: EnemyVitals | undefined)
         [def.unique && "Unique", ...def.traits.filter((t) => t !== "Unique")]
           .filter(Boolean)
           .join(" ") || null,
-      defense: def.defense,
+      defense: enemy?.defense ?? def.defense,
       has: health ? { glyph: "damage", text: health } : null,
       stats: [
-        { glyph: "awareness", label: "Awareness", value: def.awareness },
+        { glyph: "awareness", label: "Awareness", value: enemy?.awareness ?? def.awareness },
         { glyph: "attack", label: "Damage", value: def.damage },
         ...(health ? [{ glyph: "damage" as const, label: "Health", value: health, hurt }] : []),
       ],
@@ -320,7 +321,7 @@ export function CardFace({
   size: CardSize;
   /** For a card in play: its uses and whether it's exhausted. */
   item?: ItemMarks;
-  /** An enemy's health, which depends on the game. */
+  /** An enemy's health, Defense and Awareness, which depend on the game. */
   enemy?: EnemyVitals;
   /** What in the game stops it being used, in words, when only that does: it is chained. */
   stopped?: string | null;

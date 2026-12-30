@@ -6,7 +6,7 @@ import type { CellId } from "@rogues/engine";
 import { stateOfCard } from "../game/cardStatus.ts";
 import { canView, viewedRogue } from "../game/describe.ts";
 import { mayBackOut } from "../game/held.ts";
-import { cellOptions } from "../game/options.ts";
+import { cellOptions, isRoomAction } from "../game/options.ts";
 import { PLAYBACK_GUARD_MS } from "../game/steps.ts";
 import { sincePlayback, useGame } from "../game/store.ts";
 import { endOutdated, finishScenario, useOnline } from "../net/online.ts";
@@ -473,7 +473,7 @@ export function dispatch(intent: Intent): void {
  */
 function confirmRoom(cell: CellId): void {
   const { state, choose } = useGame.getState();
-  const own = cellOptions(state, state.pending, cell).find((o) => o.kind === "locationAction");
+  const own = cellOptions(state, state.pending, cell).find(isRoomAction);
   if (own) {
     choose(own);
     return;

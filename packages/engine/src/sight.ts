@@ -12,9 +12,17 @@ import {
   planMove,
   stillToAttack,
   stillToMove,
+  subversion,
   visibleRogues,
 } from "./engine/enemies.ts";
-import { enemyDef, getEnemy, getRogue, neighbours } from "./engine/state.ts";
+import {
+  enemyAwareness,
+  enemyDef,
+  enemyDefense,
+  getEnemy,
+  getRogue,
+  neighbours,
+} from "./engine/state.ts";
 import type { CellId, GameEvent, GameState, RogueId, RogueState, Uid } from "./types.ts";
 import { listed, nameOf, placeName } from "./why.ts";
 
@@ -40,12 +48,20 @@ export function enemySight(state: GameState, enemy: Uid): EnemySight {
 export interface EnemyVitals {
   health: number;
   maxHealth: number;
+  /** Both as they are where it stands: some rooms raise them. */
+  defense: number;
+  awareness: number;
 }
 
 export function enemyVitals(state: GameState, enemy: Uid): EnemyVitals {
   const e = getEnemy(state, enemy);
   const maxHealth = enemyHealth(state, e);
-  return { health: maxHealth - e.damage, maxHealth };
+  return {
+    health: maxHealth - e.damage,
+    maxHealth,
+    defense: enemyDefense(state, e),
+    awareness: enemyAwareness(state, e),
+  };
 }
 
 /**
@@ -150,6 +166,11 @@ export function enemyForecast(state: GameState, enemy: Uid): EnemyForecast {
   };
 }
 
+/** How far along the rogues are in subverting an enemy; null for one who can't be. */
+export function enemySubversion(state: GameState, enemy: Uid): { done: number; of: number } | null {
+  return subversion(state, getEnemy(state, enemy));
+}
+
 /** A keyword on an enemy's card, and what it does. */
 export interface Keyword {
   name: string;
@@ -159,6 +180,7 @@ export interface Keyword {
 /** The keywords an enemy has now: a Shadow Servitor is a Hunter only from Alarm 10, an Imperial Guard once the Front Office is revealed. */
 export function enemyKeywords(state: GameState, enemy: Uid): Keyword[] {
   const def = enemyDef(getEnemy(state, enemy));
+  const steps = enemySubversion(state, enemy);
   return [
     ...(def.hunter?.(state)
       ? [
@@ -173,6 +195,14 @@ export function enemyKeywords(state: GameState, enemy: Uid): Keyword[] {
           {
             name: "Retaliate",
             text: "When an attack against it fails, it attacks back, unless the attacker is hidden.",
+          },
+        ]
+      : []),
+    ...(steps
+      ? [
+          {
+            name: "Subvert",
+            text: `Once subverted it leaves play, which counts as beating it without killing it.${steps.of > 1 ? ` Done so far: ${steps.done} of ${steps.of}.` : ""}`,
           },
         ]
       : []),

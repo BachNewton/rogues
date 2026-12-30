@@ -148,7 +148,7 @@ export function CreditsView() {
           <h3 className="r-credits-title">Art and sound</h3>
           <ul className="r-credits-list">
             {ART.map((t) => (
-              <li key={t.name}>
+              <li key={t.url}>
                 <a href={t.url} target="_blank" rel="noreferrer">
                   {t.name}
                 </a>{" "}

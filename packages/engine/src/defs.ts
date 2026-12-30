@@ -174,6 +174,8 @@ export interface EnemyDef {
   name: string;
   traits: string[];
   unique: boolean;
+  /** One of a scenario's bosses (`ScenarioDef.bosses`), whose death isn't one of the humans killed: it is an objective of its own. */
+  boss?: true;
   defense: number;
   awareness: number;
   damage: number;
@@ -187,7 +189,33 @@ export interface EnemyDef {
   whyStill?(state: GameState): string;
   /** How far each attack it makes on a rogue raises the Alarm. */
   attackRaisesAlarm?: number;
+  /** It is discarded once it has attacked: after every rogue in its room when enemies attack, at once when it attacks a rogue moving out. */
+  leavesAfterAttack?: boolean;
+  /** What it adds to every roll of the rogues in its room (Urchin). */
+  addsToRolls?: number;
+  /** What being in a location of this type adds to its Defense and Awareness, face up or not (Harlowe). */
+  strongerIn?: { type: string; by: number };
+  /** How many times the rogues must do what its action says to subvert it: once, or once for each rogue the scenario started with. */
+  subverted?: "once" | "perRogue";
+  /** What a rogue in its room can spend an action on. */
+  actions?: EnemyAction[];
   text: string;
+}
+
+/** What a rogue at an enemy's location can do about it for an action, other than attack it (pay off a Street Tough, subvert a boss). */
+export interface EnemyAction {
+  id: string;
+  label: string;
+  /** Asks which enemy it is for; left out for a unique one, which is the only one there can be. */
+  which?: string;
+  canUse?(ctx: EnemyContext): boolean;
+  resolve(ctx: EnemyContext): Gen;
+}
+
+export interface EnemyContext {
+  state: GameState;
+  rogue: RogueState;
+  enemy: EnemyState;
 }
 
 export interface DangerDef {
@@ -198,15 +226,31 @@ export interface DangerDef {
   text: string;
   /** Resolves the danger for the rogue who drew it. Return "keep" if the card stays out (attached or in play). */
   resolve(ctx: CardContext): Gen<"discard" | "keep">;
-  /** Injuries: hooks while in a rogue's play area. */
-  injury?: {
+  /** For a danger that stays in front of a rogue (an injury, a stress): what it does there. */
+  onRogue?: {
     /** What the Move action costs while it's in play, instead of 1 action. */
     moveCost?: number;
+    /** On the rogue's own turn their rolls count the lower die twice. */
+    lowerDieTwice?: true;
+    /** It is discarded once the rogue's next turn is over. */
+    untilTurnEnds?: true;
     endOfTurn?(ctx: CardContext): Gen;
+    /** After the rogue moves on their own turn. `moves`: how many times they have this turn, this one included. */
+    onMove?(ctx: CardContext, moves: number): Gen;
+    /** After the rogue deals damage to an enemy. */
+    onDamageDealt?(ctx: CardContext): Gen;
   };
-  /** Attachments: hook at the end of each player phase. */
+  /** For a danger attached to a location: what it does there. */
   attachment?: {
-    endOfPlayerPhase(state: GameState, uid: Uid, cell: CellId): Gen<"discard" | "keep">;
+    endOfPlayerPhase?(state: GameState, uid: Uid, cell: CellId): Gen<"discard" | "keep">;
+    /** The damage a rogue takes as they move out of the location. */
+    damageOnLeaving?: number;
+    /** What a rogue there can spend an action on. */
+    action?: {
+      id: string;
+      label: string;
+      resolve(ctx: CardContext): Gen<"discard" | "keep">;
+    };
   };
 }
 
@@ -218,12 +262,19 @@ export interface LocationContext {
   cell: CellId;
 }
 
+/** What a location's On Reveal can see. No rogue: something else than entering can reveal one. */
+export type RevealContext = Omit<LocationContext, "rogue">;
+
 export interface LocationAction {
   id: string;
   label: string;
   /** How the card prints that it costs an action, up to where what it does begins: "As an action, ". */
   costText: string;
-  limit: "rogueRound" | "rogueGame" | "groupGame" | null;
+  /**
+   * How often it can be used, counted for this copy of the location alone.
+   * "groupSuccess": until it succeeds once for the group; its own rule says when, with `useUpAction`.
+   */
+  limit: "rogueRound" | "rogueGame" | "groupGame" | "groupSuccess" | null;
   canUse?(ctx: LocationContext): boolean;
   resolve(ctx: LocationContext): Gen;
 }
@@ -245,7 +296,21 @@ export interface LocationDef {
   revealText?: string;
   /** No rogue here can be hidden, by a Sneak or by a card. */
   noHiding?: boolean;
-  onReveal?(ctx: LocationContext): Gen;
+  /** Moving out of it costs no action ("free"), or this many actions more. */
+  moveOut?: "free" | number;
+  /** A rogue here draws no card at Refresh. */
+  noRefreshDraw?: boolean;
+  /** How much less this card costs a rogue who plays it here. */
+  playDiscount?(card: PlayerCardDef): number;
+  /** How much more gear a rogue here gains for scrapping a card. */
+  scrapBonus?: number;
+  /** What enemies here add to their Defense and Awareness. */
+  enemyBonus?: number;
+  /** A boss is waiting here, and appears as it's revealed, ahead of its On Reveal. */
+  hidesBoss?: true;
+  /** The XP for each boss defeated or subverted while they are here. */
+  bossXp?: number;
+  onReveal?(ctx: RevealContext): Gen;
   /** When a rogue enters, unless the location has lost this ability ("onEnter" in disabled). */
   onEnter?(ctx: LocationContext): Gen;
   /** When a rogue ends their turn here. A turn that is held hasn't ended. */
@@ -263,7 +328,9 @@ export interface AlarmThreshold {
   level: number;
   /** The event as players read it, once it has happened. */
   text: string;
-  effect(state: GameState): Gen;
+  effect?(state: GameState): Gen;
+  /** How many threat cards each rogue draws a round from here on, in place of 1. */
+  threatsEach?: number;
 }
 
 /** An objective and its rule. */
@@ -286,6 +353,8 @@ export interface ScenarioDef {
   startCell: CellId;
   threatDeck: [string, number][];
   setAside: string[];
+  /** The bosses, set aside too: one waits at random under each location that `hidesBoss`. */
+  bosses?: string[];
   /** In ascending order of level. */
   alarmThresholds: AlarmThreshold[];
   objectives: ObjectiveDef[];

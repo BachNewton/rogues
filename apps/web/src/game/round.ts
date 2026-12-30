@@ -236,8 +236,13 @@ export function roundPhases(state: GameState): PhaseData[] {
         break;
       }
       case "threats": {
-        const drawn = new Set(events.flatMap((e) => (e.type === "threatDrawn" ? [e.rogue] : [])))
-          .size;
+        // One drawn in place of a card that was cancelled is the same draw.
+        const cards = events.filter(
+          (e) => e.type === "threatDrawn" || e.type === "threatCancelled",
+        );
+        const drawn = cards.filter(
+          (e, i) => e.type === "threatDrawn" && cards[i - 1]?.type !== "threatCancelled",
+        ).length;
         const note = drawn > 0 ? `${drawn} drawn` : outlook.threats.short;
         const left = outlook.threats.count - drawn;
         add(id, label, status, note, counting(drawn, left, status));

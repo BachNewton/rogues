@@ -8,17 +8,19 @@
  */
 import { type GameState, missionScore, type ObjectiveStatus, type Standing } from "@rogues/engine";
 import { anchor } from "../game/motions.ts";
+import { CardGlyph } from "./CardGlyph.tsx";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
 import { Button, Panel } from "./kit.tsx";
 
-/** What each objective's mark shows, by its id. */
+/** What each objective's mark shows, by its id; one about an enemy shows that enemy's own icon. */
 const GLYPHS: Record<string, GlyphName> = {
   escape: "escaped",
   "escape-all": "everyone",
   "rescue-barlo": "ally",
   "value-of-life": "life",
   "value-of-justice": "justice",
+  "no-other-humans": "life",
 };
 
 const STANDING_NAMES: Record<Standing, string> = { done: "Done", open: "Open", lost: "Lost" };
@@ -27,6 +29,8 @@ const STANDING_NAMES: Record<Standing, string> = { done: "Done", open: "Open", l
 export interface ObjectiveData {
   id: string;
   glyph: GlyphName;
+  /** The enemy it is about, whose icon stands in for the glyph. */
+  enemy?: string;
   name: string;
   /** The key objective, rather than an optional one. */
   key: boolean;
@@ -75,6 +79,11 @@ export function objectivesData(state: GameState): ObjectivesData {
   };
 }
 
+export function ObjectiveGlyph({ objective }: { objective: ObjectiveData }) {
+  const { enemy, glyph } = objective;
+  return enemy ? <CardGlyph defId={enemy} /> : <Glyph name={glyph} />;
+}
+
 /**
  * What an objective is, by its glyph, and where it stands: plain while open,
  * with a tick once done and a cross once lost. `details`: it stands alone, so
@@ -97,7 +106,7 @@ function ObjectiveMark({
       role="img"
       aria-label={STANDING_NAMES[standing]}
     >
-      <Glyph name={objective.glyph} />
+      <ObjectiveGlyph objective={objective} />
       {standing !== "open" && (
         <span className="r-objective-badge">
           <Glyph name={standing === "done" ? "success" : "failure"} />

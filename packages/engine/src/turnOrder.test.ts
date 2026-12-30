@@ -126,7 +126,7 @@ describe("holding a turn", () => {
 
   it("runs no end-of-turn injury test, which waits for the turn that is taken", () => {
     const game = newGame();
-    game.debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" });
+    game.debug({ op: "giveDanger", rogue: "spider", defId: "sprained-ankle" });
     const tests = () => game.state.log.filter((e) => e.type === "testStarted").length;
     hold(game);
     expect(game.state.activeRogue).toBe("lydia");

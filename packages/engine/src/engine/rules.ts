@@ -1,13 +1,15 @@
 /** The standard attempts that actions, cards and items build on. */
 import type { CellId, GameState, RogueState, Stat, Uid } from "../types.ts";
 import { hide, removeLocks, unhide } from "./effects.ts";
-import { damageEnemy, enemyAttack } from "./enemies.ts";
+import { damageDealt, damageEnemy, enemyAttack } from "./enemies.ts";
 import type { Gen } from "./prompt.ts";
 import { newTest, runTest } from "./skillTest.ts";
 import {
   canHide,
   enemiesAt,
+  enemyAwareness,
   enemyDef,
+  enemyDefense,
   getEnemy,
   getLocation,
   locationDefense,
@@ -80,7 +82,7 @@ export function* attemptAttack(
   const wasHidden = rogue.hidden;
   const test = newTest(state, rogue, {
     stat: options.stat ?? "might",
-    target: def.defense,
+    target: enemyDefense(state, enemy),
     kind: "attack",
     label: options.label ?? `Attack ${def.name}`,
     extraStats: options.extraStats ?? [],
@@ -106,6 +108,7 @@ export function* attemptAttack(
   const stillThere = state.enemies.includes(enemy);
   if (result.success && stillThere) {
     yield* damageEnemy(state, rogue, enemy, 1 + test.bonusDamage, options.mayChooseNotToKill);
+    yield* damageDealt(state, rogue);
   } else if (
     !result.success &&
     stillThere &&
@@ -125,7 +128,7 @@ export function sneakTarget(state: GameState, rogue: RogueState): number | null 
   const cells = [rogue.location, ...neighbours(state, rogue.location)];
   const nearby = cells.flatMap((cell) => enemiesAt(state, cell));
   if (nearby.length === 0) return null;
-  return Math.max(...nearby.map((e) => enemyDef(e).awareness));
+  return Math.max(...nearby.map((e) => enemyAwareness(state, e)));
 }
 
 /** Sneaking: an Agility test against the highest nearby Awareness; success hides the rogue. */

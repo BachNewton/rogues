@@ -1,4 +1,5 @@
 /** Drawing and resolving threat cards. */
+import { getScenario } from "../content/registry.ts";
 import type { GameState, RogueState, Uid } from "../types.ts";
 import { spawnEnemy } from "./enemies.ts";
 import type { Gen } from "./prompt.ts";
@@ -14,6 +15,14 @@ import {
   topOf,
   zoneOf,
 } from "./zones.ts";
+
+/** How many threat cards each rogue draws a round: 1, until an Alarm threshold says otherwise. */
+export function threatsEach(state: GameState): number {
+  const reached = getScenario(state.scenario).alarmThresholds.filter((t) =>
+    state.alarmThresholdsReached.includes(t.level),
+  );
+  return reached.findLast((t) => t.threatsEach !== undefined)?.threatsEach ?? 1;
+}
 
 /**
  * Draws the top threat card for a rogue and resolves it. An empty deck is

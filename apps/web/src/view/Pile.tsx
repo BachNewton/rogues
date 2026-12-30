@@ -26,7 +26,7 @@ import {
   deckCount,
   getCardDef,
   type RogueState,
-  SCRAP_GEAR,
+  scrapGear,
   type Uid,
 } from "@rogues/engine";
 import cardBackUrl from "../assets/branding/card-back.svg";
@@ -95,7 +95,10 @@ export function pilesData(scene: Scene, rogue: RogueState | null): PilesData {
       asked: asked("discard"),
       aim: aimAt(ui.taken, (p) => p.at === "discard"),
       covered: scrap !== null && ui.taken?.how === "drag" && ui.taken.over === scrap.key,
-      scrap: scrap ? `Scrap · +${SCRAP_GEAR} gear · ${costOf(scrap.option)}` : null,
+      scrap:
+        scrap && rogue
+          ? `Scrap · +${scrapGear(state, rogue)} gear · ${costOf(scrap.option)}`
+          : null,
     },
     deck: {
       count: rogue ? deckCount(state, rogue.id) : 0,

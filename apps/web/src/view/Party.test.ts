@@ -40,11 +40,11 @@ describe("a rogue's frame", () => {
     expect(four.spider?.turn).toBe("done");
   });
 
-  it("has their health, gear and injuries", () => {
+  it("has their health, gear and the dangers in front of them", () => {
     const four = party("Round", "four");
     expect(four.zara?.health).toBe(2);
-    expect(four.falo?.injuries.map((i) => i.name)).toEqual(["Sprained Ankle"]);
-    expect(four.lydia?.injuries).toEqual([]);
+    expect(four.falo?.burdens.map((b) => b.name)).toEqual(["Sprained Ankle"]);
+    expect(four.lydia?.burdens).toEqual([]);
   });
 
   it("has the gear held for what is being built up to, beside what is left", () => {

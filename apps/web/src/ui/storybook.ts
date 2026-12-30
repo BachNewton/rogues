@@ -6,6 +6,7 @@
  */
 import { getScenario } from "@rogues/engine";
 import jailbreak from "../assets/storybook/jailbreak.webp";
+import warrens from "../assets/storybook/warrens.webp";
 
 export interface StoryPage {
   /** What the room knows the page by: its scenario's id. */
@@ -36,6 +37,11 @@ export const STORYBOOK: readonly StoryPage[] = [
   scenarioPage("jailbreak", {
     picture: jailbreak,
     shows: "A prisoner in red, chained by the wrists, sits bowed on the stones of a cell",
+    story: null,
+  }),
+  scenarioPage("warrens", {
+    picture: warrens,
+    shows: "Hooded figures by dark water, between high walls under a full moon",
     story: null,
   }),
   // The next scenario's place, until there is one.

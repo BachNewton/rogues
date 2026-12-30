@@ -36,8 +36,10 @@ export type DebugChange =
   | { op: "giveCard"; rogue: RogueId; defId: string }
   /** Puts a card on top of a rogue's discard pile: from their deck or hand if they have one, otherwise a new copy. */
   | { op: "discardCard"; rogue: RogueId; defId: string }
-  /** Puts an injury into play on a rogue: from the threat deck or discard pile, otherwise a new copy. */
-  | { op: "giveInjury"; rogue: RogueId; defId: string }
+  /** Puts a danger that stays in front of a rogue there: from the threat deck or discard pile, otherwise a new copy. */
+  | { op: "giveDanger"; rogue: RogueId; defId: string }
+  /** Attaches a danger to a location: from the threat deck or discard pile, otherwise a new copy. */
+  | { op: "attachDanger"; cell: CellId; defId: string }
   /** Puts an enemy into play: from the threat deck, discard pile or set-aside cards, otherwise a new copy. */
   | { op: "spawnEnemy"; defId: string; cell: CellId }
   /** Turns a location face up without resolving its On Reveal. */
@@ -102,10 +104,18 @@ export function applyDebug(state: GameState, change: DebugChange): void {
       bring(state, change.defId, id, [deckOf(id), handOf(id)], discardOf(id));
       return;
     }
-    case "giveInjury": {
+    case "attachDanger": {
       const def = getCardDef(change.defId);
-      if (def.category !== "danger" || !def.injury)
-        throw new Error(`${change.defId} isn't an injury`);
+      if (def.category !== "danger" || !def.attachment)
+        throw new Error(`${change.defId} doesn't attach to a location`);
+      const to: Zone = { kind: "attached", cell: change.cell };
+      bring(state, change.defId, null, [THREAT_DECK, THREAT_DISCARD], to);
+      return;
+    }
+    case "giveDanger": {
+      const def = getCardDef(change.defId);
+      if (def.category !== "danger" || !def.onRogue)
+        throw new Error(`${change.defId} doesn't stay in front of a rogue`);
       const { id } = getRogue(state, change.rogue);
       bring(state, change.defId, null, [THREAT_DECK, THREAT_DISCARD], inPlayOf(id));
       return;

@@ -151,6 +151,7 @@ describe("what a move provokes", () => {
     const [guard, official] = game.state.enemies.map((e) => e.uid);
     expect(provoked(game, "move:B2")).toEqual({
       enemies: [guard, official],
+      dangers: [],
       damage: 1,
       alarm: 1,
       kills: false,

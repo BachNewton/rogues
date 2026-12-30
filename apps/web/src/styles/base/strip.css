@@ -240,7 +240,15 @@
 .r-frame-marks .r-glyph {
   max-width: 100%;
 }
-.r-frame-mark[data-kind="injury"] {
+/* A card's icon, drawn as a glyph: whatever sizes a glyph sizes it too. */
+.r-card-glyph {
+  display: inline-block;
+  background: currentColor;
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+.r-frame-mark[data-kind="burden"] {
   color: var(--r-danger);
 }
 /* What can be done, or can't, right now: brighter than what lasts. */

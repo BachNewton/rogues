@@ -7,6 +7,7 @@ import { getLocationDef } from "../content/registry.ts";
 import type { GameState, Option, RogueState } from "../types.ts";
 import { actionsLeftText, performTurnOption, rogueActions, turnOptions } from "./actions.ts";
 import {
+  discardFromPlay,
   drawCards,
   endRoundTestBonuses,
   gainGear,
@@ -22,8 +23,8 @@ import { resolvingEffect } from "./play.ts";
 import type { Gen } from "./prompt.ts";
 import {
   activeRogues,
+  burdensOn,
   dangerDefOf,
-  defOf,
   getLocation,
   getRogue,
   isOver,
@@ -32,8 +33,9 @@ import {
   playerDefOf,
   rogueDef,
   rollFavours,
+  visibleSide,
 } from "./state.ts";
-import { drawThreat } from "./threats.ts";
+import { drawThreat, threatsEach } from "./threats.ts";
 import { moveCard, THREAT_DISCARD } from "./zones.ts";
 
 export function* runGame(state: GameState): Gen {
@@ -60,7 +62,8 @@ function* playRound(state: GameState): Gen {
   }
   if (!opening) {
     for (const rogue of activeRogues(state)) {
-      yield* drawCards(state, rogue, 1);
+      const here = rogue.location === null ? null : visibleSide(getLocation(state, rogue.location));
+      if (!here?.noRefreshDraw) yield* drawCards(state, rogue, 1);
       if (rogue.status !== "active") continue;
       gainGear(state, rogue, 1);
       for (const item of rogue.inPlay) {
@@ -87,7 +90,7 @@ function* playRound(state: GameState): Gen {
   for (const location of state.locations) {
     for (const uid of [...location.attachments]) {
       const attachment = dangerDefOf(state, uid).attachment;
-      if (!attachment) continue;
+      if (!attachment?.endOfPlayerPhase) continue;
       const outcome = yield* attachment.endOfPlayerPhase(state, uid, location.cell);
       if (outcome === "discard") {
         moveCard(state, uid, THREAT_DISCARD, { kind: "attached", cell: location.cell });
@@ -104,8 +107,11 @@ function* playRound(state: GameState): Gen {
   yield* raiseAlarm(state, 1);
   if (isOver(state)) return;
   log(state, { type: "threatStep", step: "threats" });
+  const each = threatsEach(state);
   for (const rogue of state.rogues) {
-    if (rogue.status === "active") yield* drawThreat(state, rogue);
+    for (let i = 0; i < each && rogue.status === "active"; i++) {
+      yield* drawThreat(state, rogue);
+    }
     if (isOver(state)) return;
   }
 }
@@ -153,14 +159,15 @@ function* offerTurn(state: GameState, rogue: RogueState): Gen {
 }
 
 /**
- * What happens at the end of a turn that was taken: each injury's own rule,
- * then what the cards played in it still have to do, then the room's own rule.
+ * What happens at the end of a turn that was taken: the rule of each danger in
+ * front of the rogue, then what the cards played in it still have to do, then
+ * the room's own rule. A danger that lasts for the turn goes when all of that is
+ * done.
  */
 function* endOfTurn(state: GameState, rogue: RogueState): Gen {
-  for (const card of [...rogue.inPlay]) {
-    const def = defOf(state, card.uid);
-    if (def.category === "danger" && def.injury?.endOfTurn) {
-      yield* def.injury.endOfTurn({ state, rogue, uid: card.uid });
+  for (const { uid, does } of burdensOn(state, rogue)) {
+    if (does.endOfTurn && rogue.status === "active") {
+      yield* does.endOfTurn({ state, rogue, uid });
     }
   }
   while (rogue.status === "active") {
@@ -172,14 +179,16 @@ function* endOfTurn(state: GameState, rogue: RogueState): Gen {
     yield* resolvingEffect(state, { kind: "card", card: uid }, due.resolve({ state, rogue, uid }));
   }
   const cell = rogue.location;
-  if (rogue.status !== "active" || cell === null) return;
-  const room = getLocationDef(getLocation(state, cell).front);
-  if (room.endOfTurn) {
+  const room = cell === null ? null : getLocationDef(getLocation(state, cell).front);
+  if (rogue.status === "active" && cell !== null && room?.endOfTurn) {
     yield* resolvingEffect(
       state,
       { kind: "location", cell },
       room.endOfTurn({ state, rogue, cell }),
     );
+  }
+  for (const { uid, does } of burdensOn(state, rogue)) {
+    if (does.untilTurnEnds && rogue.status === "active") discardFromPlay(state, rogue, uid);
   }
 }
 

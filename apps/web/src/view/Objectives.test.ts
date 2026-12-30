@@ -1,6 +1,7 @@
 import { getScenario } from "@rogues/engine";
 import { describe, expect, it } from "vitest";
 import { findExample, runExample } from "../dev/examples.ts";
+import { cardIcon } from "./cardArt.ts";
 import { gameOverData } from "./GameOver.tsx";
 import { objectivesData } from "./Objectives.tsx";
 
@@ -16,6 +17,19 @@ describe("the objectives on screen", () => {
     expect(all.map((o) => o.id)).toEqual(getScenario("jailbreak").objectives.map((o) => o.id));
     expect(new Set(all.map((o) => o.glyph)).size).toBe(all.length);
     expect(all.map((o) => o.glyph)).not.toContain("objective");
+  });
+
+  it("show the enemy's own icon for one about an enemy", () => {
+    const { all } = objectivesData(shown("Objectives", "warrens"));
+    expect(all.map((o) => o.enemy ?? o.glyph)).toEqual([
+      "harlowe",
+      "kella",
+      "seva",
+      "mavic",
+      "laris",
+      "life",
+    ]);
+    for (const { enemy } of all) if (enemy) expect(cardIcon(enemy), enemy).not.toBeNull();
   });
 
   it("list XP found along the way once there is some", () => {

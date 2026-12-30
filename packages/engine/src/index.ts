@@ -25,7 +25,7 @@ export {
   actionsLeftText,
   type RogueActions,
   rogueActions,
-  SCRAP_GEAR,
+  scrapGear,
 } from "./engine/actions.ts";
 export type { DebugChange } from "./engine/debug.ts";
 export { missionScore } from "./engine/objectives.ts";
@@ -50,9 +50,10 @@ export {
   discardPile,
 } from "./piles.ts";
 export {
+  burdensOf,
   defenseAt,
-  injuriesOf,
   nextRogue,
+  type RogueBurden,
   resolvedTestTerms,
   resolvedTestTotals,
   successChance,
@@ -91,6 +92,7 @@ export {
   enemyForecast,
   enemyKeywords,
   enemySight,
+  enemySubversion,
   enemyVitals,
   type HeldEnemy,
   heldEnemies,

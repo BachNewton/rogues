@@ -5,7 +5,7 @@
  *
  * A rogue: their initial on a disc of their own colour; their health as a pip
  * per point on a plate beneath, red when low; acting, a halo and a pip per
- * action left above; an injury as a red badge at the top right. Hidden, the
+ * action left above; the dangers in front of them as a red badge at the top right. Hidden, the
  * token empties to a dark disc with a dashed rim in their colour.
  *
  * An enemy: its card's icon on a square, a unique one's edged gold; its
@@ -51,15 +51,15 @@ function Plate({ health, max, low }: { health: number; max: number; low: boolean
   );
 }
 
-/** An injury's badge at a rogue's top right, with a count for several. */
-function InjuryMark({ injuries }: { injuries: RoguePiece["injuries"] }) {
-  const [injury] = injuries;
-  if (!injury) return null;
-  const icon = cardIcon(injury.defId);
+/** The badge of the dangers in front of a rogue, at their top right: the first one's icon, with a count for several. */
+function BurdenMark({ burdens }: { burdens: RoguePiece["burdens"] }) {
+  const [burden] = burdens;
+  if (!burden) return null;
+  const icon = cardIcon(burden.defId);
   return (
-    <span className="r-piece-mark" data-mark="injury">
+    <span className="r-piece-mark" data-mark="burden">
       {icon ? <span className="r-piece-mark-icon" style={mask(icon)} /> : <Glyph name="injury" />}
-      {injuries.length > 1 && <span className="r-piece-mark-n">{injuries.length}</span>}
+      {burdens.length > 1 && <span className="r-piece-mark-n">{burdens.length}</span>}
     </span>
   );
 }
@@ -103,7 +103,7 @@ function RogueInRoom({ piece: p, onPiece, details }: PieceProps<RoguePiece>) {
           <ActionPips className="r-piece-action" actions={p.actions} />
         </span>
       )}
-      <InjuryMark injuries={p.injuries} />
+      <BurdenMark burdens={p.burdens} />
     </span>
   );
 }

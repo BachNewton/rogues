@@ -1,6 +1,6 @@
 /** Helpers for engine tests. Not part of the package's public API. */
 import type { GameSetup } from "./engine/setup.ts";
-import { distancesFrom, getLocation } from "./engine/state.ts";
+import { cellsOfType, distancesFrom, getLocation } from "./engine/state.ts";
 import { allZones, cardsIn, deckOf, SET_ASIDE, THREAT_DECK, zoneOf } from "./engine/zones.ts";
 import { Game } from "./game.ts";
 import { provokedBy } from "./provoked.ts";
@@ -93,6 +93,8 @@ export const FIXED_POOLS: Record<string, string[]> = {
 export interface TestSetup extends Partial<Omit<GameSetup, "arrange">> {
   decks?: Record<string, string[]>;
   threats?: string[];
+  /** The bosses in the order they are found. */
+  bosses?: string[];
   /** Pools to arrange in place of the fixed map's. */
   pools?: Record<string, string[]>;
   /** Leave the opening hands to be settled: the game starts at that prompt, not at the first turn. */
@@ -113,12 +115,14 @@ export function newGame(setup: TestSetup = {}): Game {
 function startGame(setup: TestSetup): Game {
   return new Game({
     seed: setup.seed ?? 1,
+    ...(setup.scenario ? { scenario: setup.scenario } : {}),
     rogues: setup.rogues ?? ["spider", "lydia"],
     dice: setup.dice ?? [],
     arrange: {
       decks: { ...QUIET_DECKS, ...setup.decks },
       pools: { ...FIXED_POOLS, ...setup.pools },
       ...(setup.threats ? { threats: setup.threats } : {}),
+      ...(setup.bosses ? { bosses: setup.bosses } : {}),
     },
   });
 }
@@ -300,8 +304,9 @@ export function exitBotChoice(game: Game, prompt: Prompt): Option {
     );
   }
   const state = game.state;
-  const toExit = distancesFrom(state, "A4");
-  const dist = (cell: string | undefined) => (cell ? (toExit.get(cell) ?? 99) : 99);
+  const toExits = cellsOfType(state, "Exit").map((cell) => distancesFrom(state, cell));
+  const dist = (cell: string | undefined) =>
+    Math.min(99, ...toExits.map((to) => (cell ? (to.get(cell) ?? 99) : 99)));
   const rogue = state.rogues.find((r) => r.id === prompt.players[0]);
   const here = rogue?.location ?? "";
   const closer = (o: Option) => dist(o.cell) < dist(here);

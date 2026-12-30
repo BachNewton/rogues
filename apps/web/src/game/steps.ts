@@ -132,7 +132,7 @@ function isNews({ kind, events }: Moment): boolean {
       // logged between `revealed` and `revealResolved`, which ends the moment.
       return events.at(-2)?.type !== "revealed";
     case "test":
-    case "leaving":
+    case "backfire":
     case "threshold":
       return true;
     case "round":
@@ -245,6 +245,7 @@ export type StepKind =
   | "result"
   | "threat"
   | "enemyAttacked"
+  | "dangerActed"
   | "enemyMoved"
   | "alarm"
   | "threshold"
@@ -279,6 +280,7 @@ export function stepKind(events: readonly GameEvent[]): StepKind {
   if (has(events, "testResolved")) return "result";
   if (has(events, "threatResolved")) return "threat";
   if (has(events, "enemyAttacked")) return "enemyAttacked";
+  if (has(events, "dangerActed")) return "dangerActed";
   if (has(events, "enemyMoved")) return "enemyMoved";
   if (has(events, "alarm")) return "alarm";
   if (has(events, "roundStarted")) return "refresh";
@@ -350,7 +352,7 @@ export function stepCell(state: GameState, events: readonly GameEvent[]): CellId
       return state.enemies.find((x) => x.uid === e.enemy)?.location ?? where(e.rogue);
     }
     if (e.type === "testResolved" || e.type === "rolled") return e.test.cell;
-    if (e.type === "threatResolved") return where(e.rogue);
+    if (e.type === "threatResolved" || e.type === "dangerActed") return where(e.rogue);
   }
   return null;
 }

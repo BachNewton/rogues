@@ -13,7 +13,7 @@
  *
  * To make moments finer or coarser, change `ROUND`, which says how each part
  * of the round divides, or `endsHere`, for what is a moment wherever it
- * happens: a test, a reveal, an attack on a rogue who leaves and what an Alarm
+ * happens: a test, a reveal, what hurts a rogue for what they did and what an Alarm
  * threshold set off.
  */
 import type { Game, GameEvent, GameState, ThreatStep } from "@rogues/engine";
@@ -22,12 +22,13 @@ export interface Moment {
   /**
    * "test" is a test and what came of it, where that isn't told as part of
    * something larger. "reveal" is a room turned over, from the move into it.
-   * "leaving" is one enemy's attack on a rogue moving out of its room.
+   * "backfire" is one thing that hurt a rogue for what they did: an enemy's
+   * attack as they move out of its room, or a danger in play taking effect.
    * "threshold" is what an Alarm threshold set off, whatever raised the Alarm,
    * with what was left of that. "round" is what the round itself does, as
    * `ROUND` divides it.
    */
-  kind: "round" | "reveal" | "test" | "leaving" | "threshold";
+  kind: "round" | "reveal" | "test" | "backfire" | "threshold";
   /** The game as it stood when it ended, with nobody asked. */
   state: GameState;
   /** What was logged in it, which may have begun before the command. */
@@ -107,8 +108,9 @@ function stops(game: Game): Map<number, Stop> {
 const has = (events: readonly GameEvent[], type: EventType | undefined) =>
   events.some((e) => e.type === type);
 
-/** Whether an event is an enemy's attack on a rogue moving out of its room. */
-const onLeaving = (e: GameEvent) => e.type === "enemyAttacked" && e.leaving === true;
+/** Whether an event is something that hurts a rogue for what they did: an enemy's attack as they move out of its room, or a danger in play (Razor Wire, Best Served Cold). */
+const backfires = (e: GameEvent) =>
+  (e.type === "enemyAttacked" && e.leaving === true) || e.type === "dangerActed";
 
 /**
  * Whether the event at `at` is an Alarm threshold that set something off, which
@@ -119,7 +121,10 @@ function setsOff(log: readonly GameEvent[], at: number): boolean {
   const then = log[at + 1];
   return (
     log[at]?.type === "alarmThreshold" &&
-    (then?.type === "died" || (then?.type === "cardMoved" && then.to.kind === "enemies"))
+    (then?.type === "died" ||
+      then?.type === "locks" ||
+      then?.type === "threatsEach" ||
+      (then?.type === "cardMoved" && then.to.kind === "enemies"))
   );
 }
 
@@ -149,8 +154,14 @@ function endsHere(
   if (threshold && (stop || next.type === "testStarted" || next.type === division?.each)) {
     return true;
   }
-  // Each attack on the way out is over before the next one, and before the move itself.
-  if ((threshold || events.some(onLeaving)) && (onLeaving(next) || next.type === "moved")) {
+  // Each attack on the way out is over before the next one, and before the move
+  // itself. What a threat sets off stays with that threat.
+  const drawn = has(events, "threatDrawn");
+  if (
+    !drawn &&
+    (threshold || events.some(backfires)) &&
+    (backfires(next) || next.type === "moved")
+  ) {
     return true;
   }
   // A test's outcome is known before anything else is asked, and before another test.
@@ -188,8 +199,11 @@ function momentIn(
 ): Omit<Moment, "state"> | null {
   if (events[0]?.type === "alarmThreshold") return { kind: "threshold", events };
   if (events.at(-1)?.type === "revealResolved") return { kind: "reveal", events };
-  const attack = events.findIndex(onLeaving);
-  if (attack >= 0) return waiting ? null : { kind: "leaving", events: events.slice(attack) };
+  const hurt = events.findIndex(backfires);
+  const ownPart = !has(events, "threatDrawn") && !has(events.slice(0, hurt), "testResolved");
+  if (hurt >= 0 && ownPart) {
+    return waiting ? null : { kind: "backfire", events: events.slice(hurt) };
+  }
   if (whole) return { kind: "round", events };
   const resolved = events.findLast((e) => e.type === "testResolved");
   if (resolved?.type !== "testResolved") return null;

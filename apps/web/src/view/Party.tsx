@@ -4,10 +4,11 @@
  * `partyData` derives from a scene.
  */
 import {
+  burdensOf,
   type GameState,
   getCardDef,
-  injuriesOf,
   nextRogue,
+  type RogueBurden,
   type RogueId,
   type RogueNote,
   type RogueState,
@@ -15,6 +16,7 @@ import {
   type TurnState,
   turnState,
 } from "@rogues/engine";
+import type { ReactNode } from "react";
 import { roguesAsked } from "../game/describe.ts";
 import {
   type HeldActions,
@@ -25,6 +27,7 @@ import {
   turnActions,
 } from "../game/held.ts";
 import { anchor } from "../game/motions.ts";
+import { BurdenIcon } from "./BurdenIcon.tsx";
 import { detailsKey } from "./detailsKey.ts";
 import { Glyph, type GlyphName } from "./Glyph.tsx";
 import { type RogueBadge, RogueName, rogueBadge } from "./RogueBadge.tsx";
@@ -43,8 +46,8 @@ export interface PartyMember extends RogueBadge {
   /** What is held of their gear, on top of what is left (`heldCosts`). */
   heldGear: number;
   hidden: boolean;
-  /** The injuries in front of this rogue: each card's uid and name. */
-  injuries: { uid: number; name: string }[];
+  /** The dangers in front of this rogue, and their names. */
+  burdens: (RogueBurden & { name: string })[];
   withBarlo: boolean;
   /** What is true of them for now: a free move waiting, something keeping them in their room, a test their turn ends with. */
   notes: RogueNote[];
@@ -108,10 +111,7 @@ export function partyData(scene: Scene, viewed: RogueId | null): PartyMember[] {
     gear: r.gear,
     heldGear: heldGear(scene.held, r.id),
     hidden: r.hidden,
-    injuries: injuriesOf(state, r.id).map((c) => {
-      const card = state.cards[c.uid];
-      return { uid: c.uid, name: card ? getCardDef(card.defId).name : "Injury" };
-    }),
+    burdens: burdensOf(state, r.id).map((b) => ({ ...b, name: getCardDef(b.defId).name })),
     withBarlo: r.withBarlo,
     notes: r.status === "active" ? rogueNotes(state, r.id) : [],
     turn: turnState(state, r.id),
@@ -187,7 +187,7 @@ function describe(m: PartyMember): string {
     else bits.push(m.turn === "done" ? "turn done" : "waiting");
     bits.push(`${m.health} of ${m.maxHealth} health`, gearWords(m));
     if (m.hidden) bits.push("hidden");
-    bits.push(...m.injuries.map((i) => i.name));
+    bits.push(...m.burdens.map((b) => b.name));
     if (m.withBarlo) bits.push("with Barlo");
     bits.push(...m.notes.map((n) => n.text));
   }
@@ -260,7 +260,7 @@ export function turnWords(
 const OPEN_SEAT = "no player: nobody can act for them until someone takes this seat";
 
 /**
- * A status mark: its icon. One that is a card (an injury, Barlo) shows that
+ * A status mark: its icon. One that is a card (an injury, a stress, Barlo) shows that
  * card when hovered; one that isn't (hidden, a free move, being kept in their
  * room, a test their turn ends with) is on the rogue's own card.
  */
@@ -269,12 +269,15 @@ export function Mark({
   label,
   kind,
   details,
+  icon,
 }: {
   glyph: GlyphName;
   label: string;
   kind: string;
   /** The card it stands for (`detailsKey`). */
   details?: string;
+  /** Drawn in the glyph's place. */
+  icon?: ReactNode;
 }) {
   return (
     <span
@@ -284,7 +287,7 @@ export function Mark({
       aria-label={label}
       role="img"
     >
-      <Glyph name={glyph} />
+      {icon ?? <Glyph name={glyph} />}
     </span>
   );
 }
@@ -300,7 +303,7 @@ export const NOTE_GLYPH: Record<RogueNote["kind"], GlyphName> = {
 export function Marks({
   m,
 }: {
-  m: Pick<PartyMember, "hidden" | "injuries" | "withBarlo" | "notes">;
+  m: Pick<PartyMember, "hidden" | "burdens" | "withBarlo" | "notes">;
 }) {
   return (
     <>
@@ -308,13 +311,14 @@ export function Marks({
         <Mark key={n.text} glyph={NOTE_GLYPH[n.kind]} kind={n.kind} label={n.text} />
       ))}
       {m.hidden && <Mark glyph="hidden" kind="hidden" label="Hidden" />}
-      {m.injuries.map((injury) => (
+      {m.burdens.map((burden) => (
         <Mark
-          key={injury.uid}
+          key={burden.uid}
           glyph="injury"
-          kind="injury"
-          label={injury.name}
-          details={detailsKey.card(injury.uid)}
+          kind="burden"
+          label={burden.name}
+          details={detailsKey.card(burden.uid)}
+          icon={<BurdenIcon burden={burden} />}
         />
       ))}
       {m.withBarlo && (
@@ -326,7 +330,7 @@ export function Marks({
 
 /** Whether a frame's marks need the room of who plays them, which is on the rogue's card too: the pips of a turn leave room for fewer. */
 function crowded(m: PartyMember): boolean {
-  const marks = m.notes.length + m.injuries.length + (m.hidden ? 1 : 0) + (m.withBarlo ? 1 : 0);
+  const marks = m.notes.length + m.burdens.length + (m.hidden ? 1 : 0) + (m.withBarlo ? 1 : 0);
   return marks > (m.turn === "offered" || m.turn === "acting" ? 2 : 3);
 }
 

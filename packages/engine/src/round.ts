@@ -7,6 +7,7 @@
 import { keeperName } from "./content/explain.ts";
 import { planMove, stillToMove, threatStepNow } from "./engine/enemies.ts";
 import { activeRogues, dangerDefOf } from "./engine/state.ts";
+import { threatsEach } from "./engine/threats.ts";
 import { enemyForecast } from "./sight.ts";
 import type { GameState, RogueId, ThreatStep } from "./types.ts";
 import { listed } from "./why.ts";
@@ -88,7 +89,7 @@ export const PHASE_RULES: Record<RoundPhase, string> = {
   move: "Each enemy goes to a rogue it sees, unless one is already in its room.",
   attack: "Each enemy attacks every rogue in its room who isn't hidden.",
   alarm: "The Alarm rises by 1. A marked level sets something off.",
-  threats: "Each rogue draws a threat card.",
+  threats: "Each rogue draws a threat card, or as many as the Alarm calls for.",
 };
 
 /** What a step of the round still has to do as things stand, or why it has nothing to. */
@@ -106,7 +107,7 @@ function phaseEndOutlook(state: GameState): StepOutlook {
   const attached = state.locations.flatMap((l) =>
     l.attachments
       .map((uid) => dangerDefOf(state, uid))
-      .filter((def) => def.attachment)
+      .filter((def) => def.attachment?.endOfPlayerPhase)
       .map((def) => ({
         name: def.name,
         acts: activeRogues(state).some((r) => r.location === l.cell),
@@ -193,7 +194,8 @@ function attackOutlook(state: GameState): StepOutlook {
  */
 export function roundOutlook(state: GameState): Record<"phaseEnd" | ThreatStep, StepOutlook> {
   const level = state.alarm + 1;
-  const cards = activeRogues(state).length;
+  const each = threatsEach(state);
+  const cards = activeRogues(state).length * each;
   return {
     phaseEnd: phaseEndOutlook(state),
     move: moveOutlook(state),
@@ -206,7 +208,7 @@ export function roundOutlook(state: GameState): Record<"phaseEnd" | ThreatStep, 
     threats: {
       count: cards,
       short: `${cards} card${cards === 1 ? "" : "s"}`,
-      text: `Each rogue draws a card: ${cards} in all.`,
+      text: `Each rogue draws ${each === 1 ? "a card" : `${each} cards`}: ${cards} in all.`,
     },
   };
 }

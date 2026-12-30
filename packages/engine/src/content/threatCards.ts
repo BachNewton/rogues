@@ -206,7 +206,7 @@ const DANGERS: DangerDef[] = [
       moveCard(state, uid, inPlayOf(rogue.id));
       return "keep";
     },
-    injury: {
+    onRogue: {
       moveCost: 2,
       *endOfTurn({ state, rogue, uid }) {
         const result = yield* skillTest(state, rogue, {

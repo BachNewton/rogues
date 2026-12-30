@@ -10,6 +10,7 @@ import type {
   Option,
   RogueId,
   RogueState,
+  RollBonus,
   SkillTest,
   Stat,
   TestBoost,
@@ -20,11 +21,21 @@ import type {
 } from "../types.ts";
 import { currentSource } from "./play.ts";
 import type { Gen } from "./prompt.ts";
-import { cardName, log, rogueDef, rollDie } from "./state.ts";
+import {
+  burdensOn,
+  cardName,
+  enemiesAt,
+  enemyDef,
+  log,
+  onOwnTurn,
+  rogueDef,
+  rollDie,
+} from "./state.ts";
 import { openWindow, reactionOptions, respond } from "./windows.ts";
 
 export interface TestSpec {
-  stat: Stat;
+  /** Null for a roll no stat is added to. */
+  stat: Stat | null;
   target: number;
   kind?: SkillTest["kind"];
   label: string;
@@ -64,10 +75,13 @@ export function newTest(state: GameState, rogue: RogueState, spec: TestSpec): Sk
           },
         ]
       : [];
+  const loaded = onOwnTurn(state, rogue)
+    ? burdensOn(state, rogue).find(({ does }) => does.lowerDieTwice)
+    : undefined;
   return {
     id: state.nextTestId++,
     rogue: rogue.id,
-    stats: [spec.stat, ...extraStats],
+    stats: [...(spec.stat === null ? [] : [spec.stat]), ...extraStats],
     lentBy: extraStats.length > 0 ? source() : null,
     target: spec.target,
     bonus,
@@ -81,7 +95,25 @@ export function newTest(state: GameState, rogue: RogueState, spec: TestSpec): Sk
     boosts,
     source: currentSource(state),
     price: spec.price ?? null,
+    ...(loaded ? { lowerDieTwice: loaded.uid } : {}),
   };
+}
+
+/** What everything in play adds to a rogue's rolls now, card by card: the round's bonuses, and the enemies in their room (Urchin). */
+export function standingBonuses(state: GameState, rogue: RogueState): RollBonus[] {
+  const here = rogue.location === null ? [] : enemiesAt(state, rogue.location);
+  return [
+    ...state.roundTestBonuses,
+    ...here.flatMap((enemy) => {
+      const amount = enemyDef(enemy).addsToRolls ?? 0;
+      return amount === 0 ? [] : [{ card: enemy.uid, amount }];
+    }),
+  ];
+}
+
+/** What counting the lower die twice takes off a roll (Loaded Dice): 0 for a roll that adds its dice together, or that isn't made yet. */
+export function lowerDieLoss({ dice, lowerDieTwice }: SkillTest): number {
+  return dice && lowerDieTwice !== undefined ? Math.max(...dice) - Math.min(...dice) : 0;
 }
 
 /** The test's current total, before or after the roll. */
@@ -89,11 +121,11 @@ export function testTotal(state: GameState, rogue: RogueState, test: SkillTest):
   const stats = rogueDef(rogue).stats;
   const statTotal = test.stats.reduce((sum, s) => sum + stats[s], 0);
   const dice = test.dice ? test.dice[0] + test.dice[1] : 0;
-  const round = state.roundTestBonuses.reduce((sum, b) => sum + b.amount, 0);
-  return dice + statTotal + test.bonus + round;
+  const standing = standingBonuses(state, rogue).reduce((sum, b) => sum + b.amount, 0);
+  return dice - lowerDieLoss(test) + statTotal + test.bonus + standing;
 }
 
-/** The outcome of a rolled test as it stands. */
+/** The outcome of a rolled test as it stands. Double 1s and double 6s are what the dice show, however they are counted. */
 export function evaluate(state: GameState, rogue: RogueState, test: SkillTest): TestResult {
   if (!test.dice) throw new Error("evaluate: test not rolled");
   const total = testTotal(state, rogue, test);
@@ -105,7 +137,7 @@ export function evaluate(state: GameState, rogue: RogueState, test: SkillTest): 
     total,
     margin,
     dice: test.dice,
-    roundBonuses: [...state.roundTestBonuses],
+    standingBonuses: standingBonuses(state, rogue),
   };
 }
 

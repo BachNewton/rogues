@@ -88,6 +88,27 @@ describe("what waits, and what passes", () => {
     const quiet = step("step-alarm");
     expect(stepCell(quiet.state, quiet.step.events)).toBeNull();
   });
+
+  it("tells every Alarm threshold of The Warrens, whatever it did", () => {
+    for (const [name, last] of [
+      ["step-alarm-hideout", "revealResolved"],
+      ["step-alarm-more-threats", "threatsEach"],
+    ] as const) {
+      const { events } = step(name).step;
+      expect(events[0]?.type, name).toBe("alarmThreshold");
+      expect(events.at(-1)?.type, name).toBe(last);
+    }
+  });
+});
+
+describe("a danger in play taking effect", () => {
+  it("is told as a step of its own, in the rogue's room", () => {
+    for (const name of ["step-razor-wire", "step-second-move"]) {
+      const { step: shown, state } = step(name);
+      expect(shown.events[0]?.type, name).toBe("dangerActed");
+      expect(stepCell(state, shown.events), name).toBe("F4");
+    }
+  });
 });
 
 describe("playing the rules' own steps back", () => {

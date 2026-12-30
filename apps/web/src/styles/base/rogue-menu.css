@@ -69,6 +69,6 @@
   display: grid;
   margin-top: 2px;
 }
-.r-rogue-menu-mark[data-kind="injury"] > .r-rogue-menu-icon {
+.r-rogue-menu-mark[data-kind="burden"] > .r-rogue-menu-icon {
   color: var(--r-danger);
 }

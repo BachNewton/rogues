@@ -102,6 +102,8 @@ const STARTS: ReadonlySet<OptionKind> = new Set([
   "play",
   "ability",
   "locationAction",
+  "enemyAction",
+  "dangerAction",
 ]);
 
 /** The index of the command that chose the action the pending prompt is part of; -1 when it isn't part of one that can be backed out of. */

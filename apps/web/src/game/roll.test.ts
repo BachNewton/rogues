@@ -10,7 +10,7 @@ describe("a roll's numbers", () => {
   const status = { target: 8, terms: [dexterity, skillful], total: 10, chance: 0.72 };
 
   it("are the engine's, with the outcome once there are dice", () => {
-    const result = { total: 10, target: 8, success: true, margin: 2, roundBonuses: [] };
+    const result = { total: 10, target: 8, success: true, margin: 2, standingBonuses: [] };
     const totals = [5, 7, 10];
     expect(rollNumbers({ ...status, totals, result: { ...result, dice: [2, 3] } })).toMatchObject({
       terms: [dexterity, skillful],

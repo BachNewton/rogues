@@ -1,4 +1,4 @@
-/** Location cards: face-down backs, Jailbreak's rooms, and the passages. */
+/** Jailbreak's location cards: face-down backs, rooms, and the passages. */
 import type { LocationDef } from "../defs.ts";
 import {
   addLocks,
@@ -22,6 +22,7 @@ import {
   shufflePile,
 } from "../engine/zones.ts";
 import type { Uid } from "../types.ts";
+import { chooseStat } from "./statChoice.ts";
 
 const BACKS: LocationDef[] = [
   {
@@ -113,12 +114,8 @@ const ROOMS: LocationDef[] = [
         limit: null,
         canUse: ({ state }) => !state.rogues.some((r) => r.withBarlo),
         *resolve({ state, rogue }) {
-          const stat = yield* choose(rogue.id, "Convince Barlo with…", [
-            { value: "mind", label: "Mind" },
-            { value: "might", label: "Might" },
-          ]);
           const result = yield* skillTest(state, rogue, {
-            stat: stat === "might" ? "might" : "mind",
+            stat: yield* chooseStat(rogue, "Convince Barlo with…", ["mind", "might"]),
             target: 9,
             label: "Convince Barlo",
           });

@@ -67,7 +67,8 @@ export interface Camera {
   zoom: number;
 }
 
-export const MIN_ZOOM = 0.35;
+/** Far enough that The Warrens, the largest map, can be seen whole on a small screen. */
+export const MIN_ZOOM = 0.2;
 /**
  * Close enough that, on a 1920×1080 screen, one room fills the map's free
  * area (under the round strip, left of the "now" column and above the band)

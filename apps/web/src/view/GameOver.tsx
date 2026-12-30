@@ -40,7 +40,7 @@ export function GameOverView({ over, onLobby }: { over: GameOverData; onLobby?: 
       className="r-over-panel"
       role="dialog"
       label="The scenario is over"
-      title={over.escaped ? "Escaped" : "Caught in the cells"}
+      title={over.escaped ? "Escaped" : "Nobody got out"}
       actions={
         <Button kind="primary" onPress={onLobby}>
           Back to the lobby

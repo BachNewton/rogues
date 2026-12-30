@@ -29,6 +29,8 @@ export interface GameSetup {
     threats?: string[];
     /** Per pool: location def ids in the order they fill the pool's cells. */
     pools?: Record<string, string[]>;
+    /** The bosses' card def ids in the order they are found. */
+    bosses?: string[];
   };
   /** Dice values to use before the RNG. */
   dice?: number[];
@@ -184,6 +186,11 @@ export function createState(setup: GameSetup): GameState {
   shufflePile(state, THREAT_DECK);
   if (setup.arrange?.threats) stackOnTop(state, THREAT_DECK, setup.arrange.threats);
   for (const cardId of scenario.setAside) createCard(state, cardId, null, SET_ASIDE, true);
+  if (scenario.bosses) {
+    const bosses = [...(setup.arrange?.bosses ?? scenario.bosses)];
+    if (!setup.arrange?.bosses) shuffle(state, bosses);
+    for (const cardId of bosses) createCard(state, cardId, null, SET_ASIDE, true);
+  }
 
   return state;
 }

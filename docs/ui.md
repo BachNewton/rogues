@@ -233,7 +233,7 @@ it rolls against, its key, and what stops it.
 decide what to do with them, from top to bottom: the rogue's name; their
 health, a heart and a segment per point with the number (the danger colour at 2
 or less, as on their frame); their gear, large, with their status marks beside
-it (hidden, each injury, Barlo, a test still to come), as on their frame; and a
+it (hidden, each danger in front of them, Barlo, a test still to come), as on their frame; and a
 pip per action, lit for each action left while they act and dimmed while anyone
 else does, with a diamond after them for the action Whisper has for an event
 (see [Whisper's diamond](#whispers-diamond)). What an action still being built
@@ -357,10 +357,11 @@ zoom a game opens at, without zooming in. Nothing appears or disappears with
 zoom.
 
 - **Art.** Every location card, front and back, has an art box, so every room
-  shows the art of the side players can see: an engraving by Piranesi or Doré,
-  cropped to 4:3 and stored in grey (`apps/web/src/assets/location-art/`, named
+  shows the art of the side players can see: an old engraving, painting or
+  photograph that is free to use (mostly Piranesi for Jailbreak and Doré for The
+  Warrens), cropped to 4:3 and stored in grey (`apps/web/src/assets/location-art/`, named
   after the side's id, looked up by `view/cardArt.ts`; a test checks every side
-  has one, and `sources.txt` there names each plate). The look tints it
+  has one, and `sources.txt` there names each one). The look tints it
   (`--r-room-art-tint`): dark ink on a slate paper.
 - **Face down**, a room shows its card's back: the back's art, much darker,
   under a faint lattice and an inset frame like a card back, with the back's
@@ -386,7 +387,13 @@ zoom.
   (drawing a card in a Cell Block, facing the Trapped Hallway) is on the room,
   the one action that is, since only that room has it: a button with the
   action's name when it can be taken now, which one click takes, and otherwise
-  a quiet pill that can still be read.
+  a quiet pill that can still be read. What an enemy in the room or a danger
+  attached to it lets a rogue do about it (pay a Street Tough to leave, cut the
+  Razor Wire) is there too, one button for each kind; with several Street Toughs,
+  the one to pay is then picked on the map. One that must be done several times to
+  come to anything (subverting a boss) has a dot for each time, filled once done.
+  Several buttons are smaller, and share
+  lines where they fit.
 - **A room's own card** shows when the pointer rests on its name and rules: the
   full card, with its locks and Defense as they stand, and under it what is
   attached to it and what keeps pieces in it. For a room the acting rogue stands
@@ -403,8 +410,8 @@ zoom.
   - **A rogue's token** is their initial, dark, on a disc of their own colour
     with a thin light rim. A plate beneath has a pip per health point, red at
     2 or less. The acting rogue has a light halo and, above, a pip per action
-    left. An injury in play is a red badge at the disc's top right with its
-    card's icon, and a count for two. Hidden, the token empties to a dark disc
+    left. The dangers in front of them are a red badge at the disc's top right
+    with the first one's icon, and a count for several. Hidden, the token empties to a dark disc
     with a thick dashed rim in their colour, the initial in it under a struck
     eye.
   - **An enemy's token** is its card's icon on the enemy colour, Varick's with
@@ -1040,6 +1047,10 @@ when there isn't:
   step for each attack, with the rogue still in the room they are leaving, and
   then the move. It passes like any attack, since the player chose to leave. If
   it kills them, that is told next and waits for them, and there is no move;
+- a danger in play hurts a rogue for what they did on their turn (Razor Wire as
+  they leave, Best Served Cold on a second move): the same, with the danger's
+  card beside the box. One set off by a roll or a threat is told with it, by
+  name: "Dig Two Graves: −2 health";
 - the Alarm rises, which the strip shows. What a threshold does is said nowhere
   until the Alarm reaches it, and the rise that reaches one leaves it to the step
   that follows;
@@ -1376,7 +1387,8 @@ scenario's objectives, in its order, and its key.
 
 **A mark** says which objective it is by its glyph (a door for Escape, three
 figures for everyone escaping, Barlo's figure, a heart for Value of Life,
-scales for Value of Justice) and where it stands by its shape as well as its
+scales for Value of Justice; for one about an enemy, such as each boss of The
+Warrens, that enemy's own icon) and where it stands by its shape as well as its
 colour:
 
 - **open**: the glyph alone;
@@ -1563,9 +1575,8 @@ Each frame (`view/Party.tsx`) shows:
   the engine's words on their card (`rogueNotes`), a free move waiting
   (footprints), being kept in their room (an anchor) and a test to come at the end of
   their turn (a card with a clock); hidden (an eye struck
-  through), each injury in
-  play (a bandage in the danger colour, which shows that injury's card when
-  hovered: Sprained Ankle),
+  through), each danger in front of them in the danger colour, which shows its
+  card when hovered (a bandage for an injury, the card's own icon for any other),
   and Barlo travelling with them. When there are too many to fit, who plays
   the rogue gives way to them (it is on the rogue's card), and then they draw
   closer and smaller;
@@ -1617,7 +1628,7 @@ stands ("Acting: 3 of 4 actions left", "Held their turn: still to act this
 round", "Turn done"), everyone who plays them, that they're hidden, that their
 next move is free, what keeps them in their room, and a test they have still to
 make and what failing it costs; then their four stats, their ability, what each
-injury in play does, and their items and allies in play (Barlo, once he's with
+danger in front of them does, and their items and allies in play (Barlo, once he's with
 them) with the uses left on each and whether it's exhausted. Each stat is its
 icon (a dumbbell for Might, a key for Dexterity, chevrons for Agility, a flame
 for Mind) over its name and a pip per point, so a rogue's strengths read at a
@@ -1738,8 +1749,8 @@ on it opens it again.
 
 - **What is still to come shows as a placeholder**: a dashed box with stripes
   that says "Placeholder" and what goes there, so that nobody takes it for the
-  real thing. Jailbreak has its picture and no story yet. The last pages keep the
-  next scenario's place, and can't be chosen. The pages are in
+  real thing. Jailbreak and The Warrens have their pictures and no story yet. The
+  last pages keep the next scenario's place, and can't be chosen. The pages are in
   `apps/web/src/ui/storybook.ts`: a picture or a story is added there, and a
   picture's credit in `credits.ts`.
 - **A scenario the campaign has finished** says so on its page: a tick or a
@@ -1883,8 +1894,8 @@ reloads the page once someone has gone back comes to the lobby.
 ## Debug menu
 
 `~` toggles a panel over everything. It sends the engine's debug commands (force
-the next dice, set the Alarm, set locks, place a rogue, give a card, give an
-injury, spawn an enemy, reveal a location) and adds undo (replay all but the last
+the next dice, set the Alarm, set locks, place a rogue, give a card, give a
+danger, spawn an enemy, reveal a location) and adds undo (replay all but the last
 command, through the same path as backing out of an action), a restart with a chosen seed, and a copy of the command log.
 
 Its first line shows which build is running: "Build 143 · ec24ccc · 2026-12-21".

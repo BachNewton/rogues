@@ -132,9 +132,12 @@ describe("the lobby", () => {
     dispatch({ type: "move", dir: "left" });
     expect(said()).not.toContain("book");
     dispatch({ type: "move", dir: "right" });
+    expect(useOnline.getState().book).toEqual({ page: "warrens", open: true });
+    dispatch({ type: "move", dir: "right" });
     // Nothing to play on that page: it can't be chosen.
     dispatch({ type: "confirm" });
     expect(useOnline.getState().book).toEqual({ page: "next", open: true });
+    dispatch({ type: "move", dir: "left" });
     dispatch({ type: "move", dir: "left" });
     dispatch({ type: "confirm" });
     expect(useOnline.getState().book).toEqual({ page: "jailbreak", open: false });
@@ -168,6 +171,21 @@ describe("the lobby", () => {
     });
     expect(useOnline.getState()).toMatchObject({ at: "game", seats: ["whisper"], chosen: true });
     expect(useGame.getState().game.setup).toEqual(setup);
+  });
+
+  it("starts the scenario that was chosen, on its own map", () => {
+    inLobby(["spider"]);
+    hears({ type: "lobby", epoch: 4, book: { page: "warrens", open: false }, tales: [] });
+    present(["spider"]);
+    dispatch({ type: "confirm" });
+    const start = heard().find((m) => m.type === "start");
+    if (start?.type !== "start") throw new Error("Not started");
+    const { setup } = start;
+    expect(setup).toMatchObject({ scenario: "warrens", rogues: ["spider"] });
+    const place = { n: 0, step: 0 };
+    hears({ type: "game", epoch: 5, stamp: STAMP, setup, commands: [], place });
+    expect(useOnline.getState().at).toBe("game");
+    expect(useGame.getState().game.state.scenario).toBe("warrens");
   });
 
   it("a click picks a rogue up, a second takes them, and the same again gives them back", () => {

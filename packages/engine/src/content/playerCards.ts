@@ -5,10 +5,8 @@ import {
   canMove,
   dealDamage,
   discardFromDeck,
-  discardFromPlay,
   drawCards,
   gainGear,
-  heal,
   hide,
   lockTargets,
   loseGear,
@@ -16,7 +14,13 @@ import {
   raiseAlarm,
   removeLocks,
 } from "../engine/effects.ts";
-import { canBeMoved, damageEnemy, discardEnemy, moveEnemyTo } from "../engine/enemies.ts";
+import {
+  canBeMoved,
+  damageDealt,
+  damageEnemy,
+  discardEnemy,
+  moveEnemyTo,
+} from "../engine/enemies.ts";
 import { holdRoom, keepersOf } from "../engine/leaving.ts";
 import { moveRogue } from "../engine/moving.ts";
 import { type ChoiceAnswer, choose, chooseCards, type Gen } from "../engine/prompt.ts";
@@ -36,6 +40,7 @@ import {
   canHide,
   cardName,
   defOf,
+  enemyAwareness,
   enemyDef,
   getEnemy,
   getLocation,
@@ -63,6 +68,7 @@ import {
   places,
   triggerTest,
 } from "./explain.ts";
+import { canBeTreated, treat } from "./treatment.ts";
 
 // ── Shared pieces ─────────────────────────────────────────────────────────────
 
@@ -760,7 +766,7 @@ const GRIFTER: PlayerCardDef[] = [
         const target = getEnemy(ctx.state, enemy);
         const { success } = yield* skillTest(ctx.state, ctx.rogue, {
           stat: "mind",
-          target: enemyDef(target).awareness,
+          target: enemyAwareness(ctx.state, target),
           label: "They Went That Way",
         });
         if (!success) return;
@@ -894,6 +900,7 @@ const MAGE: PlayerCardDef[] = [
           },
         );
         if (!success) yield* dealDamage(state, rogue, 1, "other");
+        yield* damageDealt(state, rogue);
       },
     },
   },
@@ -1120,36 +1127,15 @@ const NEUTRAL: PlayerCardDef[] = [
       },
       *resolve(ctx) {
         const target = yield* chooseRogue(ctx, firstAidTargets(ctx), "Treat whom?");
-        const injuries = injuriesOf(ctx, target);
-        const choices = [
-          ...(target.health < target.maxHealth ? [{ value: "heal", label: "Heal 2 damage" }] : []),
-          ...injuries.map((uid) => ({
-            value: String(uid),
-            label: `Discard ${cardName(ctx.state, uid)}`,
-          })),
-        ];
-        const answer = yield* choose(ctx.rogue.id, "Heal or treat an injury?", choices);
-        if (answer === "heal") heal(ctx.state, target, 2);
-        else discardFromPlay(ctx.state, target, Number(answer));
+        yield* treat(ctx.state, ctx.rogue.id, target);
       },
     },
   },
 ];
 
-function injuriesOf(ctx: CardContext, rogue: RogueState): Uid[] {
-  return rogue.inPlay
-    .map((c) => c.uid)
-    .filter((uid) => {
-      const def = defOf(ctx.state, uid);
-      return def.category === "danger" && def.injury !== undefined;
-    });
-}
-
 function firstAidTargets(ctx: CardContext): RogueState[] {
   if (!ctx.rogue.location) return [];
-  return roguesAt(ctx.state, ctx.rogue.location).filter(
-    (r) => r.health < r.maxHealth || injuriesOf(ctx, r).length > 0,
-  );
+  return roguesAt(ctx.state, ctx.rogue.location).filter((r) => canBeTreated(ctx.state, r));
 }
 
 // ── Jailbreak rewards (not in the starting decks) ─────────────────────────────

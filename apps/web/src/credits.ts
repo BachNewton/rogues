@@ -69,7 +69,7 @@ export const ART: ArtCredit[] = [
   {
     name: "London: A Pilgrimage",
     what: "Room art",
-    author: "Gustave Doré (scan: Wikimedia Commons)",
+    author: "Gustave Doré (scans: Wikimedia Commons)",
     licence: "Public domain",
     url: "https://commons.wikimedia.org/wiki/Category:London_by_Gustave_Dor%C3%A9",
   },
@@ -81,11 +81,39 @@ export const ART: ArtCredit[] = [
     url: "https://wellcomecollection.org",
   },
   {
+    name: "The Old Closes and Streets of Glasgow",
+    what: "Room art",
+    author: "Thomas Annan (scans: Wikimedia Commons)",
+    licence: "Public domain",
+    url: "https://commons.wikimedia.org/wiki/Category:Thomas_Annan",
+  },
+  {
+    name: "Foot Operation",
+    what: "The Surgeon's room art",
+    author: "School of David Teniers the Younger, 1663 (scan: Wikimedia Commons)",
+    licence: "Public domain",
+    url: "https://commons.wikimedia.org/wiki/File:Teniers_school_Foot_operation_1663.jpg",
+  },
+  {
+    name: "Witches' Sabbath",
+    what: "The Pact Altar's room art",
+    author: "Joseph Heintz the Younger (scan: Wikimedia Commons)",
+    licence: "Public domain",
+    url: "https://commons.wikimedia.org/wiki/File:Witches_Sabbath.jpg",
+  },
+  {
     name: "Early Poems of William Morris",
     what: "Jailbreak's picture in the storybook",
     author: "Florence Harrison, 1914 (scan: Wikimedia Commons)",
     licence: "Public domain",
     url: "https://commons.wikimedia.org/wiki/File:Early_poems_of_William_Morris_-_Florence_Harrison_color_plate_to_page_182.jpg",
+  },
+  {
+    name: "Early Poems of William Morris",
+    what: "The Warrens' picture in the storybook",
+    author: "Florence Harrison, 1914 (scan: Wikimedia Commons)",
+    licence: "Public domain",
+    url: "https://commons.wikimedia.org/wiki/File:Early_poems_of_William_Morris_-_Florence_Harrison_color_plate_to_page_166.jpg",
   },
   {
     name: "Casino Audio and RPG Audio",

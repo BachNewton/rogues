@@ -9,7 +9,7 @@ export const STATS: readonly Stat[] = ["might", "dexterity", "agility", "mind"];
 
 export type CardClass = "mastermind" | "brute" | "burglar" | "grifter" | "mage" | "neutral";
 
-/** A map cell, row letter plus column number: "A1" to "E4". */
+/** A map cell, row letter plus column number: "A1", "E4". */
 export type CellId = string;
 
 /** A card instance's unique id within one game. */
@@ -119,6 +119,8 @@ export interface EnemyState {
   defId: string;
   location: CellId;
   damage: number;
+  /** How many of the steps to subvert it are done; left out until one is. */
+  subverted?: number;
   /** Which way its ties go this round. Rolled as it comes into play and as each round starts. */
   favours: Favours;
 }
@@ -162,7 +164,7 @@ export interface RoomHold {
 export interface SkillTest {
   id: number;
   rogue: RogueId;
-  /** Main stat, plus any further stats a card adds to the attempt (`lentBy`). */
+  /** Main stat, plus any further stats a card adds to the attempt (`lentBy`). None for a roll no stat is added to (Gambling Den). */
   stats: Stat[];
   /** The card that adds the further stats (Crowbar); null when there are none. */
   lentBy: Uid | null;
@@ -193,6 +195,8 @@ export interface SkillTest {
    * pays for it (a Spell); null for a test whose success is the point.
    */
   price: TestPrice | null;
+  /** The card that makes the lower die count twice, in place of both dice (Loaded Dice). */
+  lowerDieTwice?: Uid;
 }
 
 /** What a test with a price is about, each a clause with no full stop: "the Imperial Guard takes 2 damage". */
@@ -228,12 +232,12 @@ export interface TestResult {
   /** total - target. Negative on a failure. */
   margin: number;
   dice: [number, number];
-  /** The round's bonuses the total counts. */
-  roundBonuses: RoundBonus[];
+  /** What the total counts of `standingBonuses` (`engine/skillTest.ts`). */
+  standingBonuses: RollBonus[];
 }
 
-/** What one card adds to every skill test for the rest of the round (Masterstroke). */
-export interface RoundBonus {
+/** What a card in play adds to rolls while it lasts: to every one for the rest of the round (Masterstroke), or to those made in its room (Urchin). */
+export interface RollBonus {
   card: Uid;
   amount: number;
 }
@@ -265,6 +269,10 @@ export type OptionKind =
   /** The ability printed on a rogue's own card (Falo's discard for +2). `rogue` names the rogue. */
   | "rogueAbility"
   | "locationAction"
+  /** What an enemy in the rogue's room lets them do about it (Street Tough). `card` is the enemy; with several of its kind, which is asked. */
+  | "enemyAction"
+  /** What a danger attached to the rogue's room lets them do about it (Razor Wire). `card` is the danger. */
+  | "dangerAction"
   | "endTurn"
   /** Pass the turn on, to take it later in the round. Offered only until the rogue commits to the turn. */
   | "hold"
@@ -368,7 +376,7 @@ export type GameEvent =
    * opening hands being dealt.
    *
    * A move says where, not why. When an event says why (`played`,
-   * `threatDrawn`, `threatCancelled`, `enemyDefeated`, `enemyDiscarded`),
+   * `threatDrawn`, `threatCancelled`, `enemyDefeated`, `enemySubverted`, `enemyDiscarded`),
    * it is logged just before the move it explains. The rest are read from the
    * zones: deck to hand is a draw, anything to a discard pile with no such
    * event before it is a discard, anything to `enemies` is an enemy appearing
@@ -414,12 +422,14 @@ export type GameEvent =
   /** Nothing keeps pieces in a room any more: a new round started. */
   | { type: "roomReleased"; cell: CellId }
   /** A card gave the round a bonus, or the round that had some is over: those in force now. */
-  | { type: "roundTestBonus"; bonuses: RoundBonus[] }
+  | { type: "roundTestBonus"; bonuses: RollBonus[] }
   | { type: "testStarted"; test: SkillTest }
   | { type: "rolled"; test: SkillTest }
   | { type: "testResolved"; test: SkillTest; result: TestResult }
   | { type: "played"; rogue: RogueId; card: Uid }
   | { type: "ability"; rogue: RogueId; card: Uid; ability: string }
+  /** A danger in play did something to a rogue for what they did (Razor Wire, as they left its room). What it did follows. */
+  | { type: "dangerActed"; card: Uid; rogue: RogueId; leaving?: true }
   | { type: "damage"; rogue: RogueId; amount: number; source: string }
   | { type: "damagePrevented"; rogue: RogueId }
   | { type: "healed"; rogue: RogueId; amount: number }
@@ -428,6 +438,8 @@ export type GameEvent =
   | { type: "escaped"; rogue: RogueId }
   | { type: "alarm"; level: number }
   | { type: "alarmThreshold"; level: number }
+  /** An Alarm threshold changed how many threat cards each rogue draws a round, from now on. */
+  | { type: "threatsEach"; count: number }
   | { type: "threatDrawn"; rogue: RogueId; card: Uid }
   | { type: "threatCancelled"; rogue: RogueId; card: Uid }
   /**
@@ -441,6 +453,10 @@ export type GameEvent =
   | { type: "enemyAttacked"; enemy: Uid; rogue: RogueId; leaving?: true }
   | { type: "enemyDamaged"; enemy: Uid; amount: number }
   | { type: "enemyDefeated"; enemy: Uid; killed: boolean }
+  /** A step toward subverting it, with more to come: `done` of `of`. */
+  | { type: "subverting"; enemy: Uid; done: number; of: number }
+  /** The last step: it leaves play, neither killed nor defeated. */
+  | { type: "enemySubverted"; enemy: Uid }
   | { type: "enemyDiscarded"; enemy: Uid }
   /** Every enemy with this def id has Hunter for the rest of the scenario (Front Office). */
   | { type: "gainedHunter"; defId: string }
@@ -462,13 +478,15 @@ export type Standing = "done" | "open" | "lost";
 export interface Objective {
   id: string;
   name: string;
-  /** What it takes. */
-  text: string;
+  /** What it takes; null when its name says it all. */
+  text: string | null;
   /** The key objective, rather than an optional one. */
   key: boolean;
   xp: number;
   /** The card it also earns, by name; null for none. */
   card: string | null;
+  /** The enemy it is about, by card id: a boss. */
+  enemy?: string;
 }
 
 /** An objective as the game stands. */
@@ -531,7 +549,8 @@ export interface GameState {
   /** The rooms pieces can't leave this round, and who can't (Lure). */
   holds: RoomHold[];
   /** Bonuses to every skill test this round, one per card that gave one (Masterstroke). */
-  roundTestBonuses: RoundBonus[];
+  roundTestBonuses: RollBonus[];
+  /** The human enemies killed, a scenario's bosses aside. */
   humansKilled: number;
   /** Enemies defeated this game, in order. */
   defeated: Uid[];

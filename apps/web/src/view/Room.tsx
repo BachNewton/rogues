@@ -5,17 +5,19 @@
  * derives from a scene. Where the room sits is the map's job.
  */
 import {
+  burdensOf,
   type CellId,
   defenseAt,
   type EnemyState,
   enemyForecast,
+  enemySubversion,
   enemyVitals,
   type GameState,
   getCardDef,
   getRogueDef,
-  injuriesOf,
   locationText,
   type Option,
+  type RogueBurden,
   type RogueId,
   type RoomNote,
   roomNotes,
@@ -61,8 +63,8 @@ export interface RoguePiece extends PieceBase {
   actions: TurnActions | null;
   /** They are picked up, to move: held up by a click, or dragged. */
   taken: "drag" | "click" | null;
-  /** Their injuries in play, each card's uid and card. */
-  injuries: { uid: Uid; defId: string }[];
+  /** The dangers in front of them: an injury, a stress. */
+  burdens: RogueBurden[];
 }
 
 /** An enemy's token in a room: identical enemies can share one, with a count. */
@@ -114,6 +116,8 @@ export interface RoomAttachment {
 export interface RoomAction {
   key: string;
   label: string;
+  /** How many of the times it must be done are, when it takes several to come to anything (subverting a boss). */
+  steps?: { done: number; of: number };
   /** The option that takes it now, if it can be taken now: clicking the action takes it. */
   option: Option | null;
 }
@@ -225,10 +229,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
           ui.taken && sameSource(ui.taken.source, { kind: "rogue", rogue: r.id })
             ? ui.taken.how
             : null,
-        injuries: injuriesOf(state, r.id).map((c) => ({
-          uid: c.uid,
-          defId: state.cards[c.uid]?.defId ?? "",
-        })),
+        burdens: burdensOf(state, r.id),
       };
     }),
     ...(rogues.length + enemies.length > FULL_ROW
@@ -238,6 +239,7 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
       const answer = targets.enemies.get(e.uid) ?? null;
       const def = getCardDef(e.defId);
       const { to, attacks, text } = enemyForecast(state, e.uid);
+      const { health, maxHealth } = enemyVitals(state, e.uid);
       return {
         key: `enemy:${e.uid}`,
         kind: "enemy",
@@ -255,7 +257,8 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
         roll: roll(answer ?? undefined),
         focused: answer !== null && answer === focusedTarget,
         attacking: attack?.enemy === e.uid,
-        ...enemyVitals(state, e.uid),
+        health,
+        maxHealth,
         attacks: attacks.length > 0,
         moves: to === null ? null : sideToward(cell, to),
         forecast: text,
@@ -276,10 +279,14 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
     name: side.name,
     art: locationArt(side.id),
     text: locationText(side),
-    actions: (faceUp ? (side.actions ?? []) : []).map((a) => {
-      const option = options.find((o) => o.kind === "locationAction" && o.ability === a.id) ?? null;
-      return { key: a.id, label: a.label, option };
-    }),
+    actions: [
+      ...(faceUp ? (side.actions ?? []) : []).map((a) => {
+        const option =
+          options.find((o) => o.kind === "locationAction" && o.ability === a.id) ?? null;
+        return { key: a.id, label: a.label, option };
+      }),
+      ...actionsOnThings(state, enemies, l.attachments, options),
+    ],
     defense: defenseAt(state, cell),
     locks: l.locks,
     attachments: l.attachments.reduce<RoomAttachment[]>((out, uid) => {
@@ -321,6 +328,55 @@ export function roomData(scene: Scene, cell: CellId): RoomData {
     spot: spotOf(scene) === cell,
     watchers: watchersOf(scene, cell),
   };
+}
+
+/** How many of an action's times are done, as a dot each. */
+function Steps({ done, of }: { done: number; of: number }) {
+  return (
+    <span className="r-room-steps" role="img" aria-label={`${done} of ${of} done`}>
+      {Array.from({ length: of }, (_, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: dots are alike, in place order
+        <span key={i} data-done={i < done} />
+      ))}
+    </span>
+  );
+}
+
+/** What the enemies in a room, and the dangers attached to it, let a rogue there do about them for an action: one for each kind, however many there are of it. */
+function actionsOnThings(
+  state: GameState,
+  enemies: readonly EnemyState[],
+  attached: readonly Uid[],
+  options: readonly Option[],
+): RoomData["actions"] {
+  const offered = (kind: Option["kind"], defId: string, ability: string) =>
+    options.find(
+      (o) =>
+        o.kind === kind &&
+        o.ability === ability &&
+        o.card !== undefined &&
+        state.cards[o.card]?.defId === defId,
+    ) ?? null;
+  const defs = [...enemies.map((e) => e.uid), ...attached].map(
+    (uid) => state.cards[uid]?.defId ?? "",
+  );
+  return [...new Set(defs)].flatMap((defId) => {
+    const def = getCardDef(defId);
+    if (def.category === "enemy") {
+      const enemy = enemies.find((e) => e.defId === defId);
+      const steps = enemy && enemySubversion(state, enemy.uid);
+      return (def.actions ?? []).map(({ id, label }) => ({
+        key: `${defId}:${id}`,
+        label,
+        ...(steps && steps.of > 1 ? { steps } : {}),
+        option: offered("enemyAction", defId, id),
+      }));
+    }
+    const action = def.category === "danger" ? def.attachment?.action : undefined;
+    if (!action) return [];
+    const { id, label } = action;
+    return [{ key: `${defId}:${id}`, label, option: offered("dangerAction", defId, id) }];
+  });
 }
 
 /** The other players on this room, or on an enemy in it, in seat order. */
@@ -456,20 +512,25 @@ export function Room({
         <span className="r-room-head">
           <span className="r-room-name">{room.name}</span>
           {room.text && <span className="r-room-rules">{room.text}</span>}
-          {room.actions.map((a) => (
-            // biome-ignore lint/a11y/noStaticElementInteractions: Enter on the acting rogue's room takes it
-            // biome-ignore lint/a11y/useKeyWithClickEvents: as above
-            <span
-              key={a.key}
-              className="r-room-action"
-              data-ready={a.option !== null}
-              onClick={answerWith(a.option)}
-              onPointerEnter={() => onOver?.(a.option)}
-              onPointerLeave={() => onOver?.(null)}
-            >
-              {a.label}
+          {room.actions.length > 0 && (
+            <span className="r-room-actions" data-several={room.actions.length > 1}>
+              {room.actions.map((a) => (
+                // biome-ignore lint/a11y/noStaticElementInteractions: Enter on the acting rogue's room takes it
+                // biome-ignore lint/a11y/useKeyWithClickEvents: as above
+                <span
+                  key={a.key}
+                  className="r-room-action"
+                  data-ready={a.option !== null}
+                  onClick={answerWith(a.option)}
+                  onPointerEnter={() => onOver?.(a.option)}
+                  onPointerLeave={() => onOver?.(null)}
+                >
+                  {a.label}
+                  {a.steps && <Steps {...a.steps} />}
+                </span>
+              ))}
             </span>
-          ))}
+          )}
         </span>
         <span
           className="r-room-locks"

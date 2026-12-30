@@ -51,6 +51,8 @@ export function describeEvent(state: GameState, e: GameEvent): string | null {
       return `${who(e.rogue)}'s turn ends, and ${card(e.card)} comes due`;
     case "ability":
       return `${who(e.rogue)} used ${card(e.card)}`;
+    case "dangerActed":
+      return `${card(e.card)} took effect on ${who(e.rogue)}`;
     case "damage":
       return `${who(e.rogue)} took ${e.amount} damage`;
     case "damagePrevented":
@@ -90,8 +92,12 @@ export function describeEvent(state: GameState, e: GameEvent): string | null {
       return `${card(e.enemy)} attacked ${who(e.rogue)}`;
     case "enemyDefeated":
       return `${card(e.enemy)} was ${e.killed ? "killed" : "defeated"}`;
+    case "subverting":
+      return `${card(e.enemy)} is ${e.done} of ${e.of} subverted`;
+    case "enemySubverted":
+      return `${card(e.enemy)} was subverted`;
     case "enemyDiscarded":
-      return `${card(e.enemy)} was sent away`;
+      return `${card(e.enemy)} left`;
     case "gainedHunter":
       return `Every ${getCardDef(e.defId).name} is now a Hunter`;
     case "barloJoined":

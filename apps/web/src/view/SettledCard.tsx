@@ -4,7 +4,7 @@
  * view; its width is `--w`, set on what holds it.
  */
 import { Glyph } from "./Glyph.tsx";
-import type { ObjectiveData } from "./Objectives.tsx";
+import { type ObjectiveData, ObjectiveGlyph } from "./Objectives.tsx";
 
 export function SettledCard({ objective: o }: { objective: ObjectiveData }) {
   return (
@@ -12,7 +12,7 @@ export function SettledCard({ objective: o }: { objective: ObjectiveData }) {
       <span className="r-settled-kind">Objective</span>
       <span className="r-settled-name">{o.name}</span>
       <span className="r-settled-glyph">
-        <Glyph name={o.glyph} />
+        <ObjectiveGlyph objective={o} />
       </span>
       <span className="r-settled-reward">
         {o.xp} XP

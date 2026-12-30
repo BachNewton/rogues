@@ -52,7 +52,7 @@ export function DebugPanelView({
   const [picked, setRogue] = useState(state.rogues[0]?.id ?? "");
   const [cardId, setCardId] = useState("skillful");
   const [enemyId, setEnemyId] = useState("imperial-guard");
-  const [injuryId, setInjuryId] = useState("sprained-ankle");
+  const [dangerId, setDangerId] = useState("sprained-ankle");
   const [cell, setCell] = useState(state.locations[0]?.cell ?? "B1");
   const [amount, setAmount] = useState("0");
   const [newSeed, setNewSeed] = useState(String(seed));
@@ -62,7 +62,7 @@ export function DebugPanelView({
 
   const cards = allCardDefs().filter((d) => d.category === "player");
   const enemies = allCardDefs().filter((d) => d.category === "enemy");
-  const injuries = allCardDefs().filter((d) => d.category === "danger" && d.injury);
+  const dangers = allCardDefs().filter((d) => d.category === "danger" && d.onRogue);
   const send = (change: DebugChange) => onDebug?.(change);
 
   return (
@@ -146,15 +146,15 @@ export function DebugPanelView({
         </Button>
       </div>
       <div className="r-field">
-        <select aria-label="Injury" value={injuryId} onChange={(e) => setInjuryId(e.target.value)}>
-          {injuries.map((d) => (
+        <select aria-label="Danger" value={dangerId} onChange={(e) => setDangerId(e.target.value)}>
+          {dangers.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
             </option>
           ))}
         </select>
-        <Button onPress={() => send({ op: "giveInjury", rogue, defId: injuryId })}>
-          Injure {rogue}
+        <Button onPress={() => send({ op: "giveDanger", rogue, defId: dangerId })}>
+          Put on {rogue}
         </Button>
       </div>
       <div className="r-field">

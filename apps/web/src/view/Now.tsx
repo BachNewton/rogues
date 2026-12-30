@@ -92,7 +92,7 @@ export interface NowCard {
   held: boolean;
   /** One in play: its uses, not its cost. */
   item: ItemMarks | null;
-  /** An enemy on the map: the health it has left. */
+  /** An enemy on the map: the health it has left, and its Defense and Awareness there. */
   enemy: EnemyVitals | null;
 }
 
@@ -195,7 +195,11 @@ function testNow(
     test: numbers,
     says: numbers.dice
       ? []
-      : [extras(test), wouldSettle(state, test)].flatMap((line) => (line ? [line] : [])),
+      : [
+          test.lowerDieTwice === undefined ? null : "The lower die counts twice",
+          extras(test),
+          wouldSettle(state, test),
+        ].flatMap((line) => (line ? [line] : [])),
   };
 }
 
@@ -478,6 +482,10 @@ function stepTold(
     case "enemyAttacked": {
       const attack = last("enemyAttacked");
       return attack ? told("Attack", attack.rogue, attack.enemy, after(attack)) : null;
+    }
+    case "dangerActed": {
+      const acted = last("dangerActed");
+      return acted ? told("Danger", acted.rogue, acted.card, after(acted)) : null;
     }
     case "threshold": {
       const [reached] = events;

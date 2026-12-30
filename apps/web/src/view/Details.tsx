@@ -17,6 +17,7 @@
  */
 import {
   ACTION_RULES,
+  burdensOf,
   type CellId,
   cantMoveTo,
   cardKeywords,
@@ -24,10 +25,10 @@ import {
   enemyForecast,
   enemyKeywords,
   enemySight,
+  enemyVitals,
   type GameState,
   getCardDef,
   getRogueDef,
-  injuriesOf,
   type Keyword,
   type LocationDef,
   listed,
@@ -157,7 +158,7 @@ function rogueCard(scene: Scene, id: string): DetailsData | null {
   const m = partyData(scene, null).find((x) => x.id === id);
   if (!m) return null;
   const players = [...(m.you ? ["you"] : []), ...m.players];
-  const injuries = new Set(injuriesOf(state, r.id).map((c) => c.uid));
+  const burdens = new Set(burdensOf(state, r.id).map((b) => b.uid));
   return {
     kind: "rogue",
     rogue: {
@@ -169,7 +170,7 @@ function rogueCard(scene: Scene, id: string): DetailsData | null {
       hidden: r.status === "active" && r.hidden,
       notes: r.status === "active" ? rogueNotes(state, r.id) : [],
       items: r.inPlay
-        .filter((c) => !injuries.has(c.uid))
+        .filter((c) => !burdens.has(c.uid))
         .map((c) => {
           const def = getCardDef(state.cards[c.uid]?.defId ?? "");
           return {
@@ -283,7 +284,7 @@ export function detailsData(scene: Scene, key: string): DetailsData | null {
       return {
         kind: "card",
         defId: piece.defId,
-        enemy: { health: piece.health, maxHealth: piece.maxHealth },
+        enemy: enemyVitals(state, piece.uid),
         facts: enemyFacts(state, piece.uid),
         note: piece.uids.length > 1 ? `${piece.uids.length} of these here` : null,
       };

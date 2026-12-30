@@ -472,7 +472,7 @@ describe("no backing out of", () => {
 
   it("Sprained Ankle's test at the end of the turn", () => {
     const game = newGame();
-    game.debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" });
+    game.debug({ op: "giveDanger", rogue: "spider", defId: "sprained-ankle" });
     game.choose("spider", "endTurn");
     expect(pending(game).trigger).toMatchObject({ test: { label: "Sprained Ankle" } });
     isFinal(game);

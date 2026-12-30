@@ -46,12 +46,12 @@ describe("enemyVitals", () => {
     const game = newGame();
     const guard = spawn(game, "imperial-guard", "B1");
     const varick = spawn(game, "varick", "B2");
-    expect(enemyVitals(game.state, guard)).toEqual({ health: 2, maxHealth: 2 });
-    expect(enemyVitals(game.state, varick)).toEqual({ health: 8, maxHealth: 8 });
+    expect(enemyVitals(game.state, guard)).toMatchObject({ health: 2, maxHealth: 2 });
+    expect(enemyVitals(game.state, varick)).toMatchObject({ health: 8, maxHealth: 8 });
     game.debug({ op: "forceDice", values: [6, 6] });
     game.choose("spider", `attack:${guard}`);
     roll(game);
-    expect(enemyVitals(game.state, guard)).toEqual({ health: 1, maxHealth: 2 });
+    expect(enemyVitals(game.state, guard)).toMatchObject({ health: 1, maxHealth: 2 });
   });
 });
 

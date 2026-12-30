@@ -6,10 +6,11 @@
  * `rogueMenuData` derives from a scene.
  */
 import {
+  burdensOf,
   type GameState,
   getCardDef,
   getRogueDef,
-  injuriesOf,
+  type RogueBurden,
   type RogueId,
   type RogueState,
   STATS,
@@ -18,6 +19,8 @@ import {
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { canView } from "../game/describe.ts";
 import { freeArea } from "../ui/freeArea.ts";
+import { BurdenIcon } from "./BurdenIcon.tsx";
+import { rulesText } from "./Card.tsx";
 import { Glyph } from "./Glyph.tsx";
 import type { Bounds } from "./geometry.ts";
 import { MenuItem } from "./kit.tsx";
@@ -74,8 +77,8 @@ export interface RogueDetails {
   classes: string;
   stats: Record<Stat, number>;
   ability: string;
-  /** Each injury in play, with what it does now that it's in play. */
-  injuries: { name: string; text: string }[];
+  /** Each danger in front of them, with what it does there. */
+  burdens: (RogueBurden & { name: string; text: string })[];
 }
 
 export function rogueDetails(state: GameState, r: RogueState): RogueDetails {
@@ -87,14 +90,11 @@ export function rogueDetails(state: GameState, r: RogueState): RogueDetails {
     classes: def.classes.map(classLabel).join(" / "),
     stats: def.stats,
     ability: def.ability,
-    injuries:
+    burdens:
       r.status === "active"
-        ? injuriesOf(state, r.id).map((c) => {
-            const card = state.cards[c.uid];
-            const cardDef = card ? getCardDef(card.defId) : null;
-            // The engine already put it into play: say only what it does now.
-            const text = (cardDef?.text ?? "").replace(/^Injury — Put [^.]+ into play\. /, "");
-            return { name: cardDef?.name ?? "Injury", text };
+        ? burdensOf(state, r.id).map((b) => {
+            const card = getCardDef(b.defId);
+            return { ...b, name: card.name, text: rulesText(card) };
           })
         : [],
   };
@@ -141,7 +141,7 @@ export function rogueMenuData(
 
 /**
  * Who a rogue is: their token, name and title, their classes, their four
- * stats, their ability and what each injury in play does. `children` sit under
+ * stats, their ability and what each danger in front of them does. `children` sit under
  * the classes, for what their details card adds.
  */
 export function RogueDetailsView({
@@ -161,14 +161,13 @@ export function RogueDetailsView({
       {children}
       <StatsView stats={rogue.stats} />
       <span className="r-menu-text">{rogue.ability}</span>
-      {rogue.injuries.map((injury, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: two copies of one injury share a name
-        <span key={i} className="r-menu-text r-rogue-menu-mark" data-kind="injury">
+      {rogue.burdens.map((burden) => (
+        <span key={burden.uid} className="r-menu-text r-rogue-menu-mark" data-kind="burden">
           <span className="r-rogue-menu-icon">
-            <Glyph name="injury" />
+            <BurdenIcon burden={burden} />
           </span>
           <span>
-            <strong>{injury.name}.</strong> {injury.text}
+            <strong>{burden.name}.</strong> {burden.text}
           </span>
         </span>
       ))}

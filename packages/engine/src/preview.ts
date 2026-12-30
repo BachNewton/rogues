@@ -4,21 +4,22 @@
  * engine so the client never re-implements a rule. What each option would do
  * to a roll is `optionPreview.ts`.
  */
-import { evaluate, testTotal } from "./engine/skillTest.ts";
+import { evaluate, lowerDieLoss, standingBonuses, testTotal } from "./engine/skillTest.ts";
 import {
+  burdensOn,
   cardName,
-  defOf,
   getLocation,
   getRogue,
+  isInjury,
   locationDefense,
   rogueDef,
+  STAT_NAMES,
 } from "./engine/state.ts";
 import type {
   GameState,
-  InPlayCard,
   RogueId,
   RogueTurn,
-  RoundBonus,
+  RollBonus,
   SkillTest,
   Stat,
   TestResult,
@@ -27,13 +28,14 @@ import type {
 
 export { nextRogue } from "./engine/state.ts";
 
-/** Chance that 2d6 + modifier meets the target, with double 1s failing and double 6s succeeding. */
-export function successChance(modifier: number, target: number): number {
+/** Chance that 2d6 + modifier meets the target, with double 1s failing and double 6s succeeding. `lowerDieTwice`: the lower die counts twice, in place of both. */
+export function successChance(modifier: number, target: number, lowerDieTwice = false): number {
   let wins = 0;
   for (let a = 1; a <= 6; a++) {
     for (let b = 1; b <= 6; b++) {
       if (a === 1 && b === 1) continue;
-      if ((a === 6 && b === 6) || a + b + modifier >= target) wins++;
+      if ((a === 6 && b === 6) || (lowerDieTwice ? 2 * Math.min(a, b) : a + b) + modifier >= target)
+        wins++;
     }
   }
   return wins / 36;
@@ -56,18 +58,26 @@ export function turnState(state: GameState, rogue: RogueId): TurnState {
   return status === "active" ? turn : "out";
 }
 
-/** The injuries in front of a rogue (Sprained Ankle), in the order they came into play. */
-export function injuriesOf(state: GameState, rogue: RogueId): InPlayCard[] {
-  return getRogue(state, rogue).inPlay.filter((card) => {
-    const def = defOf(state, card.uid);
-    return def.category === "danger" && def.injury !== undefined;
-  });
+/** A danger in front of a rogue: an injury, which can be treated, or one that can't be. */
+export interface RogueBurden {
+  uid: Uid;
+  defId: string;
+  injury: boolean;
+}
+
+/** The dangers in front of a rogue (Sprained Ankle, Loaded Dice), in the order they came into play. */
+export function burdensOf(state: GameState, rogue: RogueId): RogueBurden[] {
+  return burdensOn(state, getRogue(state, rogue)).map(({ uid, def }) => ({
+    uid,
+    defId: def.id,
+    injury: isInjury(def),
+  }));
 }
 
 /** One number a test adds to its dice, named for where it came from. */
 export interface TestTerm {
-  /** The tester's stat, something added to this test, or something added to every test this round. */
-  kind: "stat" | "boost" | "round";
+  /** What the dice lose to a card that counts the lower one twice, the tester's stat, something added to this test, or something in play that adds to every one. */
+  kind: "dice" | "stat" | "boost" | "standing";
   /** "Dexterity", or the name of the card or ability that gave it: "Masterstroke", "Falo's ability". */
   label: string;
   value: number;
@@ -84,7 +94,7 @@ export interface TestTerm {
 /** Where a test in progress stands, as the rules count it. */
 export interface TestStatus {
   target: number;
-  /** Everything added to the dice, in the order it is told: stats, boosts, the round's bonuses, then what was added after the roll. */
+  /** Everything added to the dice, in the order it is told: what the dice lose, stats, boosts, what in play adds to every roll, then what was added after the roll. */
   terms: TestTerm[];
   /** The running total: after the dice (0 before the roll), then after each of the terms. The last is `total`. */
   totals: number[];
@@ -101,7 +111,7 @@ export interface TestStatus {
 /** Where a test in progress stands: what it adds up to, its odds, and its outcome once rolled. */
 export function testStatus(state: GameState, test: SkillTest): TestStatus {
   const rogue = getRogue(state, test.rogue);
-  const terms = termsOf(state, test, state.roundTestBonuses);
+  const terms = termsOf(state, test, standingBonuses(state, rogue));
   const modifier = terms.reduce((sum, t) => sum + t.value, 0);
   const result = test.dice ? evaluate(state, rogue, test) : null;
   return {
@@ -110,7 +120,11 @@ export function testStatus(state: GameState, test: SkillTest): TestStatus {
     totals: runningTotals(test.dice, terms),
     modifier,
     total: testTotal(state, rogue, test),
-    chance: result ? (result.success ? 1 : 0) : successChance(modifier, test.target),
+    chance: result
+      ? result.success
+        ? 1
+        : 0
+      : successChance(modifier, test.target, test.lowerDieTwice !== undefined),
     result,
   };
 }
@@ -123,13 +137,15 @@ function runningTotals(dice: SkillTest["dice"], terms: readonly TestTerm[]): num
 }
 
 /** Everything a test adds to its dice, in the order it is told (`TestStatus.terms`). */
-function termsOf(
-  state: GameState,
-  test: SkillTest,
-  roundBonuses: readonly RoundBonus[],
-): TestTerm[] {
+function termsOf(state: GameState, test: SkillTest, standing: readonly RollBonus[]): TestTerm[] {
   const { stats } = rogueDef(getRogue(state, test.rogue));
-  const terms: TestTerm[] = test.stats.map((stat, i) => ({
+  const terms: TestTerm[] = [];
+  const lost = lowerDieLoss(test);
+  if (lost > 0 && test.lowerDieTwice !== undefined) {
+    const card = test.lowerDieTwice;
+    terms.push({ kind: "dice", label: cardName(state, card), value: -lost, card });
+  }
+  const stat = (stat: Stat, i: number): TestTerm => ({
     kind: "stat",
     label: STAT_NAMES[stat],
     value: stats[stat],
@@ -138,7 +154,8 @@ function termsOf(
     ...(i > 0 && test.lentBy !== null
       ? { lentBy: cardName(state, test.lentBy), card: test.lentBy }
       : {}),
-  }));
+  });
+  terms.push(...test.stats.map(stat));
   let counted = 0;
   const before = boostsBeforeRoll(state, test);
   for (const [i, boost] of test.boosts.entries()) {
@@ -155,8 +172,8 @@ function termsOf(
   if (test.bonus !== counted) {
     throw new Error(`${test.label}: +${test.bonus}, of which its boosts name only ${counted}`);
   }
-  for (const { card, amount } of roundBonuses) {
-    terms.push({ kind: "round", label: cardName(state, card), value: amount, card });
+  for (const { card, amount } of standing) {
+    terms.push({ kind: "standing", label: cardName(state, card), value: amount, card });
   }
   return [...terms.filter((t) => !t.afterRoll), ...terms.filter((t) => t.afterRoll)];
 }
@@ -171,15 +188,15 @@ function boostsBeforeRoll(state: GameState, test: SkillTest): number {
 /**
  * What a test that has resolved added to its dice, from what the log recorded
  * of it (a `testResolved` event's test and result), for telling it again
- * later. The round's bonuses are those the result counted: the state's own
- * have since moved on.
+ * later. What was in play that added to it is what the result counted: the
+ * state's own has since moved on.
  */
 export function resolvedTestTerms(
   state: GameState,
   test: SkillTest,
   result: TestResult,
 ): TestTerm[] {
-  return termsOf(state, test, result.roundBonuses);
+  return termsOf(state, test, result.standingBonuses);
 }
 
 /** A resolved test's running total, as `TestStatus.totals`: after the dice, then after each of its `resolvedTestTerms`. */
@@ -190,10 +207,3 @@ export function resolvedTestTotals(
 ): number[] {
   return runningTotals(result.dice, resolvedTestTerms(state, test, result));
 }
-
-const STAT_NAMES: Record<Stat, string> = {
-  might: "Might",
-  dexterity: "Dexterity",
-  agility: "Agility",
-  mind: "Mind",
-};

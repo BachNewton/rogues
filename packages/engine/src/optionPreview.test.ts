@@ -160,7 +160,7 @@ describe("a roll an option starts", () => {
       { op: "setLocks", cell: "B1", locks: 0 },
       { op: "setLocks", cell: "B2", locks: 0 },
       { op: "reveal", cell: "B2" },
-      { op: "giveInjury", rogue: "spider", defId: "sprained-ankle" },
+      { op: "giveDanger", rogue: "spider", defId: "sprained-ankle" },
     );
     expect(told(preview(g, "move:B2"))).toBe("8 vs +1");
     expect(told(preview(g, "endTurn"))).toBe("8 vs +3");

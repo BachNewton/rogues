@@ -126,7 +126,7 @@ describe("a test's result", () => {
 
   it("waits for the tester before the steps that follow the last turn of the round", () => {
     const game = recorded({ threats: ["heightened-security", "heightened-security"] });
-    game.debug({ op: "giveInjury", rogue: "lydia", defId: "sprained-ankle" });
+    game.debug({ op: "giveDanger", rogue: "lydia", defId: "sprained-ankle" });
     endTurn(game);
     endTurn(game);
     rollDice(game, 1, 2);
@@ -211,7 +211,7 @@ describe("a test's result", () => {
 
   it("passes by itself, for everyone, before the next rogue's turn, after Sprained Ankle's test", () => {
     const game = recorded();
-    game.debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" });
+    game.debug({ op: "giveDanger", rogue: "spider", defId: "sprained-ankle" });
     game.choose("spider", "endTurn");
     expect(pending(game).message).toContain("Sprained Ankle");
     rollDice(game, 6, 5);

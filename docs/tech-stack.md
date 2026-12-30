@@ -142,7 +142,7 @@ rogues/
     server/         Worker + Durable Objects for online play (rooms, the list of campaigns)
 ```
 
-Content (cards, locations, the scenario) lives inside the engine package, because
+Content (cards, locations, the scenarios) lives inside the engine package, because
 card behaviour is code that hooks into the engine, and engine tests need real
 cards to run against.
 
@@ -337,12 +337,12 @@ front.
   each rogue's opening hand, Refresh, the end of the player phase, each enemy's
   move and each attack (or one for a step in which nothing moves or attacks),
   the Alarm, each threat. A turn has no moments but the tests, the reveals and
-  the attacks on a rogue leaving a room in it, which are moments wherever they
+  what hurts a rogue for what they did in it, which are moments wherever they
   happen: a reveal from the move into the room to `revealResolved`, a test from
   its start to all it did, unless it is told as part of something larger, such
-  as the threat that asked for it, and each attack (`leaving` on its
-  `enemyAttacked`) up to the next one or the move, with an Alarm threshold it
-  reached told apart.
+  as the threat that asked for it, and each attack on a rogue leaving a room
+  (`leaving` on its `enemyAttacked`) or danger taking effect (`dangerActed`) up
+  to the next one or the move, with an Alarm threshold it reached told apart.
   What a Spell does as it is rolled is shown as a step of its own ahead of the
   dice (`ahead`, in `game/steps.ts`): the game store plays it, then the roll.
   A moment ends only where the rules have finished something, so its state is
@@ -448,13 +448,20 @@ front.
   waiting), `roomNotes(state, cell)` and `cantMoveTo(state, cell)` (`why.ts`).
 - **Moving, and what leaving provokes.** Every move a rogue makes is `moveRogue`
   (`engine/moving.ts`): the opportunity attacks of the room they leave, then the
-  move and what arriving sets off. A card whose move draws none passes
+  damage of what is attached to it, then the move and what arriving sets off. A card whose move draws none passes
   `unopposed`. `provokedBy(state, option)` (`provoked.ts`) says what an option of
-  the pending prompt would bring on: the enemies that attack, in order, the
+  the pending prompt would bring on: the enemies that attack, in order, the dangers that hurt, the
   damage, how far the Alarm rises, whether it would kill the rogue, and all of
   it in words; null for an option that provokes nothing. It reads the enemies
   from the same place as `moveRogue`, and doesn't say what an Alarm threshold
   would do, which players don't know.
+- **Dangers that stay.** A danger in front of a rogue does what its `onRogue` says
+  (`defs.ts`): what a move costs, how the dice count, and what happens on a move, on
+  damage dealt or at the end of a turn. One attached to a room does what its
+  `attachment` says. `burdensOf(state, rogue)` lists a rogue's, and which are
+  injuries. Whatever one does by itself is logged as `dangerActed` first. The actions
+  an enemy or an attached danger offers are on its definition too, and become the
+  options `enemyAction` and `dangerAction`.
 - **Unseen** is one definition, `isUnseen(state, rogue)` (`engine/state.ts`). A
   card with `onlyUnseen` can't be played or used otherwise, and its state says
   why. `cardKeywords(def)` (`keywords.ts`) spells out a player card's keywords.

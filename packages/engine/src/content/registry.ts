@@ -5,6 +5,10 @@ import { LOCATIONS } from "./locations.ts";
 import { PLAYER_CARDS } from "./playerCards.ts";
 import { ROGUES } from "./rogues.ts";
 import { THREAT_CARDS } from "./threatCards.ts";
+import { WARRENS } from "./warrens.ts";
+import { WARRENS_BOSSES } from "./warrensBosses.ts";
+import { WARRENS_LOCATIONS } from "./warrensLocations.ts";
+import { WARRENS_THREATS } from "./warrensThreats.ts";
 
 function index<T extends { id: string }>(kind: string, items: T[]): Map<string, T> {
   const map = new Map<string, T>();
@@ -28,12 +32,12 @@ function lookup<T>(map: Map<string, T>, kind: string, id: string): T {
 }
 
 export function getCardDef(id: string): CardDef {
-  cards ??= index<CardDef>("card", [...PLAYER_CARDS, ...THREAT_CARDS]);
+  cards ??= index<CardDef>("card", allCardDefs());
   return lookup(cards, "card", id);
 }
 
 export function getLocationDef(id: string): LocationDef {
-  locations ??= index("location", LOCATIONS);
+  locations ??= index("location", allLocationDefs());
   return lookup(locations, "location", id);
 }
 
@@ -43,12 +47,12 @@ export function getRogueDef(id: string): RogueDef {
 }
 
 export function getScenario(id: string): ScenarioDef {
-  scenarios ??= index("scenario", [JAILBREAK]);
+  scenarios ??= index("scenario", [JAILBREAK, WARRENS]);
   return lookup(scenarios, "scenario", id);
 }
 
 export function allCardDefs(): CardDef[] {
-  return [...PLAYER_CARDS, ...THREAT_CARDS];
+  return [...PLAYER_CARDS, ...THREAT_CARDS, ...WARRENS_THREATS, ...WARRENS_BOSSES];
 }
 
 /** A location's On Reveal as the card prints it; null for one without. */
@@ -76,7 +80,7 @@ export function locationText(def: LocationDef): string {
 }
 
 export function allLocationDefs(): LocationDef[] {
-  return [...LOCATIONS];
+  return [...LOCATIONS, ...WARRENS_LOCATIONS];
 }
 
 export function allRogueDefs(): RogueDef[] {

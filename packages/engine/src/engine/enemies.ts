@@ -16,12 +16,16 @@ import { confirm, type Gen } from "./prompt.ts";
 import {
   activeRogues,
   allNearest,
+  burdensOn,
+  defOf,
   enemyDef,
   getEnemy,
+  getLocation,
   getRogue,
   log,
   neighbours,
   stepsToward,
+  visibleSide,
 } from "./state.ts";
 import { findIn, moveCard, SET_ASIDE } from "./zones.ts";
 
@@ -50,6 +54,50 @@ function leavePlay(state: GameState, enemy: EnemyState): void {
   toDiscard(state, enemy.uid, { kind: "enemies", cell: enemy.location });
 }
 
+/** Puts the next of the scenario's bosses into play. They were set aside in random order, so which one is anyone's guess. */
+export function bossAppears(state: GameState, cell: CellId): void {
+  const next = state.setAside.find((uid) => {
+    const def = defOf(state, uid);
+    return def.category === "enemy" && def.boss;
+  });
+  if (next !== undefined) spawnEnemy(state, next, cell);
+}
+
+/** A boss defeated or subverted earns what the location they were at gives for it (Smugglers Den). */
+function bossBeaten(state: GameState, enemy: EnemyState): void {
+  const { name, bossXp } = visibleSide(getLocation(state, enemy.location));
+  if (!enemyDef(enemy).boss || !bossXp) return;
+  state.bonusXp += bossXp;
+  log(state, { type: "xp", amount: bossXp, reason: `Beat the boss at the ${name}` });
+}
+
+/** How far along subverting an enemy is; null for one who can't be. */
+export function subversion(
+  state: GameState,
+  enemy: EnemyState,
+): { done: number; of: number } | null {
+  const { subverted } = enemyDef(enemy);
+  if (!subverted) return null;
+  return { done: enemy.subverted ?? 0, of: subverted === "once" ? 1 : state.startingRogues };
+}
+
+/** Takes one step toward subverting an enemy. The last one takes it out of play, neither killed nor defeated. */
+export function subvert(state: GameState, enemy: EnemyState): void {
+  const steps = subversion(state, enemy);
+  if (!steps) throw new Error(`${enemy.defId} can't be subverted`);
+  const done = steps.done + 1;
+  enemy.subverted = done;
+  if (done < steps.of) {
+    log(state, { type: "subverting", enemy: enemy.uid, done, of: steps.of });
+    return;
+  }
+  settlingObjectives(state, () => {
+    log(state, { type: "enemySubverted", enemy: enemy.uid });
+    leavePlay(state, enemy);
+  });
+  bossBeaten(state, enemy);
+}
+
 /** Discards an enemy without defeating it (They Went That Way). */
 export function discardEnemy(state: GameState, enemy: EnemyState): void {
   settlingObjectives(state, () => {
@@ -61,6 +109,8 @@ export function discardEnemy(state: GameState, enemy: EnemyState): void {
 /**
  * Deals damage to an enemy. Returns whether it was defeated. With
  * `mayChooseNotToKill`, the attacker chooses whether a defeat counts as a kill.
+ * What it costs the attacker (`damageDealt`) is the caller's to bring about,
+ * once the attack or the card that dealt it is over.
  */
 export function* damageEnemy(
   state: GameState,
@@ -77,21 +127,41 @@ export function* damageEnemy(
     ? !(yield* confirm(attacker.id, `Spare ${def.name}? (Doesn't count as a kill.)`))
     : true;
   settlingObjectives(state, () => {
-    if (killed && def.traits.includes("Human")) state.humansKilled++;
+    if (killed && def.traits.includes("Human") && !def.boss) state.humansKilled++;
     state.defeated.push(enemy.uid);
     log(state, { type: "enemyDefeated", enemy: enemy.uid, killed });
     leavePlay(state, enemy);
   });
+  bossBeaten(state, enemy);
   return true;
 }
 
-/** An enemy attacks a rogue; `leaving`, because they are moving out of its room. */
+/** What dealing damage to an enemy brings on the rogue who did, from the dangers in front of them (Dig Two Graves). */
+export function* damageDealt(state: GameState, rogue: RogueState): Gen {
+  for (const { uid, does } of burdensOn(state, rogue)) {
+    if (!does.onDamageDealt || rogue.status !== "active") continue;
+    log(state, { type: "dangerActed", card: uid, rogue: rogue.id });
+    yield* does.onDamageDealt({ state, rogue, uid });
+  }
+}
+
+/** An enemy makes one attack, on one rogue; `leaving`, because they are moving out of its room. */
 export function* enemyAttack(
   state: GameState,
   enemy: EnemyState,
   rogue: RogueState,
   { leaving = false } = {},
 ): Gen {
+  yield* strike(state, enemy, rogue, leaving);
+  attacked(state, enemy);
+}
+
+/** An enemy that is discarded when it attacks goes, whatever came of the attack (Hit Man). */
+function attacked(state: GameState, enemy: EnemyState): void {
+  if (enemyDef(enemy).leavesAfterAttack) discardEnemy(state, enemy);
+}
+
+function* strike(state: GameState, enemy: EnemyState, rogue: RogueState, leaving = false): Gen {
   const def = enemyDef(enemy);
   log(state, {
     type: "enemyAttacked",
@@ -278,10 +348,13 @@ export function* enemiesMoveAndAttack(state: GameState): Gen {
   for (const enemy of [...state.enemies]) moveEnemy(state, enemy);
   log(state, { type: "threatStep", step: "attack" });
   for (const enemy of [...state.enemies]) {
+    let struck = false;
     for (const rogue of visibleRogues(state)) {
       if (rogue.location === enemy.location && rogue.status === "active") {
-        yield* enemyAttack(state, enemy, rogue);
+        yield* strike(state, enemy, rogue);
+        struck = true;
       }
     }
+    if (struck) attacked(state, enemy);
   }
 }

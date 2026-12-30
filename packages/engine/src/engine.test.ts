@@ -31,7 +31,7 @@ import {
 import { Game } from "./game.ts";
 import { cardKeywords } from "./keywords.ts";
 import { deckContents, deckCount, discardCount, discardPile } from "./piles.ts";
-import { injuriesOf, nextRogue, turnState } from "./preview.ts";
+import { burdensOf, nextRogue, turnState } from "./preview.ts";
 import { parseReplay, rebuildGame, toReplay } from "./replay.ts";
 import { enemyForecast, enemyKeywords, heldEnemies } from "./sight.ts";
 import {
@@ -385,7 +385,7 @@ describe("rogue abilities", () => {
 
     it("costs nothing with a Sprained Ankle either", () => {
       const game = besideA1(1);
-      game.debug({ op: "giveInjury", rogue: "lydia", defId: "sprained-ankle" });
+      game.debug({ op: "giveDanger", rogue: "lydia", defId: "sprained-ankle" });
       expect(moveCosts(game)).toEqual({ B2: 2 });
       picks(game);
       expect(moveCosts(game)).toEqual({ A1: 0, B2: 0 });
@@ -1947,7 +1947,7 @@ describe("Cell Block Gate", () => {
 
   it("comes after an injury's test", () => {
     const game = atGate();
-    game.debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" });
+    game.debug({ op: "giveDanger", rogue: "spider", defId: "sprained-ankle" });
     game.choose("spider", "endTurn");
     expect(pending(game).kind).toBe("test");
     expect(rogue(game, "spider").discard).toEqual([]);
@@ -2507,7 +2507,7 @@ describe("zones and moves", () => {
     const copy = game.state.cards.length - 1;
     expect(created).toEqual([{ type: "cardCreated", card: copy, zone: handOf("spider") }]);
     game.debug({ op: "discardCard", rogue: "lydia", defId: "lure" });
-    game.debug({ op: "giveInjury", rogue: "lydia", defId: "sprained-ankle" });
+    game.debug({ op: "giveDanger", rogue: "lydia", defId: "sprained-ankle" });
     game.debug({ op: "spawnEnemy", defId: "varick", cell: "B1" });
     game.debug({ op: "spawnEnemy", defId: "varick", cell: "A2" });
     expect(misplacedCard(game.state)).toBeNull();
@@ -2621,9 +2621,9 @@ describe("Cool Head", () => {
 });
 
 describe("injuries", () => {
-  it("giveInjury puts an injury into play, and First Aid treats it on an ally", () => {
+  it("giveDanger puts an injury into play, and First Aid treats it on an ally", () => {
     const game = newGame();
-    game.debug({ op: "giveInjury", rogue: "lydia", defId: "sprained-ankle" });
+    game.debug({ op: "giveDanger", rogue: "lydia", defId: "sprained-ankle" });
     game.debug({ op: "setHealth", rogue: "lydia", value: 4 });
     game.debug({ op: "giveCard", rogue: "spider", defId: "first-aid" });
     const injury = rogue(game, "lydia").inPlay[0]?.uid as number;
@@ -2638,9 +2638,9 @@ describe("injuries", () => {
     expect(rogue(game, "lydia").health).toBe(4);
   });
 
-  it("giveInjury refuses a card that isn't an injury", () => {
+  it("giveDanger refuses a card that isn't an injury", () => {
     const game = newGame();
-    expect(() => game.debug({ op: "giveInjury", rogue: "lydia", defId: "encumbered" })).toThrow();
+    expect(() => game.debug({ op: "giveDanger", rogue: "lydia", defId: "encumbered" })).toThrow();
   });
 });
 
@@ -2657,7 +2657,7 @@ describe("Sprained Ankle", () => {
 
   function sprained(): Game {
     const game = openPath();
-    game.debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" });
+    game.debug({ op: "giveDanger", rogue: "spider", defId: "sprained-ankle" });
     return game;
   }
 
@@ -2717,7 +2717,7 @@ describe("Sprained Ankle", () => {
 
   it("leaves moves that use no action free: Quick still moves for no action", () => {
     const game = openPath();
-    game.debug({ op: "giveInjury", rogue: "lydia", defId: "sprained-ankle" });
+    game.debug({ op: "giveDanger", rogue: "lydia", defId: "sprained-ankle" });
     game.debug({ op: "giveCard", rogue: "lydia", defId: "quick" });
     endTurn(game);
     passWindows(game);
@@ -2896,7 +2896,7 @@ describe("card states", () => {
     const game = newGame();
     game.debug({ op: "giveCard", rogue: "spider", defId: "first-aid" });
     game.debug({ op: "placeRogue", rogue: "lydia", cell: "C2" });
-    game.debug({ op: "giveInjury", rogue: "lydia", defId: "sprained-ankle" });
+    game.debug({ op: "giveDanger", rogue: "lydia", defId: "sprained-ankle" });
     const aid = inHand(game, "spider", "first-aid");
     const state = stateOf(game, "spider", aid);
     expect(state).toMatchObject({
@@ -3102,7 +3102,7 @@ describe("stopped by something in play", () => {
     expect(actionStops(game.state, "lydia")).toEqual([]);
 
     // A Sprained Ankle's move costs 2: with 1 left, he isn't all that stops it.
-    game.debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" });
+    game.debug({ op: "giveDanger", rogue: "spider", defId: "sprained-ankle" });
     actions(game, 1);
     expect(actionStops(game.state, "spider").map((s) => s.action)).toEqual(["pickLock"]);
     actions(game, 0);
@@ -3139,14 +3139,15 @@ describe("turn state", () => {
     expect(turnState(game.state, "lydia")).toBe("out");
   });
 
-  it("lists the injuries in play, not the items", () => {
+  it("lists the dangers in play, not the items, and which are injuries", () => {
     const game = newGame();
-    game.submit({
-      type: "debug",
-      change: { op: "giveInjury", rogue: "spider", defId: "sprained-ankle" },
-    });
-    const names = injuriesOf(game.state, "spider").map((c) => game.state.cards[c.uid]?.defId);
-    expect(names).toEqual(["sprained-ankle"]);
+    for (const defId of ["sprained-ankle", "loaded-dice"]) {
+      game.debug({ op: "giveDanger", rogue: "spider", defId });
+    }
+    expect(burdensOf(game.state, "spider")).toMatchObject([
+      { defId: "sprained-ankle", injury: true },
+      { defId: "loaded-dice", injury: false },
+    ]);
   });
 });
 

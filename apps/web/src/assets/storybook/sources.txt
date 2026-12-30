@@ -1,3 +1,4 @@
 Each scenario's picture in the storybook, cropped to the page. One line per file: id, artist, work, plate, where it was scanned, licence.
 
 jailbreak         Florence Harrison, Early Poems of William Morris (1914), colour plate to page 182. Wikimedia Commons, public domain.
+warrens           Florence Harrison, Early Poems of William Morris (1914), colour plate to page 166. Wikimedia Commons, public domain.

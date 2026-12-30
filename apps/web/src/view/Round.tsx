@@ -66,7 +66,7 @@ export const PHASE_GLYPHS: Record<RoundPhase, GlyphName> = {
 
 /** The Alarm: its level, the next one that sets something off, and a segment per level with those marked. */
 function AlarmView({ alarm }: { alarm: AlarmData }) {
-  const length = Math.max(20, alarm.level);
+  const length = Math.max(alarm.thresholds.at(-1) ?? 0, alarm.level);
   return (
     <div className="r-step r-alarm" data-motion={anchor.alarm}>
       <span className="r-alarm-head">

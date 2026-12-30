@@ -16,6 +16,7 @@ import {
   Game,
   type GameSetup,
   type GameState,
+  getScenario,
   type Option,
   type RogueId,
 } from "@rogues/engine";
@@ -396,6 +397,81 @@ function quiet(
     },
   };
 }
+
+/**
+ * The Warrens with quiet opening hands, everyone at the start (G4), and first of its threats those that
+ * ask nothing, unless `threats` says otherwise. Each pool's locations fill its cells in order: Beggar's Row at F4, a Gambling Den at E5, a Bar at G5, and the
+ * hideouts at B6, C2, D4 (the Pact Altar), F6 and G2.
+ */
+function warrens({
+  rogues = ["spider", "lydia"],
+  threats = Array<string>(4).fill("bar-the-exits"),
+  bosses = ["harlowe", "kella", "seva", "mavic", "laris"],
+}: {
+  rogues?: RogueId[];
+  threats?: string[];
+  /** In the order they are found. */
+  bosses?: string[];
+} = {}): GameSetup {
+  const copies = (id: string, n: number) => Array<string>(n).fill(id);
+  return {
+    seed: 1,
+    scenario: "warrens",
+    rogues,
+    arrange: {
+      decks: QUIET_DECKS,
+      threats,
+      bosses,
+      pools: {
+        alleys: [
+          ...copies("nondescript-alley", 6),
+          ...copies("busy-sidestreet", 4),
+          ...copies("quiet-alley", 2),
+          ...copies("shortcut", 2),
+          ...copies("tight-squeeze", 2),
+          ...copies("beggars-row", 4),
+        ],
+        storefronts: [
+          "inn",
+          "inn",
+          "market",
+          "market",
+          "fence",
+          "gambling-den",
+          "fence",
+          "gambling-den",
+          "bar",
+          "bar",
+        ],
+        hideouts: ["smugglers-den", "surgeon", "pact-altar", "safehouse", "gang-barracks"],
+      },
+    },
+  };
+}
+
+/** Spider in a room of The Warrens, face up and unlocked. */
+const foundAt = (cell: CellId): Step[] => [
+  debug({ op: "reveal", cell }),
+  debug({ op: "setLocks", cell, locks: 0 }),
+  debug({ op: "placeRogue", rogue: "spider", cell }),
+];
+
+/** Two Urchins beside Spider, who has Loaded Dice in front of them. */
+const AGAINST_SPIDER: Step[] = [
+  ...foundAt("F4"),
+  debug({ op: "spawnEnemy", defId: "urchin", cell: "F4" }),
+  debug({ op: "spawnEnemy", defId: "urchin", cell: "F4" }),
+  debug({ op: "giveDanger", rogue: "spider", defId: "loaded-dice" }),
+];
+
+/** Spider walks into the Smugglers Den (B6) and finds the boss there; `more` comes first. */
+const findsBoss = (...more: DebugChange[]): Step[] => [
+  ...more.map(debug),
+  debug({ op: "reveal", cell: "C6" }),
+  debug({ op: "setLocks", cell: "B6", locks: 0 }),
+  debug({ op: "placeRogue", rogue: "spider", cell: "C6" }),
+  choose("spider", "move:B6"),
+];
 
 const FOUR = ["spider", "lydia", "zara", "falo"];
 
@@ -1176,6 +1252,62 @@ const ROOM: Example[] = [
     ],
     cell: "B1",
   },
+  {
+    name: "warrens-action",
+    about: "Beggar's Row with its action available",
+    setup: warrens(),
+    steps: foundAt("F4"),
+    cell: "F4",
+  },
+  {
+    name: "warrens-found",
+    about: "The Warrens with every room found, so all its art shows",
+    setup: warrens(),
+    steps: getScenario("warrens").cells.flatMap((c) =>
+      "pool" in c ? [debug({ op: "reveal", cell: c.cell })] : [],
+    ),
+    cell: "D4",
+  },
+  {
+    name: "warrens-crowd",
+    about:
+      "The Warrens' criminals in one alley with Razor Wire on it, and what Spider can do about each",
+    setup: warrens(),
+    steps: [
+      ...foundAt("F4"),
+      debug({ op: "attachDanger", cell: "F4", defId: "razor-wire" }),
+      ...["urchin", "street-tough", "street-tough", "hit-man"].map((defId) =>
+        debug({ op: "spawnEnemy", defId, cell: "F4" }),
+      ),
+      debug({ op: "giveDanger", rogue: "spider", defId: "best-served-cold" }),
+    ],
+    cell: "F4",
+  },
+  {
+    name: "warrens-boss",
+    about:
+      "Spider finds Seva in a hideout, and has paid once to subvert them: a dot for each time it takes",
+    setup: warrens({ bosses: ["seva"] }),
+    steps: [
+      ...findsBoss({ op: "setGear", rogue: "spider", value: 9 }),
+      choose("spider", "enemy:seva:subvert"),
+    ],
+    cell: "B6",
+  },
+  {
+    name: "warrens-boss-four",
+    about: "Kella with four rogues in the game: 20 health, too much left to subvert",
+    setup: warrens({ rogues: FOUR, bosses: ["kella"] }),
+    steps: findsBoss(),
+    cell: "B6",
+  },
+  {
+    name: "warrens-hideout",
+    about: "A hideout nobody has found yet, locked",
+    setup: warrens(),
+    steps: [],
+    cell: "D4",
+  },
 ];
 
 // ── The "now" box ────────────────────────────────────────────────────────────
@@ -1667,6 +1799,111 @@ const NOW: Example[] = [
     step: "threshold",
   },
   {
+    name: "step-alarm-hideout",
+    about: "The Warrens' Alarm reached 8: a hideout is revealed, with more locks on it",
+    setup: warrens(),
+    steps: [debug({ op: "setAlarm", value: 7 }), ...endRound(["spider", "lydia"])],
+    step: "threshold",
+  },
+  {
+    name: "step-alarm-more-threats",
+    about: "The Warrens' Alarm reached 24: two threat cards each from now on",
+    setup: warrens(),
+    steps: [7, 15, 23].flatMap((value) => [
+      debug({ op: "setAlarm", value }),
+      ...endRound(["spider", "lydia"]),
+    ]),
+    step: "threshold",
+  },
+  {
+    name: "choice-hideout",
+    about: "Beggar's Row asks which hideout to reveal",
+    setup: warrens(),
+    steps: [...foundAt("F4"), choose("spider", "location:ask")],
+  },
+  {
+    name: "choice-pay-off",
+    about: "Spider pays a Street Tough to leave: which one is picked on the map",
+    setup: warrens(),
+    steps: [
+      ...foundAt("F4"),
+      debug({ op: "spawnEnemy", defId: "street-tough", cell: "F4" }),
+      debug({ op: "spawnEnemy", defId: "street-tough", cell: "F4" }),
+      choose("spider", "enemy:street-tough:pay-off"),
+    ],
+  },
+  {
+    name: "test-worse-odds",
+    about: "Two Urchins and Loaded Dice against Spider's roll, before it is made",
+    setup: warrens(),
+    steps: [...AGAINST_SPIDER, choose("spider", "sneak")],
+  },
+  {
+    name: "result-worse-odds",
+    about: "The same roll made: Loaded Dice takes 3 off a 2 and a 5, and each Urchin 1",
+    setup: warrens(),
+    steps: [
+      ...AGAINST_SPIDER,
+      choose("spider", "sneak"),
+      debug({ op: "forceDice", values: [2, 5] }),
+      roll,
+    ],
+  },
+  {
+    name: "result-two-graves",
+    about: "Spider's attack hurt a Hit Man, and Dig Two Graves hurt Spider",
+    setup: warrens(),
+    steps: [
+      ...foundAt("F4"),
+      debug({ op: "spawnEnemy", defId: "hit-man", cell: "F4" }),
+      debug({ op: "giveDanger", rogue: "spider", defId: "dig-two-graves" }),
+      (game) => choose("spider", `attack:${game.state.enemies[0]?.uid}`)(game),
+      debug({ op: "forceDice", values: [6, 5] }),
+      roll,
+    ],
+  },
+  {
+    name: "step-razor-wire",
+    about: "Razor Wire hurts Spider on the way out of its room",
+    setup: warrens(),
+    steps: [
+      ...foundAt("F4"),
+      debug({ op: "attachDanger", cell: "F4", defId: "razor-wire" }),
+      choose("spider", "move:G4"),
+    ],
+    step: "dangerActed",
+  },
+  {
+    name: "step-second-move",
+    about: "Best Served Cold takes a card for Spider's second move",
+    setup: warrens(),
+    steps: [
+      ...foundAt("F4"),
+      debug({ op: "giveDanger", rogue: "spider", defId: "best-served-cold" }),
+      choose("spider", "move:G4"),
+      choose("spider", "move:F4"),
+    ],
+    step: "dangerActed",
+  },
+  {
+    name: "step-turned-around",
+    about: "Turned Around moves Spider two rooms, past a Street Tough's blow",
+    setup: warrens({ rogues: ["spider"], threats: ["turned-around"] }),
+    steps: [
+      debug({ op: "reveal", cell: "E4" }),
+      debug({ op: "setHealth", rogue: "spider", value: 8 }),
+      debug({ op: "spawnEnemy", defId: "street-tough", cell: "G4" }),
+      choose("spider", "endTurn"),
+    ],
+    step: "threat",
+  },
+  {
+    name: "test-no-stat",
+    about: "The Gambling Den's roll, which no stat is added to",
+    setup: warrens(),
+    steps: [...foundAt("E5"), choose("spider", "location:gamble")],
+  },
+  {
     name: "step-threat",
     about:
       "Heightened Security, which asks nothing, with what it did: waits for Spider, who drew it",
@@ -1761,7 +1998,7 @@ const NOW: Example[] = [
       "Sprained Ankle's test at the end of Spider's turn: its result passes, before Lydia's turn",
     setup: quiet(),
     steps: [
-      debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" }),
+      debug({ op: "giveDanger", rogue: "spider", defId: "sprained-ankle" }),
       choose("spider", "endTurn"),
       debug({ op: "forceDice", values: [6, 5] }),
       roll,
@@ -2117,7 +2354,7 @@ const NOW: Example[] = [
     setup: quiet(),
     steps: [
       debug({ op: "setHealth", rogue: "spider", value: 5 }),
-      debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" }),
+      debug({ op: "giveDanger", rogue: "spider", defId: "sprained-ankle" }),
       ...give("spider", "first-aid"),
       play("spider", "first-aid"),
       choose("spider", "choice:spider"),
@@ -2342,7 +2579,7 @@ const BAND: Example[] = [
       debug({ op: "setGear", rogue: "spider", value: 6 }),
       play("spider", "lockpicks"),
       choose("spider", "draw"),
-      debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" }),
+      debug({ op: "giveDanger", rogue: "spider", defId: "sprained-ankle" }),
     ],
     rogue: "spider",
   },
@@ -2638,7 +2875,7 @@ const BAND: Example[] = [
     setup: quiet(),
     steps: [
       play("spider", "lockpicks"),
-      debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" }),
+      debug({ op: "giveDanger", rogue: "spider", defId: "sprained-ankle" }),
     ],
     rogue: "spider",
   },
@@ -2993,7 +3230,26 @@ const LATE: Step[] = [
 
 const THREE: RogueId[] = ["spider", "lydia", "zara"];
 
+/** Spider pays Seva twice in the Smugglers Den, which subverts them, and then hurts Harlowe there. */
+const WARRENS_LATE: Step[] = [
+  ...findsBoss({ op: "setGear", rogue: "spider", value: 9 }),
+  choose("spider", "enemy:seva:subvert"),
+  choose("spider", "enemy:seva:subvert"),
+  debug({ op: "spawnEnemy", defId: "harlowe", cell: "B6" }),
+  debug({ op: "forceDice", values: [6, 6] }),
+  attack("spider"),
+  roll,
+];
+
 const OBJECTIVES: Example[] = [
+  {
+    name: "warrens",
+    about:
+      "The Warrens' objectives, with Seva subverted at the Smugglers Den and Harlowe found and hurt",
+    setup: warrens({ bosses: ["seva"] }),
+    steps: WARRENS_LATE,
+    ui: { leftPanel: "objectives" },
+  },
   {
     name: "fresh",
     about: "The summary at the start: every objective open",
@@ -3125,7 +3381,7 @@ function partyMoments(size: string, rogues: RogueId[]): Example[] {
 /** Lydia, with every mark she can have on her own turn, about to roll with a card's cost held. */
 const MARKED: Step[] = [
   debug({ op: "setGear", rogue: "lydia", value: 12 }),
-  debug({ op: "giveInjury", rogue: "lydia", defId: "sprained-ankle" }),
+  debug({ op: "giveDanger", rogue: "lydia", defId: "sprained-ankle" }),
   debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
   debug({ op: "setLocks", cell: "B1", locks: 1 }),
   debug({ op: "forceDice", values: [6, 6] }),
@@ -3272,7 +3528,7 @@ const ROUND: Example[] = [
     setup: quiet({ rogues: FOUR }),
     steps: [
       debug({ op: "setHealth", rogue: "zara", value: 2 }),
-      debug({ op: "giveInjury", rogue: "falo", defId: "sprained-ankle" }),
+      debug({ op: "giveDanger", rogue: "falo", defId: "sprained-ankle" }),
       choose("spider", "endTurn"),
     ],
   },
@@ -3353,7 +3609,7 @@ const ROGUE_MENU: Example[] = [
     name: "injured",
     about: "Falo's menu with Sprained Ankle in play",
     setup: quiet({ rogues: FOUR }),
-    steps: [debug({ op: "giveInjury", rogue: "falo", defId: "sprained-ankle" })],
+    steps: [debug({ op: "giveDanger", rogue: "falo", defId: "sprained-ankle" })],
     ui: { menu: { kind: "rogue", rogue: "falo" } },
   },
   {
@@ -3367,6 +3623,15 @@ const ROGUE_MENU: Example[] = [
 ];
 
 const DETAILS: Example[] = [
+  {
+    name: "burdened",
+    about: "A rogue's card with an injury and three more dangers in front of them",
+    setup: quiet({ rogues: FOUR }),
+    steps: ["knife-wound", "loaded-dice", "best-served-cold", "dig-two-graves"].map((defId) =>
+      debug({ op: "giveDanger", rogue: "falo", defId }),
+    ),
+    details: () => detailsKey.rogue("falo"),
+  },
   {
     name: "room",
     about: "A room's card: what it says, with the locks and Defense it has now",
@@ -3475,7 +3740,7 @@ const DETAILS: Example[] = [
       choose("spider", "sneak"),
       roll,
       debug({ op: "setHealth", rogue: "spider", value: 2 }),
-      debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" }),
+      debug({ op: "giveDanger", rogue: "spider", defId: "sprained-ankle" }),
     ],
     rogue: "spider",
   },
@@ -3653,6 +3918,16 @@ const ESCAPE: Step[] = [
 
 const GAME_OVER: Example[] = [
   {
+    name: "warrens",
+    about: "The Warrens over at Alarm 32: Seva subverted, and everyone dead",
+    setup: warrens({ bosses: ["seva"] }),
+    steps: [
+      ...WARRENS_LATE,
+      debug({ op: "setAlarm", value: 31 }),
+      ...endRound(["spider", "lydia"]),
+    ],
+  },
+  {
     name: "escaped",
     about: "Spider and Lydia walked out: the objectives met and the XP",
     setup: quiet(),
@@ -3689,6 +3964,14 @@ const GAME_OVER: Example[] = [
 
 /** An objective's card as it is read: `screen` names the objective. */
 const SETTLED_CARD: Example[] = [
+  {
+    name: "boss-subverted",
+    about:
+      "Seva's card with its sticker on, once subverted: an objective about an enemy has its icon",
+    setup: warrens({ bosses: ["seva"] }),
+    steps: WARRENS_LATE.slice(0, -4),
+    screen: "seva",
+  },
   {
     name: "achieved",
     about: "Escape's card with its sticker on, once Spider escaped",
@@ -3864,6 +4147,13 @@ const LOBBY: Example[] = [
     setup: quiet(),
     steps: [],
     screen: "turning",
+  },
+  {
+    name: "book-warrens",
+    about: "The Warrens' page, whose story is still to come",
+    setup: quiet(),
+    steps: [],
+    screen: "book-warrens",
   },
   {
     name: "page-to-come",

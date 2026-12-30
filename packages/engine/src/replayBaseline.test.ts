@@ -91,10 +91,10 @@ describe("replay baseline: debug commands", () => {
     debug({ op: "discardCard", rogue: "lydia", defId: "lure" });
     // Back from the discard pile.
     debug({ op: "giveCard", rogue: "spider", defId: "crowbar" });
-    debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" });
-    debug({ op: "giveInjury", rogue: "lydia", defId: "sprained-ankle" });
-    debug({ op: "giveInjury", rogue: "lydia", defId: "sprained-ankle" });
-    debug({ op: "giveInjury", rogue: "lydia", defId: "sprained-ankle" });
+    debug({ op: "giveDanger", rogue: "spider", defId: "sprained-ankle" });
+    debug({ op: "giveDanger", rogue: "lydia", defId: "sprained-ankle" });
+    debug({ op: "giveDanger", rogue: "lydia", defId: "sprained-ankle" });
+    debug({ op: "giveDanger", rogue: "lydia", defId: "sprained-ankle" });
     debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
     debug({ op: "spawnEnemy", defId: "varick", cell: "B1" });
     debug({ op: "spawnEnemy", defId: "varick", cell: "A2" });

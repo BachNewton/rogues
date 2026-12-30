@@ -10,11 +10,11 @@ import { nearbyEnemies } from "../engine/rules.ts";
 import {
   canHide,
   cardName,
-  defOf,
   enemiesAt,
   enemyDef,
   getLocation,
   getRogue,
+  injuriesOn,
   neighbours,
   rogueDef,
   visibleSide,
@@ -49,10 +49,7 @@ export function enemiesIn(state: GameState, cells: CellId[]): string {
 
 /** "Spider: 6/8 health, injured (Sprained Ankle)". */
 export function condition(state: GameState, rogue: RogueState): string {
-  const injuries = rogue.inPlay.flatMap((c) => {
-    const def = defOf(state, c.uid);
-    return def.category === "danger" && def.injury ? [def.name] : [];
-  });
+  const injuries = injuriesOn(state, rogue).map(({ def }) => def.name);
   const hurt = injuries.length > 0 ? `injured (${injuries.join(", ")})` : "no injuries";
   return `${nameOf(rogue)}: ${rogue.health}/${rogue.maxHealth} health, ${hurt}`;
 }
@@ -60,7 +57,7 @@ export function condition(state: GameState, rogue: RogueState): string {
 /** "Spider's Pick a lock (Dexterity vs 8)". */
 export function describeTest(state: GameState, test: SkillTest): string {
   const stats = test.stats.map((s) => s[0]?.toUpperCase() + s.slice(1)).join(" + ");
-  return `${nameOf(getRogue(state, test.rogue))}'s ${test.label} (${stats} vs ${test.target})`;
+  return `${nameOf(getRogue(state, test.rogue))}'s ${test.label} (${stats || "no stat"} vs ${test.target})`;
 }
 
 /** The test a "beforeTest" or "afterRoll" trigger is about, if any. */

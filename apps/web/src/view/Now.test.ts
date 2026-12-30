@@ -41,6 +41,20 @@ const labels = (data: NowData) => data.buttons.map((b) => b.label);
 const words = (html: string) =>
   (html.match(/<section.*<\/section>/s)?.[0] ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 
+describe("a danger in front of the rogue", () => {
+  it("says before the roll that the lower die counts twice, and takes it off after", () => {
+    expect(words(box("test-worse-odds").html)).toContain("The lower die counts twice");
+    const { html } = box("result-worse-odds");
+    expect(words(html)).toMatch(/Loaded Dice −\s?3/);
+    expect(words(html)).not.toContain("The lower die counts twice");
+  });
+
+  it("is named where what it did is told with something else", () => {
+    expect(words(box("result-two-graves").html)).toContain("Dig Two Graves: −2 health");
+    expect(words(box("step-razor-wire").html)).not.toContain("Razor Wire");
+  });
+});
+
 describe("the box and its card", () => {
   it("are the only two things there are, and gone on a turn with nothing waiting, whoever's it is", () => {
     for (const name of [

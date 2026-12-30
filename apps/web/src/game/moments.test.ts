@@ -50,6 +50,8 @@ function emptyDeck(game: Game): void {
   }
 }
 
+const has = (events: readonly GameEvent[], type: GameEvent["type"]) =>
+  events.some((e) => e.type === type);
 const types = (events: readonly GameEvent[]) => events.map((e) => e.type);
 /** Each moment of the last command: its kind, and what was logged in it. */
 const told = (game: Game) => moments(game).map(({ kind, events }) => [kind, types(events)]);
@@ -100,8 +102,8 @@ describe("a test on a turn", () => {
 
   it("ends before the next one starts: two injuries at the end of a turn", () => {
     const game = recorded();
-    game.debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" });
-    game.debug({ op: "giveInjury", rogue: "spider", defId: "sprained-ankle" });
+    game.debug({ op: "giveDanger", rogue: "spider", defId: "sprained-ankle" });
+    game.debug({ op: "giveDanger", rogue: "spider", defId: "sprained-ankle" });
     game.choose("spider", "endTurn");
     rollDice(game, 6, 5);
     expect(pending(game).kind).toBe("test");
@@ -249,8 +251,8 @@ describe("attacks on a rogue leaving a room", () => {
     const game = guarded("imperial-guard", "imperial-official");
     game.choose("spider", "move:B2");
     expect(told(game)).toEqual([
-      ["leaving", ["enemyAttacked", "damage"]],
-      ["leaving", ["enemyAttacked", "alarm"]],
+      ["backfire", ["enemyAttacked", "damage"]],
+      ["backfire", ["enemyAttacked", "alarm"]],
       ["reveal", ["moved", "revealed", "revealResolved"]],
     ]);
     const spider = moments(game).map((m) => m.state.rogues[0]);
@@ -267,7 +269,7 @@ describe("attacks on a rogue leaving a room", () => {
     game.choose("spider", "move:B2");
     expect(told(game)).toEqual([]);
     game.choose("spider", `play:${inHand(game, "spider", "dodge")}`);
-    expect(moments(game).map((m) => m.kind)).toEqual(["leaving", "reveal"]);
+    expect(moments(game).map((m) => m.kind)).toEqual(["backfire", "reveal"]);
     expect(types(moments(game)[0]?.events ?? []).at(0)).toBe("enemyAttacked");
     expect(types(moments(game)[0]?.events ?? []).at(-1)).toBe("damagePrevented");
   });
@@ -277,9 +279,56 @@ describe("attacks on a rogue leaving a room", () => {
     game.debug({ op: "setAlarm", value: 9 });
     game.choose("spider", "move:B2");
     expect(told(game).slice(0, 2)).toEqual([
-      ["leaving", ["enemyAttacked", "alarm"]],
+      ["backfire", ["enemyAttacked", "alarm"]],
       ["threshold", ["alarmThreshold", "cardMoved"]],
     ]);
+  });
+});
+
+describe("a danger in play that takes effect", () => {
+  /** Spider alone in an alley of The Warrens (F4), next to another and to the start. */
+  function among(setup: TestSetup = {}): Game {
+    const game = recorded({ scenario: "warrens", rogues: ["spider"], ...setup });
+    for (const cell of ["F4", "E4"] as const) game.debug({ op: "reveal", cell });
+    game.debug({ op: "placeRogue", rogue: "spider", cell: "F4" });
+    return game;
+  }
+
+  it("is a moment of its own before the move it hurts, and after the one that sets it off", () => {
+    const game = among();
+    game.debug({ op: "attachDanger", cell: "F4", defId: "razor-wire" });
+    game.debug({ op: "giveDanger", rogue: "spider", defId: "best-served-cold" });
+    game.choose("spider", "move:G4");
+    expect(told(game)).toEqual([["backfire", ["dangerActed", "damage"]]]);
+    expect(moments(game)[0]?.state.rogues[0]?.location).toBe("F4");
+    game.choose("spider", "move:F4");
+    expect(told(game)).toEqual([["backfire", ["dangerActed", "cardMoved"]]]);
+    expect(moments(game)[0]?.state.rogues[0]?.location).toBe("F4");
+  });
+
+  it("belongs to the attack that set it off", () => {
+    const game = among();
+    game.debug({ op: "spawnEnemy", defId: "hit-man", cell: "F4" });
+    game.debug({ op: "giveDanger", rogue: "spider", defId: "dig-two-graves" });
+    game.choose("spider", `attack:${game.state.enemies[0]?.uid}`);
+    rollDice(game, 6, 5);
+    const [attack, ...others] = moments(game);
+    expect(others).toEqual([]);
+    expect(attack?.kind).toBe("test");
+    expect(types(attack?.events ?? [])).toContain("dangerActed");
+    expect(attack?.state.rogues[0]?.health).toBe(6);
+  });
+
+  it("belongs to the threat that moved the rogue", () => {
+    const game = among({ threats: ["turned-around"] });
+    game.debug({ op: "attachDanger", cell: "F4", defId: "razor-wire" });
+    game.debug({ op: "spawnEnemy", defId: "urchin", cell: "F4" });
+    game.choose("spider", "endTurn");
+    const threat = moments(game).find((m) => has(m.events, "threatDrawn"));
+    expect(types(threat?.events ?? [])).toEqual(
+      expect.arrayContaining(["enemyAttacked", "dangerActed", "moved", "threatResolved"]),
+    );
+    expect(moments(game).some((m) => m.kind === "backfire")).toBe(false);
   });
 });
 

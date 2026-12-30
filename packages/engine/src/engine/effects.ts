@@ -4,7 +4,7 @@ import type { CellId, GameState, RogueState, Uid, Zone } from "../types.ts";
 import { keptBy, pinnerOf } from "./leaving.ts";
 import { settlingObjectives } from "./objectives.ts";
 import type { Gen } from "./prompt.ts";
-import { canHide, defOf, getLocation, isAdjacent, log, rogueDef } from "./state.ts";
+import { canHide, defOf, getLocation, isAdjacent, log, rogueDef, visibleSide } from "./state.ts";
 import { openWindow } from "./windows.ts";
 import { deckOf, discardZoneOf, handOf, inPlayOf, moveCard, topOf } from "./zones.ts";
 
@@ -50,12 +50,13 @@ export function discardFromDeck(state: GameState, rogue: RogueState, count: numb
   }
 }
 
-/** What an event costs this rogue right now. */
+/** What a card costs this rogue to play right now, where they are. */
 export function playCost(state: GameState, rogue: RogueState, uid: Uid): number {
   const def = defOf(state, uid);
   if (def.category !== "player") return 0;
-  const discount = def.type === "event" ? (rogueDef(rogue).eventDiscount?.(rogue) ?? 0) : 0;
-  return Math.max(0, def.cost - discount);
+  const own = def.type === "event" ? (rogueDef(rogue).eventDiscount?.(rogue) ?? 0) : 0;
+  const here = rogue.location === null ? null : visibleSide(getLocation(state, rogue.location));
+  return Math.max(0, def.cost - own - (here?.playDiscount?.(def) ?? 0));
 }
 
 // ── Gear, health, alarm ───────────────────────────────────────────────────────
@@ -120,7 +121,10 @@ export function* raiseAlarm(state: GameState, amount = 1): Gen {
     if (state.alarmThresholdsReached.includes(threshold.level)) continue;
     state.alarmThresholdsReached.push(threshold.level);
     log(state, { type: "alarmThreshold", level: threshold.level });
-    yield* threshold.effect(state);
+    if (threshold.threatsEach) {
+      log(state, { type: "threatsEach", count: threshold.threatsEach });
+    }
+    if (threshold.effect) yield* threshold.effect(state);
   }
 }
 

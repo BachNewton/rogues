@@ -238,3 +238,118 @@ Two copies of each; six are drawn and placed face down in the six Hallway cells.
 The [location print file](../design/material/cards/prototype-locations-print.md)
 also holds **Confiscated Goods Lockers** (Defense 8: "As an action, draw two
 cards. *(Limit once per turn each.)*"). It isn't part of this scenario.
+
+## Scenario 2: The Warrens
+
+Notation: **NR** is N per rogue the scenario started with, like Jailbreak's "NP".
+
+### Objectives
+
+"Hunt down and kill the traitor who landed you in prison!"
+
+| Objective | Reward |
+|---|---|
+| **Kill Harlowe** (key objective) | 5 XP |
+| **Defeat or subvert Kella** | 2 XP |
+| **Defeat or subvert Seva** | 2 XP |
+| **Defeat or subvert Mavic** | 2 XP |
+| **Defeat or subvert Laris** | 2 XP |
+| **Kill no other humans**: Harlowe and his lieutenants don't count. | 2 XP |
+
+### Bosses
+
+Harlowe and his four lieutenants. One waits under each hideout, at random, and
+appears there when it is revealed. All are Unique Human Criminals.
+
+| Boss | Defense | Awareness | Damage | Health | Text |
+|---|---|---|---|---|---|
+| Harlowe, the Traitor | 9 | 9 | 2 | 4R | **Retaliate.** +2 Defense and +2 Awareness while in a Hideout. |
+| Kella, the Brute | 10 | 8 | 3 | 5R | **Action:** Subvert Kella. Use only if she has 1R health or less remaining. |
+| Seva, the Cutpurse | 12 | 10 | 1 | 2R | **Action:** Spend 4 gear. Do this 1R times to subvert Seva. |
+| Mavic, the Pactmage | 10 | 14 | 1 | 3R | **Action:** Take 1 damage. Do this 1R times to subvert Mavic. |
+| Laris, the Face | 8 | 10 | 2 | 3R | **Action:** While hidden, test 9 Mind. Succeed 1R times to subvert Laris. |
+
+### Alarm
+
+| Alarm | Effect |
+|---|---|
+| 8 | Reveal a random hideout and place 1R locks on it. |
+| 16 | For each rogue, place 2 locks on the exit nearest them. |
+| 24 | From now on, each rogue draws 2 threat cards every round. |
+| 32 | All remaining rogues are killed. |
+
+### Threat deck
+
+27 cards, in five sets.
+
+| Enemy | Traits | Defense | Awareness | Damage | Health | ×N | Set | Text |
+|---|---|---|---|---|---|---|---|---|
+| Urchin | Human Criminal | 6 | 9 | 0 | 1 | 3 | Undercity | Rogues at this location get -1 to all rolls. |
+| Street Tough | Human Criminal | 10 | 8 | 2 | 3 | 2 | Undercity | **Action:** Spend 3 gear to discard Street Tough. |
+| Hit Man | Human Criminal | 10 | 8 | 3 | 4 | 2 | Scum and Villainy | **Hunter.** When Hit Man attacks, discard him. |
+
+| Danger | Type | ×N | Set | Text |
+|---|---|---|---|---|
+| Cutpurse | Attack | 2 | Undercity | Test 10 Dexterity or Mind. If you fail, lose all your gear. |
+| Knife Wound | Injury | 2 | Scum and Villainy | **Injury** — Put Knife Wound into play. At the end of your turn, test 10 Might. If you succeed, discard Knife Wound. If you fail, take 1 damage. |
+| Loaded Dice | Trick | 2 | Scum and Villainy | During your next turn, whenever you roll, use the lower die twice instead of adding the dice together. |
+| Thrown Brick | Attack | 2 | Scum and Villainy | Test 7 Agility. If you fail, take 2 damage. |
+| Razor Wire | Trap | 2 | Safehouse | Attach to your location. When a Rogue leaves this location, they take 1 damage. **Action:** Test 10 Dexterity. If you succeed, discard Razor Wire. |
+| Bar the Exits | Security | 4 | Safehouse | Put three locks on the nearest Exit. |
+| Best Served Cold | Stress | 2 | Vengeance | Put Best Served Cold into play. When you move twice during your turn, discard the top card of your deck. (Only on the second move.) |
+| Dig Two Graves | Stress | 2 | Vengeance | Put Dig Two Graves into play. If you deal damage to an enemy, discard this and take 2 damage. At the end of your turn, test 10 Mind and discard this if you succeed. |
+| Turned Around | Stress | 2 | The Warrens | Move to a random revealed Alley 2 locations away. (If there is none, 1 location away.) |
+
+Two more **Street Toughs** are set aside for the Gang Barracks, and put into play there
+when it is revealed. They are the same card as the threat deck's two, but never join
+that deck.
+
+### Map
+
+An 8 × 8 grid. Blank cells are not part of the map. **A** is an alley, **R** a
+storefront, **H** a hideout, **E** an exit and **S** the start.
+
+| | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| **A** | | | | E | | | | |
+| **B** | E | R | A | A | A | H | A | E |
+| **C** | | H | A | A | A | A | A | |
+| **D** | | R | R | H | R | A | A | |
+| **E** | | R | A | A | R | A | R | |
+| **F** | E | A | A | A | A | H | A | |
+| **G** | | H | R | S | R | R | A | E |
+| **H** | | | | E | | | | |
+
+Cells that sit side by side connect, except these pairs:
+
+- **Along a row:** B3–B4, B4–B5, B6–B7, C2–C3, C5–C6, D2–D3, E4–E5, F3–F4, F5–F6,
+  G3–G4 and G4–G5.
+- **Down a column:** C4–D4, C6–D6, D5–E5, E2–F2, E6–F6 and F2–G2.
+
+The 20 alleys, 10 storefronts and 5 hideouts are each shuffled among their own
+cells and placed face down. The start and the exits are face up.
+
+### Locations
+
+A face-down location shows its type, Defense and locks. Both sides have the same.
+
+| Location | Type | Copies | Defense | Locks | Text |
+|---|---|---|---|---|---|
+| Tight Squeeze | Alley | 2 | 7 | — | It takes an additional action to move out of this location. |
+| Shortcut | Alley | 2 | 7 | — | Moving out of this location doesn't cost an action. |
+| Quiet Alley | Alley | 2 | 7 | — | You don't draw a card during the Refresh phase here. |
+| Beggar's Row | Alley | 4 | 7 | — | As an action, spend 3 gear to reveal a hideout of your choice. *(Group limit once per game.)* |
+| Busy Sidestreet | Alley | 4 | 7 | — | Events cost 1 less to play here. |
+| Nondescript Alley | Alley | 6 | 7 | — | |
+| Bar | Storefront | 2 | 9 | 1R | As an action, test 10 Might or Mind. If you succeed, reveal a hideout of your choice. *(One success per game.)* |
+| Fence | Storefront | 2 | 9 | 1R | When you scrap a card here, you get 1 more gear. |
+| Gambling Den | Storefront | 2 | 9 | 1R | As an action, spend 2 gear: test 10, with no stat added. If you succeed, gain 6 gear and 1 XP. *(One success per game.)* |
+| Inn | Storefront | 2 | 9 | 1R | As an action, shuffle up to 5 cards from your discard pile into your deck. *(Limit once each per game.)* |
+| Market | Storefront | 2 | 9 | 1R | Items cost 1 less to play here. |
+| Smugglers Den | Hideout | 1 | 11 | 1R | If you defeat or subvert the boss here, gain 1 XP. |
+| Surgeon | Hideout | 1 | 11 | 1R | As an action, heal 2 damage or discard an injury. *(Limit once each per game.)* |
+| Pact Altar | Hideout | 1 | 11 | 1R | Enemies here have +2 Defense and Awareness. Spells cost 2 less to play here. |
+| Safehouse | Hideout | 1 | 11 | 1R | As an action, escape from the scenario. |
+| Gang Barracks | Hideout | 1 | 11 | 1R | **On Reveal:** Two Street Toughs appear here. |
+| Start | Start | 1 | 7 | — | Rogues start here. |
+| Exit | Exit | 6 | 10 | — | When you move here, you escape from the scenario. |

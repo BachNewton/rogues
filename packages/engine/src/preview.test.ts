@@ -168,7 +168,7 @@ describe("resolvedTestTerms", () => {
     game.choose("spider", "pickLock:B1");
     const expected = [
       { kind: "stat", label: "Dexterity", value: 2, stat: "dexterity" },
-      ...cards.map((card) => ({ kind: "round", label: "Masterstroke", value: 2, card })),
+      ...cards.map((card) => ({ kind: "standing", label: "Masterstroke", value: 2, card })),
     ];
     const { trigger } = pending(game);
     if (trigger?.kind !== "beforeTest") throw new Error("no test waiting");

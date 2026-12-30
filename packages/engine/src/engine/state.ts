@@ -18,6 +18,7 @@ import type {
   LocationState,
   RogueId,
   RogueState,
+  Stat,
   Uid,
 } from "../types.ts";
 
@@ -113,6 +114,42 @@ export function rogueDef(rogue: RogueState): RogueDef {
   return getRogueDef(rogue.defId);
 }
 
+export const STAT_NAMES: Record<Stat, string> = {
+  might: "Might",
+  dexterity: "Dexterity",
+  agility: "Agility",
+  mind: "Mind",
+};
+
+/** A danger in front of a rogue, and what it does there. */
+export interface Burden {
+  uid: Uid;
+  def: DangerDef;
+  does: NonNullable<DangerDef["onRogue"]>;
+}
+
+/** The dangers in front of a rogue (Sprained Ankle, Loaded Dice), in the order they came into play. */
+export function burdensOn(state: GameState, rogue: RogueState): Burden[] {
+  return rogue.inPlay.flatMap(({ uid }) => {
+    const def = defOf(state, uid);
+    return def.category === "danger" && def.onRogue ? [{ uid, def, does: def.onRogue }] : [];
+  });
+}
+
+/** The injuries among them, which can be treated. */
+export function injuriesOn(state: GameState, rogue: RogueState): Burden[] {
+  return burdensOn(state, rogue).filter(({ def }) => isInjury(def));
+}
+
+export function isInjury(def: CardDef): boolean {
+  return def.category === "danger" && def.subtype === "Injury";
+}
+
+/** Whether it is this rogue's own turn. */
+export function onOwnTurn(state: GameState, rogue: RogueState): boolean {
+  return state.phase === "turns" && state.activeRogue === rogue.id;
+}
+
 export function activeRogues(state: GameState): RogueState[] {
   return state.rogues.filter((r) => r.status === "active");
 }
@@ -165,6 +202,24 @@ export function enemyDef(enemy: EnemyState): EnemyDef {
   return def;
 }
 
+/** What the room an enemy is in adds to its Defense and Awareness: the room's own rule, once face up (Pact Altar), and the enemy's (Harlowe). */
+function roomBonus(state: GameState, enemy: EnemyState): number {
+  const location = getLocation(state, enemy.location);
+  const { strongerIn } = enemyDef(enemy);
+  const own = strongerIn?.type === getLocationDef(location.front).type ? strongerIn.by : 0;
+  return (visibleSide(location).enemyBonus ?? 0) + own;
+}
+
+/** What an attack on an enemy must meet, where it is now. */
+export function enemyDefense(state: GameState, enemy: EnemyState): number {
+  return enemyDef(enemy).defense + roomBonus(state, enemy);
+}
+
+/** What getting past an enemy unseen must meet, where it is now. */
+export function enemyAwareness(state: GameState, enemy: EnemyState): number {
+  return enemyDef(enemy).awareness + roomBonus(state, enemy);
+}
+
 /** Whether a rogue can be hidden where they are: not in Empty Hall. */
 export function canHide(state: GameState, rogue: RogueState): boolean {
   return !rogue.location || !visibleSide(getLocation(state, rogue.location)).noHiding;
@@ -190,6 +245,11 @@ export function getLocation(state: GameState, cell: CellId): LocationState {
 export function visibleSide(location: LocationState): LocationDef {
   if (location.revealed || location.back === null) return getLocationDef(location.front);
   return getLocationDef(location.back);
+}
+
+/** The cells whose showing side is of this type: "Exit", "Alley". A face-down card's type says it is unrevealed, so it isn't among them. */
+export function cellsOfType(state: GameState, type: string): CellId[] {
+  return state.locations.filter((l) => visibleSide(l).type === type).map((l) => l.cell);
 }
 
 export function locationDefense(location: LocationState): number {
