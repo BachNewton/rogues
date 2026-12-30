@@ -39,7 +39,7 @@ const THREAT_STEPS: { id: ThreatStep; label: string }[] = [
   { id: "move", label: "Move" },
   { id: "attack", label: "Attack" },
   { id: "alarm", label: "Alarm" },
-  { id: "encounters", label: "Encounters" },
+  { id: "threats", label: "Draw threats" },
 ];
 
 function status(at: number, now: number): StepStatus {
@@ -48,7 +48,7 @@ function status(at: number, now: number): StepStatus {
 
 /**
  * The rogue who goes first of those still in the game: they take a round's
- * first turn, and draw its first encounter. Null with none left.
+ * first turn, and draw its first threat. Null with none left.
  */
 export function firstRogue(state: GameState): RogueId | null {
   return activeRogues(state)[0]?.id ?? null;
@@ -88,7 +88,7 @@ export const PHASE_RULES: Record<RoundPhase, string> = {
   move: "Each enemy goes to a rogue it sees, unless one is already in its room.",
   attack: "Each enemy attacks every rogue in its room who isn't hidden.",
   alarm: "The Alarm rises by 1. A marked level sets something off.",
-  encounters: "Each rogue draws an encounter card.",
+  threats: "Each rogue draws a threat card.",
 };
 
 /** What a step of the round still has to do as things stand, or why it has nothing to. */
@@ -203,7 +203,7 @@ export function roundOutlook(state: GameState): Record<"phaseEnd" | ThreatStep, 
       short: `Rises to ${level}`,
       text: `It rises to ${level}.`,
     },
-    encounters: {
+    threats: {
       count: cards,
       short: `${cards} card${cards === 1 ? "" : "s"}`,
       text: `Each rogue draws a card: ${cards} in all.`,

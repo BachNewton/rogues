@@ -80,10 +80,10 @@ export const anchor = {
   alarm: "alarm",
   /** The round strip's count of the enemies that will attack. */
   enemies: "enemies",
-  /** The encounter deck, on screen while the round's encounters are drawn, */
-  encounterDeck: "encounterDeck",
-  /** and the round strip's Encounters phase, where a card drawn at any other time comes from. */
-  encounters: "phase:encounters",
+  /** The threat deck, on screen while the round's threats are drawn, */
+  threatDeck: "threatDeck",
+  /** and the round strip's Draw threats step, where a card drawn at any other time comes from. */
+  threats: "phase:threats",
 } as const;
 
 /**
@@ -118,7 +118,7 @@ export const MOTION_MS = {
   fill: 600,
   /** A roll's outcome landing. */
   outcome: 400,
-  /** The encounter deck coming on screen as its step begins, or going once it is over. */
+  /** The threat deck coming on screen as its step begins, or going once it is over. */
   deck: 700,
   /** A card pulled from it, turning over on its way beside the "now" box. */
   pull: 800,
@@ -147,7 +147,7 @@ export const REST_MS = 180;
  */
 export const CARD_FIRST_MS = { brought: 950, chosen: 280 } as const;
 
-/** How long the encounter deck takes to come out from behind the last card drawn, and to go back behind the next, as designed. */
+/** How long the threat deck takes to come out from behind the last card drawn, and to go back behind the next, as designed. */
 export const DECK_MS = { out: 280, back: 420 } as const;
 
 /**
@@ -253,7 +253,7 @@ export type Motion =
   | { kind: "tally"; what: string; spent: boolean }
   /** A room's locks changing, once what changed them has been seen. */
   | { kind: "locks"; locks: string }
-  /** The encounter deck coming on screen, or going. */
+  /** The threat deck coming on screen, or going. */
   | { kind: "deck"; on: boolean }
   /** The light on the round's phases going from one to the next; `wraps` when a new round begins, off the end and in at the start. */
   | { kind: "phase"; from: RoundPhase; to: RoundPhase; wraps: boolean };
@@ -269,7 +269,7 @@ export interface Beat {
 /** How long a motion takes, as designed. */
 export function motionMs(motion: Motion): number {
   if (motion.kind === "dice") return rollTimes(motion.bonuses).outcome;
-  if (motion.kind === "card" && motion.from === anchor.encounterDeck) return MOTION_MS.pull;
+  if (motion.kind === "card" && motion.from === anchor.threatDeck) return MOTION_MS.pull;
   return motion.kind === "card" && motion.lost ? MOTION_MS.lost : MOTION_MS[motion.kind];
 }
 
@@ -320,8 +320,8 @@ export function zoneAnchor(zone: Zone): string | null {
       return anchor.inPlay(zone.rogue);
     case "resolving":
       return anchor.stage;
-    case "encounterDeck":
-      return anchor.encounterDeck;
+    case "threatDeck":
+      return anchor.threatDeck;
     case "enemies":
     case "attached":
       return anchor.room(zone.cell);
@@ -527,14 +527,14 @@ export function plan(
 
   /** How long before a beat the card that brings it about is seen by itself. */
   const leads = new Map<number, number>();
-  /** The encounter deck comes on as the light reaches Encounters, and goes as it leaves. */
-  const deckMoves = (phase.was === "encounters") !== (phase.now === "encounters");
+  /** The threat deck comes on as the light reaches Draw threats, and goes as it leaves. */
+  const deckMoves = (phase.was === "threats") !== (phase.now === "threats");
   const moveDeck = () => {
-    if (deckMoves) add({ kind: "deck", on: phase.now === "encounters" }, "phase");
+    if (deckMoves) add({ kind: "deck", on: phase.now === "threats" }, "phase");
   };
   if (!turning) moveDeck();
-  /** A card pulled from the encounter deck: once it is out from behind the last. */
-  const pulled = phase.was === "encounters" ? { after: DECK_MS.out } : {};
+  /** A card pulled from the threat deck: once it is out from behind the last. */
+  const pulled = phase.was === "threats" ? { after: DECK_MS.out } : {};
 
   /** An Alarm threshold was just reached: what comes into play next is its doing. */
   let threshold = false;
@@ -558,15 +558,15 @@ export function plan(
       case "cardCreated": {
         const from: Zone | null = e.type === "cardMoved" ? e.from : null;
         const to = e.type === "cardMoved" ? e.to : e.zone;
-        const deck = from?.kind === "deck" || from?.kind === "encounterDeck";
+        const deck = from?.kind === "deck" || from?.kind === "threatDeck";
         if (to.kind === "enemies") {
           const piece = anchor.enemy(e.card);
-          const drawn = from?.kind === "encounterDeck" || cards.has(e.card);
+          const drawn = from?.kind === "threatDeck" || cards.has(e.card);
           if (drawn && !cards.has(e.card)) {
             const motion: Extract<Motion, { kind: "card" }> = {
               kind: "card",
               card: e.card,
-              from: anchor.encounterDeck,
+              from: anchor.threatDeck,
               to: anchor.nowCard,
               back: { from: true, to: false },
               ...pulled,
@@ -599,7 +599,7 @@ export function plan(
           hold(anchor.enemies, beat, "start");
           break;
         }
-        // An encounter card is seen coming to the "now" box, which tells what becomes of it itself.
+        // A threat card is seen coming to the "now" box, which tells what becomes of it itself.
         if (!from || !(deck || OWN.has(from.kind) || OWN.has(to.kind))) break;
         const stays = inBox.now.includes(e.card);
         const already = cards.get(e.card);
@@ -621,10 +621,10 @@ export function plan(
           ...(from.kind === "deck" &&
             !["hand", "inPlay", "resolving"].includes(to.kind) && { lost: true }),
           ...(shown && { played: true }),
-          ...(from.kind === "encounterDeck" && pulled),
+          ...(from.kind === "threatDeck" && pulled),
         };
-        // Each encounter is its own, resolved before the next is drawn.
-        const each = from.kind === "encounterDeck" ? `:${e.card}` : "";
+        // Each threat is its own, resolved before the next is drawn.
+        const each = from.kind === "threatDeck" ? `:${e.card}` : "";
         const beat = add(motion, `card:${from.kind}>${to.kind}${each}`);
         cards.set(e.card, { motion, beat });
         hold(pileOf(from), beat, "start", motion.after);

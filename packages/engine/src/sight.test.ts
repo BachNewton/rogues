@@ -183,7 +183,7 @@ describe("enemyForecast", () => {
       for (const id of ["spider", "lydia"]) {
         game.debug({ op: "setHealth", rogue: id, value: 8 });
       }
-      // Everyone out of reach for the threat phase, and an encounter that asks nothing.
+      // Everyone out of reach for the threat phase, and a threat that asks nothing.
       place(game, "spider", "B4");
       place(game, "lydia", "B4");
       endTurn(game);
@@ -216,7 +216,7 @@ describe("enemyForecast", () => {
   });
 
   it("counts off what an enemy has done as the threat phase plays", () => {
-    const game = newGame({ encounters: ["heightened-security", "imperial-guard"] });
+    const game = newGame({ threats: ["heightened-security", "imperial-guard"] });
     const guard = spawn(game, "imperial-guard", "B2");
     game.record = true;
     endTurn(game);
@@ -239,7 +239,7 @@ describe("enemyForecast", () => {
   });
 
   it("leaves out a rogue the attacks before its own would kill", () => {
-    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    const game = newGame({ threats: ["heightened-security", "heightened-security"] });
     game.debug({ op: "setHealth", rogue: "spider", value: 1 });
     place(game, "lydia", "D2");
     const first = spawn(game, "imperial-guard", "B1");
@@ -308,7 +308,7 @@ describe("enemyForecast", () => {
       ] as const) {
         const game = newGame({
           seed,
-          encounters: ["heightened-security", "heightened-security"],
+          threats: ["heightened-security", "heightened-security"],
         });
         place(game, "spider", "A2");
         const uid = spawn(game, defId, from);

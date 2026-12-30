@@ -2,10 +2,10 @@ import { clip } from "../clip.ts";
 import { stands } from "../waits.ts";
 
 export default clip({
-  about: "The encounters: their deck comes on, each card is pulled from it, and it goes",
+  about: "The threats: their deck comes on, each card is pulled from it, and it goes",
   start: { example: "Now/round-to-play" },
   async play(d) {
-    d.caption("Turns end. As the round reaches Encounters, the encounter deck comes down.");
+    d.caption("Turns end. As the round reaches Draw threats, the threat deck comes down.");
     for (const after of [1900, 0]) {
       await d.click("button:End turn", { after: 400 });
       await d.click("button:End anyway?", { after });
@@ -23,7 +23,7 @@ export default clip({
     await d.away();
     await stands(d, "Imperial Guard");
     await d.hold(4200);
-    d.caption("Encounters are over: the deck goes back up.");
+    d.caption("The last threat is dealt with: the deck goes back up.");
     await d.click("button:Continue", { after: 0 });
     await d.away();
     await d.hold(3200);

@@ -50,7 +50,7 @@ export interface HeldCosts {
 
 /** Piles no one sees into: a card leaving one comes out of hiding. */
 function faceDown(zone: Zone): boolean {
-  return zone.kind === "deck" || zone.kind === "encounterDeck" || zone.kind === "setAside";
+  return zone.kind === "deck" || zone.kind === "threatDeck" || zone.kind === "setAside";
 }
 
 /** Whether an event brought out something random or hidden. */
@@ -59,7 +59,7 @@ export function reveals(event: GameEvent): boolean {
     case "rolled":
     case "shuffled":
     case "revealed":
-    case "encounterDrawn":
+    case "threatDrawn":
     case "cardCreated":
       return true;
     case "cardMoved":

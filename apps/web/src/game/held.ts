@@ -83,12 +83,12 @@ function testInBox({ state, step }: Showing): SkillTest | null {
   return trigger?.kind === "beforeTest" || trigger?.kind === "afterRoll" ? trigger.test : null;
 }
 
-/** The effect whose question the box asks, when it isn't about a roll, an encounter or an enemy's blow. */
+/** The effect whose question the box asks, when it isn't about a roll, a threat or an enemy's blow. */
 function askedBy({ state, step }: Showing): EffectSource | null {
   const { pending } = state;
   if (step || (pending?.kind !== "choice" && pending?.kind !== "window")) return null;
   const { trigger } = pending;
-  if (trigger?.kind === "encounterDrawn") return null;
+  if (trigger?.kind === "threatDrawn") return null;
   if (trigger?.kind === "wouldTakeDamage" && trigger.source === "enemy") return null;
   return state.effects.at(-1) ?? null;
 }
@@ -114,7 +114,7 @@ export function cardsInBox(showing: Showing): Uid[] {
     }
     for (const { card } of boosts) if (card !== null) found.add(card);
   }
-  // An item stays in play, and an encounter has places of its own.
+  // An item stays in play, and a threat has places of its own.
   return [...found].filter((uid) => ["discard", "removed"].includes(zoneOf(state, uid).kind));
 }
 

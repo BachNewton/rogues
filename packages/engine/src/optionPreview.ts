@@ -283,7 +283,7 @@ function resolution(game: Game, rolled: SkillTest): { test: SkillTest; state: Ga
 /** Whether an event is past what a test's result did: the game going on, or something coming to light. */
 function movesOn(event: GameEvent): boolean {
   switch (event.type) {
-    case "encounterResolved":
+    case "threatResolved":
     case "turnStarted":
     case "phase":
     case "threatStep":

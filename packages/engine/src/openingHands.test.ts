@@ -121,7 +121,7 @@ describe("the opening hands", () => {
   });
 
   it("give way to a Refresh from round 2 on", () => {
-    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    const game = newGame({ threats: ["heightened-security", "heightened-security"] });
     endTurn(game);
     endTurn(game);
     expect(game.state.round).toBe(2);

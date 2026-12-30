@@ -60,7 +60,7 @@ describe("the box and its card", () => {
 
   it("have the card outside the box, and it is what the moment is about, never the room", () => {
     for (const [name, defId] of [
-      ["encounter-test", "hail-of-arrows"],
+      ["threat-test", "hail-of-arrows"],
       ["enemy-drawn", "imperial-guard"],
       ["attack", "imperial-guard"],
       ["damage-window", "imperial-guard"],
@@ -78,7 +78,7 @@ describe("the box and its card", () => {
 
   it("don't say what the card does: a card drawn, or one that asks for a roll, is only its rogue's", () => {
     expect(words(box("enemy-drawn").html).trim()).toBe("S Spider Pass Enter");
-    const { data } = box("encounter-test");
+    const { data } = box("threat-test");
     expect(data).toMatchObject({ who: { name: "Spider" }, about: "", title: null, says: [] });
     // What no card says is beside the rogue's name, once.
     expect(box("test").data.about).toBe("Pick a lock");
@@ -243,8 +243,8 @@ describe("what rests on a turn that goes on", () => {
 describe("a step that waits", () => {
   it("has one action for the player who leads it, Continue, with the confirm key", () => {
     for (const name of [
-      "step-encounter",
-      "step-encounter-after-result",
+      "step-threat",
+      "step-threat-after-result",
       "step-alarm-threshold",
       "step-death",
       "step-result-killed",
@@ -259,14 +259,14 @@ describe("a step that waits", () => {
 
   it("highlights Continue while the keyboard's cursor is on screen", () => {
     const focused = (cursorVisible: boolean) =>
-      box("step-encounter", { ui: { cursorVisible, device: "keyboard" } }).data.buttons;
+      box("step-threat", { ui: { cursorVisible, device: "keyboard" } }).data.buttons;
     expect(focused(true)).toMatchObject([{ kind: "continue", focused: true, hint: "Enter" }]);
     expect(focused(false)).toMatchObject([{ kind: "continue", focused: false }]);
   });
 
   it("has nothing to press for anyone else, who is told who they wait for unless it is already whose moment it is", () => {
-    const { data: encounter, html } = box("step-waiting-for");
-    expect(encounter).toMatchObject({ who: { name: "Spider" }, buttons: [], waitingFor: null });
+    const { data: threat, html } = box("step-waiting-for");
+    expect(threat).toMatchObject({ who: { name: "Spider" }, buttons: [], waitingFor: null });
     expect(html).not.toContain("Waiting for");
     const threshold = box("step-threshold-waiting-for");
     expect(threshold.data).toMatchObject({
@@ -312,8 +312,8 @@ describe("a step that waits", () => {
       });
   });
 
-  it("doesn't show an encounter's roll again once it is resolved, only what came of it", () => {
-    expect(box("step-encounter-after-result").data).toMatchObject({
+  it("doesn't show a threat's roll again once it is resolved, only what came of it", () => {
+    expect(box("step-threat-after-result").data).toMatchObject({
       card: { defId: "hail-of-arrows" },
       test: null,
       says: ["−2 health"],
@@ -485,7 +485,7 @@ describe("backing out of an action still being built up to", () => {
   });
 
   it("isn't offered on a test or a choice the rogue didn't choose", () => {
-    expect(kinds(shown("encounter-test"))).toEqual(["roll"]);
+    expect(kinds(shown("threat-test"))).toEqual(["roll"]);
     expect(kinds(shown("choice-one-card"))).toEqual([]);
   });
 
@@ -531,7 +531,7 @@ describe("something being weighed", () => {
     const ways = box("propose-two-ways").data;
     expect(ways).toMatchObject({ title: "Convince Barlo with…", test: null, more: 0 });
     expect(ways.rolls).toEqual([
-      { label: "Will", target: 9, chance: "42%" },
+      { label: "Mind", target: 9, chance: "42%" },
       { label: "Might", target: 9, chance: "58%" },
     ]);
     // Where they come to the same, it is one roll.
@@ -545,7 +545,7 @@ describe("something being weighed", () => {
     };
     expect(sum("propose-sneak")).toEqual(["Sneak", "Agility 2"]);
     expect(sum("propose-boots")).toEqual(["Silent Boots", "Agility 2"]);
-    expect(sum("propose-uniform")).toEqual(["Stolen Uniform", "Agility 2", "Will 2"]);
+    expect(sum("propose-uniform")).toEqual(["Stolen Uniform", "Agility 2", "Mind 2"]);
     expect(sum("propose-crossbow")).toEqual(["Hand Crossbow", "Dexterity 3"]);
     expect(shown("propose-lure")).toBeNull();
   });
@@ -568,7 +568,7 @@ describe("something being weighed", () => {
       expect(data).toMatchObject({ showing: "weighed", test: { dice: null } });
       expect(data.buttons).toEqual(asked.buttons);
     }
-    expect(labels(asked)).toEqual(["Will", "Might", "Back"]);
+    expect(labels(asked)).toEqual(["Mind", "Might", "Back"]);
   });
 
   it("shows the roll that Pass leads to, and leaves Pass there to be pressed", () => {

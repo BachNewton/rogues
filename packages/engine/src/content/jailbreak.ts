@@ -58,7 +58,7 @@ export const JAILBREAK: ScenarioDef = {
     ],
   },
   startCell: "B1",
-  encounterDeck: [
+  threatDeck: [
     ["imperial-guard", 3],
     ["imperial-official", 2],
     ["shadow-servitor", 2],

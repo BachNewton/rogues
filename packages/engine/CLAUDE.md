@@ -13,7 +13,7 @@ in `src/`.
 - Card, location and rogue behaviour lives in `content/` as data plus hooks.
 - A card changes zone only through `moveCard` (`engine/zones.ts`), which logs one
   `cardMoved`. Never push to or splice a zone's array (`deck`, `hand`,
-  `encounterDiscard`, …) anywhere else.
+  `threatDiscard`, …) anywhere else.
 - Debug changes are commands too (`engine/debug.ts`), so they replay.
 - Whatever a player could see changing logs an event, once the change is applied
   in full (`log` in `engine/state.ts`). The engine never decides what is worth

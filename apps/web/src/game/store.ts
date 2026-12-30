@@ -8,7 +8,7 @@
  *
  * The store's `state` is what the screen shows, which can be behind the game.
  * When a command makes the rules play steps of their own (enemies moving, the
- * Alarm, encounter cards), the screen plays them back one at a time
+ * Alarm, threat cards), the screen plays them back one at a time
  * (`game/steps.ts`): each is the state as it stood at that step, with nobody
  * asked, and it either passes on a timer or waits for the one player who leads
  * it (`acknowledge`). The game itself is never held: `game` is always the game

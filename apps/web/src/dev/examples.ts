@@ -384,7 +384,7 @@ const FIXED_POOLS: Record<string, string[]> = {
  * `rogues` says otherwise, Spider's turn, everyone in Cell Block A (B1).
  */
 function quiet(
-  options: { rogues?: RogueId[]; decks?: Record<string, string[]>; encounters?: string[] } = {},
+  options: { rogues?: RogueId[]; decks?: Record<string, string[]>; threats?: string[] } = {},
 ): GameSetup {
   return {
     seed: 1,
@@ -392,7 +392,7 @@ function quiet(
     arrange: {
       decks: { ...QUIET_DECKS, ...options.decks },
       pools: FIXED_POOLS,
-      ...(options.encounters ? { encounters: options.encounters } : {}),
+      ...(options.threats ? { threats: options.threats } : {}),
     },
   };
 }
@@ -407,7 +407,7 @@ const HUNTED_EQUALLY: Step[] = [
   debug({ op: "spawnEnemy", defId: "varick", cell: "B2" }),
 ];
 
-/** Every enemy in Jailbreak: the encounter deck's seven, and Varick. */
+/** Every enemy in Jailbreak: the threat deck's seven, and Varick. */
 const EVERY_ENEMY = [
   "imperial-guard",
   "imperial-guard",
@@ -478,7 +478,7 @@ const BARLO_JOINS: Step[] = [
   debug({ op: "reveal", cell: "A1" }),
   debug({ op: "forceDice", values: [6, 6] }),
   choose("spider", "location:convince"),
-  choose("spider", "choice:will"),
+  choose("spider", "choice:mind"),
   roll,
 ];
 
@@ -932,7 +932,7 @@ const ROOM: Example[] = [
   {
     name: "two-shadows",
     about: "Both Grasping Shadows attached to one room",
-    setup: quiet({ encounters: ["grasping-shadows", "grasping-shadows"] }),
+    setup: quiet({ threats: ["grasping-shadows", "grasping-shadows"] }),
     steps: [
       debug({ op: "placeRogue", rogue: "spider", cell: "D2" }),
       debug({ op: "placeRogue", rogue: "lydia", cell: "D2" }),
@@ -946,7 +946,7 @@ const ROOM: Example[] = [
       "The most a room can hold: four rogues (Spider hidden), every enemy, 12 locks (two Heightened Security), both Grasping Shadows",
     setup: quiet({
       rogues: FOUR,
-      encounters: [
+      threats: [
         "grasping-shadows",
         "grasping-shadows",
         "heightened-security",
@@ -968,7 +968,7 @@ const ROOM: Example[] = [
       "The Barracks at its fullest: its rules and action, four rogues (Spider hidden), every enemy, both Grasping Shadows",
     setup: quiet({
       rogues: FOUR,
-      encounters: [
+      threats: [
         "grasping-shadows",
         "grasping-shadows",
         "heightened-security",
@@ -1002,8 +1002,8 @@ const ROOM: Example[] = [
   },
   {
     name: "grasping-shadows",
-    about: "Grasping Shadows attached, drawn as an encounter",
-    setup: quiet({ encounters: ["grasping-shadows", "imperial-official"] }),
+    about: "Grasping Shadows attached, drawn as a threat",
+    setup: quiet({ threats: ["grasping-shadows", "imperial-official"] }),
     steps: [
       debug({ op: "placeRogue", rogue: "spider", cell: "D2" }),
       ...endRound(["spider", "lydia"]),
@@ -1276,7 +1276,7 @@ const PROPOSALS: Example[] = [
   },
   {
     name: "propose-uniform",
-    about: "Pointing at the Stolen Uniform: a Sneak that adds Will",
+    about: "Pointing at the Stolen Uniform: a Sneak that adds Mind",
     setup: quiet({ rogues: ["lydia", "spider"] }),
     steps: [
       ...give("lydia", "stolen-uniform"),
@@ -1313,7 +1313,7 @@ const PROPOSALS: Example[] = [
   },
   {
     name: "propose-two-ways",
-    about: "Pointing at Barlo's action, which asks Will or Might: each way's roll",
+    about: "Pointing at Barlo's action, which asks Mind or Might: each way's roll",
     setup: quiet({ rogues: ["zara", "spider"] }),
     steps: [
       debug({ op: "placeRogue", rogue: "zara", cell: "A1" }),
@@ -1368,7 +1368,7 @@ const PROPOSALS: Example[] = [
   {
     name: "propose-rescue-less",
     about: "Pointing at Sleight of Hand after a bad roll: still short, for less damage",
-    setup: quiet({ encounters: ["hail-of-arrows", "heightened-security"] }),
+    setup: quiet({ threats: ["hail-of-arrows", "heightened-security"] }),
     steps: [
       ...give("spider", "sleight-of-hand"),
       debug({ op: "setGear", rogue: "spider", value: 5 }),
@@ -1382,7 +1382,7 @@ const PROPOSALS: Example[] = [
   {
     name: "card-longest-name",
     about: "Crack Under Pressure beside the box, its test waiting",
-    setup: quiet({ encounters: ["crack-under-pressure", "heightened-security"] }),
+    setup: quiet({ threats: ["crack-under-pressure", "heightened-security"] }),
     steps: endRound(["spider", "lydia"]),
   },
   {
@@ -1596,9 +1596,8 @@ const NOW: Example[] = [
   },
   {
     name: "enemy-drawn",
-    about:
-      "An Imperial Guard drawn as an encounter, with Not Today to cancel it: its card, and Pass",
-    setup: quiet({ encounters: ["imperial-guard", "imperial-official"] }),
+    about: "An Imperial Guard drawn as a threat, with Not Today to cancel it: its card, and Pass",
+    setup: quiet({ threats: ["imperial-guard", "imperial-official"] }),
     steps: [...give("spider", "not-today"), ...endRound(["spider", "lydia"])],
   },
   {
@@ -1613,7 +1612,7 @@ const NOW: Example[] = [
   {
     name: "step-enemy-moves",
     about: "A step that passes on a timer: a guard moves into the rogues' room",
-    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    setup: quiet({ threats: ["heightened-security", "imperial-guard"] }),
     steps: [
       debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
       ...endRound(["spider", "lydia"]),
@@ -1623,7 +1622,7 @@ const NOW: Example[] = [
   {
     name: "step-enemy-attacks",
     about: "A step that passes on a timer: the guard attacks Spider, with the health it cost him",
-    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    setup: quiet({ threats: ["heightened-security", "imperial-guard"] }),
     steps: [
       debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
       ...endRound(["spider", "lydia"]),
@@ -1633,7 +1632,7 @@ const NOW: Example[] = [
   {
     name: "step-attack-leaving",
     about: "A step that passes on a timer: Spider walks out on the guard, which attacks first",
-    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    setup: quiet({ threats: ["heightened-security", "imperial-guard"] }),
     steps: [
       debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" }),
       debug({ op: "setLocks", cell: "B1", locks: 0 }),
@@ -1645,21 +1644,21 @@ const NOW: Example[] = [
   {
     name: "step-alarm",
     about: "A step that passes on a timer: the Alarm rises",
-    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    setup: quiet({ threats: ["heightened-security", "imperial-guard"] }),
     steps: [...endRound(["spider", "lydia"])],
     step: "alarm",
   },
   {
     name: "step-alarm-threshold",
     about: "The Alarm reached 10, and Varick arrives: waits for whoever draws first",
-    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    setup: quiet({ threats: ["heightened-security", "imperial-guard"] }),
     steps: [debug({ op: "setAlarm", value: 9 }), ...endRound(["spider", "lydia"])],
     step: "threshold",
   },
   {
     name: "step-alarm-all-killed",
     about: "The Alarm reached 20, which killed both rogues: waits for the first of them",
-    setup: quiet({ encounters: ["heightened-security", "heightened-security"] }),
+    setup: quiet({ threats: ["heightened-security", "heightened-security"] }),
     // Past 10 first, so that Varick is in play already.
     steps: [9, 19].flatMap((value) => [
       debug({ op: "setAlarm", value }),
@@ -1668,17 +1667,17 @@ const NOW: Example[] = [
     step: "threshold",
   },
   {
-    name: "step-encounter",
+    name: "step-threat",
     about:
       "Heightened Security, which asks nothing, with what it did: waits for Spider, who drew it",
-    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    setup: quiet({ threats: ["heightened-security", "imperial-guard"] }),
     steps: [...endRound(["spider", "lydia"])],
-    step: "encounter",
+    step: "threat",
   },
   {
-    name: "step-encounter-result",
+    name: "step-threat-result",
     about: "Hail of Arrows resolved, its test's outcome: waits for Spider, who rolled it",
-    setup: quiet({ encounters: ["hail-of-arrows", "heightened-security"] }),
+    setup: quiet({ threats: ["hail-of-arrows", "heightened-security"] }),
     steps: [...endRound(["spider", "lydia"]), debug({ op: "forceDice", values: [1, 2] }), roll],
     step: "result",
   },
@@ -1772,22 +1771,22 @@ const NOW: Example[] = [
   {
     name: "step-deck-lost",
     about: "Crack Under Pressure failed: three cards of Spider's deck are in the discard pile",
-    setup: quiet({ encounters: ["crack-under-pressure", "heightened-security"] }),
+    setup: quiet({ threats: ["crack-under-pressure", "heightened-security"] }),
     steps: CRACKED,
     step: "result",
   },
   {
     name: "step-deck-lost-partner",
     about: "The same when Spider is a partner's, with nothing to press",
-    setup: quiet({ encounters: ["crack-under-pressure", "heightened-security"] }),
+    setup: quiet({ threats: ["crack-under-pressure", "heightened-security"] }),
     steps: CRACKED,
     step: "result",
     online: { seats: ["lydia"], players: [{ name: "Sarah", seats: ["spider"] }] },
   },
   {
-    name: "step-encounter-after-result",
+    name: "step-threat-after-result",
     about: "Hail of Arrows once Dodge has been passed: the damage it did, waiting for Spider",
-    setup: quiet({ encounters: ["hail-of-arrows", "heightened-security"] }),
+    setup: quiet({ threats: ["hail-of-arrows", "heightened-security"] }),
     steps: [
       ...give("spider", "dodge"),
       debug({ op: "setGear", rogue: "spider", value: 5 }),
@@ -1796,29 +1795,29 @@ const NOW: Example[] = [
       roll,
       pass("spider"),
     ],
-    step: "encounter",
+    step: "threat",
   },
   {
     name: "step-waiting-for",
     about:
       "Spider drew Heightened Security, as Lydia's player sees it: his already, so no Waiting for",
-    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    setup: quiet({ threats: ["heightened-security", "imperial-guard"] }),
     steps: [...endRound(["spider", "lydia"])],
-    step: "encounter",
+    step: "threat",
     online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
   },
   {
     name: "step-no-player",
     about: "The same once Spider's player has gone: it waits for him, and nobody holds him",
-    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    setup: quiet({ threats: ["heightened-security", "imperial-guard"] }),
     steps: [...endRound(["spider", "lydia"])],
-    step: "encounter",
+    step: "threat",
     online: { seats: ["lydia"], players: [] },
   },
   {
     name: "step-death-no-player",
     about: "Spider died, and his player has gone: the game waits for someone to take his seat",
-    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    setup: quiet({ threats: ["heightened-security", "imperial-guard"] }),
     steps: SPIDER_KILLED,
     step: "death",
     online: { seats: ["lydia"], players: [{ name: "Alex", seats: [] }] },
@@ -1841,7 +1840,7 @@ const NOW: Example[] = [
   {
     name: "step-threshold-waiting-for",
     about: "The Alarm brought Varick in, as Lydia's player sees it: Spider draws first",
-    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    setup: quiet({ threats: ["heightened-security", "imperial-guard"] }),
     steps: [debug({ op: "setAlarm", value: 9 }), ...endRound(["spider", "lydia"])],
     step: "threshold",
     online: { seats: ["lydia"], players: [{ name: "Alex", seats: ["spider"] }] },
@@ -1849,7 +1848,7 @@ const NOW: Example[] = [
   {
     name: "step-death",
     about: "A guard's attack killed Spider: told by itself, and waits for his player",
-    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    setup: quiet({ threats: ["heightened-security", "imperial-guard"] }),
     steps: SPIDER_KILLED,
     step: "death",
   },
@@ -1863,28 +1862,28 @@ const NOW: Example[] = [
   {
     name: "step-refresh",
     about: "A step that passes on a timer: the next round's Refresh",
-    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    setup: quiet({ threats: ["heightened-security", "imperial-guard"] }),
     steps: [...endRound(["spider", "lydia"])],
     step: "refresh",
   },
   {
     name: "step-nothing",
     about: "A step that passes on a timer: no enemy to move",
-    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    setup: quiet({ threats: ["heightened-security", "imperial-guard"] }),
     steps: [...endRound(["spider", "lydia"])],
     step: "noMove",
   },
   {
     name: "step-phase-end",
     about: "The end of the player phase: Grasping Shadows hurts both rogues in its room",
-    setup: quiet({ encounters: ["grasping-shadows", "heightened-security"] }),
+    setup: quiet({ threats: ["grasping-shadows", "heightened-security"] }),
     steps: [...endRound(["spider", "lydia"]), ...endRound(["spider", "lydia"])],
     step: "phaseEnd",
   },
   {
     name: "step-phase-end-last-death",
     about: "Grasping Shadows kills the last rogue: told before the game is over",
-    setup: quiet({ rogues: ["spider"], encounters: ["grasping-shadows"] }),
+    setup: quiet({ rogues: ["spider"], threats: ["grasping-shadows"] }),
     steps: [
       ...endRound(["spider"]),
       debug({ op: "setHealth", rogue: "spider", value: 2 }),
@@ -1895,7 +1894,7 @@ const NOW: Example[] = [
   {
     name: "step-refresh-last-death",
     about: "Fatigue kills the last rogue at Refresh: told before the game is over",
-    setup: quiet({ rogues: ["spider"], encounters: ["heightened-security"] }),
+    setup: quiet({ rogues: ["spider"], threats: ["heightened-security"] }),
     steps: [
       debug({ op: "setHealth", rogue: "spider", value: 1 }),
       ...Array.from({ length: SPIDERS_DECK }, () => discardTop("spider")),
@@ -2067,7 +2066,7 @@ const NOW: Example[] = [
   {
     name: "choice-one-card",
     about: "Encumbered with one item in play: still asked which to discard",
-    setup: quiet({ encounters: ["encumbered", "heightened-security"] }),
+    setup: quiet({ threats: ["encumbered", "heightened-security"] }),
     steps: [
       debug({ op: "setGear", rogue: "spider", value: 9 }),
       play("spider", "shiv"),
@@ -2088,7 +2087,7 @@ const NOW: Example[] = [
   },
   {
     name: "choice-odds",
-    about: "Convince Barlo with Will or Might: a button for each",
+    about: "Convince Barlo with Mind or Might: a button for each",
     setup: quiet({ rogues: ["zara", "spider"] }),
     steps: CONVINCE_BARLO,
   },
@@ -2105,7 +2104,7 @@ const NOW: Example[] = [
   {
     name: "pass-odds",
     about: "Raise the Alarm drawn, with Not Today in hand: Pass leads to the card's test",
-    setup: quiet({ encounters: ["raise-the-alarm", "heightened-security"] }),
+    setup: quiet({ threats: ["raise-the-alarm", "heightened-security"] }),
     steps: [
       ...give("spider", "not-today"),
       debug({ op: "setGear", rogue: "spider", value: 5 }),
@@ -2125,15 +2124,15 @@ const NOW: Example[] = [
     ],
   },
   {
-    name: "encounter-window",
-    about: "An encounter drawn: only Pass, and Not Today lit in hand",
-    setup: quiet({ encounters: ["hail-of-arrows", "imperial-official"] }),
+    name: "threat-window",
+    about: "A threat drawn: only Pass, and Not Today lit in hand",
+    setup: quiet({ threats: ["hail-of-arrows", "imperial-official"] }),
     steps: [...give("spider", "not-today"), ...endRound(["spider", "lydia"])],
   },
   {
-    name: "encounter-test",
+    name: "threat-test",
     about: "Hail of Arrows beside the box, its test waiting for the roll",
-    setup: quiet({ encounters: ["hail-of-arrows", "imperial-official"] }),
+    setup: quiet({ threats: ["hail-of-arrows", "imperial-official"] }),
     steps: [...endRound(["spider", "lydia"])],
   },
   {
@@ -2217,8 +2216,8 @@ const NOW: Example[] = [
   {
     name: "round-to-play",
     about:
-      "A turn with a lock to pick, and a round whose encounters are a danger that asks for a roll, then a guard",
-    setup: quiet({ encounters: ["hail-of-arrows", "imperial-guard"] }),
+      "A turn with a lock to pick, and a round whose threats are a danger that asks for a roll, then a guard",
+    setup: quiet({ threats: ["hail-of-arrows", "imperial-guard"] }),
     steps: [
       debug({ op: "setGear", rogue: "spider", value: 10 }),
       ...give("spider", "masterstroke", "skillful"),
@@ -2227,11 +2226,11 @@ const NOW: Example[] = [
     ],
   },
   {
-    name: "encounter-boosts",
+    name: "threat-boosts",
     about: "Extreme: Hail of Arrows, its test with four boosts",
     setup: quiet({
       rogues: ["falo", "spider"],
-      encounters: ["hail-of-arrows", "imperial-official"],
+      threats: ["hail-of-arrows", "imperial-official"],
     }),
     steps: [
       ...give("falo", "good-luck-charm", "skillful", "skillful"),
@@ -2540,7 +2539,7 @@ const BAND: Example[] = [
   },
   {
     name: "waiting",
-    about: "Fast cards waiting: encounter, attack, any test, a roll",
+    about: "Fast cards waiting: threat, attack, any test, a roll",
     setup: quiet(),
     steps: give("spider", "not-today", "brute-force", "skillful", "all-according-to-plan"),
     ui: cursorOnHand("spider", "brute-force"),
@@ -2738,7 +2737,7 @@ const BAND: Example[] = [
   {
     name: "odds-after-roll-less",
     about: "Hail of Arrows missed by 6: Sleight of Hand would still miss, for 1 damage, not 2",
-    setup: quiet({ encounters: ["hail-of-arrows", "heightened-security"] }),
+    setup: quiet({ threats: ["hail-of-arrows", "heightened-security"] }),
     steps: [
       ...give("spider", "all-according-to-plan", "sleight-of-hand"),
       debug({ op: "setGear", rogue: "spider", value: 5 }),
@@ -2934,8 +2933,7 @@ const LOG: Example[] = [
   },
   {
     name: "rounds",
-    about:
-      "Into round 2: both turns, the threat phase with an encounter's test, and the next refresh",
+    about: "Into round 2: both turns, the threat phase with a threat's test, and the next refresh",
     setup: quiet(),
     steps: [
       debug({ op: "forceDice", values: [6, 5] }),
@@ -2957,7 +2955,7 @@ const LOG: Example[] = [
   {
     name: "enemy-appears",
     about: "An Imperial Guard drawn in the threat phase appears in the rogues' room",
-    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    setup: quiet({ threats: ["heightened-security", "imperial-guard"] }),
     steps: [choose("spider", "endTurn"), choose("lydia", "endTurn")],
     ui: { leftPanel: "log" },
   },
@@ -3062,11 +3060,7 @@ function partyMoments(size: string, rogues: RogueId[]): Example[] {
   const tests = rogues.slice(2);
   const setup = quiet({
     rogues,
-    encounters: [
-      "heightened-security",
-      "heightened-security",
-      ...tests.map(() => "raise-the-alarm"),
-    ],
+    threats: ["heightened-security", "heightened-security", ...tests.map(() => "raise-the-alarm")],
   });
   /** A quiet first round: Refresh has just begun the second. */
   const roundOne: Step[] = [
@@ -3156,7 +3150,7 @@ const ROUND: Example[] = [
     about: "Four rogues and a Phase end to come: Grasping Shadows, the most the round strip holds",
     setup: quiet({
       rogues: FOUR,
-      encounters: [
+      threats: [
         "grasping-shadows",
         "heightened-security",
         "heightened-security",
@@ -3209,7 +3203,7 @@ const ROUND: Example[] = [
   {
     name: "round-two",
     about: "Round 2, after its Refresh",
-    setup: quiet({ encounters: ["heightened-security", "heightened-security"] }),
+    setup: quiet({ threats: ["heightened-security", "heightened-security"] }),
     steps: [...endRound(["spider", "lydia"])],
   },
   {
@@ -3253,7 +3247,7 @@ const ROUND: Example[] = [
   {
     name: "step-enemy-moves",
     about: "A step being played back: the threat phase at Move, a guard just arrived",
-    setup: quiet({ encounters: ["heightened-security", "imperial-guard"] }),
+    setup: quiet({ threats: ["heightened-security", "imperial-guard"] }),
     steps: [
       debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
       ...endRound(["spider", "lydia"]),
@@ -3261,9 +3255,9 @@ const ROUND: Example[] = [
     step: "enemyMoved",
   },
   {
-    name: "threat-encounters",
-    about: "The threat phase, at its Encounters step: Hail of Arrows waits for its roll",
-    setup: quiet({ encounters: ["hail-of-arrows", "imperial-official"] }),
+    name: "threat-draw",
+    about: "The threat phase, at its Draw threats step: Hail of Arrows waits for its roll",
+    setup: quiet({ threats: ["hail-of-arrows", "imperial-official"] }),
     steps: [...endRound(["spider", "lydia"])],
   },
   {
@@ -3302,7 +3296,7 @@ const ROUND: Example[] = [
       debug({ op: "reveal", cell: "A1" }),
       debug({ op: "forceDice", values: [6, 6] }),
       choose("spider", "location:convince"),
-      (game) => pendingOption(game, "spider", "pick Will", (o) => /will/i.test(o.label)),
+      (game) => pendingOption(game, "spider", "pick Mind", (o) => /mind/i.test(o.label)),
       roll,
     ],
   },
@@ -3504,7 +3498,7 @@ const DETAILS: Example[] = [
       debug({ op: "reveal", cell: "A1" }),
       debug({ op: "forceDice", values: [6, 6] }),
       choose("spider", "location:convince"),
-      (game) => pendingOption(game, "spider", "pick Will", (o) => /will/i.test(o.label)),
+      (game) => pendingOption(game, "spider", "pick Mind", (o) => /mind/i.test(o.label)),
       roll,
     ],
     rogue: "spider",

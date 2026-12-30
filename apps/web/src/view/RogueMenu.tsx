@@ -30,7 +30,7 @@ export const STAT_NAMES: Record<Stat, string> = {
   might: "Might",
   dexterity: "Dexterity",
   agility: "Agility",
-  will: "Will",
+  mind: "Mind",
 };
 /** Pips under each stat's icon: stats run 1 to 3 today, and a pip more fits. */
 const STAT_PIPS = 4;

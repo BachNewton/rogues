@@ -26,7 +26,7 @@ decides a rule itself.
   normal and expected goes on by itself: enemies moving and attacking, the
   Alarm rising, Refresh, a card already read taking effect again. What is new,
   has to be read, or changes how the game stands waits for a press when that
-  press is all there is to do: an encounter card, what the Alarm sets off, a
+  press is all there is to do: a threat card, what the Alarm sets off, a
   death. When the player can act, the same information asks for
   nothing: it rests in the "now" box, never closed or dismissed, as the last
   thing that happened, and they act. A decision is different: it's always the
@@ -195,11 +195,11 @@ the right:
 - **Turns**, with how many are done ("1/4");
 - **Phase end**, the end of the player phase, only in a round where a card on
   the map has to do with it (Grasping Shadows): in most rounds nothing does;
-- the threat phase's steps: **Move**, **Attack**, **Alarm** and **Encounters**.
+- the threat phase's steps: **Move**, **Attack**, **Alarm** and **Draw threats**.
 
 The phase happening now is solid; a finished one is quieter, with a tick. Beside
 its name is only a number, and only when there is something to count: how many
-enemies will move or attack and how many encounters will be drawn, how far a
+enemies will move or attack and how many threats will be drawn, how far a
 phase under way has come ("1/2"), and how many there were. No number means that
 nothing will happen there. Refresh, the opening hands and the Alarm have none:
 what they do shows in the hands and on the Alarm's meter.
@@ -626,7 +626,7 @@ changes nothing in the box.
 |---|---|
 | On a turn | The roll it would be: whose, what for, what they add, **Need 8** and the chance, with the enemy's card beside the box when it is against one. A card pointed at in hand is shown there and not a second time beside the box. No dice and nothing to press |
 | What the last action came to rests in the box | The same, covering what rests, which is back when the pointer moves away. A pointer that hasn't moved since it came in shows nothing, so it never covers something nobody has read |
-| It would ask something first | One roll, when every answer comes to the same; otherwise a line for each answer, up to six ("Will · Need 9 · 42%"). Nothing, when an answer rolls nothing: then only the answers can say |
+| It would ask something first | One roll, when every answer comes to the same; otherwise a line for each answer, up to six ("Mind · Need 9 · 42%"). Nothing, when an answer rolls nothing: then only the answers can say |
 | A choice is asked | The roll of the answer pointed at, with the choice's own buttons where they were, and still the card that asks |
 | A roll waits, on what would help it | The roll stays, with one more line, in the colour of what is only considered, for what would be added ("Skillful +3"), and the chance as "72% → 97%". What else it adds is said with it ("72% → 83%, +1 lock") |
 | A failed roll can still be answered | The same, and what it would come to: "Succeeds", or "Fails, damage 2 → 1" |
@@ -642,7 +642,7 @@ clear of the box, and says nothing of odds.
 it never leaves their screen. Only a room or an enemy they hold something over
 is marked, where it is (`net/attention.ts`).
 
-**The box's own buttons say only the answer**: Will and Might, Roll, Pass.
+**The box's own buttons say only the answer**: Mind and Might, Roll, Pass.
 Pointing at one, or moving to it with the keyboard, shows its roll in the row
 over it, Pass included when passing leads to a roll, and the buttons stay where
 they are. Pointing at End turn shows the roll an injury asks for as the turn
@@ -746,7 +746,7 @@ References, and what each is a reference for:
 ## The "now" box
 
 One box, at the right just above the band, for what is being resolved: a roll,
-a chance to respond, a choice, an encounter, a step of the rules' own
+a chance to respond, a choice, a threat, a step of the rules' own
 (`view/Now.tsx`). There are only ever two things: the box, and at its left,
 outside it, the card the moment is about. Each has one place and one size
 whatever it shows, 264 × 370px and 200 × 280px. With nothing to say, both are
@@ -775,7 +775,7 @@ top:
   answers than fit scrolls there, so the default answer is always in view.
 
 **The card** is the one that asks for what is happening, or that it is up
-against: the encounter being resolved, the event or the item that asks a
+against: the threat being resolved, the event or the item that asks a
 question, the Spell whose price is rolled for, the enemy attacked or attacking,
 the card the Alarm brought in. A room is never shown as a card: it is on the
 map. Any other card a rogue uses for a roll is named in the sum.
@@ -802,7 +802,7 @@ precedence:
   would settle for good is said, "Kills it" or "Opens" (`wouldSettle`), and what
   is added to what it does ("+1 damage", "+1 lock"). **Back** sits to the left of
   Roll (see [Backing out](#backing-out)).
-- **A window**: the encounter just drawn, the roll that can still be answered, or
+- **A window**: the threat just drawn, the roll that can still be answered, or
   the damage about to land ("1 damage"), and **Pass**. Its responses are the
   cards that aren't dimmed. A failed roll reads **Failure** while a card can still change
   it, and turns to **Success** if one does. When another rogue the player holds
@@ -818,7 +818,7 @@ precedence:
   is ringed on the map and clicking it answers; a card lights up where it is (see
   [Acting](#acting)). A rogue is picked with a button, their token
   and name; their token on the map doesn't answer. Answers with nothing to click
-  ("Yes", "Gain 4 gear", "Will") are buttons too, and so is an injury First Aid
+  ("Yes", "Gain 4 gear", "Mind") are buttons too, and so is an injury First Aid
   can treat: it lies in front of a rogue who may not be the one on screen. A
   choice about the cards in a pile is answered in that pile's list (see
   [Choosing from a pile](#choosing-from-a-pile)).
@@ -826,8 +826,8 @@ precedence:
 - **A turn** with nothing waiting has no box: what is left of it, End turn and Hold
   are on the rogue's plate.
 
-**Another player's moment** uses the same box, when they roll or draw an
-encounter: the same card and the same roll, with nothing to press. Before the
+**Another player's moment** uses the same box, when they roll or draw a
+threat: the same card and the same roll, with nothing to press. Before the
 dice it also lists what they could still add from the cards they have in play and
 their own ability, each with what it would make of the chance; a card in their
 hand is theirs to know. While they only take their turn, there is no box.
@@ -995,7 +995,7 @@ holds that rogue, and the first turn begins when all are.
 
 Between one decision and the next the rules often do several things on their
 own: a roll landing, the end of the player phase, every
-enemy moving and attacking, the Alarm rising, each rogue's encounter card, the
+enemy moving and attacking, the Alarm rising, each rogue's threat card, the
 next round's Refresh. The screen plays them one at a time, in order. While a
 step is shown, the whole screen is the game as it stood at that step: the map, the round strip (its phase lit),
 the rogues' health, the cards, and the log up to there. Nothing can be played
@@ -1010,8 +1010,8 @@ or which phase it is.
 | A card already read takes effect again (Grasping Shadows), Refresh | No | |
 | The Alarm rises, to a threshold or not | No | |
 | A roll lands | No | |
-| A rogue draws an encounter | Yes | Whoever drew it |
-| The Alarm reaches a threshold that does something (Varick at 10) | Yes | On a turn, the rogue whose turn it is; in the threat phase, whoever drew the encounter that raised it, or else the rogue who draws the round's first |
+| A rogue draws a threat | Yes | Whoever drew it |
+| The Alarm reaches a threshold that does something (Varick at 10) | Yes | On a turn, the rogue whose turn it is; in the threat phase, whoever drew the threat that raised it, or else the rogue who draws the round's first |
 | A rogue dies | Yes | That rogue |
 | A roll comes to something, or a room's On Reveal does | It rests, if that rogue's turn goes on; before anything else that is asked, or a threshold it brought the Alarm to, it passes; otherwise yes | Whoever rolled, or walked in |
 
@@ -1026,7 +1026,7 @@ when there isn't:
   led to (Chokehold asking whether to spare the enemy it defeated, a chance to
   Dodge what an attack back would do), or the next rogue's turn (Spider's Sprained
   Ankle, tested as his turn ended); and when the roll brought the Alarm to a
-  threshold, which has the step after it (Knock, failed at Alarm 9). An encounter's
+  threshold, which has the step after it (Knock, failed at Alarm 9). A threat's
   roll waits even then, since it is the one step that card has;
 - an enemy moves, one step for each enemy that does, or none does: the map shows
   it. Enemies that something holds back are named in the first of these steps, or
@@ -1052,20 +1052,20 @@ when there isn't:
 A step **waits**, with no time limit, when it is new or has to be read, and
 nobody can act until it is over:
 
-- an encounter card has been resolved: the card, and what it did ("+2 locks"). A
+- a threat card has been resolved: the card, and what it did ("+2 locks"). A
   guard is only its card, since the map shows where it landed. A card that asked
   for a roll shows as that test's result. If the card asks something after the
   roll (Hail of Arrows, then a chance to Dodge), the card's own step says what
-  came of it. Every encounter card is shown, whether or not anyone could answer
+  came of it. Every threat card is shown, whether or not anyone could answer
   it. The one that doesn't wait is a card that ended with an answer its rogue
   picked (Encumbered, "Discard which item?"): they have read it and chose what it
   did, so that step passes by itself, for the others to see what was chosen;
 - the Alarm reached a threshold that did something, right after the step in which
-  it rose, whatever raised it (the round, a failed roll, an encounter, an attack):
+  it rose, whatever raised it (the round, a failed roll, a threat, an attack):
   "Alarm 10", the threshold's text, and the card it brought into play
   when it brought one. When it kills every rogue still in the scenario, the first
   of them leads it. A threshold that did nothing has no step;
-- a rogue died, by itself after whatever killed them. When a roll or an encounter
+- a rogue died, by itself after whatever killed them. When a roll or a threat
   that waits for that same rogue killed them, one press covers both. The last
   rogue's death is shown this way too, and only its **Continue** brings the game
   over;
@@ -1078,9 +1078,9 @@ The engine says where each step ends and what happened in it (see
 steps wait, who leads them and what rests, and the "now" box says them
 (`stepNow` in `view/Now.tsx`).
 
-**The encounter deck** is on screen only while encounters are drawn
-(`view/EncounterDeck.tsx`): it comes on, face down, as the round reaches
-Encounters, and goes as it leaves. Each rogue's card is pulled from it to the
+**The threat deck** is on screen only while threats are drawn
+(`view/ThreatDeck.tsx`): it comes on, face down, as the round reaches
+Draw threats, and goes as it leaves. Each rogue's card is pulled from it to the
 card's place beside the box, turning over on the way, and between draws the deck
 is tucked behind that card with its edge showing. It has no count and nothing to
 open: what is in it, and how much is left, isn't the players' to know.
@@ -1089,7 +1089,7 @@ open: what is in it, and how much is left, isn't the players' to know.
 several rogues leads for each of them, and a player with every rogue leads
 throughout. On a turn it is the acting rogue; between turns, for what belongs to
 nobody else, the first rogue in seat order still in the game, who draws the
-first encounter and takes the first turn. If the player who leads is away, the
+first threat and takes the first turn. If the player who leads is away, the
 game waits for them, or for anyone who takes that rogue's seat, and the box says
 that the rogue has no player.
 
@@ -1206,8 +1206,8 @@ Six rules cover every case:
 | A card drawn | It leaves the deck as a back, turns over in flight and lands in its place, turned as the fan holds it; the deck's count drops as it leaves | This card came from your deck |
 | Cards lost from the deck (Crack Under Pressure, Invisibility) | One after another, each turns face up over the deck, then crosses to the discard pile; the deck's count drops as each leaves, the discard pile's rises as each lands | These are the cards you lost, and this many |
 | Cards shuffled back into a deck (Cool Head) | One after another they turn face down and go into it, then the deck shakes | These can be drawn again |
-| The round reaching Encounters, and leaving them | The encounter deck comes down onto the screen, face down; when the last card has been dealt with, it goes back up | These are what come now, and that was the last |
-| An encounter card drawn | The deck slides out from behind the card before it, the next is pulled from it to its place beside the "now" box, turning over on the way, and the deck slips behind it | The threat phase dealt this |
+| The round reaching Draw threats, and leaving it | The threat deck comes down onto the screen, face down; when the last card has been dealt with, it goes back up | These are what come now, and that was the last |
+| A threat card drawn | The deck slides out from behind the card before it, the next is pulled from it to its place beside the "now" box, turning over on the way, and the deck slips behind it | The threat phase dealt this |
 | A card played from the hand | It comes up full in the middle of the screen, where every player can read it, stays a moment while what it does begins, and goes to the discard pile, whose count changes as it lands. One that asks for something or goes on a roll is read in the "now" box instead, and goes from there | This was played, and this is what it says |
 | A card scrapped | It goes from the hand to the discard pile; the count and the gear change as it lands | You spent it, and this is what it gave |
 | An action chosen that asks something first | Its card goes beside the "now" box, or onto its line of the roll; the pip and the gear it costs are marked held at once | This is what it will cost, and you still have it |
@@ -1279,7 +1279,7 @@ only heard, since the screen says it all.
 
 | What happened | When it is heard | Sounds like |
 |---|---|---|
-| A card drawn, from a rogue's deck or the encounter deck | As it leaves the deck; several from one deck one after another, each at a slightly different pitch | A card sliding |
+| A card drawn, from a rogue's deck or the threat deck | As it leaves the deck; several from one deck one after another, each at a slightly different pitch | A card sliding |
 | An item put into play | As it lands | A belt handled |
 | Locks coming off | As the room's marks change: once for each lock, one after another | A key turning in a lock |
 | A rogue moving | As their token sets off, the last step as it arrives | Four quiet footsteps |
@@ -1620,7 +1620,7 @@ make and what failing it costs; then their four stats, their ability, what each
 injury in play does, and their items and allies in play (Barlo, once he's with
 them) with the uses left on each and whether it's exhausted. Each stat is its
 icon (a dumbbell for Might, a key for Dexterity, chevrons for Agility, a flame
-for Will) over its name and a pip per point, so a rogue's strengths read at a
+for Mind) over its name and a pip per point, so a rogue's strengths read at a
 glance without reading numbers.
 
 **An enemy's card.** Hovering an enemy's token shows its card, and under it what
@@ -2063,7 +2063,7 @@ support: wanted later, not a priority now.
   an object in the game's world instead:
   - End turn and Hold: hand the lantern the active rogue carries to the next rogue, or to the
     guards in the threat phase; the lantern also shows whose turn it is.
-  - Pass: click the encounter card to let it happen.
+  - Pass: click the threat card to let it happen.
   - Roll: click or flick the dice.
 
   The Menu stays a button: it's about the program, not the game. Each object needs

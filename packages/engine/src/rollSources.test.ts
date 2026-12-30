@@ -2,7 +2,7 @@
  * Every number in a roll names where it came from: the tester's own stat, or
  * the card or ability that added it. Every player card and every rogue's
  * ability is used every way it can be on every kind of test, and whole games
- * are played for the tests rooms and encounter cards make.
+ * are played for the tests rooms and threat cards make.
  */
 import { describe, expect, it } from "vitest";
 import { allCardDefs, allRogueDefs } from "./content/registry.ts";
@@ -11,7 +11,7 @@ import { resolvedTestTerms, type TestTerm, testStatus } from "./preview.ts";
 import { answer, exitBotChoice, newGame, randomOption, randomSource } from "./testing.ts";
 import type { GameState, Option, SkillTest } from "./types.ts";
 
-const STATS = ["Might", "Dexterity", "Agility", "Will"];
+const STATS = ["Might", "Dexterity", "Agility", "Mind"];
 
 const ABILITIES = new Map(allRogueDefs().map((r) => [`${r.name}'s ability`, r.id]));
 
@@ -142,7 +142,7 @@ describe("every number in a roll names its source", () => {
     expect(adding.map((r) => r.id)).toContain("falo");
   });
 
-  it("in whole games, the tests of rooms and encounter cards included", () => {
+  it("in whole games, the tests of rooms and threat cards included", () => {
     for (const bot of ["random", "exit"] as const) {
       for (let seed = 1; seed <= 6; seed++) {
         const game = new Game({ seed, rogues: ["falo", "zara", "whisper"] });

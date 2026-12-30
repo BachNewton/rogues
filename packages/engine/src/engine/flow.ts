@@ -14,7 +14,6 @@ import {
   setFreeMove,
   unhide,
 } from "./effects.ts";
-import { drawEncounter } from "./encounters.ts";
 import { enemiesMoveAndAttack } from "./enemies.ts";
 import { releaseRooms } from "./leaving.ts";
 import { missionScore } from "./objectives.ts";
@@ -34,7 +33,8 @@ import {
   rogueDef,
   rollFavours,
 } from "./state.ts";
-import { ENCOUNTER_DISCARD, moveCard } from "./zones.ts";
+import { drawThreat } from "./threats.ts";
+import { moveCard, THREAT_DISCARD } from "./zones.ts";
 
 export function* runGame(state: GameState): Gen {
   while (!isOver(state)) yield* playRound(state);
@@ -90,7 +90,7 @@ function* playRound(state: GameState): Gen {
       if (!attachment) continue;
       const outcome = yield* attachment.endOfPlayerPhase(state, uid, location.cell);
       if (outcome === "discard") {
-        moveCard(state, uid, ENCOUNTER_DISCARD, { kind: "attached", cell: location.cell });
+        moveCard(state, uid, THREAT_DISCARD, { kind: "attached", cell: location.cell });
       }
       if (isOver(state)) return;
     }
@@ -103,9 +103,9 @@ function* playRound(state: GameState): Gen {
   log(state, { type: "threatStep", step: "alarm" });
   yield* raiseAlarm(state, 1);
   if (isOver(state)) return;
-  log(state, { type: "threatStep", step: "encounters" });
+  log(state, { type: "threatStep", step: "threats" });
   for (const rogue of state.rogues) {
-    if (rogue.status === "active") yield* drawEncounter(state, rogue);
+    if (rogue.status === "active") yield* drawThreat(state, rogue);
     if (isOver(state)) return;
   }
 }

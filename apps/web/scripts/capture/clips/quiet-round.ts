@@ -20,8 +20,8 @@ export default clip({
     d.caption("MOVE and ATTACK pass by themselves. There is nothing to say, so there is no box.");
     await reaches(d, "alarm");
     d.caption("ALARM. It rises, by itself.");
-    await reaches(d, "encounters");
-    d.caption("ENCOUNTERS. Spider's card waits for a press.");
+    await reaches(d, "threats");
+    d.caption("DRAW THREATS. Spider's card waits for a press.");
     await d.hold(4600);
     await d.click("button:Continue", { after: 0 });
     d.caption("Lydia's card waits for a press.");

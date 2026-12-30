@@ -480,7 +480,7 @@ describe("what is heard", () => {
   });
 });
 
-describe("the encounter deck coming on", () => {
+describe("the threat deck coming on", () => {
   it("stays where it lands until the first card has been pulled from it", async () => {
     const { does } = onScreen("Now", "round-to-play");
     does({ type: "choose", player: "spider", option: "endTurn" });
@@ -488,7 +488,7 @@ describe("the encounter deck coming on", () => {
     const card = () => document.querySelector(".r-now-card");
     for (let i = 0; i < 1000 && !card(); i++) await wait(20);
     await wait(5_000);
-    const deck = started.filter((a) => a.el.matches(".r-encounter-deck"));
+    const deck = started.filter((a) => a.el.matches(".r-threat-deck"));
     const [lands] = deck.filter((a) => a.frames.some((f) => f.transform));
     const open = deck.filter((a) => a.frames.some((f) => f.translate));
     // The card's face, the second half of its turn on the way.

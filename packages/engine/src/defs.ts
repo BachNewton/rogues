@@ -284,7 +284,7 @@ export interface ScenarioDef {
   /** Location def ids that pool cells draw from, without replacement. */
   pools: Record<string, string[]>;
   startCell: CellId;
-  encounterDeck: [string, number][];
+  threatDeck: [string, number][];
   setAside: string[];
   /** In ascending order of level. */
   alarmThresholds: AlarmThreshold[];

@@ -12,7 +12,7 @@ item's bottom-right corner; "—" means none. **×N** is the number of copies.
 
 ## Rogues
 
-| Rogue | Classes | Might | Dex | Agi | Will | Health | Ability |
+| Rogue | Classes | Might | Dex | Agi | Mind | Health | Ability |
 |---|---|---|---|---|---|---|---|
 | **Spider, The Boss** | Mastermind / Brute | 3 | 2 | 1 | 3 | 8 | The first event you play each round costs 1 less. |
 | **Lydia, The Master Thief** | Burglar / Grifter | 1 | 3 | 2 | 2 | 6 | When you remove the last lock from a location, your next move this turn doesn't cost an action. |
@@ -39,7 +39,7 @@ Skillful ×2, Good Luck Charm ×1 and First Aid ×1 (the print run holds both se
 
 | Card | Type | Cost | Uses | ×N | Text |
 |---|---|---|---|---|---|
-| Not Today | Event — Trick | 2 | — | 2 | **Fast.** Play when a Rogue draws an encounter card. Cancel it and they draw a new encounter card. |
+| Not Today | Event — Trick | 2 | — | 2 | **Fast.** Play when a Rogue draws a threat card. Cancel it and they draw a new threat card. |
 | Masterstroke | Event — Scheme | 3 | — | 2 | **Action.** Rogues get +2 to all of their skill tests this round. |
 | Cool Head | Event — Talent | 1 | — | 2 | **Action.** Shuffle up to three cards from a Rogue's discard pile into their deck. Remove Cool Head from the game. |
 | Plans within Plans | Event — Scheme | 2 | — | 2 | **Action.** Choose a Rogue at your location to draw three cards. Play only when **Unseen**. |
@@ -72,8 +72,8 @@ Skillful ×2, Good Luck Charm ×1 and First Aid ×1 (the print run holds both se
 | Quick | Event — Talent | 1 | — | 2 | **Fast.** Move to an adjacent location without taking opportunity attacks. |
 | Sleight of Hand | Event — Trick | 1 | — | 2 | **Fast.** Play when you roll a 1 on a die. Change that die to a 6 instead. |
 | Lure | Event — Scheme | 1 | — | 2 | **Action.** You may move an enemy from an adjacent location to your location. You and enemies can't leave your location this round. |
-| They Went That Way | Event — Trick | 2 | — | 2 | **Action.** Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, discard them. If they are **Unique**, you become **Hidden** instead. |
-| Stolen Uniform | Item — Clothing | 3 | 3 | 2 | As an action, spend a use: **Sneak**, adding your Will to the total. |
+| They Went That Way | Event — Trick | 2 | — | 2 | **Action.** Test Mind against the Awareness of an enemy at your location or an adjacent location. If you succeed, discard them. If they are **Unique**, you become **Hidden** instead. |
+| Stolen Uniform | Item — Clothing | 3 | 3 | 2 | As an action, spend a use: **Sneak**, adding your Mind to the total. |
 
 ### Mage (violet)
 
@@ -84,7 +84,7 @@ From the designer's Pactmage expansion. How a Spell's test works is in
 |---|---|---|---|---|---|
 | Knock | Event — Spell | 2 | — | 2 | **Action.** Pick two locks. Test 9 Dexterity or increase the Alarm by 1. |
 | Blood Lance | Event — Spell | 2 | — | 2 | **Action.** Deal 2 damage to an enemy at your location. Test 9 Might or take 1 damage. |
-| Invisibility | Event — Spell | 1 | — | 2 | **Action.** You become **Hidden**. Test 9 Will or discard 5 cards from your deck. |
+| Invisibility | Event — Spell | 1 | — | 2 | **Action.** You become **Hidden**. Test 9 Mind or discard 5 cards from your deck. |
 | Transmutation | Event — Spell | 1 | — | 2 | **Action.** You gain 5 Gear. At the end of your turn, test 9 Agility or lose 5 Gear. |
 | Arcane Focus | Item — Charm | 3 | 4 | 2 | Spend a use and exhaust: You get +2 on a test on a Spell card. |
 
@@ -94,12 +94,12 @@ From the designer's Pactmage expansion. How a Spell's test works is in
 |---|---|---|---|---|---|
 | Shiv | Item — Weapon | 1 | 4 | 4 | As an action spend a use: Attack with +2 Might. |
 | Lockpicks | Item — Tool | 2 | 4 | 4 | As an action spend a charge: Pick locks with +2 Dexterity. |
-| Good Luck Charm | Item — Charm | 1 | 3 | 2 | Spend a use and exhaust: You get +2 to a Will test or +1 to another test. |
+| Good Luck Charm | Item — Charm | 1 | 3 | 2 | Spend a use and exhaust: You get +2 to a Mind test or +1 to another test. |
 | Hidden Cache | Event — Scheme | 1 | — | 4 | **Action.** Gain 4 gear. |
 | Skillful | Event — Talent | 2 | — | 4 | **Fast.** Play before rolling for any test. You get +3 to that test. |
 | First Aid | Event — Talent | 2 | — | 2 | **Action.** Heal 2 damage or discard an injury from a Rogue at your location. |
 
-## Encounter deck
+## Threat deck
 
 23 cards: 7 enemies and 16 dangers.
 
@@ -119,7 +119,7 @@ From the designer's Pactmage expansion. How a Spell's test works is in
 | Raise the Alarm | Security | 3 | Test 12 Agility. If you fail, increase the Alarm level. |
 | Hail of Arrows | Attack | 3 | Test Agility with a DC equal to your room's Defense. If you fail, take 1 damage. If you fail by 3 or more, take 2 damage instead. |
 | Grasping Shadows | Shadow | 2 | Attach to your location. At the end of each player phase, if there are any Rogues at that location, deal 2 damage to each of them and discard Grasping Shadows. |
-| Crack Under Pressure | Stress | 2 | Test 10 Will. If you fail, discard the top 3 cards of your deck. |
+| Crack Under Pressure | Stress | 2 | Test 10 Mind. If you fail, discard the top 3 cards of your deck. |
 | Encumbered | Stress | 2 | Test 12 Might. If you fail, discard an item from play. If you can't, you lose 3 gear. |
 | Sprained Ankle | Injury | 2 | **Injury** — Put Sprained Ankle into play. Moving costs you 2 actions. At the end of your turn, test 10 Might if you moved this turn, or 8 Might if you didn't. If you succeed, discard Sprained Ankle. |
 
@@ -143,14 +143,14 @@ Alarm thresholds:
 
 ### Set-aside enemies
 
-These start out of play, not in the encounter deck. Once one leaves play,
+These start out of play, not in the threat deck. Once one leaves play,
 defeated or discarded, it is removed from the game.
 
 - **Varick** appears once, in the Front Office: when it is revealed, or when the
   Alarm reaches 10, whichever comes first.
 - **Four Imperial Guards**: one for each Patrol Route among the passages, put into
   play there when it is revealed, and two for the Barracks, put into play there
-  when it is revealed. They are the same card as the encounter deck's three, but
+  when it is revealed. They are the same card as the threat deck's three, but
   never join that deck.
 
 | Enemy | Traits | Defense | Awareness | Damage | Health | Text |
@@ -216,7 +216,7 @@ Face-up sides:
 |---|---|---|---|---|
 | Cell Block Gate | Prison | 8 | 2P | When you end your turn here, discard the top card of your deck. |
 | Cell Block A | Prison | 8 | 2P | Rogues start here. As an action, draw a card and gain 1 gear. *(Limit once each per round.)* |
-| Barlo's Cell | Prison | — | — | As an action, test 9 Will or Might to convince Barlo to come with you. |
+| Barlo's Cell | Prison | — | — | As an action, test 9 Mind or Might to convince Barlo to come with you. |
 | Holding Cells | Prison | — | — | As an action, choose one: gain 4 gear, or search your deck for an item card and draw it. *(Limit once each per game.)* |
 | Front Office | Prison | 8 | — | **On Reveal:** **Imperial Guards** have **Hunter** for the rest of the scenario. If Varick has not appeared yet, he appears here. |
 | Barracks | Prison | — | — | **On Reveal:** Two **Imperial Guards** appear here. *(See Set-aside enemies.)* **As an action:** While you are Hidden or there are no guards here, gain 3 gear and 1 XP. *(Group limit once per game.)* |

@@ -17,7 +17,7 @@ export function seesZone(zone: Zone, viewer: RogueId): boolean {
     case "hand":
       return zone.rogue === viewer;
     case "deck":
-    case "encounterDeck":
+    case "threatDeck":
     case "setAside":
       return false;
     default:
@@ -49,7 +49,7 @@ export function viewFor(state: GameState, player: RogueId): GameState {
   const view = structuredClone(state);
   view.rng = 0;
   view.forcedDice = [];
-  view.encounterDeck = view.encounterDeck.map(() => HIDDEN_CARD);
+  view.threatDeck = view.threatDeck.map(() => HIDDEN_CARD);
   view.setAside = view.setAside.map(() => HIDDEN_CARD);
   for (const rogue of view.rogues) {
     rogue.deck =

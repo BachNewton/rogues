@@ -57,11 +57,11 @@ export const PHASE_GLYPHS: Record<RoundPhase, GlyphName> = {
   openingHands: "swap",
   refresh: "round",
   turns: "player",
-  phaseEnd: "encounter",
+  phaseEnd: "threat",
   move: "move",
   attack: "attack",
   alarm: "alarm",
-  encounters: "encounter",
+  threats: "threat",
 };
 
 /** The Alarm: its level, the next one that sets something off, and a segment per level with those marked. */

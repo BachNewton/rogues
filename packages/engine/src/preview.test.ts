@@ -156,7 +156,7 @@ describe("resolvedTestTerms", () => {
   });
 
   it("names each card that gave the round a bonus, once the round is over too", () => {
-    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    const game = newGame({ threats: ["heightened-security", "heightened-security"] });
     game.debug({ op: "setGear", rogue: "spider", value: 9 });
     const cards = [1, 2].map(() => {
       game.debug({ op: "giveCard", rogue: "spider", defId: "masterstroke" });

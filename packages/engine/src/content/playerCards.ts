@@ -204,11 +204,11 @@ const MASTERMIND: PlayerCardDef[] = [
     cardClass: "mastermind",
     cost: 2,
     uses: null,
-    text: "Fast. Play when a Rogue draws an encounter card. Cancel it and they draw a new encounter card.",
+    text: "Fast. Play when a Rogue draws a threat card. Cancel it and they draw a new threat card.",
     fast: {
-      trigger: "encounterDrawn",
+      trigger: "threatDrawn",
       *resolve(_ctx, trigger) {
-        if (trigger?.kind === "encounterDrawn") trigger.cancelled = true;
+        if (trigger?.kind === "threatDrawn") trigger.cancelled = true;
       },
     },
   },
@@ -743,7 +743,7 @@ const GRIFTER: PlayerCardDef[] = [
     cardClass: "grifter",
     cost: 2,
     uses: null,
-    text: "Action. Test Will against the Awareness of an enemy at your location or an adjacent location. If you succeed, discard them. If they are Unique, you become Hidden instead.",
+    text: "Action. Test Mind against the Awareness of an enemy at your location or an adjacent location. If you succeed, discard them. If they are Unique, you become Hidden instead.",
     action: {
       canPlay: (ctx) => misleadable(ctx).length > 0,
       whyNot: (ctx) =>
@@ -753,13 +753,13 @@ const GRIFTER: PlayerCardDef[] = [
               ctx.state,
               ctx.rogue,
               "They Went That Way",
-              "tests Will against an enemy at your location or a connected one.",
+              "tests Mind against an enemy at your location or a connected one.",
             ),
       *resolve(ctx) {
         const enemy = yield* chooseEnemy(ctx, misleadable(ctx), "They Went That Way: which enemy?");
         const target = getEnemy(ctx.state, enemy);
         const { success } = yield* skillTest(ctx.state, ctx.rogue, {
-          stat: "will",
+          stat: "mind",
           target: enemyDef(target).awareness,
           label: "They Went That Way",
         });
@@ -778,7 +778,7 @@ const GRIFTER: PlayerCardDef[] = [
     cardClass: "grifter",
     cost: 3,
     uses: 3,
-    text: "Sneak, adding your Will to the total.",
+    text: "Sneak, adding your Mind to the total.",
     abilities: [
       {
         id: "sneak",
@@ -790,7 +790,7 @@ const GRIFTER: PlayerCardDef[] = [
         whyNot: (ctx) => cantSneak(ctx.state, ctx.rogue, "Stolen Uniform", "lets"),
         *resolve(ctx) {
           yield* attemptSneak(ctx.state, ctx.rogue, {
-            extraStats: ["will"],
+            extraStats: ["mind"],
             label: "Stolen Uniform",
             source: ctx.uid,
           });
@@ -906,7 +906,7 @@ const MAGE: PlayerCardDef[] = [
     cardClass: "mage",
     cost: 1,
     uses: null,
-    text: "Action. You become Hidden. Test 9 Will or discard 5 cards from your deck.",
+    text: "Action. You become Hidden. Test 9 Mind or discard 5 cards from your deck.",
     action: {
       canPlay: (ctx) => canHide(ctx.state, ctx.rogue),
       whyNot: (ctx) => cantBeHidden(ctx.state, ctx.rogue),
@@ -915,7 +915,7 @@ const MAGE: PlayerCardDef[] = [
           state,
           rogue,
           {
-            stat: "will",
+            stat: "mind",
             target: 9,
             label: "Invisibility",
             price: {
@@ -1039,11 +1039,11 @@ const NEUTRAL: PlayerCardDef[] = [
     cardClass: "neutral",
     cost: 1,
     uses: 3,
-    text: "You get +2 to a Will test or +1 to another test.",
+    text: "You get +2 to a Mind test or +1 to another test.",
     abilities: [
       {
         id: "luck",
-        label: "+1 (+2 on a Will test)",
+        label: "+1 (+2 on a Mind test)",
         timing: "beforeTest",
         exhaust: true,
         spendUse: true,
@@ -1053,7 +1053,7 @@ const NEUTRAL: PlayerCardDef[] = [
         whyNot: (ctx, trigger) => notOwnTest(ctx, trigger, "Good Luck Charm"),
         *resolve(ctx, trigger) {
           const test = ownTest(ctx, trigger);
-          if (test) test.bonus += test.stats[0] === "will" ? 2 : 1;
+          if (test) test.bonus += test.stats[0] === "mind" ? 2 : 1;
         },
       },
     ],

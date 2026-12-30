@@ -24,9 +24,9 @@ describe("roundProgress", () => {
     ]);
   });
 
-  it("names the threat phase's step while an encounter waits", () => {
+  it("names the threat phase's step while a threat waits", () => {
     // Heightened Security asks nothing, so a second-round test needs a window: an enemy's attack.
-    const game = newGame({ encounters: ["imperial-guard", "imperial-guard"] });
+    const game = newGame({ threats: ["imperial-guard", "imperial-guard"] });
     game.debug({ op: "giveCard", rogue: "lydia", defId: "dodge" });
     game.debug({ op: "setGear", rogue: "lydia", value: 5 });
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
@@ -41,7 +41,7 @@ describe("roundProgress", () => {
       "Move:done",
       "Attack:now",
       "Alarm:next",
-      "Encounters:next",
+      "Draw threats:next",
     ]);
   });
 
@@ -49,7 +49,7 @@ describe("roundProgress", () => {
     const game = newGame();
     endTurn(game);
     endTurn(game);
-    // Whatever the encounters ask, the first answer will do.
+    // Whatever the threats ask, the first answer will do.
     while (game.state.round === 1) {
       const prompt = pending(game);
       const option = prompt.options.find((o) => o.kind !== "play" && o.kind !== "ability");
@@ -62,7 +62,7 @@ describe("roundProgress", () => {
       "move",
       "attack",
       "alarm",
-      "encounters",
+      "threats",
     ]);
   });
 });
@@ -193,8 +193,8 @@ describe("locationText", () => {
 
 describe("roundOutlook", () => {
   const shorts = (game: Game) => {
-    const { phaseEnd, move, attack, alarm, encounters } = roundOutlook(game.state);
-    return [phaseEnd, move, attack, alarm, encounters].map((o) => o.short);
+    const { phaseEnd, move, attack, alarm, threats } = roundOutlook(game.state);
+    return [phaseEnd, move, attack, alarm, threats].map((o) => o.short);
   };
 
   it("says a threat phase with no enemies does nothing but raise the Alarm and deal cards", () => {
@@ -218,7 +218,7 @@ describe("roundOutlook", () => {
   });
 
   it("names a card that acts at the end of the player phase, while a rogue is in its room", () => {
-    const game = newGame({ encounters: ["grasping-shadows", "heightened-security"] });
+    const game = newGame({ threats: ["grasping-shadows", "heightened-security"] });
     endTurn(game);
     endTurn(game);
     expect(roundOutlook(game.state).phaseEnd).toMatchObject({
@@ -288,7 +288,7 @@ describe("roundOutlook", () => {
   });
 
   it("counts only what a step being played has left, and never changes the game", () => {
-    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    const game = newGame({ threats: ["heightened-security", "heightened-security"] });
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" });
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" });
     game.record = true;

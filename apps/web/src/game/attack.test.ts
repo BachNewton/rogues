@@ -6,7 +6,7 @@ import { moments } from "./moments.ts";
 
 describe("the attack on screen", () => {
   it("is the one in the step shown, with the damage it did", () => {
-    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    const game = newGame({ threats: ["heightened-security", "heightened-security"] });
     game.record = true;
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
     const enemy = game.state.enemies[0]?.uid;
@@ -20,7 +20,7 @@ describe("the attack on screen", () => {
   });
 
   it("is the one a window on its damage answers, while the window waits", () => {
-    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    const game = newGame({ threats: ["heightened-security", "heightened-security"] });
     game.debug({ op: "giveCard", rogue: "lydia", defId: "dodge" });
     game.debug({ op: "setGear", rogue: "lydia", value: 5 });
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });

@@ -195,5 +195,5 @@ const STAT_NAMES: Record<Stat, string> = {
   might: "Might",
   dexterity: "Dexterity",
   agility: "Agility",
-  will: "Will",
+  mind: "Mind",
 };

@@ -14,8 +14,8 @@ export default clip({
     d.caption("On to Attack.");
     await reaches(d, "alarm");
     d.caption("Then the Alarm, and it rises as the light gets there.");
-    await reaches(d, "encounters");
-    d.caption("Then Encounters.");
+    await reaches(d, "threats");
+    d.caption("Then Draw threats.");
     await d.hold(2200);
   },
 });

@@ -235,11 +235,11 @@ export function roundPhases(state: GameState): PhaseData[] {
         add(id, label, status, note);
         break;
       }
-      case "encounters": {
-        const drawn = new Set(events.flatMap((e) => (e.type === "encounterDrawn" ? [e.rogue] : [])))
+      case "threats": {
+        const drawn = new Set(events.flatMap((e) => (e.type === "threatDrawn" ? [e.rogue] : [])))
           .size;
-        const note = drawn > 0 ? `${drawn} drawn` : outlook.encounters.short;
-        const left = outlook.encounters.count - drawn;
+        const note = drawn > 0 ? `${drawn} drawn` : outlook.threats.short;
+        const left = outlook.threats.count - drawn;
         add(id, label, status, note, counting(drawn, left, status));
         break;
       }

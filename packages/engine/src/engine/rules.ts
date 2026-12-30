@@ -150,7 +150,7 @@ export function* attemptSneak(
   return result.success;
 }
 
-/** Enemies at or next to the rogue (targets for Will tests against Awareness). */
+/** Enemies at or next to the rogue (targets for Mind tests against Awareness). */
 export function nearbyEnemies(state: GameState, rogue: RogueState): Uid[] {
   return attackTargets(state, rogue, true);
 }

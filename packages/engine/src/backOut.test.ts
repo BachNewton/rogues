@@ -204,7 +204,7 @@ describe("backing out of a test", () => {
     const before = game.snapshot();
 
     game.choose("spider", "location:convince");
-    game.choose("spider", "choice:will");
+    game.choose("spider", "choice:mind");
 
     backsOutTo(game, before, "spider", 2);
   });
@@ -460,8 +460,8 @@ describe("no backing out of", () => {
     isFinal(game);
   });
 
-  it("an encounter card's test", () => {
-    const game = newGame({ encounters: ["raise-the-alarm", "raise-the-alarm"] });
+  it("a threat card's test", () => {
+    const game = newGame({ threats: ["raise-the-alarm", "raise-the-alarm"] });
     endTurn(game);
     endTurn(game);
     // Raise the Alarm's test waits for its roll in the threat phase.

@@ -158,7 +158,7 @@ describe("an opening hand", () => {
 
 describe("the round's own moments", () => {
   it("are each part of the round, and each enemy's move and attack, with nothing left out", () => {
-    const game = recorded({ encounters: ["heightened-security", "imperial-guard"] });
+    const game = recorded({ threats: ["heightened-security", "imperial-guard"] });
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" });
     endTurn(game);
     endTurn(game);
@@ -170,14 +170,14 @@ describe("the round's own moments", () => {
       ["threatStep", "enemyAttacked", "damage"],
       ["enemyAttacked", "damage"],
       ["threatStep", "alarm"],
-      ["threatStep", "encounterDrawn", "cardMoved", "locks", "cardMoved", "encounterResolved"],
-      ["encounterDrawn", "cardMoved", "cardMoved", "encounterResolved"],
+      ["threatStep", "threatDrawn", "cardMoved", "locks", "cardMoved", "threatResolved"],
+      ["threatDrawn", "cardMoved", "cardMoved", "threatResolved"],
     ]);
     expect(types(played.at(-1)?.events ?? []).slice(0, 2)).toEqual(["roundStarted", "phase"]);
   });
 
   it("include the steps in which nothing moves and nothing attacks", () => {
-    const game = recorded({ encounters: ["heightened-security", "heightened-security"] });
+    const game = recorded({ threats: ["heightened-security", "heightened-security"] });
     endTurn(game);
     endTurn(game);
     expect(told(game).slice(1, 3)).toEqual([
@@ -187,7 +187,7 @@ describe("the round's own moments", () => {
   });
 
   it("go back to before a prompt they asked: an attack that waited on a response", () => {
-    const game = recorded({ encounters: ["heightened-security", "heightened-security"] });
+    const game = recorded({ threats: ["heightened-security", "heightened-security"] });
     game.debug({ op: "giveCard", rogue: "lydia", defId: "dodge" });
     game.debug({ op: "setGear", rogue: "lydia", value: 5 });
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
@@ -201,7 +201,7 @@ describe("the round's own moments", () => {
   });
 
   it("include the part the last rogue died in: the end of the player phase", () => {
-    const game = recorded({ rogues: ["spider"], encounters: ["grasping-shadows"] });
+    const game = recorded({ rogues: ["spider"], threats: ["grasping-shadows"] });
     endTurn(game);
     game.debug({ op: "setHealth", rogue: "spider", value: 1 });
     endTurn(game);
@@ -213,7 +213,7 @@ describe("the round's own moments", () => {
   });
 
   it("include the Refresh the last rogue died in", () => {
-    const game = recorded({ rogues: ["spider"], encounters: ["heightened-security"] });
+    const game = recorded({ rogues: ["spider"], threats: ["heightened-security"] });
     emptyDeck(game);
     game.debug({ op: "setHealth", rogue: "spider", value: 1 });
     endTurn(game);
@@ -288,7 +288,7 @@ describe("an Alarm threshold", () => {
 
   /** Raise the Alarm drawn at Alarm 9 and failed. */
   function raised(before: (game: Game) => void = () => {}): Game {
-    const game = recorded({ encounters: ["raise-the-alarm", "heightened-security"] });
+    const game = recorded({ threats: ["raise-the-alarm", "heightened-security"] });
     // One goes up by itself first, in the alarm step.
     game.debug({ op: "setAlarm", value: 8 });
     before(game);
@@ -311,28 +311,28 @@ describe("an Alarm threshold", () => {
     ]);
   });
 
-  it("reached by an encounter is apart from the encounter, told from its draw", () => {
+  it("reached by a threat is apart from the threat, told from its draw", () => {
     expect(told(raised()).slice(0, 2)).toEqual([
-      ["round", ["threatStep", "encounterDrawn", "cardMoved", ...TEST, "alarm"]],
-      ["threshold", ["alarmThreshold", "cardMoved", "cardMoved", "encounterResolved"]],
+      ["round", ["threatStep", "threatDrawn", "cardMoved", ...TEST, "alarm"]],
+      ["threshold", ["alarmThreshold", "cardMoved", "cardMoved", "threatResolved"]],
     ]);
   });
 
   it("that did nothing is part of what reached it", () => {
     const game = raised((g) => g.debug({ op: "spawnEnemy", defId: "varick", cell: "A1" }));
     expect(told(game)[0]?.[1]).toEqual([
-      ...["threatStep", "encounterDrawn", "cardMoved", ...TEST],
-      ...["alarm", "alarmThreshold", "cardMoved", "encounterResolved"],
+      ...["threatStep", "threatDrawn", "cardMoved", ...TEST],
+      ...["alarm", "alarmThreshold", "cardMoved", "threatResolved"],
     ]);
   });
 });
 
-describe("an encounter with a test", () => {
+describe("a threat with a test", () => {
   const TEST = ["testStarted", "rolled", "testResolved"];
 
   /** Hail of Arrows drawn for Spider and missed, with or without a Dodge to ask about. */
   function hail(dodge: boolean, record = true): Game {
-    const game = newGame({ encounters: ["hail-of-arrows", "heightened-security"] });
+    const game = newGame({ threats: ["hail-of-arrows", "heightened-security"] });
     if (dodge) game.debug({ op: "giveCard", rogue: "spider", defId: "dodge" });
     game.record = record;
     endTurn(game);
@@ -345,8 +345,8 @@ describe("an encounter with a test", () => {
     expect(told(hail(false))[0]).toEqual([
       "round",
       [
-        ...["threatStep", "encounterDrawn", "cardMoved", ...TEST],
-        ...["damage", "cardMoved", "encounterResolved"],
+        ...["threatStep", "threatDrawn", "cardMoved", ...TEST],
+        ...["damage", "cardMoved", "threatResolved"],
       ],
     ]);
   });
@@ -359,7 +359,7 @@ describe("an encounter with a test", () => {
     rebuilt.record = true;
     for (const g of [game, rebuilt]) {
       g.choose("spider", "pass:spider");
-      expect(told(g)[0]).toEqual(["round", ["damage", "cardMoved", "encounterResolved"]]);
+      expect(told(g)[0]).toEqual(["round", ["damage", "cardMoved", "threatResolved"]]);
     }
     expect(moments(rebuilt)).toEqual(moments(game));
   });
@@ -411,9 +411,9 @@ describe("in every game", () => {
         expect(moment.events).toEqual(log.slice(at.start, at.end));
         expect(log[at.end]?.type).not.toBe("died");
       }
-      // An encounter and a reveal each end a moment, where they say they are over.
+      // A threat and a reveal each end a moment, where they say they are over.
       for (const [i, { event, state }] of game.updates.entries()) {
-        if (event.type === "encounterResolved" || event.type === "revealResolved") {
+        if (event.type === "threatResolved" || event.type === "revealResolved") {
           expect(found.some((m) => span(m).end === from + i + 1)).toBe(true);
         }
         if (ROUND_PHASES.includes(state.phase) && NEWS.includes(event.type)) untold.add(from + i);

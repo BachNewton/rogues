@@ -6,12 +6,12 @@ import { scaledLocks, shuffle } from "./state.ts";
 import {
   createCard,
   deckOf,
-  ENCOUNTER_DECK,
   handOf,
   moveCard,
   SET_ASIDE,
   shufflePile,
   stackOnTop,
+  THREAT_DECK,
   topOf,
 } from "./zones.ts";
 
@@ -25,8 +25,8 @@ export interface GameSetup {
   arrange?: {
     /** Per rogue: card def ids to put on top of their deck, in draw order (the first five are the opening hand). */
     decks?: Record<string, string[]>;
-    /** Encounter card def ids to put on top of the encounter deck, in draw order. */
-    encounters?: string[];
+    /** Threat card def ids to put on top of the threat deck, in draw order. */
+    threats?: string[];
     /** Per pool: location def ids in the order they fill the pool's cells. */
     pools?: Record<string, string[]>;
   };
@@ -79,8 +79,8 @@ export function createState(setup: GameSetup): GameState {
     rogues: [],
     startingRogues: setup.rogues.length,
     cards: [],
-    encounterDeck: [],
-    encounterDiscard: [],
+    threatDeck: [],
+    threatDiscard: [],
     resolving: [],
     effects: [],
     setAside: [],
@@ -177,12 +177,12 @@ export function createState(setup: GameSetup): GameState {
     }
   }
 
-  // Encounter deck and set-aside cards
-  for (const [cardId, count] of scenario.encounterDeck) {
-    for (let i = 0; i < count; i++) createCard(state, cardId, null, ENCOUNTER_DECK);
+  // Threat deck and set-aside cards
+  for (const [cardId, count] of scenario.threatDeck) {
+    for (let i = 0; i < count; i++) createCard(state, cardId, null, THREAT_DECK);
   }
-  shufflePile(state, ENCOUNTER_DECK);
-  if (setup.arrange?.encounters) stackOnTop(state, ENCOUNTER_DECK, setup.arrange.encounters);
+  shufflePile(state, THREAT_DECK);
+  if (setup.arrange?.threats) stackOnTop(state, THREAT_DECK, setup.arrange.threats);
   for (const cardId of scenario.setAside) createCard(state, cardId, null, SET_ASIDE, true);
 
   return state;

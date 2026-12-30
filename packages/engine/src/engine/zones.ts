@@ -12,8 +12,8 @@ export const deckOf = (rogue: RogueId): Zone => ({ kind: "deck", rogue });
 export const handOf = (rogue: RogueId): Zone => ({ kind: "hand", rogue });
 export const discardOf = (rogue: RogueId): Zone => ({ kind: "discard", rogue });
 export const inPlayOf = (rogue: RogueId): Zone => ({ kind: "inPlay", rogue });
-export const ENCOUNTER_DECK: Zone = { kind: "encounterDeck" };
-export const ENCOUNTER_DISCARD: Zone = { kind: "encounterDiscard" };
+export const THREAT_DECK: Zone = { kind: "threatDeck" };
+export const THREAT_DISCARD: Zone = { kind: "threatDiscard" };
 export const RESOLVING: Zone = { kind: "resolving" };
 export const SET_ASIDE: Zone = { kind: "setAside" };
 
@@ -37,7 +37,7 @@ export function allZones(state: GameState): Zone[] {
   for (const { id } of state.rogues) {
     zones.push(deckOf(id), handOf(id), discardOf(id), inPlayOf(id), { kind: "removed", rogue: id });
   }
-  zones.push(ENCOUNTER_DECK, ENCOUNTER_DISCARD, RESOLVING, SET_ASIDE);
+  zones.push(THREAT_DECK, THREAT_DISCARD, RESOLVING, SET_ASIDE);
   for (const { cell } of state.locations) {
     zones.push({ kind: "enemies", cell }, { kind: "attached", cell });
   }
@@ -56,10 +56,10 @@ function pileOf(state: GameState, zone: Zone): Uid[] | null {
       return getRogue(state, zone.rogue).discard;
     case "removed":
       return zone.rogue === null ? state.removed : getRogue(state, zone.rogue).removed;
-    case "encounterDeck":
-      return state.encounterDeck;
-    case "encounterDiscard":
-      return state.encounterDiscard;
+    case "threatDeck":
+      return state.threatDeck;
+    case "threatDiscard":
+      return state.threatDiscard;
     case "resolving":
       return state.resolving;
     case "setAside":
@@ -103,8 +103,8 @@ export function zoneOf(state: GameState, uid: Uid): Zone {
     if (rogue.inPlay.some((c) => c.uid === uid)) return inPlayOf(rogue.id);
     if (rogue.removed.includes(uid)) return { kind: "removed", rogue: rogue.id };
   }
-  if (state.encounterDeck.includes(uid)) return { ...ENCOUNTER_DECK };
-  if (state.encounterDiscard.includes(uid)) return { ...ENCOUNTER_DISCARD };
+  if (state.threatDeck.includes(uid)) return { ...THREAT_DECK };
+  if (state.threatDiscard.includes(uid)) return { ...THREAT_DISCARD };
   if (state.resolving.includes(uid)) return { ...RESOLVING };
   if (state.setAside.includes(uid)) return { ...SET_ASIDE };
   const enemy = state.enemies.find((e) => e.uid === uid);
@@ -118,13 +118,13 @@ export function zoneOf(state: GameState, uid: Uid): Zone {
 
 /**
  * Where a card goes when it leaves play: its owner's discard pile, the
- * encounter discard pile, or, for a scenario card, out of the game.
+ * threat discard pile, or, for a scenario card, out of the game.
  */
 export function discardZoneOf(state: GameState, uid: Uid): Zone {
   const card = state.cards[uid];
   if (!card) throw new Error(`No card ${uid}`);
   if (card.owner !== null) return discardOf(card.owner);
-  return card.scenario ? { kind: "removed", rogue: null } : { ...ENCOUNTER_DISCARD };
+  return card.scenario ? { kind: "removed", rogue: null } : { ...THREAT_DISCARD };
 }
 
 function take(state: GameState, uid: Uid, from: Zone): void {
@@ -173,7 +173,7 @@ function put(state: GameState, uid: Uid, to: Zone): void {
 
 /**
  * Brings a new card into the game, in a zone. Setup builds the opening this
- * way: every card in its owner's deck, the encounter deck or set aside.
+ * way: every card in its owner's deck, the threat deck or set aside.
  */
 export function createCard(
   state: GameState,
@@ -209,9 +209,9 @@ export function moveCard(state: GameState, uid: Uid, to: Zone, from?: Zone): voi
   log(state, { type: "cardMoved", card: uid, from: actual, to: { ...to } });
 }
 
-/** Shuffles a rogue's deck or the encounter deck. */
+/** Shuffles a rogue's deck or the threat deck. */
 export function shufflePile(state: GameState, zone: Zone): void {
-  if (zone.kind !== "deck" && zone.kind !== "encounterDeck") {
+  if (zone.kind !== "deck" && zone.kind !== "threatDeck") {
     throw new Error(`${zoneName(zone)} is never shuffled`);
   }
   const pile = pileOf(state, zone) as Uid[];

@@ -20,11 +20,11 @@ import {
   cardsIn,
   deckOf,
   discardOf,
-  ENCOUNTER_DECK,
-  ENCOUNTER_DISCARD,
   handOf,
   inPlayOf,
   moveCard,
+  THREAT_DECK,
+  THREAT_DISCARD,
   topOf,
   zoneOf,
 } from "./engine/zones.ts";
@@ -84,7 +84,7 @@ describe("setup", () => {
     expect(locks(game, "B2")).toBe(0); // passage back
     const b2 = game.state.locations.find((l) => l.cell === "B2");
     expect(b2?.revealed).toBe(false);
-    expect(game.state.encounterDeck).toHaveLength(23);
+    expect(game.state.threatDeck).toHaveLength(23);
     // Varick, a guard for each of the two Patrol Routes, and two for the Barracks, and Barlo.
     expect(setAsideIds(game)).toEqual(["varick", ...guardIds(4), "barlo"]);
   });
@@ -602,7 +602,7 @@ describe("Masterstroke", () => {
   });
 
   it("gives every rogue +2 to their tests for the rest of the round, threat phase included", () => {
-    const game = newGame({ encounters: ["raise-the-alarm", "heightened-security"] });
+    const game = newGame({ threats: ["raise-the-alarm", "heightened-security"] });
     game.debug({ op: "giveCard", rogue: "spider", defId: "masterstroke" });
     game.choose("spider", `play:${inHand(game, "spider", "masterstroke")}`);
 
@@ -652,8 +652,8 @@ describe("the roll", () => {
     expect(locks(game, "B1")).toBe(3);
   });
 
-  it("an encounter card's test waits for the roll too", () => {
-    const game = newGame({ encounters: ["raise-the-alarm", "heightened-security"] });
+  it("a threat card's test waits for the roll too", () => {
+    const game = newGame({ threats: ["raise-the-alarm", "heightened-security"] });
     endTurn(game);
     endTurn(game);
     const p = pending(game);
@@ -796,7 +796,7 @@ describe("reaction windows", () => {
     });
 
     it("can't soften a failure by more than 2: Hail of Arrows", () => {
-      const game = newGame({ encounters: ["hail-of-arrows", "heightened-security"] });
+      const game = newGame({ threats: ["hail-of-arrows", "heightened-security"] });
       game.debug({ op: "setGear", rogue: "spider", value: 10 });
       game.debug({ op: "giveCard", rogue: "spider", defId: plan });
       endTurn(game);
@@ -821,7 +821,7 @@ describe("reaction windows", () => {
   });
 
   it("Dodge: prevents an enemy's damage", () => {
-    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    const game = newGame({ threats: ["heightened-security", "heightened-security"] });
     game.debug({ op: "giveCard", rogue: "lydia", defId: "dodge" });
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
     endTurn(game);
@@ -834,7 +834,7 @@ describe("reaction windows", () => {
   });
 
   it("Dodge: a second one isn't asked for once the damage is prevented", () => {
-    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    const game = newGame({ threats: ["heightened-security", "heightened-security"] });
     game.debug({ op: "giveCard", rogue: "lydia", defId: "dodge" });
     game.debug({ op: "giveCard", rogue: "lydia", defId: "dodge" });
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
@@ -852,31 +852,31 @@ describe("reaction windows", () => {
 
   it("Not Today: a second one isn't asked for on a card already cancelled", () => {
     const game = newGame({
-      encounters: ["heightened-security", "raise-the-alarm", "heightened-security"],
+      threats: ["heightened-security", "raise-the-alarm", "heightened-security"],
     });
     game.debug({ op: "giveCard", rogue: "spider", defId: "not-today" });
     game.debug({ op: "giveCard", rogue: "spider", defId: "not-today" });
     endTurn(game);
     endTurn(game);
     const first = pending(game).trigger;
-    if (first?.kind !== "encounterDrawn") {
-      throw new Error("expected the window on Spider's encounter card");
+    if (first?.kind !== "threatDrawn") {
+      throw new Error("expected the window on Spider's threat card");
     }
     const cancelled = first.card;
     game.choose("spider", `play:${inHand(game, "spider", "not-today")}`);
     const next = game.state.pending?.trigger;
-    const again = next?.kind === "encounterDrawn" && next.card === cancelled;
+    const again = next?.kind === "threatDrawn" && next.card === cancelled;
     expect(again).toBe(false);
   });
 
-  it("Not Today: cancels an encounter card and draws another", () => {
+  it("Not Today: cancels a threat card and draws another", () => {
     const game = newGame({
-      encounters: ["heightened-security", "raise-the-alarm", "heightened-security"],
+      threats: ["heightened-security", "raise-the-alarm", "heightened-security"],
     });
     game.debug({ op: "giveCard", rogue: "spider", defId: "not-today" });
     endTurn(game);
     endTurn(game);
-    expect(pending(game).trigger?.kind).toBe("encounterDrawn");
+    expect(pending(game).trigger?.kind).toBe("threatDrawn");
     game.debug({ op: "forceDice", values: [6, 6] }); // Raise the Alarm, drawn next, passes
     game.choose("spider", `play:${inHand(game, "spider", "not-today")}`);
     passWindows(game);
@@ -888,8 +888,8 @@ describe("reaction windows", () => {
 });
 
 describe("enemies and the threat phase", () => {
-  it("enemies attack every rogue they see; the alarm rises; each rogue draws an encounter", () => {
-    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+  it("enemies attack every rogue they see; the alarm rises; each rogue draws a threat", () => {
+    const game = newGame({ threats: ["heightened-security", "heightened-security"] });
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
     endTurn(game);
     endTurn(game);
@@ -901,7 +901,7 @@ describe("enemies and the threat phase", () => {
   });
 
   it("hidden rogues are ignored, until the next round starts", () => {
-    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    const game = newGame({ threats: ["heightened-security", "heightened-security"] });
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
     endTurn(game);
     game.debug({ op: "forceDice", values: [3, 3] }); // 6 + Agi 2 = 8 vs Awareness 8
@@ -915,7 +915,7 @@ describe("enemies and the threat phase", () => {
   });
 
   it("enemies move from an adjacent location into a rogue's", () => {
-    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    const game = newGame({ threats: ["heightened-security", "heightened-security"] });
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" });
     endTurn(game);
     endTurn(game);
@@ -924,7 +924,7 @@ describe("enemies and the threat phase", () => {
   });
 
   it("Varick hunts from afar, retaliates, and pins rogues at his location", () => {
-    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    const game = newGame({ threats: ["heightened-security", "heightened-security"] });
     game.debug({ op: "spawnEnemy", defId: "varick", cell: "E4" });
     endTurn(game);
     endTurn(game);
@@ -974,7 +974,7 @@ describe("They Went That Way", () => {
     return game.state.enemies.at(-1)?.uid as number;
   }
 
-  /** The rogue plays the card on an enemy, and its Will test rolls these dice. */
+  /** The rogue plays the card on an enemy, and its Mind test rolls these dice. */
   function outwit(game: Game, id: string, enemy: number, dice = [6, 6]): void {
     const defId = "they-went-that-way";
     game.debug({ op: "giveCard", rogue: id, defId });
@@ -991,7 +991,7 @@ describe("They Went That Way", () => {
   function withVarick(): { game: Game; varick: number; guard: number } {
     const game = newGame({
       rogues: ["falo", "spider"],
-      encounters: ["heightened-security", "heightened-security"],
+      threats: ["heightened-security", "heightened-security"],
     });
     for (const cell of ["B1", "B2"]) game.debug({ op: "setLocks", cell, locks: 0 });
     return {
@@ -1106,7 +1106,7 @@ function rollsNext(game: Game, a: number, b: number): void {
 describe("a card while the game shows something it is still doing", () => {
   /** A game with a Shiv in Spider's hand, and an attack that rolls these. */
   function shown(act: (game: Game) => void) {
-    const game = newGame({ encounters: ["heightened-security", "imperial-guard"] });
+    const game = newGame({ threats: ["heightened-security", "imperial-guard"] });
     game.record = true;
     act(game);
     return game.updates.map(({ state }) => ({
@@ -1151,7 +1151,7 @@ describe("a card while the game shows something it is still doing", () => {
 
 describe("Crowbar", () => {
   it("exhausts to pick a lock with Might added, has no uses, and readies at Refresh", () => {
-    const game = newGame({ rogues: ["spider"], encounters: ["heightened-security"] });
+    const game = newGame({ rogues: ["spider"], threats: ["heightened-security"] });
     const crowbar = putInPlay(game, "spider", "crowbar");
     const item = () => rogue(game, "spider").inPlay.find((c) => c.uid === crowbar);
     expect(item()).toMatchObject({ usesLeft: null, exhausted: false });
@@ -1241,7 +1241,7 @@ describe("Silent Boots", () => {
 });
 
 describe("Stolen Uniform", () => {
-  it("Sneaks with Will added, for an action and a use, without exhausting", () => {
+  it("Sneaks with Mind added, for an action and a use, without exhausting", () => {
     const game = newGame();
     const uniform = putInPlay(game, "spider", "stolen-uniform");
     enemyAt(game, "imperial-guard", "B1");
@@ -1249,7 +1249,7 @@ describe("Stolen Uniform", () => {
     expect(sneak?.actionCost).toBe(1);
     game.choose("spider", sneak?.id as string);
     expect(pending(game).trigger).toMatchObject({
-      test: { kind: "sneak", stats: ["agility", "will"], label: "Stolen Uniform" },
+      test: { kind: "sneak", stats: ["agility", "mind"], label: "Stolen Uniform" },
     });
     roll(game);
     expect(rogue(game, "spider").inPlay[0]).toMatchObject({ usesLeft: 2, exhausted: false });
@@ -1429,7 +1429,7 @@ describe("Empty Hall", () => {
 describe("Lure", () => {
   /** Spider and Lydia in Cell Block A (B1), with no locks around, and Spider holding Lure. */
   function luring(): Game {
-    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    const game = newGame({ threats: ["heightened-security", "heightened-security"] });
     for (const cell of ["B1", "B2"]) game.debug({ op: "setLocks", cell, locks: 0 });
     game.debug({ op: "giveCard", rogue: "spider", defId: "lure" });
     return game;
@@ -1576,7 +1576,7 @@ describe("Lure", () => {
 
 describe("Grasping Shadows", () => {
   // Spider draws Grasping Shadows in round 1's threat phase; the rest do no damage.
-  const encounters = [
+  const threats = [
     "grasping-shadows",
     "heightened-security",
     "raise-the-alarm",
@@ -1589,7 +1589,7 @@ describe("Grasping Shadows", () => {
       (uid) => game.state.cards[uid]?.defId,
     );
   const discarded = (game: Game) =>
-    game.state.encounterDiscard.map((uid) => game.state.cards[uid]?.defId);
+    game.state.threatDiscard.map((uid) => game.state.cards[uid]?.defId);
   /** Leaves Cell Block A for the Trapped Hallway, passing its Agility test. */
   const leaveB1 = (game: Game, id: string) => {
     game.debug({ op: "setLocks", cell: "B1", locks: 0 });
@@ -1598,7 +1598,7 @@ describe("Grasping Shadows", () => {
   };
 
   it("attaches when drawn and deals no damage in the threat phase that drew it", () => {
-    const game = newGame({ encounters });
+    const game = newGame({ threats });
     endTurn(game);
     endTurn(game);
     expect(game.state.round).toBe(2);
@@ -1608,7 +1608,7 @@ describe("Grasping Shadows", () => {
   });
 
   it("deals 2 damage to each rogue still there at the end of the next player phase, then is discarded", () => {
-    const game = newGame({ encounters });
+    const game = newGame({ threats });
     endTurn(game);
     endTurn(game);
     endTurn(game);
@@ -1627,7 +1627,7 @@ describe("Grasping Shadows", () => {
   });
 
   it("spares rogues who leave, stays attached, and catches one who comes back later", () => {
-    const game = newGame({ encounters });
+    const game = newGame({ threats });
     endTurn(game);
     endTurn(game);
 
@@ -1636,7 +1636,7 @@ describe("Grasping Shadows", () => {
     endTurn(game);
     leaveB1(game, "lydia");
     endTurn(game);
-    passWindows(game); // the threat phase's encounter tests
+    passWindows(game); // the threat phase's threat tests
     expect(game.state.round).toBe(3);
     expect(rogue(game, "spider").health).toBe(8);
     expect(rogue(game, "lydia").health).toBe(6);
@@ -1710,7 +1710,7 @@ describe("Front Office", () => {
   });
 
   it("makes every Imperial Guard a Hunter, those in play and those that come later, and no one else", () => {
-    const game = newGame({ encounters: ["imperial-guard", "heightened-security"] });
+    const game = newGame({ threats: ["imperial-guard", "heightened-security"] });
     game.debug({ op: "spawnEnemy", defId: "varick", cell: "A1" });
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "C1" });
     game.debug({ op: "spawnEnemy", defId: "imperial-official", cell: "C1" });
@@ -1724,7 +1724,7 @@ describe("Front Office", () => {
     expect(isHunter(game, official.uid)).toBe(false);
     expect(enemyForecast(game.state, guard.uid)).toMatchObject({ why: "hunts", to: "C2" });
 
-    // One from the Barracks, and one drawn as an encounter.
+    // One from the Barracks, and one drawn as a threat.
     const known = game.state.enemies.map((e) => e.uid);
     game.debug({ op: "placeRogue", rogue: "spider", cell: "D4" });
     game.choose("spider", "move:E4");
@@ -1746,7 +1746,7 @@ describe("Barlo, once convinced", () => {
     game.debug({ op: "reveal", cell: "A1" });
     game.debug({ op: "forceDice", values: [6, 6] });
     game.choose("spider", "location:convince");
-    game.choose("spider", "choice:will");
+    game.choose("spider", "choice:mind");
     roll(game);
     const barlo = rogue(game, "spider").inPlay.find(
       (c) => game.state.cards[c.uid]?.defId === "barlo",
@@ -1772,7 +1772,7 @@ describe("Barlo, once convinced", () => {
     game.debug({ op: "reveal", cell: "A1" });
     game.debug({ op: "forceDice", values: [1, 1] });
     game.choose("spider", "location:convince");
-    game.choose("spider", "choice:will");
+    game.choose("spider", "choice:mind");
     roll(game);
     expect(rogue(game, "spider").inPlay).toEqual([]);
     expect(setAsideIds(game)).toContain("barlo");
@@ -1819,18 +1819,18 @@ describe("Barracks", () => {
   const guardsAt = (game: Game, cell: string) =>
     game.state.enemies.filter((e) => e.defId === "imperial-guard" && e.location === cell);
 
-  it("brings in two set-aside guards, and leaves the encounter deck and any other guard alone", () => {
+  it("brings in two set-aside guards, and leaves the threat deck and any other guard alone", () => {
     const game = newGame();
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "A1" });
-    const { encounterDeck, encounterDiscard } = structuredClone(game.state);
+    const { threatDeck, threatDiscard } = structuredClone(game.state);
     const logFrom = game.state.log.length;
     enter(game);
     expect(guardsAt(game, "E4")).toHaveLength(2);
     expect(guardsAt(game, "E4").every((g) => game.state.cards[g.uid]?.scenario)).toBe(true);
     expect(guardsAt(game, "A1")).toHaveLength(1);
     expect(setAsideIds(game)).toEqual(["varick", ...guardIds(2), "barlo"]);
-    expect(game.state.encounterDeck).toEqual(encounterDeck);
-    expect(game.state.encounterDiscard).toEqual(encounterDiscard);
+    expect(game.state.threatDeck).toEqual(threatDeck);
+    expect(game.state.threatDiscard).toEqual(threatDiscard);
     expect(game.state.log.slice(logFrom).some((e) => e.type === "shuffled")).toBe(false);
     expect(misplacedCard(game.state)).toBeNull();
     expect(checkMoves(game.state)).toBeNull();
@@ -1846,7 +1846,7 @@ describe("Barracks", () => {
     game.choose("spider", `attack:${guard.uid}`);
     roll(game);
     expect(game.state.removed).toEqual([guard.uid]);
-    expect(game.state.encounterDiscard).not.toContain(guard.uid);
+    expect(game.state.threatDiscard).not.toContain(guard.uid);
   });
 
   it("can be raided once for the group, with no guard there or by a hidden rogue", () => {
@@ -1967,16 +1967,16 @@ describe("Patrol Route", () => {
     game.choose("spider", `move:${cell}`);
   };
 
-  it("puts a set-aside guard into play without touching the encounter deck", () => {
+  it("puts a set-aside guard into play without touching the threat deck", () => {
     const game = newGame();
-    // Every guard in the encounter deck is already in the discard pile.
-    for (const uid of cardsIn(game.state, ENCOUNTER_DECK)) {
+    // Every guard in the threat deck is already in the discard pile.
+    for (const uid of cardsIn(game.state, THREAT_DECK)) {
       if (game.state.cards[uid]?.defId === "imperial-guard") {
-        moveCard(game.state, uid, ENCOUNTER_DISCARD);
+        moveCard(game.state, uid, THREAT_DISCARD);
       }
     }
-    const deck = [...game.state.encounterDeck];
-    const discard = [...game.state.encounterDiscard];
+    const deck = [...game.state.threatDeck];
+    const discard = [...game.state.threatDiscard];
     const logFrom = game.state.log.length;
 
     enter(game, "C2"); // the fixed map's Patrol Route
@@ -1985,8 +1985,8 @@ describe("Patrol Route", () => {
     expect(guards(game).map((g) => g.location)).toEqual(["C2"]);
     expect(game.state.cards[guard.uid]?.scenario).toBe(true);
     expect(setAsideIds(game)).toEqual(["varick", ...guardIds(3), "barlo"]);
-    expect(game.state.encounterDeck).toEqual(deck);
-    expect(game.state.encounterDiscard).toEqual(discard);
+    expect(game.state.threatDeck).toEqual(deck);
+    expect(game.state.threatDiscard).toEqual(discard);
     expect(game.state.log.slice(logFrom).some((e) => e.type === "shuffled")).toBe(false);
     expect(misplacedCard(game.state)).toBeNull();
     expect(checkMoves(game.state)).toBeNull();
@@ -2008,13 +2008,13 @@ describe("Patrol Route", () => {
         ],
       },
     });
-    const deck = [...game.state.encounterDeck];
+    const deck = [...game.state.threatDeck];
     enter(game, "C2");
     enter(game, "D3");
     expect(guards(game).map((g) => g.location)).toEqual(["C2", "D3"]);
     // The Barracks' two are still there for it.
     expect(setAsideIds(game)).toEqual(["varick", ...guardIds(2), "barlo"]);
-    expect(game.state.encounterDeck).toEqual(deck);
+    expect(game.state.threatDeck).toEqual(deck);
   });
 
   it("a defeated patrol guard is removed from the game and counts as a human killed", () => {
@@ -2028,8 +2028,8 @@ describe("Patrol Route", () => {
     roll(game);
     expect(game.state.defeated).toEqual([guard.uid]);
     expect(game.state.removed).toEqual([guard.uid]);
-    expect(game.state.encounterDiscard).not.toContain(guard.uid);
-    expect(game.state.encounterDeck).not.toContain(guard.uid);
+    expect(game.state.threatDiscard).not.toContain(guard.uid);
+    expect(game.state.threatDeck).not.toContain(guard.uid);
     expect(game.state.humansKilled).toBe(1);
   });
 });
@@ -2039,7 +2039,7 @@ describe("Alarm thresholds", () => {
   const raise = (game: Game, amount: number) => runSync(raiseAlarm(game.state, amount));
 
   it("Alarm 10 puts Varick into play in the Front Office, which stays face down", () => {
-    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    const game = newGame({ threats: ["heightened-security", "heightened-security"] });
     game.debug({ op: "setAlarm", value: 9 });
     endTurn(game);
     endTurn(game); // the threat phase raises the Alarm to 10
@@ -2124,7 +2124,7 @@ describe("Alarm 20", () => {
   const SECURITY = ["heightened-security", "heightened-security"];
 
   it("kills every rogue still in the scenario, and ends the game", () => {
-    const game = newGame({ encounters: SECURITY });
+    const game = newGame({ threats: SECURITY });
     game.debug({ op: "giveCard", rogue: "spider", defId: "dodge" });
     game.debug({ op: "setGear", rogue: "spider", value: 9 });
     game.debug({ op: "placeRogue", rogue: "lydia", cell: "E4" });
@@ -2135,7 +2135,7 @@ describe("Alarm 20", () => {
     expect(game.over).toBe(true);
     expect(game.state.result).toMatchObject({ escaped: [], dead: ["spider", "lydia"] });
     expect(game.state.log.some((e) => e.type === "damage")).toBe(false);
-    expect(game.state.log.some((e) => e.type === "encounterDrawn")).toBe(false);
+    expect(game.state.log.some((e) => e.type === "threatDrawn")).toBe(false);
     // The threat phase goes no further than the Alarm.
     expect(game.state.log.findLast((e) => e.type === "threatStep")).toMatchObject({
       step: "alarm",
@@ -2163,7 +2163,7 @@ describe("Alarm 20", () => {
   });
 
   it("spares a rogue who has escaped, and settles the objectives as any death does", () => {
-    const game = newGame({ encounters: SECURITY });
+    const game = newGame({ threats: SECURITY });
     game.debug({ op: "placeRogue", rogue: "spider", cell: "B4" });
     game.debug({ op: "setLocks", cell: "B4", locks: 0 });
     game.debug({ op: "setLocks", cell: "A4", locks: 0 });
@@ -2205,28 +2205,28 @@ describe("scenario cards", () => {
     const game = newGame();
     const uid = defeatAt(game, "varick");
     expect(game.state.removed).toEqual([uid]);
-    expect(game.state.encounterDiscard).not.toContain(uid);
+    expect(game.state.threatDiscard).not.toContain(uid);
     expect(game.state.defeated).toEqual([uid]);
   });
 
-  it("a defeated encounter enemy goes to the encounter discard as before", () => {
+  it("a defeated threat enemy goes to the threat discard as before", () => {
     const game = newGame();
     const uid = defeatAt(game, "imperial-guard");
-    expect(game.state.encounterDiscard).toContain(uid);
+    expect(game.state.threatDiscard).toContain(uid);
     expect(game.state.removed).toEqual([]);
   });
 
-  it("a removed scenario card never comes back when the encounter deck is reshuffled", () => {
+  it("a removed scenario card never comes back when the threat deck is reshuffled", () => {
     const game = newGame();
     const uid = defeatAt(game, "varick");
     // Empty the deck into the discard pile, so the next draw reshuffles it.
-    game.state.encounterDiscard.push(...game.state.encounterDeck);
-    game.state.encounterDeck = [];
+    game.state.threatDiscard.push(...game.state.threatDeck);
+    game.state.threatDeck = [];
     passWindows(game);
     endTurn(game);
     endTurn(game); // threat phase: both rogues draw from the reshuffled deck
-    expect(game.state.encounterDeck).not.toContain(uid);
-    expect(game.state.encounterDiscard).not.toContain(uid);
+    expect(game.state.threatDeck).not.toContain(uid);
+    expect(game.state.threatDiscard).not.toContain(uid);
     expect(game.state.enemies.map((e) => e.uid)).not.toContain(uid);
     expect(game.state.removed).toEqual([uid]);
   });
@@ -2271,7 +2271,7 @@ describe("the end of the game", () => {
 
 describe("replay and views", () => {
   it("replaying the commands rebuilds the same game", () => {
-    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    const game = newGame({ threats: ["heightened-security", "heightened-security"] });
     game.debug({ op: "forceDice", values: [3, 3] });
     game.choose("spider", "pickLock:B1");
     roll(game);
@@ -2284,7 +2284,7 @@ describe("replay and views", () => {
   });
 
   it("exports a replay that survives JSON and rebuilds the same state", () => {
-    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    const game = newGame({ threats: ["heightened-security", "heightened-security"] });
     game.debug({ op: "setAlarm", value: 4 });
     game.debug({ op: "forceDice", values: [6, 5] });
     game.choose("spider", "pickLock:B1");
@@ -2337,7 +2337,7 @@ describe("replay and views", () => {
     expect(view.rng).toBe(0);
     expect(view.rogues[1]?.deck).toHaveLength(rogue(game, "lydia").deck.length);
     expect(view.rogues[1]?.deck.every((uid) => uid === HIDDEN_CARD)).toBe(true);
-    expect(view.encounterDeck.every((uid) => uid === HIDDEN_CARD)).toBe(true);
+    expect(view.threatDeck.every((uid) => uid === HIDDEN_CARD)).toBe(true);
     expect(view.locations.find((l) => l.cell === "A1")?.front).toBe("");
   });
 
@@ -2434,7 +2434,7 @@ describe("zones and moves", () => {
     );
     const guard = game.state.enemies[0]?.uid as number;
     expect(spawned).toEqual([
-      { type: "cardMoved", card: guard, from: ENCOUNTER_DECK, to: { kind: "enemies", cell: "B1" } },
+      { type: "cardMoved", card: guard, from: THREAT_DECK, to: { kind: "enemies", cell: "B1" } },
     ]);
     const killed: GameEvent[] = [];
     for (let i = 0; i < 4 && game.state.enemies.length > 0; i++) {
@@ -2453,25 +2453,25 @@ describe("zones and moves", () => {
         type: "cardMoved",
         card: guard,
         from: { kind: "enemies", cell: "B1" },
-        to: ENCOUNTER_DISCARD,
+        to: THREAT_DISCARD,
       },
     ]);
   });
 
-  it("an empty encounter deck takes back its discard pile, card by card, and is shuffled", () => {
+  it("an empty threat deck takes back its discard pile, card by card, and is shuffled", () => {
     const game = newGame();
-    for (const uid of cardsIn(game.state, ENCOUNTER_DECK)) {
-      moveCard(game.state, uid, ENCOUNTER_DISCARD);
+    for (const uid of cardsIn(game.state, THREAT_DECK)) {
+      moveCard(game.state, uid, THREAT_DISCARD);
     }
     const from = game.state.log.length;
     endTurn(game);
     endTurn(game);
     passWindows(game);
     const events = game.state.log.slice(from);
-    const refill = moves(events).filter((m) => m.to.kind === "encounterDeck");
+    const refill = moves(events).filter((m) => m.to.kind === "threatDeck");
     expect(refill).toHaveLength(23);
-    expect(refill.every((m) => m.from.kind === "encounterDiscard")).toBe(true);
-    expect(events).toContainEqual({ type: "shuffled", zone: ENCOUNTER_DECK });
+    expect(refill.every((m) => m.from.kind === "threatDiscard")).toBe(true);
+    expect(events).toContainEqual({ type: "shuffled", zone: THREAT_DECK });
     expect(checkMoves(game.state)).toBeNull();
   });
 
@@ -2742,7 +2742,7 @@ describe("Sprained Ankle", () => {
     roll(game);
     expect(ankleTests(game)).toHaveLength(1);
     expect(rogue(game, "spider").inPlay).toHaveLength(0);
-    expect(game.state.encounterDiscard).toContain(injury);
+    expect(game.state.threatDiscard).toContain(injury);
     expect(game.state.activeRogue).toBe("lydia");
   });
 
@@ -2754,7 +2754,7 @@ describe("Sprained Ankle", () => {
     passWindows(game);
     expect(ankleTests(game)).toHaveLength(1);
     expect(rogue(game, "spider").inPlay.map((c) => c.uid)).toEqual([injury]);
-    expect(game.state.encounterDiscard).not.toContain(injury);
+    expect(game.state.threatDiscard).not.toContain(injury);
   });
 });
 
@@ -3214,7 +3214,7 @@ describe("a choice with one answer is asked like any other", () => {
 
   /** Encumbered drawn and failed by Spider, with these cards in play. */
   function encumbered(...items: string[]) {
-    const game = newGame({ encounters: ["encumbered", "heightened-security"] });
+    const game = newGame({ threats: ["encumbered", "heightened-security"] });
     game.debug({ op: "setGear", rogue: "spider", value: 9 });
     for (const defId of items) game.choose("spider", `play:${inHand(game, "spider", defId)}`);
     endTurn(game);
@@ -3266,7 +3266,7 @@ describe("Whisper: one more action each turn, for an event", () => {
   };
 
   it("has it at the start of every turn, and no other rogue does", () => {
-    const game = whisper({ encounters: ["heightened-security", "heightened-security"] });
+    const game = whisper({ threats: ["heightened-security", "heightened-security"] });
     expect(left(game)).toEqual([4, 1]);
     expect(pending(game).message).toBe("Whisper: 4 actions left, and 1 for an event");
     game.choose("whisper", `play:${inHand(game, "whisper", "hidden-cache")}`);
@@ -3376,7 +3376,7 @@ describe("Whisper: one more action each turn, for an event", () => {
 describe("Grav: a room closed while hidden", () => {
   /** Grav, hidden in this room and free to be, with no locks anywhere. */
   function warded(cell = "B1", rogues = ["grav", "spider"]): Game {
-    const game = newGame({ rogues, encounters: ["heightened-security", "heightened-security"] });
+    const game = newGame({ rogues, threats: ["heightened-security", "heightened-security"] });
     for (const l of game.state.locations) {
       if (l.locks > 0) game.debug({ op: "setLocks", cell: l.cell, locks: 0 });
     }
@@ -3488,7 +3488,7 @@ describe("Grav: a room closed while hidden", () => {
   it("doesn't stop an enemy drawn there from appearing, or those there from attacking a rogue they see", () => {
     const game = newGame({
       rogues: ["grav", "spider"],
-      encounters: ["imperial-guard", "heightened-security"],
+      threats: ["imperial-guard", "heightened-security"],
     });
     game.debug({ op: "setGear", rogue: "grav", value: 20 });
     game.choose("grav", `play:${inHand(game, "grav", "invisibility")}`);
@@ -3531,8 +3531,8 @@ describe("Spells", () => {
   it("are ten Mage cards, two of each, in Whisper's deck and in Grav's", () => {
     const game = newGame({ rogues: ["whisper", "grav"] });
     for (const [id, other, health, stats] of [
-      ["whisper", "mastermind", 7, { might: 2, dexterity: 2, agility: 1, will: 3 }],
-      ["grav", "grifter", 6, { might: 1, dexterity: 3, agility: 2, will: 2 }],
+      ["whisper", "mastermind", 7, { might: 2, dexterity: 2, agility: 1, mind: 3 }],
+      ["grav", "grifter", 6, { might: 1, dexterity: 3, agility: 2, mind: 2 }],
     ] as const) {
       const r = rogue(game, id);
       expect(r.health).toBe(health);
@@ -3712,7 +3712,7 @@ describe("Spells", () => {
     it("hides its rogue as they roll, and a failure discards the top 5 cards of their deck", () => {
       const game = casting("invisibility");
       cast(game, "invisibility");
-      expect(waiting(game)).toMatchObject({ target: 9, stats: ["will"] });
+      expect(waiting(game)).toMatchObject({ target: 9, stats: ["mind"] });
       expect(rogue(game, "whisper").hidden).toBe(false);
       const top = rogue(game, "whisper").deck.slice(-5).reverse();
       rollsNext(game, 1, 2);

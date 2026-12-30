@@ -104,7 +104,7 @@ const ROOMS: LocationDef[] = [
     side: "front",
     defense: null,
     locks: null,
-    text: "test 9 Will or Might to convince Barlo to come with you.",
+    text: "test 9 Mind or Might to convince Barlo to come with you.",
     actions: [
       {
         id: "convince",
@@ -114,11 +114,11 @@ const ROOMS: LocationDef[] = [
         canUse: ({ state }) => !state.rogues.some((r) => r.withBarlo),
         *resolve({ state, rogue }) {
           const stat = yield* choose(rogue.id, "Convince Barlo with…", [
-            { value: "will", label: "Will" },
+            { value: "mind", label: "Mind" },
             { value: "might", label: "Might" },
           ]);
           const result = yield* skillTest(state, rogue, {
-            stat: stat === "might" ? "might" : "will",
+            stat: stat === "might" ? "might" : "mind",
             target: 9,
             label: "Convince Barlo",
           });
@@ -197,7 +197,7 @@ const ROOMS: LocationDef[] = [
     locks: null,
     revealText: "Two Imperial Guards appear here.",
     text: "While you are Hidden or there are no guards here, gain 3 gear and 1 XP. (Group limit once per game.)",
-    // The scenario sets aside two guards for it, outside the encounter deck.
+    // The scenario sets aside two guards for it, outside the threat deck.
     *onReveal({ state, cell }) {
       for (let i = 0; i < 2; i++) spawnFromSetAside(state, "imperial-guard", cell);
     },
@@ -251,7 +251,7 @@ const PASSAGES: LocationDef[] = [
     locks: null,
     revealText: "An Imperial Guard appears here.",
     text: "",
-    // The scenario sets aside a guard for each Patrol Route, outside the encounter deck.
+    // The scenario sets aside a guard for each Patrol Route, outside the threat deck.
     *onReveal({ state, cell }) {
       spawnFromSetAside(state, "imperial-guard", cell);
     },

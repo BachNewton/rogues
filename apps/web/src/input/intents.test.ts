@@ -155,7 +155,7 @@ describe("the log, open while the game is played", () => {
   });
 
   it("is closed by back while a test waits, once the cursor is off the cards", () => {
-    show("encounter-test");
+    show("threat-test");
     useUi.setState({ leftPanel: "log", cursor: { zone: "hand", index: 0 } });
     dispatch({ type: "back" });
     expect(useUi.getState().cursor.zone).toBe("map");
@@ -346,7 +346,7 @@ describe("holding the turn", () => {
 describe("a step the rules played, on screen", () => {
   /** The threat phase after both turns end, with Heightened Security and a guard to come. */
   function playThreat(): void {
-    const example = findExample("Now", "step-encounter");
+    const example = findExample("Now", "step-threat");
     if (!example) throw new Error("No example");
     const game = new Game(example.setup);
     game.keepHands();
@@ -541,7 +541,7 @@ describe("backing out of an action still being built up to", () => {
   });
 
   it("isn't offered on a test the rogue didn't choose: back never skips it", () => {
-    show("encounter-test");
+    show("threat-test");
     useUi.setState({ cursor: { zone: "map", cell: "B1" } });
     expect(useGame.getState().held).toBeNull();
     const commands = useGame.getState().game.commands.length;

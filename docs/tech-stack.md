@@ -8,7 +8,7 @@ How the digital prototype is built. The rules it implements are in
 - **Free, entirely.** Every tool, service and host is on a free tier, with no card on
   file that a spike in usage could charge.
 - **The designer's first milestone:** a first digital playable of Jailbreak. That
-  means the rules engine, Spider and Lydia with their decks, the encounter deck, the map, and the
+  means the rules engine, Spider and Lydia with their decks, the threat deck, the map, and the
   objectives.
 - **One game, alone or together:** every game is an online room. One person can
   play every rogue, or up to four people can share them out, in the same game.
@@ -40,7 +40,7 @@ How the digital prototype is built. The rules it implements are in
 
 - **Own engine, not boardgame.io.** Rogues resolves mid-action reactions: Sleight
   of Hand after a roll, All According to Plan before a failure lands, Dodge when
-  damage would be dealt, Not Today when an encounter is drawn. That needs a
+  damage would be dealt, Not Today when a threat is drawn. That needs a
   resolution stack with response windows. A framework's turn/phase model would
   have to be worked around rather than used, and it would also dictate the server.
 - **React DOM, not a canvas or game engine** (Phaser, Pixi, Godot, Unity). Cards
@@ -157,7 +157,7 @@ front.
   that the UI animates.
 - **Every card is in one zone, and one function moves it.** A `Zone` (`types.ts`)
   names each place a card can be: a rogue's `deck`, `hand`, `discard` or `inPlay`,
-  the `encounterDeck`, the `encounterDiscard`, `resolving` (the encounter card
+  the `threatDeck`, the `threatDiscard`, `resolving` (the threat card
   drawn and not landed yet), `setAside`, `enemies` (on the map, with the cell),
   `attached` (to a location) and `removed` (out of the game). The state keeps
   each zone as an array in the order cards arrived, and `engine/zones.ts` is
@@ -168,10 +168,10 @@ front.
   push to or splice a zone themselves.
 - **A move is one event.** `moveCard` logs `cardMoved` with the card, the zone it
   left and the zone it reached, so the moves of a game, applied in order to its
-  opening (every card in its owner's deck, the encounter deck or set aside),
+  opening (every card in its owner's deck, the threat deck or set aside),
   give where every card is. The opening hands are the first moves of every
   game. A move says where, not why: the events that say why (`played`,
-  `encounterDrawn`, `encounterCancelled`, `enemyDefeated`, `enemyDiscarded`)
+  `threatDrawn`, `threatCancelled`, `enemyDefeated`, `enemyDiscarded`)
   are logged just before the move they explain, and what is only a change of
   zone has no event of its own. Deck to hand is a draw, a card reaching a
   discard pile with no such event before it is a discard, and a card reaching
@@ -181,7 +181,7 @@ front.
 - **Piles for the UI.** `piles.ts` gives what a UI shows of a pile: the cards left
   in a rogue's deck in deck-list order (`deckContents`), which is the same all
   game and says nothing about the draw order, a discard pile in the order its
-  cards arrived (`discardPile`, `encounterDiscardPile`), and the counts. A UI
+  cards arrived (`discardPile`, `threatDiscardPile`), and the counts. A UI
   reads piles through these, never from the state's arrays.
 - **Rules are generator functions.** Each rule reads like the rulebook:
   `const result = yield* skillTest(...)`, `if (!result.success) yield* raiseAlarm(...)`.
@@ -250,13 +250,13 @@ front.
   `Game.keepHands()` answers for every rogue still deciding with no cards, for
   tests and arranged setups.
 - **Reaction windows.** At each timing point (after a roll, damage incoming,
-  encounter drawn) every rogue with something playable may
+  threat drawn) every rogue with something playable may
   respond. The window closes once each of them has passed since the last
   response, or as soon as a response settles it (the damage is prevented, the
-  encounter card cancelled), and a window nobody can respond to is skipped
+  threat card cancelled), and a window nobody can respond to is skipped
   without asking.
 - **No die rolls without the player.** Every skill test, from an action, a card,
-  an item or an encounter card, first stops on a `test` prompt for the testing
+  an item or a threat card, first stops on a `test` prompt for the testing
   rogue (`awaitRoll` in `engine/skillTest.ts`). It carries the test in its
   `beforeTest` trigger and offers that rogue's boosts (Fast cards and item
   abilities that apply before the roll, and their own rogue ability as a
@@ -298,7 +298,7 @@ front.
   out for a UI: Refresh (`opening` says when it is the opening hands in its
   place: round 1), the end of the player phase and the threat phase, each
   done, now or still to come, and the threat phase's own steps (Move,
-  Attack, Alarm, Encounters), which the engine logs as it reaches each
+  Attack, Alarm, Draw threats), which the engine logs as it reaches each
   (`threatStep`). With `turnState` for each rogue's turn and `nextRogue` for
   who it goes to next, that is the whole order of play. `roundOutlook(state)`
   says what the end of the player phase and each of the threat phase's steps
@@ -314,7 +314,7 @@ front.
   - *An event is logged once its change is applied,* in full and before anything
     else changes, so the state beside `damage` has the health it left. Some
     events announce what comes next, and are logged before it: those that say
-    why a card moves (`played`, `encounterDrawn`, `encounterCancelled`,
+    why a card moves (`played`, `threatDrawn`, `threatCancelled`,
     `enemyDefeated`, `enemyDiscarded`), `handReplaced` before the cards change
     places, and `enemyAttacked` and `fatigue` before the damage. `types.ts` says
     what each event means.
@@ -324,7 +324,7 @@ front.
     again (`readied`), the round's test bonus (`roundTestBonus`) and a room's
     ability lost (`abilityLost`) each have one, as does an objective secured or
     lost (`objectiveSettled`, after what settled it), and `revealResolved` and
-    `encounterResolved` say that a reveal or an encounter is over.
+    `threatResolved` say that a reveal or a threat is over.
     `updates.test.ts` plays whole games and fails on a visible change with no
     event to account for it.
   - *The engine never decides what is worth showing,* nor how the screen moves
@@ -336,11 +336,11 @@ front.
   state at its end. Its `ROUND` table says how each part of the round divides:
   each rogue's opening hand, Refresh, the end of the player phase, each enemy's
   move and each attack (or one for a step in which nothing moves or attacks),
-  the Alarm, each encounter. A turn has no moments but the tests, the reveals and
+  the Alarm, each threat. A turn has no moments but the tests, the reveals and
   the attacks on a rogue leaving a room in it, which are moments wherever they
   happen: a reveal from the move into the room to `revealResolved`, a test from
   its start to all it did, unless it is told as part of something larger, such
-  as the encounter that asked for it, and each attack (`leaving` on its
+  as the threat that asked for it, and each attack (`leaving` on its
   `enemyAttacked`) up to the next one or the move, with an Alarm threshold it
   reached told apart.
   What a Spell does as it is rolled is shown as a step of its own ahead of the

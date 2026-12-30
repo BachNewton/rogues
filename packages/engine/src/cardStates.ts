@@ -76,7 +76,7 @@ const WAITS_FOR: Record<TriggerKind, string> = {
   beforeTest: "any test before the roll",
   afterRoll: "a roll",
   wouldTakeDamage: "incoming damage",
-  encounterDrawn: "an encounter card being drawn",
+  threatDrawn: "a threat card being drawn",
 };
 
 const PHASE_NAMES: Record<GameState["phase"], string> = {

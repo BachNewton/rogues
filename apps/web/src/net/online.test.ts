@@ -460,9 +460,9 @@ describe("what a player is on", () => {
 });
 
 describe("the place everyone in the room is at", () => {
-  const example = findExample("Now", "step-encounter");
+  const example = findExample("Now", "step-threat");
   if (!example) throw new Error("No example");
-  /** A round just ended: no enemy moves or attacks, the Alarm rises, then Spider's encounter waits, then Lydia's. */
+  /** A round just ended: no enemy moves or attacks, the Alarm rises, then Spider's threat waits, then Lydia's. */
   const { setup, commands } = toReplay(runExample(example).game);
   const n = commands.length - 1;
   /** This tab comes into the room holding these seats, with everyone at this step. */

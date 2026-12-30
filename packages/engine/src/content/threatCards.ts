@@ -1,4 +1,4 @@
-/** Encounter cards: Jailbreak's enemies and dangers, and the set-aside warden. */
+/** Threat cards: Jailbreak's enemies and dangers, and the set-aside warden. */
 import type { DangerDef, EnemyDef } from "../defs.ts";
 import {
   addLocks,
@@ -153,10 +153,10 @@ const DANGERS: DangerDef[] = [
     id: "crack-under-pressure",
     name: "Crack Under Pressure",
     subtype: "Stress",
-    text: "Test 10 Will. If you fail, discard the top 3 cards of your deck.",
+    text: "Test 10 Mind. If you fail, discard the top 3 cards of your deck.",
     *resolve({ state, rogue }) {
       const result = yield* skillTest(state, rogue, {
-        stat: "will",
+        stat: "mind",
         target: 10,
         label: "Crack Under Pressure",
       });
@@ -220,4 +220,4 @@ const DANGERS: DangerDef[] = [
   },
 ];
 
-export const ENCOUNTER_CARDS: (EnemyDef | DangerDef)[] = [...ENEMIES, ...DANGERS];
+export const THREAT_CARDS: (EnemyDef | DangerDef)[] = [...ENEMIES, ...DANGERS];

@@ -5,7 +5,7 @@ export default clip({
   start: { example: "Now/choice-odds", drop: 1, more: [{ op: "forceDice", values: [4, 4] }] },
   async play(d) {
     d.caption(
-      "Zara's turn, in Barlo's Cell. Convincing Barlo can be rolled with Will or with Might.",
+      "Zara's turn, in Barlo's Cell. Convincing Barlo can be rolled with Mind or with Might.",
     );
     await d.hold(3000);
     d.caption("Pointing at the room's action shows both rolls in the box, one under the other.");

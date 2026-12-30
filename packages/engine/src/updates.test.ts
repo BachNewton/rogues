@@ -147,7 +147,7 @@ describe("updates", () => {
 
 describe("the state beside an event", () => {
   it("has the enemy in its new room at enemyMoved", () => {
-    const guard = recorded({ encounters: ["heightened-security", "heightened-security"] });
+    const guard = recorded({ threats: ["heightened-security", "heightened-security"] });
     guard.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" });
     endTurn(guard);
     endTurn(guard);
@@ -176,7 +176,7 @@ describe("the state beside an event", () => {
   });
 
   it("has each rogue's health as that attack left it, one attack at a time", () => {
-    const game = recorded({ encounters: ["heightened-security", "heightened-security"] });
+    const game = recorded({ threats: ["heightened-security", "heightened-security"] });
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
     endTurn(game);
     endTurn(game);
@@ -511,9 +511,9 @@ function accountsFor(e: GameEvent, rogues: readonly string[], state: GameState):
     case "testResolved":
     case "played":
     case "damagePrevented":
-    case "encounterDrawn":
-    case "encounterCancelled":
-    case "encounterResolved":
+    case "threatDrawn":
+    case "threatCancelled":
+    case "threatResolved":
     case "enemyAttacked":
     case "enemyDiscarded":
     case "objectiveSettled":

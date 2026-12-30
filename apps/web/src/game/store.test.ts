@@ -159,7 +159,7 @@ describe("the place every player in a room shares", () => {
   /** The last turn of a round ending, as seen by a player holding `seats`: Spider draws first, then Lydia. */
   function round(seats: RogueId[]) {
     const link = fakeLink(seats);
-    arrive(beforeLast("step-encounter", link));
+    arrive(beforeLast("step-threat", link));
     expect(showing()).toBe("noMove");
     return link;
   }
@@ -177,7 +177,7 @@ describe("the place every player in a room shares", () => {
     for (const seats of [["spider"], ["lydia"], []]) {
       round(seats);
       passTime();
-      expect(showing()).toBe("encounter");
+      expect(showing()).toBe("threat");
       expect(useGame.getState().step).toMatchObject({ hold: true, leader: "spider" });
     }
   });
@@ -188,7 +188,7 @@ describe("the place every player in a room shares", () => {
     const { n } = useGame.getState().step ?? {};
     useGame.getState().acknowledge();
     expect(useGame.getState().step?.n).not.toBe(n);
-    // Past the enemies' two phases, the Alarm and the first encounter.
+    // Past the enemies' two phases, the Alarm and the first threat.
     const command = useGame.getState().game.commands.length - 1;
     expect(link.places).toEqual([{ n: command, step: 4 }]);
     // The next is Lydia's to lead: Spider's player can do nothing about it.

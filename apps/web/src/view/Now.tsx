@@ -1,6 +1,6 @@
 /**
  * The "now" box: the one fixed place, at the bottom of the column on the right,
- * for what is being resolved: a roll, a reaction window, a choice, an encounter,
+ * for what is being resolved: a roll, a reaction window, a choice, a threat,
  * a step of the rules' own. When what is happening has a card, the card stands
  * beside it, at its left, and is seen first. The box says only what nothing else
  * on screen does (a number, who it is about, what is asked), and is gone when
@@ -164,7 +164,7 @@ function badge(state: GameState, id: string): RogueBadge {
 }
 
 /**
- * The card a test is up against: the encounter or the room's card that asks
+ * The card a test is up against: the threat or the room's card that asks
  * for it, the Spell or Scheme whose price it settles, or the enemy. Any other
  * card the rogue used for it is named in the sum.
  */
@@ -199,18 +199,18 @@ function testNow(
   };
 }
 
-/** The card a prompt belongs to: an encounter just drawn, else the effect asking, else the encounter being resolved, else the enemy whose blow it answers. */
+/** The card a prompt belongs to: a threat just drawn, else the effect asking, else the threat being resolved, else the enemy whose blow it answers. */
 function promptCard(scene: Scene, { trigger }: Prompt): NowCard | null {
   const { state } = scene;
-  if (trigger?.kind === "encounterDrawn") return cardOf(scene, trigger.card);
+  if (trigger?.kind === "threatDrawn") return cardOf(scene, trigger.card);
   if (trigger?.kind === "wouldTakeDamage" && trigger.source === "enemy") {
     const attack = state.log.findLast((e) => e.type === "enemyAttacked");
     if (attack?.type === "enemyAttacked") return cardOf(scene, attack.enemy);
   }
   const effect: EffectSource | undefined = state.effects.at(-1);
   if (effect) return effect.kind === "card" ? cardOf(scene, effect.card) : null;
-  const encounter = state.resolving.at(-1);
-  return encounter === undefined ? null : cardOf(scene, encounter);
+  const threat = state.resolving.at(-1);
+  return threat === undefined ? null : cardOf(scene, threat);
 }
 
 /** The rogue a panel entry names: whose hand it shows, or the rogue an answer picks. */
@@ -363,7 +363,7 @@ function promptNow(scene: Scene, prompt: Prompt): NowData {
   const title =
     trigger?.kind === "wouldTakeDamage"
       ? `${trigger.amount} damage`
-      : trigger?.kind === "encounterDrawn"
+      : trigger?.kind === "threatDrawn"
         ? null
         : prompt.message;
   return { ...shared, showing: "window", title, card: promptCard(scene, prompt) };
@@ -463,13 +463,13 @@ function stepTold(
       if (!revealed) return null;
       return told("Room revealed", last("moved")?.rogue ?? null, null, after(revealed));
     }
-    case "encounter": {
-      const drawn = last("encounterResolved");
+    case "threat": {
+      const drawn = last("threatResolved");
       if (!drawn) return null;
       // What it did: everything since it was drawn (a card cancelled before it is in the step too).
-      const since = events.findLast((e) => e.type === "encounterDrawn" && e.card === drawn.card);
+      const since = events.findLast((e) => e.type === "threatDrawn" && e.card === drawn.card);
       return {
-        label: "Encounter",
+        label: "Threat",
         who: badge(state, drawn.rogue),
         card: cardOf(on, drawn.card),
         says: figures(state, since ? after(since) : events, drawn.rogue),

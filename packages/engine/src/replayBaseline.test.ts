@@ -135,7 +135,7 @@ describe("replay baseline: searches", () => {
   });
 });
 
-/** The guards rooms bring in from outside the encounter deck, by hand: the bots seldom get as far as the Barracks. */
+/** The guards rooms bring in from outside the threat deck, by hand: the bots seldom get as far as the Barracks. */
 describe("replay baseline: set-aside guards", () => {
   it("a Patrol Route brings in one, and the Barracks two", () => {
     const game = newGame();

@@ -67,7 +67,7 @@ const ROUND: Record<Part, Division | null> = {
   move: { each: "enemyMoved" },
   attack: { each: "enemyAttacked" },
   alarm: {},
-  encounters: { upTo: "encounterResolved" },
+  threats: { upTo: "threatResolved" },
   over: null,
 };
 

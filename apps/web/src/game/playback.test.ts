@@ -125,7 +125,7 @@ describe("a test's result", () => {
   });
 
   it("waits for the tester before the steps that follow the last turn of the round", () => {
-    const game = recorded({ encounters: ["heightened-security", "heightened-security"] });
+    const game = recorded({ threats: ["heightened-security", "heightened-security"] });
     game.debug({ op: "giveInjury", rogue: "lydia", defId: "sprained-ankle" });
     endTurn(game);
     endTurn(game);
@@ -226,7 +226,7 @@ describe("a test's result", () => {
 
 describe("the death of the last rogue", () => {
   it("is told, and waits for them, before the game is over", () => {
-    const game = newGame({ rogues: ["spider"], encounters: ["grasping-shadows"] });
+    const game = newGame({ rogues: ["spider"], threats: ["grasping-shadows"] });
     game.record = true;
     endTurn(game);
     game.debug({ op: "setHealth", rogue: "spider", value: 1 });
@@ -262,7 +262,7 @@ describe("the death of the last rogue", () => {
 
 describe("a round's end in which nothing happens", () => {
   it("goes on by itself, a phase at a time, passing over the end of the player phase", () => {
-    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    const game = newGame({ threats: ["heightened-security", "heightened-security"] });
     game.record = true;
     endTurn(game);
     endTurn(game);
@@ -274,8 +274,8 @@ describe("a round's end in which nothing happens", () => {
       { kind: "noMove", ms: 1000 },
       { kind: "noAttack", ms: 1000 },
       { kind: "alarm", ms: 1800 },
-      { kind: "encounter", ms: null },
-      { kind: "encounter", ms: null },
+      { kind: "threat", ms: null },
+      { kind: "threat", ms: null },
       { kind: "refresh", ms: 1600 },
     ]);
   });
@@ -285,7 +285,7 @@ describe("a round's end with Lure in force", () => {
   it("keeps the enemy where it is, and lets go in the next round's Refresh, which is no step of its own", () => {
     const game = newGame({
       rogues: ["lydia", "spider"],
-      encounters: ["heightened-security", "heightened-security"],
+      threats: ["heightened-security", "heightened-security"],
     });
     game.debug({ op: "giveCard", rogue: "lydia", defId: "lure" });
     game.debug({ op: "setGear", rogue: "lydia", value: 5 });
@@ -301,8 +301,8 @@ describe("a round's end with Lure in force", () => {
       "noMove",
       "noAttack",
       "alarm",
-      "encounter",
-      "encounter",
+      "threat",
+      "threat",
       "refresh",
     ]);
     const refresh = steps.at(-1);
@@ -457,9 +457,9 @@ describe("a spell that does its work as it is rolled", () => {
 });
 
 describe("who the game waits for", () => {
-  /** Both turns over, with these encounters to come: Spider draws the first, Lydia the second. */
-  function round(encounters: string[], before: (game: Game) => void = () => {}) {
-    const game = newGame({ encounters });
+  /** Both turns over, with these threats to come: Spider draws the first, Lydia the second. */
+  function round(threats: string[], before: (game: Game) => void = () => {}) {
+    const game = newGame({ threats });
     before(game);
     game.record = true;
     endTurn(game);
@@ -468,7 +468,7 @@ describe("who the game waits for", () => {
   }
   const SECURITY = ["heightened-security", "heightened-security"];
 
-  it("waits for each encounter's drawer, and for nothing else the threat phase always does", () => {
+  it("waits for each threat's drawer, and for nothing else the threat phase always does", () => {
     const game = round(SECURITY, (g) =>
       g.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B2" }),
     );
@@ -477,8 +477,8 @@ describe("who the game waits for", () => {
       ["enemyAttacked", null],
       ["enemyAttacked", null],
       ["alarm", null],
-      ["encounter", "spider"],
-      ["encounter", "lydia"],
+      ["threat", "spider"],
+      ["threat", "lydia"],
       ["refresh", null],
     ]);
   });
@@ -497,8 +497,8 @@ describe("who the game waits for", () => {
     game.choose("spider", item?.id ?? "");
     // What was discarded passes by itself, for the others to see.
     expect(paced(shown(game))).toEqual([
-      ["encounter", null],
-      ["encounter", "lydia"],
+      ["threat", null],
+      ["threat", "lydia"],
       ["refresh", null],
     ]);
   });
@@ -508,7 +508,7 @@ describe("who the game waits for", () => {
     expect(paced(shown(game)).slice(2, 5)).toEqual([
       ["alarm", null],
       ["threshold", "spider"],
-      ["encounter", "spider"],
+      ["threat", "spider"],
     ]);
   });
 
@@ -533,8 +533,8 @@ describe("who the game waits for", () => {
   it("passes over a card already read taking effect again", () => {
     const game = round(["grasping-shadows", "heightened-security"]);
     expect(paced(shown(game)).filter(([, leader]) => leader)).toEqual([
-      ["encounter", "spider"],
-      ["encounter", "lydia"],
+      ["threat", "spider"],
+      ["threat", "lydia"],
     ]);
     endTurn(game);
     endTurn(game);
@@ -551,7 +551,7 @@ describe("who the game waits for", () => {
     expect(steps[death]).toEqual(["death", "spider"]);
     expect(steps[death - 1]).toEqual(["enemyAttacked", null]);
     // Lydia is who is left to draw.
-    expect(steps.find(([kind]) => kind === "encounter")).toEqual(["encounter", "lydia"]);
+    expect(steps.find(([kind]) => kind === "threat")).toEqual(["threat", "lydia"]);
   });
 
   it("waits, in every game, only for a rogue in it, and tells each death once", () => {
@@ -631,7 +631,7 @@ describe("an Alarm threshold reached outside the alarm phase", () => {
   });
 
   it("is told right after the attack that raised it, before the next enemy's", () => {
-    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    const game = newGame({ threats: ["heightened-security", "heightened-security"] });
     game.record = true;
     game.debug({ op: "setAlarm", value: 9 });
     game.debug({ op: "spawnEnemy", defId: "imperial-official", cell: "B1" });
@@ -648,8 +648,8 @@ describe("an Alarm threshold reached outside the alarm phase", () => {
     expect(steps.filter(([kind]) => kind === "threshold")).toHaveLength(1);
   });
 
-  it("waits for whoever drew the encounter that raised it, after that encounter's own step", () => {
-    const game = newGame({ encounters: ["heightened-security", "raise-the-alarm"] });
+  it("waits for whoever drew the threat that raised it, after that threat's own step", () => {
+    const game = newGame({ threats: ["heightened-security", "raise-the-alarm"] });
     game.record = true;
     game.debug({ op: "setAlarm", value: 8 });
     endTurn(game);

@@ -25,7 +25,7 @@ export function* drawCards(state: GameState, rogue: RogueState, count: number): 
 
 /**
  * Puts a card where it goes when it leaves play: its owner's discard pile, the
- * encounter discard, or, for a scenario card, out of the game. `from` is where
+ * threat discard, or, for a scenario card, out of the game. `from` is where
  * the caller expects the card to be.
  */
 export function toDiscard(state: GameState, uid: Uid, from?: Zone): void {

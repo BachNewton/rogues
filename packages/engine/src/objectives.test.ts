@@ -48,7 +48,7 @@ function convinceBarlo(game: Game, rogue: string): void {
   game.debug({ op: "reveal", cell: "A1" });
   game.debug({ op: "forceDice", values: [6, 6] });
   game.choose(rogue, "location:convince");
-  game.choose(rogue, "choice:will");
+  game.choose(rogue, "choice:mind");
   roll(game);
 }
 

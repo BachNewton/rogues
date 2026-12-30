@@ -18,7 +18,6 @@ import { runRogueAction } from "../ui/rogueActions.ts";
 import { useUi } from "../ui/store.ts";
 import { type BandEvents, BandView, bandData } from "./Band.tsx";
 import { activateCard, press, pressEndTurn, pressHold } from "./cardActions.ts";
-import { EncounterDeck } from "./EncounterDeck.tsx";
 import { GhostView, ghostData, labelOver, useTrail } from "./Ghost.tsx";
 import {
   type HandOverData,
@@ -33,6 +32,7 @@ import { PileViewerView, pileViewerData } from "./Pile.tsx";
 import { RogueMenuView, rogueMenuActions, rogueMenuData } from "./RogueMenu.tsx";
 import { RoundView, roundData } from "./Round.tsx";
 import { type Scene, viewerOf } from "./scene.ts";
+import { ThreatDeck } from "./ThreatDeck.tsx";
 import { takeKey } from "./takeKey.ts";
 import { useScene, useWeighing } from "./useScene.ts";
 
@@ -195,7 +195,7 @@ export function Hud() {
     <div className="r-hud">
       <Round scene={scene} viewed={focus?.id ?? null} />
       <LeftColumn />
-      <EncounterDeck state={scene.state} />
+      <ThreatDeck state={scene.state} />
       <div className="r-side">
         <NowPanel scene={scene} />
       </div>

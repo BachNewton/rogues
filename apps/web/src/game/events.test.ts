@@ -30,7 +30,7 @@ describe("log lines", () => {
       true,
     );
     expect(game.state.log.filter((e) => e.type === "shuffled")).toHaveLength(3);
-    expect(describeEvent(game.state, { type: "shuffled", zone: { kind: "encounterDeck" } })).toBe(
+    expect(describeEvent(game.state, { type: "shuffled", zone: { kind: "threatDeck" } })).toBe(
       null,
     );
   });

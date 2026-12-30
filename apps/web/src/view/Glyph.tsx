@@ -107,8 +107,8 @@ const PATHS = {
       <rect x="5" y="10.5" width="14" height="10" rx="2" />
     </>
   ),
-  /** An encounter card being drawn: a card. */
-  encounter: (
+  /** A threat card being drawn: a card. */
+  threat: (
     <>
       <rect x="6" y="3" width="12" height="18" rx="2" {...STROKE} />
       <path d="M12 8.5 14.5 12 12 15.5 9.5 12Z" />
@@ -132,8 +132,8 @@ const PATHS = {
   ),
   /** Agility: two chevrons, quick. */
   agility: <path d="M4.5 5.5 11 12l-6.5 6.5M12.5 5.5 19 12l-6.5 6.5" {...STROKE} />,
-  /** Will: a flame. */
-  will: (
+  /** Mind: a flame. */
+  mind: (
     <path
       d="M12 2.5c1 4.4 7 6.8 7 12.3a7 7 0 0 1-14 0c0-3.7 2.5-5 3.3-7.7 1.5 1.7 2.1 3.5 1.9 5.2C12.3 10.5 13 7 12 2.5Z"
       {...STROKE}

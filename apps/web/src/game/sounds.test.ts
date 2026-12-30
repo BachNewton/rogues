@@ -71,18 +71,18 @@ describe("a card", () => {
     expect(sounds.cues).toEqual([{ sound: "equip", at: MOTION_MS.card - EQUIP_LEAD_MS, pitch: 0 }]);
   });
 
-  it("pulled from the encounter deck is heard as it comes out from behind the last", () => {
+  it("pulled from the threat deck is heard as it comes out from behind the last", () => {
     const game = recorded();
-    const card = game.state.encounterDeck[0] ?? 0;
+    const card = game.state.threatDeck[0] ?? 0;
     const events: GameEvent[] = [
       {
         type: "cardMoved",
         card,
-        from: { kind: "encounterDeck" },
+        from: { kind: "threatDeck" },
         to: { kind: "resolving" },
       },
     ];
-    const pulled = plan(events, game.state, undefined, { was: "encounters", now: "encounters" });
+    const pulled = plan(events, game.state, undefined, { was: "threats", now: "threats" });
     expect(soundsOf(events, pulled, game.state).cues).toEqual([
       { sound: "draw", at: DECK_MS.out, pitch: 0 },
     ]);
@@ -150,7 +150,7 @@ describe("an enemy", () => {
       type: "cardMoved",
       card: uid,
       from: { kind: "enemies", cell: "B1" },
-      to: { kind: "encounterDiscard" },
+      to: { kind: "threatDiscard" },
     },
   ];
 

@@ -161,7 +161,7 @@ describe("a card", () => {
 
 describe("cards leaving a deck", () => {
   it("to the discard pile, go one after another, face up, and each pile's count follows them", () => {
-    const game = recorded({ encounters: ["crack-under-pressure", "heightened-security"] });
+    const game = recorded({ threats: ["crack-under-pressure", "heightened-security"] });
     endTurn(game);
     endTurn(game);
     game.debug({ op: "forceDice", values: [1, 2] });
@@ -172,7 +172,7 @@ describe("cards leaving a deck", () => {
     const events = game.state.log.slice(from);
     const own = events.slice(
       0,
-      events.findIndex((e) => e.type === "encounterResolved"),
+      events.findIndex((e) => e.type === "threatResolved"),
     );
     const p = plan(own, game.state);
     const lost = only(p, "card").filter((m) => m.lost);
@@ -203,8 +203,8 @@ describe("cards leaving a deck", () => {
     hand: { kind: "hand", rogue: "spider" },
     discard: { kind: "discard", rogue: "spider" },
     inPlay: { kind: "inPlay", rogue: "spider" },
-    encounterDeck: { kind: "encounterDeck" },
-    encounterDiscard: { kind: "encounterDiscard" },
+    threatDeck: { kind: "threatDeck" },
+    threatDiscard: { kind: "threatDiscard" },
     resolving: { kind: "resolving" },
     setAside: { kind: "setAside" },
     enemies: { kind: "enemies", cell: "B1" },
@@ -222,19 +222,19 @@ describe("cards leaving a deck", () => {
     (m.kind === "enter" && [anchor.enemy(card), anchor.attachment(card)].includes(m.piece));
 
   it("are seen to move, wherever they go", () => {
-    for (const from of [{ kind: "deck", rogue: "spider" }, ZONES.encounterDeck] as const) {
+    for (const from of [{ kind: "deck", rogue: "spider" }, ZONES.threatDeck] as const) {
       for (const to of Object.values(ZONES)) {
-        if (from.kind === to.kind && from.kind === "encounterDeck") continue;
+        if (from.kind === to.kind && from.kind === "threatDeck") continue;
         const { card, motions } = moving(from, to);
         const where = `${from.kind} to ${to.kind}`;
         // An enemy is seen as its card before it comes in as its token.
-        const seen = from.kind === "encounterDeck" && to.kind === "enemies" ? 2 : 1;
+        const seen = from.kind === "threatDeck" && to.kind === "enemies" ? 2 : 1;
         expect(motions.filter((m) => shows(m, card)).length, where).toBe(seen);
         const [motion] = motions;
         // It comes out of its deck, face down.
         if (motion?.kind === "card") {
           expect(motion.from, where).toBe(
-            from.kind === "deck" ? anchor.deck("spider") : anchor.encounterDeck,
+            from.kind === "deck" ? anchor.deck("spider") : anchor.threatDeck,
           );
           expect(motion.back.from, where).toBe(true);
         }
@@ -506,23 +506,23 @@ describe("pieces on the map", () => {
     expect(p.holds).toContainEqual({ anchor: anchor.nowDid, beat: 2, at: "end", blank: true });
   });
 
-  it("an encounter's card comes from the deck to its place by the box, is read, and only then does what it did", () => {
-    const game = recorded({ encounters: ["imperial-guard", "heightened-security"] });
+  it("a threat's card comes from the deck to its place by the box, is read, and only then does what it did", () => {
+    const game = recorded({ threats: ["imperial-guard", "heightened-security"] });
     endTurn(game);
     const from = game.state.log.length;
     endTurn(game);
-    // The first encounter alone, as its own step shows it.
-    const drawn = game.updates.findIndex((u) => u.event.type === "encounterDrawn");
-    const done = game.updates.findIndex((u) => u.event.type === "encounterResolved");
+    // The first threat alone, as its own step shows it.
+    const drawn = game.updates.findIndex((u) => u.event.type === "threatDrawn");
+    const done = game.updates.findIndex((u) => u.event.type === "threatResolved");
     const last = game.updates[done];
-    if (!last) throw new Error("No encounter resolved");
+    if (!last) throw new Error("No threat resolved");
     expect(game.state.log.indexOf(last.event)).toBeGreaterThan(from);
     const events = game.updates.slice(drawn, done + 1).map((u) => u.event);
     const p = plan(events, last.state);
     expect(kinds(p)).toEqual([["card"], ["enter"]]);
     const [card] = only(p, "card");
     expect(card).toMatchObject({
-      from: anchor.encounterDeck,
+      from: anchor.threatDeck,
       to: anchor.stage,
       back: { from: true, to: false },
     });
@@ -595,7 +595,7 @@ describe("pieces on the map", () => {
   });
 
   it("an enemy's attack lunges at the rogue, and the health changes when the blow lands", () => {
-    const game = recorded({ encounters: ["heightened-security", "heightened-security"] });
+    const game = recorded({ threats: ["heightened-security", "heightened-security"] });
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
     const enemy = game.state.enemies[0]?.uid ?? -1;
     endTurn(game);
@@ -613,7 +613,7 @@ describe("pieces on the map", () => {
   });
 
   it("an attack whose blow waits on a window keeps the enemy at the rogue", () => {
-    const game = recorded({ encounters: ["heightened-security", "heightened-security"] });
+    const game = recorded({ threats: ["heightened-security", "heightened-security"] });
     game.debug({ op: "giveCard", rogue: "lydia", defId: "dodge" });
     game.debug({ op: "setGear", rogue: "lydia", value: 5 });
     game.debug({ op: "spawnEnemy", defId: "imperial-guard", cell: "B1" });
@@ -694,7 +694,7 @@ describe("the round's phases", () => {
 
   it("a new round begins at the start again", () => {
     const p = plan(events({ type: "phase", phase: "refresh" }), state, none, {
-      was: "encounters",
+      was: "threats",
       now: "refresh",
     });
     expect(only(p, "phase")).toMatchObject([{ wraps: true }]);
@@ -718,46 +718,46 @@ describe("the round's phases", () => {
   });
 });
 
-describe("the encounter deck", () => {
+describe("the threat deck", () => {
   const none = { was: null, now: null };
-  /** What a round's encounters log, a step at a time: Heightened Security for each rogue. */
-  function encounters() {
-    const game = recorded({ encounters: ["heightened-security", "heightened-security"] });
+  /** What a round's threats log, a step at a time: Heightened Security for each rogue. */
+  function threats() {
+    const game = recorded({ threats: ["heightened-security", "heightened-security"] });
     endTurn(game);
     endTurn(game);
-    const at = game.updates.flatMap((u, i) => (u.event.type === "encounterResolved" ? [i] : []));
+    const at = game.updates.flatMap((u, i) => (u.event.type === "threatResolved" ? [i] : []));
     const slice = (from: number, to: number) => {
       const last = game.updates[to];
-      if (!last) throw new Error("No encounter resolved");
+      if (!last) throw new Error("No threat resolved");
       return { events: game.updates.slice(from, to + 1).map((u) => u.event), state: last.state };
     };
     const [first = -1, second = -1] = at;
     const began = game.updates.findIndex(
-      (u) => u.event.type === "threatStep" && u.event.step === "encounters",
+      (u) => u.event.type === "threatStep" && u.event.step === "threats",
     );
     return { first: slice(began, first), second: slice(first + 1, second) };
   }
 
-  it("comes on as the round reaches Encounters, and the first card is pulled from it once it is there", () => {
-    const { first } = encounters();
-    const p = plan(first.events, first.state, none, { was: "alarm", now: "encounters" });
+  it("comes on as the round reaches Draw threats, and the first card is pulled from it once it is there", () => {
+    const { first } = threats();
+    const p = plan(first.events, first.state, none, { was: "alarm", now: "threats" });
     expect(only(p, "deck")).toEqual([{ kind: "deck", on: true }]);
     expect(kinds(p)[0]).toEqual(["phase", "deck"]);
-    expect(only(p, "card")[0]).toMatchObject({ from: anchor.encounterDeck, to: anchor.stage });
+    expect(only(p, "card")[0]).toMatchObject({ from: anchor.threatDeck, to: anchor.stage });
     expect(p.beats[1]?.at).toBe(leadMs(p) + REST_MS);
   });
 
   it("stays between two draws, and comes out from behind the last card before the next is pulled", () => {
-    const { second } = encounters();
-    const p = plan(second.events, second.state, none, { was: "encounters", now: "encounters" });
+    const { second } = threats();
+    const p = plan(second.events, second.state, none, { was: "threats", now: "threats" });
     expect(only(p, "deck")).toEqual([]);
-    expect(only(p, "card")[0]).toMatchObject({ from: anchor.encounterDeck, after: DECK_MS.out });
+    expect(only(p, "card")[0]).toMatchObject({ from: anchor.threatDeck, after: DECK_MS.out });
   });
 
   it("goes as the round moves on", () => {
     const { state } = newGame();
     const refresh: GameEvent[] = [{ type: "phase", phase: "refresh" }];
-    const p = plan(refresh, state, none, { was: "encounters", now: "refresh" });
+    const p = plan(refresh, state, none, { was: "threats", now: "refresh" });
     expect(only(p, "deck")).toEqual([{ kind: "deck", on: false }]);
   });
 });
@@ -810,7 +810,7 @@ describe("an objective settled", () => {
 
 describe("a plan", () => {
   it("puts motions of one kind side by side in a beat, and rests between beats but after a lunge", () => {
-    const game = recorded({ encounters: ["heightened-security", "heightened-security"] });
+    const game = recorded({ threats: ["heightened-security", "heightened-security"] });
     endTurn(game);
     const p = planned(game, () => endTurn(game));
     // Refresh: every rogue draws at once.

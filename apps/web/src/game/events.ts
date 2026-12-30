@@ -69,13 +69,13 @@ export function describeEvent(state: GameState, e: GameEvent): string | null {
       )?.text;
       return `Alarm ${e.level} reached${text ? `: ${text}` : ""}`;
     }
-    case "encounterDrawn":
+    case "threatDrawn":
       return `${who(e.rogue)} drew ${card(e.card)}`;
-    case "encounterCancelled":
+    case "threatCancelled":
       return `${card(e.card)} was cancelled`;
     case "cardMoved":
       // The moves with nothing logged before them to say why: an enemy
-      // appearing, and an encounter card that stays out (an injury on a rogue,
+      // appearing, and a threat card that stays out (an injury on a rogue,
       // a card attached to a room). A card's own moves (draws, discards) are
       // shown by the cards, not said here.
       if (e.to.kind === "enemies") return `${card(e.card)} appeared at ${place(e.to.cell)}`;

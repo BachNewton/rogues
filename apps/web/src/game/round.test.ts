@@ -27,7 +27,7 @@ describe("the round's phases", () => {
       "Move (next): 2 will move",
       "Attack (next): 3 will attack",
       "Alarm (next): Rises to 7",
-      "Encounters (next): 3 cards",
+      "Draw threats (next): 3 cards",
     ]);
     expect(said("four-turn").slice(1, 2)).toEqual(["Turns (now): 1 of 4 done"]);
   });
@@ -65,11 +65,11 @@ describe("the round's phases", () => {
   it("count what there is to count, and nothing else", () => {
     const counts = (name: string) =>
       round(name).data.phases.flatMap((p) => (p.count ? [`${p.name} ${p.count}`] : []));
-    expect(counts("three-turn")).toEqual(["Turns 1/3", "Move 2", "Attack 3", "Encounters 3"]);
-    expect(counts("three-threat")).toEqual(["Move 1/2", "Attack 3", "Encounters 3"]);
+    expect(counts("three-turn")).toEqual(["Turns 1/3", "Move 2", "Attack 3", "Draw threats 3"]);
+    expect(counts("three-threat")).toEqual(["Move 1/2", "Attack 3", "Draw threats 3"]);
     // No one in reach, and no one beside them.
-    expect(counts("three-nothing")).toEqual(["Encounters 3"]);
-    expect(counts("opening")).toEqual(["Encounters 2"]);
+    expect(counts("three-nothing")).toEqual(["Draw threats 3"]);
+    expect(counts("opening")).toEqual(["Draw threats 2"]);
   });
 
   it("have the end of the player phase only when a card on the map has to do with it", () => {

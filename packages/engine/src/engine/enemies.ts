@@ -220,7 +220,7 @@ export function stillToMove(state: GameState, enemy: EnemyState): boolean {
 /** The rogues an enemy still has to attack this round, if it is at `cell` when enemies attack and they all live to see it. */
 export function stillToAttack(state: GameState, enemy: EnemyState, cell: CellId): RogueState[] {
   const step = threatStepNow(state);
-  if (step === "alarm" || step === "encounters") return [];
+  if (step === "alarm" || step === "threats") return [];
   const attacked =
     step === "attack"
       ? thisStep(state).flatMap((e) =>

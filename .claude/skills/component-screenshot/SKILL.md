@@ -119,7 +119,7 @@ a game setup plus a few steps, run through the real engine:
   engine's debug ops (`setGear`, `setHealth`, `placeRogue`, `spawnEnemy`,
   `forceDice`, `setLocks`, `reveal`, `setAlarm`, `giveInjury`, `discardCard`).
 - `quiet()` is a fixed map with opening hands that have no Fast cards, so no
-  window opens unasked; it takes other `rogues`, `decks` and `encounters`.
+  window opens unasked; it takes other `rogues`, `decks` and `threats`.
 - `ui` sets only what the engine doesn't own: the cursor (`cursorOnHand`,
   `cursorOnTable`, or a pile or the Look tab), an open menu, the highlighted
   button of the "now" box, the open panel at the left (`leftPanel`: the log or

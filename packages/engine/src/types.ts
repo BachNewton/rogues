@@ -4,8 +4,8 @@
  * card behaviour in the content modules, never in the state.
  */
 
-export type Stat = "might" | "dexterity" | "agility" | "will";
-export const STATS: readonly Stat[] = ["might", "dexterity", "agility", "will"];
+export type Stat = "might" | "dexterity" | "agility" | "mind";
+export const STATS: readonly Stat[] = ["might", "dexterity", "agility", "mind"];
 
 export type CardClass = "mastermind" | "brute" | "burglar" | "grifter" | "mage" | "neutral";
 
@@ -20,10 +20,10 @@ export type RogueId = string;
 export interface CardInstance {
   uid: Uid;
   defId: string;
-  /** The rogue whose deck it belongs to; null for encounter and scenario cards. */
+  /** The rogue whose deck it belongs to; null for threat and scenario cards. */
   owner: RogueId | null;
   /**
-   * A scenario card: set aside at setup, never part of the encounter deck. When
+   * A scenario card: set aside at setup, never part of the threat deck. When
    * one leaves play it is removed from the game.
    */
   scenario?: true;
@@ -34,7 +34,7 @@ export interface CardInstance {
  * created, and only `moveCard` (`engine/zones.ts`) takes it from one to another.
  *
  * The state keeps each zone's cards as an array (`RogueState.deck`,
- * `GameState.encounterDiscard`, …), in the order they arrived: the last card of
+ * `GameState.threatDiscard`, …), in the order they arrived: the last card of
  * a deck is its top, the last card of a discard pile the newest.
  */
 export type Zone =
@@ -44,10 +44,10 @@ export type Zone =
   | { kind: "discard"; rogue: RogueId }
   /** In front of a rogue: their items, and the injuries on them. */
   | { kind: "inPlay"; rogue: RogueId }
-  /** The encounter draw pile, face down. */
-  | { kind: "encounterDeck" }
-  | { kind: "encounterDiscard" }
-  /** The encounter card being resolved: drawn, and not landed anywhere yet. */
+  /** The threat draw pile, face down. */
+  | { kind: "threatDeck" }
+  | { kind: "threatDiscard" }
+  /** The threat card being resolved: drawn, and not landed anywhere yet. */
   | { kind: "resolving" }
   /** Scenario cards out of play until something brings them in (Varick, Barlo). */
   | { kind: "setAside" }
@@ -114,7 +114,7 @@ export interface RogueState {
 export type RogueTurn = "waiting" | "offered" | "acting" | "held" | "done";
 
 export interface EnemyState {
-  /** The encounter card's uid. */
+  /** The threat card's uid. */
   uid: Uid;
   defId: string;
   location: CellId;
@@ -142,7 +142,7 @@ export interface LocationState {
   back: string | null;
   revealed: boolean;
   locks: number;
-  /** Encounter cards attached here (Grasping Shadows). */
+  /** Threat cards attached here (Grasping Shadows). */
   attachments: Uid[];
   /** Abilities this location has lost (Trapped Hallway). */
   disabled: string[];
@@ -184,7 +184,7 @@ export interface SkillTest {
   boosts: TestBoost[];
   /**
    * What started the test: the effect resolving when it began (a card, a rogue's
-   * or a location's ability), else the encounter card being resolved; null for
+   * or a location's ability), else the threat card being resolved; null for
    * a basic action.
    */
   source: EffectSource | null;
@@ -203,7 +203,7 @@ export interface TestPrice {
   cost: string;
 }
 
-/** What an effect being resolved belongs to: a card (a player's or an encounter), a rogue's own ability, or a location's. */
+/** What an effect being resolved belongs to: a card (a player's or a threat), a rogue's own ability, or a location's. */
 export type EffectSource =
   | { kind: "card"; card: Uid }
   | { kind: "rogue"; rogue: RogueId }
@@ -248,7 +248,7 @@ export type Trigger =
       source: "enemy" | "danger" | "fatigue" | "other";
       prevented: boolean;
     }
-  | { kind: "encounterDrawn"; rogue: RogueId; card: Uid; cancelled: boolean };
+  | { kind: "threatDrawn"; rogue: RogueId; card: Uid; cancelled: boolean };
 
 export type TriggerKind = Trigger["kind"];
 
@@ -326,8 +326,8 @@ export interface Prompt {
   trigger?: Trigger;
 }
 
-/** The threat phase's steps, in order: every enemy moves, every enemy attacks, the Alarm rises, each rogue draws an encounter. */
-export type ThreatStep = "move" | "attack" | "alarm" | "encounters";
+/** The threat phase's steps, in order: every enemy moves, every enemy attacks, the Alarm rises, each rogue draws a threat. */
+export type ThreatStep = "move" | "attack" | "alarm" | "threats";
 
 export type GameEvent =
   | { type: "roundStarted"; round: number }
@@ -363,12 +363,12 @@ export type GameEvent =
   /**
    * A card changed zone. Every change of zone logs exactly one of these and
    * nothing else changes a zone, so the moves of a game, applied in order to
-   * its opening (every card in its owner's deck, the encounter deck or set
+   * its opening (every card in its owner's deck, the threat deck or set
    * aside), give where each card is. The first moves of every game are the
    * opening hands being dealt.
    *
    * A move says where, not why. When an event says why (`played`,
-   * `encounterDrawn`, `encounterCancelled`, `enemyDefeated`, `enemyDiscarded`),
+   * `threatDrawn`, `threatCancelled`, `enemyDefeated`, `enemyDiscarded`),
    * it is logged just before the move it explains. The rest are read from the
    * zones: deck to hand is a draw, anything to a discard pile with no such
    * event before it is a discard, anything to `enemies` is an enemy appearing
@@ -383,7 +383,7 @@ export type GameEvent =
    * `resolving`, the map. `viewFor` hides the card in the moves a seat may not see.
    */
   | { type: "cardMoved"; card: Uid; from: Zone; to: Zone }
-  /** A deck was shuffled: a rogue's, or the encounter deck. */
+  /** A deck was shuffled: a rogue's, or the threat deck. */
   | { type: "shuffled"; zone: Zone }
   /** A card that was not part of the game came into it, in this zone (a debug copy). */
   | { type: "cardCreated"; card: Uid; zone: Zone }
@@ -428,14 +428,14 @@ export type GameEvent =
   | { type: "escaped"; rogue: RogueId }
   | { type: "alarm"; level: number }
   | { type: "alarmThreshold"; level: number }
-  | { type: "encounterDrawn"; rogue: RogueId; card: Uid }
-  | { type: "encounterCancelled"; rogue: RogueId; card: Uid }
+  | { type: "threatDrawn"; rogue: RogueId; card: Uid }
+  | { type: "threatCancelled"; rogue: RogueId; card: Uid }
   /**
-   * The encounter a rogue drew has been resolved: `card` is the one that took
+   * The threat a rogue drew has been resolved: `card` is the one that took
    * effect, which is the last drawn if others were cancelled first. Whatever
    * it did is logged before this.
    */
-  | { type: "encounterResolved"; rogue: RogueId; card: Uid }
+  | { type: "threatResolved"; rogue: RogueId; card: Uid }
   | { type: "enemyMoved"; enemy: Uid; from: CellId; to: CellId }
   /** `leaving`: an opportunity attack, as the rogue moves out of its room. */
   | { type: "enemyAttacked"; enemy: Uid; rogue: RogueId; leaving?: true }
@@ -507,14 +507,14 @@ export interface GameState {
   rogues: RogueState[];
   startingRogues: number;
   cards: CardInstance[];
-  encounterDeck: Uid[];
-  encounterDiscard: Uid[];
-  /** The encounter card being resolved, from the moment it is drawn until it lands somewhere. */
+  threatDeck: Uid[];
+  threatDiscard: Uid[];
+  /** The threat card being resolved, from the moment it is drawn until it lands somewhere. */
   resolving: Uid[];
   /**
    * The effects being resolved now, innermost last: an event played, an item's
    * ability, a rogue's or a location's ability. Whatever a prompt asks belongs
-   * to the last one. Encounter cards are in `resolving` instead.
+   * to the last one. Threat cards are in `resolving` instead.
    */
   effects: EffectSource[];
   /** Scenario cards out of play until something brings them in (Varick, Barlo). */

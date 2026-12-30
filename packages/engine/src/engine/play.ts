@@ -44,12 +44,12 @@ export function* resolvingEffect<T>(state: GameState, source: EffectSource, rule
   }
 }
 
-/** What is being resolved now: the innermost effect, else the encounter card; null for a basic action. */
+/** What is being resolved now: the innermost effect, else the threat card; null for a basic action. */
 export function currentSource(state: GameState): EffectSource | null {
   const effect = state.effects.at(-1);
   if (effect) return effect;
-  const encounter = state.resolving.at(-1);
-  return encounter === undefined ? null : { kind: "card", card: encounter };
+  const threat = state.resolving.at(-1);
+  return threat === undefined ? null : { kind: "card", card: threat };
 }
 
 /** Plays an event from hand: pays, discards it, then resolves it. */

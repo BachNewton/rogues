@@ -138,7 +138,7 @@ describe("holding a turn", () => {
   });
 
   it("starts afresh each round, from the first seat", () => {
-    const game = newGame({ encounters: ["heightened-security", "heightened-security"] });
+    const game = newGame({ threats: ["heightened-security", "heightened-security"] });
     hold(game);
     endTurn(game);
     endTurn(game);

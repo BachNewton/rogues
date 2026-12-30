@@ -1,10 +1,10 @@
 /** Looks up content definitions by id. */
 import type { CardDef, LocationDef, PlayerCardDef, RogueDef, ScenarioDef } from "../defs.ts";
-import { ENCOUNTER_CARDS } from "./encounterCards.ts";
 import { JAILBREAK } from "./jailbreak.ts";
 import { LOCATIONS } from "./locations.ts";
 import { PLAYER_CARDS } from "./playerCards.ts";
 import { ROGUES } from "./rogues.ts";
+import { THREAT_CARDS } from "./threatCards.ts";
 
 function index<T extends { id: string }>(kind: string, items: T[]): Map<string, T> {
   const map = new Map<string, T>();
@@ -28,7 +28,7 @@ function lookup<T>(map: Map<string, T>, kind: string, id: string): T {
 }
 
 export function getCardDef(id: string): CardDef {
-  cards ??= index<CardDef>("card", [...PLAYER_CARDS, ...ENCOUNTER_CARDS]);
+  cards ??= index<CardDef>("card", [...PLAYER_CARDS, ...THREAT_CARDS]);
   return lookup(cards, "card", id);
 }
 
@@ -48,7 +48,7 @@ export function getScenario(id: string): ScenarioDef {
 }
 
 export function allCardDefs(): CardDef[] {
-  return [...PLAYER_CARDS, ...ENCOUNTER_CARDS];
+  return [...PLAYER_CARDS, ...THREAT_CARDS];
 }
 
 /** A location's On Reveal as the card prints it; null for one without. */

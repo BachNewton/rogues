@@ -27,7 +27,7 @@ can play them all, or several players can share them. The first scenario,
 
 Each rogue has:
 
-- Four stats added to skill tests: **Might**, **Dexterity**, **Agility**, **Will**.
+- Four stats added to skill tests: **Might**, **Dexterity**, **Agility**, **Mind**.
 - **Health**.
 - A special ability.
 - Two **classes**. A deck is 10 cards of each of the rogue's two classes plus 10
@@ -49,11 +49,11 @@ Each rogue has:
 - **There is no limit** to how many cards a hand can hold.
 - **Decks and discard piles:** a player may look through the cards left in their
   own deck at any time, but not at the order they will be drawn in. Nobody may
-  look through another rogue's deck or the encounter deck. Every discard pile, the
-  encounter discard pile included, is open to everyone.
+  look through another rogue's deck or the threat deck. Every discard pile, the
+  threat discard pile included, is open to everyone.
 - Each rogue starts with 5 **gear**, the resource spent to play cards (a card's
   cost is the number in its top-right corner).
-- The scenario provides objectives, a map, alarm thresholds and an encounter deck.
+- The scenario provides objectives, a map, alarm thresholds and a threat deck.
 
 ## Objectives
 
@@ -95,8 +95,8 @@ settled one way or the other. In Jailbreak:
    that say "at the end of the player phase" resolve, such as Grasping Shadows
    attached to a location.
 4. **Threat phase** — all enemies move, then all enemies attack, the Alarm rises
-   by 1, and each rogue still in the scenario (not dead or escaped) draws an
-   encounter card.
+   by 1, and each rogue still in the scenario (not dead or escaped) draws a
+   threat card.
 
 Anything that scales with the number of rogues ("+2 health per player", locks
 written "2P") uses the number of rogues the scenario started with, not the number
@@ -169,14 +169,14 @@ locations as picking a lock: yours or an adjacent one.
 
 - **Action** events are played as one of your four actions.
 - **Fast** events cost no action. Each says when it can be played ("Play when you
-  attempt to pick a lock", "Play when a Rogue draws an encounter card", …).
+  attempt to pick a lock", "Play when a Rogue draws a threat card", …).
 - **Quick**, which doesn't say, and **Barlo** can be used any time during your own
   turn. **Silent Boots** can once you have moved in it, by any move, one that cost
   no action (Quick) included.
 - **Responding:** when something can be responded to (a roll made, damage coming,
-  an encounter card drawn), every rogue may respond, in any order. It stays open
+  a threat card drawn), every rogue may respond, in any order. It stays open
   until each has passed since the last card was played, or until a card settles
-  it: once Dodge prevents the damage or Not Today cancels the encounter card,
+  it: once Dodge prevents the damage or Not Today cancels the threat card,
   nobody is asked again about it.
 - **Ranged** attacks can be made against enemies at connected locations as well as
   your own.
@@ -186,7 +186,7 @@ locations as picking a lock: yours or an adjacent one.
 - **Skillful, Finesse, Brute Force and Good Luck Charm** are used before the roll,
   on your own test.
 - **Masterstroke** helps from when it's played until the next Refresh: the rest of
-  that rogue's turn, the turns after it, and the threat phase's tests (encounter
+  that rogue's turn, the turns after it, and the threat phase's tests (threat
   cards).
 
 ## Skill tests
@@ -235,8 +235,8 @@ nothing and a failure costs 1 damage. Either way, the spell has worked.
 
 A rogue commits to an action when they do something that can't be taken back:
 put a card into play, move, draw, or anything that brings out something random or
-hidden (a die rolled, a card drawn, a deck shuffled, a location revealed, an
-encounter). Those are final at once. Until then, an action that asks something
+hidden (a die rolled, a card drawn, a deck shuffled, a location revealed, a
+threat). Those are final at once. Until then, an action that asks something
 first is still being built up to, and the rogue may back out of it.
 
 - **What it covers:** on their own turn, whatever follows the rogue's own choice:
@@ -251,7 +251,7 @@ first is still being built up to, and the rogue may back out of it.
   the action, the gear, an item's use or exhaust, the card played for it, and any
   boosts added. A card that is held isn't in the discard pile yet.
 - **What it doesn't cover:** a test or a choice the rogue didn't bring on
-  themselves (an encounter card, Trapped Hallway on entering, Sprained Ankle at
+  themselves (a threat card, Trapped Hallway on entering, Sprained Ankle at
   the end of the turn), one that follows something revealed (a chance to Dodge,
   once an attack has failed), and anything outside their turn. Once another rogue
   has answered something since, it is final too: nobody takes back what someone
@@ -314,7 +314,7 @@ is even with every lock gone:
   location to location, and ends when Grav stops being hidden.
 
 An enemy that Grav keeps out stays where it is, unless it is a Hunter with
-another way that is as short. An enemy that an encounter card brings appears
+another way that is as short. An enemy that a threat card brings appears
 beside the rogue who drew it, Grav's location included: it was never outside.
 Enemies already with Grav still attack any other rogue there who isn't hidden.
 
@@ -326,7 +326,7 @@ card (Quick), and not by the threat phase. It can still be defeated or discarded
 Enemy cards show **Defense** (attack target), **Awareness** (Sneak target),
 **damage** (diamond) and **health** (shield).
 
-- An enemy drawn from the encounter deck spawns at the drawing rogue's location.
+- An enemy drawn from the threat deck spawns at the drawing rogue's location.
 - Enemies see rogues at their own location and adjacent locations. By default they
   move from an adjacent location into a visible rogue's location, but no further.
   With visible rogues in several adjacent locations, an enemy picks one of those
@@ -347,11 +347,11 @@ Enemy cards show **Defense** (attack target), **Awareness** (Sneak target),
   (Varick).
 - An enemy is defeated when it has taken damage equal to its health.
 - A scenario can **set enemies aside**: they start out of play, outside the
-  encounter deck, until one of the scenario's locations or Alarm thresholds brings
+  threat deck, until one of the scenario's locations or Alarm thresholds brings
   them in. When a set-aside enemy leaves play, defeated or discarded, it is removed
-  from the game. It never goes to the encounter discard pile, so it can't return
-  through the encounter deck.
-- When the encounter deck runs out, its discard pile is shuffled into a new deck.
+  from the game. It never goes to the threat discard pile, so it can't return
+  through the threat deck.
+- When the threat deck runs out, its discard pile is shuffled into a new deck.
 
 Keywords:
 
@@ -399,7 +399,7 @@ In Jailbreak:
 - **Barracks:** "no guards here" means no Imperial Guards.
 - **Guards that locations bring in:** Jailbreak sets aside two Imperial Guards for
   the Barracks and one for each Patrol Route, so a reveal always brings them,
-  whatever other guards are in play, and never touches the encounter deck.
+  whatever other guards are in play, and never touches the threat deck.
 
 ## Damage, fatigue and the end of the game
 

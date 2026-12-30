@@ -1,7 +1,7 @@
 /** Helpers for engine tests. Not part of the package's public API. */
 import type { GameSetup } from "./engine/setup.ts";
 import { distancesFrom, getLocation } from "./engine/state.ts";
-import { allZones, cardsIn, deckOf, ENCOUNTER_DECK, SET_ASIDE, zoneOf } from "./engine/zones.ts";
+import { allZones, cardsIn, deckOf, SET_ASIDE, THREAT_DECK, zoneOf } from "./engine/zones.ts";
 import { Game } from "./game.ts";
 import { provokedBy } from "./provoked.ts";
 import { nextRandom } from "./random.ts";
@@ -92,7 +92,7 @@ export const FIXED_POOLS: Record<string, string[]> = {
 
 export interface TestSetup extends Partial<Omit<GameSetup, "arrange">> {
   decks?: Record<string, string[]>;
-  encounters?: string[];
+  threats?: string[];
   /** Pools to arrange in place of the fixed map's. */
   pools?: Record<string, string[]>;
   /** Leave the opening hands to be settled: the game starts at that prompt, not at the first turn. */
@@ -118,7 +118,7 @@ function startGame(setup: TestSetup): Game {
     arrange: {
       decks: { ...QUIET_DECKS, ...setup.decks },
       pools: { ...FIXED_POOLS, ...setup.pools },
-      ...(setup.encounters ? { encounters: setup.encounters } : {}),
+      ...(setup.threats ? { threats: setup.threats } : {}),
     },
   });
 }
@@ -213,7 +213,7 @@ export function misplacedCard(state: GameState): string | null {
 
 /**
  * Checks a game's logged moves against its cards. From the opening (every card
- * in its owner's deck, the encounter deck or set aside), each `cardMoved` must
+ * in its owner's deck, the threat deck or set aside), each `cardMoved` must
  * take its card from where the moves before it left it, and after the last one
  * every card must be where the state has it. So no card changes zone without
  * a move, and no move misstates where a card was. Returns the first problem as
@@ -224,7 +224,7 @@ export function checkMoves(state: GameState): string | null {
   const where = new Map<Uid, Zone>(
     state.cards.map((card) => [
       card.uid,
-      card.owner !== null ? deckOf(card.owner) : card.scenario ? SET_ASIDE : ENCOUNTER_DECK,
+      card.owner !== null ? deckOf(card.owner) : card.scenario ? SET_ASIDE : THREAT_DECK,
     ]),
   );
   for (const [index, event] of state.log.entries()) {

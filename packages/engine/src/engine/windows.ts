@@ -73,7 +73,7 @@ export function reactionOptions(state: GameState, trigger: Trigger): Option[] {
 const WINDOW_MESSAGES: Record<Exclude<Trigger["kind"], "beforeTest">, string> = {
   afterRoll: "After the roll",
   wouldTakeDamage: "Damage incoming",
-  encounterDrawn: "Encounter drawn",
+  threatDrawn: "Threat drawn",
 };
 
 export function* openWindow(
@@ -106,10 +106,10 @@ export function* openWindow(
   }
 }
 
-/** Nothing is left to respond to: the damage was prevented, or the encounter card cancelled. */
+/** Nothing is left to respond to: the damage was prevented, or the threat card cancelled. */
 function settled(trigger: Trigger): boolean {
   if (trigger.kind === "wouldTakeDamage") return trigger.prevented;
-  if (trigger.kind === "encounterDrawn") return trigger.cancelled;
+  if (trigger.kind === "threatDrawn") return trigger.cancelled;
   return false;
 }
 

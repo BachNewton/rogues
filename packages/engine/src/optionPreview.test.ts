@@ -44,7 +44,7 @@ function option(g: Game, id: string): Option {
   return found;
 }
 /** The events that bring out something random or hidden. */
-const REVEALS: GameEvent["type"][] = ["rolled", "shuffled", "revealed", "encounterDrawn"];
+const REVEALS: GameEvent["type"][] = ["rolled", "shuffled", "revealed", "threatDrawn"];
 const preview = (g: Game, id: string) => optionPreviews(g)(option(g, id));
 
 /** Plays an item, and gives the id of its one ability offered. */
@@ -140,7 +140,7 @@ describe("a roll an option starts", () => {
     expect(told(optionPreviews(boots)(sneak as Option))).toBe("8 vs +1");
   });
 
-  it("is a room's own action: Barlo's Cell by Will or Might, and none in Holding Cells, which rolls nothing", () => {
+  it("is a room's own action: Barlo's Cell by Mind or Might, and none in Holding Cells, which rolls nothing", () => {
     const barlo = game(
       { rogues: ["zara", "spider"] },
       { op: "placeRogue", rogue: "zara", cell: "A1" },
@@ -148,7 +148,7 @@ describe("a roll an option starts", () => {
     );
     expect(told(preview(barlo, "location:convince"))).toEqual(["9 vs +1", "9 vs +2"]);
     barlo.choose("zara", "location:convince");
-    expect(told(preview(barlo, "choice:will"))).toBe("9 vs +1");
+    expect(told(preview(barlo, "choice:mind"))).toBe("9 vs +1");
     expect(told(preview(barlo, "choice:might"))).toBe("9 vs +2");
     const cells = game({}, { op: "placeRogue", rogue: "spider", cell: "C1" });
     expect(preview(cells, "location:take")).toBeNull();
@@ -249,7 +249,7 @@ describe("a roll already made", () => {
   it("says the damage each margin would deal: Hail of Arrows, asked about a Dodge or not", () => {
     for (const dodge of [false, true]) {
       const g = game(
-        { encounters: ["hail-of-arrows", "heightened-security"] },
+        { threats: ["hail-of-arrows", "heightened-security"] },
         gear(),
         give("sleight-of-hand"),
         { op: "placeRogue", rogue: "spider", cell: "A1" },
@@ -298,22 +298,22 @@ describe("what a preview never tells", () => {
   });
 
   it("is anything past a draw, a shuffle or a die", () => {
-    const g = game({ encounters: ["raise-the-alarm", "raise-the-alarm"] });
+    const g = game({ threats: ["raise-the-alarm", "raise-the-alarm"] });
     expect(preview(g, "draw")).toBeNull();
     g.choose("spider", "endTurn");
-    // The turn's end leads to an encounter that rolls: nobody knows that yet.
+    // The turn's end leads to a threat that rolls: nobody knows that yet.
     expect(preview(g, "endTurn")).toBeNull();
   });
 
   it("is what Not Today would bring, though what passing leads to is known", () => {
     const g = game(
-      { encounters: ["raise-the-alarm", "crack-under-pressure"] },
+      { threats: ["raise-the-alarm", "crack-under-pressure"] },
       gear(),
       give("not-today"),
     );
     endTurn(g);
     g.choose("lydia", "endTurn");
-    expect(pending(g).trigger?.kind).toBe("encounterDrawn");
+    expect(pending(g).trigger?.kind).toBe("threatDrawn");
     expect(preview(g, `play:${inHand(g, "spider", "not-today")}`)).toBeNull();
     expect(told(preview(g, "pass:spider"))).toBe("12 vs +1");
   });

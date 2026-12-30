@@ -33,8 +33,8 @@ function resting(name: string) {
 describe("what waits, and what passes", () => {
   it("waits for what is new or has to be read", () => {
     for (const name of [
-      "step-encounter",
-      "step-encounter-result",
+      "step-threat",
+      "step-threat-result",
       "step-alarm-threshold",
       "step-death",
     ]) {
@@ -102,7 +102,7 @@ describe("playing the rules' own steps back", () => {
           lydia: ["hand-crossbow", "silent-boots", "lockpicks", "shiv", "hidden-cache", "lure"],
         },
         pools: { cells: ["barlos-cell", "holding-cells"] },
-        encounters: ["heightened-security", "imperial-guard"],
+        threats: ["heightened-security", "imperial-guard"],
       },
     });
     game.keepHands();
@@ -152,15 +152,15 @@ describe("playing the rules' own steps back", () => {
     pass();
     expect(kind()).toBe("enemyAttacked");
     expect(useGame.getState().state.rogues[1]?.health).toBe(5);
-    // The Alarm passes, each encounter waits however long it's left, Refresh passes, and the screen has caught up.
+    // The Alarm passes, each threat waits however long it's left, Refresh passes, and the screen has caught up.
     pass();
     expect(kind()).toBe("alarm");
     pass();
-    expect(kind()).toBe("encounter");
+    expect(kind()).toBe("threat");
     vi.advanceTimersByTime(600_000);
     expect(useGame.getState().step).toMatchObject({ hold: true, leader: "spider" });
     useGame.getState().advance();
-    expect(kind()).toBe("encounter");
+    expect(kind()).toBe("threat");
     useGame.getState().advance();
     expect(kind()).toBe("refresh");
     vi.advanceTimersByTime(3000);
@@ -189,7 +189,7 @@ describe("playing the rules' own steps back", () => {
     useGame.getState().advance();
     expect(kind()).toBe("enemyAttacked");
     expect(useGame.getState().transition?.n).toBeGreaterThan(moving?.n ?? 0);
-    while (kind() !== "encounter") useGame.getState().advance();
+    while (kind() !== "threat") useGame.getState().advance();
     const { n } = useGame.getState().step ?? {};
     // On one that waits, a press while its card is still on its way only settles it.
     useGame.getState().acknowledge();
@@ -376,10 +376,10 @@ describe("a test's result, in the store", () => {
     expect(useGame.getState().rest).toBeNull();
   });
 
-  it("isn't shown again by the encounter it belongs to", () => {
-    playLast("step-encounter-after-result");
+  it("isn't shown again by the threat it belongs to", () => {
+    playLast("step-threat-after-result");
     const kinds = runThrough();
-    expect(kinds[0]).toBe("encounter");
+    expect(kinds[0]).toBe("threat");
     expect(kinds).not.toContain("result");
     expect(result()).toBeNull();
   });

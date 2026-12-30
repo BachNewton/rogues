@@ -598,7 +598,7 @@ const LOST_REST = 0.4;
 /**
  * What stands for a place a card comes from or goes to. Played for an action, a
  * card goes into the "now" box: to what it adds to the roll, when it adds
- * something. The encounter deck is only on screen in its own step.
+ * something. The threat deck is only on screen in its own step.
  */
 function placeOf(
   seen: Seens,
@@ -606,7 +606,7 @@ function placeOf(
   name: string | null,
 ): Seen | undefined {
   if (name === anchor.stage) return firstOf(seen, anchor.term(card)) ?? firstOf(seen, name);
-  if (name === anchor.encounterDeck) return firstOf(seen, name) ?? firstOf(seen, anchor.encounters);
+  if (name === anchor.threatDeck) return firstOf(seen, name) ?? firstOf(seen, anchor.threats);
   return firstOf(seen, name);
 }
 
@@ -620,8 +620,8 @@ function playCard(m: Extract<Motion, { kind: "card" }>, p: Played): void {
   // Where it isn't shown itself, it lands as its place shows it: a partner's discard pile shows its face.
   const face = into?.el.querySelector<HTMLElement>(".r-face");
   // A partner's deck may have come on screen only now.
-  // The encounter deck comes on as the first card is drawn from it.
-  const drawn = m.from === anchor.encounterDeck ? firstOf(p.after, m.from) : undefined;
+  // The threat deck comes on as the first card is drawn from it.
+  const drawn = m.from === anchor.threatDeck ? firstOf(p.after, m.from) : undefined;
   const out = was
     ? undefined
     : (drawn ?? placeOf(p.before.seen, m, m.from) ?? placeOf(p.after, m, m.from));
@@ -1157,9 +1157,9 @@ function openNow(el: HTMLElement): void {
   );
 }
 
-/** The encounter deck coming down from behind the round strip, or going back up: itself, so it stays behind the strip. */
+/** The threat deck coming down from behind the round strip, or going back up: itself, so it stays behind the strip. */
 function playDeck({ on }: Extract<Motion, { kind: "deck" }>): void {
-  const el = document.querySelector<HTMLElement>(".r-encounter-deck");
+  const el = document.querySelector<HTMLElement>(".r-threat-deck");
   if (!el) return;
   const away = { transform: "translateY(-100vh)", visibility: "visible" };
   const here = { transform: "none", visibility: "visible" };
@@ -1169,9 +1169,9 @@ function playDeck({ on }: Extract<Motion, { kind: "deck" }>): void {
   });
 }
 
-/** The encounter deck in the open, `from` how long after now and for how long, coming out from behind the card there and going back behind the next. */
+/** The threat deck in the open, `from` how long after now and for how long, coming out from behind the card there and going back behind the next. */
 function deckOut(from: number, ms: number): void {
-  const el = document.querySelector<HTMLElement>(".r-encounter-deck");
+  const el = document.querySelector<HTMLElement>(".r-threat-deck");
   if (!el) return;
   const all = from + ms + DECK_MS.back;
   animate(
@@ -1473,14 +1473,14 @@ function cardFirst(plan: Plan, p: Played): void {
   let at = released(anchor.now);
   if (isNew) {
     let there = released(anchor.nowCard);
-    // The game brings an encounter, an enemy that attacks and what a step is about; the rest the player reached for.
+    // The game brings a threat, an enemy that attacks and what a step is about; the rest the player reached for.
     const { step, state } = useGame.getState();
     let brought = step !== null || state.pending?.kind === "window";
     for (const beat of plan.beats) {
       for (const m of beat.motions) {
         if (m.kind !== "card" || anchor.card(m.card) !== card) continue;
         there = Math.max(there, beat.at + (m.after ?? 0) + motionMs(m));
-        brought = m.from === anchor.encounterDeck;
+        brought = m.from === anchor.threatDeck;
       }
     }
     at = Math.max(at, there + (brought ? CARD_FIRST_MS.brought : CARD_FIRST_MS.chosen));
@@ -1606,7 +1606,7 @@ function play(transition: Transition): void {
   if (plan.settled) {
     playSettled(plan.settled, (id) => firstOf(was.seen, anchor.objective(id))?.look ?? null);
   }
-  const pulls = (m: Motion) => m.kind === "card" && m.from === anchor.encounterDeck;
+  const pulls = (m: Motion) => m.kind === "card" && m.from === anchor.threatDeck;
   // The deck comes on in the open, and is there without a break until the first card has been pulled from it.
   const arrives = plan.beats.findIndex((b) => b.motions.some((m) => m.kind === "deck" && m.on));
   const first = arrives < 0 ? undefined : plan.beats.flatMap((b) => b.motions).find(pulls);

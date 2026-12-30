@@ -21,10 +21,10 @@ export default clip({
     await reaches(d, "alarm");
     d.caption("The Alarm rises to its threshold. By itself.");
     await stands(d, "Varick, the Prison Warden");
-    d.caption("What that brought in waits, for Spider: they draw the first encounter.");
+    d.caption("What that brought in waits, for Spider: they draw the first threat.");
     await d.hold(4600);
     await d.click("button:Continue", { after: 0 });
-    d.caption("Spider's encounter waits for Spider.");
+    d.caption("Spider's threat waits for Spider.");
     await d.away();
     await d.hold(5200);
     await d.click("button:Continue", { after: 0 });

@@ -424,7 +424,7 @@
   color: var(--r-muted);
 }
 /* Each phase's share of the bar suits its name, with room for its number. */
-.r-phase:is([data-phase="openingHands"], [data-phase="encounters"]) {
+.r-phase:is([data-phase="openingHands"], [data-phase="threats"]) {
   flex-grow: 1.2;
 }
 .r-phase > .r-glyph {

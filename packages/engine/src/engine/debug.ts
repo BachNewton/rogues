@@ -11,13 +11,13 @@ import {
   createCard,
   deckOf,
   discardOf,
-  ENCOUNTER_DECK,
-  ENCOUNTER_DISCARD,
   findIn,
   handOf,
   inPlayOf,
   moveCard,
   SET_ASIDE,
+  THREAT_DECK,
+  THREAT_DISCARD,
 } from "./zones.ts";
 
 export type DebugChange =
@@ -36,9 +36,9 @@ export type DebugChange =
   | { op: "giveCard"; rogue: RogueId; defId: string }
   /** Puts a card on top of a rogue's discard pile: from their deck or hand if they have one, otherwise a new copy. */
   | { op: "discardCard"; rogue: RogueId; defId: string }
-  /** Puts an injury into play on a rogue: from the encounter deck or discard pile, otherwise a new copy. */
+  /** Puts an injury into play on a rogue: from the threat deck or discard pile, otherwise a new copy. */
   | { op: "giveInjury"; rogue: RogueId; defId: string }
-  /** Puts an enemy into play: from the encounter deck, discard pile or set-aside cards, otherwise a new copy. */
+  /** Puts an enemy into play: from the threat deck, discard pile or set-aside cards, otherwise a new copy. */
   | { op: "spawnEnemy"; defId: string; cell: CellId }
   /** Turns a location face up without resolving its On Reveal. */
   | { op: "reveal"; cell: CellId };
@@ -107,11 +107,11 @@ export function applyDebug(state: GameState, change: DebugChange): void {
       if (def.category !== "danger" || !def.injury)
         throw new Error(`${change.defId} isn't an injury`);
       const { id } = getRogue(state, change.rogue);
-      bring(state, change.defId, null, [ENCOUNTER_DECK, ENCOUNTER_DISCARD], inPlayOf(id));
+      bring(state, change.defId, null, [THREAT_DECK, THREAT_DISCARD], inPlayOf(id));
       return;
     }
     case "spawnEnemy": {
-      bring(state, change.defId, null, [ENCOUNTER_DECK, ENCOUNTER_DISCARD, SET_ASIDE], {
+      bring(state, change.defId, null, [THREAT_DECK, THREAT_DISCARD, SET_ASIDE], {
         kind: "enemies",
         cell: change.cell,
       });

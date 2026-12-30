@@ -100,7 +100,7 @@ export function playback(game: Game, from: number): Playback {
   const chose = game.marks.at(-1)?.prompt === "choice";
   const played = withDeaths(game, moments(game).filter(isNews)).flatMap(({ state, events }) => {
     const since = events.slice(Math.max(0, from - (state.log.length - events.length)));
-    return paced(state, events, since, chose && !has(since, "encounterDrawn"));
+    return paced(state, events, since, chose && !has(since, "threatDrawn"));
   });
   const last = played.at(-1);
   const goesOn = last !== undefined && pending !== null && mayRest(last);
@@ -108,11 +108,11 @@ export function playback(game: Game, from: number): Playback {
   // Before anything else that is asked (a choice, the next rogue's turn), it has its own moment, and passes.
   if (goesOn && !rests) last.hold = false;
   // So does a roll that brought the Alarm to a threshold: what that set off is
-  // what waits. An encounter's is the one step its card has, and waits too.
+  // what waits. A threat's is the one step its card has, and waits too.
   played.forEach((step, i) => {
     const next = played[i + 1];
     if (!next || stepKind(next.events) !== "threshold") return;
-    if (mayRest(step) && !has(step.events, "encounterDrawn")) step.hold = false;
+    if (mayRest(step) && !has(step.events, "threatDrawn")) step.hold = false;
   });
   // The dice are thrown at a player's press, so the roll comes before everything else the command did.
   return {
@@ -184,7 +184,7 @@ function paced(
 /** Whether a step waits for its leader: what is new, or has to be read. Everything else is the game going on as it always does. */
 function waits(events: readonly GameEvent[], chosen: boolean): boolean {
   switch (stepKind(events)) {
-    case "encounter":
+    case "threat":
       return !chosen;
     case "result":
     case "reveal":
@@ -210,20 +210,20 @@ function mayRest({ events }: PlayedStep): boolean {
 /**
  * The rogue whose player leads through a step: the one it is about (who drew
  * the card, walked in, rolled, died), on a turn whoever is acting, and between
- * turns whoever goes first in what comes next, the encounters or the turns.
+ * turns whoever goes first in what comes next, the threats or the turns.
  */
 function leaderOf(state: GameState, events: readonly GameEvent[]): RogueId | null {
   const kind = stepKind(events);
   const about = events.findLast(
     (e) =>
-      // A threshold that an encounter reached ends with that encounter.
-      ((kind === "encounter" || kind === "threshold") && e.type === "encounterResolved") ||
+      // A threshold that a threat reached ends with that threat.
+      ((kind === "threat" || kind === "threshold") && e.type === "threatResolved") ||
       (kind === "handReplaced" && e.type === "handReplaced") ||
       (kind === "death" && e.type === "died"),
   );
   if (about && "rogue" in about) return about.rogue;
-  const drawn = events.findLast((e) => e.type === "encounterDrawn");
-  if (drawn?.type === "encounterDrawn") return drawn.rogue;
+  const drawn = events.findLast((e) => e.type === "threatDrawn");
+  if (drawn?.type === "threatDrawn") return drawn.rogue;
   if (kind === "result") {
     const resolved = events.findLast((e) => e.type === "testResolved");
     if (resolved?.type === "testResolved") return resolved.test.rogue;
@@ -243,7 +243,7 @@ export type StepKind =
   | "ahead"
   | "roll"
   | "result"
-  | "encounter"
+  | "threat"
   | "enemyAttacked"
   | "enemyMoved"
   | "alarm"
@@ -277,7 +277,7 @@ export function stepKind(events: readonly GameEvent[]): StepKind {
   // First of what can happen in a move: a reveal can bring enemies in.
   if (has(events, "revealed")) return "reveal";
   if (has(events, "testResolved")) return "result";
-  if (has(events, "encounterResolved")) return "encounter";
+  if (has(events, "threatResolved")) return "threat";
   if (has(events, "enemyAttacked")) return "enemyAttacked";
   if (has(events, "enemyMoved")) return "enemyMoved";
   if (has(events, "alarm")) return "alarm";
@@ -331,7 +331,7 @@ export function stepTime(state: GameState, events: readonly GameEvent[]): number
   }
 }
 
-/** The room where a step happened, if it happened in one: the room revealed, a roll's room, where an enemy moved to or attacked, where an encounter landed, where a card attached to a room took effect. */
+/** The room where a step happened, if it happened in one: the room revealed, a roll's room, where an enemy moved to or attacked, where a threat landed, where a card attached to a room took effect. */
 export function stepCell(state: GameState, events: readonly GameEvent[]): CellId | null {
   const revealed = events.find((e) => e.type === "revealed");
   if (revealed?.type === "revealed") return revealed.cell;
@@ -350,7 +350,7 @@ export function stepCell(state: GameState, events: readonly GameEvent[]): CellId
       return state.enemies.find((x) => x.uid === e.enemy)?.location ?? where(e.rogue);
     }
     if (e.type === "testResolved" || e.type === "rolled") return e.test.cell;
-    if (e.type === "encounterResolved") return where(e.rogue);
+    if (e.type === "threatResolved") return where(e.rogue);
   }
   return null;
 }
