@@ -15,6 +15,8 @@ holds:
   ([*Prototype Locations Print*](../design/material/cards/prototype-locations-print.md) >
   [*Prototype Print Test*](../design/material/cards/prototype-print-test.md) >
   [*Prototype Print*](../design/material/cards/prototype-print.md)).
+- The Warrens: [*Scenario 2: The Warrens*](../design/material/scenarios/the-warrens.md),
+  and the designer's answers where it leaves something open.
 
 ## Overview
 
@@ -75,10 +77,12 @@ In The Warrens:
 
 | Objective | Done | Lost |
 |---|---|---|
-| **Kill Harlowe** | when he is killed | when he is spared, or the scenario ends without his death |
+| **Kill Harlowe** | when he is killed | when he is spared, or the scenario ends without his death ([issue #36](https://github.com/BachNewton/rogues/issues/36)) |
 | **Defeat or subvert** each lieutenant (Kella, Seva, Mavic, Laris) | when they are defeated or subverted | when the scenario ends and they weren't |
 | **Kill no other humans** | when the scenario ends with no human killed but Harlowe and his lieutenants | when any other human is killed |
 
+- The Warrens' objectives, its bosses' names included, are known from the start
+  ([issue #36](https://github.com/BachNewton/rogues/issues/36)).
 - **Human** enemies are those with the Human trait: in Jailbreak Imperial Guards, Imperial
   Officials and Varick, and in The Warrens every enemy. So defeating Varick achieves Value of Justice and loses
   Value of Life, unless he is spared: an enemy spared with Chokehold is defeated
@@ -213,7 +217,8 @@ locations as picking a lock: yours or an adjacent one.
 - **Rolling is the commitment**, for a test the rogue chose: until the roll they
   may back out of it (see [Backing out](#backing-out)).
 - Double 1s is an automatic failure; double 6s is an automatic success. That goes by
-  the dice as they were rolled, whatever counts them differently (Loaded Dice).
+  the dice as they were rolled, whatever counts them differently (Loaded Dice)
+  ([issue #36](https://github.com/BachNewton/rogues/issues/36)).
 - **All According to Plan** goes by the total alone: "fails by 2 or less" is a total
   within 2 of the target, or one that reaches it and failed on double 1s. It can be
   played on double 1s, though they still fail whatever it adds.
@@ -313,7 +318,7 @@ them, or attached to a location.
 - **Razor Wire** hurts any rogue who moves out of its location, hidden or not, however
   they move (Quick included), each wire by itself. It comes after the enemies' attacks
   and before the move: a rogue it kills never moved. Escaping at the Safehouse isn't
-  moving out.
+  moving out ([issue #36](https://github.com/BachNewton/rogues/issues/36)).
 
 ## Leaving a location
 
@@ -418,7 +423,8 @@ location, for an action.
 - Where it takes several times, one for each rogue the scenario started with, any
   rogue can do any of them, and what is done stays done, wherever the boss goes.
 - **Kella** can be subverted only while she has 1 health for each rogue or less.
-- **Mavic**'s damage is a price, so Dodge can't prevent it. It counts even from a
+- **Mavic**'s damage is a price, so Dodge can't prevent it
+  ([issue #36](https://github.com/BachNewton/rogues/issues/36)). It counts even from a
   rogue it kills.
 - **Laris**' test needs a hidden rogue, and leaves them hidden, passed or failed.
 - **Harlowe** can't be subverted. His +2 is for a face-down hideout too, and adds to the
@@ -492,7 +498,8 @@ In The Warrens:
 - **Safehouse:** escaping there is as good as reaching an exit. Enemies don't attack
   a rogue for leaving that way.
 - **Turned Around** is a move like any other: enemies attack a rogue who isn't hidden on
-  the way out, and Razor Wire hurts them. Locks don't stop it, but whatever keeps a
+  the way out, and Razor Wire hurts them
+  ([issue #36](https://github.com/BachNewton/rogues/issues/36)). Locks don't stop it, but whatever keeps a
   rogue in their location does (Lure). With no revealed alley one or two locations away,
   nothing happens. The start isn't an alley.
 - **The start** is a plain location with no effect.

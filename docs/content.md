@@ -241,6 +241,8 @@ cards. *(Limit once per turn each.)*"). It isn't part of this scenario.
 
 ## Scenario 2: The Warrens
 
+Transcribed from [*Scenario 2: The Warrens*](../design/material/scenarios/the-warrens.md).
+
 Notation: **NR** is N per rogue the scenario started with, like Jailbreak's "NP".
 
 ### Objectives
