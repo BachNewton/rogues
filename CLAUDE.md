@@ -5,6 +5,19 @@ roles: the engineer owns engineering, and the designer owns game design, rules
 and product. Each works with an AI agent, and this file is for both. If you can't
 tell which role you are working for, ask.
 
+## To do once: capture cleanup
+
+For the next session working with the engineer: do this, then delete this
+section in the same change.
+
+`pnpm shot` and `pnpm film` never clear out obsolete runs, and `reports/` had
+grown to over 5 GB. Most of it was single frames in `reports/film/<run>/work/`,
+which stay behind when a film fails or is made with `--keep`. Make the tools
+clean up after themselves, in every checkout: decide when a run and its frames
+are obsolete, have the tools delete them without anyone remembering to, and say
+in the two capture skills how long a capture lasts and how to keep one. Bug
+reports are also in `reports/`: never delete those.
+
 ## Who owns what
 
 | Path | Owner | How a change lands |
